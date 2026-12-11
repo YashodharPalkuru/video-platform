@@ -1,11 +1,11 @@
 ---
 name: video-localize
-description: Adapt an approved English storyboard into natural spoken versions in the channel's other languages (channel.yaml languages): fill narration and on-screen text, keep markers, flag long and low-confidence lines.
+description: Adapt an approved base-language storyboard into natural spoken versions in the channel's other languages (channel.yaml languages): fill narration and on-screen text, keep markers, flag long and low-confidence lines.
 ---
 
 # Video localizer
 
-Runs after the English storyboard (written by video-visuals) validates. Output goes to the **free draft voice** first (`vp voice <slug>`, no credits) so timing and length can be checked, then a **native-speaker read-through, which is mandatory**. Only after that read-through may the owner run `vp approve <slug> script` for the language and paid voice be spent (`vp voice <slug> --final`). This skill drafts; it does not sign off.
+Runs after the base-language storyboard (`meta.base`, usually English; written by video-visuals) validates. Output goes to the **free draft voice** first (`vp voice <slug>`, no credits) so timing and length can be checked, then a **native-speaker read-through, which is mandatory**. Only after that read-through may the owner run `vp approve <slug> script` for the language and paid voice be spent (`vp voice <slug> --final`). This skill drafts; it does not sign off.
 
 Target languages: `meta.langs` of the storyboard (subset of `channel.yaml languages`) minus the base language (`meta.base`, from `channel.yaml baseLanguage`, default English). "English" below means the base language.
 
@@ -26,7 +26,7 @@ Workflow: write `adaptations.md` → one draft per language (`draft-<lang>.json`
 
 ## Method
 
-1. **Read the whole English script first.** Note the running example, callbacks, puzzles and payoffs; they must survive even if sentences change.
+1. **Read the whole base script first.** Note the running example, callbacks, puzzles and payoffs; they must survive even if sentences change.
 2. **Decide adaptations once, for the whole video**, at the top of `review.md`:
    - Units: never retype a number with a unit. Keep the quantity token: `{q:key}` in narration is spoken in the language's system (`channel.yaml units`); in `text` it renders both systems (the language's own first). When the unit word must inflect in the sentence, use `{q:key:n}` (number only) and write the unit word yourself. A hand-typed unit is a `vp validate` warning; fix it with a token. Keep toy-model arithmetic consistent.
    - Unit-dependent analogies (thunder: a mile every 5 s) are scenes marked `manualUnits`: write a version in the language's system instead of converting.
@@ -34,23 +34,23 @@ Workflow: write `adaptations.md` → one draft per language (`draft-<lang>.json`
    - Sourced numbers must still match the source after conversion.
 3. **Write each scene as speech**, the way the narrator would say it to a friend. Meaning, not words. Sentence breaks may move; scene boundaries may not.
 4. **Terms.** Use the word viewers actually say; in many languages tech talk keeps the English noun. Never use textbook coinages nobody says aloud. One choice per term, recorded in the glossary.
-5. **Markers.** Every `{#name}` in English appears exactly once in the same scene, directly before the word with the same meaning. Order may change (the validator warns); never drop, rename or move one across a sentence with a different meaning.
-6. **On-screen text.** As short as the English (it must still fit at the channel's type sizes without covering the hero); ≤6 words, short noun phrases. Keep symbols, numbers and formulas unless a unit changed. Keep proper nouns and acronyms. Check the channel's fonts cover the script.
+5. **Markers.** Every `{#name}` in the base language appears exactly once in the same scene, directly before the word with the same meaning. Order may change (the validator warns); never drop, rename or move one across a sentence with a different meaning.
+6. **On-screen text.** As short as the base text (it must still fit at the channel's type sizes without covering the hero); ≤6 words, short noun phrases. Keep symbols, numbers and formulas unless a unit changed. Keep proper nouns and acronyms. Check the channel's fonts cover the script.
 7. **Props.** A unit or number in `props` (not through `$text` or a quantity) can't be localized here; list each under "Prop conflicts" in `review.md`.
-8. **Length.** `validate.py` estimates spoken length from syllables and flags scenes >1.25× English (warn) or >1.5× (flag). Rates are uncalibrated until real voice exists: recalibrate from voice manifests. Shorten by cutting filler, then by moving meaning to on-screen text. Never cut a fact or a payoff.
+8. **Length.** `validate.py` estimates spoken length from syllables and flags scenes >1.25× the base language (warn) or >1.5× (flag). Rates are uncalibrated until real voice exists: recalibrate from voice manifests. Shorten by cutting filler, then by moving meaning to on-screen text. Never cut a fact or a payoff.
 9. **Confidence** per line: `high` plain statement; `med` rephrased idiom, converted number or disputable term; `low` wordplay, rhythm-dependent punchline, callback tied to English wording, unsure term. Always give the reason.
 10. **Self-check:** read each language straight through. One person talking? Callbacks intact? Sting still a sting?
 
 ## Rules
 
 - Same register throughout, as the style file says.
-- Keep the English rhythm where possible: short punch after a dense line.
+- Keep the base script's rhythm where possible: short punch after a dense line.
 - Numbers as digits in narration (TTS reads them); spell out only for a known TTS misread (note it).
-- No new facts, opinions, jokes or nationalism. No greetings the English doesn't have.
-- Proper nouns: standard spelling in the target script; keep brands and acronyms as in English on screen.
-- Do not edit English; note problems in `review.md`.
+- No new facts, opinions, jokes or nationalism. No greetings the base script doesn't have.
+- Proper nouns: standard spelling in the target script; keep brands and acronyms as in the base text on screen.
+- Do not edit the base language; note problems in `review.md`.
 - Native-speaker review (`translation-<lang>` sign-off in `claims.json`) before paid voice. `vp check <slug> --stage voice` enforces it.
 
 Also:
-- On-screen words keep the English sizes (the platform standard `docs/standard.md` and the channel's `standard.doc` set them). If a translated keyword or label is too wide to sit beside its object without covering it, shorten it (1-3 words); never shrink the type.
-- Every `{#marker}` from English must be in each language before the draft voice: missing markers give rough on-screen timing.
+- On-screen words keep the base sizes (the platform standard `docs/standard.md` and the channel's `standard.doc` set them). If a translated keyword or label is too wide to sit beside its object without covering it, shorten it (1-3 words); never shrink the type.
+- Every `{#marker}` from the base language must be in each language before the draft voice: missing markers give rough on-screen timing.

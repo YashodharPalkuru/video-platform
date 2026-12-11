@@ -1,6 +1,7 @@
 /**
- * Narrator defaults (channel.yaml voices.default, then the channel's library, then the platform's voices/library.json): the default provider and voice per language
- * when a storyboard does not pick one. First voice per language is the default; the rest are alternates.
+ * Narrator choice. The channel picks: channel.yaml voices.default, then the first voice of the channel's own library.
+ * There is no platform default narrator. The platform's voices/library.json is a catalogue to audition and pick from
+ * (`vp audition --lang <lang>`); copy the voices you choose into channel.yaml or the channel library.
  * Other providers (google, azure, sarvam, espeak) stay available via storyboard.voice or --provider.
  */
 import {existsSync, readFileSync} from 'node:fs';
@@ -10,7 +11,7 @@ import {fileURLToPath} from 'node:url';
 export type LibraryVoice = {name: string; voice_id: string; tagline?: string; note?: string; provider?: string};
 export type VoiceLibrary = {provider: string; voices: Record<string, LibraryVoice[]>};
 
-/** The platform's own library (voices/library.json in the package): the fallback for languages a channel does not list. */
+/** The platform's voice catalogue (voices/library.json in the package): voices to audition, never used as a default. */
 export const PLATFORM_LIBRARY = (() => {
   let d = dirname(fileURLToPath(import.meta.url));
   for (let i = 0; i < 5; i++, d = dirname(d)) if (existsSync(join(d, 'voices', 'library.json'))) return join(d, 'voices', 'library.json');
@@ -20,8 +21,8 @@ const readLib = (path: string | undefined): VoiceLibrary | null =>
   path && existsSync(join(process.cwd(), path)) ? (JSON.parse(readFileSync(join(process.cwd(), path), 'utf8')) as VoiceLibrary) : path && existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as VoiceLibrary) : null;
 
 /**
- * Channel library over the platform default: a language the channel lists uses only the channel's voices; any other
- * language uses the platform's (each voice keeps its provider). VOICE_LIBRARY_DEFAULT=off turns the fallback off.
+ * Channel library over the platform catalogue, for auditions: a language the channel lists uses only the channel's
+ * voices; any other language lists the catalogue's (each voice keeps its provider).
  */
 export const mergeLibraries = (channel: VoiceLibrary | null, platform: VoiceLibrary | null): VoiceLibrary | null => {
   if (!platform) return channel;
@@ -31,9 +32,14 @@ export const mergeLibraries = (channel: VoiceLibrary | null, platform: VoiceLibr
   return {provider: channel.provider, voices};
 };
 
-/** Library path: VOICE_LIBRARY env, else channel.yaml voices.library (relative to the channel root). */
-export const loadLibrary = (path = process.env.VOICE_LIBRARY, platform: string | null | undefined = process.env.VOICE_LIBRARY_DEFAULT === 'off' ? null : PLATFORM_LIBRARY): VoiceLibrary | null =>
-  mergeLibraries(readLib(path), readLib(platform ?? undefined));
+/** The channel's library: VOICE_LIBRARY env, else channel.yaml voices.library (relative to the channel root). */
+export const loadLibrary = (path = process.env.VOICE_LIBRARY): VoiceLibrary | null => readLib(path);
+
+/** The platform catalogue. */
+export const loadCatalogue = (path = PLATFORM_LIBRARY): VoiceLibrary | null => readLib(path);
+
+/** What `vp audition` offers: the channel's voices, plus catalogue voices for languages the channel has none for. */
+export const auditionLibrary = (path = process.env.VOICE_LIBRARY): VoiceLibrary | null => mergeLibraries(loadLibrary(path), loadCatalogue());
 
 export type VoiceDefaults = Record<string, {provider: string; voice: string; name?: string}>;
 

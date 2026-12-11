@@ -1,7 +1,7 @@
 {
   "provider": "elevenlabs",
   "updated": "2026-12-11",
-  "note": "Platform default narrator library: used for any language a channel's own library (channel.yaml voices.library) does not list. First voice per language is the default; channel.yaml voices.default and the channel library win. ElevenLabs public voices; confirm on your own script before paid use.",
+  "note": "Platform voice catalogue: ElevenLabs public voices to audition (`vp audition --lang <lang>`) and pick from. Never used as a default: a channel sets its narrator in channel.yaml voices.default or its own library. Order is not a ranking. Confirm on your own script before paid use.",
   "voices": {
     "en": [
       {
@@ -54,8 +54,7 @@
       {
         "name": "Abhii",
         "voice_id": "tVeibrRmkweME2rrFZAs",
-        "tagline": "Energetic and Natural",
-        "note": "backup; lowest priority"
+        "tagline": "Energetic and Natural"
       }
     ],
     "te": [

@@ -6,7 +6,7 @@ The channel playbook (playbook/thumbnail.md) may change it. Only generic shapes 
 objects go in its playbook/thumbnail/ folder (e.g. parts.py).
 
 tokens.json is the channel's: $THUMB_BRAND, else playbook/thumbnail/ of the nearest channel.yaml above the
-current directory, else this folder.
+current directory. tokens.json `font.label` sets the label face (default: monospace).
 """
 import json, math, os, random
 
@@ -19,10 +19,11 @@ def _tokens_path():
         if os.path.exists(os.path.join(d, "channel.yaml")):
             return os.path.join(d, "playbook", "thumbnail", "tokens.json")
         d = os.path.dirname(d)
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "tokens.json")
+    raise SystemExit("visuals.py: no tokens.json. Set THUMB_BRAND or run inside a channel (channel.yaml + playbook/thumbnail/tokens.json).")
 
 
 _TOK = json.load(open(_tokens_path()))
+_LABEL_FONT = _TOK.get("font", {}).get("label", "monospace")
 
 
 def pal(theme="dark"):
@@ -102,5 +103,5 @@ def map_grid(w, h, p, step=36, ox=0, oy=0):
 
 
 def label(x, y, text, p, size=20, color=None, anchor="start"):
-    return (f"<text x='{x}' y='{y}' font-family='Space Mono' font-size='{size}' letter-spacing='1.6' "
+    return (f"<text x='{x}' y='{y}' font-family='{_LABEL_FONT}' font-size='{size}' letter-spacing='1.6' "
             f"fill='{color or p['ink2']}' text-anchor='{anchor}'>{text.upper()}</text>")

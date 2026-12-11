@@ -23,7 +23,7 @@ const vals = (s: string, l = 'en', names: string[] = []) => numbers(s, l, names)
 
 test('extract: markers and quantity tokens are not numbers; digits, magnitudes, Indian words', () => {
   assert.deepEqual(vals('In {#a}1947 and 2,300 and 1,00,000'), [1947, 2300, 100000]);
-  assert.deepEqual(vals('It flies {q:sat_alt} up, 1.5 million times'), [1.5e6]);
+  assert.deepEqual(vals('It flies {q:orbit} up, 1.5 million times'), [1.5e6]);
   assert.deepEqual(vals('billions of switches'), [1e9]);
   assert.deepEqual(vals('12 लाख, 4.2 करोड़', 'hi'), [1.2e6, 4.2e7]);
   assert.deepEqual(vals('dos mil, 2.300', 'es'), [2.3]); // spelled numbers are English-only
@@ -101,7 +101,7 @@ test('CLI: vp check exits 0 at draft and 1 at voice; facts init stubs unsourced 
 });
 
 test('speakable blanks {q:key:1}/{q:key:2}/{q:key:n} without leaking the suffix digit', () => {
-  for (const t of ['{q:sat_alt:1}', '{q:sat_alt:2}', '{q:sat_alt:n}', '{q:sat_alt}']) {
+  for (const t of ['{q:orbit:1}', '{q:orbit:2}', '{q:orbit:n}', '{q:orbit}']) {
     assert.deepEqual(numbers(speakable(`Height ${t} up`), 'en'), [], t);
   }
 });

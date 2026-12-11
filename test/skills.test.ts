@@ -32,7 +32,15 @@ test('no channel-specific names in the engine, CLI or docs either', () => {
   const files = ['src', 'cli', 'docs'].flatMap((d) => walk(`${repo}${d}`)).filter((f) => /\.(ts|tsx|mjs|js|py|html|md|json)$/.test(f));
   // Fixtures may name real places and sources; channel brands may not appear anywhere.
   const CHANNEL = /bit explorer|bit-explorer|bitexplorer|kind of burgundy|think school|palki/i;
-  // docs/architecture.md is the dated migration record (it names the first channel on purpose).
-  const hits = files.filter((f) => !f.endsWith('docs/architecture.md') && CHANNEL.test(readFileSync(f, 'utf8'))).map((f) => f.slice(repo.length));
+  const hits = files.filter((f) => CHANNEL.test(readFileSync(f, 'utf8'))).map((f) => f.slice(repo.length));
+  assert.deepEqual(hits, []);
+});
+
+test('no first-channel topic content (GPS video) or owner name in skills, engine, CLI, tests or docs', () => {
+  const walk = (d: string): string[] => readdirSync(d, {withFileTypes: true}).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]));
+  const repo = fileURLToPath(new URL('../', import.meta.url));
+  const files = ['src', 'cli', 'docs', 'skills', 'test', 'voices'].flatMap((d) => walk(`${repo}${d}`)).filter((f) => /\.(ts|tsx|mjs|js|py|html|md|json)$/.test(f) && !f.endsWith('test/skills.test.ts'));
+  const TOPIC = /\bgps\b|satellite|constellation|trilateration|\byash\b|\bour final narrators\b/i;
+  const hits = files.filter((f) => TOPIC.test(readFileSync(f, 'utf8'))).map((f) => `${f.slice(repo.length)}: ${readFileSync(f, 'utf8').match(TOPIC)?.[0]}`);
   assert.deepEqual(hits, []);
 });

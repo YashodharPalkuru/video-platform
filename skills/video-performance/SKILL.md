@@ -38,7 +38,7 @@ Default: **Studio export** (the owner downloads CSVs into `videos/<slug>/inputs/
 1. **Collect**: date, video age, source of each number. Missing metric: n/a, never estimate.
 2. **Baseline**: own median from `history.csv` (videos 7+ days old). Under 5 own videos: early-phase reference numbers from `benchmarks.md` for views; absolute lines in `diagnosis.md` for CTR and 0:30 retention.
 3. **Diagnose**: `diagnosis.md` stages in order. Root cause = first failing stage; later ones are secondary.
-4. **Locate**: map each retention dip > 5 pts to a scene id with `out/<slug>/en/plan.json` (frames → seconds) or the voice manifest. Quote the narration.
+4. **Locate**: map each retention dip > 5 pts to a scene id with `out/<slug>/<base>/plan.json` (`<base>` = `channel.yaml baseLanguage`) (frames → seconds) or the voice manifest. Quote the narration.
 5. **Compare**: one table vs own median and the reference early median.
 6. **Lessons**: max 3 per video: finding, evidence (metric + scene), proposed rule, target area (topic/script/thumbnail), confidence. Append to `lessons/<area>.md` as `candidate`; promote to `confirmed` per the confidence table.
 7. **Write** `videos/<slug>/report-d<N>.md` and append to `performance/history.csv`.

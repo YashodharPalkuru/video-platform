@@ -19,6 +19,18 @@ export type Provider = {
   synth: (i: SynthInput) => Promise<SynthOutput>;
 };
 
+/** Region used when a language code has none (voice APIs want en-US, not en). A code with a region (pt-BR) is used as is. */
+export const DEFAULT_REGION: Record<string, string> = {
+  en: 'en-US', hi: 'hi-IN', te: 'te-IN', ta: 'ta-IN', kn: 'kn-IN', ml: 'ml-IN', mr: 'mr-IN', bn: 'bn-IN', gu: 'gu-IN', pa: 'pa-IN',
+  es: 'es-ES', pt: 'pt-BR', fr: 'fr-FR', de: 'de-DE', it: 'it-IT', ja: 'ja-JP', ko: 'ko-KR', zh: 'cmn-CN', ar: 'ar-XA', ru: 'ru-RU',
+};
+export const voiceLocale = (lang: string) => (lang.includes('-') ? lang : DEFAULT_REGION[lang] ?? lang);
+/** A voice locale serves a language code: exact match, or any region of a code without one (es -> es-ES, es-US). */
+export const servesLang = (locale: string, lang: string) => {
+  const a = locale.toLowerCase(), b = lang.toLowerCase();
+  return a === b || (!b.includes('-') && a.startsWith(`${b}-`)) || a === voiceLocale(lang).toLowerCase();
+};
+
 /** Whitespace tokens with char offsets. Punctuation stays attached to the word. */
 export const tokenize = (s: string): Token[] => [...s.matchAll(/\S+/g)].map((m) => ({text: m[0], start: m.index!, end: m.index! + m[0].length}));
 

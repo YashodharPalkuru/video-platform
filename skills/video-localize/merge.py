@@ -30,9 +30,10 @@ for d in drafts:
             sc["text"][k][l] = t
         meta[(ds["id"], l)] = (ds.get("confidence", ""), ds.get("note", ""))
     if "meta" in sb and l not in sb["meta"].get("langs", []):
-        sb["meta"].setdefault("langs", ["en"]).append(l)
+        sb["meta"].setdefault("langs", [sb["meta"].get("base", "en")]).append(l)
 
 os.makedirs(out, exist_ok=True)
+BASE = sb.get("meta", {}).get("base", "en")
 slug = os.path.splitext(os.path.basename(src))[0].replace("-storyboard", "")
 dst = os.path.join(out, f"{slug}.localized.json")
 json.dump(sb, open(dst, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
@@ -44,7 +45,7 @@ L = [f"# Localization review: {slug}", "",
 for l in langs:
     c = [meta.get((s["id"], l), ("",))[0] for s in sb["scenes"]]
     L.append(f"- **{l}**: high {c.count('high')}, med {c.count('med')}, low {c.count('low')}")
-L += ["", "| Scene | Lang | English | Draft | Conf | Len× | Flags | Note | Reviewer |", "|---|---|---|---|---|---|---|---|---|"]
+L += ["", f"| Scene | Lang | {BASE} | Draft | Conf | Len× | Flags | Note | Reviewer |", "|---|---|---|---|---|---|---|---|---|"]
 esc = lambda s: (s or "").replace("|", "\\|").replace("\n", " ")
 for s in sb["scenes"]:
     for l in langs:
@@ -53,7 +54,7 @@ for s in sb["scenes"]:
         conf = {"low": "**LOW**"}.get(c, c)
         osd = s.get("on_screen_text", {}).get(l, "")
         draft = esc(s["narration"].get(l)) + (f" <br>*screen:* {esc(osd)}" if osd else "")
-        L.append(f"| {s['id']} | {l} | {esc(s['narration'].get('en'))} | {draft} | {conf} | {r.get('ratio','')} | {', '.join(r.get('flags', []))} | {esc(n)} | |")
+        L.append(f"| {s['id']} | {l} | {esc(s['narration'].get(BASE))} | {draft} | {conf} | {r.get('ratio','')} | {', '.join(r.get('flags', []))} | {esc(n)} | |")
 L += ["", "## Validator", "```"]
 p = subprocess.run([sys.executable, "-I", os.path.join(here, "validate.py"), dst, "--langs", ",".join(langs)], capture_output=True, text=True)
 L += [p.stdout.strip(), "```"]

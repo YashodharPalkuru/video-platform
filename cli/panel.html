@@ -5,9 +5,9 @@
 <title>Voice panel</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  @font-face { font-family: Inter; src: url(/files/public/fonts/inter-latin-400-normal.woff2) format('woff2'); font-weight: 400; }
-  @font-face { font-family: Inter; src: url(/files/public/fonts/inter-latin-600-normal.woff2) format('woff2'); font-weight: 600; }
-  @font-face { font-family: 'Space Mono'; src: url(/files/public/fonts/space-mono-latin-400-normal.woff2) format('woff2'); }
+  @font-face { font-family: Inter; src: url(/files/public/fonts/video-core/inter-latin-400-normal.woff2) format('woff2'); font-weight: 400; }
+  @font-face { font-family: Inter; src: url(/files/public/fonts/video-core/inter-latin-600-normal.woff2) format('woff2'); font-weight: 600; }
+  @font-face { font-family: 'Space Mono'; src: url(/files/public/fonts/video-core/space-mono-latin-400-normal.woff2) format('woff2'); }
   :root { --bg:#F2F2F2; --surface:#fff; --ink:#000; --ink2:#555; --line:#DEDEDE; --accent:#D02A06; --ok:#1B7F3B;
     --body: Inter, 'Noto Sans', system-ui, sans-serif; --mono: 'Space Mono', ui-monospace, monospace; }
   @media (prefers-color-scheme: dark) { :root { --bg:#0E0E0E; --surface:#1A1A1A; --ink:#F2F2F2; --ink2:#A6A6A6; --line:#2E2E2E; --accent:#FF3B14; --ok:#4CC274; } }
@@ -175,6 +175,7 @@ function keyBox(name, p, replace) {
     GOOGLE_TTS_API_KEY: 'Google Cloud console → enable "Cloud Text-to-Speech API" → Credentials → Create API key (restrict it to that API).',
     ELEVENLABS_API_KEY: 'elevenlabs.io → Profile → API keys.',
     AZURE_SPEECH_KEY: 'Azure portal → create a Speech resource (free F0 tier, nearest region) → Keys and Endpoint.',
+    AZURE_SPEECH_REGION: 'The region of that Speech resource, e.g. eastus, westeurope, centralindia (Keys and Endpoint page).',
     SARVAM_API_KEY: 'dashboard.sarvam.ai → API keys.',
   }[name] || '';
   return `<div class="keybox"><label>${replace ? 'Replace' : 'Paste'} <b>${esc(name)}</b> for ${esc(p.label)}</label>

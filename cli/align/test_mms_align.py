@@ -1,6 +1,6 @@
 """Tests for mms_align.py that need no model weights.
 
-Run:  python -m pytest scripts/align/test_mms_align.py   (or: python scripts/align/test_mms_align.py)
+Run:  python -m pytest cli/align/test_mms_align.py   (or: python cli/align/test_mms_align.py)
 """
 import json
 import os

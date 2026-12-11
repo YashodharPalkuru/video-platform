@@ -20,8 +20,12 @@ from typing import List, Optional, Sequence, Tuple
 MODEL_NAME = "MMS_FA"
 # Characters of the MMS_FA dictionary (bundle.get_dict(star=None) minus blank '-').
 MMS_CHARS = set("aientoutsrmkldghybpwcvjzf'qx")
-UROMAN_LCODE = {"en": "eng", "hi": "hin", "te": "tel"}
-NUM2WORDS_LANG = {"en": "en", "hi": "hi", "te": "te"}
+# ISO 639-1 -> 639-3 hints for uroman. Any other code still works: uroman then romanizes without a language hint.
+UROMAN_LCODE = {"en": "eng", "hi": "hin", "te": "tel", "ta": "tam", "kn": "kan", "ml": "mal", "mr": "mar", "bn": "ben",
+                "gu": "guj", "pa": "pan", "or": "ori", "ur": "urd", "ne": "nep", "es": "spa", "pt": "por", "fr": "fra",
+                "de": "deu", "it": "ita", "ru": "rus", "uk": "ukr", "ar": "ara", "fa": "fas", "tr": "tur", "id": "ind",
+                "vi": "vie", "th": "tha", "ja": "jpn", "ko": "kor", "zh": "zho"}
+NUM2WORDS_LANG: dict = {}  # num2words takes the ISO 639-1 code itself; add an entry only where it differs
 _DIGITS_RE = re.compile(r"\d+")  # matches Unicode digits too (Devanagari, Telugu)
 _APOSTROPHES = str.maketrans({"’": "'", "‘": "'", "ʼ": "'", "`": "'"})
 
@@ -237,7 +241,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="MMS_FA word-level forced alignment")
     p.add_argument("--audio", required=True, help="input WAV (any rate/channels)")
     p.add_argument("--text-file", required=True, help="UTF-8 transcript")
-    p.add_argument("--lang", required=True, choices=["en", "hi", "te"])
+    p.add_argument("--lang", required=True, help="language code, e.g. en, hi, te, es (base code of pt-BR etc.)")
     p.add_argument("--out", required=True, help="output JSON path")
     return p
 

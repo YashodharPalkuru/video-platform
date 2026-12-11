@@ -65,7 +65,7 @@ type Job = {lang: Lang; providerName: string; p: Provider; voice: string; dir: s
   lines: {s: Storyboard['scenes'][number]; text: string; at: Record<string, number>; hash: string; rel: string; cached: boolean}[]};
 
 /**
- * Default is the FREE draft voice. --final uses the storyboard's voice (or the narrator library: ElevenLabs).
+ * Default is the FREE draft voice. --final uses the storyboard's voice, else the channel's pick (voices.default or its library).
  * Any paid provider must pass the gates in src/engine/gates.ts: script + draft approved for this exact narration,
  * no [VERIFY], cost estimate shown and --confirm given, and the per-run and monthly caps.
  */
@@ -75,6 +75,8 @@ export const runVoice = async (sb: Storyboard, langs: Lang[], opts: VoiceOpts = 
   for (const lang of langs) {
     const ch = loadChannel();
     const lib = libraryDefault(lang, ch.voices.default, loadLibrary(process.env.VOICE_LIBRARY ?? ch.voices.library));
+    if (opts.final && !opts.provider && !sb.voice.provider[lang] && !lib)
+      throw new Error(`no narrator picked for ${lang}: set channel.yaml voices.default.${lang} (or the storyboard voice). \`vp audition --lang ${lang}\` plays voices from the platform catalogue`);
     const providerName = opts.provider ?? (opts.final ? sb.voice.provider[lang] ?? lib?.provider ?? 'draft' : 'draft');
     const p = PROVIDERS[providerName];
     if (!p) throw new Error(`unknown provider ${providerName}. Known: ${Object.keys(PROVIDERS).join(', ')}`);

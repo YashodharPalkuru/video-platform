@@ -10,7 +10,7 @@ import {existsSync, mkdirSync, mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {auditionCheck, capCheck, capsFromEnv, creditRate, usedThisMonth} from '../src/engine/gates';
-import {loadLibrary} from '../src/engine/voice-library';
+import {auditionLibrary} from '../src/engine/voice-library';
 import {loadEnv} from './env';
 import {logLedger, readLedger} from './ledger';
 import {tokenize} from './voice/common';
@@ -28,7 +28,7 @@ const ch = loadChannel();
 const lang = get('lang') ?? ch.baseLanguage;
 const outDir = get('out') ?? join(OUT(), 'audition', lang);
 const text = get('text') ?? ch.voices.auditionText?.[lang] ?? DEFAULT_AUDITION_TEXT[lang];
-const lib = loadLibrary(process.env.VOICE_LIBRARY ?? ch.voices.library);
+const lib = auditionLibrary(process.env.VOICE_LIBRARY ?? ch.voices.library);
 const want = get('voices')?.split(',').map((s) => s.trim().toLowerCase());
 const voices = (lib?.voices[lang] ?? []).filter((v) => !want || want.includes(v.name.toLowerCase()));
 if (!text) { console.error(`no audition text for ${lang}: pass --text or set channel.yaml voices.auditionText.${lang}`); process.exit(2); }
