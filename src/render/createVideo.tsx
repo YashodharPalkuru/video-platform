@@ -152,3 +152,4 @@ export const createVideoRoot = (cfg: VideoConfig, extra?: React.ReactNode): Reac
     </>
   );
 };
+export * from './adapters';

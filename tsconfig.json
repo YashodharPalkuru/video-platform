@@ -12,5 +12,5 @@
     "types": ["node"],
     "allowImportingTsExtensions": true
   },
-  "include": ["src", "cli", "test", "examples/*/remotion"]
+  "include": ["src", "cli", "test", "examples/minimal/remotion"]
 }

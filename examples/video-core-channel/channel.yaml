@@ -1,0 +1,10 @@
+# Acceptance test: a second, non-Bit channel built only from video-core + video-platform.
+version: 1
+name: Kitchen Physics
+handle: "@kitchenphysics"
+audience: {country: GB, niche: physics of cooking}
+languages: [en, es]
+units: {en: metric, es: metric}
+remotion: {entry: remotion/index.tsx, registry: remotion/registry.tsx, shared: ['@studio/video-core']}
+transitions: [cut, fade]
+factcheck: {banned: [amazing]}

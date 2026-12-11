@@ -24,7 +24,15 @@ export const loadChannel = (dir = process.cwd()): Channel => {
 export const loadRegistry = async (ch = loadChannel()): Promise<Registry> => {
   const file = resolve(ch.remotion.registry);
   if (!existsSync(file)) throw new Error(`registry ${ch.remotion.registry} not found (channel.yaml remotion.registry)`);
-  const mod = await import(pathToFileURL(file).href);
+  let mod;
+  try {
+    mod = await import(pathToFileURL(file).href);
+  } catch (e) {
+    const pkg = resolve('package.json');
+    const esm = existsSync(pkg) && JSON.parse(readFileSync(pkg, 'utf8')).type === 'module';
+    if (!esm) throw new Error(`${(e as Error).message}\nHint: the channel's package.json needs "type": "module" (kits like video-core are ES modules).`);
+    throw e;
+  }
   if (!mod.registry) throw new Error(`${ch.remotion.registry} must export \`registry\``);
   return mod.registry as Registry;
 };

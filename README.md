@@ -39,6 +39,8 @@ npx vp render <slug>
 npx vp master out/<slug>/en/<slug>-en.mp4   # loudness for upload
 ```
 
+Second example: `examples/video-core-channel` (design-studio video-core components, own brand colour, en + es; wrap video-core components in `msTimes()` from `@studio/video-platform/render`).
+
 Working example: `examples/minimal` (en + es, two components, a tick sfx, a music bed, a wipe transition).
 
 ```sh
