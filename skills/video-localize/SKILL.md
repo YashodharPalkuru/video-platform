@@ -52,5 +52,5 @@ Workflow: write `adaptations.md` → one draft per language (`draft-<lang>.json`
 - Native-speaker review (`translation-<lang>` sign-off in `claims.json`) before paid voice. `vp check <slug> --stage voice` enforces it.
 
 Also:
-- On-screen words keep the English sizes (the channel visual standard sets them). If a translated keyword or label is too wide to sit beside its object without covering it, shorten it (1-3 words); never shrink the type.
+- On-screen words keep the English sizes (the platform standard `docs/standard.md` and the channel's `standard.doc` set them). If a translated keyword or label is too wide to sit beside its object without covering it, shorten it (1-3 words); never shrink the type.
 - Every `{#marker}` from English must be in each language before the draft voice: missing markers give rough on-screen timing.

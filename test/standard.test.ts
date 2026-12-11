@@ -1,16 +1,34 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Channel, Standard} from '../src/schema/channel';
-import {checkScores, withReviewScores} from '../src/standard';
+import {checkScores, describeStandard, standardOverrides, withReviewScores, DEFAULT_STANDARD} from '../src/standard';
 
 const base = {version: 1, name: 'T'};
 
-test('standard: defaults are pace 1.5 s still / 2.8 s gap, no framing limits', () => {
-  const ch = Channel.parse(base);
-  assert.equal(ch.standard.pace.maxFrozenS, 1.5);
-  assert.equal(ch.standard.pace.maxBeatGapS, 2.8);
-  assert.equal(ch.standard.framing.solid, undefined);
-  assert.deepEqual(checkScores({longestFrozenS: 1.2, longestGapS: 2.0, solidMedian: 0.5, centreX: 0.1}, ch.standard), {ok: true, fails: []});
+test('standard: a channel with no `standard` gets the platform default v1.0', () => {
+  const std = Channel.parse(base).standard;
+  assert.deepEqual({version: std.version, pace: std.pace, framing: std.framing}, DEFAULT_STANDARD);
+  assert.deepEqual(DEFAULT_STANDARD, {version: '1.0', pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8}, framing: {solid: [0.08, 0.15], focalBand: [0.45, 0.55]}});
+  assert.deepEqual(standardOverrides(std), []);
+  assert.equal(checkScores({longestFrozenS: 1.2, longestGapS: 2.0, solidMedian: 0.1, centreX: 0.5}, std).ok, true);
+  assert.equal(checkScores({longestFrozenS: 1.2, longestGapS: 2.0, solidMedian: 0.5, centreX: 0.1}, std).fails.length, 2);
+});
+
+test('standard: channel values override one key at a time; null switches a framing check off', () => {
+  const std = Channel.parse({...base, standard: {pace: {maxBeatGapS: 3.5}, framing: {focalBand: null}}}).standard;
+  assert.equal(std.pace.maxFrozenS, 1.5);
+  assert.equal(std.pace.maxBeatGapS, 3.5);
+  assert.deepEqual(std.framing.solid, [0.08, 0.15]);
+  assert.equal(std.framing.focalBand, null);
+  assert.deepEqual(standardOverrides(std), ['pace.maxBeatGapS', 'framing.focalBand']);
+  assert.deepEqual(checkScores({longestGapS: 3.0, centreX: 0.1}, std), {ok: true, fails: []});
+  assert.match(describeStandard(std), /channel overrides pace.maxBeatGapS, framing.focalBand/);
+});
+
+test('standard: a channel that restates the old v1.0 numbers resolves to the same as one that omits them', () => {
+  const full = Channel.parse({...base, standard: {version: '1.0', doc: 'playbook/visual-standard.md', pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8}, framing: {solid: [0.08, 0.15], focalBand: [0.45, 0.55]}}}).standard;
+  const slim = Channel.parse({...base, standard: {doc: 'playbook/visual-standard.md'}}).standard;
+  assert.deepEqual(slim, full);
 });
 
 test('standard: pace and framing failures are named', () => {

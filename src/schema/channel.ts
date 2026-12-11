@@ -34,22 +34,32 @@ export const FactCheck = z.object({
 export type FactCheckRules = Omit<z.infer<typeof FactCheck>, 'targetMinutes'>;
 
 const Range = z.tuple([z.number(), z.number()]);
-/** Measurable visual standard checked on every render (scores from cli/motion_bench.py). Words live in the channel playbook. */
+/**
+ * The platform's default visual standard (words: docs/standard.md, shipped in the package). A channel's
+ * channel.yaml `standard` only lists what it changes; every key it leaves out takes these values.
+ */
+export const DEFAULT_STANDARD = {
+  version: '1.0',
+  pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8},
+  framing: {solid: [0.08, 0.15] as [number, number], focalBand: [0.45, 0.55] as [number, number]},
+} as const;
+/** Measurable visual standard checked on every render (scores from cli/motion_bench.py). */
 export const Standard = z.object({
-  version: z.string().default('0'),
-  /** Where the written standard lives, e.g. playbook/visual-standard.md. */
+  /** Standard version. Defaults to the platform standard's; set your own only if the channel changes the rules. */
+  version: z.string().default(DEFAULT_STANDARD.version),
+  /** The channel's additions to the platform standard (brand, sizes, type), e.g. playbook/visual-standard.md. */
   doc: z.string().optional(),
   pace: z.object({
     /** Longest run with no visible change, seconds. */
-    maxFrozenS: z.number().positive().default(1.5),
+    maxFrozenS: z.number().positive().default(DEFAULT_STANDARD.pace.maxFrozenS),
     /** Longest gap between big changes, seconds. */
-    maxBeatGapS: z.number().positive().default(2.8),
+    maxBeatGapS: z.number().positive().default(DEFAULT_STANDARD.pace.maxBeatGapS),
   }).prefault({}),
   framing: z.object({
-    /** Median share of the screen that is solid content, [min, max]. */
-    solid: Range.optional(),
-    /** Horizontal centre of content, share of width, [min, max]. */
-    focalBand: Range.optional(),
+    /** Median share of the screen that is solid content, [min, max]. null = not checked. */
+    solid: Range.nullable().default(DEFAULT_STANDARD.framing.solid),
+    /** Horizontal centre of content, share of width, [min, max]. null = not checked. */
+    focalBand: Range.nullable().default(DEFAULT_STANDARD.framing.focalBand),
   }).prefault({}),
 });
 export type Standard = z.infer<typeof Standard>;
@@ -96,7 +106,7 @@ export const Channel = z.object({
     /** Optional folder of review manifests (<slug>.json with a steps[] entry id "render"); vp render writes its scores there. */
     review: z.string().optional(),
   }).default({videos: 'videos', out: 'out', ledger: 'ledger/voice-credits.jsonl', lessons: 'lessons'}),
-  /** Visual standard: a final render that breaks it fails (vp render --allow-below-standard to override). */
+  /** Visual standard overrides, merged over the platform default (docs/standard.md). A final render that breaks it fails (vp render --allow-below-standard to override). */
   standard: Standard.prefault({}),
   /** Sound ids used in storyboards (sfx, music bed) -> file under publicDir, optionally with a default gain in dB. */
   sounds: z.record(z.string().regex(/^[a-z0-9_-]+$/), z.union([z.string(), z.object({file: z.string(), gain: z.number().max(0).optional()})])).default({}),

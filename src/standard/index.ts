@@ -1,4 +1,6 @@
-import type {Standard} from '../schema/channel';
+import {DEFAULT_STANDARD, type Standard} from '../schema/channel';
+
+export {DEFAULT_STANDARD};
 
 /** Scores measured on a finished render (cli/motion_bench.py, plain and --framing). */
 export type StandardScores = {
@@ -8,9 +10,9 @@ export type StandardScores = {
 };
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
-const outside = (x: number | undefined, r: readonly [number, number] | undefined) => x != null && r != null && (x < r[0] || x > r[1]);
+const outside = (x: number | undefined, r: readonly [number, number] | null | undefined) => x != null && r != null && (x < r[0] || x > r[1]);
 
-/** Pass/fail against the channel's standard. Limits the channel leaves out are skipped. */
+/** Pass/fail against the channel's resolved standard (platform defaults + channel overrides). Limits set to null are skipped. */
 export const checkScores = (s: Partial<StandardScores>, std: Standard) => {
   const fails: string[] = [];
   const {pace, framing} = std;
@@ -37,4 +39,22 @@ export const withReviewScores = (man: {steps?: {id: string; standard?: Record<st
   step.standard = {...(step.standard ?? {}), [mode]: entry};
   man.updated = entry.checkedAt.slice(0, 10);
   return man;
+};
+
+/** Keys where a resolved standard differs from the platform default, e.g. ['pace.maxFrozenS']. Empty = pure default. */
+export const standardOverrides = (std: Standard): string[] => {
+  const d = DEFAULT_STANDARD;
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const out: string[] = [];
+  if (std.version !== d.version) out.push('version');
+  for (const k of ['maxFrozenS', 'maxBeatGapS'] as const) if (std.pace[k] !== d.pace[k]) out.push(`pace.${k}`);
+  for (const k of ['solid', 'focalBand'] as const) if (!same(std.framing[k], d.framing[k])) out.push(`framing.${k}`);
+  return out;
+};
+
+/** One line for `vp channel`: the limits a render is held to and where they come from. */
+export const describeStandard = (std: Standard) => {
+  const r = (x: readonly [number, number] | null) => (x ? `${pct(x[0])}-${pct(x[1])}` : 'not checked');
+  const o = standardOverrides(std);
+  return `standard v${std.version}: still <= ${std.pace.maxFrozenS}s, gap <= ${std.pace.maxBeatGapS}s, solid ${r(std.framing.solid)}, centre ${r(std.framing.focalBand)} (platform default${o.length ? `; channel overrides ${o.join(', ')}` : ''})`;
 };
