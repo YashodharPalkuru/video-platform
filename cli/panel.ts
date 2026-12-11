@@ -58,14 +58,14 @@ const outputs = (file: string) => {
   const slug = sb.meta.slug as string;
   const res: Record<string, {sheet?: string; mp4?: string; srt?: string; audio: {scene: string; url: string; timing: string; dur: number}[]}> = {};
   for (const lang of sb.meta.langs ?? ['en']) {
-    const d = `out/${slug}/${lang}`;
-    const mf = `public/voice/${slug}/${lang}/manifest.json`;
+    const d = `${OUT()}/${slug}/${lang}`;
+    const mf = `${PUBLIC()}/voice/${slug}/${lang}/manifest.json`;
     const m = existsSync(mf) ? JSON.parse(readFileSync(mf, 'utf8')) : null;
     res[lang] = {
       sheet: existsSync(`${d}/contact-sheet.png`) ? `/files/${d}/contact-sheet.png?t=${statSync(`${d}/contact-sheet.png`).mtimeMs}` : undefined,
       mp4: existsSync(`${d}/${slug}-${lang}.mp4`) ? `/files/${d}/${slug}-${lang}.mp4?t=${statSync(`${d}/${slug}-${lang}.mp4`).mtimeMs}` : undefined,
       srt: existsSync(`${d}/${slug}-${lang}.srt`) ? `/files/${d}/${slug}-${lang}.srt` : undefined,
-      audio: m ? Object.entries(m.scenes).map(([id, s]: [string, any]) => ({scene: id, url: `/files/public/${s.file}?h=${s.hash}`, timing: s.timing, dur: s.durationSec})) : [],
+      audio: m ? Object.entries(m.scenes).map(([id, s]: [string, any]) => ({scene: id, url: `/files/${PUBLIC()}/${s.file}?h=${s.hash}`, timing: s.timing, dur: s.durationSec})) : [],
     };
     if (m) (res[lang] as any).voice = `${m.provider} / ${m.voice}`;
   }

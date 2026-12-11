@@ -59,6 +59,8 @@ export const Scene = z.object({
   text: z.record(z.string(), Localized).default({}),
   motion: Motion.default({enter: 'cut', pace: 1, drift: true}),
   duration: Duration.default({min: 1.5, padBefore: 0.35, padAfter: 0.6}),
+  /** Script section this scene belongs to (e.g. cold_open, mechanism, close). Checked against channel.yaml factcheck.sections. */
+  section: z.string().regex(/^[a-z0-9_]+$/).optional(),
   /** Free-form note for the reviewer. Never rendered. */
   note: z.string().optional(),
   /** Units typed by hand on purpose (e.g. a US rule-of-thumb analogy). Silences the hand-typed-unit warning for this scene. */

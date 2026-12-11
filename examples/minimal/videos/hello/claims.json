@@ -1,0 +1,8 @@
+{
+ "story": "hello",
+ "claims": [],
+ "exempt": [
+  {"scene": "bars", "value": 3, "reason": "illustrative demo number, not a factual claim"},
+  {"scene": "bars", "value": 1, "reason": "illustrative demo number, not a factual claim"}
+ ]
+}

@@ -3,7 +3,8 @@ import {Lang, Storyboard, MARKER_RE, stripMarkers} from '../schema/storyboard';
 import {expandText, handTypedUnits, quantityRefs, Quantities} from './quantities';
 
 /** Channel component registry: name -> the React component and the zod schema of its props. */
-export type Registry = Record<string, {component: unknown; props: z.ZodTypeAny}>;
+/** Component name -> React component + zod props. `facts` (optional) lists the numbers in its props that are data claims; default: keys named value/values. */
+export type Registry = Record<string, {component: unknown; props: z.ZodTypeAny; facts?: (props: Record<string, any>) => Array<{where: string; value: number}>}>;
 
 export type Issue = {level: 'error' | 'warn'; where: string; msg: string};
 

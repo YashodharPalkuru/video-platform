@@ -10,11 +10,13 @@
  *   vp panel                       local web panel (keys, voices, jobs)
  *   vp schema                      JSON Schemas for this channel's storyboards
  *   vp channel                     check channel.yaml
+ *   vp check <video> [--stage voice]  numbers need sourced claims; pacing; translations
+ *   vp facts init|sources|description|script|schema <video>
  * <video> = a slug under the channel's videos folder, or a path to a storyboard .json.
  */
 import {fileURLToPath} from 'node:url';
 
-const COMMANDS: Record<string, string> = {validate: 'validate', voice: 'voice', stills: 'stills', render: 'render', make: 'make', approve: 'approve', audition: 'audition', panel: 'panel', schema: 'export-schema', channel: 'channel-check'};
+const COMMANDS: Record<string, string> = {validate: 'validate', voice: 'voice', stills: 'stills', render: 'render', make: 'make', approve: 'approve', audition: 'audition', panel: 'panel', schema: 'export-schema', channel: 'channel-check', check: 'facts', facts: 'facts'};
 const argv = process.argv.slice(2);
 const ci = argv.indexOf('--channel');
 if (ci >= 0) { process.chdir(argv[ci + 1]); argv.splice(ci, 2); }
@@ -24,5 +26,5 @@ if (!cmd || !COMMANDS[cmd]) {
   process.exit(cmd ? 2 : 0);
 }
 const mod = fileURLToPath(new URL(`./${COMMANDS[cmd]}.ts`, import.meta.url));
-process.argv = [process.argv[0], mod, ...rest]; // each command reads its args as if run directly
+process.argv = [process.argv[0], mod, ...(cmd === 'check' ? ['check', ...rest] : rest)]; // each command reads its args as if run directly
 await import(mod);

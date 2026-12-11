@@ -12,6 +12,27 @@ const VoicePick = z.object({
   model: z.string().optional().describe('provider model, e.g. eleven_multilingual_v2'),
 });
 
+export const FactCheck = z.object({
+  wpm: z.object({target: z.number().positive(), max: z.number().positive()}).default({target: 155, max: 175}),
+  /** Most narration seconds on one scene before a split is suggested. */
+  sceneSeconds: z.number().positive().default(15),
+  /** Most words in one on-screen string. */
+  screenWords: z.number().int().positive().default(6),
+  readWordsPerSecond: z.number().positive().default(3),
+  coldOpenSeconds: z.number().positive().default(45),
+  /** Other languages may run this much longer than English. */
+  langRatio: z.number().positive().default(1.4),
+  maxSourceAgeDays: z.number().int().positive().default(365),
+  shortSentenceShare: z.tuple([z.number(), z.number()]).default([0.45, 0.65]),
+  /** Phrases never allowed in narration (case-insensitive). */
+  banned: z.array(z.string()).default(['like and subscribe', 'smash that']),
+  /** Sections a full-length video must have (scene.section), checked with --target. */
+  sections: z.array(z.string()).default([]),
+  /** Target length in minutes for a full video, e.g. [5, 8]. */
+  targetMinutes: z.tuple([z.number(), z.number()]).optional(),
+});
+export type FactCheckRules = Omit<z.infer<typeof FactCheck>, 'targetMinutes'>;
+
 export const Channel = z.object({
   $schema: z.string().optional(),
   version: z.literal(1),
@@ -52,6 +73,8 @@ export const Channel = z.object({
     ledger: z.string().default('ledger/voice-credits.jsonl'),
     lessons: z.string().default('lessons').describe('performance lessons the skills read'),
   }).default({videos: 'videos', out: 'out', ledger: 'ledger/voice-credits.jsonl', lessons: 'lessons'}),
+  /** Rules for `vp check` (numbers need claims, pacing, banned words). Omitted keys use the platform defaults. */
+  factcheck: FactCheck.prefault({}),
   /** Free-form guidance the skills append to their prompts (tone, banned phrases, reference channels...). */
   content: z.record(z.string(), z.unknown()).default({}),
 });
