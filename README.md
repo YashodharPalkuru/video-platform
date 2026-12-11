@@ -59,6 +59,10 @@ node cli/vp.mjs --channel examples/minimal validate hello
 node cli/vp.mjs --channel examples/minimal stills hello   # needs Chrome; set REMOTION_BROWSER if needed
 ```
 
+## Build and packaging
+
+The package ships compiled JavaScript (`dist/`, plus `.d.ts` for the library entries), never `.ts` at runtime: Node refuses to strip types inside `node_modules`, so consumers need no `tsx` or `NODE_OPTIONS`. `npm run build` compiles `src/` and `cli/` one file to one file (esbuild; `import.meta.url` stays each module's own file). `npm pack`/`npm publish` run it via `prepack`. `npm run check:pack` installs the packed tarball into a scratch `node_modules` and imports every export with plain `node`, then runs the `vp` bin; CI and Release run it. In a source checkout `cli/vp.mjs` runs `cli/vp.ts` directly (`VP_USE_DIST=1` forces `dist/`). The bin still registers tsx, only for the channel's own TypeScript (`registry.tsx`).
+
 ## Install (GitHub Packages, private)
 
 Published by Actions → **Release** (main; publish on + `confirm_version`) as `@yashodharpalkuru/video-platform`. The repo name stays `@studio/video-platform` through an npm alias. In the channel repo:
