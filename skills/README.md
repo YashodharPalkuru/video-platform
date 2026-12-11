@@ -6,7 +6,7 @@ Eight Claude skills that take a video from topic to report. They hold the **meth
 |---|---|---|---|
 | 1 | video-topics | niche, seeds | `topics/log.md`, `videos/<slug>/brief.md` |
 | 2 | video-research | brief or script | `videos/<slug>/research.md`, `claims.json` |
-| 3 | video-script | brief + research | `videos/<slug>/script.md`, `storyboard.json` (English) |
+| 3 | video-script | brief + research | `videos/<slug>/script.md`, `beats.md` (beat sheet) |
 | 4 | video-visuals | script | `videos/<slug>/visuals/`, final `storyboard.json` |
 | 5 | video-localize | approved English storyboard | other languages filled, `localize/review.md` |
 | 6 | video-thumbnail | script or topic | `videos/<slug>/thumbnails/` |
@@ -33,7 +33,7 @@ my-channel/
   lessons/             topic.md script.md thumbnail.md
   topics/log.md
   performance/history.csv
-  videos/<slug>/       brief.md research.md claims.json script.md storyboard.json visuals/ localize/ thumbnails/ publish/ report-d7.md
+  videos/<slug>/       brief.md research.md claims.json script.md beats.md storyboard.json visuals/ localize/ thumbnails/ publish/ report-d7.md
 ```
 
 Tools the skills call: `vp validate | check | facts | voice | stills | render | master` (this repo's CLI, a devDependency of the channel) and the Python helpers inside each skill folder.

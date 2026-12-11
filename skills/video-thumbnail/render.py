@@ -42,8 +42,14 @@ def rich(s):
     return re.sub(r"_(.+?)_", r'<span class="u">\1</span>', s)
 
 
+def safe_xy():
+    """size.safe: one number (all sides) or {"x": px, "y": px}."""
+    v = TOK["size"]["safe"]
+    return (v, v) if isinstance(v, (int, float)) else (v["x"], v["y"])
+
+
 def base_css(theme):
-    c = TOK["color"][theme]; f = TOK["font"]; t = TOK["type"]; g = TOK["grid"]; z = TOK["size"]
+    c = TOK["color"][theme]; f = TOK["font"]; t = TOK["type"]; g = TOK["grid"]; z = TOK["size"]; sx, sy = safe_xy()
     return f"""{font_css()}
 *{{margin:0;padding:0;box-sizing:border-box}}
 html,body{{width:{z['w']}px;height:{z['h']}px;overflow:hidden}}
@@ -51,7 +57,7 @@ body{{background:{c['bg']};color:{c['ink']};font-family:'{f['head']}',sans-serif
  background-image:radial-gradient({c['dot']} {g['dot']/2}px,transparent {g['dot']/2+0.4}px);background-size:{g['gap']}px {g['gap']}px;background-position:{g['gap']/2}px {g['gap']/2}px}}
 .a{{color:{c['accentText']}}}
 .u{{text-decoration:underline;text-decoration-color:{c['accent']};text-decoration-thickness:.09em;text-underline-offset:.12em}}
-.label{{position:absolute;left:{z['safe']}px;top:{z['safe']-8}px;font:{f['labelWeight']} {t['label']}px '{f['label']}',monospace;letter-spacing:.08em;text-transform:uppercase;color:{c['ink2']};display:flex;align-items:center;gap:12px;z-index:3}}
+.label{{position:absolute;left:{sx}px;top:{sy-8}px;font:{f['labelWeight']} {t['label']}px '{f['label']}',monospace;letter-spacing:.08em;text-transform:uppercase;color:{c['ink2']};display:flex;align-items:center;gap:12px;z-index:3}}
 .label i{{width:16px;height:16px;border-radius:50%;background:{c['accent']};display:inline-block}}
 .head{{font-weight:{f['headWeight']};letter-spacing:{f['headTracking']};word-spacing:.06em;line-height:{f['headLeading']}}}
 .vis{{position:absolute;top:0;height:100%;z-index:1}}
@@ -78,7 +84,7 @@ def visual(v, side, width):
 
 
 def layout(v):
-    t = TOK["type"]; s = TOK["size"]["safe"]
+    t = TOK["type"]; s = safe_xy()[0]
     lab = f'<div class="label"><i></i>{html.escape(v["label"])}</div>' if v.get("label") else ""
     L = v["layout"]
     if L == "statement":  # idea hook: text left, visual right

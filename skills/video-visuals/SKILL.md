@@ -6,7 +6,7 @@ description: Plan a video's visuals between script and storyboard for any channe
 # Video visuals
 
 Runs after video-script, before voice and render: topic → research → script → VISUALS → storyboard → voice → render → review.
-Input: the script with `{#marker}` tokens, the claims sheet and research notes.
+Input: the script with `{#marker}` tokens and its beat sheet (`videos/<slug>/beats.md`, from video-script), the claims sheet and research notes.
 Output in `videos/<slug>/visuals/`:
 1. `visual-plan.md`: one row per beat.
 2. `gaps.md`: what the channel's components lack and where each missing piece gets built.
@@ -22,7 +22,7 @@ The playbook holds the channel's **design frame**: theme, fonts and roles, accen
 
 ## 1. Visual plan
 
-Columns: scene id (section prefix + 2 digits) · narration (first words and markers) · shot type (real object | map | device | globe/space | diagram | data | type | breath) · what the viewer sees (hero object and what changes) · motion (camera + element moves) · component (existing, NEW-CORE or NEW-CHANNEL) · assets (ids) · accent (the one accent element) · sfx (optional).
+Columns: scene id (section prefix + 2 digits) · narration (first words and markers) · shot type (real object | map | device | globe/space | diagram | data | type | breath) · what the viewer sees (hero object and what changes) · motion (camera + element moves) · beats (one big beat per clause: its `{#marker}` and the gap to the next beat) · component (existing, NEW-CORE or NEW-CHANNEL) · assets (ids) · accent (the one accent element) · sfx (optional).
 
 Shot rules:
 - Show the real thing first, then the diagram.
@@ -60,7 +60,28 @@ Pick 4-6 scenes covering different shot types, every NEW component and the cold 
 
 ## 5. Storyboard
 
-Platform schema (`vp schema`): markers from the script; `at`/`…At` props take TimeRefs; all on-screen words in `text` as `$text.key`; units via quantities; props strict; `sfx`, `music`, `motion.transition` as needed. Leave other languages to video-localize. Voices come from `channel.yaml voices`. Then `vp validate`, `vp check`, `vp stills`, and check the contact sheet.
+Write `videos/<slug>/storyboard.json` in the platform schema (`vp schema` prints it). Components and props come from the channel registry (`channel.yaml remotion.registry`); props are strict.
+
+```json
+{
+  "version": 1,
+  "meta": {"slug": "how-x-works", "title": {"en": "..."}, "theme": "dark", "langs": ["en"]},
+  "scenes": [
+    {"id": "cold-01", "section": "cold_open", "component": "Title",
+     "narration": {"en": "A {#dot}dot appears. It knows where you are to within {q:accuracy}."},
+     "props": {"title": "$text.big", "at": "@dot"},
+     "text": {"big": {"en": "{q:accuracy}"}},
+     "sfx": [{"sound": "tick", "at": "@dot"}]}
+  ],
+  "quantities": {"accuracy": {"value": 4.9, "unit": "m", "source": "gps-accuracy"}}
+}
+```
+
+- Scene ids, sections, markers and quantities come from the beat sheet. `meta.theme` (dark or light) is required: pick it per video in the visual plan with a one-line reason; the owner approves it at the style frames.
+- Props named `at` or ending in `At` take `"@marker"`, `"@marker+0.4"`, seconds or `"end-0.5"`. Scene length follows the voice; `duration: {padAfter: 1}` for a beat, `{fixed: n}` for a silent scene.
+- Every on-screen word goes in `text` as `"$text.key"`, never typed into props; units via `{q:key}`.
+- `sfx`, `music`, `motion.transition` as needed. Leave other languages to video-localize. Voices come from `channel.yaml voices`.
+- Then `vp validate`, `vp check`, `vp stills`, and check the contact sheet against the plan; fix overlaps before handing over.
 
 ## Checklist (pass/fail)
 

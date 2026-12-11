@@ -86,6 +86,7 @@ Inputs table
 
 ## Upload checklist (copy into each pack)
 - [ ] Video = final render (`vp master` applied, `vp master --check` ok), watched fully; SRT matches
+- [ ] Its render passed the channel's visual standard (`out/<slug>/<lang>/render.json` ok, or the review page shows PASS)
 - [ ] Title = thumbnail pick; thumbnail uploaded; optional Test & compare
 - [ ] Description pasted; chapter times from the real plan.json, first `0:00`
 - [ ] Every source URL opens

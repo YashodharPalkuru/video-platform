@@ -5,7 +5,7 @@ description: Adapt an approved English storyboard into natural spoken versions i
 
 # Video localizer
 
-Runs after the English storyboard is approved and validates. Output goes to voice and then a **native-speaker read-through, which is mandatory**. This skill drafts; it does not sign off.
+Runs after the English storyboard (written by video-visuals) validates. Output goes to the **free draft voice** first (`vp voice <slug>`, no credits) so timing and length can be checked, then a **native-speaker read-through, which is mandatory**. Only after that read-through may the owner run `vp approve <slug> script` for the language and paid voice be spent (`vp voice <slug> --final`). This skill drafts; it does not sign off.
 
 Target languages: `meta.langs` of the storyboard (subset of `channel.yaml languages`) minus English.
 
@@ -28,7 +28,8 @@ Workflow: write `adaptations.md` → one draft per language (`draft-<lang>.json`
 
 1. **Read the whole English script first.** Note the running example, callbacks, puzzles and payoffs; they must survive even if sentences change.
 2. **Decide adaptations once, for the whole video**, at the top of `review.md`:
-   - Units: quantities (`{q:key}`) already speak each language's system (`channel.yaml units`). Hand-typed numbers with units: convert to round spoken numbers and keep toy-model arithmetic consistent after conversion.
+   - Units: never retype a number with a unit. Keep the quantity token: `{q:key}` in narration is spoken in the language's system (`channel.yaml units`); in `text` it renders both systems (the language's own first). When the unit word must inflect in the sentence, use `{q:key:n}` (number only) and write the unit word yourself. A hand-typed unit is a `vp validate` warning; fix it with a token. Keep toy-model arithmetic consistent.
+   - Unit-dependent analogies (thunder: a mile every 5 s) are scenes marked `manualUnits`: write a version in the language's system instead of converting.
    - Familiar comparisons: swap a reference only when it would not land for this audience. Keep people, dates and places of the real story.
    - Sourced numbers must still match the source after conversion.
 3. **Write each scene as speech**, the way the narrator would say it to a friend. Meaning, not words. Sentence breaks may move; scene boundaries may not.
@@ -49,3 +50,7 @@ Workflow: write `adaptations.md` → one draft per language (`draft-<lang>.json`
 - Proper nouns: standard spelling in the target script; keep brands and acronyms as in English on screen.
 - Do not edit English; note problems in `review.md`.
 - Native-speaker review (`translation-<lang>` sign-off in `claims.json`) before paid voice. `vp check <slug> --stage voice` enforces it.
+
+Also:
+- On-screen words keep the English sizes (the channel visual standard sets them). If a translated keyword or label is too wide to sit beside its object without covering it, shorten it (1-3 words); never shrink the type.
+- Every `{#marker}` from English must be in each language before the draft voice: missing markers give rough on-screen timing.

@@ -1,6 +1,6 @@
 ---
 name: video-script
-description: Write a YouTube explainer script for any channel (length, audience and voice from channel.yaml and its playbook) with claims, storyboard JSON and a quality checklist, from a topic brief and research.
+description: Write a YouTube explainer script for any channel (length, audience and voice from channel.yaml and its playbook) with claims, a beat sheet for video-visuals and a quality checklist, from a topic brief and research.
 ---
 
 # Video script writer
@@ -9,7 +9,7 @@ Input: a topic brief (`videos/<slug>/brief.md`) and research (`videos/<slug>/res
 Output, in order:
 1. **Claims**: every fact, number, date and name the script uses, each with its claim id from research. Use only VERIFIED and ESTIMATE rows (WEAK only with its hedge). Mark any new fact `[VERIFY]`; it must pass video-research fact-check mode before voicing.
 2. **Script** `videos/<slug>/script.md`: narration only, section headers in brackets, length from `factcheck.targetMinutes` (default 5-8 min) at `factcheck.wpm.target` (default 155 wpm).
-3. **Storyboard** `videos/<slug>/storyboard.json` (English), which must pass `vp validate <slug>` and `vp check <slug>`.
+3. **Beat sheet** `videos/<slug>/beats.md`: one row per planned scene, handed to video-visuals, which plans the shots and writes the storyboard JSON.
 4. **Checklist result**: pass/fail per line.
 
 ## Channel context (do this first)
@@ -50,34 +50,21 @@ Every 60-90 s something must turn: a catch, a question, a number reveal, a story
 9. One analogy per hard concept, then map each part to the real component.
 10. Banned: `factcheck.banned` plus hype words, superlatives without a source, ALL-CAPS, mid-script calls to action.
 
-## Storyboard JSON
+## Beat sheet (hand-off to video-visuals)
 
-The platform schema (`vp schema` prints it). Components and their props come from the channel registry (`channel.yaml remotion.registry`); props are strict.
+Write for the picture: every clause names something that can be shown changing (an object, a number, a movement, a comparison). Cut or rewrite clauses that are pure talk with nothing to show. Pace (the channel visual standard wins): one big visual beat per clause, a big change at least every 2.8 s, nothing frozen for more than 1.5 s, so a clause runs about 1-2.5 s of speech; split long sentences. On-screen keywords render large, so keep each to 1-3 words.
 
-```json
-{
-  "version": 1,
-  "meta": {"slug": "how-x-works", "title": {"en": "..."}, "theme": "dark", "langs": ["en"]},
-  "scenes": [
-    {"id": "cold-01", "section": "cold_open", "component": "Title",
-     "narration": {"en": "A {#dot}dot appears. It knows where you are to within {q:accuracy}."},
-     "props": {"title": "$text.big", "at": "@dot"},
-     "text": {"big": {"en": "{q:accuracy}"}},
-     "sfx": [{"sound": "tick", "at": "@dot"}]}
-  ],
-  "quantities": {"accuracy": {"value": 4.9, "unit": "m", "source": "gps-accuracy"}}
-}
-```
+Put `{#marker}` tokens in the narration right before the word a visual lands on, one per clause. Then one table row per scene (3-15 s, roughly one scene per one or two narration sentences):
 
-Rules:
-- **Scene ids** carry a section prefix (`cold-`, `primer-`, `problem-`, `mech-`, `hist-`, `twist-`, `big-`, `close-` + two digits) and `section` is set; publish builds chapters from them.
-- **Timing**: `{#marker}` inline before the word a visual lands on. Props named `at` or ending in `At` take `"@marker"`, `"@marker+0.4"`, seconds or `"end-0.5"`. Scene length follows the voice; `duration: {padAfter: 1}` for a beat, `{fixed: n}` for a silent scene.
-- **Every on-screen word** goes in `text` and is referenced as `"$text.key"`. Physical numbers go in `quantities` (with `source` = claim id) and appear as `{q:key}` so each language gets its own units.
-- Other languages are left out here; video-localize adds them with the same markers.
-- On-screen text ≤ `factcheck.screenWords` (default 6) and never a copy of the narration. Design frame (theme, fonts, accent rules) is in the visuals playbook.
-- Narration must match the picture: never name a colour or object the scene doesn't show.
-- Pace (channel visual standard wins): the picture never holds still > 1.5 s and a big change lands at least every 2.8 s. Write short clauses that each name one showable thing, with a marker on the word each lands on (about one every 1.5-2 s).
-- Then run `vp validate <slug>`, `vp check <slug>`, `vp stills <slug>` and look at the contact sheet.
+| Column | What goes in it |
+|---|---|
+| Scene id | Section prefix (`cold-`, `primer-`, `problem-`, `mech-`, `hist-`, `twist-`, `big-`, `close-`) + two digits; publish builds chapters from them |
+| Narration | The line with its markers. Physical numbers as `{q:key}` (each language speaks its own units, `channel.yaml units`) |
+| Picture | The idea the picture must show |
+| On-screen text | ≤ `factcheck.screenWords` (default 6) words, never a copy of the narration; quantities show both unit systems when the channel's languages differ |
+| Claim | Claim id behind any number |
+
+List the quantities once under the table (`key: value unit, claim id`). Stop there: video-visuals plans the shots, checks gaps, gets style frames approved and writes `storyboard.json`. Narration must match the picture: never name a colour or object the scene won't show.
 
 ## Quality checklist (report pass/fail)
 
@@ -94,8 +81,7 @@ Rules:
 | 9 | Word count fits the target length |
 | 10 | Short-sentence share in range; no banned words; units per channel |
 | 11 | No line or distinctive phrase copied from reference channels |
-| 12 | Storyboard validates; every narration sentence covered; every visual timed to a marker; on-screen text in `text` |
-| 13 | Pace: a marker for every clause; after render, the motion check passes |
+| 12 | Beat sheet: every narration sentence covered; one marker per clause and every clause picturable; scene ids carry section prefixes; on-screen text within the word limit, both unit systems where needed |
 
 ## Human gate
 
