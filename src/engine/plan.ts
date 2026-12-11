@@ -77,18 +77,20 @@ const resolveProps = (value: unknown, key: string, ctx: Parameters<typeof resolv
   return value;
 };
 
-export const pick = (l: ({en: string} & Record<string, string | undefined>) | undefined, lang: Lang) => (l ? (l[lang] ?? l.en) : '');
+/** Text in `lang`, else the base language (default en), else ''. */
+export const pick = (l: Record<string, string | undefined> | undefined, lang: Lang, base = 'en') => (l ? (l[lang] ?? l[base] ?? '') : '');
 
 /** Turn storyboard + voice manifest into frame-exact scene timings. Pure: used by Remotion and by node scripts. */
 export const buildPlan = (sb: Storyboard, lang: Lang, manifest: VoiceManifest | null): Plan => {
   const fps = sb.meta.fps;
+  const base = sb.meta.base ?? 'en';
   const warnings: string[] = [];
   let cursor = 0;
   const qs = sb.quantities ?? {};
   const scenes: PlannedScene[] = sb.scenes.map((s) => {
     const missingQ = (k: string) => warnings.push(`${s.id}: quantity "${k}" is not defined`);
-    const narr = expandNarration(pick(s.narration, lang), lang, qs, missingQ);
-    if (s.narration && lang !== 'en' && !s.narration[lang]) warnings.push(`${s.id}: no ${lang} narration, using English`);
+    const narr = expandNarration(pick(s.narration, lang, base), lang, qs, missingQ);
+    if (s.narration && lang !== base && !s.narration[lang]) warnings.push(`${s.id}: no ${lang} narration, using ${base}`);
     let voice: Omit<SceneVoice, 'file'> & {file?: string} | null = null;
     if (narr && stripMarkers(narr)) voice = manifest?.scenes[s.id] ?? estimateVoice(narr, lang);
     if (narr && !manifest?.scenes[s.id]) warnings.push(`${s.id}: no voice for ${lang}, timing estimated`);
@@ -113,8 +115,8 @@ export const buildPlan = (sb: Storyboard, lang: Lang, manifest: VoiceManifest | 
           warnings.push(`${s.id}: $text.${k} is not defined`);
           return `?${k}`;
         }
-        if (lang !== 'en' && !t[lang]) warnings.push(`${s.id}: no ${lang} for text.${k}, using English`);
-        return expandText(pick(t, lang), lang, qs, missingQ);
+        if (lang !== base && !t[lang]) warnings.push(`${s.id}: no ${lang} for text.${k}, using ${base}`);
+        return expandText(pick(t, lang, base), lang, qs, missingQ);
       },
       q: (v: string) => expandText(v, lang, qs, missingQ),
     };

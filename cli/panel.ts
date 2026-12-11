@@ -108,8 +108,8 @@ const server = createServer(async (req, res) => {
       const f = safeStoryboard(url.searchParams.get('file') ?? '');
       const sb = JSON.parse(readFileSync(f, 'utf8'));
       const first = sb.scenes.find((s: any) => s.narration);
-      const samples = Object.fromEntries((sb.meta.langs ?? ['en']).map((l: string) => [l, splitMarkers(expandNarration(first?.narration?.[l] ?? first?.narration?.en ?? 'Hello', l, sb.quantities ?? {})).text]));
-      return send(res, 200, {title: sb.meta.title?.en, slug: sb.meta.slug, langs: sb.meta.langs ?? ['en'], voice: sb.voice ?? {provider: {}, voice: {}}, samples, outputs: outputs(f)});
+      const samples = Object.fromEntries((sb.meta.langs ?? ['en']).map((l: string) => [l, splitMarkers(expandNarration(first?.narration?.[l] ?? first?.narration?.[sb.meta.base ?? 'en'] ?? 'Hello', l, sb.quantities ?? {})).text]));
+      return send(res, 200, {title: sb.meta.title?.[sb.meta.base ?? 'en'], slug: sb.meta.slug, langs: sb.meta.langs ?? ['en'], voice: sb.voice ?? {provider: {}, voice: {}}, samples, outputs: outputs(f)});
     }
     if (req.method === 'GET' && path === '/api/voices') {
       const p = PROVIDERS[url.searchParams.get('provider') ?? ''];

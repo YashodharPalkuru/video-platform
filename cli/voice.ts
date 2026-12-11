@@ -90,7 +90,7 @@ export const runVoice = async (sb: Storyboard, langs: Lang[], opts: VoiceOpts = 
     const model = modelOf(providerName, lang);
     const lines: Job['lines'] = [];
     for (const s of sb.scenes) {
-      const raw = s.narration?.[lang] ?? s.narration?.en;
+      const raw = s.narration?.[lang] ?? s.narration?.[sb.meta.base ?? 'en'];
       if (!raw) continue;
       const narr = expandNarration(raw, lang, sb.quantities ?? {}, (k) => console.warn(`  ! ${s.id}: quantity "${k}" is not defined`));
       const {text, at} = splitMarkers(narr);

@@ -15,7 +15,7 @@ import {PUBLIC, loadChannel, loadRegistry} from './channel';
 
 const file = fileArg();
 if (!file) { console.error('usage: vp make <video> [--lang en,te] [--approve]'); process.exit(2); }
-const {ok, issues, storyboard} = validateStoryboard(JSON.parse(readFileSync(file, 'utf8')), await loadRegistry(), loadChannel().languages);
+const {ok, issues, storyboard} = validateStoryboard(JSON.parse(readFileSync(file, 'utf8')), await loadRegistry(), loadChannel().languages, undefined, loadChannel().baseLanguage);
 for (const i of issues) console.log(`${i.level}  ${i.where}: ${i.msg}`);
 if (!ok || !storyboard) process.exit(1);
 const langs = (arg('lang')?.split(',') ?? storyboard.meta.langs) as Lang[];

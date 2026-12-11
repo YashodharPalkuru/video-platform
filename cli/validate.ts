@@ -7,7 +7,7 @@ import {loadChannel, loadRegistry, PUBLIC} from './channel';
 const file = fileArg();
 if (!file) { console.error('usage: vp validate <video-slug | path/storyboard.json>'); process.exit(2); }
 const ch = loadChannel();
-const r = validateStoryboard(JSON.parse(readFileSync(file, 'utf8')), await loadRegistry(), ch.languages, ch.transitions);
+const r = validateStoryboard(JSON.parse(readFileSync(file, 'utf8')), await loadRegistry(), ch.languages, ch.transitions, ch.baseLanguage);
 const issues = r.issues;
 // Sounds: every sfx / music bed is a channel.yaml sounds id, a file under public/, or an https URL.
 if (r.storyboard) {

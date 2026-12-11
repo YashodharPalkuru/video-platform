@@ -23,11 +23,11 @@ const textRefsOf = (v: unknown, out = new Set<string>()): Set<string> => {
   else if (v && typeof v === 'object') Object.values(v).forEach((x) => textRefsOf(x, out));
   return out;
 };
-const subText = (v: unknown, t: Record<string, {en: string}>, qs: Quantities = {}): unknown =>
-  typeof v === 'string' && v.startsWith('$text.') ? expandText(t[v.slice(6)]?.en ?? 'x', 'en', qs)
-  : typeof v === 'string' && v.startsWith('$q.') ? expandText(v, 'en', qs)
-  : Array.isArray(v) ? v.map((x) => subText(x, t, qs))
-  : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, subText(x, t, qs)])) : v;
+const subText = (v: unknown, t: Record<string, Record<string, string | undefined>>, qs: Quantities = {}, base = 'en'): unknown =>
+  typeof v === 'string' && v.startsWith('$text.') ? expandText(t[v.slice(6)]?.[base] ?? 'x', base, qs)
+  : typeof v === 'string' && v.startsWith('$q.') ? expandText(v, base, qs)
+  : Array.isArray(v) ? v.map((x) => subText(x, t, qs, base))
+  : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, subText(x, t, qs, base)])) : v;
 /** Props named unit/suffix/prefix whose value is a convertible unit (km, ft, mph...): one system only. */
 const CONVERTIBLE = /^\s*(km|m|mi|ft|kg|lb|lbs|mph|km\/h|kph|°\s?[CF]|miles?|feet|met(er|re)s?|kilomet(er|re)s?)\s*$/i;
 const unitPropsOf = (v: unknown, path = '', out: [string, string][] = []): [string, string][] => {
@@ -47,7 +47,7 @@ const stringsOf = (v: unknown, out: string[] = []): string[] => {
 };
 
 /** Full check: schema, component names, component props, markers, text keys, quantities, hand-typed units, per-language coverage. */
-export const validateStoryboard = (raw: unknown, registry: Registry, channelLangs?: string[], transitions?: string[]): {ok: boolean; issues: Issue[]; storyboard?: Storyboard} => {
+export const validateStoryboard = (raw: unknown, registry: Registry, channelLangs?: string[], transitions?: string[], channelBase?: string): {ok: boolean; issues: Issue[]; storyboard?: Storyboard} => {
   const issues: Issue[] = [];
   const parsed = Storyboard.safeParse(raw);
   if (!parsed.success) {
@@ -55,6 +55,9 @@ export const validateStoryboard = (raw: unknown, registry: Registry, channelLang
     return {ok: false, issues};
   }
   const sb = parsed.data;
+  const base = sb.meta.base;
+  if (channelBase && base !== channelBase) issues.push({level: 'error', where: 'meta.base', msg: `base language is "${base}" but channel.yaml baseLanguage is "${channelBase}"; set meta.base`});
+  if (!sb.meta.langs.includes(base)) issues.push({level: 'warn', where: 'meta.langs', msg: `base language "${base}" is not in meta.langs`});
   if (channelLangs) for (const l of sb.meta.langs) if (!channelLangs.includes(l)) issues.push({level: 'error', where: 'meta.langs', msg: `"${l}" is not in channel.yaml languages (${channelLangs.join(', ')})`});
   const qs = sb.quantities;
   const usedQ = new Set<string>();
@@ -65,16 +68,16 @@ export const validateStoryboard = (raw: unknown, registry: Registry, channelLang
     ids.add(s.id);
     const reg = registry[s.component];
     if (!reg) { issues.push({level: 'error', where: w, msg: `unknown component "${s.component}". Known: ${Object.keys(registry).join(', ')}`}); continue; }
-    const pr = reg.props.safeParse(subText(s.props, s.text, qs));
+    const pr = reg.props.safeParse(subText(s.props, s.text, qs, base));
     if (!pr.success) for (const e of pr.error.issues) issues.push({level: 'error', where: `${w}.props.${e.path.join('.')}`, msg: e.message});
     for (const k of textRefsOf(s.props)) if (!s.text[k]) issues.push({level: 'error', where: w, msg: `$text.${k} used but not defined in text`});
     const refs = refsOf(s.props);
     refsOf((s.sfx ?? []).map((x) => x.at), refs);
     for (const lang of sb.meta.langs) {
       const narr = s.narration?.[lang as Lang];
-      if (s.narration && !narr) issues.push({level: lang === 'en' ? 'error' : 'warn', where: w, msg: `missing ${lang} narration`});
+      if (s.narration && !narr) issues.push({level: lang === base ? 'error' : 'warn', where: w, msg: `missing ${lang} narration`});
       for (const [k, t] of Object.entries(s.text)) if (!t[lang as Lang]) issues.push({level: 'warn', where: w, msg: `text.${k} missing ${lang}`});
-      const have = markersOf(narr ?? s.narration?.en);
+      const have = markersOf(narr ?? s.narration?.[base]);
       for (const r of refs) if (!have.has(r)) issues.push({level: 'error', where: w, msg: `@${r} used in props but no {#${r}} in ${lang} narration`});
       if (narr && !stripMarkers(narr)) issues.push({level: 'warn', where: w, msg: `${lang} narration is only markers`});
     }

@@ -47,8 +47,8 @@ export type GateT = string;
 export const STAGE_NAMES = ['draft', 'voice', 'upload'] as const;
 export type Stage = (typeof STAGE_NAMES)[number];
 /** Which sign-offs a stage needs, for a channel's languages. */
-export function stageGates(stage: Stage, langs: string[]): string[] {
-  const tr = langs.filter((l) => l !== 'en').map((l) => `translation-${l}`);
+export function stageGates(stage: Stage, langs: string[], base = 'en'): string[] {
+  const tr = langs.filter((l) => l !== base).map((l) => `translation-${l}`);
   if (stage === 'draft') return [];
   if (stage === 'voice') return ['topic', 'research', 'script', 'storyboard', ...tr];
   return [...BASE_GATES.slice(0, 4), ...tr, ...BASE_GATES.slice(4)];

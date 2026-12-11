@@ -7,7 +7,7 @@ description: Adapt an approved English storyboard into natural spoken versions i
 
 Runs after the English storyboard (written by video-visuals) validates. Output goes to the **free draft voice** first (`vp voice <slug>`, no credits) so timing and length can be checked, then a **native-speaker read-through, which is mandatory**. Only after that read-through may the owner run `vp approve <slug> script` for the language and paid voice be spent (`vp voice <slug> --final`). This skill drafts; it does not sign off.
 
-Target languages: `meta.langs` of the storyboard (subset of `channel.yaml languages`) minus English.
+Target languages: `meta.langs` of the storyboard (subset of `channel.yaml languages`) minus the base language (`meta.base`, from `channel.yaml baseLanguage`, default English). "English" below means the base language.
 
 ## Channel context (do this first)
 

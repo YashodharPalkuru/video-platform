@@ -24,9 +24,9 @@ export const DEFAULT_AUDITION_TEXT: Record<string, string> = {
 const args = process.argv.slice(2);
 const get = (k: string) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : undefined; };
 loadEnv();
-const lang = get('lang') ?? 'en';
-const outDir = get('out') ?? join(OUT(), 'audition', lang);
 const ch = loadChannel();
+const lang = get('lang') ?? ch.baseLanguage;
+const outDir = get('out') ?? join(OUT(), 'audition', lang);
 const text = get('text') ?? ch.voices.auditionText?.[lang] ?? DEFAULT_AUDITION_TEXT[lang];
 const lib = loadLibrary(process.env.VOICE_LIBRARY ?? ch.voices.library);
 const want = get('voices')?.split(',').map((s) => s.trim().toLowerCase());
