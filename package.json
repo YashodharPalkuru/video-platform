@@ -1,6 +1,6 @@
 {
   "name": "@studio/video-platform",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "type": "module",
   "description": "Channel-agnostic YouTube video pipeline: storyboard engine, vp CLI, voice providers, credit gates. Channels plug in with channel.yaml and a component registry.",
   "repository": {
@@ -14,22 +14,35 @@
     "vp": "cli/vp.mjs"
   },
   "exports": {
-    ".": "./src/index.ts",
-    "./schema": "./src/schema/storyboard.ts",
-    "./render": "./src/render/createVideo.tsx",
-    "./webpack": "./cli/webpack-override.ts",
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    },
+    "./schema": {
+      "types": "./dist/src/schema/storyboard.d.ts",
+      "default": "./dist/src/schema/storyboard.js"
+    },
+    "./render": {
+      "types": "./dist/src/render/createVideo.d.ts",
+      "default": "./dist/src/render/createVideo.js"
+    },
+    "./webpack": {
+      "types": "./dist/cli/webpack-override.d.ts",
+      "default": "./dist/cli/webpack-override.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
-    "cli",
-    "src",
+    "dist",
+    "cli/vp.mjs",
     "skills",
     ".claude-plugin",
-    "README.md",
-    "!**/*.test.ts",
-    "!cli/align/test_*.py"
+    "README.md"
   ],
   "scripts": {
+    "build": "node scripts/build.mjs",
+    "prepack": "node scripts/build.mjs",
+    "check:pack": "node scripts/check-pack.mjs",
     "test": "tsx --test src/engine/*.test.ts src/schema/*.test.ts test/*.test.ts",
     "typecheck": "tsc -p .",
     "vp": "node cli/vp.mjs"
@@ -50,6 +63,7 @@
     "@remotion/renderer": "4.0.549",
     "@types/node": "22.20.8",
     "@types/react": "18.3.12",
+    "esbuild": "0.28.1",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "remotion": "4.0.549",

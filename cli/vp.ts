@@ -16,6 +16,7 @@
  *   vp facts init|sources|description|script|schema <video>
  * <video> = a slug under the channel's videos folder, or a path to a storyboard .json.
  */
+import {extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const COMMANDS: Record<string, string> = {validate: 'validate', voice: 'voice', stills: 'stills', render: 'render', make: 'make', approve: 'approve', audition: 'audition', panel: 'panel', schema: 'export-schema', channel: 'channel-check', check: 'facts', facts: 'facts', master: 'master', bench: 'bench'};
@@ -27,6 +28,7 @@ if (!cmd || !COMMANDS[cmd]) {
   console.log(`usage: vp <${Object.keys(COMMANDS).join('|')}> [args]   (see cli/vp.ts)`);
   process.exit(cmd ? 2 : 0);
 }
-const mod = fileURLToPath(new URL(`./${COMMANDS[cmd]}.ts`, import.meta.url));
+const ext = extname(fileURLToPath(import.meta.url)); // .ts from source, .js from the published dist/
+const mod = fileURLToPath(new URL(`./${COMMANDS[cmd]}${ext}`, import.meta.url));
 process.argv = [process.argv[0], mod, ...(cmd === 'check' ? ['check', ...rest] : rest)]; // each command reads its args as if run directly
 await import(mod);

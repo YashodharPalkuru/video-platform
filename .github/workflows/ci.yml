@@ -17,3 +17,5 @@ jobs:
       - run: node cli/vp.mjs --channel examples/minimal channel
       - run: node cli/vp.mjs --channel examples/minimal validate hello
       - run: node cli/vp.mjs --channel examples/minimal check hello
+      - name: Packed tarball runs without a TypeScript loader
+        run: npm run check:pack

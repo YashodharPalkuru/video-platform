@@ -42,6 +42,8 @@ jobs:
         run: |
           node cli/vp.mjs --channel examples/minimal channel
           node cli/vp.mjs --channel examples/minimal validate hello
+      - name: Packed tarball runs without a TypeScript loader
+        run: npm run check:pack
       - name: Name for the registry (scope = repo owner, lower case)
         id: meta
         run: |
