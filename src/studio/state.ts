@@ -1,0 +1,172 @@
+/**
+ * What the studio app shows for a channel and its videos, read from the channel repo. Node only.
+ * Everything is derived from files on disk, so a skill, a vp command or a hand edit all show up the same way.
+ */
+import {existsSync, readdirSync, readFileSync, statSync} from 'node:fs';
+import {basename, dirname, join, relative, resolve} from 'node:path';
+import {parse} from 'yaml';
+import {Channel} from '../schema/channel';
+import {STEPS, StepDef, fillPath, OutputKind} from './steps';
+import {Approvals, Comment, decisionState, DecisionState, fingerprint, readApprovals, readComments, sceneFingerprint} from './review';
+import {paidGate, narrationHash} from '../engine/gates';
+
+export const loadChannelAt = (dir: string): Channel => {
+  const file = ['channel.yaml', 'channel.yml'].map((f) => join(dir, f)).find(existsSync);
+  if (!file) throw new Error(`no channel.yaml in ${dir}`);
+  const r = Channel.safeParse(parse(readFileSync(file, 'utf8')));
+  if (!r.success) throw new Error(`${file} is invalid: ${r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
+  return r.data;
+};
+
+export const listVideos = (root: string, ch: Channel) => {
+  const dir = join(root, ch.paths.videos);
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, {withFileTypes: true}).filter((d) => d.isDirectory() && !d.name.startsWith('.')).map((d) => d.name).sort();
+};
+
+const readJsonSafe = (f: string): any => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
+
+/** Expand one path (with an optional "*" in the last segment) to the files that exist, relative to root. */
+export const expand = (root: string, rel: string): string[] => {
+  const name = basename(rel);
+  if (!name.includes('*')) return existsSync(join(root, rel)) && statSync(join(root, rel)).isFile() ? [rel] : [];
+  const dir = dirname(rel);
+  if (!existsSync(join(root, dir))) return [];
+  const [pre, post] = name.split('*');
+  return readdirSync(join(root, dir)).filter((f) => f.startsWith(pre) && f.endsWith(post)).sort().map((f) => join(dir, f));
+};
+
+export type OutputFile = {label: string; kind: OutputKind; path: string; lang?: string; mtime: number; size: number};
+export type StepStatus = 'skip' | 'todo' | 'review' | 'approved' | 'changes' | 'stale';
+export type StepState = {
+  id: string; name: string; runner: StepDef['runner']; skill?: string; vp?: string[]; gate: string;
+  status: StepStatus; decision?: Approvals['steps'][string]; fingerprint: string;
+  outputs: OutputFile[]; missing: string[]; openComments: number; updated?: number;
+};
+
+const vars = (ch: Channel, slug: string, lang?: string) => ({videos: ch.paths.videos, out: ch.paths.out, public: ch.remotion.publicDir, slug, lang});
+
+/** Big media files are fingerprinted by size + mtime instead of content (renders are 30+ MB). */
+const fp = (root: string, files: string[]) =>
+  fingerprint(files.filter((f) => statSync(join(root, f)).size <= 5e6).map((f) => join(root, f)),
+    files.filter((f) => statSync(join(root, f)).size > 5e6).map((f) => { const s = statSync(join(root, f)); return `${f}:${s.size}:${s.mtimeMs}`; }));
+
+export const stepState = (root: string, ch: Channel, slug: string, langs: string[], step: StepDef, approvals: Approvals, comments: Comment[]): StepState => {
+  const outputs: OutputFile[] = [];
+  const missing: string[] = [];
+  for (const o of step.outputs) {
+    for (const lang of o.perLang ? langs : [undefined]) {
+      const candidates = (Array.isArray(o.path) ? o.path : [o.path]).map((p) => fillPath(p, vars(ch, slug, lang)));
+      const found = candidates.map((c) => expand(root, c)).find((f) => f.length) ?? [];
+      if (!found.length) missing.push(candidates[0]);
+      for (const f of found) { const s = statSync(join(root, f)); outputs.push({label: o.label, kind: o.kind, path: f, lang, mtime: s.mtimeMs, size: s.size}); }
+    }
+  }
+  const print = fp(root, outputs.map((o) => o.path));
+  const decision = approvals.steps[step.id];
+  const skip = step.multiLangOnly && ch.languages.length < 2 && langs.length < 2;
+  const d: DecisionState = decisionState(decision, print);
+  const status: StepStatus = skip ? 'skip' : d !== 'none' ? d : outputs.length ? 'review' : 'todo';
+  return {
+    id: step.id, name: step.name, runner: step.runner, skill: step.skill, vp: step.vp, gate: step.gate,
+    status, decision, fingerprint: print, outputs, missing,
+    openComments: comments.filter((c) => c.step === step.id && c.status !== 'resolved').length,
+    updated: outputs.length ? Math.max(...outputs.map((o) => o.mtime)) : undefined,
+  };
+};
+
+export type SceneState = {
+  id: string; section?: string; component: string; note?: string;
+  narration: Record<string, string>; text: Record<string, Record<string, string>>;
+  stills: Record<string, string[]>; audio: Record<string, {path: string; durationSec?: number}>;
+  timing: Record<string, {from: number; seconds: number}>;
+  fingerprint: string; decision?: Approvals['scenes'][string]; status: DecisionState; comments: number;
+};
+
+export const videoState = (root: string, ch: Channel, slug: string) => {
+  const vdir = join(ch.paths.videos, slug);
+  const sb = readJsonSafe(join(root, vdir, 'storyboard.json'));
+  const langs: string[] = sb?.meta?.langs ?? ch.languages;
+  const base: string = sb?.meta?.base ?? ch.baseLanguage;
+  const approvals = readApprovals(join(root, vdir, 'approvals.json'));
+  const comments = readComments(join(root, vdir, 'comments.json')).comments;
+  const steps = STEPS.map((s) => stepState(root, ch, slug, langs, s, approvals, comments));
+
+  const plans: Record<string, any> = {};
+  const manifests: Record<string, any> = {};
+  for (const l of langs) {
+    plans[l] = readJsonSafe(join(root, ch.paths.out, slug, l, 'plan.json'));
+    manifests[l] = readJsonSafe(join(root, ch.remotion.publicDir, 'voice', slug, l, 'manifest.json'));
+  }
+  const scenes: SceneState[] = (sb?.scenes ?? []).map((s: any) => {
+    const stills: SceneState['stills'] = {};
+    const audio: SceneState['audio'] = {};
+    const timing: SceneState['timing'] = {};
+    for (const l of langs) {
+      stills[l] = ['a', 'b'].map((k) => join(ch.paths.out, slug, l, 'stills', `${s.id}-${k}.png`)).filter((f) => existsSync(join(root, f)));
+      const m = manifests[l]?.scenes?.[s.id];
+      if (m?.file && existsSync(join(root, ch.remotion.publicDir, m.file))) audio[l] = {path: join(ch.remotion.publicDir, m.file), durationSec: m.durationSec};
+      const p = plans[l]?.scenes?.find((x: any) => x.id === s.id);
+      if (p) timing[l] = {from: p.from / plans[l].fps, seconds: p.durationInFrames / plans[l].fps};
+    }
+    const print = sceneFingerprint(s);
+    const decision = approvals.scenes[s.id];
+    return {
+      id: s.id, section: s.section, component: s.component, note: s.note,
+      narration: s.narration ?? {}, text: s.text ?? {}, stills, audio, timing,
+      fingerprint: print, decision, status: decisionState(decision, print),
+      comments: comments.filter((c) => c.scene === s.id && c.status !== 'resolved').length,
+    };
+  });
+
+  const claimsFile = join(root, vdir, 'claims.json');
+  const claims = readJsonSafe(claimsFile)?.claims ?? null;
+  const gates = sb ? {
+    script: sb.approved?.script ?? null, draft: sb.approved?.draft ?? null,
+    narration: (() => { try { return narrationHash(sb); } catch { return null; } })(),
+    paid: (() => { try { return paidGate(sb); } catch { return ['storyboard does not parse']; } })(),
+  } : null;
+  const docs = listFiles(root, vdir).filter((f) => /\.(md|json|png|jpe?g|webp|mp4|srt)$/i.test(f) && !/(approvals|comments)\.json$/.test(f));
+
+  const done = steps.filter((s) => s.status === 'approved' || s.status === 'skip').length;
+  return {
+    slug, dir: vdir,
+    title: sb?.meta?.title?.[base] ?? titleFromBrief(root, vdir) ?? slug,
+    langs, base, theme: sb?.meta?.theme, fps: sb?.meta?.fps ?? 30,
+    hasStoryboard: !!sb,
+    steps, scenes, claims, gates, comments, docs,
+    progress: {done, total: steps.length},
+  };
+};
+export type VideoState = ReturnType<typeof videoState>;
+
+export const videoSummary = (root: string, ch: Channel, slug: string) => {
+  const v = videoState(root, ch, slug);
+  // The step to look at next: something waiting for review, else the first step not started.
+  const current = v.steps.find((s) => s.status === 'review' || s.status === 'changes' || s.status === 'stale') ?? v.steps.find((s) => s.status === 'todo');
+  return {slug, title: v.title, langs: v.langs, progress: v.progress, current: current ? {id: current.id, name: current.name, status: current.status} : null,
+    openComments: v.comments.filter((c) => c.status === 'open').length,
+    updated: Math.max(0, ...v.steps.map((s) => s.updated ?? 0))};
+};
+
+const titleFromBrief = (root: string, vdir: string) => {
+  const f = join(root, vdir, 'brief.md');
+  if (!existsSync(f)) return null;
+  const h = /^#\s+(.+)$/m.exec(readFileSync(f, 'utf8'));
+  return h ? h[1].trim() : null;
+};
+
+const listFiles = (root: string, dir: string, depth = 3): string[] => {
+  const abs = join(root, dir);
+  if (!existsSync(abs) || depth < 0) return [];
+  return readdirSync(abs, {withFileTypes: true}).filter((e) => !e.name.startsWith('.')).flatMap((e) =>
+    e.isDirectory() ? listFiles(root, join(dir, e.name), depth - 1) : [join(dir, e.name)]);
+};
+
+/** A path inside the channel root that the app may serve or write. No dotfiles (.env), no escaping the root. */
+export const safePath = (root: string, rel: string) => {
+  const abs = resolve(root, rel);
+  const r = relative(resolve(root), abs);
+  if (r.startsWith('..') || r.split(/[\\/]/).some((p) => p.startsWith('.')) || resolve(root) === abs) return null;
+  return abs;
+};

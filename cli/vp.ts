@@ -9,6 +9,8 @@
  *   vp approve <video> script|draft|status
  *   vp audition --lang te --text "..."   compare library voices (paid, capped)
  *   vp panel                       local web panel (keys, voices, jobs)
+ *   vp studio [--workspace dir]    studio app: walk a video topic -> publish, review steps and scenes, comment
+ *   vp workspace init|status [dir] platform + design + channel repos side by side (workspace.yaml)
  *   vp schema                      JSON Schemas for this channel's storyboards
  *   vp channel                     check channel.yaml
  *   vp check <video> [--stage voice]  numbers need sourced claims; pacing; translations
@@ -19,7 +21,7 @@
 import {extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-const COMMANDS: Record<string, string> = {validate: 'validate', voice: 'voice', stills: 'stills', render: 'render', make: 'make', approve: 'approve', audition: 'audition', panel: 'panel', schema: 'export-schema', channel: 'channel-check', check: 'facts', facts: 'facts', master: 'master', bench: 'bench'};
+const COMMANDS: Record<string, string> = {studio: 'studio', workspace: 'workspace', validate: 'validate', voice: 'voice', stills: 'stills', render: 'render', make: 'make', approve: 'approve', audition: 'audition', panel: 'panel', schema: 'export-schema', channel: 'channel-check', check: 'facts', facts: 'facts', master: 'master', bench: 'bench'};
 const argv = process.argv.slice(2);
 const ci = argv.indexOf('--channel');
 if (ci >= 0) { process.chdir(argv[ci + 1]); argv.splice(ci, 2); }
