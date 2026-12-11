@@ -8,7 +8,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {Storyboard, type Storyboard as SB} from '../src/schema/storyboard';
 import {ClaimsSheet, stageGates, type ClaimsSheetT} from '../src/factcheck/claims';
-import {numbers, defaultFacts} from '../src/factcheck/extract';
+import {numbers, defaultFacts, speakable} from '../src/factcheck/extract';
 import {check, descriptionText, readAloud, sourceList, type Issue} from '../src/factcheck/check';
 
 const dir = fileURLToPath(new URL('./fixtures/facts/', import.meta.url));
@@ -98,4 +98,10 @@ test('CLI: vp check exits 0 at draft and 1 at voice; facts init stubs unsourced 
   assert.equal(init.status, 0, init.stderr);
   const stub = JSON.parse(readFileSync(join(ch, 'videos/chips/claims.json'), 'utf8'));
   assert.ok(stub.claims.length >= 3 && stub.claims.every((c: any) => c.verified === false && c.text.startsWith('[VERIFY]')));
+});
+
+test('speakable blanks {q:key:1}/{q:key:2}/{q:key:n} without leaking the suffix digit', () => {
+  for (const t of ['{q:sat_alt:1}', '{q:sat_alt:2}', '{q:sat_alt:n}', '{q:sat_alt}']) {
+    assert.deepEqual(numbers(speakable(`Height ${t} up`), 'en'), [], t);
+  }
 });

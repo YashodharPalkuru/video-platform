@@ -1,8 +1,8 @@
 // Find the numbers a viewer hears or reads. Digits in any language (with en/hi/te magnitude words); spelled-out numbers in English only. Pure; used by check.ts.
 import {stripMarkers, type Scene} from '../schema/storyboard';
 
-/** Text as heard/read for checking: markers removed, quantity tokens ({q:key}, $q.key) blanked (quantities carry their own source). */
-export const speakable = (s: string) => stripMarkers(s.replace(/\{q:[a-z0-9_]+\}/gi, ' ').replace(/^\$q\.[a-z0-9_]+$/i, ' '));
+/** Text as heard/read for checking: markers removed, quantity tokens ({q:key}, {q:key:n|1|2}, $q.key) blanked (quantities carry their own source). */
+export const speakable = (s: string) => stripMarkers(s.replace(/\{q:[a-z0-9_]+(?::[a-z0-9]+)?\}/gi, ' ').replace(/^\$q\.[a-z0-9_]+$/i, ' '));
 
 export type NumToken = { raw: string; value: number; kind: 'digits' | 'words' | 'magnitude'; index: number; end: number };
 
