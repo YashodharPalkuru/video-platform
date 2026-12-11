@@ -105,7 +105,8 @@ export const Storyboard = z.object({
     fps: z.number().int().default(30),
     width: z.number().int().default(1920),
     height: z.number().int().default(1080),
-    theme: z.enum(['light', 'dark']).default('light'),
+    /** Picked per video (no channel default): proposed in the visual plan, approved at style frames. */
+    theme: z.enum(['light', 'dark']),
     /** Burn word-by-word captions into the video. Off by default: upload the .srt instead. */
     burnCaptions: z.boolean().default(false),
     /** Languages this storyboard must render in. */

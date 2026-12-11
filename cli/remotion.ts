@@ -10,7 +10,11 @@ import {PUBLIC, loadChannel, storyboardPath} from './channel';
 
 /** Use a system Chrome when Remotion cannot download its own (e.g. locked-down networks). */
 export const browserExecutable = process.env.REMOTION_BROWSER ?? (existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : null);
-export const chromiumOptions = {gl: 'swangle' as const};
+/**
+ * WebGL backend. ANGLE (GPU, Metal on macOS) renders 3D and map scenes about 7x faster than swangle (software)
+ * with the same picture (2026-12-11: 288 s -> 40 s, PSNR 52 dB). Linux/CI keep swangle. Override with RENDER_GL.
+ */
+export const chromiumOptions = {gl: (process.env.RENDER_GL ?? (process.platform === 'darwin' ? 'angle' : 'swangle')) as 'angle' | 'swangle'};
 /** Map tiles and the Earth texture load over the network on first use: allow 2 minutes per frame. */
 export const RENDER_TIMEOUT = Number(process.env.RENDER_TIMEOUT_MS ?? 120000);
 /** Surface page errors (map/WebGL) in the terminal; ignore chatter. */

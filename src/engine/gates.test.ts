@@ -93,7 +93,7 @@ test('audition: 200 characters per voice', () => {
 /* ---------- end to end through the CLI (no network: every case stops before a paid call) ---------- */
 const sbFile = (dir: string, extra: object = {}) => {
   const f = join(dir, 'sb.json');
-  writeFileSync(f, JSON.stringify({version: 1, meta: {slug: 'gate-test', title: {en: 'T'}, langs: ['en']}, voice: {provider: {en: 'elevenlabs'}, voice: {en: 'g14YnDYCsy3k7XLlcKlO'}},
+  writeFileSync(f, JSON.stringify({version: 1, meta: {slug: 'gate-test', title: {en: 'T'}, theme: 'dark', langs: ['en']}, voice: {provider: {en: 'elevenlabs'}, voice: {en: 'g14YnDYCsy3k7XLlcKlO'}},
     scenes: [{id: 's1', component: 'Title', narration: {en: 'Hello there.'}, props: {title: 'Hi'}}], ...extra}));
   return f;
 };

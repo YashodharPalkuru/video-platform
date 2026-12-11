@@ -76,7 +76,7 @@ Rules:
 - Other languages are left out here; video-localize adds them with the same markers.
 - On-screen text ≤ `factcheck.screenWords` (default 6) and never a copy of the narration. Design frame (theme, fonts, accent rules) is in the visuals playbook.
 - Narration must match the picture: never name a colour or object the scene doesn't show.
-- Motion: the picture never holds still for more than 2 s. Write short clauses that each name one showable thing, with a marker on the word each lands on (about one every 1.5-2 s).
+- Pace (channel visual standard wins): the picture never holds still > 1.5 s and a big change lands at least every 2.8 s. Write short clauses that each name one showable thing, with a marker on the word each lands on (about one every 1.5-2 s).
 - Then run `vp validate <slug>`, `vp check <slug>`, `vp stills <slug>` and look at the contact sheet.
 
 ## Quality checklist (report pass/fail)
@@ -95,7 +95,7 @@ Rules:
 | 10 | Short-sentence share in range; no banned words; units per channel |
 | 11 | No line or distinctive phrase copied from reference channels |
 | 12 | Storyboard validates; every narration sentence covered; every visual timed to a marker; on-screen text in `text` |
-| 13 | Motion: a marker for every clause; after render, longest frozen ≤ 2 s |
+| 13 | Pace: a marker for every clause; after render, the motion check passes |
 
 ## Human gate
 

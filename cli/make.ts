@@ -27,4 +27,4 @@ if (!process.argv.includes('--approve')) {
   console.log(`\nGATE: listen to ${PUBLIC()}/voice/${storyboard.meta.slug}/*/ and check:\n  ${sheets.join('\n  ')}\nThen re-run with --approve to render.`);
   process.exit(0);
 }
-console.log('3/3 render'); await runRender(file, langs);
+console.log('3/3 render'); await runRender(file, langs, process.argv.includes('--draft') ? 'draft' : 'final'); // --draft: 720p review render

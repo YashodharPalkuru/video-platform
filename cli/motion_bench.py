@@ -1,6 +1,7 @@
-"""Motion benchmark: how often the picture changes, comparable with the Kind of Burgundy browser benchmark.
+"""Motion benchmark: how often the picture changes (frozen stretches, big beats, framing).
 
-  python3 scripts/motion_bench.py video.mp4 [--from S --to S] [--json]
+  python3 cli/motion_bench.py video.mp4 [--from S --to S] [--json]
+  python3 cli/motion_bench.py video.mp4 --framing [--every 1.5]   (p25/median/p75 of coverage, margins, centroid)
 
 Method (keep identical to the browser version):
 - decode with ffmpeg, scale to 96x54, one frame every 0.2 s of media time
@@ -61,9 +62,40 @@ def bench(fr):
     return {'seconds': round(T, 1), **a, **b}
 
 
+def framing(path, every=1.5, w=192, h=108):
+    """Framing: where content sits. One frame every `every` s at w x h. Background = per-channel median of border
+    pixels (every 4th pixel on rows 1 and h-2, columns 1 and w-2); content = mean |RGB - bg| > 60.
+    Per frame: coverage, margins (1st/99th percentile of content x/y to the edge, fraction of w/h), centroid."""
+    cmd = [shutil.which('ffmpeg') or '/opt/homebrew/bin/ffmpeg', '-v', 'error', '-i', path, '-vf', f'fps={1 / every},scale={w}:{h}:flags=area,format=rgb24', '-f', 'rawvideo', '-']
+    raw = subprocess.run(cmd, capture_output=True, check=True).stdout
+    sz = w * h * 3
+    keys = ['coverage', 'left', 'right', 'top', 'bottom', 'cx', 'cy']
+    rows = []
+    for i in range(len(raw) // sz):
+        fr = raw[i * sz:(i + 1) * sz]
+        px = lambda x, y: fr[(y * w + x) * 3:(y * w + x) * 3 + 3]
+        border = [px(x, y) for y in (1, h - 2) for x in range(0, w, 4)] + [px(x, y) for x in (1, w - 2) for y in range(0, h, 4)]
+        bg = [statistics.median(p[c] for p in border) for c in range(3)]
+        xs, ys = [], []
+        for y in range(h):
+            for x in range(w):
+                p = px(x, y)
+                if (abs(p[0] - bg[0]) + abs(p[1] - bg[1]) + abs(p[2] - bg[2])) / 3 > 60: xs.append(x); ys.append(y)
+        if len(xs) < 20: continue
+        xs.sort(); ys.sort(); q = lambda a, f: a[min(len(a) - 1, int(len(a) * f))]
+        rows.append({'coverage': len(xs) / (w * h), 'left': q(xs, .01) / w, 'right': (w - 1 - q(xs, .99)) / w, 'top': q(ys, .01) / h,
+                     'bottom': (h - 1 - q(ys, .99)) / h, 'cx': sum(xs) / len(xs) / w, 'cy': sum(ys) / len(ys) / h})
+    pct = lambda a, f: sorted(a)[min(len(a) - 1, int(len(a) * f))]
+    return {'frames': len(rows), **{k: [round(pct([r[k] for r in rows], f), 2) for f in (.25, .5, .75)] for k in keys}}
+
+
 if __name__ == '__main__':
     args = sys.argv[1:]
     get = lambda k: float(args[args.index(k) + 1]) if k in args else None
     path = args[0]
+    if '--framing' in args:
+        r = framing(path, get('--every') or 1.5)
+        print(json.dumps(r) if '--json' in args else '\n'.join(f'{k}: {v}' for k, v in r.items()))
+        sys.exit(0)
     r = bench(fracs(path, get('--from'), get('--to')))
     print(json.dumps(r) if '--json' in args else '\n'.join(f'{k}: {v}' for k, v in r.items()))

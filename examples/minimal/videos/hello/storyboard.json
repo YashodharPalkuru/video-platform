@@ -9,7 +9,8 @@
   "langs": [
    "en",
    "es"
-  ]
+  ],
+  "theme": "light"
  },
  "quantities": {
   "run": {

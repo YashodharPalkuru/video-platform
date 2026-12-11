@@ -11,7 +11,7 @@ Makes **3 variants**, each = 1 title + 1 thumbnail. Output is for the owner to p
 
 Find the channel root (folder with `channel.yaml`, here or above; none → ask which channel). Read `channel.yaml` (audience, languages, units, `content`, `factcheck`), then `playbook/thumbnail.md` if present (channel rules; they override defaults below), then `lessons/thumbnail.md` (`confirmed` = rule, `candidate` = note). "Owner" = `content.owner` or the user. See the platform `skills/README.md` for the layout.
 
-Brand files (channel repo `playbook/thumbnail/`): `tokens.json` (size, colours dark/light with `accent` and `accentText`, fonts by role, type scale, dot grid), `fonts.json` (`[[family, file-pattern, [weights]]]`), `fonts/*.woff2`. The playbook states the font roles, theme default and accent rule.
+Brand files (channel repo `playbook/thumbnail/`): `tokens.json` (size, colours dark/light with `accent` and `accentText`, fonts by role, type scale, dot grid), `fonts.json` (`[[family, file-pattern, [weights]]]`), `fonts/*.woff2`. The playbook states the font roles, theme default and accent rule; the channel visual standard (`playbook/visual-standard.md`), if present, wins.
 
 Files here: `render.py` (spec JSON → PNGs + contact sheet at full / home feed / phone sizes; needs Chrome; `--brand <dir>`, default the channel's `playbook/thumbnail/`), `visuals.py` (line-art SVG kit: `dot_sphere`, `satellite`, `phone`, `rings`, `target` = the accent focal point, `map_grid`, `label`, `svg`; add hero objects here only if generic, else in the channel's playbook folder).
 

@@ -9,7 +9,7 @@ import {registry} from './fixtures/registry';
 
 const raw = {
   version: 1,
-  meta: {slug: 'snd', title: {en: 'Sound'}},
+  meta: {slug: 'snd', title: {en: 'Sound'}, theme: 'dark'},
   music: {bed: 'bed'},
   scenes: [
     {id: 'a', component: 'Title', narration: {en: 'One two {#hit}three four five six.'}, props: {title: 'A'}, sfx: [{sound: 'tick', at: '@hit'}, {sound: 'clips/boom.wav', at: 0.5, gain: -6}], motion: {transition: 'wipe'}},
