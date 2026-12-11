@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "video-platform",
+  "description": "Channel-agnostic YouTube video skills (topics to performance). Install, then run inside a channel repo that has channel.yaml + playbook/.",
+  "owner": {
+    "name": "YashodharPalkuru"
+  },
+  "plugins": [
+    {
+      "name": "video-platform",
+      "source": "./",
+      "description": "8 video-* skills: topics, research, script, visuals, localize, thumbnail, publish, performance. Channel rules come from channel.yaml and playbook/ in the channel repo."
+    }
+  ]
+}
