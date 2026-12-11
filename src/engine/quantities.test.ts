@@ -103,6 +103,9 @@ test('hand-typed units are found, quantity tokens are not', () => {
   assert.deepEqual(handTypedUnits('one microsecond, 20 ns, ninety degrees', 'en'), []);
   assert.deepEqual(handTypedUnits('20,000 किलोमीटर ऊपर', 'hi'), ['किलोमीटर']);
   assert.deepEqual(handTypedUnits('{q:sat_alt:n} కిలోమీటర్లకు పైగా', 'te'), []);
+  // फ़ुटबॉल (football) is not फ़ुट (foot)
+  assert.deepEqual(handTypedUnits('एक फ़ुटबॉल मैदान, एक फुटबॉल', 'hi'), []);
+  assert.deepEqual(handTypedUnits('करीब 16 फ़ुट दूर', 'hi'), ['फ़ुट']);
 });
 
 const board = (scene: Record<string, unknown>, quantities: Quantities = qs) => ({

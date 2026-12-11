@@ -199,7 +199,7 @@ export const quantityRefs = (s: string): string[] => {
 const NUMWORD = '(?:\\d[\\d,.]*|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|half|few|several|many|dozen)';
 const EN_UNITS = '(?:miles?|mi|feet|foot|ft|inch(?:es)?|yards?|yd|kilomet(?:er|re)s?|km|met(?:er|re)s?|centimet(?:er|re)s?|cm|millimet(?:er|re)s?|mm|pounds?|lbs?|ounces?|oz|kilograms?|kilos?|kg|grams?|tonnes?|mph|km/h|kph|degrees?\\s+(?:fahrenheit|celsius)|°\\s?[CF])';
 const EN_UNIT_RE = new RegExp(`(?:\\b${NUMWORD}[\\s-]+${EN_UNITS}\\b|\\b\\d[\\d,.]*\\s?(?:mi|ft|km|m|kg|lb|lbs|mph|°[CF])\\b|\\b(?:by|for|of|in)\\s+(?:miles|kilomet(?:er|re)s|feet|met(?:er|re)s)\\b|\\b(?:miles|feet|kilomet(?:er|re)s|met(?:er|re)s)\\s+(?:off|away|long|wide|high|tall|deep|above|below|per)\\b)`, 'gi');
-const IN_UNIT_RE = /(?:किलोमीटर|मीटर|मील|फ़ुट|फुट|किलो|पाउंड|डिग्री|కిలోమీటర్\S*|మీటర్\S*|మైళ్ల\S*|మైలు\S*|అడుగుల\S*|అడుగులు|కిలో\S*|డిగ్రీ\S*)/g;
+const IN_UNIT_RE = /(?:किलोमीटर|मीटर|मील|फ़ुट(?![\u0900-\u097F])|फुट(?![\u0900-\u097F])|किलो|पाउंड|डिग्री|కిలోమీటర్\S*|మీటర్\S*|మైళ్ల\S*|మైలు\S*|అడుగుల\S*|అడుగులు|కిలో\S*|డిగ్రీ\S*)/g;
 
 /**
  * Unit words typed by hand (not produced by a {q:key} token). A {q:key:n} directly followed by a unit word
