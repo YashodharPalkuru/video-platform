@@ -1,0 +1,13 @@
+{
+ "version": 1,
+ "meta": {"slug": "chips", "theme": "light", "title": {"en": "Chips", "hi": "चिप्स", "es": "Chips"}, "langs": ["en", "hi", "es"]},
+ "quantities": {"wafer": {"value": 300, "unit": "m", "source": "wafer-size"}},
+ "scenes": [
+  {"id": "intro", "section": "cold_open", "component": "Title",
+   "narration": {"en": "Your phone has billions of tiny switches.", "hi": "आपके फ़ोन में अरबों छोटे स्विच हैं।", "es": "Tu teléfono tiene miles de millones de interruptores."},
+   "props": {"title": "$text.title"}, "text": {"title": {"en": "Tiny switches", "hi": "छोटे स्विच", "es": "Interruptores"}}},
+  {"id": "count", "component": "BarChart",
+   "narration": {"en": "In {#y}1971 a chip had 2,300 of them.", "hi": "{#y}1971 में एक चिप में 2,300 थे।", "es": "En {#y}1971 un chip tenía 2,300."},
+   "props": {"bars": [{"label": "1971", "value": 2300}, {"label": "2023", "value": 19000000000}], "highlightAt": "@y"}}
+ ]
+}

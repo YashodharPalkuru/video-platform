@@ -1,0 +1,13 @@
+{
+ "version": 1,
+ "meta": {"slug": "kettle", "title": {"en": "Why kettles click", "es": "Por qué hace clic el hervidor"}, "theme": "light", "langs": ["en", "es"]},
+ "scenes": [
+  {"id": "cold-01", "component": "Title", "narration": {"en": "Your kettle {#click}clicks off on its own.", "es": "Tu hervidor se {#click}apaga solo."},
+   "props": {"kicker": "$text.k", "text": "$text.t", "at": "@click"}, "text": {"k": {"en": "KITCHEN PHYSICS", "es": "FÍSICA EN LA COCINA"}, "t": {"en": "Why kettles click", "es": "Por qué hace clic"}}},
+  {"id": "mech-01", "component": "BigNumber", "narration": {"en": "A strip inside bends at about {#n}100 degrees.", "es": "Una lámina se dobla a unos {#n}100 grados."},
+   "props": {"value": 100, "suffix": " °C", "label": "$text.l", "at": "@n"}, "text": {"l": {"en": "bimetal strip trips", "es": "la lámina se dobla"}}},
+  {"id": "mech-02", "component": "BarChart", "narration": {"en": "Steel and copper {#b}grow at different rates.", "es": "El acero y el cobre {#b}crecen distinto."},
+   "props": {"title": "$text.ti", "bars": [{"label": "$text.st", "value": 12}, {"label": "$text.cu", "value": 17}], "at": "@b"},
+   "text": {"ti": {"en": "Expansion, µm per m per °C", "es": "Dilatación, µm por m y °C"}, "st": {"en": "Steel", "es": "Acero"}, "cu": {"en": "Copper", "es": "Cobre"}}}
+ ]
+}

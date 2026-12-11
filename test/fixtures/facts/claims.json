@@ -1,0 +1,12 @@
+{
+ "story": "chips",
+ "names": [],
+ "claims": [
+  {"id": "billions", "text": "A modern phone chip has billions of transistors.", "kind": "number", "phrases": ["billions of tiny switches"], "values": [19000000000, 2023], "scenes": ["intro", "count"],
+   "sources": [{"url": "https://www.apple.com/newsroom/2023/09/apple-unveils-iphone-15-pro/", "title": "iPhone 15 Pro", "publisher": "Apple", "type": "primary"}], "checked": "2026-12-01", "confidence": "high", "status": "VERIFIED", "verified": false},
+  {"id": "intel-4004", "text": "The Intel 4004 (1971) had 2,300 transistors.", "kind": "number", "values": [1971, 2300], "scenes": ["count"],
+   "sources": [{"url": "https://www.intel.com/content/www/us/en/history/museum-story-of-intel-4004.html", "title": "The Story of the Intel 4004", "publisher": "Intel", "type": "primary"}], "checked": "2026-12-01", "confidence": "high", "status": "VERIFIED", "verified": false},
+  {"id": "wafer-size", "text": "Wafers are 300 mm across.", "kind": "number", "values": [300], "scenes": ["count"],
+   "sources": [{"url": "https://www.semi.org/en/wafer", "title": "Wafer sizes", "publisher": "SEMI", "type": "secondary"}], "checked": "2026-12-01", "confidence": "medium", "status": "VERIFIED", "verified": false}
+ ]
+}

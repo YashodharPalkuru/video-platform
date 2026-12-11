@@ -1,0 +1,63 @@
+/**
+ * Review stills: two frames per scene (mid, settled end) -> contact sheet per language.
+ *   vp stills <video> [--lang en,te]
+ * Output: out/<slug>/<lang>/stills/*.png, out/<slug>/<lang>/contact-sheet.png, out/<slug>/<lang>/plan.json
+ */
+import {OUT} from './channel';
+import {execFileSync} from 'node:child_process';
+import {existsSync, mkdirSync, writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {renderStill} from '@remotion/renderer';
+import {browserLog, RENDER_TIMEOUT} from './remotion';
+import {Lang} from '../src/schema/storyboard';
+import {arg, browserExecutable, chromiumOptions, fileArg, getBundle, getComposition, loadStoryboard} from './remotion';
+
+// Font for contact-sheet labels: first that exists (Linux, macOS). Labels are skipped if ffmpeg lacks drawtext (e.g. Homebrew ffmpeg without freetype).
+const FONT = ['/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf', '/System/Library/Fonts/Menlo.ttc', '/System/Library/Fonts/Supplemental/Courier New.ttf'].find((f) => existsSync(f));
+const HAS_DRAWTEXT = (() => {
+  try { return execFileSync('ffmpeg', ['-hide_banner', '-filters'], {encoding: 'utf8'}).includes(' drawtext '); } catch { return false; }
+})();
+
+export const runStills = async (file: string, langs?: Lang[]) => {
+  const sb = loadStoryboard(file);
+  const serveUrl = await getBundle();
+  const sheets: string[] = [];
+  for (const lang of langs ?? sb.meta.langs) {
+    const {comp, inputProps, plan} = await getComposition(serveUrl, sb, lang);
+    const dir = join(OUT(), sb.meta.slug, lang);
+    mkdirSync(join(dir, 'stills'), {recursive: true});
+    writeFileSync(join(dir, 'plan.json'), JSON.stringify(plan, null, 2));
+    const shots: {frame: number; name: string; label: string}[] = [];
+    for (const s of plan.scenes) {
+      const mid = s.from + Math.floor(s.durationInFrames * 0.45);
+      const end = s.from + s.durationInFrames - 6;
+      shots.push({frame: mid, name: `${s.id}-a`, label: `${s.id}  ${(mid / plan.fps).toFixed(1)}s  ${s.timing}`});
+      shots.push({frame: end, name: `${s.id}-b`, label: `${s.id}  ${(end / plan.fps).toFixed(1)}s  end`});
+    }
+    const files: string[] = [];
+    for (const sh of shots) {
+      const out = join(dir, 'stills', `${sh.name}.png`);
+      await renderStill({composition: comp, serveUrl, inputProps, frame: sh.frame, output: out, browserExecutable, chromiumOptions, timeoutInMilliseconds: RENDER_TIMEOUT, onBrowserLog: browserLog});
+      files.push(out);
+    }
+    // contact sheet: 4 columns, labelled
+    const cols = 4, rows = Math.ceil(files.length / cols);
+    const inputs = files.flatMap((f) => ['-i', f]);
+    const lab = shots.map((sh, i) => `[${i}:v]scale=640:360,drawbox=y=ih-34:w=iw:h=34:color=black@0.75:t=fill${HAS_DRAWTEXT && FONT ? `,drawtext=fontfile=${FONT}:text='${sh.label.replace(/[:']/g, ' ')}':x=10:y=h-26:fontsize=18:fontcolor=white` : ''}[v${i}]`).join(';');
+    const pad = Array.from({length: rows * cols - files.length}, (_, k) => `color=c=black:s=640x360:d=1[p${k}]`).join(';');
+    const all = [...shots.map((_, i) => `[v${i}]`), ...Array.from({length: rows * cols - files.length}, (_, k) => `[p${k}]`)].join('');
+    const sheet = join(dir, 'contact-sheet.png');
+    const filter = `${lab}${pad ? ';' + pad : ''};${all}xstack=inputs=${rows * cols}:layout=${Array.from({length: rows * cols}, (_, i) => `${(i % cols) * 640}_${Math.floor(i / cols) * 360}`).join('|')}[out]`;
+    execFileSync('ffmpeg', ['-y', '-v', 'error', ...inputs, '-filter_complex', filter, '-map', '[out]', '-frames:v', '1', sheet]);
+    console.log(`${lang}: ${files.length} stills, ${(plan.durationInFrames / plan.fps).toFixed(1)}s -> ${sheet}`);
+    for (const w of plan.warnings) console.log(`  warn ${w}`);
+    sheets.push(sheet);
+  }
+  return sheets;
+};
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const f = fileArg();
+  if (!f) { console.error('usage: vp stills <video> [--lang en,te]'); process.exit(2); }
+  await runStills(f, arg('lang')?.split(',') as Lang[] | undefined);
+}

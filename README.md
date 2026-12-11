@@ -1,5 +1,59 @@
 # video-platform
 
-How a video gets made, for any channel: vp CLI, storyboard engine, voice, fact-check, sound, skills.
+How a video gets made, for any channel. Channel-agnostic.
 
-The first port is in review as a pull request.
+| Part | What it does |
+|---|---|
+| `vp` CLI (`cli/`) | validate, voice, stills, render, make, approve, audition, panel, schema, channel |
+| Engine (`src/engine/`) | storyboard validation, markers (`{#m}`, `"@m"`), quantities (`$q.*`), plan, credit gates + ledger, voice library |
+| Schema (`src/schema/`) | storyboard zod schema, `channel.yaml` schema |
+| Voice (`cli/voice/`, `cli/align/`) | ElevenLabs, Google, Azure, Sarvam, espeak, draft providers; aligners |
+| Fact check (`src/factcheck/`, `vp check`, `vp facts`) | every number needs a sourced claim in `videos/<slug>/claims.json`; a person sets `verified`; pacing, translations, banned words, Sources card, sign-off gates per stage |
+| Sound (`src/audio/mix.ts`, `vp master`) | `sfx` per scene (at a marker), `music` bed ducked under the voice, per-scene on/open/off; sound ids map to files in `channel.yaml sounds`; master to -14 LUFS / -1 dBTP |
+| Visual standard (`src/standard`, `vp render`) | every render is scored by `cli/motion_bench.py` (pace + framing) against `channel.yaml standard`; a final render that breaks it fails (`--allow-below-standard` overrides); scores go to `out/<slug>/<lang>/render.json` and the channel's review manifest (`paths.review`). `vp bench` compares render settings |
+| Transitions | `motion.transition` names; the channel passes a `Transition` component to `createVideoRoot` and lists names in `channel.yaml transitions` |
+| Render (`@studio/video-platform/render`) | `createVideoRoot(cfg)`: one Remotion composition per language |
+
+| Skills (`skills/`, Claude plugin) | 8 channel-agnostic skills (topics → performance). They read `channel.yaml`, the channel's `playbook/` and `lessons/`. See `skills/README.md` |
+
+Not here: visual components (design-studio `video-core`, `video-math`) and channel content (one repo per channel).
+
+## A channel repo
+
+```
+my-channel/
+  channel.yaml            # audience, languages, voices, budget, paths
+  remotion/index.ts       # createVideoRoot({registry, languages, ...})
+  remotion/registry.tsx   # the channel's scene components + zod props
+  videos/<slug>/storyboard.json
+  lessons/                # what worked, per channel
+```
+
+```sh
+npm i -D @studio/video-platform      # devDependency tool
+npx vp channel                       # check channel.yaml
+npx vp validate <slug>
+npx vp check <slug>                  # numbers need claims; --stage voice before paid voice
+npx vp voice <slug>                  # draft voice; --final --confirm spends credits
+npx vp stills <slug>
+npx vp render <slug>
+npx vp master out/<slug>/en/<slug>-en.mp4   # loudness for upload
+```
+
+Second example: `examples/video-core-channel` (design-studio video-core components, own brand colour, en + es; wrap video-core components in `msTimes()` from `@studio/video-platform/render`).
+
+Working example: `examples/minimal` (en + es, two components, a tick sfx, a music bed, a wipe transition).
+
+```sh
+npm ci
+node cli/vp.mjs --channel examples/minimal validate hello
+node cli/vp.mjs --channel examples/minimal stills hello   # needs Chrome; set REMOTION_BROWSER if needed
+```
+
+## Credits
+
+Paid voice runs need script + draft approval (`vp approve`), `--final --confirm`, and stay under `budget.perRun` / `budget.perMonth` from `channel.yaml`. Every paid call is written to the ledger. Keys come from `.env` (never committed).
+
+## Status
+
+0.1.0, not published. Ported from bit-explorer-studio `pipeline/`. Next: bit-explorer-studio becomes the first channel repo (channel.yaml, playbook, videos/<slug>/).

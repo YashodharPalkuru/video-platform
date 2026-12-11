@@ -1,0 +1,35 @@
+/**
+ * Aligner chooser for providers without word timestamps (Sarvam, Parler, espeak).
+ *   ALIGNER=mms       Meta MMS forced alignment via scripts/align/mms_align.py (needs the Python venv; best)
+ *   ALIGNER=anchored  built-in pause-anchored spread (no model; default fallback)
+ *   ALIGNER=off       keep the provider's estimate
+ * Default: mms when .venv-align exists, else anchored.
+ */
+import {existsSync, readFileSync, writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {spawnSync} from 'node:child_process';
+import type {Token} from '../voice/common';
+import {anchoredAlign} from './anchored';
+
+export type AlignResult = {times: {t0: number; t1: number}[]; timing: 'aligned' | 'anchored'} | null;
+
+const venvPython = () => process.env.ALIGN_PYTHON ?? (existsSync('.venv-align/bin/python') ? '.venv-align/bin/python' : null);
+
+export const align = (wav: string, text: string, lang: string, tokens: Token[], total: number, tmpDir: string): AlignResult => {
+  const mode = process.env.ALIGNER ?? (venvPython() ? 'mms' : 'anchored');
+  if (mode === 'off') return null;
+  if (mode === 'mms') {
+    const py = venvPython() ?? 'python3';
+    const tf = join(tmpDir, 'align.txt'), of = join(tmpDir, 'align.json');
+    writeFileSync(tf, text);
+    const r = spawnSync(py, ['scripts/align/mms_align.py', '--audio', wav, '--text-file', tf, '--lang', lang, '--out', of], {encoding: 'utf8', timeout: 600_000});
+    try {
+      const j = JSON.parse(readFileSync(of, 'utf8'));
+      if (j.ok && j.words.length === tokens.length) return {times: j.words.map((w: {start: number; end: number}) => ({t0: w.start, t1: w.end})), timing: 'aligned'};
+      console.warn(`  ! mms aligner failed (${j.error ?? 'token count mismatch'}); using anchored`);
+    } catch {
+      console.warn(`  ! mms aligner did not run (${(r.stderr || r.error?.message || '').toString().slice(0, 200)}); using anchored`);
+    }
+  }
+  return {times: anchoredAlign(wav, tokens, total), timing: 'anchored'};
+};

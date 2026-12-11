@@ -1,0 +1,17 @@
+# Smallest working channel: two plain components, English + Spanish, no voice keys needed (free draft voice).
+version: 1
+name: Minimal Example
+handle: "@minimal-example"
+audience: {country: US, niche: "platform smoke test"}
+languages: [en, es]
+units: {es: metric}
+locales: {es: es-ES}
+remotion:
+  entry: remotion/index.tsx
+  registry: remotion/registry.tsx
+sounds:
+  tick: {file: sounds/tick.wav, gain: -16}
+  bed: sounds/bed.wav
+transitions: [cut, fade, wipe]
+factcheck:
+  banned: [like and subscribe]

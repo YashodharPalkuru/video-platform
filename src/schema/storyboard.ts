@@ -1,0 +1,139 @@
+import {z} from 'zod';
+import {Quantity} from '../engine/quantities';
+
+/** A language code (ISO 639-1, optional region): en, hi, te, es, pt-BR. The channel lists the ones it ships in channel.yaml. */
+export const Lang = z.string().regex(/^[a-z]{2,3}(-[A-Z]{2})?$/, 'language code like "en", "hi" or "pt-BR"');
+export type Lang = string;
+
+/** Text per language. English is the base and required; other languages fall back to English with a validation warning. */
+export const Localized = z.object({en: z.string().min(1)}).catchall(z.string());
+export type Localized = {en: string} & Record<string, string | undefined>;
+
+/**
+ * A point in time inside a scene.
+ *  - number        seconds from scene start            e.g. 1.2
+ *  - "@marker"     when the narrator reaches {#marker}  e.g. "@peak"
+ *  - "@marker+0.3" offset from a marker (seconds)
+ *  - "end-0.5"     seconds before scene end
+ * Markers are written inline in the narration, in every language: "It {#peak}collapsed."
+ */
+export const TimeRef = z.union([
+  z.number().min(0),
+  z.string().regex(/^(@[a-z0-9_-]+|end)([+-]\d+(\.\d+)?)?$/i, 'use "@marker", "@marker+0.3" or "end-0.5"'),
+]);
+export type TimeRef = z.infer<typeof TimeRef>;
+
+export const Duration = z.object({
+  /** Fixed length in seconds. Overrides voice timing. Use for silent beats. */
+  fixed: z.number().positive().optional(),
+  /** Floor in seconds when narration is short. */
+  min: z.number().positive().default(1.5),
+  /** Silence before the voice starts (seconds). */
+  padBefore: z.number().min(0).default(0.35),
+  /** Hold after the voice ends (seconds). */
+  padAfter: z.number().min(0).default(0.6),
+});
+
+export const Motion = z.object({
+  /** How the scene enters. Hard cuts are the default (reference style). */
+  enter: z.enum(['cut', 'fade', 'slide']).default('cut'),
+  /** Multiplies component animation durations. 1 = kit default. */
+  pace: z.number().positive().default(1),
+  /** Slow dot-grid drift. */
+  drift: z.boolean().default(true),
+  /** Transition into the next scene, by name. The channel's renderer supplies them (VideoConfig.Transition / transitions). */
+  transition: z.string().min(1).optional(),
+});
+
+/** A sound: an id the channel maps in channel.yaml `sounds` (click, whoosh, focus...), or a file path under public/, or an https URL. */
+export const SoundRef = z.string().min(1);
+export const Sfx = z.object({
+  sound: SoundRef,
+  /** When it plays: seconds, "@marker", "@marker+0.2" or "end-0.5". Default scene start. */
+  at: TimeRef.default(0),
+  /** dB (0 or less). Default: channel.yaml sounds gain, else -14. */
+  gain: z.number().max(0).optional(),
+});
+export const Music = z.object({
+  bed: SoundRef,
+  /** dB while the voice is audible. Default -18. */
+  under: z.number().max(0).optional(),
+  /** dB with no voice. Default -8. */
+  open: z.number().max(0).optional(),
+  /** Duck under the voice. Default true. */
+  duck: z.boolean().optional(),
+  /** Fades at the start and end of the video, ms. */
+  fadeIn: z.number().min(0).optional(),
+  fadeOut: z.number().min(0).optional(),
+});
+
+export const Scene = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/, 'kebab-case id'),
+  /** Spoken text. May be empty for a silent beat. May contain {#marker} tokens. */
+  narration: Localized.optional(),
+  /** Name of a component in the channel's registry (channel.yaml remotion.registry). */
+  component: z.string().min(1),
+  /**
+   * Component props. Two substitutions run before the component sees them:
+   *  - "$text.key"  -> the scene's on-screen text `text.key` in the render language
+   *  - time fields  -> any key named `at` or ending in `At` is a TimeRef, converted to frames
+   */
+  props: z.record(z.string(), z.unknown()).default({}),
+  /** On-screen text, per language. Referenced from props as "$text.key". */
+  text: z.record(z.string(), Localized).default({}),
+  motion: Motion.default({enter: 'cut', pace: 1, drift: true}),
+  duration: Duration.default({min: 1.5, padBefore: 0.35, padAfter: 0.6}),
+  /** Script section this scene belongs to (e.g. cold_open, mechanism, close). Checked against channel.yaml factcheck.sections. */
+  section: z.string().regex(/^[a-z0-9_]+$/).optional(),
+  /** Sound effects in this scene. */
+  sfx: z.array(Sfx).optional(),
+  /** Music bed in this scene: on (ducks under voice, default), open (no duck), off. */
+  music: z.enum(['on', 'open', 'off']).optional(),
+  /** Free-form note for the reviewer. Never rendered. */
+  note: z.string().optional(),
+  /** Units typed by hand on purpose (e.g. a US rule-of-thumb analogy). Silences the hand-typed-unit warning for this scene. */
+  manualUnits: z.boolean().optional(),
+});
+export type Scene = z.infer<typeof Scene>;
+
+export const Storyboard = z.object({
+  $schema: z.string().optional(),
+  version: z.literal(1),
+  meta: z.object({
+    slug: z.string().regex(/^[a-z0-9-]+$/),
+    title: Localized,
+    fps: z.number().int().default(30),
+    width: z.number().int().default(1920),
+    height: z.number().int().default(1080),
+    /** Picked per video (no channel default): proposed in the visual plan, approved at style frames. */
+    theme: z.enum(['light', 'dark']),
+    /** Burn word-by-word captions into the video. Off by default: upload the .srt instead. */
+    burnCaptions: z.boolean().default(false),
+    /** Languages this storyboard must render in. */
+    langs: z.array(Lang).default(['en']),
+  }),
+  voice: z
+    .object({
+      /** Provider per language, e.g. {en: "elevenlabs", te: "azure"}. Overrides channel.yaml voices. See cli/voice/. */
+      provider: z.record(z.string(), z.string()).default({}),
+      /** Voice id per language. */
+      voice: z.record(z.string(), z.string()).default({}),
+    })
+    .default({provider: {}, voice: {}}),
+  /**
+   * Physical numbers, stored once with their source. Text: "{q:key}" or a whole "$q.key" value shows both
+   * systems; narration: "{q:key}" speaks US units in English and metric in Hindi/Telugu. See src/engine/quantities.ts.
+   */
+  /** Set only by `vp approve` (src/engine/gates.ts). Each stage records the narration fingerprint it approved. */
+  approved: z.object({script: z.object({hash: z.string(), at: z.string()}).optional(), draft: z.object({hash: z.string(), at: z.string()}).optional()}).optional(),
+  /** Music bed under the whole video (loops), ducked under the voice. */
+  music: Music.optional(),
+  quantities: z.record(z.string().regex(/^[a-z0-9_]+$/, 'snake_case key'), Quantity).default({}),
+  scenes: z.array(Scene).min(1),
+});
+export type Storyboard = z.infer<typeof Storyboard>;
+export type StoryboardInput = z.input<typeof Storyboard>;
+
+/** Narration with markers removed, as sent to TTS. */
+export const MARKER_RE = /\{#([a-z0-9_-]+)\}/gi;
+export const stripMarkers = (s: string) => s.replace(MARKER_RE, '').replace(/\s{2,}/g, ' ').trim();

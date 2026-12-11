@@ -1,0 +1,63 @@
+// FREE DRAFT VOICE: macOS `say` (offline, no account, no credits). For TESTING ONLY: checking script, pacing and
+// visuals before any paid voice. Never publish it: the macOS licence allows System Voices for personal,
+// non-commercial use only. Timing: aligner or estimate.
+// Voice: the installed Mac voice closest to our final narrators (male, young, clear; see docs/voice/draft-voices.md):
+//   en Evan (Enhanced) ~ Todd · hi Neel (Enhanced) ~ Taksh · te Geeta (Enhanced): no male Telugu Mac voice exists.
+// Missing voices fall back down the list. Download them in System Settings > Accessibility > Read & Speak >
+// System voice (i) > Voice.
+// Per-language overrides: DRAFT_VOICE_EN / _HI / _TE (voice name), DRAFT_RATE_* (words per minute),
+// DRAFT_PITCH_* (e.g. 0.72 lowers pitch ~30%; makes Geeta closer to a male Telugu narrator, but less natural).
+// After changing DRAFT_PITCH_* or DRAFT_RATE_*, re-run with --force: the cache key has the voice, not these.
+import {execFileSync} from 'node:child_process';
+import {writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {Provider, probeDuration, proportional, toWav} from './common';
+
+/** Closest first. Kept in step with docs/voice/draft-voices.md. */
+export const DRAFT_PREFS: Record<string, string[]> = {
+  en: ['Evan (Enhanced)', 'Tom (Enhanced)', 'Nathan (Enhanced)', 'Ava (Premium)', 'Samantha'],
+  hi: ['Neel (Enhanced)', 'Kiyara (Premium)', 'Lekha (Enhanced)', 'Lekha'],
+  te: ['Geeta (Enhanced)', 'Geeta'],
+};
+export const DRAFT_VOICES: Record<string, string> = {en: 'Samantha', hi: 'Lekha', te: 'Geeta'}; // always installed
+const RATE: Record<string, string> = {en: '170', hi: '155', te: '150'};
+const pick = (lang: string, table: Record<string, string>, prefix: string) => process.env[`${prefix}_${lang.toUpperCase()}`] ?? table[lang] ?? table.en;
+
+/** Installed `say` voices: [name, locale]. */
+export const installedVoices = (): [string, string][] => {
+  if (process.platform !== 'darwin') return [];
+  return execFileSync('say', ['-v', '?'], {encoding: 'utf8'}).split('\n').map((l) => l.match(/^(.+?)\s{2,}([a-z]{2}_[A-Z]{2})\s/)).filter(Boolean).map((m) => [m![1].trim(), m![2]]);
+};
+
+/** Draft voice for a language: env override, else the first installed voice in DRAFT_PREFS. */
+export const bestDraftVoice = (lang: string, voices = installedVoices()) => {
+  const env = process.env[`DRAFT_VOICE_${lang.toUpperCase()}`];
+  if (env) return env;
+  const have = new Set(voices.map(([n]) => n));
+  return (DRAFT_PREFS[lang] ?? DRAFT_PREFS.en).find((v) => have.has(v)) ?? DRAFT_VOICES[lang] ?? DRAFT_VOICES.en;
+};
+
+export const draft: Provider = {
+  name: 'draft',
+  label: 'Draft (macOS say, free)',
+  keys: [],
+  timestamps: 'estimated',
+  async listVoices(lang) {
+    const v = bestDraftVoice(lang);
+    return [{id: v, label: `macOS ${v} (${lang})`}];
+  },
+  async synth({text, lang, voice, tokens, outWav, tmpDir}) {
+    if (process.platform !== 'darwin') throw new Error('draft voice needs macOS `say`; on Linux use --provider espeak');
+    const tf = join(tmpDir, 'text.txt'), aiff = join(tmpDir, 'draft.aiff');
+    writeFileSync(tf, text);
+    execFileSync('say', ['-v', voice || bestDraftVoice(lang), '-r', pick(lang, RATE, 'DRAFT_RATE'), '-f', tf, '-o', aiff]);
+    const k = Number(process.env[`DRAFT_PITCH_${lang.toUpperCase()}`] ?? 1);
+    if (k > 0 && k !== 1) { // lower/raise pitch, keep speed
+      const shifted = join(tmpDir, 'draft-pitch.wav');
+      const sr = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=sample_rate', '-of', 'csv=p=0', aiff], {encoding: 'utf8'}).trim()) || 22050;
+      execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', aiff, '-af', `asetrate=${sr}*${k},aresample=${sr},atempo=${(1 / k).toFixed(4)}`, shifted]);
+      toWav(shifted, outWav);
+    } else toWav(aiff, outWav);
+    return {times: proportional(tokens, probeDuration(outWav)), timing: 'estimated'};
+  },
+};
