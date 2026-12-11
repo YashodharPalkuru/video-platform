@@ -1,0 +1,120 @@
+# Video standard: v1.0 (2026-12-11)
+
+The platform's default rules for how a faceless explainer looks and moves. Every channel gets them. A channel changes
+only what it must:
+
+- **Numbers:** `channel.yaml` `standard:` lists overrides only; every key it leaves out takes the default below.
+  `vp channel` prints the resolved limits and which ones the channel changed.
+- **Words:** the channel's own rules (brand, fonts, colours, exact sizes, its component toolbox) live in the channel
+  repo, usually `playbook/visual-standard.md` (`standard.doc`). They add to this page; where they disagree, the channel
+  wins.
+
+`vp render` scores every render with `motion_bench.py` (pace + `--framing`). A **final** render that breaks a measured
+limit fails (`--allow-below-standard` to override); a `--draft` render only warns. Scores go in
+`out/<slug>/<lang>/render[-draft].json` and, if the channel has `paths.review`, its review manifest.
+
+How it was set: measured on well-paced explainer channels (a frame grab every 0.2 s), then tuned on a full pilot video
+until it read as "a video, not a PowerPoint". The reference measurements live in the first channel that set it.
+
+## Defaults
+
+| Key (`channel.yaml standard.`) | Default | Measured? |
+|---|---|---|
+| `version` | `1.0` | |
+| `pace.maxFrozenS` | 1.5 s | yes, fails a final render |
+| `pace.maxBeatGapS` | 2.8 s | yes, fails a final render |
+| `framing.solid` | `[0.08, 0.15]` (8–15% of the screen) | yes; `null` = not checked |
+| `framing.focalBand` | `[0.45, 0.55]` (centre of content, across) | yes; `null` = not checked |
+| `factcheck.wpm` | target 155, max 175 wpm | `vp check` warns |
+| `factcheck.screenWords` | 6 words per on-screen string | `vp check` warns |
+| `factcheck.sceneSeconds` | 15 s of narration per scene | `vp check` warns |
+
+Example override: a slower, calmer channel.
+
+```yaml
+standard:
+  doc: playbook/visual-standard.md   # channel additions
+  pace: {maxBeatGapS: 3.5}           # everything else stays default
+  framing: {focalBand: null}         # off-centre layouts on purpose
+```
+
+## 1. Pace
+
+1. **Nothing frozen for more than 1.5 s.** Hard limit.
+2. **A big change at least every 2.8 s** (aim for 1.6–2.8 s). Small motion (ticking numbers, pulses, a drifting
+   background) fills the time between so rule 1 holds.
+3. **One big beat per clause**, landing on the word it is about (script: a `{#marker}` per clause, about one every
+   1.5–2 s of speech).
+4. **Big, not busy.** A beat changes at least 1% of the screen (a word, a card, a shape, a camera move). Thin lines and
+   small dots decorate; they never carry a beat alone.
+5. **The background is never dead:** a slow drift, grid or texture keeps a held shot alive.
+6. **Pull back to the whole picture** at least once per section, after a close-up resolves.
+
+## 2. Framing
+
+7. **Safe area:** nothing on the outer 5% at the sides or 7% at the top and bottom (96 / 75 px at 1080p). Only small
+   credits sit in the corners.
+8. **Focal point in the middle band:** the centre of the content lands at 45–55% across and down.
+9. **Keyword top-centre or right beside its object, never in a corner.**
+10. **Fill the frame:** content spans at least half the frame, and 8–15% of the screen is solid content (clearly
+    different from the background), not faint tints.
+11. **No text over the hero object:** cards and readouts sit beside it, on whichever side has room.
+
+## 3. Sizes (share of frame height; the channel's tokens set the exact px)
+
+| Element | Default | At 1080p |
+|---|---|---|
+| Key words (captions, keyword pills) | ≈ 8.5% | 92 px. Not bigger: it covers the picture. |
+| Labels | 3.7–4.2% | 40–45 px |
+| Hero object in close shots | ≥ 25% | ≥ 270 px |
+| Hero numbers | up to 40% | up to 430 px |
+| Lines | ≥ 0.55%; lines that carry meaning 0.75–1.1% | ≥ 6 px; 8–12 px |
+| Fills | solid fills and cards; overlaps read as solid shapes, never 10% tints | |
+
+## 4. Colour and theme
+
+- **One accent colour, one accent idea at a time.** The accent word or number and the accent focal point mean the
+  same thing.
+- **Theme per video** (dark or light) when the channel has both: the visuals plan proposes it with a one-line reason,
+  the owner approves it at the style frames, the storyboard stores it as `meta.theme` (required).
+
+## 5. Units
+
+- **Both unit systems on screen** when a measurement matters. The language's `channel.yaml units` system comes first
+  (`12,550 mi · 20,200 km` for `us`, `20,200 km · 12,550 mi` for `metric`). Units are always `text` entries, never
+  typed into component props.
+
+## 6. Transitions
+
+- **Hard cut by default.** Inside a section, scenes cut. A transition marks a **section change** only, at most one per
+  boundary; a punchline or "but there's a catch" turn stays a cut.
+- Set it on the scene **before** the change: `"motion": {"transition": "<name>"}`. Allowed names are the channel's
+  `transitions` list; `vp validate` rejects others. Never on the last scene.
+- A transition takes about 0.9–1 s (half each side), so keep the `padAfter` hold and put no beat in the first 0.5 s of
+  the next scene.
+- Typical uses: a wipe for a chapter change, an iris or zoom into the idea, a pan along a timeline, a clear-the-slate
+  wipe into the close, a fade for a quiet change, a cut for everything else.
+
+## 7. Thumbnails
+
+- Same fonts, accent and background as the videos, same safe area (5% sides, 7% top and bottom: 64 / 50 px at
+  1280×720), and keep the bottom-right timestamp zone empty.
+- One focal point; the hero object big and solid (no thin outlines or faint tints). Theme follows the video's
+  `meta.theme`.
+
+## How it is measured (`cli/motion_bench.py`)
+
+- **Pace:** 96×54, one frame every 0.2 s. A pixel changed if mean |ΔRGB| > 20; `frac` = share changed.
+  - *Frozen:* a sample changes if `frac` > 1%; the longest run without change must be ≤ `pace.maxFrozenS`.
+  - *Big changes:* an event when `frac` > max(2%, 2 × local median of ±10 samples) and the previous sample was not
+    one; no gap over `pace.maxBeatGapS`.
+- **Framing (`--framing`):** 192×108, one frame every 1.5 s; background = median of border pixels; content = mean
+  |RGB − bg| > 60. Median coverage must be inside `framing.solid`; median centre of content inside
+  `framing.focalBand`. Margins are reported; the safe area is checked by eye on the contact sheet.
+- Sizes, type and "no text over the hero" are checked by eye on the contact sheet (`vp stills`).
+
+## Changelog
+
+- **v1.0 (2026-12-11)**: moved into the platform from the first channel's standard (same numbers). Pace 1.5 s / 2.8 s,
+  framing 8–15% solid and 45–55% centre, sizes, one accent, theme per video, units, transitions (cut by default),
+  thumbnails.

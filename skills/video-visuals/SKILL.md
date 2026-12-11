@@ -28,7 +28,7 @@ Shot rules:
 - Show the real thing first, then the diagram.
 - The hero object is big and cropped, never small in empty space.
 - No more than 2 scenes in a row of the same shot type.
-- **The channel's visual standard (`playbook/visual-standard.md`, if present) wins over these defaults.** Defaults: nothing frozen > 1.5 s, a big change at least every 2.8 s, one big beat per clause (a change of at least 1% of the screen: caption swap, card, counter, filled shape, camera reframe); thin lines never carry a beat alone; pull back to the whole picture after a close-up resolves.
+- **Visual standard: the platform default (`docs/standard.md` in video-platform; in a channel repo under `node_modules/`, and `vp channel` prints the resolved numbers) plus the channel's additions (`channel.yaml standard.doc`, usually `playbook/visual-standard.md`), which win where they differ.** Read both before planning. In short: nothing frozen > 1.5 s, a big change at least every 2.8 s, one big beat per clause (a change of at least 1% of the screen: caption swap, card, counter, filled shape, camera reframe); thin lines never carry a beat alone; pull back to the whole picture after a close-up resolves; hard cuts inside a section, transitions only at section changes.
 - Give every clause its beat and the word it lands on.
 - One accent per scene, in the playbook's design frame.
 - The narration must match the picture.
@@ -87,7 +87,7 @@ Write `videos/<slug>/storyboard.json` in the platform schema (`vp schema` prints
 
 1. Every sentence is covered.
 2. Real thing before diagram.
-3. ≤2 same shot types in a row; one big beat per clause. After render: the visual standard check `vp render` prints passes (`channel.yaml standard`; defaults frozen ≤ 1.5 s, gap ≤ 2.8 s). A final render that fails it stops.
+3. ≤2 same shot types in a row; one big beat per clause. After render: the visual standard check `vp render` prints passes (platform defaults frozen ≤ 1.5 s, gap ≤ 2.8 s, solid 8–15%, centre 45–55%, merged with `channel.yaml standard` overrides). A final render that fails it stops.
 4. One accent per scene; design frame followed; real assets treated per playbook.
 5. Gaps classed and sized.
 6. Assets licensed and attributed; nothing banned.

@@ -52,7 +52,7 @@ Every 60-90 s something must turn: a catch, a question, a number reveal, a story
 
 ## Beat sheet (hand-off to video-visuals)
 
-Write for the picture: every clause names something that can be shown changing (an object, a number, a movement, a comparison). Cut or rewrite clauses that are pure talk with nothing to show. Pace (the channel visual standard wins): one big visual beat per clause, a big change at least every 2.8 s, nothing frozen for more than 1.5 s, so a clause runs about 1-2.5 s of speech; split long sentences. On-screen keywords render large, so keep each to 1-3 words.
+Write for the picture: every clause names something that can be shown changing (an object, a number, a movement, a comparison). Cut or rewrite clauses that are pure talk with nothing to show. Pace (platform `docs/standard.md`; the channel's `standard.doc` wins where it differs): one big visual beat per clause, a big change at least every 2.8 s, nothing frozen for more than 1.5 s, so a clause runs about 1-2.5 s of speech; split long sentences. On-screen keywords render large, so keep each to 1-3 words.
 
 Put `{#marker}` tokens in the narration right before the word a visual lands on, one per clause. Then one table row per scene (3-15 s, roughly one scene per one or two narration sentences):
 
