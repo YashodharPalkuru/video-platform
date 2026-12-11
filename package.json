@@ -1,9 +1,15 @@
 {
   "name": "@studio/video-platform",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
   "description": "Channel-agnostic YouTube video pipeline: storyboard engine, vp CLI, voice providers, credit gates. Channels plug in with channel.yaml and a component registry.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YashodharPalkuru/video-platform.git"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
   "bin": {
     "vp": "cli/vp.mjs"
   },
@@ -14,6 +20,15 @@
     "./webpack": "./cli/webpack-override.ts",
     "./package.json": "./package.json"
   },
+  "files": [
+    "cli",
+    "src",
+    "skills",
+    ".claude-plugin",
+    "README.md",
+    "!**/*.test.ts",
+    "!cli/align/test_*.py"
+  ],
   "scripts": {
     "test": "tsx --test src/engine/*.test.ts src/schema/*.test.ts test/*.test.ts",
     "typecheck": "tsc -p .",
