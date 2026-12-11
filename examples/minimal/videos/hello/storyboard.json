@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "meta": {"slug": "hello", "title": {"en": "Hello platform", "es": "Hola plataforma"}, "langs": ["en", "es"]},
+  "quantities": {"run": {"value": 5, "unit": "km", "alt": 3.1, "source": "example"}},
+  "scenes": [
+    {"id": "open", "component": "Title", "narration": {"en": "One {#name}platform, any channel.", "es": "Una {#name}plataforma, cualquier canal."},
+      "props": {"title": "$text.t", "sub": "$text.s", "at": "@name"}, "text": {"t": {"en": "Video platform", "es": "Plataforma de vídeo"}, "s": {"en": "{q:run}", "es": "{q:run}"}}},
+    {"id": "bars", "component": "Bars", "narration": {"en": "Three {#a}channels, {#b}one engine.", "es": "Tres {#a}canales, {#b}un motor."},
+      "props": {"bars": [{"label": "$text.a", "value": 3, "at": "@a"}, {"label": "$text.b", "value": 1, "at": "@b"}]}, "text": {"a": {"en": "Channels", "es": "Canales"}, "b": {"en": "Engines", "es": "Motores"}}}
+  ]
+}

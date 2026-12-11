@@ -1,0 +1,42 @@
+import {copyFileSync, existsSync, mkdirSync, readFileSync} from 'node:fs';
+import {bundle} from '@remotion/bundler';
+import {selectComposition} from '@remotion/renderer';
+import {Lang, Storyboard} from '../src/schema/storyboard';
+import type {VideoProps} from '../src/render/createVideo';
+import type {Plan} from '../src/engine/plan';
+import {makeWebpackOverride} from './webpack-override';
+import {PUBLIC, loadChannel, storyboardPath} from './channel';
+
+/** Use a system Chrome when Remotion cannot download its own (e.g. locked-down networks). */
+export const browserExecutable = process.env.REMOTION_BROWSER ?? (existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : null);
+export const chromiumOptions = {gl: 'swangle' as const};
+/** Map tiles and the Earth texture load over the network on first use: allow 2 minutes per frame. */
+export const RENDER_TIMEOUT = Number(process.env.RENDER_TIMEOUT_MS ?? 120000);
+/** Surface page errors (map/WebGL) in the terminal; ignore chatter. */
+export const browserLog = (l: {type: string; text: string}) => { if (l.type === 'error' || /^\[(map|earth)\]/.test(l.text)) console.warn(`  [browser] ${l.text.slice(0, 300)}`); };
+
+let cached: string | null = null;
+/** MapLibre's module worker (and the chunk it imports) must be served as files: copy them into public/vendor (git-ignored). */
+export const ensureVendor = () => {
+  if (!existsSync('node_modules/maplibre-gl/dist')) return; // only channels that use MapLibre maps
+  const dir = `${PUBLIC()}/vendor/maplibre`;
+  mkdirSync(dir, {recursive: true});
+  for (const f of ['maplibre-gl-worker.mjs', 'maplibre-gl-shared.mjs']) copyFileSync(`node_modules/maplibre-gl/dist/${f}`, `${dir}/${f}`);
+};
+export const getBundle = async () => {
+  ensureVendor();
+  const ch = loadChannel();
+  return (cached ??= await bundle({entryPoint: ch.remotion.entry, publicDir: ch.remotion.publicDir, webpackOverride: makeWebpackOverride(ch.remotion.shared)}));
+};
+
+export const loadStoryboard = (file: string) => Storyboard.parse(JSON.parse(readFileSync(file, 'utf8')));
+
+export const getComposition = async (serveUrl: string, storyboard: unknown, lang: Lang) => {
+  const inputProps: VideoProps = {storyboard: storyboard as VideoProps['storyboard'], lang};
+  const comp = await selectComposition({serveUrl, id: `Video-${lang}`, inputProps, browserExecutable, chromiumOptions});
+  return {comp, inputProps, plan: (comp.props as VideoProps).plan as Plan};
+};
+
+export const arg = (k: string) => { const a = process.argv.slice(2); const i = a.indexOf(`--${k}`); return i >= 0 ? a[i + 1] : undefined; };
+/** The storyboard argument: `vp <cmd> <video-slug | path/storyboard.json> [--flags]`. */
+export const fileArg = () => { const a = process.argv[2]; return a && !a.startsWith('--') ? storyboardPath(a) : undefined; };

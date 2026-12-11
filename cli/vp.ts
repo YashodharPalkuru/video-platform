@@ -1,0 +1,28 @@
+/**
+ * vp: the video platform CLI. Run from a channel repo (it reads ./channel.yaml), or pass --channel <dir>.
+ *   vp validate <video>            schema, components, markers, quantities, languages
+ *   vp voice <video> [--final [--confirm]] [--lang en,te] [--provider p] [--force]
+ *   vp stills <video> [--lang ..]  review frames + contact sheet
+ *   vp render <video> [--lang ..]  MP4 + SRT per language
+ *   vp make <video> [--approve]    validate -> voice -> stills (-> render)
+ *   vp approve <video> script|draft|status
+ *   vp audition --lang te --text "..."   compare library voices (paid, capped)
+ *   vp panel                       local web panel (keys, voices, jobs)
+ *   vp schema                      JSON Schemas for this channel's storyboards
+ *   vp channel                     check channel.yaml
+ * <video> = a slug under the channel's videos folder, or a path to a storyboard .json.
+ */
+import {fileURLToPath} from 'node:url';
+
+const COMMANDS: Record<string, string> = {validate: 'validate', voice: 'voice', stills: 'stills', render: 'render', make: 'make', approve: 'approve', audition: 'audition', panel: 'panel', schema: 'export-schema', channel: 'channel-check'};
+const argv = process.argv.slice(2);
+const ci = argv.indexOf('--channel');
+if (ci >= 0) { process.chdir(argv[ci + 1]); argv.splice(ci, 2); }
+const [cmd, ...rest] = argv;
+if (!cmd || !COMMANDS[cmd]) {
+  console.log(`usage: vp <${Object.keys(COMMANDS).join('|')}> [args]   (see cli/vp.ts)`);
+  process.exit(cmd ? 2 : 0);
+}
+const mod = fileURLToPath(new URL(`./${COMMANDS[cmd]}.ts`, import.meta.url));
+process.argv = [process.argv[0], mod, ...rest]; // each command reads its args as if run directly
+await import(mod);

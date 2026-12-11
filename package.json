@@ -1,0 +1,42 @@
+{
+  "name": "@studio/video-platform",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Channel-agnostic YouTube video pipeline: storyboard engine, vp CLI, voice providers, credit gates. Channels plug in with channel.yaml and a component registry.",
+  "bin": {
+    "vp": "cli/vp.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./render": "./src/render/createVideo.tsx",
+    "./webpack": "./cli/webpack-override.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "test": "tsx --test src/engine/*.test.ts src/schema/*.test.ts test/*.test.ts",
+    "typecheck": "tsc -p .",
+    "vp": "node cli/vp.mjs"
+  },
+  "dependencies": {
+    "tsx": "4.23.15",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
+  },
+  "peerDependencies": {
+    "@remotion/bundler": "4.0.549",
+    "@remotion/renderer": "4.0.549",
+    "react": "^18.3.0 || ^19.0.0",
+    "remotion": "4.0.549"
+  },
+  "devDependencies": {
+    "@remotion/bundler": "4.0.549",
+    "@remotion/renderer": "4.0.549",
+    "@types/node": "22.20.8",
+    "@types/react": "18.3.12",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.549",
+    "typescript": "5.9.3"
+  }
+}
