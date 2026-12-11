@@ -86,6 +86,8 @@ export const Channel = z.object({
     default: z.record(z.string(), VoicePick).default({}),
     /** Optional library file with alternates ({provider, voices: {lang: [{name, voice_id}]}}). First voice is the default. */
     library: z.string().optional(),
+    /** Line per language for `vp audition` (keep it under the audition cap, 200 characters by default). */
+    auditionText: z.record(z.string(), z.string().min(1)).optional(),
   }).default({default: {}}),
   /** Paid-voice caps (credits). Env vars ELEVENLABS_MAX_CREDITS_PER_RUN / _PER_MONTH / AUDITION_MAX_CHARS override. */
   budget: z.object({perRun: z.number().int().positive().default(8000), perMonth: z.number().int().positive().default(25000), auditionChars: z.number().int().positive().default(200)}).default({perRun: 8000, perMonth: 25000, auditionChars: 200}),

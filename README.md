@@ -80,4 +80,4 @@ Paid voice runs need script + draft approval (`vp approve`), `--final --confirm`
 
 ## Status
 
-0.1.0, not published. Ported from bit-explorer-studio `pipeline/`. Next: bit-explorer-studio becomes the first channel repo (channel.yaml, playbook, videos/<slug>/).
+Published on GitHub Packages (see `package.json` for the version). Channel-agnostic: nothing in `src/`, `cli/`, `skills/` or `docs/` names a channel (`test/skills.test.ts`); each channel supplies `channel.yaml`, its Remotion registry, `playbook/` and `lessons/`. History: [docs/architecture.md](docs/architecture.md).
