@@ -30,7 +30,7 @@ my-channel/
 ```
 
 ```sh
-npm i -D @studio/video-platform      # devDependency tool
+npm i -D @studio/video-platform@npm:@yashodharpalkuru/video-platform@0.1.0   # devDependency tool (GitHub Packages, see Install)
 npx vp channel                       # check channel.yaml
 npx vp validate <slug>
 npx vp check <slug>                  # numbers need claims; --stage voice before paid voice
@@ -49,6 +49,17 @@ npm ci
 node cli/vp.mjs --channel examples/minimal validate hello
 node cli/vp.mjs --channel examples/minimal stills hello   # needs Chrome; set REMOTION_BROWSER if needed
 ```
+
+## Install (GitHub Packages, private)
+
+Published by Actions → **Release** (main; publish on + `confirm_version`) as `@yashodharpalkuru/video-platform`. The repo name stays `@studio/video-platform` through an npm alias. In the channel repo:
+
+```ini
+# .npmrc (commit it; the token stays in your shell profile)
+@yashodharpalkuru:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${GITHUB_PACKAGES_TOKEN}
+```
+`GITHUB_PACKAGES_TOKEN` = a classic personal access token with `read:packages` (GitHub Packages takes classic tokens only).
 
 ## Credits
 

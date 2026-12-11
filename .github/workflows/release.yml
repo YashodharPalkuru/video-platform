@@ -1,0 +1,83 @@
+name: Release
+# Publishes @studio/video-platform to GitHub Packages as @<owner>/video-platform (private).
+# Actions → Release → Run workflow on main: first with publish off (dry run), then publish on + confirm_version.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to GitHub Packages after the checks pass (main only)
+        type: boolean
+        default: false
+      confirm_version:
+        description: 'Required when publish is on: the exact version in package.json, e.g. 0.1.0'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # tag + GitHub release
+      packages: write # npm publish to npm.pkg.github.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          registry-url: https://npm.pkg.github.com
+          scope: '@${{ github.repository_owner }}'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Example channel still works
+        run: |
+          node cli/vp.mjs --channel examples/minimal channel
+          node cli/vp.mjs --channel examples/minimal validate hello
+      - name: Name for the registry (scope = repo owner, lower case)
+        id: meta
+        run: |
+          owner=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')
+          npm pkg set name="@$owner/video-platform"
+          echo "name=@$owner/video-platform" >> "$GITHUB_OUTPUT"
+          echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+      - name: Pack (dry run)
+        run: |
+          npm pack --dry-run 2>&1 | tee pack.txt
+          if grep -E 'test/|examples/|\.test\.ts|\.env' pack.txt; then echo "::error::tests, examples or env files in the tarball"; exit 1; fi
+          { echo "### ${{ steps.meta.outputs.name }} ${{ steps.meta.outputs.version }}"; echo '```'; grep -E 'package size|unpacked size|total files' pack.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Confirm version
+        if: inputs.publish
+        env:
+          CONFIRM: ${{ inputs.confirm_version }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          if [ "${{ github.ref }}" != "refs/heads/main" ]; then echo "::error::publish only from main"; exit 1; fi
+          if [ "$CONFIRM" != "$VERSION" ]; then echo "::error::confirm_version '$CONFIRM' does not match $VERSION. Nothing published."; exit 1; fi
+      - name: Refuse to republish a version
+        if: inputs.publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if npm view "${{ steps.meta.outputs.name }}@${{ steps.meta.outputs.version }}" version 2>/dev/null; then
+            echo "::error::${{ steps.meta.outputs.version }} is already published. Bump the version first."; exit 1
+          fi
+      - name: Publish
+        if: inputs.publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm publish
+      - name: Tag and GitHub release
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: video-platform@${{ steps.meta.outputs.version }}
+        run: gh release create "$TAG" --target "${{ github.sha }}" --title "$TAG" --notes "Published as ${{ steps.meta.outputs.name }} ${{ steps.meta.outputs.version }} on GitHub Packages."
