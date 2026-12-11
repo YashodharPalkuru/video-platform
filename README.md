@@ -80,7 +80,7 @@ Paid voice runs need script + draft approval (`vp approve`), `--final --confirm`
 
 ## Status
 
-Published on GitHub Packages (see `package.json` for the version). Channel-agnostic: nothing in `src/`, `cli/`, `skills/` or `docs/` names a channel (`test/skills.test.ts`); each channel supplies `channel.yaml`, its Remotion registry, `playbook/` and `lessons/`.
+Published on GitHub Packages (see `package.json` for the version). Channel-agnostic: nothing in `src/`, `cli/`, `skills/` or `docs/` names a channel (`test/skills.test.ts`); each channel supplies `channel.yaml`, its Remotion registry, `playbook/` and `lessons/`. Design record: [docs/architecture.md](docs/architecture.md).
 
 0.2.0: storyboards and channels can be written in any language (`meta.base`, `channel.yaml baseLanguage`, default en); English units default from `audience.country`; voice credit caps `VOICE_MAX_CREDITS_PER_RUN/_PER_MONTH`, `VOICE_AUDITION_MAX_CHARS` (old ElevenLabs names still read); neutral voice panel and audition text (`voices.auditionText`); a voice catalogue (`voices/library.json`). Storyboard `Localized` text is a record that must hold the base language (it was `{en: string}`).
 
