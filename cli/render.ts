@@ -6,6 +6,7 @@
 import {OUT} from './channel';
 import {writeFileSync, mkdirSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
+import {availableParallelism} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {renderMedia} from '@remotion/renderer';
@@ -76,7 +77,7 @@ export const runRender = async (file: string, langs?: Lang[], mode: Mode = 'fina
     let last = -1;
     await renderMedia({
       composition: comp, serveUrl, inputProps, codec: 'h264', crf: q.crf, scale: q.scale, audioBitrate: '192k', outputLocation: out,
-      browserExecutable, chromiumOptions, concurrency: Number(process.env.RENDER_CONCURRENCY ?? q.concurrency), timeoutInMilliseconds: RENDER_TIMEOUT, onBrowserLog: browserLog,
+      browserExecutable, chromiumOptions, concurrency: Number(process.env.RENDER_CONCURRENCY ?? Math.min(q.concurrency, availableParallelism())), timeoutInMilliseconds: RENDER_TIMEOUT, onBrowserLog: browserLog,
       onProgress: ({progress}) => { const p = Math.floor(progress * 10); if (p !== last) { last = p; process.stdout.write(`${p * 10}% `); } },
     });
     writeFileSync(join(dir, `${sb.meta.slug}-${lang}.srt`), toSrt(plan));
