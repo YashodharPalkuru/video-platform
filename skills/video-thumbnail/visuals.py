@@ -1,11 +1,28 @@
 """Line-art SVG visual kit for thumbnails (dot shading, one accent). Each function returns an SVG fragment (string).
 
 Build a full visual with svg(w, h, *parts). Colours come from tokens.json via pal(theme).
-Style: line art (no fills except surfaces), dot-matrix shading, one red focal point.
+Default style: line art (no fills except surfaces), dot-matrix shading, one accent focal point.
+The channel playbook (playbook/thumbnail.md) may change it. Only generic shapes live here; a channel's own hero
+objects go in its playbook/thumbnail/ folder (e.g. parts.py).
+
+tokens.json is the channel's: $THUMB_BRAND, else playbook/thumbnail/ of the nearest channel.yaml above the
+current directory, else this folder.
 """
 import json, math, os, random
 
-_TOK = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tokens.json")))
+
+def _tokens_path():
+    if os.environ.get("THUMB_BRAND"):
+        return os.path.join(os.environ["THUMB_BRAND"], "tokens.json")
+    d = os.getcwd()
+    while d != os.path.dirname(d):
+        if os.path.exists(os.path.join(d, "channel.yaml")):
+            return os.path.join(d, "playbook", "thumbnail", "tokens.json")
+        d = os.path.dirname(d)
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "tokens.json")
+
+
+_TOK = json.load(open(_tokens_path()))
 
 
 def pal(theme="dark"):
@@ -42,42 +59,6 @@ def dot_sphere(cx, cy, r, p, step=14, light=(-0.55, -0.6), max_dot=None, color=N
     return "".join(out)
 
 
-def satellite(x, y, s, p, rot=0, cell_dots=True):
-    """Satellite, line art, centred at (x,y), scale s (body ~120*s wide). Antenna face points down."""
-    ink, sw = p["ink"], 3 / s
-    parts = [f"<g transform='translate({x},{y}) rotate({rot}) scale({s})' fill='none' stroke='{ink}' stroke-width='{sw}' stroke-linejoin='round'>"]
-    # body (3D box)
-    parts.append("<path d='M-60,-45 L40,-45 L60,-60 L-40,-60 Z' />"
-                 "<rect x='-60' y='-45' width='100' height='90' fill='" + p["bg"] + "'/>"
-                 "<path d='M40,-45 L60,-60 L60,30 L40,45' fill='" + p["surface2"] + "'/>")
-    # body details
-    parts.append("<line x1='-60' y1='-15' x2='40' y2='-15'/><line x1='-60' y1='15' x2='40' y2='15'/>")
-    # antenna array (helix elements) under the body
-    for i in range(-3, 4):
-        ax = -10 + i * 12
-        parts.append(f"<line x1='{ax}' y1='45' x2='{ax}' y2='62'/><circle cx='{ax}' cy='66' r='4'/>")
-    # booms + solar panels
-    for side in (-1, 1):
-        bx0 = -60 if side < 0 else 60
-        bx1 = bx0 + side * 40
-        parts.append(f"<line x1='{bx0}' y1='-8' x2='{bx1}' y2='-8'/>")
-        px = bx1 if side > 0 else bx1 - 260
-        parts.append(f"<rect x='{px}' y='-48' width='260' height='80' fill='{p['bg']}'/>")
-        for c in range(1, 6):
-            parts.append(f"<line x1='{px + c * 260 / 6:.1f}' y1='-48' x2='{px + c * 260 / 6:.1f}' y2='32' stroke-width='{sw * .6}'/>")
-        parts.append(f"<line x1='{px}' y1='-8' x2='{px + 260}' y2='-8' stroke-width='{sw * .6}'/>")
-        if cell_dots:
-            for c in range(6):
-                for rr in range(2):
-                    for i in range(3):
-                        for j in range(2):
-                            cx = px + c * 260 / 6 + 10 + i * 11
-                            cy = -48 + rr * 40 + 12 + j * 14
-                            parts.append(f"<circle cx='{cx:.1f}' cy='{cy:.1f}' r='2.2' fill='{p['ink3']}' stroke='none'/>")
-    parts.append("</g>")
-    return "".join(parts)
-
-
 def rings(cx, cy, radii, p, color=None, dash="2 10", width=3, arc=None):
     """Concentric signal rings (dotted). arc=(start_deg, end_deg) draws only that arc."""
     color = color or p["ink2"]
@@ -95,7 +76,7 @@ def rings(cx, cy, radii, p, color=None, dash="2 10", width=3, arc=None):
 
 
 def target(cx, cy, p, r=16, ring=40, color=None):
-    """The red focal point: filled dot + ring. Use once per thumbnail."""
+    """The accent focal point: filled dot + ring. Use once per thumbnail."""
     c = color or p["accent"]
     return (f"<circle cx='{cx}' cy='{cy}' r='{ring}' fill='none' stroke='{c}' stroke-width='4'/>"
             f"<circle cx='{cx}' cy='{cy}' r='{r}' fill='{c}'/>")

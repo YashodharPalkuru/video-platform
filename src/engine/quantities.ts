@@ -1,8 +1,9 @@
 /**
  * Quantities: physical numbers stored once (with their source) and rendered per language.
  *
- * Channel rule (2026-12-11): both unit systems always on screen; English narration speaks US units,
- * Hindi and Telugu narration speak metric.
+ * Default rule: both unit systems always on screen; English narration speaks US units when the channel's
+ * audience is in the US (or no country is set), every other language speaks metric. Channels change it with
+ * channel.yaml `units`.
  *
  *   storyboard.quantities = {"sat_alt": {"value": 20200, "unit": "km", "source": "gps.gov", "alt": 12550}}
  *
@@ -80,7 +81,14 @@ export const roundSpoken = (v: number, sig = 2): number => {
  */
 const UNIT_SYSTEM: Record<string, System> = {en: 'us'};
 const LOCALE: Record<string, string> = {en: 'en-US', hi: 'en-IN', te: 'en-IN'};
-export const configureQuantities = (c: {units?: Record<string, System>; locales?: Record<string, string>}) => {
+/** Countries that use US customary units day to day. */
+export const US_UNIT_COUNTRIES = new Set(['US', 'LR', 'MM']);
+/**
+ * `country` (channel.yaml audience.country) sets the English default: US units for US_UNIT_COUNTRIES or no country,
+ * metric otherwise. Explicit `units` always win.
+ */
+export const configureQuantities = (c: {units?: Record<string, System>; locales?: Record<string, string>; country?: string}) => {
+  if (c.country) UNIT_SYSTEM.en = US_UNIT_COUNTRIES.has(c.country.toUpperCase()) ? 'us' : 'metric';
   Object.assign(UNIT_SYSTEM, c.units ?? {});
   Object.assign(LOCALE, c.locales ?? {});
 };

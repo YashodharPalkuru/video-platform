@@ -13,7 +13,7 @@ Find the channel root (folder with `channel.yaml`, here or above; none → ask w
 
 Brand files (channel repo `playbook/thumbnail/`): `tokens.json` (size, colours dark/light with `accent` and `accentText`, fonts by role, type scale, dot grid), `fonts.json` (`[[family, file-pattern, [weights]]]`), `fonts/*.woff2`. The playbook states the font roles and accent rule; the theme follows the video's `meta.theme`; the platform standard (`docs/standard.md`, §7 Thumbnails) applies, and the channel's `standard.doc` (usually `playbook/visual-standard.md`) wins where it differs.
 
-Files here: `render.py` (spec JSON → PNGs + contact sheet at full / home feed / phone sizes; needs Chrome; `--brand <dir>`, default the channel's `playbook/thumbnail/`), `visuals.py` (line-art SVG kit: `dot_sphere`, `satellite`, `phone`, `rings`, `target` = the accent focal point, `map_grid`, `label`, `svg`; add hero objects here only if generic, else in the channel's playbook folder).
+Files here: `render.py` (spec JSON → PNGs + contact sheet at full / home feed / phone sizes; needs Chrome; `--brand <dir>`, default the channel's `playbook/thumbnail/`), `visuals.py` (line-art SVG kit: `dot_sphere`, `phone`, `rings`, `target` = the accent focal point, `map_grid`, `label`, `svg`; add hero objects here only if generic, else in the channel's `playbook/thumbnail/` folder, e.g. `parts.py`). It reads the channel's `tokens.json` (`THUMB_BRAND`, else the nearest channel's `playbook/thumbnail/`).
 
 ## Inputs
 Script (claims + cold open) or topic. Use only numbers from `claims.json`.
@@ -51,8 +51,8 @@ The playbook may say which reference channel each formula is learned from and wh
 Common: `id`, `title`, `theme`, optional `label` (kicker, top-left), `why` (which pattern).
 
 ## Step 5: visual (`visual_svg` or `visual_img`)
-- Default: the **hero object** drawn big in line art and cropped by the frame, plus one mechanism hint (rings, orbit, flow). Hero on the right 55%; text owns the left 45%.
-- Strokes 3-4 px, shading as dots, one `target()` in the accent, micro-labels with real values.
+- Default look (the playbook may replace it): the **hero object** drawn big in line art and cropped by the frame, plus one mechanism hint (rings, orbit, flow). Hero on the right 55%; text owns the left 45%.
+- Default: strokes 3-4 px, shading as dots, one `target()` in the accent, micro-labels with real values.
 - `visual_img` (local path) gets greyscale + contrast. Only images the owner owns or generated; never other channels' art, faces without rights, or logos as the subject.
 - Keep the bottom-right 190×80 px empty (timestamp).
 - Generate the spec with a small Python script that imports `visuals.py`.
