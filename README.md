@@ -16,6 +16,15 @@ How a video gets made, for any channel. Channel-agnostic.
 
 | Skills (`skills/`, Claude plugin) | 8 channel-agnostic skills (topics → performance). They read `channel.yaml`, the channel's `playbook/` and `lessons/`. See `skills/README.md` |
 
+## Install the skills (any Claude Code account)
+
+```
+/plugin marketplace add yashodharpalkuru/video-platform
+/plugin install video-platform@video-platform
+```
+
+The repo is private: that account's git must be able to clone it (GitHub login or token). Skills appear as `video-platform:video-*`. Run them inside a channel repo (folder with `channel.yaml` + `playbook/`). Update: `/plugin marketplace update video-platform`. Edit skills only here, by PR; never in claude.ai.
+
 Not here: visual components (design-studio `video-core`, `video-math`) and channel content (one repo per channel).
 
 ## A channel repo
