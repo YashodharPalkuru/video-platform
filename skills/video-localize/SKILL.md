@@ -1,0 +1,51 @@
+---
+name: video-localize
+description: Adapt an approved English storyboard into natural spoken versions in the channel's other languages (channel.yaml languages): fill narration and on-screen text, keep markers, flag long and low-confidence lines.
+---
+
+# Video localizer
+
+Runs after the English storyboard is approved and validates. Output goes to voice and then a **native-speaker read-through, which is mandatory**. This skill drafts; it does not sign off.
+
+Target languages: `meta.langs` of the storyboard (subset of `channel.yaml languages`) minus English.
+
+## Channel context (do this first)
+
+Find the channel root (folder with `channel.yaml`, here or above; none → ask which channel). Read `channel.yaml` (audience, languages, units, `content`, `factcheck`), then `playbook/localize.md` if present (channel rules; they override defaults below), then `lessons/script.md` (`confirmed` = rule, `candidate` = note). "Owner" = `content.owner` or the user. See the platform `skills/README.md` for the layout.
+
+Per language, the channel keeps `playbook/localize/style-<lang>.md` (register, sentence patterns, do/don't) and one `playbook/localize/glossary.json` (fixed term choices per language: reuse, extend, never contradict). Missing style file for a language: write one first from the method below and ask the owner to review it.
+
+Files here: `validate.py` (checks), `merge.py` (drafts → localized storyboard + `review.md`).
+
+Output in `videos/<slug>/localize/`:
+1. `<slug>.localized.json`: same file, every target-language field filled. Nothing else changed. Copy it over `storyboard.json` after review.
+2. `review.md`: one row per scene and language: confidence, length ratio, flags, the decision behind each adaptation, a blank reviewer column.
+3. Validator output pasted at the end of `review.md`.
+
+Workflow: write `adaptations.md` → one draft per language (`draft-<lang>.json`: `{lang, title, scenes:[{id, narration, text:{key:..}, confidence, note}]}`; languages can be drafted in parallel) → `python3 merge.py <storyboard> <out_dir> draft-<lang>.json ...` → tighten lines flagged >1.5× → re-run merge → `vp validate <slug>` and `vp check <slug>`.
+
+## Method
+
+1. **Read the whole English script first.** Note the running example, callbacks, puzzles and payoffs; they must survive even if sentences change.
+2. **Decide adaptations once, for the whole video**, at the top of `review.md`:
+   - Units: quantities (`{q:key}`) already speak each language's system (`channel.yaml units`). Hand-typed numbers with units: convert to round spoken numbers and keep toy-model arithmetic consistent after conversion.
+   - Familiar comparisons: swap a reference only when it would not land for this audience. Keep people, dates and places of the real story.
+   - Sourced numbers must still match the source after conversion.
+3. **Write each scene as speech**, the way the narrator would say it to a friend. Meaning, not words. Sentence breaks may move; scene boundaries may not.
+4. **Terms.** Use the word viewers actually say; in many languages tech talk keeps the English noun. Never use textbook coinages nobody says aloud. One choice per term, recorded in the glossary.
+5. **Markers.** Every `{#name}` in English appears exactly once in the same scene, directly before the word with the same meaning. Order may change (the validator warns); never drop, rename or move one across a sentence with a different meaning.
+6. **On-screen text.** ≤6 words, short noun phrases. Keep symbols, numbers and formulas unless a unit changed. Keep proper nouns and acronyms. Check the channel's fonts cover the script.
+7. **Props.** A unit or number in `props` (not through `$text` or a quantity) can't be localized here; list each under "Prop conflicts" in `review.md`.
+8. **Length.** `validate.py` estimates spoken length from syllables and flags scenes >1.25× English (warn) or >1.5× (flag). Rates are uncalibrated until real voice exists: recalibrate from voice manifests. Shorten by cutting filler, then by moving meaning to on-screen text. Never cut a fact or a payoff.
+9. **Confidence** per line: `high` plain statement; `med` rephrased idiom, converted number or disputable term; `low` wordplay, rhythm-dependent punchline, callback tied to English wording, unsure term. Always give the reason.
+10. **Self-check:** read each language straight through. One person talking? Callbacks intact? Sting still a sting?
+
+## Rules
+
+- Same register throughout, as the style file says.
+- Keep the English rhythm where possible: short punch after a dense line.
+- Numbers as digits in narration (TTS reads them); spell out only for a known TTS misread (note it).
+- No new facts, opinions, jokes or nationalism. No greetings the English doesn't have.
+- Proper nouns: standard spelling in the target script; keep brands and acronyms as in English on screen.
+- Do not edit English; note problems in `review.md`.
+- Native-speaker review (`translation-<lang>` sign-off in `claims.json`) before paid voice. `vp check <slug> --stage voice` enforces it.

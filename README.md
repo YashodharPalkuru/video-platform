@@ -13,6 +13,8 @@ How a video gets made, for any channel. Channel-agnostic.
 | Transitions | `motion.transition` names; the channel passes a `Transition` component to `createVideoRoot` and lists names in `channel.yaml transitions` |
 | Render (`@studio/video-platform/render`) | `createVideoRoot(cfg)`: one Remotion composition per language |
 
+| Skills (`skills/`, Claude plugin) | 8 channel-agnostic skills (topics → performance). They read `channel.yaml`, the channel's `playbook/` and `lessons/`. See `skills/README.md` |
+
 Not here: visual components (design-studio `video-core`, `video-math`) and channel content (one repo per channel).
 
 ## A channel repo
@@ -51,4 +53,4 @@ Paid voice runs need script + draft approval (`vp approve`), `--final --confirm`
 
 ## Status
 
-0.1.0, not published. Ported from bit-explorer-studio `pipeline/`. Next: channel-agnostic Claude skills; bit-explorer-studio becomes the first channel repo.
+0.1.0, not published. Ported from bit-explorer-studio `pipeline/`. Next: bit-explorer-studio becomes the first channel repo (channel.yaml, playbook, videos/<slug>/).
