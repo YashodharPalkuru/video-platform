@@ -43,13 +43,13 @@ export const isDesign = (d: string) => existsSync(join(d, 'packages', 'video')) 
 export const isChannel = (d: string) => existsSync(join(d, 'channel.yaml')) || existsSync(join(d, 'channel.yml'));
 
 /** Look at the folder and its sub-folders (one level) for the three kinds of repo. Example channels inside the platform repo are ignored. */
-export const discover = (dir: string): Omit<Workspace, 'version'> & {version: 1} => {
+export const discover = (dir: string): Workspace => {
   const subs = readdirSync(dir).filter((f) => !f.startsWith('.') && f !== 'node_modules').map((f) => join(dir, f)).filter((f) => statSync(f).isDirectory());
   const cands = [dir, ...subs];
   const rel = (p: string) => (p === dir ? '.' : p.slice(dir.length + 1));
   const platform = cands.find(isPlatform);
   const design = cands.find(isDesign);
-  return {version: 1, platform: platform && rel(platform), design: design && rel(design), channels: cands.filter(isChannel).map(rel)};
+  return {version: 1, platform: platform && rel(platform), design: design && rel(design), channels: cands.filter(isChannel).map(rel), extensions: []};
 };
 
 export const workspaceYaml = (w: Workspace) =>

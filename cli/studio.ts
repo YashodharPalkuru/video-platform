@@ -32,7 +32,7 @@ const UI = [join(PKG, 'studio-ui', 'dist')].find((d) => existsSync(join(d, 'inde
 const loadWs = (): {dir: string; ws: Workspace} => {
   const w = loadWorkspace(DIR);
   if (w) return {dir: DIR, ws: w};
-  if (isChannel(DIR)) return {dir: dirname(DIR), ws: {version: 1, channels: [basename(DIR)], platform: undefined}};
+  if (isChannel(DIR)) return {dir: dirname(DIR), ws: {version: 1, channels: [basename(DIR)], extensions: []}};
   throw new Error(`no workspace.yaml or channel.yaml in ${DIR}. Run vp workspace init, or start vp studio inside a channel repo.`);
 };
 const {dir: WS_DIR, ws: WS} = loadWs();

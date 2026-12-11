@@ -28,7 +28,7 @@ if (sub === 'init') {
   }
   const prev = loadWorkspace(dir);
   const found = discover(dir);
-  const w = {...found, ...(prev?.reviewer ? {reviewer: prev.reviewer} : {}), channels: [...new Set([...(prev?.channels ?? []), ...found.channels])]};
+  const w = {...found, ...(prev?.reviewer ? {reviewer: prev.reviewer} : {}), extensions: prev?.extensions ?? [], channels: [...new Set([...(prev?.channels ?? []), ...found.channels])]};
   writeFileSync(join(dir, WORKSPACE_FILE), workspaceYaml(w));
   const md = join(dir, 'CLAUDE.md');
   const hadMd = existsSync(md);
