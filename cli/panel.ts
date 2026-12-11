@@ -103,7 +103,7 @@ const server = createServer(async (req, res) => {
     const path = url.pathname;
     if (req.method === 'GET' && path === '/') return send(res, 200, readFileSync(new URL('./panel.html', import.meta.url), 'utf8'), 'text/html; charset=utf-8');
     if (req.method === 'GET' && path.startsWith('/files/')) return serveFile(res, path.slice(7));
-    if (req.method === 'GET' && path === '/api/state') return send(res, 200, {storyboards: storyboardFiles(), providers: providerState(), job});
+    if (req.method === 'GET' && path === '/api/state') return send(res, 200, {channel: {name: loadChannel().name, languages: loadChannel().languages}, storyboards: storyboardFiles(), providers: providerState(), job});
     if (req.method === 'GET' && path === '/api/storyboard') {
       const f = safeStoryboard(url.searchParams.get('file') ?? '');
       const sb = JSON.parse(readFileSync(f, 'utf8'));

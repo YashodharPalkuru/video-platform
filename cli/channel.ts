@@ -16,7 +16,7 @@ export const loadChannel = (dir = process.cwd()): Channel => {
   const r = Channel.safeParse(parse(readFileSync(file, 'utf8')));
   if (!r.success) throw new Error(`channel.yaml is invalid:\n${r.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n')}`);
   cached = r.data;
-  configureQuantities({units: cached.units, locales: cached.locales});
+  configureQuantities({units: cached.units, locales: cached.locales, country: cached.audience.country});
   return cached;
 };
 

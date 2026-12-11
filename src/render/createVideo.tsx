@@ -38,6 +38,8 @@ export type VideoConfig = {
   ownCamera?: string[];
   /** channel.yaml units / locales, so on-screen quantities match the CLI. */
   units?: Record<string, System>;
+  /** channel.yaml audience.country: sets the English unit default (US units for US, else metric). */
+  country?: string;
   locales?: Record<string, string>;
   /** Sound ids -> files (same shape as channel.yaml sounds), for Studio previews. */
   sounds?: SoundMap;
@@ -65,7 +67,7 @@ export const calculateMetadata: CalculateMetadataFunction<VideoProps> = async ({
 };
 
 export const createVideo = (cfg: VideoConfig): React.FC<VideoProps> => {
-  configureQuantities({units: cfg.units, locales: cfg.locales});
+  configureQuantities({units: cfg.units, locales: cfg.locales, country: cfg.country});
   const own = new Set(cfg.ownCamera ?? []);
   const Wrap = cfg.SceneProvider ?? (({children}: {children: React.ReactNode}) => <>{children}</>);
 

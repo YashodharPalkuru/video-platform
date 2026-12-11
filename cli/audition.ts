@@ -1,7 +1,8 @@
 /**
  * Paid voice audition, capped: one short line per voice (200 characters max), estimate first, --confirm to spend.
  *   vp audition --lang en [--voices Todd,Marcus] [--text "..."] [--out out/audition] [--confirm]
- * Voices default to the narrator library (docs/voice/library.json). Clips are cached: re-running is free.
+ * Voices default to the narrator library (channel.yaml voices.library). Text: --text, else channel.yaml voices.auditionText[lang],
+ * else an English fallback line. Clips are cached: re-running is free.
  */
 import {OUT, loadChannel} from './channel';
 import {createHash} from 'node:crypto';
@@ -15,24 +16,23 @@ import {logLedger, readLedger} from './ledger';
 import {tokenize} from './voice/common';
 import {elevenlabs, elevenModel} from './voice/elevenlabs';
 
-/** Default audition lines: the GPS cold open, under 200 characters. */
-export const AUDITION_TEXT: Record<string, string> = {
-  en: 'Open the map on your phone. A dot appears. It knows where you are to within about sixteen feet. Your phone never sent a signal. It only listened.',
-  hi: 'अपने फ़ोन पर मैप खोलिए। एक नीला डॉट दिखता है। उसे पता है कि आप कहाँ हैं, करीब 5 मीटर के अंदर तक। फ़ोन ने कोई सिग्नल नहीं भेजा। उसने बस सुना।',
-  te: 'మీ ఫోన్‌లో మ్యాప్ ఓపెన్ చేయండి. ఒక నీలి చుక్క కనిపిస్తుంది. మీరెక్కడున్నారో దానికి దాదాపు 5 మీటర్ల తేడాలో తెలుసు. ఫోన్ సిగ్నల్ పంపలేదు. అది విన్నది, అంతే.',
+/** Fallback audition line when channel.yaml voices.auditionText has none for the language (English only). */
+export const DEFAULT_AUDITION_TEXT: Record<string, string> = {
+  en: 'Here is a short test line. It checks the pace, the tone and how clearly the numbers come through: twelve, two hundred, and three point five.',
 };
 
 const args = process.argv.slice(2);
 const get = (k: string) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : undefined; };
 loadEnv();
 const lang = get('lang') ?? 'en';
-const text = get('text') ?? AUDITION_TEXT[lang];
 const outDir = get('out') ?? join(OUT(), 'audition', lang);
 const ch = loadChannel();
+const text = get('text') ?? ch.voices.auditionText?.[lang] ?? DEFAULT_AUDITION_TEXT[lang];
 const lib = loadLibrary(process.env.VOICE_LIBRARY ?? ch.voices.library);
 const want = get('voices')?.split(',').map((s) => s.trim().toLowerCase());
 const voices = (lib?.voices[lang] ?? []).filter((v) => !want || want.includes(v.name.toLowerCase()));
-if (!text || !voices.length) { console.error(`nothing to audition for ${lang} (voices: ${want?.join(',') ?? 'library'})`); process.exit(2); }
+if (!text) { console.error(`no audition text for ${lang}: pass --text or set channel.yaml voices.auditionText.${lang}`); process.exit(2); }
+if (!voices.length) { console.error(`nothing to audition for ${lang} (voices: ${want?.join(",") ?? "library"})`); process.exit(2); }
 
 const caps = capsFromEnv(process.env, ch.budget);
 const tooLong = auditionCheck(text, caps.auditionChars);

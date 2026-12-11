@@ -2,16 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Bit Explorer · Voice panel</title>
+<title>Voice panel</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   @font-face { font-family: Inter; src: url(/files/public/fonts/inter-latin-400-normal.woff2) format('woff2'); font-weight: 400; }
   @font-face { font-family: Inter; src: url(/files/public/fonts/inter-latin-600-normal.woff2) format('woff2'); font-weight: 600; }
   @font-face { font-family: 'Space Mono'; src: url(/files/public/fonts/space-mono-latin-400-normal.woff2) format('woff2'); }
-  @font-face { font-family: 'Noto Sans Devanagari'; src: url(/files/public/fonts/noto-sans-devanagari-devanagari-400-normal.woff2) format('woff2'); }
-  @font-face { font-family: 'Noto Sans Telugu'; src: url(/files/public/fonts/noto-sans-telugu-telugu-400-normal.woff2) format('woff2'); }
   :root { --bg:#F2F2F2; --surface:#fff; --ink:#000; --ink2:#555; --line:#DEDEDE; --accent:#D02A06; --ok:#1B7F3B;
-    --body: Inter, 'Noto Sans Devanagari', 'Noto Sans Telugu', system-ui, sans-serif; --mono: 'Space Mono', ui-monospace, monospace; }
+    --body: Inter, 'Noto Sans', system-ui, sans-serif; --mono: 'Space Mono', ui-monospace, monospace; }
   @media (prefers-color-scheme: dark) { :root { --bg:#0E0E0E; --surface:#1A1A1A; --ink:#F2F2F2; --ink2:#A6A6A6; --line:#2E2E2E; --accent:#FF3B14; --ok:#4CC274; } }
   * { box-sizing: border-box; }
   body { margin:0; background: var(--bg); color: var(--ink); font: 15px/1.45 var(--body);
@@ -49,7 +47,7 @@
 </head>
 <body>
 <main>
-  <div class="kicker">Bit Explorer · local pipeline</div>
+  <div class="kicker" id="channelName">Local pipeline</div>
   <h1>Voice panel</h1>
   <div class="row" style="margin-top:12px">
     <select id="sb" style="max-width:420px"></select>
@@ -101,10 +99,12 @@ const api = async (path, opts) => {
   return j;
 };
 let state, sb, samples = [];
-const LANG_NAME = {en: 'English', hi: 'Hindi', te: 'Telugu'};
+const langNames = new Intl.DisplayNames(['en'], {type: 'language'});
+const LANG_NAME = new Proxy({}, {get: (_, l) => { try { return langNames.of(String(l)); } catch { return ''; } }});
 
 async function load() {
   state = await api('/api/state');
+  if (state.channel?.name) { $('#channelName').textContent = `${state.channel.name} · local pipeline`; document.title = `${state.channel.name} · Voice panel`; }
   const sel = $('#sb');
   if (!sel.options.length) {
     sel.innerHTML = state.storyboards.map((f) => `<option>${esc(f)}</option>`).join('');
@@ -174,7 +174,7 @@ function keyBox(name, p, replace) {
   const help = {
     GOOGLE_TTS_API_KEY: 'Google Cloud console → enable "Cloud Text-to-Speech API" → Credentials → Create API key (restrict it to that API).',
     ELEVENLABS_API_KEY: 'elevenlabs.io → Profile → API keys.',
-    AZURE_SPEECH_KEY: 'Azure portal → create a Speech resource (free F0 tier, region Central India) → Keys and Endpoint.',
+    AZURE_SPEECH_KEY: 'Azure portal → create a Speech resource (free F0 tier, nearest region) → Keys and Endpoint.',
     SARVAM_API_KEY: 'dashboard.sarvam.ai → API keys.',
   }[name] || '';
   return `<div class="keybox"><label>${replace ? 'Replace' : 'Paste'} <b>${esc(name)}</b> for ${esc(p.label)}</label>

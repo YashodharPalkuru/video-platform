@@ -1,4 +1,6 @@
-# YouTube publish-pack policy (faceless, AI-assisted, educational, US)
+# YouTube publish-pack policy (faceless, AI-assisted, educational)
+
+YouTube rules apply worldwide. Rows were checked from the US; for another `channel.yaml` `audience.country`, re-check local rules (paid-promotion disclosure, made-for-kids law) before the first upload and note them in the channel's `playbook/publish.md`.
 Checked 2026-12-10. Help Center pages show no "last updated" date unless noted. Y = read on the page; unsure = not confirmed there.
 
 ## 1. Altered/synthetic (AI) disclosure

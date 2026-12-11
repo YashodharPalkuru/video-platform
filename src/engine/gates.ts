@@ -17,9 +17,9 @@ export const isPaid = (provider: string) => !FREE_PROVIDERS.has(provider);
 export const DEFAULT_CAPS = {perRun: 8000, perMonth: 25000, auditionChars: 200};
 /** Caps: env vars win, then the channel's budget (channel.yaml), then the defaults. */
 export const capsFromEnv = (env: Record<string, string | undefined> = process.env, budget: Partial<typeof DEFAULT_CAPS> = {}) => ({
-  perRun: Number(env.ELEVENLABS_MAX_CREDITS_PER_RUN ?? budget.perRun ?? DEFAULT_CAPS.perRun),
-  perMonth: Number(env.ELEVENLABS_MAX_CREDITS_PER_MONTH ?? budget.perMonth ?? DEFAULT_CAPS.perMonth),
-  auditionChars: Number(env.AUDITION_MAX_CHARS ?? budget.auditionChars ?? DEFAULT_CAPS.auditionChars),
+  perRun: Number(env.VOICE_MAX_CREDITS_PER_RUN ?? env.ELEVENLABS_MAX_CREDITS_PER_RUN ?? budget.perRun ?? DEFAULT_CAPS.perRun),
+  perMonth: Number(env.VOICE_MAX_CREDITS_PER_MONTH ?? env.ELEVENLABS_MAX_CREDITS_PER_MONTH ?? budget.perMonth ?? DEFAULT_CAPS.perMonth),
+  auditionChars: Number(env.VOICE_AUDITION_MAX_CHARS ?? env.AUDITION_MAX_CHARS ?? budget.auditionChars ?? DEFAULT_CAPS.auditionChars),
 });
 
 type Sb = {
@@ -96,8 +96,8 @@ export const parseLedger = (jsonl: string): LedgerEntry[] => jsonl.split('\n').f
 /** Cap check for a planned spend. Empty = allowed. */
 export const capCheck = (credits: number, used: number, caps: {perRun: number; perMonth: number}): string[] => {
   const why: string[] = [];
-  if (credits > caps.perRun) why.push(`run needs ~${credits} credits, over the per-run cap of ${caps.perRun} (ELEVENLABS_MAX_CREDITS_PER_RUN): split by --lang or raise the cap`);
-  if (used + credits > caps.perMonth) why.push(`month so far ${used} + this run ~${credits} = ${used + credits}, over the monthly cap of ${caps.perMonth} (ELEVENLABS_MAX_CREDITS_PER_MONTH)`);
+  if (credits > caps.perRun) why.push(`run needs ~${credits} credits, over the per-run cap of ${caps.perRun} (VOICE_MAX_CREDITS_PER_RUN): split by --lang or raise the cap`);
+  if (used + credits > caps.perMonth) why.push(`month so far ${used} + this run ~${credits} = ${used + credits}, over the monthly cap of ${caps.perMonth} (VOICE_MAX_CREDITS_PER_MONTH)`);
   return why;
 };
 

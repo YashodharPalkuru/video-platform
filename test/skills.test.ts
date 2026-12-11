@@ -25,3 +25,14 @@ test('no channel-specific names in skill files', () => {
     assert.ok(!BRANDED.test(txt), `${s}/${f}: ${txt.match(BRANDED)?.[0]}`);
   }
 });
+
+test('no channel-specific names in the engine, CLI or docs either', () => {
+  const walk = (d: string): string[] => readdirSync(d, {withFileTypes: true}).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]));
+  const repo = fileURLToPath(new URL('../', import.meta.url));
+  const files = ['src', 'cli', 'docs'].flatMap((d) => walk(`${repo}${d}`)).filter((f) => /\.(ts|tsx|mjs|js|py|html|md|json)$/.test(f));
+  // Fixtures may name real places and sources; channel brands may not appear anywhere.
+  const CHANNEL = /bit explorer|bit-explorer|bitexplorer|kind of burgundy|think school|palki/i;
+  // docs/architecture.md is the dated migration record (it names the first channel on purpose).
+  const hits = files.filter((f) => !f.endsWith('docs/architecture.md') && CHANNEL.test(readFileSync(f, 'utf8'))).map((f) => f.slice(repo.length));
+  assert.deepEqual(hits, []);
+});

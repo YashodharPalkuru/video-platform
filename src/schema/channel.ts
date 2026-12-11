@@ -77,7 +77,7 @@ export const Channel = z.object({
   }).default({}),
   /** Languages the channel ships. English is the base language of every storyboard. */
   languages: z.array(Lang).min(1).refine((l) => l.includes('en'), 'include "en" (base language)').default(['en']),
-  /** Spoken and first-written unit system per language (quantities). Default: en = us, others metric. */
+  /** Spoken and first-written unit system per language (quantities). Default: en = us when audience.country is US (or unset), otherwise metric; other languages metric. */
   units: z.record(z.string(), z.enum(['us', 'metric'])).default({}),
   /** Intl number-format locale per language, e.g. {hi: en-IN}. */
   locales: z.record(z.string(), z.string()).default({}),
@@ -86,8 +86,10 @@ export const Channel = z.object({
     default: z.record(z.string(), VoicePick).default({}),
     /** Optional library file with alternates ({provider, voices: {lang: [{name, voice_id}]}}). First voice is the default. */
     library: z.string().optional(),
+    /** Line per language for `vp audition` (keep it under the audition cap, 200 characters by default). */
+    auditionText: z.record(z.string(), z.string().min(1)).optional(),
   }).default({default: {}}),
-  /** Paid-voice caps (credits). Env vars ELEVENLABS_MAX_CREDITS_PER_RUN / _PER_MONTH / AUDITION_MAX_CHARS override. */
+  /** Paid-voice caps (credits). Env vars VOICE_MAX_CREDITS_PER_RUN / _PER_MONTH / VOICE_AUDITION_MAX_CHARS override (old names ELEVENLABS_MAX_CREDITS_* / AUDITION_MAX_CHARS still read). */
   budget: z.object({perRun: z.number().int().positive().default(8000), perMonth: z.number().int().positive().default(25000), auditionChars: z.number().int().positive().default(200)}).default({perRun: 8000, perMonth: 25000, auditionChars: 200}),
   remotion: z.object({
     /** Remotion entry that calls registerRoot(createVideoRoot(...)). */

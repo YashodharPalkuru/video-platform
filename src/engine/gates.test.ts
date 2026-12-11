@@ -83,6 +83,8 @@ test('gate (d): per-run cap 8,000 and monthly cap 25,000 from the ledger', () =>
   assert.deepEqual(capCheck(5000, 20000, caps), []);
   assert.match(capCheck(5001, 20000, caps)[0], /monthly cap of 25000/);
   assert.equal(capsFromEnv({ELEVENLABS_MAX_CREDITS_PER_RUN: '3000'}).perRun, 3000);
+  assert.equal(capsFromEnv({VOICE_MAX_CREDITS_PER_RUN: '2000', ELEVENLABS_MAX_CREDITS_PER_RUN: '3000'}).perRun, 2000);
+  assert.equal(capsFromEnv({VOICE_AUDITION_MAX_CHARS: '150'}).auditionChars, 150);
 });
 
 test('audition: 200 characters per voice', () => {

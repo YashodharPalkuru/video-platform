@@ -164,3 +164,14 @@ test('storyboard: meta.theme is required (picked per video)', () => {
   assert.equal(validateStoryboard({...rest, meta: noTheme}).ok, false);
   assert.equal(validateStoryboard({...rest, meta: {...meta, theme: 'dark'}}).ok, true);
 });
+
+test('units: audience.country sets the English default, explicit units win', async () => {
+  const {configureQuantities, spokenSystem} = await import('./quantities.ts');
+  configureQuantities({country: 'IN'});
+  assert.equal(spokenSystem('en'), 'metric');
+  configureQuantities({country: 'GB', units: {en: 'us'}});
+  assert.equal(spokenSystem('en'), 'us');
+  configureQuantities({country: 'us'});
+  assert.equal(spokenSystem('en'), 'us');
+  assert.equal(spokenSystem('hi'), 'metric');
+});

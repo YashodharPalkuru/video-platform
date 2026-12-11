@@ -40,7 +40,7 @@ The playbook holds the channel's reference channels and what they teach (selecti
 | F. Origin | Why a standard or design exists |
 
 ## Step 2: hard gates (fail any = drop)
-1. A mechanism drawable as 3-5 diagram steps with the channel's components (no live footage needed).
+1. A mechanism drawable as 3-5 diagram steps with the channel's components (no live footage needed). Explainer default; the playbook may replace this gate.
 2. At least 3 credible primary sources.
 3. Explainable in the channel's target length.
 4. Relevant to `audience.country`.
