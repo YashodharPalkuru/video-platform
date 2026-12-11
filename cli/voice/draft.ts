@@ -1,9 +1,9 @@
 // FREE DRAFT VOICE: macOS `say` (offline, no account, no credits). For TESTING ONLY: checking script, pacing and
 // visuals before any paid voice. Never publish it: the macOS licence allows System Voices for personal,
 // non-commercial use only. Timing: aligner or estimate.
-// Voice: the installed Mac voice closest to our final narrators (male, young, clear; see docs/voice/draft-voices.md):
-//   en Evan (Enhanced) ~ Todd · hi Neel (Enhanced) ~ Taksh · te Geeta (Enhanced): no male Telugu Mac voice exists.
-// Missing voices fall back down the list. Download them in System Settings > Accessibility > Read & Speak >
+// Voice: a preference list per language (clear narration voices: en Evan, hi Neel, te Geeta; no male Telugu Mac voice
+// exists). Missing voices fall back down the list; a language without a list gets the first installed voice of
+// that language, then English. Download them in System Settings > Accessibility > Read & Speak >
 // System voice (i) > Voice.
 // Per-language overrides: DRAFT_VOICE_EN / _HI / _TE (voice name), DRAFT_RATE_* (words per minute),
 // DRAFT_PITCH_* (e.g. 0.72 lowers pitch ~30%; makes Geeta closer to a male Telugu narrator, but less natural).
@@ -13,7 +13,7 @@ import {writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {Provider, probeDuration, proportional, toWav} from './common';
 
-/** Closest first. Kept in step with docs/voice/draft-voices.md. */
+/** Preferred first. */
 export const DRAFT_PREFS: Record<string, string[]> = {
   en: ['Evan (Enhanced)', 'Tom (Enhanced)', 'Nathan (Enhanced)', 'Ava (Premium)', 'Samantha'],
   hi: ['Neel (Enhanced)', 'Kiyara (Premium)', 'Lekha (Enhanced)', 'Lekha'],
@@ -34,7 +34,12 @@ export const bestDraftVoice = (lang: string, voices = installedVoices()) => {
   const env = process.env[`DRAFT_VOICE_${lang.toUpperCase()}`];
   if (env) return env;
   const have = new Set(voices.map(([n]) => n));
-  return (DRAFT_PREFS[lang] ?? DRAFT_PREFS.en).find((v) => have.has(v)) ?? DRAFT_VOICES[lang] ?? DRAFT_VOICES.en;
+  const pref = DRAFT_PREFS[lang]?.find((v) => have.has(v));
+  if (pref) return pref;
+  const base = lang.split('-')[0].toLowerCase();
+  const own = voices.find(([, loc]) => loc.toLowerCase() === lang.replace('-', '_').toLowerCase()) ?? voices.find(([, loc]) => loc.toLowerCase().startsWith(`${base}_`));
+  if (own) return own[0];
+  return DRAFT_VOICES[lang] ?? (DRAFT_PREFS.en.find((v) => have.has(v)) ?? DRAFT_VOICES.en);
 };
 
 export const draft: Provider = {

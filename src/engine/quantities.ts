@@ -3,18 +3,16 @@
  *
  * Default rule: both unit systems always on screen; English narration speaks US units when the channel's
  * audience is in the US (or no country is set), every other language speaks metric. Channels change it with
- * channel.yaml `units`.
+ * channel.yaml `units` (and number grouping with `locales`).
  *
- *   storyboard.quantities = {"sat_alt": {"value": 20200, "unit": "km", "source": "gps.gov", "alt": 12550}}
+ *   storyboard.quantities = {"height": {"value": 8849, "unit": "m", "source": "everest-height"}}
  *
- *   On screen (scene.text strings):  "{q:sat_alt}"  -> en "12,550 mi · 20,200 km"
- *                                                      hi/te "20,200 km · 12,550 mi" (Indian grouping: 10,00,000)
- *                     whole prop value "$q.sat_alt" -> the same, without going through scene.text
- *   Narration:                        "{q:sat_alt}"  -> en "twelve thousand five hundred miles"
- *                                                      hi "20,000 किलोमीटर", te "20,000 కిలోమీటర్లు"
- *                                     "{q:sat_alt:n}" -> the number only (spoken system), for languages
+ *   On screen (scene.text strings):  "{q:height}"  -> en (US units) "29,000 ft · 8,849 m"; metric languages "8,849 m · 29,000 ft"
+ *                     whole prop value "$q.height" -> the same, without going through scene.text
+ *   Narration:                        "{q:height}"  -> en (US units) "twenty-nine thousand feet"; others the metric number + unit
+ *                                     "{q:height:n}" -> the number only (spoken system), for languages
  *                                                      where the unit word must be inflected by hand.
- *   Big display numbers:              "{q:sat_alt:1}" / "{q:sat_alt:2}" -> first / second system of the written form
+ *   Big display numbers:              "{q:height:1}" / "{q:height:2}" -> first / second system of the written form
  *                                                      (e.g. big = :1, sub line = :2). The validator wants both in the scene.
  * The narration never gets "about"/"almost" added: the writer keeps the hedge word next to the token.
  * Time units (s, ms, µs, ns) are universal and stay plain text.
@@ -76,8 +74,9 @@ export const roundSpoken = (v: number, sig = 2): number => {
 };
 
 /**
- * Per-channel unit and number-format settings (channel.yaml `units`, `locales`). Defaults: English speaks US units,
- * every other language metric; en-US grouping for English, Indian grouping for hi/te.
+ * Per-channel unit and number-format settings (channel.yaml `units`, `locales`). Defaults: English speaks US units
+ * (metric when audience.country is not a US-units country), every other language metric; built-in grouping locales
+ * below (Indian grouping for hi/te), any other language groups as en-US unless `locales` sets it.
  */
 const UNIT_SYSTEM: Record<string, System> = {en: 'us'};
 const LOCALE: Record<string, string> = {en: 'en-US', hi: 'en-IN', te: 'en-IN'};
@@ -108,7 +107,7 @@ const valueIn = (q: Quantity, sys: System): {v: number; u: Unit; exact: boolean}
   return q.alt !== undefined ? {v: q.alt, u, exact: true} : {v: convert(q.value, q.unit, u), u, exact: false};
 };
 
-/** On-screen form: both systems. US first in English; metric first in Hindi/Telugu. `part` 1 or 2 returns one of them. */
+/** On-screen form: both systems, the language's spoken system first. `part` 1 or 2 returns one of them. */
 export const written = (q: Quantity, lang: string, part?: 1 | 2): string => {
   const sig = q.digits ?? 3;
   const order: System[] = spokenSystem(lang) === 'us' ? ['us', 'metric'] : ['metric', 'us'];

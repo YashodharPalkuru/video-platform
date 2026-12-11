@@ -8,7 +8,7 @@ import {buildPlan} from './plan';
 import {Storyboard} from '../schema/storyboard';
 
 const qs: Quantities = {
-  sat_alt: {value: 20200, unit: 'km', source: 'gps.gov', alt: 12550},
+  orbit: {value: 20200, unit: 'km', source: 'example-source', alt: 12550},
   acc: {value: 4.9, unit: 'm', prefix: '±', alt: 16},
   light_us: {value: 299.79, unit: 'm', alt: 983, spokenDigits: 1},
   speed: {value: 14000, unit: 'km/h', alt: 8700, spokenDigits: 1},
@@ -56,8 +56,8 @@ test('Indian grouping for hi/te, US grouping for en', () => {
 });
 
 test('written: both systems, US first in English, metric first in hi/te', () => {
-  assert.equal(written(qs.sat_alt, 'en'), '12,550 mi · 20,200 km');
-  assert.equal(written(qs.sat_alt, 'hi'), '20,200 km · 12,550 mi');
+  assert.equal(written(qs.orbit, 'en'), '12,550 mi · 20,200 km');
+  assert.equal(written(qs.orbit, 'hi'), '20,200 km · 12,550 mi');
   assert.equal(written(qs.acc, 'en'), '±16 ft · ±4.9 m');
   assert.equal(written(qs.big, 'te'), '10,00,000 km · 6,21,000 mi');
   assert.equal(written(qs.temp, 'en'), '68°F · 20°C');
@@ -65,34 +65,34 @@ test('written: both systems, US first in English, metric first in hi/te', () => 
 });
 
 test('spoken: US units in English, metric in hi/te', () => {
-  assert.equal(spoken(qs.sat_alt, 'en'), 'twelve thousand five hundred miles');
-  assert.equal(spoken(qs.sat_alt, 'hi'), '20,000 किलोमीटर');
-  assert.equal(spoken(qs.sat_alt, 'te'), '20,000 కిలోమీటర్లు');
+  assert.equal(spoken(qs.orbit, 'en'), 'twelve thousand five hundred miles');
+  assert.equal(spoken(qs.orbit, 'hi'), '20,000 किलोमीटर');
+  assert.equal(spoken(qs.orbit, 'te'), '20,000 కిలోమీటర్లు');
   assert.equal(spoken(qs.acc, 'en'), 'sixteen feet');
   assert.equal(spoken(qs.acc, 'hi'), '5 मीटर');
   assert.equal(spoken(qs.light_us, 'en'), 'a thousand feet');
   assert.equal(spoken(qs.speed, 'en'), 'nine thousand miles an hour');
   assert.equal(spoken(qs.one_mile, 'en'), 'one mile');
-  assert.equal(spoken(qs.sat_alt, 'te', true), '20,000');
+  assert.equal(spoken(qs.orbit, 'te', true), '20,000');
 });
 
 test('expand narration keeps markers and hedge words', () => {
-  assert.equal(expandNarration('More than {#mi}{q:sat_alt} above you.', 'en', qs), 'More than {#mi}twelve thousand five hundred miles above you.');
+  assert.equal(expandNarration('More than {#mi}{q:orbit} above you.', 'en', qs), 'More than {#mi}twelve thousand five hundred miles above you.');
   assert.equal(expandNarration('to within {#ft}about {q:acc}.', 'hi', qs), 'to within {#ft}about 5 मीटर.');
-  assert.equal(expandNarration('{q:sat_alt:n} కిలోమీటర్లకు', 'te', qs), '20,000 కిలోమీటర్లకు');
+  assert.equal(expandNarration('{q:orbit:n} కిలోమీటర్లకు', 'te', qs), '20,000 కిలోమీటర్లకు');
   const missing: string[] = [];
   assert.equal(expandNarration('{q:nope}', 'en', qs, (k) => missing.push(k)), '?nope');
   assert.deepEqual(missing, ['nope']);
 });
 
 test('expand text: inline token and whole $q value', () => {
-  assert.equal(expandText('$q.sat_alt', 'en', qs), '12,550 mi · 20,200 km');
+  assert.equal(expandText('$q.orbit', 'en', qs), '12,550 mi · 20,200 km');
   assert.equal(expandText('speed · {q:speed}', 'hi', qs), 'speed · 14,000 km/h · 8,700 mph');
   assert.equal(expandText('no units here', 'en', qs), 'no units here');
-  assert.equal(expandText('{q:sat_alt:1}', 'en', qs), '12,550 mi');
-  assert.equal(expandText('{q:sat_alt:2} · 32 satellites', 'en', qs), '20,200 km · 32 satellites');
-  assert.equal(expandText('{q:sat_alt:1}', 'te', qs), '20,200 km');
-  assert.equal(expandNarration('{q:sat_alt:1}', 'en', qs), 'twelve thousand five hundred miles');
+  assert.equal(expandText('{q:orbit:1}', 'en', qs), '12,550 mi');
+  assert.equal(expandText('{q:orbit:2} · 32 stations', 'en', qs), '20,200 km · 32 stations');
+  assert.equal(expandText('{q:orbit:1}', 'te', qs), '20,200 km');
+  assert.equal(expandNarration('{q:orbit:1}', 'en', qs), 'twelve thousand five hundred miles');
 });
 
 test('hand-typed units are found, quantity tokens are not', () => {
@@ -102,7 +102,7 @@ test('hand-typed units are found, quantity tokens are not', () => {
   assert.deepEqual(handTypedUnits('about {q:acc} away', 'en'), []);
   assert.deepEqual(handTypedUnits('one microsecond, 20 ns, ninety degrees', 'en'), []);
   assert.deepEqual(handTypedUnits('20,000 किलोमीटर ऊपर', 'hi'), ['किलोमीटर']);
-  assert.deepEqual(handTypedUnits('{q:sat_alt:n} కిలోమీటర్లకు పైగా', 'te'), []);
+  assert.deepEqual(handTypedUnits('{q:orbit:n} కిలోమీటర్లకు పైగా', 'te'), []);
   // फ़ुटबॉल (football) is not फ़ुट (foot)
   assert.deepEqual(handTypedUnits('एक फ़ुटबॉल मैदान, एक फुटबॉल', 'hi'), []);
   assert.deepEqual(handTypedUnits('करीब 16 फ़ुट दूर', 'hi'), ['फ़ुट']);
@@ -124,9 +124,9 @@ test('validator: undefined quantity is an error, hand-typed unit a warning, manu
   assert.equal(hand.issues.filter((i) => /typed by hand/.test(i.msg)).length, 2);
   const manual = validateStoryboard(board({narration: {en: 'About sixteen feet.', hi: 'करीब 5 मीटर।'}, props: {title: 'x'}, manualUnits: true}));
   assert.equal(manual.issues.filter((i) => /typed by hand/.test(i.msg)).length, 0);
-  const half = validateStoryboard(board({props: {title: '$text.t'}, text: {t: {en: '{q:sat_alt:1}', hi: '{q:sat_alt:1}'}}}));
-  assert.ok(half.issues.some((i) => /only part 1 of quantity "sat_alt"/.test(i.msg)));
-  const both = validateStoryboard(board({props: {title: '$text.t', sub: '$text.s'}, text: {t: {en: '{q:sat_alt:1}', hi: '{q:sat_alt:1}'}, s: {en: '{q:sat_alt:2}', hi: '{q:sat_alt:2}'}}}));
+  const half = validateStoryboard(board({props: {title: '$text.t'}, text: {t: {en: '{q:orbit:1}', hi: '{q:orbit:1}'}}}));
+  assert.ok(half.issues.some((i) => /only part 1 of quantity "orbit"/.test(i.msg)));
+  const both = validateStoryboard(board({props: {title: '$text.t', sub: '$text.s'}, text: {t: {en: '{q:orbit:1}', hi: '{q:orbit:1}'}, s: {en: '{q:orbit:2}', hi: '{q:orbit:2}'}}}));
   assert.ok(!both.issues.some((i) => /only part/.test(i.msg)));
 });
 
@@ -138,7 +138,7 @@ test('validator: chart unit prop with a convertible unit is flagged', () => {
 });
 
 test('plan: narration, text and $q props resolve per language', () => {
-  const sb = Storyboard.parse(board({narration: {en: 'Up {#a}{q:sat_alt}.', hi: 'ऊपर {#a}{q:sat_alt}।'}, props: {title: '$text.t', sub: '$q.acc'}, text: {t: {en: 'Height {q:sat_alt}', hi: 'ऊँचाई {q:sat_alt}'}}}));
+  const sb = Storyboard.parse(board({narration: {en: 'Up {#a}{q:orbit}.', hi: 'ऊपर {#a}{q:orbit}।'}, props: {title: '$text.t', sub: '$q.acc'}, text: {t: {en: 'Height {q:orbit}', hi: 'ऊँचाई {q:orbit}'}}}));
   const en = buildPlan(sb, 'en', null).scenes[0];
   assert.equal(en.props.title, 'Height 12,550 mi · 20,200 km');
   assert.equal(en.props.sub, '±16 ft · ±4.9 m');
@@ -154,15 +154,18 @@ test('voice defaults: channel.yaml first, then the library\'s first voice per la
   assert.deepEqual(libraryDefault('en', {}, lib), {provider: 'elevenlabs', voice: 'g14YnDYCsy3k7XLlcKlO', name: 'Todd'});
   assert.equal(libraryDefault('hi', {}, lib)?.name, 'Taksh');
   assert.equal(libraryDefault('fr', {}, lib), null);
-  // platform library fills languages the channel does not list; the channel's own list wins
-  const {mergeLibraries, PLATFORM_LIBRARY} = await import('./voice-library');
+  // no platform default narrator: without a channel library there is no default
+  const {mergeLibraries, loadCatalogue, auditionLibrary, PLATFORM_LIBRARY} = await import('./voice-library');
   assert.ok(PLATFORM_LIBRARY);
+  assert.equal(loadLibrary(undefined), null);
+  assert.equal(libraryDefault('te', {}, loadLibrary(undefined)), null);
+  // the catalogue is for auditions: the channel's own list wins per language, the catalogue fills the rest
+  assert.ok(loadCatalogue()?.voices.te?.length, 'catalogue lists te voices');
   const chan = {provider: 'google', voices: {en: [{name: 'Own', voice_id: 'en-US-x'}]}};
   const m = mergeLibraries(chan, {provider: 'elevenlabs', voices: {en: [{name: 'P', voice_id: 'p'}], hi: [{name: 'H', voice_id: 'h'}]}});
-  assert.deepEqual(libraryDefault('en', {}, m), {provider: 'google', voice: 'en-US-x', name: 'Own'});
-  assert.deepEqual(libraryDefault('hi', {}, m), {provider: 'elevenlabs', voice: 'h', name: 'H'});
-  assert.ok(libraryDefault('te', {}, loadLibrary(undefined))?.voice, 'platform default covers te with no channel library');
-  assert.equal(loadLibrary(undefined, null), null);
+  assert.deepEqual(m?.voices.en, [{name: 'Own', voice_id: 'en-US-x'}]);
+  assert.deepEqual(m?.voices.hi, [{name: 'H', voice_id: 'h', provider: 'elevenlabs'}]);
+  assert.ok(auditionLibrary(undefined)?.voices.en?.length, 'audition offers catalogue voices with no channel library');
   // channel.yaml voices.default wins over the library
   assert.deepEqual(libraryDefault('en', {en: {provider: 'google', voice: 'en-US-Neural2-D'}}, lib), {provider: 'google', voice: 'en-US-Neural2-D', name: 'en-US-Neural2-D'});
 });

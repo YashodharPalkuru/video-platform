@@ -53,7 +53,7 @@ If the sandbox can't reach YouTube, Google or Wikipedia, use the built-in browse
 
 | Signal | How | Record |
 |---|---|---|
-| Search demand | `youtube.com/results?search_query=<q>&gl=<CC>&hl=en`; read result rows or `ytInitialData` | Top 10: views, age, channel; count > 1M in 24 months |
+| Search demand | `youtube.com/results?search_query=<q>&gl=<CC>&hl=<base>` (`<base>` = `channel.yaml baseLanguage`); read result rows or `ytInitialData` | Top 10: views, age, channel; count > 1M in 24 months |
 | Outlier ratio | Channel pages (`"<n> subscribers"`) | Best views/subs among top 10 |
 | Evergreen interest | Wikimedia pageviews API, monthly, 12 months (≤10 calls a run) | Median, last month, max |
 | Spike | Last month vs median | Ratio; > 1.5 = live interest |

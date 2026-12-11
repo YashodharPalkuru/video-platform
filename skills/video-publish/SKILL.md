@@ -32,7 +32,7 @@ Only VERIFIED or ESTIMATE numbers (keep the hedge). If a WRONG claim is still in
 1. **Read** script, research, thumbnail pick. Note the hook, the one-line answer, the search term.
 2. **Title.** Exactly the picked title. ≤100 chars (aim ≤60), no `<` `>`.
 3. **Chapters.** 6-10, 2-8 words, sentence case, say what the viewer learns. Don't spoil the twist in the chapter before it.
-   - After render (preferred): prefix map JSON, then `python3 <skill>/chapters.py out/<slug>/en/plan.json map.json`. Forces 0:00, merges chapters < 10 s, exits 1 if < 3 remain.
+   - After render (preferred): prefix map JSON, then `python3 <skill>/chapters.py out/<slug>/<base>/plan.json map.json`. Forces 0:00, merges chapters < 10 s, exits 1 if < 3 remain.
    - Before render: `python3 <skill>/pack.py chapters videos/<slug>/storyboard.json <titles.json> [--manifest <voice manifest>]`. Times are ESTIMATED unless every scene has voice: blocker until replaced.
    - Studio: automatic chapters off.
 4. **Description** (aim 1,500-3,500 chars; max 5,000; no `<` `>`):

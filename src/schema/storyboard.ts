@@ -127,7 +127,7 @@ export const Storyboard = z.object({
     .default({provider: {}, voice: {}}),
   /**
    * Physical numbers, stored once with their source. Text: "{q:key}" or a whole "$q.key" value shows both
-   * systems; narration: "{q:key}" speaks US units in English and metric in Hindi/Telugu. See src/engine/quantities.ts.
+   * systems; narration: "{q:key}" speaks each language's system (channel.yaml units; default US units in English for US audiences, metric otherwise). See src/engine/quantities.ts.
    */
   /** Set only by `vp approve` (src/engine/gates.ts). Each stage records the narration fingerprint it approved. */
   approved: z.object({script: z.object({hash: z.string(), at: z.string()}).optional(), draft: z.object({hash: z.string(), at: z.string()}).optional()}).optional(),

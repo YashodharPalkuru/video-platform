@@ -68,12 +68,12 @@ Write `videos/<slug>/storyboard.json` in the platform schema (`vp schema` prints
   "meta": {"slug": "how-x-works", "title": {"en": "..."}, "theme": "dark", "langs": ["en"]},
   "scenes": [
     {"id": "cold-01", "section": "cold_open", "component": "Title",
-     "narration": {"en": "A {#dot}dot appears. It knows where you are to within {q:accuracy}."},
-     "props": {"title": "$text.big", "at": "@dot"},
-     "text": {"big": {"en": "{q:accuracy}"}},
-     "sfx": [{"sound": "tick", "at": "@dot"}]}
+     "narration": {"en": "The {#peak}summit stands {q:height} above the sea."},
+     "props": {"title": "$text.big", "at": "@peak"},
+     "text": {"big": {"en": "{q:height}"}},
+     "sfx": [{"sound": "tick", "at": "@peak"}]}
   ],
-  "quantities": {"accuracy": {"value": 4.9, "unit": "m", "source": "gps-accuracy"}}
+  "quantities": {"height": {"value": 8849, "unit": "m", "source": "everest-height"}}
 }
 ```
 

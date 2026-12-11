@@ -4,7 +4,7 @@
 usage: python3 render.py spec.json OUTDIR [--brand DIR] [--chrome /usr/bin/google-chrome]
 --brand: folder with tokens.json, fonts.json and fonts/ (default: the channel's playbook/thumbnail/,
 found from the current directory). tokens.json keys: size, color.{dark,light}, font, type, grid.
-fonts.json: [["Inter", "inter-latin-%s-normal", ["400", "500"]], ...] (woff2 files in fonts/).
+fonts.json: [["<family>", "<file pattern with %s for the weight>", ["400", "500"]], ...] (woff2 files in fonts/).
 Writes OUTDIR/<slug>-<id>.png per variant and OUTDIR/<slug>-sheet.png
 (each variant at full, home-feed and phone sizes, with its title).
 In text fields, *word* = accent colour.
@@ -66,7 +66,7 @@ body{{background:{c['bg']};color:{c['ink']};font-family:'{f['head']}',sans-serif
 .sub{{font:400 {t['label']+2}px '{f['label']}',monospace;letter-spacing:.08em;text-transform:uppercase;color:{c['ink2']};margin-top:28px}}
 .txt{{position:absolute;z-index:2}}
 .bar{{height:18px;background:{c['accent']};margin-top:22px}}
-.num{{font-family:'{f['number']}',Inter,sans-serif;font-weight:{f['numberWeight']};font-variant-numeric:tabular-nums;color:{c['accentText']};line-height:.95;letter-spacing:-.03em}}
+.num{{font-family:'{f['number']}',sans-serif;font-weight:{f['numberWeight']};font-variant-numeric:tabular-nums;color:{c['accentText']};line-height:.95;letter-spacing:-.03em}}
 .num small{{font-size:.42em;margin-left:.06em}}
 .cap{{font-size:{t['caption']}px;margin-top:26px}}
 """
@@ -102,7 +102,7 @@ def layout(v):
             f'<div class="txt" style="right:{s+8}px;top:50%;transform:translateY(-50%);text-align:left"><div class="{wcls}" style="font-size:{size}px;line-height:.85">{rich(v["word"])}</div>{bar}{sub}</div>'
     if L == "number":  # number hook: display-font number + caption
         size = v.get("size", t["number"])
-        unit = f'<small style="font-family:Inter;font-weight:400">{html.escape(v["unit"])}</small>' if v.get("unit") else ""
+        unit = f'<small style="font-family:\'{TOK["font"]["head"]}\',sans-serif;font-weight:400">{html.escape(v["unit"])}</small>' if v.get("unit") else ""
         cap = "<br>".join(rich(x) for x in v.get("caption", []))
         sub = f'<div class="sub">{rich(v["sub"])}</div>' if v.get("sub") else ""
         return lab + visual(v, "right", v.get("visual_w", 520)) + \
@@ -141,8 +141,8 @@ def main():
         <div class=t><b>{html.escape(v['id'])}</b> · {html.escape(v['layout'])}<br><span>{html.escape(v['title'])}</span><br><em>{len(v['title'])} chars</em></div></div>"""
         for v, p in pngs)
     sheet = f"""<!DOCTYPE html><html><head><meta charset=utf-8><style>{font_css()}
-    body{{margin:0;padding:32px;background:#fff;font-family:Inter;width:1856px}}.r{{display:flex;gap:24px;align-items:flex-start;margin-bottom:32px}}
-    img{{border-radius:10px;box-shadow:0 0 0 1px #ddd}}.t{{font-size:20px;line-height:1.35;width:560px}}.t span{{font-weight:600;font-size:24px}}.t em{{color:#888;font-size:16px;font-family:'Space Mono'}}</style></head><body>{rows}</body></html>"""
+    body{{margin:0;padding:32px;background:#fff;font-family:sans-serif;width:1856px}}.r{{display:flex;gap:24px;align-items:flex-start;margin-bottom:32px}}
+    img{{border-radius:10px;box-shadow:0 0 0 1px #ddd}}.t{{font-size:20px;line-height:1.35;width:560px}}.t span{{font-weight:600;font-size:24px}}.t em{{color:#888;font-size:16px;font-family:monospace}}</style></head><body>{rows}</body></html>"""
     ssrc = os.path.abspath(os.path.join(out, "_html", f"{slug}-sheet.html")); open(ssrc, "w").write(sheet)
     spng = os.path.abspath(os.path.join(out, f"{slug}-sheet.png"))
     shoot(chrome, ssrc, spng, 1920, 64 + 392 * len(pngs)); print(spng)
