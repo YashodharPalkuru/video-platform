@@ -66,7 +66,7 @@ Platform schema (`vp schema`): markers from the script; `at`/`…At` props take 
 
 1. Every sentence is covered.
 2. Real thing before diagram.
-3. ≤2 same shot types in a row; one big beat per clause. After render: the motion check `vp render` prints passes (frozen ≤ 1.5 s, gap ≤ 2.8 s).
+3. ≤2 same shot types in a row; one big beat per clause. After render: the visual standard check `vp render` prints passes (`channel.yaml standard`; defaults frozen ≤ 1.5 s, gap ≤ 2.8 s). A final render that fails it stops.
 4. One accent per scene; design frame followed; real assets treated per playbook.
 5. Gaps classed and sized.
 6. Assets licensed and attributed; nothing banned.

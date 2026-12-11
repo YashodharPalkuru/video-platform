@@ -5,10 +5,11 @@
   "type": "module",
   "description": "Channel-agnostic YouTube video pipeline: storyboard engine, vp CLI, voice providers, credit gates. Channels plug in with channel.yaml and a component registry.",
   "bin": {
-    "vp": "cli/vp.ts"
+    "vp": "cli/vp.mjs"
   },
   "exports": {
     ".": "./src/index.ts",
+    "./schema": "./src/schema/storyboard.ts",
     "./render": "./src/render/createVideo.tsx",
     "./webpack": "./cli/webpack-override.ts",
     "./package.json": "./package.json"

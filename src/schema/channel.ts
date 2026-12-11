@@ -33,6 +33,27 @@ export const FactCheck = z.object({
 });
 export type FactCheckRules = Omit<z.infer<typeof FactCheck>, 'targetMinutes'>;
 
+const Range = z.tuple([z.number(), z.number()]);
+/** Measurable visual standard checked on every render (scores from cli/motion_bench.py). Words live in the channel playbook. */
+export const Standard = z.object({
+  version: z.string().default('0'),
+  /** Where the written standard lives, e.g. playbook/visual-standard.md. */
+  doc: z.string().optional(),
+  pace: z.object({
+    /** Longest run with no visible change, seconds. */
+    maxFrozenS: z.number().positive().default(1.5),
+    /** Longest gap between big changes, seconds. */
+    maxBeatGapS: z.number().positive().default(2.8),
+  }).prefault({}),
+  framing: z.object({
+    /** Median share of the screen that is solid content, [min, max]. */
+    solid: Range.optional(),
+    /** Horizontal centre of content, share of width, [min, max]. */
+    focalBand: Range.optional(),
+  }).prefault({}),
+});
+export type Standard = z.infer<typeof Standard>;
+
 export const Channel = z.object({
   $schema: z.string().optional(),
   version: z.literal(1),
@@ -64,7 +85,7 @@ export const Channel = z.object({
     /** Module exporting `registry` (component name -> {component, props zod schema}). Used by validate. */
     registry: z.string().default('remotion/registry.ts'),
     publicDir: z.string().default('public'),
-    /** Extra packages to pin to the channel's node_modules when bundling (linked packages bring their own copies). */
+    /** Extra libraries to pin to the channel's node_modules when bundling (linked packages bring their own copies). Not the linked package itself: an alias skips its exports map. */
     shared: z.array(z.string()).default([]),
   }).default({entry: 'remotion/index.ts', registry: 'remotion/registry.ts', publicDir: 'public', shared: []}),
   paths: z.object({
@@ -72,7 +93,11 @@ export const Channel = z.object({
     out: z.string().default('out'),
     ledger: z.string().default('ledger/voice-credits.jsonl'),
     lessons: z.string().default('lessons').describe('performance lessons the skills read'),
+    /** Optional folder of review manifests (<slug>.json with a steps[] entry id "render"); vp render writes its scores there. */
+    review: z.string().optional(),
   }).default({videos: 'videos', out: 'out', ledger: 'ledger/voice-credits.jsonl', lessons: 'lessons'}),
+  /** Visual standard: a final render that breaks it fails (vp render --allow-below-standard to override). */
+  standard: Standard.prefault({}),
   /** Sound ids used in storyboards (sfx, music bed) -> file under publicDir, optionally with a default gain in dB. */
   sounds: z.record(z.string().regex(/^[a-z0-9_-]+$/), z.union([z.string(), z.object({file: z.string(), gain: z.number().max(0).optional()})])).default({}),
   /** Transition names the channel's renderer supports. When set, `vp validate` rejects others. */

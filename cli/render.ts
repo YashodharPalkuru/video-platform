@@ -1,10 +1,11 @@
 /**
  * Render per language + SRT captions for YouTube upload.
- *   vp render <video> [--lang en,te] [--draft]
+ *   vp render <video> [--lang en,te] [--draft] [--allow-below-standard]
  * Output: out/<slug>/<lang>/<slug>-<lang>.mp4 and .srt (with --draft: <slug>-<lang>-draft.mp4 at 720p)
  */
-import {OUT} from './channel';
-import {writeFileSync, mkdirSync} from 'node:fs';
+import {OUT, loadChannel} from './channel';
+import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {checkScores, describeScores, withReviewScores, type StandardScores} from '../src/standard';
 import {spawnSync} from 'node:child_process';
 import {availableParallelism} from 'node:os';
 import {join} from 'node:path';
@@ -21,19 +22,39 @@ const ts = (sec: number) => {
 };
 
 /**
- * Motion standard: nothing on screen frozen for more than 1.5 s, never more than 2.8 s between big changes.
- * Runs cli/motion_bench.py on the finished file; warns, never fails the render.
+ * Visual standard check: runs cli/motion_bench.py (pace + --framing) on the finished file, prints the scores against
+ * channel.yaml `standard` and writes them to out/<slug>/<lang>/render[-draft].json (and the review manifest, if the
+ * channel has paths.review). A final render that breaks the standard fails; a draft only warns.
  */
-export const motionCheck = (file: string, maxFrozen = 1.5, maxGap = 2.8) => {
-  const bench = fileURLToPath(new URL('./motion_bench.py', import.meta.url));
-  const r = spawnSync('python3', [bench, file, '--json'], {encoding: 'utf8'});
-  if (r.status !== 0) { console.log(`  warn motion check did not run (${(r.stderr || '').trim().split('\n').pop()})`); return; }
-  const m = JSON.parse(r.stdout);
-  const gap = Math.max(0, ...m.longest_gaps.map(([, g]: [number, number]) => g));
-  const ok = m.longest_frozen_s <= maxFrozen && gap <= maxGap;
-  console.log(`  motion: longest frozen ${m.longest_frozen_s}s (max ${maxFrozen}s), ${m.pct_time_in_frozen_over_2s}% of time frozen > 2s, a big beat every ${m.s_per_event}s, longest gap between big beats ${gap}s (max ${maxGap}s)${ok ? '' : '  <-- below the motion standard'}`);
-  if (!ok) console.log(`  warn frozen stretches over 2 s: ${m.frozen_over_2s.map(([t, g]: [number, number]) => `${t}s (+${g}s)`).join(', ')}`);
-  return m;
+const bench = (file: string, extra: string[] = []) => {
+  const py = fileURLToPath(new URL('./motion_bench.py', import.meta.url));
+  const r = spawnSync('python3', [py, file, '--json', ...extra], {encoding: 'utf8', maxBuffer: 1 << 24});
+  if (r.status !== 0) throw new Error(`motion_bench ${extra.join(' ')} failed: ${(r.stderr || '').trim().split('\n').pop()}`);
+  return JSON.parse(r.stdout);
+};
+export const scoreVideo = (file: string, framing = true): StandardScores => {
+  const m = bench(file);
+  const s: StandardScores = {longestFrozenS: m.longest_frozen_s, longestGapS: Math.max(0, ...m.longest_gaps.map(([, g]: [number, number]) => g)), sPerBeat: m.s_per_event};
+  if (!framing) return s;
+  const f = bench(file, ['--framing']);
+  return {...s, solidMedian: f.coverage[1], centreX: f.cx[1], centreY: f.cy[1], margins: {left: f.left[1], right: f.right[1], top: f.top[1], bottom: f.bottom[1]}};
+};
+export const standardCheck = (file: string, manifest: string, mode: Mode, extra: Record<string, unknown> = {}) => {
+  const std = loadChannel().standard;
+  let scores: StandardScores;
+  try { scores = scoreVideo(file); } catch (e) { console.log(`  warn standard check did not run (${(e as Error).message})`); return null; }
+  const r = checkScores(scores, std);
+  console.log(`  ${describeScores(scores, std, r)}`);
+  const checkedAt = new Date().toISOString();
+  writeFileSync(manifest, JSON.stringify({file, mode, standard: std.version, checkedAt, ...r, scores, ...extra}, null, 2));
+  return {...r, scores, checkedAt, version: std.version};
+};
+const reviewScores = (slug: string, mode: Mode, entry: Parameters<typeof withReviewScores>[2]) => {
+  const dir = loadChannel().paths.review;
+  const f = dir && join(dir, `${slug}.json`);
+  if (!f || !existsSync(f)) return;
+  const man = withReviewScores(JSON.parse(readFileSync(f, 'utf8')), mode, entry);
+  if (man) writeFileSync(f, JSON.stringify(man, null, 2) + '\n');
 };
 
 /** Group words into caption lines of <= 7 words or <= 3.5 s, never across scenes. */
@@ -63,8 +84,9 @@ const QUALITY: Record<Mode, {scale: number; crf: number; concurrency: number; su
   final: {scale: 1, crf: 18, concurrency: 4, suffix: ''},
 };
 
-export const runRender = async (file: string, langs?: Lang[], mode: Mode = 'final') => {
+export const runRender = async (file: string, langs?: Lang[], mode: Mode = 'final', allowBelow = false) => {
   const q = QUALITY[mode];
+  const failed: string[] = [];
   const sb = loadStoryboard(file);
   const serveUrl = await getBundle();
   const outs: string[] = [];
@@ -84,14 +106,20 @@ export const runRender = async (file: string, langs?: Lang[], mode: Mode = 'fina
     writeFileSync(join(dir, 'plan.json'), JSON.stringify(plan, null, 2));
     console.log(`\n${lang} (${mode}, ${Math.round(sb.meta.height * q.scale)}p): ${(plan.durationInFrames / plan.fps).toFixed(1)}s video in ${((Date.now() - t0) / 1000).toFixed(0)}s -> ${out}`);
     for (const w of plan.warnings) console.log(`  warn ${w}`);
-    motionCheck(out);
+    const res = standardCheck(out, join(dir, `render${q.suffix}.json`), mode, {lang, seconds: Math.round((Date.now() - t0) / 1000), videoS: plan.durationInFrames / plan.fps});
+    if (res) reviewScores(sb.meta.slug, mode, {version: res.version, ok: res.ok, fails: res.fails, scores: res.scores, checkedAt: res.checkedAt});
+    if (res && !res.ok && mode === 'final') {
+      if (allowBelow) console.log('  warn final render is below the visual standard (--allow-below-standard)');
+      else failed.push(`${lang}: ${res.fails.join('; ')}`);
+    }
     outs.push(out);
   }
+  if (failed.length) throw new Error(`final render below the visual standard${loadChannel().standard.doc ? ` (${loadChannel().standard.doc})` : ''}:\n  ${failed.join('\n  ')}\nFix the video, or re-run with --allow-below-standard.`);
   return outs;
 };
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const f = fileArg();
-  if (!f) { console.error('usage: vp render <video> [--lang en,te] [--draft]'); process.exit(2); }
-  await runRender(f, arg('lang')?.split(',') as Lang[] | undefined, process.argv.includes('--draft') ? 'draft' : 'final');
+  if (!f) { console.error('usage: vp render <video> [--lang en,te] [--draft] [--allow-below-standard]'); process.exit(2); }
+  await runRender(f, arg('lang')?.split(',') as Lang[] | undefined, process.argv.includes('--draft') ? 'draft' : 'final', process.argv.includes('--allow-below-standard'));
 }
