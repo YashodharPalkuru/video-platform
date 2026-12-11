@@ -41,3 +41,9 @@ test('units per language come from the channel', () => {
   assert.match(written(q, 'en'), /^10 km/);
   configureQuantities({units: {en: 'us'}});
 });
+
+test('elevenlabs: language_code only for models that accept it', async () => {
+  const {elevenBody} = await import('../cli/voice/elevenlabs');
+  assert.deepEqual(elevenBody('hi', 'eleven_multilingual_v2', 'en'), {text: 'hi', model_id: 'eleven_multilingual_v2'});
+  assert.deepEqual(elevenBody('hi', 'eleven_v3', 'te'), {text: 'hi', model_id: 'eleven_v3', language_code: 'te'});
+});
