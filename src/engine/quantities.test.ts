@@ -154,6 +154,15 @@ test('voice defaults: channel.yaml first, then the library\'s first voice per la
   assert.deepEqual(libraryDefault('en', {}, lib), {provider: 'elevenlabs', voice: 'g14YnDYCsy3k7XLlcKlO', name: 'Todd'});
   assert.equal(libraryDefault('hi', {}, lib)?.name, 'Taksh');
   assert.equal(libraryDefault('fr', {}, lib), null);
+  // platform library fills languages the channel does not list; the channel's own list wins
+  const {mergeLibraries, PLATFORM_LIBRARY} = await import('./voice-library');
+  assert.ok(PLATFORM_LIBRARY);
+  const chan = {provider: 'google', voices: {en: [{name: 'Own', voice_id: 'en-US-x'}]}};
+  const m = mergeLibraries(chan, {provider: 'elevenlabs', voices: {en: [{name: 'P', voice_id: 'p'}], hi: [{name: 'H', voice_id: 'h'}]}});
+  assert.deepEqual(libraryDefault('en', {}, m), {provider: 'google', voice: 'en-US-x', name: 'Own'});
+  assert.deepEqual(libraryDefault('hi', {}, m), {provider: 'elevenlabs', voice: 'h', name: 'H'});
+  assert.ok(libraryDefault('te', {}, loadLibrary(undefined))?.voice, 'platform default covers te with no channel library');
+  assert.equal(loadLibrary(undefined, null), null);
   // channel.yaml voices.default wins over the library
   assert.deepEqual(libraryDefault('en', {en: {provider: 'google', voice: 'en-US-Neural2-D'}}, lib), {provider: 'google', voice: 'en-US-Neural2-D', name: 'en-US-Neural2-D'});
 });

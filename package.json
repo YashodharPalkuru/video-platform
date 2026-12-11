@@ -36,6 +36,7 @@
     "dist",
     "cli/vp.mjs",
     "docs/standard.md",
+    "voices",
     "skills",
     ".claude-plugin",
     "README.md"

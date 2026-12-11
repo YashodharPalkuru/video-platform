@@ -1,0 +1,84 @@
+{
+  "provider": "elevenlabs",
+  "updated": "2026-12-11",
+  "note": "Platform default narrator library: used for any language a channel's own library (channel.yaml voices.library) does not list. First voice per language is the default; channel.yaml voices.default and the channel library win. ElevenLabs public voices; confirm on your own script before paid use.",
+  "voices": {
+    "en": [
+      {
+        "name": "Todd",
+        "voice_id": "g14YnDYCsy3k7XLlcKlO",
+        "tagline": "Clear, Engaging and Educational"
+      },
+      {
+        "name": "Marcus",
+        "voice_id": "y0s2ExEMuum3muUnA6Zd",
+        "tagline": "Bright, Upbeat and Clear"
+      },
+      {
+        "name": "Drew",
+        "voice_id": "q0IMILNRPxOgtBTS4taI",
+        "tagline": "Casual, Curious & Fun"
+      },
+      {
+        "name": "Tyler",
+        "voice_id": "rPMkKgdwgIwqv4fXgR6N",
+        "tagline": "Clear US YouTube Creator Voice"
+      },
+      {
+        "name": "Haven Sands",
+        "voice_id": "x8xv0H8Ako6Iw3cKXLoC",
+        "tagline": "Youthful General American male Baritone Tenor with a slight millennial fry. Voi…"
+      }
+    ],
+    "hi": [
+      {
+        "name": "Taksh",
+        "voice_id": "qDuRKMlYmrm8trt5QyBn",
+        "tagline": "Calm, Serious and Smooth"
+      },
+      {
+        "name": "Raghav",
+        "voice_id": "4BoDaQ6aygOP6fpsUmJe",
+        "tagline": "Calm, Confident and Engaging"
+      },
+      {
+        "name": "Viraj",
+        "voice_id": "FmBhnvP58BK0vz65OOj7",
+        "tagline": "Energetic, Clear Narrator"
+      },
+      {
+        "name": "Raqib",
+        "voice_id": "0UZ29F1kNDvmelKG8QCM",
+        "tagline": "Clear Documentary Presenter"
+      },
+      {
+        "name": "Abhii",
+        "voice_id": "tVeibrRmkweME2rrFZAs",
+        "tagline": "Energetic and Natural",
+        "note": "backup; lowest priority"
+      }
+    ],
+    "te": [
+      {
+        "name": "Srirama V",
+        "voice_id": "EohubqvAiTiSkWCp1vu7",
+        "tagline": "Interactive, Warm Professor"
+      },
+      {
+        "name": "Rudraksh S",
+        "voice_id": "XbJsWNHKtG2BgaDeeCX3",
+        "tagline": "Confident & Clear Tutor"
+      },
+      {
+        "name": "Srinu",
+        "voice_id": "ge94MQm6fYaUCnxz1us6",
+        "tagline": "Energetic, Confident Telugu"
+      },
+      {
+        "name": "Dhruva S",
+        "voice_id": "RmsECPYd2k7yLIMTl1cR",
+        "tagline": "Engaging Podcast Host"
+      }
+    ]
+  }
+}

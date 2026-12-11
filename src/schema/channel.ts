@@ -86,7 +86,7 @@ export const Channel = z.object({
   voices: z.object({
     /** Default narrator per language (the --final voice when a storyboard picks none). */
     default: z.record(z.string(), VoicePick).default({}),
-    /** Optional library file with alternates ({provider, voices: {lang: [{name, voice_id}]}}). First voice is the default. */
+    /** Optional library file with alternates ({provider, voices: {lang: [{name, voice_id}]}}). First voice is the default. Languages it does not list use the platform's voices/library.json. */
     library: z.string().optional(),
     /** Line per language for `vp audition` (keep it under the audition cap, 200 characters by default). */
     auditionText: z.record(z.string(), z.string().min(1)).optional(),
