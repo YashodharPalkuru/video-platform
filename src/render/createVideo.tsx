@@ -13,8 +13,10 @@ import {Lang, Storyboard, StoryboardInput} from '../schema/storyboard';
 import {buildPlan, Plan, PlannedScene} from '../engine/plan';
 import {configureQuantities, type System} from '../engine/quantities';
 import type {VoiceManifest} from '../engine/voice-types';
+import {buildAudioPlan, type SoundMap} from '../audio/mix';
 
-export type VideoProps = {storyboard: StoryboardInput; lang: Lang; manifest?: VoiceManifest | null; plan?: Plan};
+/** `sounds` = channel.yaml sounds (vp stills/render pass it; Studio falls back to VideoConfig.sounds). */
+export type VideoProps = {storyboard: StoryboardInput; lang: Lang; manifest?: VoiceManifest | null; plan?: Plan; sounds?: SoundMap};
 type Theme = 'light' | 'dark';
 
 export type SceneContext = {scene: PlannedScene; theme: Theme; lang: Lang; pace: number; drift: boolean; durationInFrames: number};
@@ -37,6 +39,13 @@ export type VideoConfig = {
   /** channel.yaml units / locales, so on-screen quantities match the CLI. */
   units?: Record<string, System>;
   locales?: Record<string, string>;
+  /** Sound ids -> files (same shape as channel.yaml sounds), for Studio previews. */
+  sounds?: SoundMap;
+  /**
+   * Scene transitions (motion.transition). Wraps each scene's content: `enter` is the previous scene's transition,
+   * `exit` this scene's. Without it, scenes use the built-in cut/fade/slide enter.
+   */
+  Transition?: React.FC<{enter?: string; exit?: string; durationInFrames: number; children: React.ReactNode}>;
 };
 
 /** Durations follow the voice: read the manifest for this language, then plan every scene in frames. */
@@ -60,37 +69,61 @@ export const createVideo = (cfg: VideoConfig): React.FC<VideoProps> => {
   const own = new Set(cfg.ownCamera ?? []);
   const Wrap = cfg.SceneProvider ?? (({children}: {children: React.ReactNode}) => <>{children}</>);
 
-  const SceneView: React.FC<{s: PlannedScene; theme: Theme; lang: Lang; captions: boolean}> = ({s, theme, lang, captions}) => {
+  const SceneView: React.FC<{s: PlannedScene; prev?: string; theme: Theme; lang: Lang; captions: boolean}> = ({s, prev, theme, lang, captions}) => {
     const C = cfg.registry[s.component]?.component;
     const f = useCurrentFrame();
+    const T = cfg.Transition;
     const enter = s.motion.enter;
-    const p = enter === 'cut' ? 1 : interpolate(f, [0, 10], [0, 1], {extrapolateRight: 'clamp'});
-    const style: React.CSSProperties = enter === 'slide' ? {transform: `translateX(${(1 - p) * 120}px)`, opacity: p} : {opacity: p};
+    const p = T || enter === 'cut' ? 1 : interpolate(f, [0, 10], [0, 1], {extrapolateRight: 'clamp'});
+    const style: React.CSSProperties = enter === 'slide' && !T ? {transform: `translateX(${(1 - p) * 120}px)`, opacity: p} : {opacity: p};
+    const body = (
+      <AbsoluteFill style={style}>
+        {/* Camera push: 2D scenes keep moving. Components in ownCamera (3D, maps) run their own. */}
+        <AbsoluteFill style={own.has(s.component) ? undefined : {transform: `scale(${interpolate(f, [0, s.durationInFrames], [1, 1.04], {extrapolateRight: 'clamp'})})`}}>
+          {C ? <C {...s.props} /> : <div style={{color: 'red', fontSize: 60}}>Unknown component {s.component}</div>}
+        </AbsoluteFill>
+      </AbsoluteFill>
+    );
     return (
       <Wrap scene={s} theme={theme} lang={lang} pace={s.motion.pace} drift={s.motion.drift} durationInFrames={s.durationInFrames}>
-        <AbsoluteFill style={style}>
-          {/* Camera push: 2D scenes keep moving. Components in ownCamera (3D, maps) run their own. */}
-          <AbsoluteFill style={own.has(s.component) ? undefined : {transform: `scale(${interpolate(f, [0, s.durationInFrames], [1, 1.04], {extrapolateRight: 'clamp'})})`}}>
-            {C ? <C {...s.props} /> : <div style={{color: 'red', fontSize: 60}}>Unknown component {s.component}</div>}
-          </AbsoluteFill>
-        </AbsoluteFill>
+        {T ? <T enter={prev ?? (enter === 'cut' ? 'cut' : 'fade')} exit={s.motion.transition} durationInFrames={s.durationInFrames}>{body}</T> : body}
         {s.audio ? <Sequence from={s.audio.startFrame} layout="none"><Audio src={staticFile(s.audio.src)} /></Sequence> : null}
         {captions && cfg.Caption ? <cfg.Caption words={s.words} /> : null}
       </Wrap>
     );
   };
 
-  const Video: React.FC<VideoProps> = ({storyboard, lang, plan}) => {
+  const url = (src: string) => (/^https?:/.test(src) ? src : staticFile(src));
+  const Soundtrack: React.FC<{sb: Storyboard; plan: Plan; sounds: SoundMap}> = ({sb, plan, sounds}) => {
+    const a = React.useMemo(() => buildAudioPlan(sb, plan, sounds), [sb, plan, sounds]);
+    return (
+      <>
+        {a.music && (
+          <Sequence from={0} durationInFrames={plan.durationInFrames} layout="none" name="Music bed">
+            <Audio src={url(a.music.src)} loop volume={(f) => a.music!.volume[Math.min(a.music!.volume.length - 1, Math.max(0, f))]} />
+          </Sequence>
+        )}
+        {a.sfx.map((x, i) => (
+          <Sequence key={i} from={x.frame} layout="none" name={`sfx ${x.sound} (${x.scene})`}>
+            <Audio src={url(x.src)} volume={x.volume} />
+          </Sequence>
+        ))}
+      </>
+    );
+  };
+
+  const Video: React.FC<VideoProps> = ({storyboard, lang, plan, sounds}) => {
+    const sb = React.useMemo(() => Storyboard.parse(storyboard), [storyboard]);
     if (!plan) return null;
-    const sb = storyboard as Storyboard;
     const theme = sb.meta.theme ?? 'light';
     return (
       <AbsoluteFill style={{background: cfg.background(theme)}}>
-        {plan.scenes.map((s) => (
+        {plan.scenes.map((s, i) => (
           <Sequence key={s.id} from={s.from} durationInFrames={s.durationInFrames} name={s.id}>
-            <SceneView s={s} theme={theme} lang={lang} captions={!!sb.meta.burnCaptions} />
+            <SceneView s={s} prev={plan.scenes[i - 1]?.motion.transition} theme={theme} lang={lang} captions={!!sb.meta.burnCaptions} />
           </Sequence>
         ))}
+        {(sb.music || plan.scenes.some((s) => s.sfx.length)) && <Soundtrack sb={sb} plan={plan} sounds={sounds ?? cfg.sounds ?? {}} />}
       </AbsoluteFill>
     );
   };

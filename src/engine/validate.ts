@@ -47,7 +47,7 @@ const stringsOf = (v: unknown, out: string[] = []): string[] => {
 };
 
 /** Full check: schema, component names, component props, markers, text keys, quantities, hand-typed units, per-language coverage. */
-export const validateStoryboard = (raw: unknown, registry: Registry, channelLangs?: string[]): {ok: boolean; issues: Issue[]; storyboard?: Storyboard} => {
+export const validateStoryboard = (raw: unknown, registry: Registry, channelLangs?: string[], transitions?: string[]): {ok: boolean; issues: Issue[]; storyboard?: Storyboard} => {
   const issues: Issue[] = [];
   const parsed = Storyboard.safeParse(raw);
   if (!parsed.success) {
@@ -69,6 +69,7 @@ export const validateStoryboard = (raw: unknown, registry: Registry, channelLang
     if (!pr.success) for (const e of pr.error.issues) issues.push({level: 'error', where: `${w}.props.${e.path.join('.')}`, msg: e.message});
     for (const k of textRefsOf(s.props)) if (!s.text[k]) issues.push({level: 'error', where: w, msg: `$text.${k} used but not defined in text`});
     const refs = refsOf(s.props);
+    refsOf((s.sfx ?? []).map((x) => x.at), refs);
     for (const lang of sb.meta.langs) {
       const narr = s.narration?.[lang as Lang];
       if (s.narration && !narr) issues.push({level: lang === 'en' ? 'error' : 'warn', where: w, msg: `missing ${lang} narration`});
@@ -104,6 +105,11 @@ export const validateStoryboard = (raw: unknown, registry: Registry, channelLang
       for (const [where, lang, v] of texts) for (const u of handTypedUnits(v, lang)) issues.push({level: 'warn', where: w, msg: `${where}: "${u}" is a unit typed by hand. Use {q:key} so both systems show`});
     }
   }
+  sb.scenes.forEach((s, i) => {
+    const t = s.motion.transition;
+    if (t && transitions && !transitions.includes(t)) issues.push({level: 'error', where: `scene ${s.id}`, msg: `transition "${t}" is not one of the channel's: ${transitions.join(', ') || '(none)'}`});
+    if (t && i === sb.scenes.length - 1) issues.push({level: 'warn', where: `scene ${s.id}`, msg: 'transition on the last scene has no next scene'});
+  });
   for (const k of Object.keys(qs)) if (!usedQ.has(k)) issues.push({level: 'warn', where: `quantities.${k}`, msg: 'defined but never used'});
   return {ok: !issues.some((i) => i.level === 'error'), issues, storyboard: sb};
 };

@@ -1,4 +1,5 @@
 import {copyFileSync, existsSync, mkdirSync, readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
 import {bundle} from '@remotion/bundler';
 import {selectComposition} from '@remotion/renderer';
 import {Lang, Storyboard} from '../src/schema/storyboard';
@@ -26,13 +27,13 @@ export const ensureVendor = () => {
 export const getBundle = async () => {
   ensureVendor();
   const ch = loadChannel();
-  return (cached ??= await bundle({entryPoint: ch.remotion.entry, publicDir: ch.remotion.publicDir, webpackOverride: makeWebpackOverride(ch.remotion.shared)}));
+  return (cached ??= await bundle({entryPoint: resolve(ch.remotion.entry), publicDir: resolve(ch.remotion.publicDir), webpackOverride: makeWebpackOverride(ch.remotion.shared)}));
 };
 
 export const loadStoryboard = (file: string) => Storyboard.parse(JSON.parse(readFileSync(file, 'utf8')));
 
 export const getComposition = async (serveUrl: string, storyboard: unknown, lang: Lang) => {
-  const inputProps: VideoProps = {storyboard: storyboard as VideoProps['storyboard'], lang};
+  const inputProps: VideoProps = {storyboard: storyboard as VideoProps['storyboard'], lang, sounds: loadChannel().sounds};
   const comp = await selectComposition({serveUrl, id: `Video-${lang}`, inputProps, browserExecutable, chromiumOptions});
   return {comp, inputProps, plan: (comp.props as VideoProps).plan as Plan};
 };

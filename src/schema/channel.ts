@@ -73,6 +73,10 @@ export const Channel = z.object({
     ledger: z.string().default('ledger/voice-credits.jsonl'),
     lessons: z.string().default('lessons').describe('performance lessons the skills read'),
   }).default({videos: 'videos', out: 'out', ledger: 'ledger/voice-credits.jsonl', lessons: 'lessons'}),
+  /** Sound ids used in storyboards (sfx, music bed) -> file under publicDir, optionally with a default gain in dB. */
+  sounds: z.record(z.string().regex(/^[a-z0-9_-]+$/), z.union([z.string(), z.object({file: z.string(), gain: z.number().max(0).optional()})])).default({}),
+  /** Transition names the channel's renderer supports. When set, `vp validate` rejects others. */
+  transitions: z.array(z.string()).optional(),
   /** Rules for `vp check` (numbers need claims, pacing, banned words). Omitted keys use the platform defaults. */
   factcheck: FactCheck.prefault({}),
   /** Free-form guidance the skills append to their prompts (tone, banned phrases, reference channels...). */

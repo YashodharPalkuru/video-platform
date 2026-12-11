@@ -41,6 +41,30 @@ export const Motion = z.object({
   pace: z.number().positive().default(1),
   /** Slow dot-grid drift. */
   drift: z.boolean().default(true),
+  /** Transition into the next scene, by name. The channel's renderer supplies them (VideoConfig.Transition / transitions). */
+  transition: z.string().min(1).optional(),
+});
+
+/** A sound: an id the channel maps in channel.yaml `sounds` (click, whoosh, focus...), or a file path under public/, or an https URL. */
+export const SoundRef = z.string().min(1);
+export const Sfx = z.object({
+  sound: SoundRef,
+  /** When it plays: seconds, "@marker", "@marker+0.2" or "end-0.5". Default scene start. */
+  at: TimeRef.default(0),
+  /** dB (0 or less). Default: channel.yaml sounds gain, else -14. */
+  gain: z.number().max(0).optional(),
+});
+export const Music = z.object({
+  bed: SoundRef,
+  /** dB while the voice is audible. Default -18. */
+  under: z.number().max(0).optional(),
+  /** dB with no voice. Default -8. */
+  open: z.number().max(0).optional(),
+  /** Duck under the voice. Default true. */
+  duck: z.boolean().optional(),
+  /** Fades at the start and end of the video, ms. */
+  fadeIn: z.number().min(0).optional(),
+  fadeOut: z.number().min(0).optional(),
 });
 
 export const Scene = z.object({
@@ -61,6 +85,10 @@ export const Scene = z.object({
   duration: Duration.default({min: 1.5, padBefore: 0.35, padAfter: 0.6}),
   /** Script section this scene belongs to (e.g. cold_open, mechanism, close). Checked against channel.yaml factcheck.sections. */
   section: z.string().regex(/^[a-z0-9_]+$/).optional(),
+  /** Sound effects in this scene. */
+  sfx: z.array(Sfx).optional(),
+  /** Music bed in this scene: on (ducks under voice, default), open (no duck), off. */
+  music: z.enum(['on', 'open', 'off']).optional(),
   /** Free-form note for the reviewer. Never rendered. */
   note: z.string().optional(),
   /** Units typed by hand on purpose (e.g. a US rule-of-thumb analogy). Silences the hand-typed-unit warning for this scene. */
@@ -97,6 +125,8 @@ export const Storyboard = z.object({
    */
   /** Set only by `vp approve` (src/engine/gates.ts). Each stage records the narration fingerprint it approved. */
   approved: z.object({script: z.object({hash: z.string(), at: z.string()}).optional(), draft: z.object({hash: z.string(), at: z.string()}).optional()}).optional(),
+  /** Music bed under the whole video (loops), ducked under the voice. */
+  music: Music.optional(),
   quantities: z.record(z.string().regex(/^[a-z0-9_]+$/, 'snake_case key'), Quantity).default({}),
   scenes: z.array(Scene).min(1),
 });

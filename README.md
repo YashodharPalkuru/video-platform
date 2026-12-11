@@ -9,6 +9,8 @@ How a video gets made, for any channel. Channel-agnostic.
 | Schema (`src/schema/`) | storyboard zod schema, `channel.yaml` schema |
 | Voice (`cli/voice/`, `cli/align/`) | ElevenLabs, Google, Azure, Sarvam, espeak, draft providers; aligners |
 | Fact check (`src/factcheck/`, `vp check`, `vp facts`) | every number needs a sourced claim in `videos/<slug>/claims.json`; a person sets `verified`; pacing, translations, banned words, Sources card, sign-off gates per stage |
+| Sound (`src/audio/mix.ts`, `vp master`) | `sfx` per scene (at a marker), `music` bed ducked under the voice, per-scene on/open/off; sound ids map to files in `channel.yaml sounds`; master to -14 LUFS / -1 dBTP |
+| Transitions | `motion.transition` names; the channel passes a `Transition` component to `createVideoRoot` and lists names in `channel.yaml transitions` |
 | Render (`@studio/video-platform/render`) | `createVideoRoot(cfg)`: one Remotion composition per language |
 
 Not here: visual components (design-studio `video-core`, `video-math`) and channel content (one repo per channel).
@@ -32,9 +34,10 @@ npx vp check <slug>                  # numbers need claims; --stage voice before
 npx vp voice <slug>                  # draft voice; --final --confirm spends credits
 npx vp stills <slug>
 npx vp render <slug>
+npx vp master out/<slug>/en/<slug>-en.mp4   # loudness for upload
 ```
 
-Working example: `examples/minimal` (en + es, two components).
+Working example: `examples/minimal` (en + es, two components, a tick sfx, a music bed, a wipe transition).
 
 ```sh
 npm ci
@@ -48,4 +51,4 @@ Paid voice runs need script + draft approval (`vp approve`), `--final --confirm`
 
 ## Status
 
-0.1.0, not published. Ported from bit-explorer-studio `pipeline/`. Next: sound/music, transitions, channel-agnostic skills.
+0.1.0, not published. Ported from bit-explorer-studio `pipeline/`. Next: channel-agnostic Claude skills; bit-explorer-studio becomes the first channel repo.
