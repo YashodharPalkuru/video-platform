@@ -31,7 +31,7 @@ Not here: visual components (design-studio `video-core`, `video-math`) and chann
 
 ```
 my-channel/
-  channel.yaml            # audience, languages, voices, budget, paths
+  channel.yaml            # audience, languages (+ baseLanguage, default en), voices, budget, paths
   remotion/index.ts       # createVideoRoot({registry, languages, ...})
   remotion/registry.tsx   # the channel's scene components + zod props
   videos/<slug>/storyboard.json

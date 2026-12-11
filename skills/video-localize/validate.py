@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check a localized storyboard (any language; English is the base).
+"""Check a localized storyboard (any language; the base is meta.base, default English).
 
 Usage: python3 validate.py <storyboard.json> [--langs hi,es] [--md]   (default: meta.langs minus en)
 
@@ -109,6 +109,7 @@ def screen_texts(scene):
 
 
 def check(sb, langs):
+    base = sb.get("meta", {}).get("base", "en")
     issues, rows = [], []
     def add(level, where, msg):
         issues.append((level, where, msg))
@@ -122,10 +123,10 @@ def check(sb, langs):
     for sc in sb["scenes"]:
         sid = sc["id"]
         nar = sc.get("narration") or {}
-        en = nar.get("en", "")
+        en = nar.get(base, "")  # "en" = the base language below
         en_m = MARKER.findall(en)
         en_digits = set(re.findall(r"\d+", strip(en).replace(",", "")))
-        en_s = secs(en, "en") if en else 0
+        en_s = secs(en, base) if en else 0
         for l in langs:
             w = f"{sid}.{l}"
             t = nar.get(l, "")
@@ -159,7 +160,7 @@ def check(sb, langs):
             for key, v in screen_texts(sc).items():
                 if not isinstance(v, dict):
                     continue
-                if v.get("en") and not v.get(l):
+                if v.get(base) and not v.get(l):
                     add("error", w, f"{key} missing")
                 elif v.get(l) and len(v[l].split()) > 6:
                     add("warn", w, f"{key} > 6 words")
@@ -173,7 +174,8 @@ def main():
         print(__doc__)
         sys.exit(2)
     sb = json.load(open(args[0], encoding="utf-8"))
-    langs = [l for l in sb.get("meta", {}).get("langs", []) if l != "en"]
+    base = sb.get("meta", {}).get("base", "en")
+    langs = [l for l in sb.get("meta", {}).get("langs", []) if l != base]
     if "--langs" in args:
         langs = args[args.index("--langs") + 1].split(",")
     if not langs:

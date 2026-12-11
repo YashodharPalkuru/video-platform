@@ -71,7 +71,8 @@ if (cmd === 'check') {
   let added = 0;
   for (const sc of sb.scenes) {
     const vals = new Map<number, string>();
-    for (const sp of X.spots(sc, 'en')) for (const tok of X.numbers(sp.text, 'en', sheet.names ?? [])) if (tok.kind !== 'magnitude') vals.set(tok.value, tok.raw);
+    const base = sb.meta.base ?? 'en';
+    for (const sp of X.spots(sc, base, base)) for (const tok of X.numbers(sp.text, base, sheet.names ?? [])) if (tok.kind !== 'magnitude') vals.set(tok.value, tok.raw);
     for (const d of X.dataNumbers(sc, facts[sc.component])) if (![...vals.keys()].some((v) => X.sameValue(v, d.value))) vals.set(d.value, String(d.value));
     for (const [v, raw] of vals) if (!covered(sc.id, v)) {
       sheet.claims.push({id: `${sc.id}-${raw.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`.replace(/-+$/, ''), text: `[VERIFY] ${raw} (scene ${sc.id}): write the claim as one sentence`, kind: 'number', values: [v], scenes: [sc.id], sources: [], checked: today, confidence: 'low', verified: false});

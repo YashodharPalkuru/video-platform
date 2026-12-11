@@ -80,29 +80,29 @@ const isTimeKey = (k: string) => k === 'at' || /At$/.test(k);
 /** Components whose strings are citations, not claims. */
 export const CITATION_COMPONENTS = new Set(['Sources']);
 
-const pickLang = (o: Record<string, unknown>, lang: string) => (typeof o[lang] === 'string' ? (o[lang] as string) : (o.en as string));
+const pickLang = (o: Record<string, unknown>, lang: string, base = 'en') => (typeof o[lang] === 'string' ? (o[lang] as string) : ((o[base] ?? '') as string));
 
-function walk(v: unknown, path: string, lang: string, push: (where: string, text: string) => void) {
+function walk(v: unknown, path: string, lang: string, push: (where: string, text: string) => void, base = 'en') {
   if (typeof v === 'string') { if (!v.startsWith('$text.')) push(path, v); return; }
-  if (Array.isArray(v)) { v.forEach((x, i) => walk(x, `${path}[${i}]`, lang, push)); return; }
+  if (Array.isArray(v)) { v.forEach((x, i) => walk(x, `${path}[${i}]`, lang, push, base)); return; }
   if (v && typeof v === 'object') {
     const o = v as Record<string, unknown>;
-    if (typeof o.en === 'string' && Object.values(o).every((x) => typeof x === 'string')) { push(path, pickLang(o, lang)); return; }
-    for (const [k, x] of Object.entries(o)) if (!SKIP_KEYS.has(k) && !isTimeKey(k)) walk(x, path ? `${path}.${k}` : k, lang, push);
+    if (typeof o[base] === 'string' && Object.values(o).every((x) => typeof x === 'string')) { push(path, pickLang(o, lang, base)); return; }
+    for (const [k, x] of Object.entries(o)) if (!SKIP_KEYS.has(k) && !isTimeKey(k)) walk(x, path ? `${path}.${k}` : k, lang, push, base);
   }
 }
 
-/** All narration and on-screen strings of a scene in one language (falls back to English where a language is missing). */
-export function spots(scene: Scene, lang: string): Spot[] {
+/** All narration and on-screen strings of a scene in one language (falls back to the base language where one is missing). */
+export function spots(scene: Scene, lang: string, base = 'en'): Spot[] {
   const out: Spot[] = [];
   const push = (where: string, text: string) => out.push({scene: scene.id, where, text, lang});
-  if (scene.narration) push('narration', pickLang(scene.narration, lang));
-  for (const [k, t] of Object.entries(scene.text ?? {})) push(`text.${k}`, pickLang(t, lang));
-  if (!CITATION_COMPONENTS.has(scene.component)) walk(scene.props, 'props', lang, push);
+  if (scene.narration) push('narration', pickLang(scene.narration, lang, base));
+  for (const [k, t] of Object.entries(scene.text ?? {})) push(`text.${k}`, pickLang(t, lang, base));
+  if (!CITATION_COMPONENTS.has(scene.component)) walk(scene.props, 'props', lang, push, base);
   return out;
 }
 /** On-screen strings only (no narration). */
-export const screenSpots = (scene: Scene, lang: string) => spots(scene, lang).filter((s) => s.where !== 'narration');
+export const screenSpots = (scene: Scene, lang: string, base = 'en') => spots(scene, lang, base).filter((s) => s.where !== 'narration');
 
 /** Per-component hook: which numbers in its props are data (bars, counters, map values). Registry entries may export `facts`. */
 export type FactsHook = (props: Record<string, any>) => Array<{where: string; value: number}>;

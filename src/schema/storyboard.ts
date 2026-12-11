@@ -5,9 +5,12 @@ import {Quantity} from '../engine/quantities';
 export const Lang = z.string().regex(/^[a-z]{2,3}(-[A-Z]{2})?$/, 'language code like "en", "hi" or "pt-BR"');
 export type Lang = string;
 
-/** Text per language. English is the base and required; other languages fall back to English with a validation warning. */
-export const Localized = z.object({en: z.string().min(1)}).catchall(z.string());
-export type Localized = {en: string} & Record<string, string | undefined>;
+/**
+ * Text per language. The storyboard's base language (meta.base, default "en") is required; other languages fall back
+ * to it with a validation warning.
+ */
+export const Localized = z.record(z.string(), z.string()).refine((o) => Object.values(o).some((v) => v.length > 0), 'text in at least one language');
+export type Localized = Record<string, string | undefined>;
 
 /**
  * A point in time inside a scene.
@@ -111,6 +114,8 @@ export const Storyboard = z.object({
     burnCaptions: z.boolean().default(false),
     /** Languages this storyboard must render in. */
     langs: z.array(Lang).default(['en']),
+    /** Language the script is written in; every other language is a translation of it. Default "en" (channel.yaml baseLanguage). */
+    base: Lang.default('en'),
   }),
   voice: z
     .object({
@@ -130,8 +135,22 @@ export const Storyboard = z.object({
   music: Music.optional(),
   quantities: z.record(z.string().regex(/^[a-z0-9_]+$/, 'snake_case key'), Quantity).default({}),
   scenes: z.array(Scene).min(1),
+}).superRefine((sb, ctx) => {
+  // The base language must be present wherever text is given.
+  const base = sb.meta.base;
+  const need = (o: Localized | undefined, path: (string | number)[]) => {
+    if (o && !o[base]) ctx.addIssue({code: 'custom', path, message: `missing ${base} (the base language, meta.base)`});
+  };
+  need(sb.meta.title, ['meta', 'title']);
+  sb.scenes.forEach((sc, i) => {
+    need(sc.narration, ['scenes', i, 'narration']);
+    for (const [k, t] of Object.entries(sc.text)) need(t, ['scenes', i, 'text', k]);
+  });
 });
 export type Storyboard = z.infer<typeof Storyboard>;
+
+/** The base language of a storyboard (meta.base, default en). */
+export const baseOf = (sb: {meta: {base?: string}}) => sb.meta.base ?? 'en';
 export type StoryboardInput = z.input<typeof Storyboard>;
 
 /** Narration with markers removed, as sent to TTS. */

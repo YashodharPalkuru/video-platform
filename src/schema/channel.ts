@@ -75,8 +75,10 @@ export const Channel = z.object({
     level: z.string().optional().describe('e.g. curious adults, students'),
     niche: z.string().optional().describe('e.g. engineering and how things work'),
   }).default({}),
-  /** Languages the channel ships. English is the base language of every storyboard. */
-  languages: z.array(Lang).min(1).refine((l) => l.includes('en'), 'include "en" (base language)').default(['en']),
+  /** Languages the channel ships; must include baseLanguage. */
+  languages: z.array(Lang).min(1).default(['en']),
+  /** Language scripts are written in; the others are translations. Storyboards default to it (meta.base). Default en. */
+  baseLanguage: Lang.default('en'),
   /** Spoken and first-written unit system per language (quantities). Default: en = us when audience.country is US (or unset), otherwise metric; other languages metric. */
   units: z.record(z.string(), z.enum(['us', 'metric'])).default({}),
   /** Intl number-format locale per language, e.g. {hi: en-IN}. */
@@ -118,5 +120,7 @@ export const Channel = z.object({
   factcheck: FactCheck.prefault({}),
   /** Free-form guidance the skills append to their prompts (tone, banned phrases, reference channels...). */
   content: z.record(z.string(), z.unknown()).default({}),
+}).superRefine((c, ctx) => {
+  if (!c.languages.includes(c.baseLanguage)) ctx.addIssue({code: 'custom', path: ['languages'], message: `include "${c.baseLanguage}" (baseLanguage)`});
 });
 export type Channel = z.infer<typeof Channel>;

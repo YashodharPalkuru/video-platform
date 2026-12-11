@@ -16,7 +16,7 @@ const [arg0, stage] = process.argv.slice(2);
 const file = arg0 && storyboardPath(arg0);
 if (!file || !['script', 'draft', 'status'].includes(stage)) { console.error('usage: vp approve <video> script|draft|status'); process.exit(2); }
 const raw = JSON.parse(readFileSync(file, 'utf8'));
-const {ok, issues, storyboard: sb} = validateStoryboard(raw, await loadRegistry(), loadChannel().languages);
+const {ok, issues, storyboard: sb} = validateStoryboard(raw, await loadRegistry(), loadChannel().languages, undefined, loadChannel().baseLanguage);
 if (stage === 'status') {
   const why = sb ? paidGate(sb) : ['storyboard does not validate'];
   console.log(`narration ${sb ? narrationHash(sb) : '?'}\nscript: ${raw.approved?.script?.at ?? 'not approved'}\ndraft:  ${raw.approved?.draft?.at ?? 'not approved'}`);

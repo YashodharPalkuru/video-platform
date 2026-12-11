@@ -45,8 +45,8 @@ export type CheckOptions = {
 };
 
 /** Seconds of speech per scene: real voice timing if given, else the estimate the planner uses. */
-export function sceneSeconds(scene: Scene, lang: string, voice?: VoiceManifest) {
-  const text = pick(scene.narration, lang);
+export function sceneSeconds(scene: Scene, lang: string, voice?: VoiceManifest, base = 'en') {
+  const text = pick(scene.narration, lang, base);
   const speech = voice?.scenes[scene.id]?.durationSec ?? (text ? estimateVoice(text, lang).durationSec : 0);
   const d = scene.duration;
   return {speech, total: d.fixed ?? Math.max(d.min, speech + d.padBefore + d.padAfter)};
@@ -54,9 +54,10 @@ export function sceneSeconds(scene: Scene, lang: string, voice?: VoiceManifest) 
 
 const wordsOf = (s: string) => speakable(s).split(/\s+/).filter(Boolean);
 const sentences = (s: string) => speakable(s).split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean);
-const enNarr = (s: Scene) => s.narration?.en ?? '';
 
 export function check(sb: Storyboard, sheet: ClaimsSheetT | null, opts: CheckOptions = {}): Issue[] {
+  const base = sb.meta.base ?? 'en';
+  const baseNarr = (s: Scene) => s.narration?.[base] ?? '';
   const R: FactCheckRules = {...DEFAULT_RULES, ...opts.rules};
   const stage = opts.stage ?? 'draft'; const strict = stage !== 'draft';
   const today = opts.today ?? new Date().toISOString().slice(0, 10);
@@ -82,14 +83,14 @@ export function check(sb: Storyboard, sheet: ClaimsSheetT | null, opts: CheckOpt
       (span && (c.phrases ?? []).some((p) => { const t = speakable(text).toLowerCase(); let i = t.indexOf(p.toLowerCase()); while (i >= 0) { if (i <= span[0] && i + p.length >= span[1]) return true; i = t.indexOf(p.toLowerCase(), i + 1); } return false; })));
 
   for (const scene of sb.scenes) {
-    for (const sp of spots(scene, 'en')) {
-      for (const tok of numbers(sp.text, 'en', names)) {
+    for (const sp of spots(scene, base, base)) {
+      for (const tok of numbers(sp.text, base, names)) {
         const c = cover(scene.id, tok, sp.text, [tok.index, tok.end]);
         if (c) used.add(c.id);
         else if (!isExempt(scene.id, tok.value, sp.text)) add({level: 'error', code: 'NUMBER_UNSOURCED', scene: scene.id, where: sp.where, message: `"${tok.raw}" has no claim in the claims sheet for this scene`});
       }
       for (const c of claimsFor(scene.id)) if ((c.phrases ?? []).some((p) => speakable(sp.text).toLowerCase().includes(p.toLowerCase()))) used.add(c.id);
-      if (MARKER.test(sp.text)) add({level: strict ? 'error' : 'warn', code: 'MARKER_LEFT', scene: scene.id, where: sp.where, lang: 'en', message: `placeholder left in text: ${sp.text.match(MARKER)![0]}`});
+      if (MARKER.test(sp.text)) add({level: strict ? 'error' : 'warn', code: 'MARKER_LEFT', scene: scene.id, where: sp.where, lang: base, message: `placeholder left in text: ${sp.text.match(MARKER)![0]}`});
     }
     for (const d of dataNumbers(scene, hook(scene))) {
       const c = cover(scene.id, {value: d.value, kind: 'data'}, '');
@@ -119,7 +120,7 @@ export function check(sb: Storyboard, sheet: ClaimsSheetT | null, opts: CheckOpt
     if (c.status === 'WRONG' || c.status === 'UNVERIFIED') add({...at, level: 'error', code: `STATUS_${c.status}`, message: c.status === 'WRONG' ? 'research found the source contradicts this claim; use the rewrite' : 'no acceptable source found; cut it'});
     if (c.status === 'STALE') add({...at, level: strict ? 'error' : 'warn', code: 'STATUS_STALE', message: 'figure is older than 12 months: re-check, or say "as of <year>"'});
     if (c.status === 'WEAK') add({...at, level: 'warn', code: 'STATUS_WEAK', message: 'weak sourcing: hedge in the same clause and name the source, or cut'});
-    if (c.status === 'ESTIMATE' && !c.scenes.some((id) => HEDGE.test(speakable(enNarr(sb.scenes.find((x) => x.id === id) ?? ({} as Scene)))))) add({...at, level: 'warn', code: 'ESTIMATE_UNHEDGED', message: 'an estimate is spoken without "about / roughly / around / nearly"'});
+    if (c.status === 'ESTIMATE' && !c.scenes.some((id) => HEDGE.test(speakable(baseNarr(sb.scenes.find((x) => x.id === id) ?? ({} as Scene)))))) add({...at, level: 'warn', code: 'ESTIMATE_UNHEDGED', message: 'an estimate is spoken without "about / roughly / around / nearly"'});
     if (!c.status) add({...at, level: 'info', code: 'NO_STATUS', message: 'no research status (VERIFIED, ESTIMATE, WEAK…)'});
     if (c.sources.length && c.sources.every((s) => s.type === 'tertiary')) add({...at, level: strict ? 'error' : 'warn', code: 'TERTIARY_ONLY', message: 'only tertiary sources (Wikipedia etc.); find the primary it cites'});
     if (c.onScreenCite && wordsOf(c.onScreenCite).length > R.screenWords) add({...at, level: 'warn', code: 'CITE_LONG', message: `on-screen cite is over ${R.screenWords} words`});
@@ -130,23 +131,23 @@ export function check(sb: Storyboard, sheet: ClaimsSheetT | null, opts: CheckOpt
   }
 
   // 3. Other languages are complete: translated, in the right script, same numbers as en.
-  const others = langs.filter((l) => l !== 'en');
+  const others = langs.filter((l) => l !== base);
   for (const scene of sb.scenes) {
-    const en = spots(scene, 'en');
+    const en = spots(scene, base, base);
     for (const lang of others) {
-      const tr = spots(scene, lang);
+      const tr = spots(scene, lang, base);
       tr.forEach((sp, i) => {
         const src = en[i]?.text ?? '';
-        if (/[A-Za-z]{3,}/.test(speakable(src)) && isLocalized(scene, sp.where)) {
+        if (/[A-Za-z]{3,}/.test(speakable(src)) && isLocalized(scene, sp.where, base)) {
           const script = SCRIPTS[lang.split('-')[0]];
-          if (src === sp.text) add({level: 'error', code: 'UNTRANSLATED', scene: scene.id, where: sp.where, lang, message: `${lang} text is missing or identical to en`});
+          if (src === sp.text) add({level: 'error', code: 'UNTRANSLATED', scene: scene.id, where: sp.where, lang, message: `${lang} text is missing or identical to ${base}`});
           else if (script && !script[0].test(sp.text)) add({level: 'error', code: 'WRONG_SCRIPT', scene: scene.id, where: sp.where, lang, message: `${lang} text has no ${script[1]} letters`});
         }
         if (MARKER.test(sp.text)) add({level: strict ? 'error' : 'warn', code: 'MARKER_LEFT', scene: scene.id, where: sp.where, lang, message: `placeholder left in ${lang} text`});
       });
-      const a = valueSet(en, 'en', names), b = valueSet(tr, lang, names);
+      const a = valueSet(en, base, names), b = valueSet(tr, lang, names);
       const missing = [...a].filter((v) => ![...b].some((x) => sameValue(x, v))), extra = [...b].filter((v) => ![...a].some((x) => sameValue(x, v)));
-      if (missing.length || extra.length) add({level: 'warn', code: 'NUMBERS_DIFFER', scene: scene.id, lang, message: `${lang} numbers differ from en${missing.length ? `; missing ${missing.join(', ')}` : ''}${extra.length ? `; extra ${extra.join(', ')}` : ''}`});
+      if (missing.length || extra.length) add({level: 'warn', code: 'NUMBERS_DIFFER', scene: scene.id, lang, message: `${lang} numbers differ from ${base}${missing.length ? `; missing ${missing.join(', ')}` : ''}${extra.length ? `; extra ${extra.join(', ')}` : ''}`});
     }
   }
 
@@ -154,32 +155,32 @@ export function check(sb: Storyboard, sheet: ClaimsSheetT | null, opts: CheckOpt
   const total: Record<string, number> = Object.fromEntries(langs.map((l) => [l, 0]));
   for (const scene of sb.scenes) {
     for (const lang of langs) {
-      const {speech, total: secs} = sceneSeconds(scene, lang, opts.voice?.[lang]);
+      const {speech, total: secs} = sceneSeconds(scene, lang, opts.voice?.[lang], base);
       total[lang] += secs;
-      if (lang !== 'en') continue;
+      if (lang !== base) continue;
       if (speech > R.sceneSeconds) add({level: 'warn', code: 'SCENE_TOO_LONG', scene: scene.id, message: `about ${speech.toFixed(1)} s of narration on one scene; split it (aim 4-12 s, something new on screen each time)`});
-      const screenWords = screenSpots(scene, 'en').reduce((n, s) => n + wordsOf(s.text).length, 0);
+      const screenWords = screenSpots(scene, base, base).reduce((n, s) => n + wordsOf(s.text).length, 0);
       if (secs > 0 && screenWords / secs > R.readWordsPerSecond) add({level: 'warn', code: 'SCREEN_TEXT_TOO_FAST', scene: scene.id, message: `${screenWords} on-screen words in ${secs.toFixed(1)} s (> ${R.readWordsPerSecond}/s); cut text or hold the scene longer`});
-      for (const [k, t] of Object.entries(scene.text)) if (wordsOf(t.en).length > R.screenWords) add({level: 'warn', code: 'SCREEN_TEXT_LONG', scene: scene.id, where: `text.${k}`, message: `on-screen text is ${wordsOf(t.en).length} words (max ${R.screenWords}); it should label, not repeat the narration`});
-      const clip = opts.voice?.en?.scenes[scene.id];
+      for (const [k, t] of Object.entries(scene.text)) if (wordsOf(t[base] ?? '').length > R.screenWords) add({level: 'warn', code: 'SCREEN_TEXT_LONG', scene: scene.id, where: `text.${k}`, message: `on-screen text is ${wordsOf(t[base] ?? '').length} words (max ${R.screenWords}); it should label, not repeat the narration`});
+      const clip = opts.voice?.[base]?.scenes[scene.id];
       if (clip && speech > 1) {
-        const wpm = wordsOf(enNarr(scene)).length / (speech / 60);
+        const wpm = wordsOf(baseNarr(scene)).length / (speech / 60);
         if (wpm > R.wpm.max) add({level: 'warn', code: 'VOICE_TOO_FAST', scene: scene.id, message: `voice runs ${Math.round(wpm)} wpm (target ${R.wpm.target}, max ${R.wpm.max})`});
       }
     }
   }
-  for (const lang of others) if (total.en > 0 && total[lang] > total.en * R.langRatio) add({level: 'warn', code: 'TRANSLATION_LONG', lang, message: `${lang} runs ${total[lang].toFixed(0)} s vs en ${total.en.toFixed(0)} s (> ${R.langRatio}×); tighten the translation`});
+  for (const lang of others) if (total[base] > 0 && total[lang] > total[base] * R.langRatio) add({level: 'warn', code: 'TRANSLATION_LONG', lang, message: `${lang} runs ${total[lang].toFixed(0)} s vs ${base} ${total[base].toFixed(0)} s (> ${R.langRatio}×); tighten the translation`});
 
   // 5. Script style (en narration) and structure.
-  const narr = sb.scenes.map((s) => speakable(enNarr(s))).join(' ');
+  const narr = sb.scenes.map((s) => speakable(baseNarr(s))).join(' ');
   const low = narr.toLowerCase();
-  for (const b of R.banned) if (low.includes(b.toLowerCase())) add({level: 'error', code: 'BANNED_WORD', message: `banned in narration: "${b}"`, scene: sb.scenes.find((s) => enNarr(s).toLowerCase().includes(b.toLowerCase()))?.id});
+  for (const b of R.banned) if (low.includes(b.toLowerCase())) add({level: 'error', code: 'BANNED_WORD', message: `banned in narration: "${b}"`, scene: sb.scenes.find((s) => baseNarr(s).toLowerCase().includes(b.toLowerCase()))?.id});
   for (const scene of sb.scenes) {
-    if (/[()]/.test(enNarr(scene))) add({level: 'warn', code: 'NARRATION_PARENS', scene: scene.id, message: 'parentheses in narration; write for the ear'});
-    const caps = speakable(enNarr(scene)).match(/\b[A-Z]{6,}\b/g)?.filter((w) => !names.some((n) => n.includes(w)));
+    if (/[()]/.test(baseNarr(scene))) add({level: 'warn', code: 'NARRATION_PARENS', scene: scene.id, message: 'parentheses in narration; write for the ear'});
+    const caps = speakable(baseNarr(scene)).match(/\b[A-Z]{6,}\b/g)?.filter((w) => !names.some((n) => n.includes(w)));
     if (caps?.length) add({level: 'warn', code: 'ALL_CAPS', scene: scene.id, message: `ALL-CAPS in narration: ${caps.join(', ')}`});
   }
-  const sents = sb.scenes.flatMap((s) => sentences(enNarr(s)));
+  const sents = sb.scenes.flatMap((s) => sentences(baseNarr(s)));
   const short = sents.filter((s) => s.split(/\s+/).length <= 10).length / (sents.length || 1);
   const [lo, hi] = R.shortSentenceShare;
   add({level: opts.targetMinutes && (short < lo || short > hi) ? 'warn' : 'info', code: 'SHORT_SENTENCES', message: `${Math.round(short * 100)}% of sentences are 10 words or fewer (aim ${lo * 100}-${hi * 100}%)`});
@@ -191,7 +192,7 @@ export function check(sb: Storyboard, sheet: ClaimsSheetT | null, opts: CheckOpt
     for (const sec of R.sections) if (!present.has(sec)) add({level: 'warn', code: 'SECTION_MISSING', message: `no scene tagged section "${sec}"`});
   }
   let t = 0; let openEnds = 0;
-  for (const s of sb.scenes) { t += sceneSeconds(s, 'en', opts.voice?.en).total; if (s.section === 'cold_open') openEnds = t; }
+  for (const s of sb.scenes) { t += sceneSeconds(s, base, opts.voice?.[base]).total; if (s.section === 'cold_open') openEnds = t; }
   if (openEnds > R.coldOpenSeconds) add({level: 'warn', code: 'COLD_OPEN_LONG', message: `cold open runs to ${openEnds.toFixed(0)} s (aim ≤ ${R.coldOpenSeconds} s and state the payoff by then)`});
 
   // 6. Sources end card lists every source of a used claim.
@@ -204,15 +205,15 @@ export function check(sb: Storyboard, sheet: ClaimsSheetT | null, opts: CheckOpt
   }
 
   // 7. Human sign-offs for the stage.
-  for (const g of stageGates(stage, langs)) if (!sheet?.signoff?.[g]) add({level: 'error', code: 'SIGNOFF_MISSING', message: `"${g}" gate has no sign-off (required at stage ${stage})`});
+  for (const g of stageGates(stage, langs, base)) if (!sheet?.signoff?.[g]) add({level: 'error', code: 'SIGNOFF_MISSING', message: `"${g}" gate has no sign-off (required at stage ${stage})`});
 
   return out;
 }
 
-function isLocalized(scene: Scene, where: string) {
+function isLocalized(scene: Scene, where: string, base = 'en') {
   if (where === 'narration' || where.startsWith('text.')) return true;
   const v = where.split(/\.|\[|\]/).filter(Boolean).reduce<any>((o, k) => (o == null ? o : o[k]), scene);
-  return !!(v && typeof v === 'object' && 'en' in v);
+  return !!(v && typeof v === 'object' && base in v);
 }
 function valueSet(sp: ReturnType<typeof spots>, lang: string, names: string[]) {
   return new Set(sp.flatMap((s) => numbers(s.text, lang, names).filter((t) => t.kind === 'digits').map((t) => t.value)));
@@ -236,16 +237,17 @@ export function descriptionText(sb: Storyboard, sheet: ClaimsSheetT) {
 }
 
 /** Read-aloud script from the storyboard (script gate: read it aloud, cut 20%). */
-export function readAloud(sb: Storyboard, lang = 'en') {
-  let t = 0; const lines: string[] = [`# ${pick(sb.meta.title, lang)}`, ''];
+export function readAloud(sb: Storyboard, lang = sb.meta.base ?? 'en') {
+  const base = sb.meta.base ?? 'en';
+  let t = 0; const lines: string[] = [`# ${pick(sb.meta.title, lang, base)}`, ''];
   let section: string | undefined;
   for (const s of sb.scenes) {
     if (s.section && s.section !== section) { section = s.section; lines.push(`## ${section.replace(/_/g, ' ')}`, ''); }
     const mm = `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-    lines.push(`[${mm}] ${s.id} · ${s.component}`, speakable(pick(s.narration, lang)), '');
-    t += sceneSeconds(s, lang).total;
+    lines.push(`[${mm}] ${s.id} · ${s.component}`, speakable(pick(s.narration, lang, base)), '');
+    t += sceneSeconds(s, lang, undefined, base).total;
   }
-  const words = sb.scenes.reduce((n, s) => n + wordsOf(pick(s.narration, lang)).length, 0);
+  const words = sb.scenes.reduce((n, s) => n + wordsOf(pick(s.narration, lang, base)).length, 0);
   lines.push(`— ${words} words, about ${Math.round(t)} s (estimate)`);
   return lines.join('\n');
 }
