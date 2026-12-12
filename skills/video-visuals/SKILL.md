@@ -86,6 +86,8 @@ Pick 4-6 scenes covering different shot types, every NEW component and the cold 
 
 Write `videos/<slug>/storyboard.json` in the platform schema (`vp schema` prints it). Components and props come from the channel registry (`channel.yaml remotion.registry`); props are strict.
 
+Redoing an existing storyboard: edit it in place and keep every other language's `narration`/`text` fields (hi, te…) as they are; never rewrite the file with the base language only. Localize re-adapts the scenes whose base text changed.
+
 ```json
 {
   "version": 1,

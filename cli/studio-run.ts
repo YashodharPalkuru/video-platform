@@ -2,22 +2,29 @@
  * The studio's runs go through the platform job queue (src/queue), like `vp queue`: each run is a one-job queue in
  * <channel>/<out>/queue/<id>/ (queue.json with origin.by = studio, job state, log file). Slots are leased
  * channel-wide, so a studio render waits for a `vp queue` render and the other way round (render 1, stills 1,
- * claude 1, light 4). History is the queue folder: `vp queue list` shows studio runs too, and nothing is kept only in memory.
+ * claude 2, light 4). History is the queue folder: `vp queue list` shows studio runs too, and nothing is kept only in memory.
  */
 import {spawnSync} from 'node:child_process';
 import {existsSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import type {RunState, ClaudeInfo} from '../src/studio/api-types';
 import {stepById} from '../src/studio/steps';
+import {dependents} from '../src/studio/flow';
 import {loadChannelAt} from '../src/studio/state';
 import {readApprovals, readComments} from '../src/studio/review';
-import {claudeArgs, claudeEnv, claudePrompt} from '../src/studio/claude';
+import {claudeArgs, claudeEnv, claudePrompt, reviewPrompt} from '../src/studio/claude';
+import {BRIEF_PREFIX, LEAD_SESSION_ARG, LeadStore, briefPrompt, leadReviewPrompt, leadSlot} from '../src/studio/lead';
+import type {Channel} from '../src/schema/channel';
 import {QueueStore, newQueueId, runQueue, slotFor, type JobSpec, type QueueOrigin, type QueueSpec, type QueueView} from '../src/queue';
 import {createExecutor} from './queue-exec';
 import {claudeBin, claudeStatus, type ClaudeStatus} from '../src/studio/setup';
 
 export type RunnerOpts = {platform: string; design?: string; workspace: string};
 const MAX_LOG = 200;
+/** First arg of a job that runs with the studio's own vp (src/studio/steps.ts platformVp). */
+const PLATFORM_VP = '@studio-vp';
+/** Steps made from this one (directly or not), by name: not this step's job. */
+const laterNames = (id: string) => dependents(id).map((d) => stepById(d)?.name ?? d);
 const NOISE = /Memory reported|docker run|lower amount|differing memory|^=== /;
 
 export class Runner {
@@ -41,9 +48,18 @@ export class Runner {
     if (!this.status) { this.status = claudeStatus(this.opts.workspace); this.promptsFlag = this.status.promptsFlag; this.exec = this.makeExec(); }
     return this.status;
   }
+  /** For the chat (cli/studio-chat.ts), which runs Claude itself: binary and flags, or null when not signed in. */
+  claudeCli(): {bin: string; promptsFlag: boolean} | null {
+    const st = this.claudeStatus();
+    return st.available && st.signedIn ? {bin: st.bin ?? claudeBin(this.opts.workspace), promptsFlag: this.promptsFlag} : null;
+  }
   recheck() { this.claude = undefined; this.status = undefined; return this.claudeStatus(); }
 
   private store = (root: string) => new QueueStore(join(root, loadChannelAt(root).paths.out, 'queue'));
+  /** The video leads of a channel (src/studio/lead.ts). */
+  leads = (root: string, ch: Channel = loadChannelAt(root)) => new LeadStore(join(root, ch.paths.out, 'studio', 'lead'));
+  /** Does this channel use a video lead? channel.yaml autopilot.lead (default on). */
+  leadOn = (ch: Channel) => (ch as Channel & {autopilot?: {lead?: boolean}}).autopilot?.lead !== false;
 
   /** A studio run, read back from its queue folder. */
   private toRun(store: QueueStore, v: QueueView): RunState {
@@ -58,7 +74,7 @@ export class Runner {
     if (status === 'done') log.push(`✓ ${o.label} finished`); else if (status === 'failed') log.push(`✗ ${o.label} failed (exit ${st.exitCode ?? '?'})`); else if (status === 'stopped') log.push('■ stopped');
     return {id: v.id, channel: o.channel, slug: o.slug, step: o.step, runner: o.runner, label: o.label, command: o.command, status,
       queuedAt: v.createdAt, startedAt: st.startedAt, endedAt: st.endedAt, code: st.exitCode, log,
-      ...(st.meta?.session ? {session: st.meta.session} : {}), ...(st.meta?.result !== undefined ? {result: st.meta.result} : {}), ...(st.meta?.costUsd !== undefined ? {costUsd: st.meta.costUsd} : {})};
+      ...(st.meta?.contextTokens ? {contextTokens: st.meta.contextTokens} : {}), ...(st.meta?.session ? {session: st.meta.session} : {}), ...(st.meta?.result !== undefined ? {result: st.meta.result} : {}), ...(st.meta?.costUsd !== undefined ? {costUsd: st.meta.costUsd} : {})};
   }
   /** Studio runs of one video, newest first (last 20). */
   private studioQueues(root: string, channel: string, slug?: string) {
@@ -85,7 +101,15 @@ export class Runner {
   }
 
   /** vp for this channel: its own pinned copy (node_modules/.bin/vp) when installed, else the workspace's platform repo. */
+  /** The vp a Claude step should call: the studio's own, run from the channel folder (Claude's working directory). */
+  private vpForClaude = () => `node "${join(this.opts.platform, 'cli', 'vp.mjs')}" --channel .`;
+
   private vp(root: string, args: string[]) {
+    // PLATFORM_VP first arg (set by start() for platformVp steps; kept in queue.json so a resumed job does the same).
+    if (args[0] === PLATFORM_VP) {
+      const rest = args.slice(1);
+      return {cmd: [process.execPath, join(this.opts.platform, 'cli', 'vp.mjs'), '--channel', root, ...rest], shown: `vp ${rest.join(' ')} (studio's vp)`};
+    }
     const own = join(root, 'node_modules', '@studio', 'video-platform', 'cli', 'vp.mjs');
     const scoped = existsSync(join(root, 'node_modules')) ? readdirSync(join(root, 'node_modules')).filter((d) => d.startsWith('@')).map((d) => join(root, 'node_modules', d, 'video-platform', 'cli', 'vp.mjs')).find(existsSync) : undefined;
     const bin = [own, scoped].find((f) => f && existsSync(f)) ?? join(this.opts.platform, 'cli', 'vp.mjs');
@@ -93,10 +117,16 @@ export class Runner {
   }
 
   /** Queue a step (vp or Claude) or an extension action: one job in a new queue, run in this process. */
-  start(o: {channel: string; root: string; slug: string; step?: string; langs?: string[]; extra?: {instruction?: string; fresh?: boolean; final?: boolean}; reviewer: string; action?: {label: string; vp: string[]}}): RunState {
+  start(o: {channel: string; root: string; slug: string; step?: string; langs?: string[]; extra?: {instruction?: string; fresh?: boolean; final?: boolean}; reviewer: string; action?: {label: string; vp: string[]};
+    /** Autopilot's read-only review of a Claude step's outputs (run key "review:<step>"). */
+    review?: {files: string[]}; by?: 'autopilot';
+    /** Ask the video lead for the brief of this Claude step (run key "lead:<step>"); Autopilot starts the worker after it. */
+    brief?: {instruction?: string; why?: string; tries: number};
+    /** A worker started with the lead's brief. */
+    leadBrief?: string}): RunState {
     const ch = loadChannelAt(o.root);
     const mine = this.studioQueues(o.root, o.channel, o.slug).map(({store, v}) => ({v, r: this.toRun(store, v)}));
-    const stepKey = o.step ?? o.action?.label;
+    const stepKey = o.review ? `review:${o.step}` : o.brief ? `${BRIEF_PREFIX}${o.step}` : o.step ?? o.action?.label;
     const busy = mine.find(({r}) => r.step === stepKey && (r.status === 'queued' || r.status === 'running'));
     if (busy) throw new Error(`${busy.r.label} is already ${busy.r.status}`);
     const id = newQueueId();
@@ -104,7 +134,38 @@ export class Runner {
     let job: Omit<JobSpec, 'id' | 'slot'> & {slot?: string};
     let origin: QueueOrigin;
     let prompt: string | undefined;
-    if (o.action) {
+    if (o.review) {
+      const step = stepById(o.step ?? '');
+      if (!step) throw new Error(`unknown step ${o.step}`);
+      const info = this.claudeInfo();
+      if (!info?.available) throw new Error(info?.note ?? 'Claude Code is not available');
+      if (this.leadOn(ch)) {
+        // The video lead checks the worker's result with what it remembers of this video (same verdict line).
+        const leads = this.leads(o.root, ch);
+        const lead = leads.ensure(o.slug);
+        const report = mine.find(({r}) => r.step === step.id && r.runner === 'claude' && r.status === 'done')?.r.result;
+        prompt = leadReviewPrompt({step, slug: o.slug, videosDir: ch.paths.videos, files: o.review.files, langs: ch.languages, later: laterNames(step.id), notes: lead.notes, started: leads.started(lead), report});
+        const args = [...claudeArgs({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: process.env.STUDIO_CLAUDE_MODEL, readOnly: true}), LEAD_SESSION_ARG, lead.session, leads.marker(lead)];
+        job = {slug: o.slug, step: `review:${step.id}`, kind: 'claude', args, after: [], slot: leadSlot(o.slug)};
+        origin = {by: 'studio', channel: o.channel, slug: o.slug, step: `review:${step.id}`, runner: 'claude', label: `Lead checks ${step.name}`, command: `claude -p "<lead check ${step.id}>" --resume ${lead.session.slice(0, 8)} (read-only)`};
+      } else {
+        prompt = reviewPrompt({step, slug: o.slug, videosDir: ch.paths.videos, files: o.review.files, langs: ch.languages, later: laterNames(step.id)});
+        const args = claudeArgs({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: process.env.STUDIO_CLAUDE_MODEL, readOnly: true});
+        job = {slug: o.slug, step: `review:${step.id}`, kind: 'claude', args, after: [], slot: 'claude'};
+        origin = {by: 'studio', channel: o.channel, slug: o.slug, step: `review:${step.id}`, runner: 'claude', label: `Check ${step.name} (Autopilot)`, command: `claude -p "<review ${step.id}>" (read-only)`};
+      }
+    } else if (o.brief) {
+      const step = stepById(o.step ?? '');
+      if (!step) throw new Error(`unknown step ${o.step}`);
+      const info = this.claudeInfo();
+      if (!info?.available) throw new Error(info?.note ?? 'Claude Code is not available');
+      const leads = this.leads(o.root, ch);
+      const lead = leads.ensure(o.slug);
+      prompt = briefPrompt({step, slug: o.slug, videosDir: ch.paths.videos, langs: o.langs?.length ? o.langs : ch.languages, notes: lead.notes, started: leads.started(lead), later: laterNames(step.id), instruction: o.brief.instruction, why: o.brief.why, tries: o.brief.tries});
+      const args = [...claudeArgs({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: process.env.STUDIO_CLAUDE_MODEL, readOnly: true}), LEAD_SESSION_ARG, lead.session, leads.marker(lead)];
+      job = {slug: o.slug, step: `${BRIEF_PREFIX}${step.id}`, kind: 'claude', args, after: [], slot: leadSlot(o.slug)};
+      origin = {by: 'studio', channel: o.channel, slug: o.slug, step: `${BRIEF_PREFIX}${step.id}`, runner: 'claude', label: `Lead briefs ${step.name}`, command: `claude -p "<lead brief ${step.id}>" --resume ${lead.session.slice(0, 8)} (read-only)`};
+    } else if (o.action) {
       const args = o.action.vp.map((a) => a.replace('{slug}', o.slug));
       job = {slug: o.slug, step: o.action.label, args, after: []};
       origin = {by: 'studio', channel: o.channel, slug: o.slug, step: o.action.label, runner: 'action', label: o.action.label, command: `vp ${args.join(' ')}`};
@@ -115,7 +176,7 @@ export class Runner {
         const args = step.vp!.map((a) => a.replace('{slug}', o.slug));
         if (langs.length && step.id !== 'claims' && step.id !== 'check') args.push('--lang', langs.join(','));
         if (step.id === 'render' && o.extra?.final) args.splice(args.indexOf('--draft'), 1);
-        job = {slug: o.slug, step: step.id, args, after: []};
+        job = {slug: o.slug, step: step.id, args: step.platformVp ? [PLATFORM_VP, ...args] : args, after: []};
         origin = {by: 'studio', channel: o.channel, slug: o.slug, step: step.id, runner: 'vp', label: step.name, command: `vp ${args.join(' ')}`};
       } else {
         const info = this.claudeInfo();
@@ -127,9 +188,13 @@ export class Runner {
           comments: readComments(join(vdir, 'comments.json')).comments,
           changesNote: (() => { const d = readApprovals(join(vdir, 'approvals.json')).steps[step.id]; return d?.status === 'changes' ? d.note : undefined; })(),
           instruction: o.extra?.instruction?.slice(0, 4000),
+          vp: this.vpForClaude(), later: laterNames(step.id),
+          // A worker gets the lead's brief (Autopilot) or, when the owner starts it, the lead's notes.
+          ...(this.leadOn(ch) ? {lead: o.leadBrief ? {brief: o.leadBrief} : {notes: this.leads(o.root, ch).get(o.slug)?.notes || undefined}} : {}),
         });
         // Same step again: continue the last Claude session, so it remembers the previous round (unless "fresh").
-        const last = mine.find(({r}) => r.step === step.id && r.runner === 'claude' && r.session && r.status === 'done')?.r;
+        // With a video lead, workers start fresh: the lead's brief carries what they need to know.
+        const last = this.leadOn(ch) ? undefined : mine.find(({r}) => r.step === step.id && r.runner === 'claude' && r.session && r.status === 'done')?.r;
         const addDirs = [this.opts.platform, this.opts.design].filter((d): d is string => !!d && existsSync(d));
         const args = claudeArgs({prompt, addDirs, pluginDir: existsSync(join(this.opts.platform, '.claude-plugin')) ? this.opts.platform : undefined, resume: o.extra?.fresh ? undefined : last?.session, promptsFlag: this.promptsFlag, model: process.env.STUDIO_CLAUDE_MODEL});
         job = {slug: o.slug, step: step.id, kind: 'claude', args, after: [], slot: 'claude'};
@@ -138,7 +203,7 @@ export class Runner {
     }
     const jobId = `${o.slug}.${String(origin.step).toLowerCase().replace(/[^\w.-]+/g, '-')}`;
     const spec: QueueSpec = {version: 1, id, createdAt: new Date().toISOString(), title: `studio · ${o.slug} · ${origin.label}`, channelRoot: o.root,
-      options: {steps: [job.step]}, jobs: [{...job, id: jobId, slot: job.slot ?? slotFor(job.args)}], origin};
+      options: {steps: [job.step]}, jobs: [{...job, id: jobId, slot: job.slot ?? slotFor(job.args[0] === PLATFORM_VP ? job.args.slice(1) : job.args)}], origin};
     const store = this.store(o.root);
     store.create(spec);
     if (prompt) writeFileSync(store.logFile(id, jobId), `prompt:\n${prompt}\n`);
@@ -148,6 +213,14 @@ export class Runner {
       writeFileSync(store.logFile(id, jobId), `could not run: ${(e as Error).message}\n`, {flag: 'a'});
     });
     return this.toRun(store, store.read(id));
+  }
+
+  /** The full log file of a studio run, for reports. */
+  logPath(id: string) {
+    const root = this.roots.get(id);
+    if (!root) return undefined;
+    const store = this.store(root);
+    try { return store.logFile(id, store.read(id).jobs[0].id); } catch { return undefined; }
   }
 
   stop(id: string) {

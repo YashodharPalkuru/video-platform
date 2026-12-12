@@ -22,3 +22,20 @@ export function useMedia(query: string) {
   useEffect(() => { const q = matchMedia(query); const on = () => setM(q.matches); on(); q.addEventListener('change', on); return () => q.removeEventListener('change', on); }, [query]);
   return m;
 }
+
+/**
+ * Text you typed but have not sent yet, kept per box in this browser (localStorage), so a refresh or a closed tab does
+ * not lose it. Set it to '' after sending and the draft is gone.
+ */
+export function useDraft(key: string): [string, (v: string | ((t: string) => string)) => void] {
+  const k = `vp-studio-draft:${key}`;
+  const read = () => { try { return localStorage.getItem(k) ?? ''; } catch { return ''; } };
+  const [text, setText] = useState(read);
+  useEffect(() => { setText(read()); }, [k]); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = (v: string | ((t: string) => string)) => setText((t) => {
+    const next = typeof v === 'function' ? v(t) : v;
+    try { if (next) localStorage.setItem(k, next); else localStorage.removeItem(k); } catch { /* private mode */ }
+    return next;
+  });
+  return [text, set];
+}

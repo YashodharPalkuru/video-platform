@@ -1,15 +1,19 @@
 /**
  * Review stills: two frames per scene (mid, settled end) -> contact sheet per language.
- *   vp stills <video> [--lang en,te]
+ *   vp stills <video> [--lang en,te] [--no-pace]
  * Output: out/<slug>/<lang>/stills/*.png, out/<slug>/<lang>/contact-sheet.png, out/<slug>/<lang>/plan.json
  */
 import {OUT} from './channel';
 import {execFileSync} from 'node:child_process';
-import {existsSync, mkdirSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {renderStill} from '@remotion/renderer';
+import {renderFrames, renderStill} from '@remotion/renderer';
 import {browserLog, RENDER_TIMEOUT} from './remotion';
 import {Lang} from '../src/schema/storyboard';
+import {motionBench, motionRuns} from './score';
+import {loadChannel} from './channel';
+import {framingGate, median, paceProbeGate} from '../src/standard/early';
+import {standardFor} from '../src/standard';
 import {arg, browserExecutable, chromiumOptions, fileArg, getBundle, getComposition, loadStoryboard} from './remotion';
 
 // Font for contact-sheet labels: first that exists (Linux, macOS). Labels are skipped if ffmpeg lacks drawtext (e.g. Homebrew ffmpeg without freetype).
@@ -18,7 +22,7 @@ const HAS_DRAWTEXT = (() => {
   try { return execFileSync('ffmpeg', ['-hide_banner', '-filters'], {encoding: 'utf8'}).includes(' drawtext '); } catch { return false; }
 })();
 
-export const runStills = async (file: string, langs?: Lang[]) => {
+export const runStills = async (file: string, langs?: Lang[], o: {pace?: boolean} = {}) => {
   const sb = loadStoryboard(file);
   const serveUrl = await getBundle();
   const sheets: string[] = [];
@@ -54,12 +58,61 @@ export const runStills = async (file: string, langs?: Lang[]) => {
     console.log(`${lang}: ${files.length} stills, ${(plan.durationInFrames / plan.fps).toFixed(1)}s -> ${sheet}`);
     for (const w of plan.warnings) console.log(`  warn ${w}`);
     sheets.push(sheet);
+    stillsStandard(dir, plan.scenes.map((s) => s.id), {width: comp.width, height: comp.height}, lang);
+    if (o.pace !== false) await paceProbe(dir, {comp, serveUrl, inputProps, plan}, lang);
   }
   return sheets;
+};
+
+/**
+ * Framing gate on the stills: the render's framing measure (motion_bench --framing) on each scene's settled still,
+ * median over scenes -> out/<slug>/<lang>/stills-standard.json. The studio shows it on the Stills step, so framing
+ * is fixed before a render. Skipped with a warning when python3 or ffmpeg is missing.
+ */
+const stillsStandard = (dir: string, ids: string[], size: {width: number; height: number}, lang: string) => {
+  try {
+    const scenes = ids.map((id) => ({id, f: motionBench(join(dir, 'stills', `${id}-b.png`), ['--framing', '--every', '1'])})).filter((x) => x.f.frames > 0)
+      .map((x) => ({id: x.id, solid: x.f.coverage[1], cx: x.f.cx[1]}));
+    if (!scenes.length) return;
+    const scores = {solidMedian: +median(scenes.map((s) => s.solid)).toFixed(3), centreX: +median(scenes.map((s) => s.cx)).toFixed(3), scenes};
+    const std = standardFor(loadChannel().standard, size);
+    const gate = framingGate(scores, std, lang);
+    writeFileSync(join(dir, 'stills-standard.json'), JSON.stringify({standard: std.version, checkedAt: new Date().toISOString(), ...gate, scores}, null, 2));
+    console.log(`  framing ${gate.ok ? 'ok' : `below the standard: ${gate.fails.join('; ')}`}`);
+  } catch (e) { console.log(`  warn framing check did not run (${(e as Error).message})`); }
+};
+
+/**
+ * Pace before the render: every 0.2 s of the video at 1/5 size (motion_bench samples 0.2 s at 96x54, so it measures
+ * the same thing as on the draft), no audio -> out/<slug>/<lang>/stills-pace.json with the scenes named.
+ * About a sixth of a draft render's frames. Skip with --no-pace.
+ */
+const paceProbe = async (dir: string, c: {comp: any; serveUrl: string; inputProps: any; plan: {fps: number; durationInFrames: number; scenes: {id: string; from: number; durationInFrames: number}[]}}, lang: string) => {
+  const tmp = join(dir, 'pace-probe');
+  try {
+    rmSync(tmp, {recursive: true, force: true}); mkdirSync(tmp, {recursive: true});
+    const nth = Math.max(1, Math.round(c.plan.fps * 0.2));
+    const t0 = Date.now();
+    await renderFrames({composition: c.comp, serveUrl: c.serveUrl, inputProps: c.inputProps, outputDir: tmp, everyNthFrame: nth, scale: 0.2, imageFormat: 'jpeg', jpegQuality: 95, muted: true,
+      browserExecutable, chromiumOptions, timeoutInMilliseconds: RENDER_TIMEOUT, onBrowserLog: browserLog, onStart: () => undefined, onFrameUpdate: () => undefined});
+    // Frames are named by frame number (0, 6, 12…): number them 1, 2, 3… for ffmpeg.
+    const frames = readdirSync(tmp).filter((f) => /\.jpe?g$/.test(f)).sort();
+    frames.forEach((f, i) => renameSync(join(tmp, f), join(tmp, `p${String(i + 1).padStart(6, '0')}.jpg`)));
+    const video = join(dir, 'pace-probe.mp4');
+    execFileSync('ffmpeg', ['-y', '-v', 'error', '-framerate', String(c.plan.fps / nth), '-start_number', '1', '-i', join(tmp, 'p%06d.jpg'), '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-pix_fmt', 'yuv420p', '-crf', '12', video]);
+    const std = standardFor(loadChannel().standard, {width: c.comp.width, height: c.comp.height});
+    const m = motionBench(video);
+    const runs = motionRuns(video, std.pace.maxFrozenS, std.pace.maxBeatGapS);
+    const scores = {longestFrozenS: m.longest_frozen_s, longestGapS: Math.max(0, ...m.longest_gaps.map(([, g]: [number, number]) => g)), frozen: runs.frozen, gaps: runs.gaps};
+    const gate = paceProbeGate(scores, std, c.plan, lang);
+    writeFileSync(join(dir, 'stills-pace.json'), JSON.stringify({standard: std.version, checkedAt: new Date().toISOString(), seconds: +((Date.now() - t0) / 1000).toFixed(1), ...gate, scores}, null, 2));
+    console.log(`  pace (quick render, ${frames.length} frames, ${((Date.now() - t0) / 1000).toFixed(0)}s) ${gate.ok ? `ok: still ${scores.longestFrozenS}s, gap ${scores.longestGapS}s` : `below the standard: ${gate.fails.join('; ')}`}`);
+  } catch (e) { console.log(`  warn pace check did not run (${(e as Error).message})`); }
+  finally { rmSync(tmp, {recursive: true, force: true}); }
 };
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const f = fileArg();
   if (!f) { console.error('usage: vp stills <video> [--lang en,te]'); process.exit(2); }
-  await runStills(f, arg('lang')?.split(',') as Lang[] | undefined);
+  await runStills(f, arg('lang')?.split(',') as Lang[] | undefined, {pace: !process.argv.includes('--no-pace')});
 }

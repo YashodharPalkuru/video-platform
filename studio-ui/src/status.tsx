@@ -59,3 +59,14 @@ export function ProgressDots({video}: {video: Pick<VideoSummary, 'progress' | 'c
     </span>
   );
 }
+
+/** Work going on in a video now (Home, video list): a spinning mark and what runs. Words always go with the motion. */
+export function LiveMark({live, compact}: {live?: VideoSummary['live']; compact?: boolean}) {
+  if (!live) return null;
+  return (
+    <span className={`st-livemark${live.autopilot ? ' is-auto' : ''}`} title={live.label}>
+      <span className="st-livemark-spin" aria-hidden="true"><Icon name={live.autopilot ? 'rocket' : 'refresh-cw'} size="sm" /></span>
+      <span className={compact ? 'st-sr' : 'st-livemark-text'}>{live.label}</span>
+    </span>
+  );
+}

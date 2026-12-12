@@ -17,6 +17,8 @@ export type Provider = {
   timestamps: 'provider' | 'estimated';
   listVoices: (lang: string) => Promise<VoiceInfo[]>;
   synth: (i: SynthInput) => Promise<SynthOutput>;
+  /** Settings that change the sound (speed, pitch): part of the cache key, so changing them re-makes the audio. */
+  cacheTag?: (lang: string) => string;
 };
 
 /** Region used when a language code has none (voice APIs want en-US, not en). A code with a region (pt-BR) is used as is. */

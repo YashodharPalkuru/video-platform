@@ -1,5 +1,5 @@
 /** Typed client for the vp studio server (cli/studio.ts). Every write sends x-vp-studio, which the server requires. */
-import type {ChannelProfile, ChannelSettings, Comment, InstallState, KeyStatus, NewChannel, PanelRef, RunState, SetupInfo, SkillInfo, VideoState, WorkspaceInfo} from '../../src/studio/api-types';
+import type {ChannelProfile, ChannelSettings, Comment, InstallState, ChatState, IssueReport, KeyStatus, NewChannel, PanelRef, RunState, SetupInfo, SkillInfo, VideoState, WorkspaceInfo} from '../../src/studio/api-types';
 import type {PanelView} from '../../src/studio/extension';
 
 export class ApiError extends Error {}
@@ -10,6 +10,8 @@ const call = async <T>(method: string, url: string, body?: unknown): Promise<T> 
   return j as T;
 };
 const enc = encodeURIComponent;
+/** The owner's time zone: chat answers say times in it. */
+const browserTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; } };
 const v = (ch: string, slug: string) => `/api/channels/${enc(ch)}/videos/${enc(slug)}`;
 
 const c = (ch: string) => `/api/channels/${enc(ch)}`;
@@ -32,6 +34,17 @@ export const api = {
   setComment: (ch: string, slug: string, id: string, status: Comment['status']) => call<{comment: Comment}>('PATCH', `${v(ch, slug)}/comments/${enc(id)}`, {status}),
   run: (ch: string, slug: string, body: {step?: string; langs?: string[]; action?: {ext: string; panel: string; id: string}; extra?: Record<string, unknown>}) =>
     call<{run: RunState}>('POST', `${v(ch, slug)}/runs`, body),
+  runStage: (ch: string, slug: string, stage: string) => call<{started: number; video: VideoState}>('POST', `${v(ch, slug)}/stage/${enc(stage)}`, {}),
+  autopilot: (ch: string, slug: string, cmd: 'start' | 'pause' | 'resume' | 'stop') => call<{video: VideoState}>('POST', `${v(ch, slug)}/autopilot/${cmd}`, {}),
+  chat: (ch: string, slug: string, text: string, about?: string) => call<ChatState>('POST', `${v(ch, slug)}/chat`, {text, about, tz: browserTz()}),
+  chatStop: (ch: string, slug: string) => call<{ok: boolean}>('POST', `${v(ch, slug)}/chat/stop`, {}),
+  chatAct: (ch: string, slug: string, message: string, index: number, approve: boolean) => call<ChatState>('POST', `${v(ch, slug)}/chat/act`, {message, index, approve}),
+  report: (ch: string, slug: string, o: {step?: string; run?: string}) => call<IssueReport>('GET', `${v(ch, slug)}/report?${new URLSearchParams(Object.entries(o).filter(([, x]) => x) as [string, string][])}`),
+  openSession: (session: string, where: 'desktop' | 'terminal', channel?: string) => call<{ok: boolean; message: string}>('POST', '/api/open-session', {session, where, channel}),
+  studioChat: () => call<ChatState>('GET', '/api/studio/chat'),
+  studioAsk: (text: string) => call<ChatState>('POST', '/api/studio/chat', {text, tz: browserTz()}),
+  studioStop: () => call<{ok: boolean}>('POST', '/api/studio/chat/stop', {}),
+  studioAct: (message: string, index: number, approve: boolean) => call<ChatState>('POST', '/api/studio/chat/act', {message, index, approve}),
   stopRun: (id: string) => call<{ok: boolean}>('POST', `/api/runs/${enc(id)}/stop`, {}),
   panel: (ch: string, p: PanelRef, slug?: string) => call<PanelView>('GET', slug ? `${v(ch, slug)}/panels/${enc(p.ext)}/${enc(p.id)}` : `/api/channels/${enc(ch)}/panels/${enc(p.ext)}/${enc(p.id)}`),
   /** URL of a channel file (images, audio, video: served with Range support). */
