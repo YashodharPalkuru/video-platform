@@ -5,9 +5,8 @@ import type {RunState} from '../../../src/studio/api-types';
 import type {VideoCtx} from './VideoPage';
 import {api} from '../api';
 import {ago} from '../format';
-import {Status} from '../status';
+import {RunStatus} from '../status';
 
-const LOOK: Record<RunState['status'], 'running' | 'queued' | 'approved' | 'stale' | 'skip'> = {running: 'running', queued: 'queued', done: 'approved', failed: 'stale', stopped: 'skip'};
 const WORD: Record<RunState['status'], string> = {running: 'Running', queued: 'Queued', done: 'Finished', failed: 'Failed', stopped: 'Stopped'};
 
 export function RunsBar({ctx}: {ctx: VideoCtx}) {
@@ -15,6 +14,9 @@ export function RunsBar({ctx}: {ctx: VideoCtx}) {
   const live = runs.filter((r) => r.status === 'running' || r.status === 'queued');
   const recent = runs.filter((r) => r.status !== 'running' && r.status !== 'queued').slice(0, 5);
   const [open, setOpen] = useState<string | null>(null);
+  // When the newest run fails, open its log: the reason is the first thing the owner needs.
+  const failedId = !live.length && recent[0]?.status === 'failed' ? recent[0].id : null;
+  useEffect(() => { if (failedId) setOpen(failedId); }, [failedId]);
   if (!runs.length) return null;
   return (
     <section className="st-runs" aria-label="Runs">
@@ -39,7 +41,7 @@ function RunRow({ctx, r, open, onToggle}: {ctx: VideoCtx; r: RunState; open: boo
       <div className="st-row st-wrap">
         <Icon name={r.runner === 'claude' ? 'zap' : 'play'} size="sm" />
         <button className="st-run-title" onClick={onToggle} aria-expanded={open}>{r.label}</button>
-        <Status value={LOOK[r.status] as any} compact={false} />
+        <RunStatus value={r.status} />
         <Text variant="caption" tone="secondary"><code>{r.command}</code></Text>
         <span className="st-grow" />
         {r.costUsd !== undefined && <Text variant="caption" tone="secondary" title="Claude Code's own estimate at API prices. On a subscription this counts against your plan's usage limits, not money.">≈ ${r.costUsd.toFixed(2)} API-equivalent</Text>}

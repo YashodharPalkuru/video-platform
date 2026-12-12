@@ -73,7 +73,9 @@ export const prepareVoice = async (sb: Storyboard, langs: Lang[], opts: VoiceOpt
     const lib = libraryDefault(lang, ch.voices.default, loadLibrary(process.env.VOICE_LIBRARY ?? ch.voices.library));
     if (opts.final && !opts.provider && !sb.voice.provider[lang] && !lib)
       throw new Error(`no narrator picked for ${lang}: set channel.yaml voices.default.${lang} (or the storyboard voice). \`vp audition --lang ${lang}\` plays voices from the platform catalogue`);
-    const providerName = opts.provider ?? (opts.final ? sb.voice.provider[lang] ?? lib?.provider ?? 'draft' : 'draft');
+    let providerName = opts.provider ?? (opts.final ? sb.voice.provider[lang] ?? lib?.provider ?? 'draft' : 'draft');
+    // The free draft voice is macOS `say`. Elsewhere fall back to the free offline espeak-ng, so the default works on Linux/Windows too.
+    if (providerName === 'draft' && !opts.provider && process.platform !== 'darwin') providerName = 'espeak';
     const p = PROVIDERS[providerName];
     if (!p) throw new Error(`unknown provider ${providerName}. Known: ${Object.keys(PROVIDERS).join(', ')}`);
     const missing = p.keys.filter((k) => !process.env[k]);

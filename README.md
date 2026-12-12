@@ -4,10 +4,8 @@ How a video gets made, for any channel. Channel-agnostic.
 
 | Part | What it does |
 |---|---|
-| `vp` CLI (`cli/`) | validate, voice, stills, render, make, approve, audition, panel, schema, channel |
+| `vp` CLI (`cli/`) | one command per job; `vp help` lists them all (studio, workspace, validate, voice, stills, render, make, queue, ledger, check, facts, master, qa, shorts, asset, publish, analytics, youtube, create-channel, approve, audition, panel, schema, channel) |
 | Studio app (`vp studio`, `vp workspace`, `src/studio/`, `studio-ui/`) | local review app: walk a video topic → publish pack, review steps and scenes (stills, voice, render, claims), approve or comment; runs vp steps and Claude skills from a run queue; extension panels. See [docs/studio.md](docs/studio.md) |
-| `vp` CLI (`cli/`) | validate, voice, stills, render, make, queue, ledger, approve, audition, panel, schema, channel |
-| `vp` CLI (`cli/`) | validate, voice, stills, render, make, approve, audition, panel, schema, channel, publish, analytics, youtube, create-channel |
 | Engine (`src/engine/`) | storyboard validation, markers (`{#m}`, `"@m"`), quantities (`$q.*`), plan, credit gates + ledger, voice library |
 | Schema (`src/schema/`) | storyboard zod schema, `channel.yaml` schema |
 | Voice (`cli/voice/`, `cli/align/`) | ElevenLabs, Google, Azure, Sarvam, espeak, draft providers; aligners |
@@ -22,7 +20,6 @@ How a video gets made, for any channel. Channel-agnostic.
 | Render (`@studio/video-platform/render`) | `createVideoRoot(cfg)`: one Remotion composition per language |
 | Batch queue (`src/queue`, `vp queue`, `vp make --all`) | many videos × languages × steps in one run; resumable (status file per job), limits per kind of work, time estimates learned from history, paid jobs held until `--confirm`. See [docs/queue-and-costs.md](docs/queue-and-costs.md) |
 | Cost ledger (`src/ledger`, `vp ledger`) | every paid call and render in one ledger; reports in ₹ and USD; money caps (`budget.spend`) on top of credit caps |
-
 | Assets (`src/assets/`, `vp asset`) | line-art icons and wordless diagrams in the channel style: Claude (skill video-assets) or a person writes SVG; `vp asset check` validates (viewBox, live area, one stroke, no fills but dots, one accent, no text) and `save` normalises to the kit part format, writes `assets/<kind>s/<name>.svg` + metadata (description, licence, hash) and `assets/index.json` for video-core `registerIcons()`; `missing` finds icon names a storyboard uses that nothing provides; `sheet` draws a light/dark contact sheet. No image APIs. See [docs/assets.md](docs/assets.md) |
 | Skills (`skills/`, Claude plugin) | 9 channel-agnostic skills (topics → performance). They read `channel.yaml`, the channel's `playbook/` and `lessons/`. See `skills/README.md` |
 
@@ -51,7 +48,7 @@ my-channel/
 ```
 
 ```sh
-npm i -D @studio/video-platform@npm:@yashodharpalkuru/video-platform@0.1.0   # devDependency tool (GitHub Packages, see Install)
+npm i -D @studio/video-platform@npm:@yashodharpalkuru/video-platform@0.2.1   # devDependency tool (GitHub Packages, see Install)
 npx vp channel                       # check channel.yaml
 npx vp validate <slug>
 npx vp check <slug>                  # numbers need claims; --stage voice before paid voice
@@ -68,6 +65,15 @@ npx vp qa <slug>                     # automatic checks before upload (docs/qa.m
 Second example: `examples/video-core-channel` (design-studio video-core components, own brand colour, en + es; wrap video-core components in `msTimes()` from `@studio/video-platform/render`).
 
 Working example: `examples/minimal` (en + es, two components, a tick sfx, a music bed, a wipe transition).
+
+Try the whole loop in five minutes, no keys or paid calls (draft voice is macOS `say`, or `espeak-ng` on Linux):
+
+```sh
+npm ci
+cd examples/minimal
+node ../../cli/vp.mjs voice hello && node ../../cli/vp.mjs render hello --draft && node ../../cli/vp.mjs qa hello --draft
+node ../../cli/vp.mjs studio          # http://localhost:4318: review steps and scenes, approve, comment
+```
 
 ```sh
 npm ci

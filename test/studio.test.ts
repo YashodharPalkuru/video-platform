@@ -128,3 +128,28 @@ test('server: reads a workspace, refuses writes without its header, records deci
     rmSync(ws, {recursive: true});
   }
 });
+
+test('studio approvals become claims sign-offs; hand-written sign-offs are kept', async () => {
+  const {syncSignoffs, STUDIO_SIGNOFF_NOTE} = await import('../src/studio/review');
+  const hand = {research: {by: 'Ana', date: '2026-12-01'}};
+  const a = syncSignoffs(hand, [{step: 'topic', by: 'owner', at: '2026-12-12T01:00:00Z'}, {step: 'research', by: 'owner', at: '2026-12-12T01:00:00Z'}, {step: 'localize', by: 'owner', at: '2026-12-12T01:00:00Z'}, {step: 'visuals', by: 'owner', at: '2026-12-12T01:00:00Z'}], ['en', 'es'], 'en');
+  assert.deepEqual(Object.keys(a).sort(), ['research', 'storyboard', 'topic', 'translation-es']);
+  assert.equal(a.research.by, 'Ana', 'a sign-off written by hand is not replaced');
+  assert.deepEqual(a.topic, {by: 'owner', date: '2026-12-12', note: STUDIO_SIGNOFF_NOTE});
+  const b = syncSignoffs(a, [{step: 'visuals', by: 'owner', at: '2026-12-12T02:00:00Z'}], ['en', 'es'], 'en');
+  assert.deepEqual(Object.keys(b).sort(), ['research', 'storyboard'], 'un-approved steps lose only the studio sign-off');
+});
+
+test('fingerprint ignores review keys (storyboard approved, claims signoff), so approving does not make a step stale', async () => {
+  const {fingerprint} = await import('../src/studio/review');
+  const {mkdtempSync, writeFileSync} = await import('node:fs');
+  const {join} = await import('node:path');
+  const {tmpdir} = await import('node:os');
+  const d = mkdtempSync(join(tmpdir(), 'fp-')); const f = join(d, 'claims.json');
+  writeFileSync(f, JSON.stringify({story: 'x', claims: []}));
+  const before = fingerprint([f]);
+  writeFileSync(f, JSON.stringify({story: 'x', claims: [], signoff: {topic: {by: 'a', date: '2026-12-12'}}}));
+  assert.equal(fingerprint([f]), before);
+  writeFileSync(f, JSON.stringify({story: 'x', claims: [{id: 'C1'}]}));
+  assert.notEqual(fingerprint([f]), before);
+});

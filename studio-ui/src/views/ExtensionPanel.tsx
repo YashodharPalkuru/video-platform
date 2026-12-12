@@ -37,15 +37,20 @@ function SectionView({s, channel, slug, panel, onRun}: {s: Section; channel: str
           ))}
         </div>);
       case 'actions': return (
+        <div className="st-stack">
         <div className="st-row st-wrap">
           {s.items.map((a) => (
             <Button key={a.id} variant={a.primary ? 'primary' : 'secondary'} disabled={!!a.disabled || !slug} title={a.disabled ?? (slug ? `vp ${a.vp.join(' ')}` : 'open a video to run this')}
+              aria-describedby={a.disabled ? `why-${panel.ext}-${a.id}` : undefined}
               onClick={async () => {
-                if (a.confirm && !(await ask({title: a.label, body: a.confirm, ok: 'Run'}))) return;
+                if (a.confirm && !(await ask({title: a.label, body: a.confirm, ok: a.label}))) return;
                 try { await api.run(channel, slug!, {action: {ext: panel.ext, panel: panel.id, id: a.id}}); onRun?.(); toast(`${a.label}: queued`); }
                 catch (e) { toast((e as Error).message, {variant: 'error'}); }
               }}>{a.label}</Button>
           ))}
+        </div>
+        {/* A disabled button cannot be focused or hovered on touch, so its reason is shown as text, not only as a tooltip. */}
+        {s.items.filter((a) => a.disabled).map((a) => <Text key={a.id} id={`why-${panel.ext}-${a.id}`} variant="caption" tone="secondary">{a.label}: {a.disabled}</Text>)}
         </div>);
     }
   })();

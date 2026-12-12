@@ -67,12 +67,24 @@ export const writeJson = (file: string, data: unknown) => {
 export const readApprovals = (file: string): Approvals => readJson(file, Approvals, {version: 1, steps: {}, scenes: {}});
 export const readComments = (file: string): Comments => readJson(file, Comments, {version: 1, comments: []});
 
+/**
+ * Keys that record a review decision, not content. Approving writes them (storyboard.json `approved` via vp approve,
+ * claims.json `signoff` via the studio), so they must not count, or the approval would make its own step stale.
+ */
+const REVIEW_KEYS: Record<string, string[]> = {'storyboard.json': ['approved'], 'claims.json': ['signoff']};
+const contentForPrint = (f: string): Buffer | string => {
+  const raw = readFileSync(f);
+  const keys = REVIEW_KEYS[f.split(/[\\/]/).pop()!];
+  if (!keys) return raw;
+  try { const j = JSON.parse(raw.toString('utf8')); for (const k of keys) delete j[k]; return JSON.stringify(j); } catch { return raw; }
+};
+
 /** Fingerprint of files (content) + extra strings. Missing files count as "missing". */
 export const fingerprint = (files: string[], extra: string[] = []) => {
   const h = createHash('sha1');
   for (const f of [...files].sort()) {
     h.update(f);
-    if (existsSync(f) && statSync(f).isFile()) h.update(readFileSync(f));
+    if (existsSync(f) && statSync(f).isFile()) h.update(contentForPrint(f));
     else h.update('missing');
   }
   for (const e of extra) h.update(e);
@@ -91,3 +103,27 @@ export const decisionState = (d: Decision | undefined, current?: string): Decisi
 };
 
 export const newCommentId = (now = new Date()) => `c${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+/**
+ * Studio step approvals are the human sign-offs `vp check --stage voice|upload` asks for (claims.json `signoff`).
+ * Without this bridge a video approved end to end in the app still fails its own Check step with SIGNOFF_MISSING.
+ */
+export const STEP_GATES: Record<string, (langs: string[], base: string) => string[]> = {
+  topic: () => ['topic'], research: () => ['research'], script: () => ['script'], visuals: () => ['storyboard'],
+  localize: (langs, base) => langs.filter((l) => l !== base).map((l) => `translation-${l}`),
+  voice: () => ['voice'], stills: () => ['stills'], render: () => ['final'], thumbnail: () => ['thumbnail'],
+};
+export const STUDIO_SIGNOFF_NOTE = 'approved in vp studio';
+type Signoffs = Record<string, {by: string; date: string; note?: string}>;
+/**
+ * New signoff map: gates of steps approved now are signed (by, date); gates the studio signed earlier whose step is
+ * no longer approved are removed. Sign-offs written by hand (other note) are never touched.
+ */
+export function syncSignoffs(current: Signoffs | undefined, approved: {step: string; by: string; at: string}[], langs: string[], base: string): Signoffs {
+  const out: Signoffs = {...(current ?? {})};
+  const want = new Map<string, {by: string; date: string; note: string}>();
+  for (const a of approved) for (const g of STEP_GATES[a.step]?.(langs, base) ?? []) want.set(g, {by: a.by, date: a.at.slice(0, 10), note: STUDIO_SIGNOFF_NOTE});
+  for (const [g, s] of Object.entries(out)) if (s.note === STUDIO_SIGNOFF_NOTE && !want.has(g)) delete out[g];
+  for (const [g, s] of want) if (!out[g] || out[g].note === STUDIO_SIGNOFF_NOTE) out[g] = s;
+  return out;
+}

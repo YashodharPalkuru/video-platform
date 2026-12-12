@@ -36,6 +36,8 @@ export const shorts = defineExtension({
       {kind: 'table', title: 'Picked', caption: 'Shorts cut from this video, best first', columns: [{key: 'n', label: '#', numeric: true}, {key: 'scenes', label: 'Scenes'}, {key: 'length', label: 'Length'}, {key: 'score', label: 'Score', numeric: true}, {key: 'why', label: 'Why'}],
         rows: m.shorts.map((s) => ({n: s.n, scenes: `${s.scenes[0]} → ${s.scenes.at(-1)} (${s.scenes.length})`, length: fmt(s.seconds), score: s.score, why: (s.picked ? ['picked in the storyboard'] : []).concat(s.reasons.filter((r) => r.points > 0).sort((a, b) => b.points - a.points).slice(0, 3).map((r) => r.why)).join('; ')}))},
     ];
+    if (!m.shorts.length) sections.push({kind: 'alert', variant: 'info', title: 'No run of scenes fits',
+      text: `No run of scenes is ${channel.shorts.minSeconds}-${m.settings.maxSeconds} s long in every language. Name the scenes in the storyboard (shorts.picks) or change channel.yaml shorts, then cut again.`});
     const warn = m.shorts.flatMap((s) => s.warnings.map((w) => `Short ${s.n}: ${w}`));
     if (warn.length) sections.push({kind: 'alert', variant: 'error', title: 'Needs a fix', text: warn.join('\n')});
     for (const s of m.shorts) {

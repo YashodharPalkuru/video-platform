@@ -7,6 +7,7 @@
 .st-brand:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
 .st-brand-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
 .st-main { min-width: 0; }
+.st-page > * { min-width: 0; } /* grid items: let the tab bar scroll instead of widening the page */
 .st-page { display: grid; gap: var(--space-5); padding: var(--space-6) var(--space-7); max-width: 1480px; }
 .st-center { min-height: 100vh; display: grid; place-items: center; padding: var(--space-6); }
 .st-head { display: flex; gap: var(--space-5); justify-content: space-between; align-items: flex-end; flex-wrap: wrap; }

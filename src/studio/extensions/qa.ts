@@ -21,9 +21,11 @@ export const qa = defineExtension({
   panels: [{id: 'qa', title: 'QA', icon: 'check', scope: 'video', order: 50}],
   view: (_panel, {root, channel, slug}) => {
     const found = reports(root, channel.paths.out, slug!, channel.languages);
+    // Lead with the render that exists: a draft-only video should not get "Check final render" as its main button.
+    const hasFinal = channel.languages.some((l) => existsSync(join(root, channel.paths.out, slug!, l, `${slug}-${l}.mp4`)));
     const actions: Section = {kind: 'actions', items: [
-      {id: 'qa', label: 'Check final render', vp: ['qa', '{slug}'], primary: true},
-      {id: 'qa-draft', label: 'Check draft render', vp: ['qa', '{slug}', '--draft']},
+      {id: 'qa', label: 'Check final render', vp: ['qa', '{slug}'], primary: hasFinal, disabled: hasFinal ? undefined : 'No final render yet'},
+      {id: 'qa-draft', label: 'Check draft render', vp: ['qa', '{slug}', '--draft'], primary: !hasFinal},
     ]};
     if (!found.length) return {sections: [{kind: 'alert', text: 'No QA report yet. Render the video, then run a check.', variant: 'info'}, actions]};
     const sections: Section[] = [actions];

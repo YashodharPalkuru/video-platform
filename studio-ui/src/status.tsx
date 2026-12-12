@@ -29,3 +29,15 @@ export function StatusIcon({value}: {value: keyof typeof LOOK}) {
   const l = LOOK[value];
   return <span className={`st-glyph st-glyph-${value}`} title={l.label}><Icon name={l.icon as any} size="sm" label={l.label} /></span>;
 }
+
+/** Run states are not review states: a failed run is not "changed since approval". */
+const RUN: Record<'running' | 'queued' | 'done' | 'failed' | 'stopped', Look> = {
+  running: LOOK.running, queued: LOOK.queued,
+  done: {label: 'Finished', icon: 'circle-check', variant: 'outline'},
+  failed: {label: 'Failed', icon: 'circle-x', variant: 'accent'},
+  stopped: {label: 'Stopped', icon: 'minus', variant: 'outline'},
+};
+export function RunStatus({value}: {value: keyof typeof RUN}) {
+  const l = RUN[value];
+  return <Badge variant={l.variant} className="st-status"><Icon name={l.icon as any} size="sm" />{l.label}</Badge>;
+}

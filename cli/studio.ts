@@ -7,13 +7,13 @@
  *   vp studio --port 4320             default 4318 (STUDIO_PORT)
  */
 import {execFileSync} from 'node:child_process';
-import {createReadStream, existsSync, mkdirSync, statSync, writeFileSync} from 'node:fs';
+import {createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync} from 'node:fs';
 import {createServer, IncomingMessage, ServerResponse} from 'node:http';
 import {basename, dirname, extname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {abs, isChannel, loadWorkspace, Workspace} from '../src/studio/workspace';
 import {listVideos, loadChannelAt, safePath, videoState, videoSummary} from '../src/studio/state';
-import {Comment, newCommentId, readApprovals, readComments, writeJson} from '../src/studio/review';
+import {Comment, newCommentId, readApprovals, readComments, syncSignoffs, writeJson} from '../src/studio/review';
 import {stepById} from '../src/studio/steps';
 import {Runner} from './studio-run';
 import {BUILTIN} from '../src/studio/extensions/index';
@@ -48,6 +48,17 @@ const channelById = (id: string) => {
   return {...c, ch: loadChannelAt(c.root)};
 };
 const REVIEWER = WS.reviewer ?? (git(WS_DIR, 'config', 'user.name') || 'owner');
+/** Mirror approved steps into claims.json `signoff`, the gates `vp check --stage voice|upload` asks for. Only when a claims sheet exists. */
+const syncClaimsSignoff = (root: string, ch: ReturnType<typeof loadChannelAt>, vdir: string, slug: string) => {
+  const f = join(vdir, 'claims.json');
+  if (!existsSync(f)) return;
+  const sheet = JSON.parse(readFileSync(f, 'utf8'));
+  const approved = videoState(root, ch, slug).steps.filter((s) => s.status === 'approved' && s.decision).map((s) => ({step: s.id, by: s.decision!.by, at: s.decision!.at}));
+  const next = syncSignoffs(sheet.signoff, approved, ch.languages, ch.baseLanguage);
+  if (JSON.stringify(next) === JSON.stringify(sheet.signoff ?? {})) return;
+  if (Object.keys(next).length) sheet.signoff = next; else delete sheet.signoff;
+  writeJson(f, sheet);
+};
 /** Built-in extensions plus the workspace's own (workspace.yaml extensions). */
 const EXTENSIONS: StudioExtension[] = [...BUILTIN];
 for (const e of WS.extensions ?? []) {
@@ -185,6 +196,7 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
         else throw new HttpError(400, 'status is approved, changes or null');
         mkdirSync(vdir, {recursive: true});
         writeJson(file, a);
+        if (b.kind === 'step') syncClaimsSignoff(root, ch, vdir, slug);
         // Approving a step with a credit gate also records vp's own approval in storyboard.json.
         const step = b.kind === 'step' ? stepById(b.id) : undefined;
         const gate = step?.vpApprove && b.status === 'approved' ? await runner.vpApprove(parts[2], root, slug, step.vpApprove) : undefined;
