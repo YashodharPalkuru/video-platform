@@ -6,6 +6,7 @@ import type {VideoCtx} from './VideoPage';
 import {Status, StatusIcon, statusLabel} from '../status';
 import {FileView} from '../parts/FileView';
 import {Decide} from '../parts/Decide';
+import {StandardNote, standardBlock} from '../parts/StandardNote';
 import {CommentBox, CommentList} from '../parts/Comments';
 import {ago, bytes, langName} from '../format';
 import {api} from '../api';
@@ -101,7 +102,8 @@ function StepDetail({ctx, step}: {ctx: VideoCtx; step: StepState}) {
       )}
       {(step.id === 'visuals' || step.id === 'voice') && video.gates && <GateNote ctx={ctx} />}
 
-      {step.status !== 'skip' && step.outputs.length > 0 && <div className="st-decide-bar"><Decide ctx={ctx} kind="step" id={step.id} state={step.status} /></div>}
+      <StandardNote standard={step.standard} />
+      {step.status !== 'skip' && step.outputs.length > 0 && <div className="st-decide-bar"><Decide ctx={ctx} kind="step" id={step.id} state={step.status} blocked={standardBlock(step.standard)} /></div>}
 
       {step.status !== 'skip' && (
         <details className="st-runopts">

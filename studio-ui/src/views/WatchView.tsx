@@ -4,6 +4,7 @@ import {Button, EmptyState, Text, useToast} from '@studio/monodot-react';
 import type {VideoCtx} from './VideoPage';
 import {api} from '../api';
 import {Decide} from '../parts/Decide';
+import {StandardNote, standardBlock} from '../parts/StandardNote';
 import {CommentBox} from '../parts/Comments';
 import {Status} from '../status';
 import {clock, secs} from '../format';
@@ -39,7 +40,8 @@ export function WatchView({ctx}: {ctx: VideoCtx}) {
           <Status value={render.status} />
         </div>
         <TalkPill d={talk} target={`comment at ${secs(pin.current.time)}${pin.current.scene ? ` (${pin.current.scene})` : ''}`} />
-        <Decide ctx={ctx} kind="step" id="render" state={render.status} />
+        <StandardNote standard={render.standard} />
+        <Decide ctx={ctx} kind="step" id="render" state={render.status} blocked={standardBlock(render.standard)} />
         <CommentBox key={now?.id} channel={ctx.channel} slug={ctx.slug} target={{step: 'render', lang, time: +t.toFixed(1), scene: now?.id}} onDone={ctx.upsertComment}
           placeholder={`Comment at ${secs(t)}${now ? ` (${now.id})` : ''}. Pause first to pin the moment${talk.supported ? ', or hold V and talk' : ''}.`} />
         {timed.length > 0 && (

@@ -7,7 +7,8 @@ import type {VideoCtx} from '../views/VideoPage';
 import {appendSpoken, MicButton} from './Dictation';
 
 /** quiet: secondary buttons, for grids where a filled button on every card would shout. extra: more buttons in the same row. */
-export function Decide({ctx, kind, id, state, lang, size = 'md', step, quiet, extra}: {ctx: VideoCtx; kind: 'step' | 'scene'; id: string; state: DecisionState | string; lang?: string; size?: 'md' | 'sm'; step?: string; quiet?: boolean; extra?: ReactNode}) {
+/** blocked: why Approve is off (e.g. the render fails the visual standard); the server refuses it too. */
+export function Decide({ctx, kind, id, state, lang, size = 'md', step, quiet, extra, blocked}: {ctx: VideoCtx; kind: 'step' | 'scene'; id: string; state: DecisionState | string; lang?: string; size?: 'md' | 'sm'; step?: string; quiet?: boolean; extra?: ReactNode; blocked?: string}) {
   const toast = useToast();
   const [asking, setAsking] = useState(false);
   const [text, setText] = useState('');
@@ -40,7 +41,7 @@ export function Decide({ctx, kind, id, state, lang, size = 'md', step, quiet, ex
   );
   return (
     <div className="st-row st-wrap st-decide">
-      {state !== 'approved' && <Button size={size} variant={quiet ? 'secondary' : 'success'} className={quiet ? 'st-approve-quiet' : undefined} icon="check" loading={busy === 'approved'} onClick={() => decide('approved')}>{state === 'stale' ? 'Approve again' : 'Approve'}</Button>}
+      {state !== 'approved' && <Button size={size} variant={quiet ? 'secondary' : 'success'} className={quiet ? 'st-approve-quiet' : undefined} icon="check" loading={busy === 'approved'} disabled={!!blocked} title={blocked} onClick={() => decide('approved')}>{state === 'stale' ? 'Approve again' : 'Approve'}</Button>}
       <Button size={size} variant={quiet ? 'ghost' : 'secondary'} icon="pencil" onClick={() => setAsking(true)}>{quiet ? 'Changes' : 'Ask for changes'}</Button>
       {(state === 'approved' || state === 'changes' || state === 'stale') && <Button size={size} variant="ghost" loading={busy === 'clear'} onClick={() => decide(null)}>{quiet ? 'Undo' : 'Clear decision'}</Button>}
       {extra}
