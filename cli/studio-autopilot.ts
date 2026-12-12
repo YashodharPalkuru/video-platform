@@ -75,7 +75,7 @@ export class AutopilotDriver {
         const step = p.decisions.filter((x) => x.verdict === 'stopped').at(-1)?.step;
         if (step) { delete p.tries[step]; delete p.fixes[step]; delete p.tries[`review:${step}`]; }
       }
-      p.status = 'running'; p.message = 'Starting';
+      p.status = 'running'; p.message = 'Starting'; p.resumedAt = new Date().toISOString();
       this.active.set(key, {channel, root, slug});
     } else if (cmd === 'pause') {
       p.status = 'paused'; p.message = 'Paused: runs already going finish, nothing new starts';

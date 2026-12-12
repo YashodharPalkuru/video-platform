@@ -167,3 +167,12 @@ test('parseReview: braces inside the verdict (script markers) still parse', () =
   assert.equal(parseReview('{"approve": true, "reason": "ok"}')?.approve, true);
   assert.equal(parseReview('no json {#x} here'), null);
 });
+
+test('autopilot: Try again runs a step whose last run failed, instead of stopping on the same failure', () => {
+  const v = video({topic: approved(), research: approved(), script: approved()});
+  const p = newPilot('c', 'v');
+  const failed = run('claims', 'failed', {runner: 'vp', log: ['297 errors']});
+  assert.equal(autopilotTick(v, [failed], p).find((a) => 'step' in a && a.step === 'claims')?.kind, 'block');
+  p.resumedAt = new Date(T0 + 60_000).toISOString();
+  assert.equal(autopilotTick(v, [failed], p).find((a) => 'step' in a && a.step === 'claims')?.kind, 'run');
+});

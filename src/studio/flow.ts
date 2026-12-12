@@ -174,7 +174,7 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
     const last = mine[0];
     const tries = p.tries[id] ?? 0;
     // A run that failed after the outputs were made: try again, then stop.
-    if (last && last.status === 'failed' && Date.parse(last.endedAt ?? last.queuedAt) > (s.updated ?? 0)) {
+    if (last && last.status === 'failed' && Date.parse(last.endedAt ?? last.queuedAt) > (s.updated ?? 0) && !(p.resumedAt && last.queuedAt < p.resumedAt)) {
       // Retrying blind wastes a run: stop at once when nothing would change (sign-in, a vp command that fails the same
       // way every time); a Claude step tries again with what went wrong as its instruction.
       const why = failureText(last);

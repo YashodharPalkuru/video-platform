@@ -88,6 +88,8 @@ export type AutopilotState = {
   startedAt: string; updatedAt: string; message: string;
   tries: Record<string, number>; fixes: Record<string, number>; instruction: Record<string, string>; reviewing: Record<string, string>;
   decisions: AutopilotDecision[]; runs: string[];
+  /** Last Start/Continue/Try again: runs that failed before it no longer stop Autopilot (the owner asked to try again). */
+  resumedAt?: string;
 };
 export type VideoSummary = {
   slug: string; title: string; langs: string[]; progress: {done: number; total: number};
