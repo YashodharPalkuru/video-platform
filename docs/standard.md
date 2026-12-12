@@ -171,6 +171,8 @@ agent with **no other context** (not the standard, not earlier audits, not the o
 - **Framing (`--framing`):** 192×108, one frame every 1.5 s; background = median of border pixels; content = mean
   |RGB − bg| > 60. Median coverage must be inside `framing.solid`; median centre of content inside
   `framing.focalBand`. Margins are reported. Text in the safe area (rule 7) is measured by `vp qa` ([qa.md](qa.md)); other content is checked by eye on the contact sheet.
+- **Studio app:** the Render and Check steps show the latest render's result (final or draft, whichever is newer) per
+  language; while it fails, Approve is off and the server refuses it (asking for changes still works).
 - **Narration speed:** words / speaking time from the render plan (first to last word of each scene) ≤ `pace.maxWpm`.
 - Sizes, type and "no text over the hero" are checked by eye on the contact sheet (`vp stills`) and by the blind audit (§9).
 

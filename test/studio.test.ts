@@ -8,7 +8,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {decisionState, fingerprint, readComments} from '../src/studio/review';
 import {STEPS, fillPath} from '../src/studio/steps';
-import {expand, loadChannelAt, safePath, videoState} from '../src/studio/state';
+import {approvalBlock, expand, loadChannelAt, safePath, videoState} from '../src/studio/state';
 import {discover} from '../src/studio/workspace';
 import {claudeArgs, claudeEnv, claudePrompt, readStreamLine} from '../src/studio/claude';
 
@@ -89,6 +89,28 @@ test('Claude run: prompt carries open comments and the rules; env drops API keys
   assert.deepEqual(readStreamLine('{"type":"result","result":"ok","total_cost_usd":0.1,"session_id":"abc","is_error":false}'), {result: 'ok', costUsd: 0.1, session: 'abc', error: false, log: undefined});
 });
 
+test('render and check steps carry the latest render\'s visual standard result; a failing one blocks approval', async () => {
+  const ws = scratch();
+  const root = join(ws, 'chan');
+  const ch = loadChannelAt(root);
+  const step = () => videoState(root, ch, 'hello').steps.find((s) => s.id === 'render')!;
+  assert.equal(step().standard, undefined, 'no render yet: nothing to show');
+  const dir = join(root, ch.paths.out, 'hello', 'en');
+  mkdirSync(dir, {recursive: true});
+  writeFileSync(join(dir, 'render.json'), JSON.stringify({mode: 'final', standard: '1.1', ok: true, fails: []}));
+  assert.equal(step().standard!.ok, true);
+  assert.equal(approvalBlock(step()), null);
+  await new Promise((r) => setTimeout(r, 20));
+  writeFileSync(join(dir, 'render-draft.json'), JSON.stringify({mode: 'draft', standard: '1.1', ok: false, fails: ['narration 184 wpm > 160']}));
+  const s = step();
+  assert.equal(s.standard!.ok, false, 'the newer (draft) render counts');
+  assert.deepEqual(s.standard!.results[0].fails, ['narration 184 wpm > 160']);
+  assert.match(approvalBlock(s)!, /en: narration 184 wpm > 160/);
+  assert.equal(videoState(root, ch, 'hello').steps.find((x) => x.id === 'check')!.standard!.ok, false);
+  assert.equal(videoState(root, ch, 'hello').steps.find((x) => x.id === 'script')!.standard, undefined);
+  rmSync(ws, {recursive: true});
+});
+
 test('server: reads a workspace, refuses writes without its header, records decisions and comments', async () => {
   const ws = scratch();
   writeFileSync(join(ws, 'workspace.yaml'), 'version: 1\nchannels: [chan]\n');
@@ -130,6 +152,13 @@ test('server: reads a workspace, refuses writes without its header, records deci
     assert.equal(q.jobs[0].slot, 'light');
     assert.ok(st.log.length > 0, 'log read from the queue job log');
     assert.equal((await (await fetch(vurl)).json()).runs[0].id, claims.id, 'run history comes from the queue folder');
+    // A render below the visual standard can't be approved (the UI disables the button; the server refuses too).
+    mkdirSync(join(ws, 'chan/out/hello/en'), {recursive: true});
+    writeFileSync(join(ws, 'chan/out/hello/en/render-draft.json'), JSON.stringify({mode: 'draft', standard: '1.1', ok: false, fails: ['still 4.4s > 1.5s']}));
+    const blocked = await fetch(`${vurl}/decision`, {method: 'POST', headers: h, body: JSON.stringify({kind: 'step', id: 'render', status: 'approved'})});
+    assert.equal(blocked.status, 409);
+    assert.match((await blocked.json()).error, /below the visual standard: en: still 4.4s > 1.5s/);
+    assert.equal((await fetch(`${vurl}/decision`, {method: 'POST', headers: h, body: JSON.stringify({kind: 'step', id: 'render', status: 'changes', note: 'fix pace'})})).status, 200, 'asking for changes still works');
     const panels = (await (await fetch(vurl)).json()).panels;
     assert.ok(panels.some((p: any) => p.ext === 'files'));
     const view = await (await fetch(`${vurl}/panels/files/files`)).json();
