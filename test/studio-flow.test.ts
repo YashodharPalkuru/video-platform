@@ -260,3 +260,11 @@ test('autopilot: a passing old draft does not end the run in a tick that sent so
   assert.ok(!acts.some((a) => a.kind === 'done'), JSON.stringify(acts));
   assert.ok(acts.some((a) => a.kind === 'unapprove'));
 });
+
+test('autopilot: no second send-back (and no fix counted) while the lead is still briefing that step', () => {
+  const all = Object.fromEntries(['topic', 'research', 'script', 'claims', 'visuals', 'thumbnail', 'localize', 'voice'].map((id) => [id, approved(T0, id === 'voice' ? 'en' : undefined)]));
+  const check = {at: 'stills' as const, lang: 'en', ok: false, estimated: false, fails: ['content covers 4%'], fix: {step: 'visuals', instruction: 'bigger'}};
+  const v = video({...all, stills: {status: 'review', outputs: [out('s.png', T0 + 50, 'en')], updated: T0 + 50, checks: [check]}});
+  const acts = autopilotTick(v, [run('lead:visuals', 'running')], newPilot('c', 'v'));
+  assert.ok(!acts.some((a) => a.kind === 'reset' || a.kind === 'block'), JSON.stringify(acts));
+});
