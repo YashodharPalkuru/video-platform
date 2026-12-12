@@ -143,3 +143,16 @@ test('autopilot: a step changed by a later running step waits instead of re-revi
   assert.ok(!autopilotTick(v, [run('visuals', 'running')], p).some((a) => 'step' in a && a.step === 'research'));
   assert.equal(autopilotTick(v, [run('visuals', 'done')], p).find((a) => 'step' in a && a.step === 'research')?.kind, 'review');
 });
+
+test('autopilot: a rerun that keeps the same files counts as made, not as "no output"', () => {
+  // Script changed at T0+5000; Thumbnail's files are older, but a Thumbnail run finished after the change.
+  const v = video({topic: approved(), research: approved(), script: approved(T0 + 5000), thumbnail: {status: 'review', outputs: [out('a.png', T0)], updated: T0}});
+  const p = newPilot('c', 'v');
+  p.tries.thumbnail = 3;
+  const now = new Date(T0 + 120_000).toISOString();
+  const thumbRun = run('thumbnail', 'done', {endedAt: new Date(T0 + 9000).toISOString()});
+  const acts = autopilotTick(v, [thumbRun], p, undefined, now).filter((a) => 'step' in a && a.step === 'thumbnail');
+  assert.ok(!acts.some((a) => a.kind === 'block'), JSON.stringify(acts));
+  // Without a run after the change it is still outdated and runs.
+  assert.equal(autopilotTick(v, [], {...p, tries: {}}, undefined, now).find((a) => 'step' in a && a.step === 'thumbnail')?.kind, 'run');
+});

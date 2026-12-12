@@ -143,7 +143,10 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
   for (const id of AUTOPILOT_SCOPE) {
     const s = by(id);
     if (!s || s.status === 'skip') continue;
-    const src = outdatedBy(v, s);
+    // A run that finished after the source changed counts even when it left the files as they were (a Thumbnail
+    // rerun after a Script tweak can rightly keep the same images): otherwise it looks like "no output" forever.
+    const src0 = outdatedBy(v, s);
+    const src = src0 && runs.some((x) => x.step === id && x.status === 'done' && Date.parse(x.endedAt ?? x.queuedAt) > (src0.updated ?? 0)) ? null : src0;
     if (s.status === 'approved') {
       // Something it was made from changed (e.g. the script was edited): take the approval back so it runs again.
       if (src && settled(src) && !runs.some((r) => live(r) && r.step === src.id)) {
