@@ -84,6 +84,8 @@ const contentForPrint = (f: string): Buffer | string => {
     // Scene links in claims.json are written later by Visuals; they are not Research's work, so they must not make
     // an approved Research step look changed (Autopilot re-reviewed Research after every Visuals edit).
     if (Array.isArray(j.claims)) for (const c of j.claims) if (c && typeof c === 'object') delete c.scenes;
+    // `exempt` (worked-example numbers) is also Visuals' addition, not a Research change: it must not rerun Script.
+    delete j.exempt;
     // Other languages in storyboard.json are Localize's work (merge.py writes them in): keep only the base language,
     // or every Localize run would make Visuals look changed and loop Visuals -> Localize -> Visuals.
     if (j.meta && Array.isArray(j.scenes)) {

@@ -143,6 +143,8 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
   };
   const by = (id: string) => v.steps.find((x) => x.id === id);
   const sendBack = (owner: string, instruction: string, reason: string, from: string, budget = owner): boolean => {
+    // Already on its way (the lead is writing its brief, or it is queued/running): don't count another fix every tick.
+    if (runs.some((r) => live(r) && (r.step === owner || r.step === `lead:${owner}`))) return true;
     if ((p.fixes[budget] ?? 0) >= MAX) return false;
     // Two gates can send the same step back in one tick (Stills framing + render standard): one rerun carries both notes.
     const queued = acts.find((a): a is Extract<Action, {kind: 'run'}> => a.kind === 'run' && a.step === owner);
@@ -194,7 +196,14 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
       // Retrying blind wastes a run: stop at once when nothing would change (sign-in, a vp command that fails the same
       // way every time); a Claude step tries again with what went wrong as its instruction.
       const why = failureText(last);
-      if (/not signed in|authentication|log ?in|\/login|credit balance|usage limit/i.test(last.log.slice(-12).join('\n'))) { acts.push({kind: 'block', step: id, message: `${s.name} could not run: ${lastLine(last)}. Sign Claude in (Setup), then Try again.`}); return acts; }
+      const tail = last.log.slice(-12).join('\n');
+      // Claude's plan limit: nothing to fix and every retry fails the same way. Stop at once (no tries spent) with the reset time.
+      if (/(?:hit|reached) your [^\n]*limit|usage limit|rate limit/i.test(tail)) {
+        const reset = tail.match(/resets?\s+([^\n·]+)/i)?.[1]?.trim();
+        acts.push({kind: 'block', step: id, message: `Claude's usage limit is reached${reset ? ` (resets ${reset})` : ''}. Press Try again after the reset.`});
+        return acts;
+      }
+      if (/not signed in|authentication|log ?in|\/login|credit balance/i.test(tail)) { acts.push({kind: 'block', step: id, message: `${s.name} could not run: ${lastLine(last)}. Sign Claude in (Setup), then Try again.`}); return acts; }
       if (s.runner === 'vp' || tries >= MAX_TRIES) { acts.push({kind: 'block', step: id, message: `${s.name} failed${tries > 1 ? ` ${tries} times` : ''}: ${lastLine(last)}`}); return acts; }
       acts.push({kind: 'run', step: id, instruction: `The previous run of this step failed. What it printed last:\n${why}\nFix the cause and finish the step.${p.instruction[id] ? `\n\n${p.instruction[id]}` : ''}`, why: `Last run failed: ${lastLine(last)}`});
       continue;

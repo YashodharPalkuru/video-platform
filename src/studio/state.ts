@@ -94,6 +94,8 @@ export const approvalBlock = (s: {id: string; standard?: Api.StepStandard; check
  * Early gates per step, from what exists now: Visuals = pace estimated from the storyboard, Voice = wpm and pace with
  * the real voice timing per language, Stills = framing from stills-standard.json (written by vp stills).
  */
+/** Languages written in a non-Latin script: their voice must not speak mostly Latin words. */
+const NON_LATIN = new Set(['hi', 'te', 'ta', 'kn', 'ml', 'bn', 'mr', 'gu', 'pa', 'or', 'ur', 'ar', 'fa', 'he', 'ru', 'uk', 'el', 'th', 'ja', 'zh', 'ko']);
 export const earlyChecks = (root: string, ch: Channel, slug: string, langs: string[], rawSb: any): Record<string, GateCheck[]> => {
   const out: Record<string, GateCheck[]> = {};
   // Write stage: `vp check --script --report` (the Fact check step) leaves its result for the studio.
@@ -123,6 +125,15 @@ export const earlyChecks = (root: string, ch: Channel, slug: string, langs: stri
     fix: missing.length ? {step: 'localize', instruction: `storyboard.json is missing the ${missing.map((m) => m.l).join('/')} narration and text (Voice would read English). Re-draft the scenes that changed and run merge.py: it writes the translations into storyboard.json itself. Check every scene has narration.<lang> before you finish.`} : null}];
   for (const lang of langs) {
     const man = readJsonSafe(join(root, ch.remotion.publicDir, 'voice', slug, lang, 'manifest.json'));
+    if (man?.scenes && lang !== base && NON_LATIN.has(lang.split('-')[0])) {
+      // The voice must speak this language: a manifest of Latin words means it read the base-language text.
+      const text = Object.values(man.scenes as Record<string, {words?: {text: string}[]}>).flatMap((s) => s.words ?? []).map((w) => w.text).join('');
+      const letters = (text.match(/\p{L}/gu) ?? []).length, latin = (text.match(/\p{Script=Latin}/gu) ?? []).length;
+      const share = letters ? latin / letters : 0;
+      if (letters) (out.voice ??= []).push({at: 'voice', lang, ok: share <= 0.5, estimated: false,
+        fails: share > 0.5 ? [`the ${lang} voice speaks ${Math.round(share * 100)}% Latin letters: it read the ${base} text`] : [],
+        fix: share > 0.5 ? {step: 'voice', instruction: `Re-voice ${lang} from storyboard.json narration.${lang}.`} : null});
+    }
     if (man?.scenes) {
       try { (out.voice ??= []).push(paceGate(buildPlan(sb, lang, man), std, {estimated: false, at: 'voice', lang, freeVoice: FREE_PROVIDERS.has(String(man.provider))})); } catch { /* idem */ }
     }

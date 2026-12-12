@@ -258,3 +258,13 @@ test('fingerprint of storyboard.json ignores other languages (Localize writing h
   assert.notEqual(fingerprint([f]), one);
   rmSync(d, {recursive: true});
 });
+
+test('fingerprint of claims.json ignores exempt (Visuals marks worked examples; Research did not change)', () => {
+  const d = mkdtempSync(join(tmpdir(), 'fp-'));
+  const f = join(d, 'claims.json');
+  writeFileSync(f, JSON.stringify({claims: [{id: 'C1', value: 31}]}));
+  const one = fingerprint([f]);
+  writeFileSync(f, JSON.stringify({claims: [{id: 'C1', value: 31}], exempt: [{scene: 'mech-07', value: 7, reason: 'worked example'}]}));
+  assert.equal(fingerprint([f]), one);
+  rmSync(d, {recursive: true});
+});

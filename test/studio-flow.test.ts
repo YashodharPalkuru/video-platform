@@ -260,3 +260,19 @@ test('autopilot: a passing old draft does not end the run in a tick that sent so
   assert.ok(!acts.some((a) => a.kind === 'done'), JSON.stringify(acts));
   assert.ok(acts.some((a) => a.kind === 'unapprove'));
 });
+
+test('autopilot: no second send-back (and no fix counted) while the lead is still briefing that step', () => {
+  const all = Object.fromEntries(['topic', 'research', 'script', 'claims', 'visuals', 'thumbnail', 'localize', 'voice'].map((id) => [id, approved(T0, id === 'voice' ? 'en' : undefined)]));
+  const check = {at: 'stills' as const, lang: 'en', ok: false, estimated: false, fails: ['content covers 4%'], fix: {step: 'visuals', instruction: 'bigger'}};
+  const v = video({...all, stills: {status: 'review', outputs: [out('s.png', T0 + 50, 'en')], updated: T0 + 50, checks: [check]}});
+  const acts = autopilotTick(v, [run('lead:visuals', 'running')], newPilot('c', 'v'));
+  assert.ok(!acts.some((a) => a.kind === 'reset' || a.kind === 'block'), JSON.stringify(acts));
+});
+
+test('autopilot: Claude\'s usage limit stops at once with the reset time, no retry', () => {
+  const v = video({topic: approved(), research: {status: 'review', outputs: [out('research.md', T0)], updated: T0}});
+  const failed = run('research', 'failed', {log: ["You've hit your 5-hour limit · resets 12:10am (Asia/Calcutta)", '✗ Research failed (exit 1)'], queuedAt: new Date(T0 + 5000).toISOString(), endedAt: new Date(T0 + 9000).toISOString()});
+  const acts = autopilotTick(v, [failed], newPilot('c', 'v'));
+  assert.equal(acts.at(-1)!.kind, 'block', JSON.stringify(acts));
+  assert.match((acts.at(-1) as any).message, /usage limit is reached \(resets 12:10am \(Asia\/Calcutta/);
+});
