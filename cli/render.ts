@@ -6,39 +6,19 @@
 import {OUT, loadChannel} from './channel';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {checkScores, describeScores, withReviewScores, type StandardScores} from '../src/standard';
-import {spawnSync} from 'node:child_process';
+import {scoreVideo} from './score';
 import {availableParallelism} from 'node:os';
 import {join} from 'node:path';
-import {fileURLToPath} from 'node:url';
 import {renderMedia} from '@remotion/renderer';
 import {Lang} from '../src/schema/storyboard';
-import type {Plan} from '../src/engine/plan';
+import {toSrt} from '../src/engine/captions';
 import {arg, browserExecutable, chromiumOptions, fileArg, getBundle, getComposition, loadStoryboard, browserLog, RENDER_TIMEOUT} from './remotion';
-
-const ts = (sec: number) => {
-  const ms = Math.round(sec * 1000);
-  const p = (n: number, w = 2) => String(n).padStart(w, '0');
-  return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)},${p(ms % 1000, 3)}`;
-};
 
 /**
  * Visual standard check: runs cli/motion_bench.py (pace + --framing) on the finished file, prints the scores against
  * channel.yaml `standard` and writes them to out/<slug>/<lang>/render[-draft].json (and the review manifest, if the
  * channel has paths.review). A final render that breaks the standard fails; a draft only warns.
  */
-const bench = (file: string, extra: string[] = []) => {
-  const py = fileURLToPath(new URL('./motion_bench.py', import.meta.url));
-  const r = spawnSync('python3', [py, file, '--json', ...extra], {encoding: 'utf8', maxBuffer: 1 << 24});
-  if (r.status !== 0) throw new Error(`motion_bench ${extra.join(' ')} failed: ${(r.stderr || '').trim().split('\n').pop()}`);
-  return JSON.parse(r.stdout);
-};
-export const scoreVideo = (file: string, framing = true): StandardScores => {
-  const m = bench(file);
-  const s: StandardScores = {longestFrozenS: m.longest_frozen_s, longestGapS: Math.max(0, ...m.longest_gaps.map(([, g]: [number, number]) => g)), sPerBeat: m.s_per_event};
-  if (!framing) return s;
-  const f = bench(file, ['--framing']);
-  return {...s, solidMedian: f.coverage[1], centreX: f.cx[1], centreY: f.cy[1], margins: {left: f.left[1], right: f.right[1], top: f.top[1], bottom: f.bottom[1]}};
-};
 export const standardCheck = (file: string, manifest: string, mode: Mode, extra: Record<string, unknown> = {}) => {
   const std = loadChannel().standard;
   let scores: StandardScores;
@@ -55,22 +35,6 @@ const reviewScores = (slug: string, mode: Mode, entry: Parameters<typeof withRev
   if (!f || !existsSync(f)) return;
   const man = withReviewScores(JSON.parse(readFileSync(f, 'utf8')), mode, entry);
   if (man) writeFileSync(f, JSON.stringify(man, null, 2) + '\n');
-};
-
-/** Group words into caption lines of <= 7 words or <= 3.5 s, never across scenes. */
-export const toSrt = (plan: Plan) => {
-  const cues: {a: number; b: number; t: string}[] = [];
-  for (const s of plan.scenes) {
-    let cur: typeof s.words = [];
-    const flush = () => { if (cur.length) cues.push({a: (s.from + cur[0].from) / plan.fps, b: (s.from + cur[cur.length - 1].to) / plan.fps, t: cur.map((w) => w.text).join(' ')}); cur = []; };
-    for (const w of s.words) {
-      if (cur.length >= 7 || (cur.length && (w.to - cur[0].from) / plan.fps > 3.5)) flush();
-      cur.push(w);
-      if (/[.!?।]$/.test(w.text)) flush();
-    }
-    flush();
-  }
-  return cues.map((c, i) => `${i + 1}\n${ts(c.a)} --> ${ts(c.b)}\n${c.t}\n`).join('\n');
 };
 
 /**

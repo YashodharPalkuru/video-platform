@@ -11,6 +11,7 @@ How a video gets made, for any channel. Channel-agnostic.
 | Fact check (`src/factcheck/`, `vp check`, `vp facts`) | every number needs a sourced claim in `videos/<slug>/claims.json`; a person sets `verified`; pacing, translations, banned words, Sources card, sign-off gates per stage |
 | Sound (`src/audio/mix.ts`, `vp master`) | `sfx` per scene (at a marker), `music` bed ducked under the voice, per-scene on/open/off; sound ids map to files in `channel.yaml sounds`; master to -14 LUFS / -1 dBTP |
 | Visual standard (`src/standard`, `vp render`) | every render is scored by `cli/motion_bench.py` (pace + framing) against the platform default standard ([docs/standard.md](docs/standard.md), v1.0) merged with any `channel.yaml standard` overrides (`vp channel` prints the result); a final render that breaks it fails (`--allow-below-standard` overrides); scores go to `out/<slug>/<lang>/render.json` and the channel's review manifest (`paths.review`). `vp bench` compares render settings |
+| QA (`src/qa`, `vp qa`) | automatic checks on a render before upload: YouTube spec, freshness vs storyboard, black/blank and frozen frames, silence and missing voice, loudness, captions (stale, speed, sync drift vs the voice), text cut off / clipped / outside the safe area (measured in Chrome), long-form and Shorts. Report `out/<slug>/<lang>/qa.json` (studio QA panel). See [docs/qa.md](docs/qa.md) |
 | Transitions | `motion.transition` names; the channel passes a `Transition` component to `createVideoRoot` and lists names in `channel.yaml transitions` |
 | Render (`@studio/video-platform/render`) | `createVideoRoot(cfg)`: one Remotion composition per language |
 
@@ -47,6 +48,7 @@ npx vp voice <slug>                  # draft voice; --final --confirm spends cre
 npx vp stills <slug>
 npx vp render <slug>
 npx vp master out/<slug>/en/<slug>-en.mp4   # loudness for upload
+npx vp qa <slug>                     # automatic checks before upload (docs/qa.md)
 ```
 
 Second example: `examples/video-core-channel` (design-studio video-core components, own brand colour, en + es; wrap video-core components in `msTimes()` from `@studio/video-platform/render`).

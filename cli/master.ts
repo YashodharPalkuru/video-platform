@@ -1,6 +1,6 @@
 /**
  * Master a rendered video (or level a stem) with ffmpeg two-pass loudnorm (EBU R128). Targets: src/audio/mix.ts LEVELS.
- *   vp master in.mp4 [out.mp4]          -14 LUFS, -1 dBTP, LRA 11; video stream copied
+ *   vp master in.mp4 [out.mp4]          -14 LUFS, -1 dBTP, LRA 11; video stream copied, moov first (Fast Start)
  *   vp master --stem voice.wav [out]    -16 LUFS stem (TTS / mic before rendering)
  *   vp master --check in.mp4            measure only; exit 1 if off target (±1 LU, TP > -1)
  */
@@ -33,7 +33,7 @@ if (check) {
 const ext = extname(input);
 const out = outArg || join(dirname(input), `${basename(input, ext)}.${stem ? 'stem' : 'master'}${ext}`);
 const isVideo = /\.(mp4|mov|mkv|webm)$/i.test(input);
-const codec = isVideo ? ['-c:v', 'copy', '-c:a', 'aac', '-b:a', '320k'] : /\.wav$/i.test(out) ? ['-c:a', 'pcm_s24le'] : ['-c:a', 'aac', '-b:a', '320k'];
+const codec = isVideo ? ['-c:v', 'copy', '-c:a', 'aac', '-b:a', '320k', '-movflags', '+faststart'] : /\.wav$/i.test(out) ? ['-c:a', 'pcm_s24le'] : ['-c:a', 'aac', '-b:a', '320k'];
 // Linear gain to the target. If that would push true peak past the ceiling, a 4x-oversampled limiter catches
 // only those peaks (a few dB on transients) instead of loudnorm's dynamic mode, which rides the whole mix.
 // Ceiling sits 1 dB under the target TP: AAC encoding adds ~0.3-0.8 dB of inter-sample overshoot.
