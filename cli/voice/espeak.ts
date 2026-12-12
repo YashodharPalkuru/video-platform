@@ -4,13 +4,15 @@ import {execFileSync} from 'node:child_process';
 import {join} from 'node:path';
 import {Provider, probeDuration, proportional, toWav} from './common';
 
-const speed = () => process.env.ESPEAK_SPEED ?? '170';
+// Words per minute. Below the standard's 160 wpm: measured speech runs a little faster than the nominal rate.
+const speed = () => process.env.ESPEAK_SPEED ?? '145';
 
 export const espeak: Provider = {
   name: 'espeak',
   label: 'eSpeak (offline test)',
   keys: [],
   timestamps: 'estimated',
+  cacheTag: () => `speed ${speed()}`,
   async listVoices(lang) {
     return [{id: {en: 'en-us', hi: 'hi', te: 'te'}[lang] ?? lang, label: `espeak ${lang}`}];
   },

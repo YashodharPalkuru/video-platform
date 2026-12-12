@@ -20,7 +20,7 @@ test('9 skills, each with name + description frontmatter matching its folder', (
 });
 
 test('no channel-specific names in skill files', () => {
-  for (const s of skills) for (const f of readdirSync(`${root}${s}`)) {
+  for (const s of skills) for (const f of readdirSync(`${root}${s}`, {withFileTypes: true}).filter((e) => e.isFile()).map((e) => e.name)) {
     const txt = readFileSync(`${root}${s}/${f}`, 'utf8');
     assert.ok(!BRANDED.test(txt), `${s}/${f}: ${txt.match(BRANDED)?.[0]}`);
   }

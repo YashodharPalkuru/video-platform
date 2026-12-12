@@ -1,0 +1,278 @@
+// Stages, Run stage, Autopilot decisions (src/studio/flow.ts) and early visual-standard gates (src/standard/early.ts).
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {STEPS} from '../src/studio/steps';
+import {autopilotTick, dependents, newPilot, parseReview, readiness, stageRuns} from '../src/studio/flow';
+import type {RunState, StepState, VideoState} from '../src/studio/api-types';
+import {beatGaps, framingGate, paceGate} from '../src/standard/early';
+import {DEFAULT_STANDARD} from '../src/standard';
+import type {Plan} from '../src/engine/plan';
+import {Channel} from '../src/schema/channel';
+
+const std = Channel.parse({version: 1, name: 'x'}).standard;
+const T0 = 1_000_000;
+
+const video = (over: Record<string, Partial<StepState>> = {}, langs = ['en']): VideoState => ({
+  slug: 'v', dir: 'videos/v', title: 'V', langs, base: 'en', fps: 30, hasStoryboard: true, scenes: [], claims: null, gates: null, comments: [], docs: [],
+  progress: {done: 0, total: STEPS.length}, runs: [], panels: [],
+  steps: STEPS.map((d) => ({
+    id: d.id, name: d.name, runner: d.runner, gate: d.gate, status: d.multiLangOnly && langs.length < 2 ? 'skip' : 'todo', fingerprint: `fp-${d.id}`,
+    outputs: [], missing: [], openComments: 0, stage: d.stage, needs: d.needs, ...(d.lane ? {lane: true} : {}), ...over[d.id],
+  } as StepState)),
+});
+const out = (path: string, mtime = T0, lang?: string) => ({label: 'x', kind: 'md' as const, path, mtime, size: 1, ...(lang ? {lang} : {})});
+const approved = (mtime = T0, lang?: string): Partial<StepState> => ({status: 'approved', outputs: [out('f', mtime, lang)], updated: mtime});
+const run = (step: string, status: RunState['status'], extra: Partial<RunState> = {}): RunState =>
+  ({id: `r-${step}`, channel: 'c', slug: 'v', step, runner: 'claude', label: step, status, queuedAt: new Date(T0 + 5000).toISOString(), endedAt: new Date(T0 + 6000).toISOString(), command: '', log: [], ...extra});
+
+test('stages: every step belongs to one; needs point backwards', () => {
+  const seen = new Set<string>();
+  for (const s of STEPS) { for (const n of s.needs) assert.ok(seen.has(n), `${s.id} needs ${n} which comes later`); seen.add(s.id); }
+  assert.deepEqual(dependents('visuals').sort(), ['check', 'localize', 'publish', 'render', 'stills', 'voice'].sort());
+  assert.deepEqual(dependents('claims'), [], 'Fact check runs beside Visuals; a failure sends Script back, which re-runs Visuals');
+});
+
+test('Run stage starts Visuals and Thumbnail together once the script is approved', () => {
+  const v = video({topic: approved(), research: approved(), script: approved(), claims: approved()});
+  assert.deepEqual(stageRuns(v, [], 'picture').map((a) => a.kind === 'run' && a.step), ['visuals', 'thumbnail']);
+  assert.equal(readiness(v, v.steps.find((s) => s.id === 'claims')!, []).ready, true, 'the fact check needs only the script');
+});
+
+test('lanes: English voice starts while Hindi waits for its translation', () => {
+  const v = video({topic: approved(), research: approved(), script: approved(), visuals: approved()}, ['en', 'hi']);
+  const voice = v.steps.find((s) => s.id === 'voice')!;
+  assert.deepEqual(readiness(v, voice, []).langs, ['en']);
+  const runs = stageRuns(v, [], 'produce');
+  assert.deepEqual(runs.map((a) => a.kind === 'run' && [a.step, a.langs?.join()]), [['localize', undefined], ['voice', 'en'], ]);
+});
+
+test('autopilot: reviews a Claude step, approves on a passing verdict, sends back on a failing one', () => {
+  const v = video({topic: {status: 'review', outputs: [out('brief.md')], updated: T0}});
+  const p = newPilot('c', 'v');
+  assert.deepEqual(autopilotTick(v, [run('topic', 'done')], p).map((a) => a.kind), ['review']);
+  p.reviewing.topic = 'fp-topic';
+  const yes = autopilotTick(v, [run('review:topic', 'done', {result: 'ok\n{"approve": true, "reason": "Clear angle"}'}), run('topic', 'done')], p);
+  assert.deepEqual(yes, [{kind: 'approve', step: 'topic', reason: 'Clear angle'}]);
+  const no = autopilotTick(v, [run('review:topic', 'done', {result: '{"approve": false, "reason": "Too broad", "fix": "Narrow to one question"}'})], p);
+  assert.deepEqual(no.map((a) => a.kind), ['reset', 'note', 'run']);
+  assert.equal((no[2] as any).instruction, 'Narrow to one question');
+});
+
+test('autopilot: a failed early gate sends the owning step back, then stops after the limit', () => {
+  const failing = {at: 'stills' as const, ok: false, fails: ['content covers 3%'], estimated: false, fix: {step: 'visuals', instruction: 'bigger'}};
+  const base = {topic: approved(), research: approved(), script: approved(), visuals: approved(), claims: approved(), thumbnail: approved(), voice: approved(T0, 'en')};
+  const v = video({...base, stills: {status: 'review', outputs: [out('sheet.png', T0 + 10, 'en')], updated: T0 + 10, checks: [failing]}});
+  const p = newPilot('c', 'v');
+  const acts = autopilotTick(v, [], p);
+  assert.equal(acts[0].kind, 'reset');
+    assert.equal((acts[0] as any).steps[0], 'visuals');
+  assert.ok(!(acts[0] as any).steps.includes('claims'), 'the fact check comes before Visuals, so it is not reset');
+  assert.equal((acts[2] as any).step, 'visuals');
+  p.fixes['visuals:stills'] = 2;
+  const stop = autopilotTick(v, [], p);
+  assert.equal(stop.at(-1)!.kind, 'block');
+});
+
+test('autopilot: stops at the draft render for the owner; pauses where the channel asks', () => {
+  const all = Object.fromEntries(['topic', 'research', 'script', 'visuals', 'claims', 'thumbnail', 'voice', 'stills'].map((id) => [id, approved(T0, ['voice', 'stills'].includes(id) ? 'en' : undefined)]));
+  const v = video({...all, render: {status: 'review', outputs: [out('v.mp4', T0 + 100, 'en')], updated: T0 + 100, standard: {ok: true, results: []}}});
+  assert.deepEqual(autopilotTick(v, [], newPilot('c', 'v')), [{kind: 'done', message: 'Your turn: watch the draft'}]);
+  const v2 = video({topic: approved(), research: approved(), script: {status: 'review', outputs: [out('script.md')], updated: T0}});
+  const p = newPilot('c', 'v');
+  p.reviewing.script = 'fp-script';
+  const acts = autopilotTick(v2, [run('review:script', 'done', {result: '{"approve": true, "reason": "ok"}'})], p, {pauseAfter: ['script'], maxFixes: 2});
+  assert.deepEqual(acts.map((a) => a.kind), ['approve', 'pause']);
+});
+
+test('parseReview takes the last JSON verdict', () => {
+  assert.deepEqual(parseReview('x {"approve": false, "reason": "a"} y {"approve": true, "reason": "b"}'), {approve: true, reason: 'b', fix: undefined});
+  assert.equal(parseReview('no verdict'), null);
+});
+
+const plan = (scenes: {frames: number; props?: Record<string, unknown>; words?: number}[]): Plan => ({
+  lang: 'en', fps: 30, durationInFrames: scenes.reduce((a, s) => a + s.frames, 0), warnings: [],
+  scenes: scenes.map((s, i) => ({id: `s${i}`, component: 'X', from: 0, durationInFrames: s.frames, audio: null, markers: {}, props: s.props ?? {},
+    words: Array.from({length: s.words ?? 0}, (_, k) => ({text: 'w', from: k * 10, to: k * 10 + 8})), motion: {enter: 'cut', pace: 1, drift: true}, timing: 'no-voice', sfx: [], music: 'on'})),
+});
+
+test('early gates: beat gaps from time props, wpm measured only with a real voice', () => {
+  const p = plan([{frames: 300, props: {items: [{revealAt: 60}, {revealAt: 120}]}}, {frames: 60}]);
+  assert.deepEqual(beatGaps(p).map((g) => g.seconds), [6, 2]);
+  const est = paceGate(p, std, {estimated: true, at: 'visuals'});
+  assert.equal(est.ok, false);
+  assert.equal(est.estimated, true);
+  assert.equal(est.fix?.step, 'visuals');
+  // 20 words in 190 frames ≈ 189 wpm: measured, blocks, with voice advice.
+  const fast = paceGate(plan([{frames: 60, words: 20, props: {at: 30}}]), std, {estimated: false, at: 'voice', lang: 'en', freeVoice: true});
+  assert.equal(fast.estimated, true, 'a free draft voice that reads fast only warns');
+  assert.match(fast.fails[0], /wpm, limit 160/);
+  assert.match(fast.advice!, /DRAFT_RATE_EN/);
+  const paid = paceGate(plan([{frames: 60, words: 20, props: {at: 30}}]), std, {estimated: false, at: 'voice', lang: 'en', freeVoice: false});
+  assert.equal(paid.estimated, false, 'the paid voice blocks');
+  assert.equal(paid.fix, null, 'paid voice: the owner decides');
+});
+
+test('early gates: framing on stills', () => {
+  const g = framingGate({solidMedian: 0.03, centreX: 0.5, scenes: [{id: 'a', solid: 0.03, cx: 0.5}]}, std, 'en');
+  assert.equal(g.ok, false);
+  assert.match(g.fails[0], /covers 3%/);
+  assert.match(g.fix!.instruction, /a 3%/);
+  assert.equal(framingGate({solidMedian: 0.1, centreX: 0.5, scenes: []}, std).ok, true);
+  assert.equal(DEFAULT_STANDARD.pace.maxWpm, 160);
+});
+
+test('autopilot: an edited script reruns what was made from it, after the edit settles', () => {
+  const v = video({topic: approved(), research: approved(), script: approved(T0 + 5000), visuals: approved(T0), thumbnail: approved(T0)});
+  const p = newPilot('c', 'v');
+  const soon = autopilotTick(v, [], p, undefined, new Date(T0 + 10_000).toISOString());
+  assert.ok(!soon.some((a) => a.kind === 'unapprove'), 'waits while the owner may still be editing');
+  const later = autopilotTick(v, [], p, undefined, new Date(T0 + 120_000).toISOString());
+  assert.deepEqual(later.filter((a) => a.kind === 'unapprove').map((a) => (a as any).step), ['visuals', 'thumbnail']);
+});
+
+test('autopilot: a failed run retries with what went wrong, never blind; sign-in errors stop at once', () => {
+  const v = video({});
+  const p = newPilot('c', 'v');
+  p.tries.topic = 1;
+  const retry = autopilotTick(v, [run('topic', 'failed', {log: ['→ Read brief.md', 'Error: research.md is missing']})], p);
+  assert.equal(retry[0].kind, 'run');
+  assert.match((retry[0] as any).instruction, /previous run of this step failed[\s\S]*research.md is missing/);
+  const auth = autopilotTick(v, [run('topic', 'failed', {log: ['✗ Authentication error: not signed in']})], p);
+  assert.equal(auth[0].kind, 'block');
+  assert.match((auth[0] as any).message, /Sign Claude in/);
+});
+
+test('autopilot: a step changed by a later running step waits instead of re-reviewing on every write', () => {
+  const v = video({topic: approved(), research: {status: 'stale', outputs: [out('claims.json', T0 + 10)], updated: T0 + 10, decision: {status: 'approved', at: '', by: 'autopilot'}}, script: approved(), visuals: {status: 'todo'}});
+  const p = newPilot('c', 'v');
+  assert.ok(!autopilotTick(v, [run('visuals', 'running')], p).some((a) => 'step' in a && a.step === 'research'));
+  assert.equal(autopilotTick(v, [run('visuals', 'done')], p).find((a) => 'step' in a && a.step === 'research')?.kind, 'review');
+});
+
+test('autopilot: a rerun that keeps the same files counts as made, not as "no output"', () => {
+  // Script changed at T0+5000; Thumbnail's files are older, but a Thumbnail run finished after the change.
+  const v = video({topic: approved(), research: approved(), script: approved(T0 + 5000), thumbnail: {status: 'review', outputs: [out('a.png', T0)], updated: T0}});
+  const p = newPilot('c', 'v');
+  p.tries.thumbnail = 3;
+  const now = new Date(T0 + 120_000).toISOString();
+  const thumbRun = run('thumbnail', 'done', {endedAt: new Date(T0 + 9000).toISOString()});
+  const acts = autopilotTick(v, [thumbRun], p, undefined, now).filter((a) => 'step' in a && a.step === 'thumbnail');
+  assert.ok(!acts.some((a) => a.kind === 'block'), JSON.stringify(acts));
+  // Without a run after the change it is still outdated and runs.
+  assert.equal(autopilotTick(v, [], {...p, tries: {}}, undefined, now).find((a) => 'step' in a && a.step === 'thumbnail')?.kind, 'run');
+});
+
+test('parseReview: braces inside the verdict (script markers) still parse', () => {
+  const text = 'Notes on {#one} and {#huge}.\n{"approve": false, "reason": "The best chip today has {#ibm3}458 is unsupported", "fix": "Change \'The best chip today has {#ibm3}458\' to \'IBM\'s newest chip has {#ibm3}458\'"}';
+  const r = parseReview(text);
+  assert.equal(r?.approve, false);
+  assert.match(r!.fix!, /IBM's newest chip has \{#ibm3\}458/);
+  assert.equal(parseReview('{"approve": true, "reason": "ok"}')?.approve, true);
+  assert.equal(parseReview('no json {#x} here'), null);
+});
+
+test('autopilot: Try again runs a step whose last run failed, instead of stopping on the same failure', () => {
+  const v = video({topic: approved(), research: approved(), script: approved()});
+  const p = newPilot('c', 'v');
+  const failed = run('claims', 'failed', {runner: 'vp', log: ['297 errors']});
+  assert.equal(autopilotTick(v, [failed], p).find((a) => 'step' in a && a.step === 'claims')?.kind, 'block');
+  p.resumedAt = new Date(T0 + 60_000).toISOString();
+  assert.equal(autopilotTick(v, [failed], p).find((a) => 'step' in a && a.step === 'claims')?.kind, 'run');
+});
+
+test('autopilot: lane tries count per language; English redone after upstream changes does not use up Hindi', () => {
+  const base = {topic: approved(), research: approved(), script: approved(), claims: approved(), visuals: approved(), thumbnail: approved(), localize: approved()};
+  const v = video({...base, voice: {status: 'review', outputs: [out('en.json', T0 + 10, 'en')], updated: T0 + 10}}, ['en', 'hi', 'te']);
+  const p = newPilot('c', 'v');
+  p.tries.voice = 3; p.tries['voice:en'] = 3;
+  const acts = autopilotTick(v, [], p).filter((a) => 'step' in a && a.step === 'voice');
+  assert.equal(acts[0]?.kind, 'run', JSON.stringify(acts));
+  assert.deepEqual((acts[0] as any).langs, ['hi', 'te']);
+  p.tries['voice:hi'] = 3;
+  assert.equal(autopilotTick(v, [], p).find((a) => 'step' in a && a.step === 'voice')?.kind, 'block');
+});
+
+test('autopilot: a draft below the standard sends Visuals back on its own budget, then stops for the owner', () => {
+  const all = Object.fromEntries(['topic', 'research', 'script', 'visuals', 'claims', 'thumbnail', 'voice', 'stills'].map((id) => [id, approved(T0, ['voice', 'stills'].includes(id) ? 'en' : undefined)]));
+  const bad = {ok: false, results: [{lang: 'en', ok: false, fails: ['still 9.8s > 1.5s: mech-03 at 2:14 (9.8s)'], version: '1.1', mode: 'draft', path: 'x'}]};
+  const v = video({...all, render: {status: 'review', outputs: [out('v.mp4', T0 + 100, 'en')], updated: T0 + 100, standard: bad}});
+  const p = newPilot('c', 'v');
+  p.fixes.visuals = 2; // spent on early estimates
+  const acts = autopilotTick(v, [], p);
+  assert.equal(acts[0].kind, 'reset');
+  assert.equal((acts[0] as any).budget, 'visuals:render');
+  assert.match((acts.find((a) => a.kind === 'run') as any).instruction, /mech-03 at 2:14/);
+  p.fixes['visuals:render'] = 2;
+  assert.equal(autopilotTick(v, [], p).at(-1)!.kind, 'block');
+});
+
+test('autopilot: a measured Stills framing fail sends Visuals back on visuals:stills, even after early fixes are spent', () => {
+  const all = Object.fromEntries(['topic', 'research', 'script', 'visuals', 'claims', 'thumbnail', 'localize', 'voice'].map((id) => [id, approved(T0, id === 'voice' ? 'en' : undefined)]));
+  const check = {at: 'stills' as const, lang: 'en', ok: false, estimated: false, fails: ['content covers 4% of the frame, standard 8%-15%'], fix: {step: 'visuals', instruction: 'enlarge the main element'}};
+  const v = video({...all, stills: {status: 'review', outputs: [out('s.png', T0 + 50, 'en')], updated: T0 + 50, checks: [check]}});
+  const p = newPilot('c', 'v');
+  p.fixes.visuals = 2;
+  const acts = autopilotTick(v, [], p);
+  assert.equal(acts[0].kind, 'reset', JSON.stringify(acts));
+  assert.equal((acts[0] as any).budget, 'visuals:stills');
+  p.fixes['visuals:stills'] = 2;
+  assert.equal(autopilotTick(v, [], p).at(-1)!.kind, 'block');
+});
+
+test('autopilot: two gates sending Visuals back in one tick make one rerun with both notes', () => {
+  const all = Object.fromEntries(['topic', 'research', 'script', 'visuals', 'claims', 'thumbnail', 'localize', 'voice'].map((id) => [id, approved(T0, id === 'voice' ? 'en' : undefined)]));
+  const check = {at: 'stills' as const, lang: 'en', ok: false, estimated: false, fails: ['content covers 4%'], fix: {step: 'visuals', instruction: 'STILLS-NOTE'}};
+  const bad = {ok: false, results: [{lang: 'en', ok: false, fails: ['still 9.8s > 1.5s: mech-03 at 2:14 (9.8s)'], version: '1.1', mode: 'draft', path: 'x'}]};
+  const v = video({...all, stills: {status: 'review', outputs: [out('s.png', T0 + 50, 'en')], updated: T0 + 50, checks: [check]},
+    render: {status: 'review', outputs: [out('v.mp4', T0 + 100, 'en')], updated: T0 + 100, standard: bad}});
+  const acts = autopilotTick(v, [], newPilot('c', 'v'));
+  const runs = acts.filter((a) => a.kind === 'run' && a.step === 'visuals');
+  assert.equal(runs.length, 1, JSON.stringify(acts));
+  assert.match((runs[0] as any).instruction, /STILLS-NOTE[\s\S]*mech-03/);
+  assert.deepEqual(acts.filter((a) => a.kind === 'reset').map((a: any) => a.budget), ['visuals:stills', 'visuals:render']);
+});
+
+test('autopilot: an approved Localize whose languages are missing from storyboard.json is taken back', () => {
+  const base = {topic: approved(), research: approved(), script: approved(), claims: approved(), visuals: approved(), thumbnail: approved()};
+  const lost = {at: 'localize' as const, ok: false, estimated: false, fails: ['hi: no narration in storyboard.json for 45 of 45 scenes'], fix: {step: 'localize', instruction: 'merge'}};
+  const v = video({...base, localize: {...approved(), checks: [lost]}}, ['en', 'hi']);
+  const acts = autopilotTick(v, [], newPilot('c', 'v'));
+  assert.deepEqual(acts[0], {kind: 'unapprove', step: 'localize'});
+});
+
+test('pace probe gate (before render): names the scenes and sends Visuals back', async () => {
+  const {paceProbeGate} = await import('../src/standard/early');
+  const std = {pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8, maxWpm: 160}} as any;
+  const plan = {fps: 30, scenes: [{id: 'cold-01', from: 0, durationInFrames: 300}, {id: 'mech-09', from: 300, durationInFrames: 600}]};
+  const g = paceProbeGate({longestFrozenS: 1.2, longestGapS: 6.2, frozen: [], gaps: [[12.4, 6.2], [2, 3]]}, std, plan, 'en');
+  assert.equal(g.ok, false);
+  assert.equal(g.fails[0], 'gap 6.2s > 2.8s: mech-09 at 0:12 (6.2s), cold-01 at 0:02 (3s)');
+  assert.equal(g.fix?.step, 'visuals');
+  assert.match(g.fix!.instruction, /mech-09 at 0:12/);
+  assert.equal(paceProbeGate({longestFrozenS: 1, longestGapS: 2, frozen: [], gaps: []}, std, plan).ok, true);
+});
+
+test('autopilot: a passing old draft does not end the run in a tick that sent something back', () => {
+  const all = Object.fromEntries(['topic', 'research', 'script', 'claims', 'visuals', 'thumbnail', 'localize', 'voice', 'stills'].map((id) => [id, approved(T0, ['voice', 'stills'].includes(id) ? 'en' : undefined)]));
+  const lost = {at: 'localize' as const, ok: false, estimated: false, fails: ['hi: no narration'], fix: {step: 'localize', instruction: 'merge'}};
+  const v = video({...all, localize: {...approved(), checks: [lost]}, render: {status: 'review', outputs: [out('v.mp4', T0 + 100, 'en')], updated: T0 + 100, standard: {ok: true, results: []}}}, ['en', 'hi']);
+  const acts = autopilotTick(v, [], newPilot('c', 'v'));
+  assert.ok(!acts.some((a) => a.kind === 'done'), JSON.stringify(acts));
+  assert.ok(acts.some((a) => a.kind === 'unapprove'));
+});
+
+test('autopilot: no second send-back (and no fix counted) while the lead is still briefing that step', () => {
+  const all = Object.fromEntries(['topic', 'research', 'script', 'claims', 'visuals', 'thumbnail', 'localize', 'voice'].map((id) => [id, approved(T0, id === 'voice' ? 'en' : undefined)]));
+  const check = {at: 'stills' as const, lang: 'en', ok: false, estimated: false, fails: ['content covers 4%'], fix: {step: 'visuals', instruction: 'bigger'}};
+  const v = video({...all, stills: {status: 'review', outputs: [out('s.png', T0 + 50, 'en')], updated: T0 + 50, checks: [check]}});
+  const acts = autopilotTick(v, [run('lead:visuals', 'running')], newPilot('c', 'v'));
+  assert.ok(!acts.some((a) => a.kind === 'reset' || a.kind === 'block'), JSON.stringify(acts));
+});
+
+test('autopilot: Claude\'s usage limit stops at once with the reset time, no retry', () => {
+  const v = video({topic: approved(), research: {status: 'review', outputs: [out('research.md', T0)], updated: T0}});
+  const failed = run('research', 'failed', {log: ["You've hit your 5-hour limit · resets 12:10am (Asia/Calcutta)", '✗ Research failed (exit 1)'], queuedAt: new Date(T0 + 5000).toISOString(), endedAt: new Date(T0 + 9000).toISOString()});
+  const acts = autopilotTick(v, [failed], newPilot('c', 'v'));
+  assert.equal(acts.at(-1)!.kind, 'block', JSON.stringify(acts));
+  assert.match((acts.at(-1) as any).message, /usage limit is reached \(resets 12:10am \(Asia\/Calcutta/);
+});
