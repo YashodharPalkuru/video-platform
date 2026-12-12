@@ -22,7 +22,8 @@ export type PilotDecision = AutopilotDecision;
 export type PilotState = AutopilotState;
 
 export type Action =
-  | {kind: 'run'; step: string; langs?: string[]; instruction?: string; why?: string}
+  /** fresh: its inputs changed, so earlier tries don't count (tries restart at 1). Lane runs count tries per language. */
+  | {kind: 'run'; step: string; langs?: string[]; instruction?: string; why?: string; fresh?: boolean | string[]}
   | {kind: 'review'; step: string; fingerprint: string; why?: string}
   | {kind: 'approve'; step: string; reason: string}
   | {kind: 'reset'; steps: string[]}
@@ -184,8 +185,12 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
       continue;
     }
     if (s.lane && r.langs?.length) {
-      if (tries >= MAX_TRIES + (p.fixes[id] ?? 0)) { acts.push({kind: 'block', step: id, message: `${s.name} keeps coming out incomplete (${r.langs.join(', ')})`}); return acts; }
-      acts.push({kind: 'run', step: id, langs: r.langs, why: `For ${r.langs.join(', ')}`});
+      // Per language: English re-voiced three times after Visuals changed must not use up Hindi's tries.
+      // A language that already has output is being redone because its inputs changed: a fresh start.
+      const redo = r.langs.filter((l) => s.outputs.some((o) => o.lang === l));
+      const langTries = Math.max(...r.langs.filter((l) => !redo.includes(l)).map((l) => p.tries[`${id}:${l}`] ?? 0), 0);
+      if (langTries >= MAX_TRIES + (p.fixes[id] ?? 0)) { acts.push({kind: 'block', step: id, message: `${s.name} keeps coming out incomplete (${r.langs.join(', ')})`}); return acts; }
+      acts.push({kind: 'run', step: id, langs: r.langs, why: `For ${r.langs.join(', ')}${redo.length ? ` (${redo.join(', ')}: made from something that changed)` : ''}`, ...(redo.length ? {fresh: redo} : {})});
       continue;
     }
     // A lane step is checked and approved once every language is made (others may still wait for their translation).
@@ -197,7 +202,7 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
     const unrun = s.runner === 'vp' && !s.lane && (!lastDone || Date.parse(lastDone.endedAt ?? lastDone.queuedAt) < needsAt);
     if (!s.outputs.length || s.status === 'todo' || s.status === 'changes' || outdated || unrun) {
       if (tries >= MAX_TRIES + (p.fixes[id] ?? 0)) { acts.push({kind: 'block', step: id, message: `${s.name} made no output after ${tries} runs`}); return acts; }
-      acts.push({kind: 'run', step: id, instruction: p.instruction[id], why: outdated ? `${src!.name} changed after it was made` : unrun ? 'What it reads changed' : s.status === 'changes' ? 'Changes were asked for' : tries ? `Try ${tries + 1}: the last run left no output` : 'Its inputs are ready'});
+      acts.push({kind: 'run', step: id, instruction: p.instruction[id], ...(outdated || unrun ? {fresh: true} : {}), why: outdated ? `${src!.name} changed after it was made` : unrun ? 'What it reads changed' : s.status === 'changes' ? 'Changes were asked for' : tries ? `Try ${tries + 1}: the last run left no output` : 'Its inputs are ready'});
       continue;
     }
     // Outputs are here: gates first (cheap, measured), then Claude's review.
