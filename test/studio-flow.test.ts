@@ -156,3 +156,12 @@ test('autopilot: a rerun that keeps the same files counts as made, not as "no ou
   // Without a run after the change it is still outdated and runs.
   assert.equal(autopilotTick(v, [], {...p, tries: {}}, undefined, now).find((a) => 'step' in a && a.step === 'thumbnail')?.kind, 'run');
 });
+
+test('parseReview: braces inside the verdict (script markers) still parse', () => {
+  const text = 'Notes on {#one} and {#huge}.\n{"approve": false, "reason": "The best chip today has {#ibm3}458 is unsupported", "fix": "Change \'The best chip today has {#ibm3}458\' to \'IBM\'s newest chip has {#ibm3}458\'"}';
+  const r = parseReview(text);
+  assert.equal(r?.approve, false);
+  assert.match(r!.fix!, /IBM's newest chip has \{#ibm3\}458/);
+  assert.equal(parseReview('{"approve": true, "reason": "ok"}')?.approve, true);
+  assert.equal(parseReview('no json {#x} here'), null);
+});

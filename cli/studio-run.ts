@@ -41,6 +41,11 @@ export class Runner {
     if (!this.status) { this.status = claudeStatus(this.opts.workspace); this.promptsFlag = this.status.promptsFlag; this.exec = this.makeExec(); }
     return this.status;
   }
+  /** For the chat (cli/studio-chat.ts), which runs Claude itself: binary and flags, or null when not signed in. */
+  claudeCli(): {bin: string; promptsFlag: boolean} | null {
+    const st = this.claudeStatus();
+    return st.available && st.signedIn ? {bin: st.bin ?? claudeBin(this.opts.workspace), promptsFlag: this.promptsFlag} : null;
+  }
   recheck() { this.claude = undefined; this.status = undefined; return this.claudeStatus(); }
 
   private store = (root: string) => new QueueStore(join(root, loadChannelAt(root).paths.out, 'queue'));

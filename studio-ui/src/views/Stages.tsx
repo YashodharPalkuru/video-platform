@@ -2,7 +2,7 @@
  * Stages: the four checkpoints a video moves through (Plan, Write, Picture, Produce), the step bar inside a stage,
  * the language lanes of Produce, and the Autopilot bar. Steps are still the unit of work; stages are how they read.
  */
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {Button, Icon, Text, useToast} from '../ui';
 import type {AutopilotState, StageId, StepState, VideoState} from '../../../src/studio/api-types';
 import {STAGES} from '../../../src/studio/steps';
@@ -201,13 +201,77 @@ export function AutopilotBar({ctx}: {ctx: VideoCtx}) {
   );
 }
 
-/** Autopilot's decisions, newest first, each with its reason; an approval it made can be undone (that pauses it). */
+type Decision = AutopilotState['decisions'][number];
+/** Wall-clock time of an entry, in the owner's time zone (16:05:12). */
+export const at = (iso: string) => new Date(iso).toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false});
+const took = (ms: number) => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))} s` : `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`);
+const VERDICT: Record<Decision['verdict'], {word: string; look: 'approved' | 'changes' | 'stale' | 'review' | 'running' | 'todo'; tone: string}> = {
+  approved: {word: 'approved', look: 'approved', tone: 'ok'},
+  'sent back': {word: 'sent back', look: 'changes', tone: 'back'},
+  warning: {word: 'warning', look: 'stale', tone: 'warn'},
+  stopped: {word: 'stopped', look: 'review', tone: 'stop'},
+  started: {word: 'started', look: 'running', tone: 'run'},
+  checking: {word: 'checked', look: 'running', tone: 'run'},
+};
+/** Entries in a row about the same step read as one line: "Research · ran 1× · checked 6× · approved". */
+const groupDecisions = (list: Decision[]) => {
+  const groups: {step: string; items: Decision[]}[] = [];
+  for (const d of list) {
+    const g = groups.at(-1);
+    if (g && g.step === d.step) g.items.push(d); else groups.push({step: d.step, items: [d]});
+  }
+  return groups.reverse();
+};
+
+/** A ticking "for 2 min 05 s" so the Now card moves while a long run works. */
+function useNow(ms = 1000) {
+  const [n, setN] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setN(Date.now()), ms); return () => clearInterval(t); }, [ms]);
+  return n;
+}
+
+/** Pinned at the top of Activity: what Autopilot (or a run) is doing this second, in words, with a live timer. */
+export function NowCard({ctx}: {ctx: VideoCtx}) {
+  const {video} = ctx;
+  const p = video.autopilot;
+  const now = useNow();
+  const live = video.runs.filter((r) => r.status === 'running' || r.status === 'queued');
+  if (!live.length && (!p || p.status === 'stopped')) return null;
+  const say = (step: string, label: string) => {
+    if (step.startsWith('review:')) return `Checking ${label.replace(/^Check | \(Autopilot\)$/g, '')} against its gate`;
+    return `Working on ${label.replace(/ \((Claude|Autopilot)\)$/, '')}`;
+  };
+  const line = (log: string[]) => log.filter((l) => !/^(prompt:|claude |=== |[✓✗■])/.test(l) && l.trim()).at(-1)?.replace(/^→ /, '').slice(0, 160);
+  return (
+    <section className={`st-now is-${live.length ? 'busy' : p?.status ?? 'idle'}`} aria-label="Now" aria-live="polite">
+      <div className="st-now-head">
+        <span className="st-now-dot" aria-hidden="true" />
+        <Text variant="label">Now</Text>
+        <Text variant="caption" tone="secondary" className="st-grow">{p ? `Autopilot ${PILOT_WORD[p.status].replace(/^Autopilot /, '').toLowerCase()}` : 'Manual run'}</Text>
+        <Text variant="caption" tone="secondary" className="st-mono">{at(new Date(now).toISOString())}</Text>
+      </div>
+      {live.length ? live.map((r) => {
+        const since = Date.parse(r.startedAt ?? r.queuedAt);
+        const last = line(r.log);
+        return (
+          <div key={r.id} className="st-now-run">
+            <Text variant="body-s"><strong>{r.status === 'queued' ? `Waiting to start: ${r.label}` : say(r.step, r.label)}</strong></Text>
+            <Text variant="caption" tone="secondary" className="st-mono">{r.status === 'queued' ? 'queued' : 'for'} {took(now - since)}{last ? ` · ${last}` : ''}</Text>
+          </div>
+        );
+      }) : <Text variant="body-s">{p?.message}</Text>}
+    </section>
+  );
+}
+
+/** Autopilot's log: newest first, one row per step in a row (expand for each entry), times and how long runs took. */
 export function DecisionsList({ctx}: {ctx: VideoCtx}) {
   const {video} = ctx;
   const p = video.autopilot;
   const toast = useToast();
+  const [open, setOpen] = useState<Record<string, boolean>>({});
   if (!p) return null;
-  const name = (id: string) => video.steps.find((s) => s.id === id)?.name ?? id;
+  const name = (id: string) => video.steps.find((s) => s.id === id)?.name ?? (id || 'Autopilot');
   const undo = async (step: string) => {
     try {
       if (p.status === 'running') await api.autopilot(ctx.channel, ctx.slug, 'pause');
@@ -216,21 +280,73 @@ export function DecisionsList({ctx}: {ctx: VideoCtx}) {
       toast('Approval taken back. Autopilot is paused so it does not approve it again: Continue when ready.', {variant: 'neutral'});
     } catch (e) { toast((e as Error).message, {variant: 'error'}); }
   };
-  const visible = [...p.decisions].reverse();
+  const runOf = (id?: string) => (id ? video.runs.find((r) => r.id === id) : undefined);
+  const dur = (d: Decision) => {
+    const r = runOf(d.run);
+    if (!r) return '';
+    if (r.status === 'running' || r.status === 'queued') return r.status;
+    return r.startedAt && r.endedAt ? `${r.status === 'failed' ? 'failed after' : 'took'} ${took(Date.parse(r.endedAt) - Date.parse(r.startedAt))}` : r.status;
+  };
+  const groups = groupDecisions(p.decisions).slice(0, 40);
+  const firstApproved = new Set<string>();
   return (
-    <ul className="st-decisions">
-      {visible.slice(0, 40).map((d, i) => (
-        <li key={`${d.at}-${i}`} className={`is-${d.verdict.replace(' ', '-')}`}>
-          <StatusIcon value={d.verdict === 'approved' ? 'approved' : d.verdict === 'stopped' ? 'review' : d.verdict === 'sent back' ? 'changes' : 'stale'} />
-          <div className="st-pilot-what">
-            <Text variant="body-s"><button className="st-link" onClick={() => ctx.open('steps', d.step)}>{name(d.step)}</button> {d.verdict}</Text>
-            <Text variant="caption" tone="secondary">{d.reason} · {ago(d.at)}</Text>
-          </div>
-          {d.verdict === 'approved' && visible.findIndex((x) => x.step === d.step) === i && video.steps.find((s) => s.id === d.step)?.decision?.by === 'autopilot' &&
-            <Button size="sm" variant="ghost" icon="undo" onClick={() => undo(d.step)}>Undo</Button>}
-        </li>
-      ))}
-    </ul>
+    <ol className="st-timeline">
+      {groups.map((g, gi) => {
+        const last = g.items.at(-1)!;
+        const v = VERDICT[last.verdict] ?? VERDICT.warning;
+        const ran = g.items.filter((d) => d.verdict === 'started').length;
+        const checked = g.items.filter((d) => d.verdict === 'checking').length;
+        const outcome = [...g.items].reverse().find((d) => d.verdict !== 'started' && d.verdict !== 'checking');
+        const head = outcome ?? last;
+        const hv = VERDICT[head.verdict] ?? v;
+        const liveNow = g.items.some((d) => ['running', 'queued'].includes(runOf(d.run)?.status ?? '')) && gi === 0;
+        const key = `${g.step}-${g.items[0].at}`;
+        const canUndo = head.verdict === 'approved' && !firstApproved.has(g.step) && video.steps.find((s) => s.id === g.step)?.decision?.by === 'autopilot';
+        if (head.verdict === 'approved') firstApproved.add(g.step);
+        const counts = [ran ? `ran ${ran}×` : '', checked ? `checked ${checked}×` : ''].filter(Boolean).join(' · ');
+        return (
+          <li key={key} className={`st-tl is-${liveNow ? 'run' : hv.tone}`}>
+            <span className="st-tl-time st-mono">{at(head.at)}</span>
+            <span className="st-tl-mark" aria-hidden="true"><StatusIcon value={liveNow ? 'running' : hv.look} /></span>
+            <div className="st-tl-body">
+              <div className="st-tl-title">
+                <button className="st-link" onClick={() => ctx.open('steps', g.step)}>{name(g.step)}</button>
+                <span className={`st-tl-verdict is-${liveNow ? 'run' : hv.tone}`}>{liveNow ? (last.verdict === 'checking' ? 'checking…' : 'running…') : hv.word}</span>
+                {counts && <Text variant="caption" tone="secondary">{counts}</Text>}
+              </div>
+              <Text variant="caption" tone="secondary" className="st-tl-reason">{head.reason}</Text>
+              {g.items.length > 1 && (
+                <button className="st-link st-tl-more" aria-expanded={!!open[key]} onClick={() => setOpen((o) => ({...o, [key]: !o[key]}))}>{open[key] ? 'Hide steps' : `Show all ${g.items.length}`}</button>
+              )}
+              {open[key] && (
+                <ol className="st-tl-items">
+                  {[...g.items].reverse().map((d, i) => (
+                    <li key={`${d.at}-${i}`}>
+                      <span className="st-mono">{at(d.at)}</span>
+                      <span className={`st-tl-verdict is-${VERDICT[d.verdict]?.tone ?? 'warn'}`}>{VERDICT[d.verdict]?.word ?? d.verdict}</span>
+                      <span className="st-tl-reason">{d.reason}{dur(d) ? ` · ${dur(d)}` : ''}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+            {canUndo && <Button size="sm" variant="ghost" icon="undo" onClick={() => undo(g.step)}>Undo</Button>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** Plan ▸ Write ▸ Picture ▸ Produce, filled as stages finish (top of Activity). */
+export function StageStrip({video}: {video: VideoState}) {
+  return (
+    <ol className="st-strip" aria-label="Stages">
+      {STAGES.map((st) => {
+        const look = stageLook(video, st.id);
+        return <li key={st.id} className={`is-${look}`}><span className="st-strip-bar" /><Text variant="caption">{st.name}</Text><span className="st-sr">: {LOOK_WORD[look]}</span></li>;
+      })}
+    </ol>
   );
 }
 

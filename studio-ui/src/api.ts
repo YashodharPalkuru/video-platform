@@ -1,5 +1,5 @@
 /** Typed client for the vp studio server (cli/studio.ts). Every write sends x-vp-studio, which the server requires. */
-import type {ChannelProfile, ChannelSettings, Comment, InstallState, KeyStatus, NewChannel, PanelRef, RunState, SetupInfo, SkillInfo, VideoState, WorkspaceInfo} from '../../src/studio/api-types';
+import type {ChannelProfile, ChannelSettings, Comment, InstallState, ChatState, KeyStatus, NewChannel, PanelRef, RunState, SetupInfo, SkillInfo, VideoState, WorkspaceInfo} from '../../src/studio/api-types';
 import type {PanelView} from '../../src/studio/extension';
 
 export class ApiError extends Error {}
@@ -34,6 +34,9 @@ export const api = {
     call<{run: RunState}>('POST', `${v(ch, slug)}/runs`, body),
   runStage: (ch: string, slug: string, stage: string) => call<{started: number; video: VideoState}>('POST', `${v(ch, slug)}/stage/${enc(stage)}`, {}),
   autopilot: (ch: string, slug: string, cmd: 'start' | 'pause' | 'resume' | 'stop') => call<{video: VideoState}>('POST', `${v(ch, slug)}/autopilot/${cmd}`, {}),
+  chat: (ch: string, slug: string, text: string, about?: string) => call<ChatState>('POST', `${v(ch, slug)}/chat`, {text, about}),
+  chatStop: (ch: string, slug: string) => call<{ok: boolean}>('POST', `${v(ch, slug)}/chat/stop`, {}),
+  chatAct: (ch: string, slug: string, message: string, index: number, approve: boolean) => call<ChatState>('POST', `${v(ch, slug)}/chat/act`, {message, index, approve}),
   stopRun: (id: string) => call<{ok: boolean}>('POST', `/api/runs/${enc(id)}/stop`, {}),
   panel: (ch: string, p: PanelRef, slug?: string) => call<PanelView>('GET', slug ? `${v(ch, slug)}/panels/${enc(p.ext)}/${enc(p.id)}` : `/api/channels/${enc(ch)}/panels/${enc(p.ext)}/${enc(p.id)}`),
   /** URL of a channel file (images, audio, video: served with Range support). */

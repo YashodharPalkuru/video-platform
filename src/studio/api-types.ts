@@ -56,8 +56,32 @@ export type VideoState = {
   runs: RunState[]; panels: PanelRef[];
   /** Autopilot state of this video (null: never started). */
   autopilot?: AutopilotState | null;
+  /** The Claude chat about this video (src/studio/assistant.ts). */
+  chat?: ChatState;
 };
-export type AutopilotDecision = {step: string; at: string; verdict: 'approved' | 'sent back' | 'stopped' | 'warning'; reason: string; lang?: string};
+/** Claude chat (src/studio/assistant.ts): what it can do, and the conversation. */
+export type ChatAction =
+  | {do: 'run'; step: string; instruction?: string; langs?: string[]}
+  /** Take back the step's approval and every step after it that was made from it, then run the step with a fix. */
+  | {do: 'redo'; step: string; instruction: string}
+  | {do: 'approve'; step: string; reason: string}
+  | {do: 'sendBack'; step: string; reason: string}
+  | {do: 'autopilot'; cmd: 'start' | 'pause' | 'resume' | 'stop'}
+  | {do: 'comment'; text: string; step?: string; scene?: string};
+/** An action Claude proposes: nothing happens until the owner presses Approve (or Dismiss). */
+export type ChatActionResult = {action: ChatAction; label: string; state: 'proposed' | 'done' | 'failed' | 'dismissed'; message?: string};
+export type ChatMessage = {
+  id: string; role: 'you' | 'claude'; at: string; text: string;
+  /** Claude: thinking until its run ends; progress = what it is looking at now. */
+  status?: 'thinking' | 'done' | 'failed'; progress?: string; actions?: ChatActionResult[]; session?: string;
+  /** What the owner was looking at when they asked. */
+  about?: string;
+};
+export type ChatState = {version: 1; slug: string; messages: ChatMessage[]};
+
+export type AutopilotDecision = {step: string; at: string; verdict: 'approved' | 'sent back' | 'stopped' | 'warning' | 'started' | 'checking'; reason: string; lang?: string;
+  /** started/checking: the run it started (its log and how long it took). */
+  run?: string};
 export type AutopilotState = {
   version: 1; channel: string; slug: string; mode: 'draft';
   status: 'running' | 'paused' | 'blocked' | 'done' | 'stopped';

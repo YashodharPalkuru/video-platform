@@ -27,6 +27,8 @@ const MAX_DECISIONS = 200;
 export class AutopilotDriver {
   private active = new Map<string, {channel: string; root: string; slug: string}>();
   private busy = false;
+  private ticking = new Set<string>();
+  private pending = new Map<string, () => void>();
   constructor(private d: Deps) {
     // Pick up videos that were running when the studio stopped.
     for (const c of d.channels()) {
@@ -55,9 +57,18 @@ export class AutopilotDriver {
   get(root: string, ch: Channel, slug: string): PilotState | null { return this.read(this.file(root, ch, slug)); }
 
   command(cmd: 'start' | 'pause' | 'resume' | 'stop', channel: string, root: string, ch: Channel, slug: string) {
-    let p = this.get(root, ch, slug);
     const key = `${root}|${slug}`;
-    if (cmd === 'start' || !p) p = newPilot(channel, slug);
+    // A tick holds the state across awaits and saves it at the end: a command written meanwhile would be lost.
+    // Queue it and apply it right after that tick.
+    if (this.ticking.has(key)) { this.pending.set(key, () => this.command(cmd, channel, root, ch, slug)); return; }
+    let p = this.get(root, ch, slug);
+    // Start again keeps the log: a fresh set of tries, same history (the owner reads what happened before).
+    if (cmd === 'start' || !p) {
+      const prev = p?.decisions ?? [];
+      p = newPilot(channel, slug);
+      p.decisions = prev;
+      if (prev.length) p.decisions.push({step: '', at: p.startedAt, verdict: 'started', reason: 'Autopilot started again'});
+    }
     if (cmd === 'start' || cmd === 'resume') {
       if (p.status === 'blocked') {
         // The owner looked at what stopped it: give that step a fresh set of tries.
@@ -85,6 +96,17 @@ export class AutopilotDriver {
   }
 
   private async tick(channel: string, root: string, slug: string) {
+    const key = `${root}|${slug}`;
+    if (this.ticking.has(key)) return;
+    this.ticking.add(key);
+    try { await this.tickOnce(channel, root, slug); } finally {
+      this.ticking.delete(key);
+      const next = this.pending.get(key);
+      if (next) { this.pending.delete(key); next(); }
+    }
+  }
+
+  private async tickOnce(channel: string, root: string, slug: string) {
     let ch: Channel;
     try { ch = loadChannelAt(root); } catch { return; }
     const p = this.get(root, ch, slug);
@@ -118,6 +140,7 @@ export class AutopilotDriver {
         p.runs.push(r.id);
         p.tries[a.step] = (p.tries[a.step] ?? 0) + 1;
         delete p.instruction[a.step];
+        p.decisions.push({step: a.step, at: now, verdict: 'started', reason: a.why ?? 'Starting', run: r.id});
         return;
       }
       case 'review': {
@@ -126,6 +149,7 @@ export class AutopilotDriver {
         p.runs.push(r.id);
         p.reviewing[a.step] = a.fingerprint;
         p.tries[`review:${a.step}`] = (p.tries[`review:${a.step}`] ?? 0) + 1;
+        p.decisions.push({step: a.step, at: now, verdict: 'checking', reason: a.why ?? 'Checking', run: r.id});
         return;
       }
       case 'approve':

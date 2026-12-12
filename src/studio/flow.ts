@@ -22,8 +22,8 @@ export type PilotDecision = AutopilotDecision;
 export type PilotState = AutopilotState;
 
 export type Action =
-  | {kind: 'run'; step: string; langs?: string[]; instruction?: string}
-  | {kind: 'review'; step: string; fingerprint: string}
+  | {kind: 'run'; step: string; langs?: string[]; instruction?: string; why?: string}
+  | {kind: 'review'; step: string; fingerprint: string; why?: string}
   | {kind: 'approve'; step: string; reason: string}
   | {kind: 'reset'; steps: string[]}
   | {kind: 'unapprove'; step: string}
@@ -108,9 +108,19 @@ export const stageRuns = (v: VideoState, runs: RunState[], stage: StageId): Acti
 /** The JSON verdict a review run ends with: {"approve": bool, "reason": "...", "fix": "..."}. */
 export const parseReview = (text?: string): {approve: boolean; reason: string; fix?: string} | null => {
   if (!text) return null;
-  const m = text.match(/\{[^{}]*"approve"[^{}]*\}/g);
-  if (!m) return null;
-  try { const j = JSON.parse(m[m.length - 1]); return typeof j.approve === 'boolean' ? {approve: j.approve, reason: String(j.reason ?? '').slice(0, 300), fix: j.fix ? String(j.fix).slice(0, 2000) : undefined} : null; } catch { return null; }
+  // Scan back for the last balanced JSON object with "approve". Braces inside strings (script markers like {#ibm3})
+  // are fine: JSON.parse decides, not a brace-free pattern.
+  for (let end = text.lastIndexOf('}'); end >= 0; end = text.lastIndexOf('}', end - 1)) {
+    for (let start = text.lastIndexOf('{', end); start >= 0; start = text.lastIndexOf('{', start - 1)) {
+      const chunk = text.slice(start, end + 1);
+      if (!chunk.includes('"approve"')) continue;
+      try {
+        const j = JSON.parse(chunk);
+        if (j && typeof j.approve === 'boolean') return {approve: j.approve, reason: String(j.reason ?? '').slice(0, 300), fix: j.fix ? String(j.fix).slice(0, 2000) : undefined};
+      } catch { /* not this span: widen */ }
+    }
+  }
+  return null;
 };
 
 /** The end of a failed run's log, for the next try and the owner. */
@@ -135,7 +145,7 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
     if ((p.fixes[owner] ?? 0) >= MAX) return false;
     acts.push({kind: 'reset', steps: [owner, ...dependents(owner)].filter((x) => AUTOPILOT_SCOPE.includes(x))});
     acts.push({kind: 'note', decision: {step: from, at: now, verdict: 'sent back', reason: owner === from ? reason : `${reason} → ${by(owner)?.name ?? owner} again`}});
-    acts.push({kind: 'run', step: owner, instruction});
+    acts.push({kind: 'run', step: owner, instruction, why: `With the fix: ${instruction.slice(0, 200)}`});
     return true;
   };
   const nowMs = Date.parse(now);
@@ -170,12 +180,12 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
       const why = failureText(last);
       if (/not signed in|authentication|log ?in|\/login|credit balance|usage limit/i.test(last.log.slice(-12).join('\n'))) { acts.push({kind: 'block', step: id, message: `${s.name} could not run: ${lastLine(last)}. Sign Claude in (Setup), then Try again.`}); return acts; }
       if (s.runner === 'vp' || tries >= MAX_TRIES) { acts.push({kind: 'block', step: id, message: `${s.name} failed${tries > 1 ? ` ${tries} times` : ''}: ${lastLine(last)}`}); return acts; }
-      acts.push({kind: 'run', step: id, instruction: `The previous run of this step failed. What it printed last:\n${why}\nFix the cause and finish the step.${p.instruction[id] ? `\n\n${p.instruction[id]}` : ''}`});
+      acts.push({kind: 'run', step: id, instruction: `The previous run of this step failed. What it printed last:\n${why}\nFix the cause and finish the step.${p.instruction[id] ? `\n\n${p.instruction[id]}` : ''}`, why: `Last run failed: ${lastLine(last)}`});
       continue;
     }
     if (s.lane && r.langs?.length) {
       if (tries >= MAX_TRIES + (p.fixes[id] ?? 0)) { acts.push({kind: 'block', step: id, message: `${s.name} keeps coming out incomplete (${r.langs.join(', ')})`}); return acts; }
-      acts.push({kind: 'run', step: id, langs: r.langs});
+      acts.push({kind: 'run', step: id, langs: r.langs, why: `For ${r.langs.join(', ')}`});
       continue;
     }
     // A lane step is checked and approved once every language is made (others may still wait for their translation).
@@ -187,7 +197,7 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
     const unrun = s.runner === 'vp' && !s.lane && (!lastDone || Date.parse(lastDone.endedAt ?? lastDone.queuedAt) < needsAt);
     if (!s.outputs.length || s.status === 'todo' || s.status === 'changes' || outdated || unrun) {
       if (tries >= MAX_TRIES + (p.fixes[id] ?? 0)) { acts.push({kind: 'block', step: id, message: `${s.name} made no output after ${tries} runs`}); return acts; }
-      acts.push({kind: 'run', step: id, instruction: p.instruction[id]});
+      acts.push({kind: 'run', step: id, instruction: p.instruction[id], why: outdated ? `${src!.name} changed after it was made` : unrun ? 'What it reads changed' : s.status === 'changes' ? 'Changes were asked for' : tries ? `Try ${tries + 1}: the last run left no output` : 'Its inputs are ready'});
       continue;
     }
     // Outputs are here: gates first (cheap, measured), then Claude's review.
@@ -216,12 +226,12 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
     if (s.runner === 'vp') { approve(id, `${last ? `${last.command} finished` : 'Output present'}; checks pass.${warn}`); if (acts.at(-1)?.kind === 'pause') return acts; continue; }
     // Claude step: a read-only review against the gate, once per version of the outputs.
     const review = runs.find((x) => x.step === `review:${id}`);
-    if (p.reviewing[id] !== s.fingerprint) { acts.push({kind: 'review', step: id, fingerprint: s.fingerprint}); continue; }
+    if (p.reviewing[id] !== s.fingerprint) { acts.push({kind: 'review', step: id, fingerprint: s.fingerprint, why: p.reviewing[id] ? 'Its files changed since the last check' : `Checking against: ${s.gate}`}); continue; }
     if (!review || live(review)) continue;
     const verdict = review.status === 'done' ? parseReview(review.result) : null;
     if (!verdict) {
       if ((p.tries[`review:${id}`] ?? 0) >= 2) { acts.push({kind: 'block', step: id, message: `Could not get a review of ${s.name}: ${lastLine(review)}`}); return acts; }
-      acts.push({kind: 'review', step: id, fingerprint: s.fingerprint});
+      acts.push({kind: 'review', step: id, fingerprint: s.fingerprint, why: `The last check gave no verdict: ${lastLine(review)}`});
       continue;
     }
     if (verdict.approve) { approve(id, verdict.reason + warn); if (acts.at(-1)?.kind === 'pause') return acts; continue; }

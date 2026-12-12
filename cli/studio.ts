@@ -17,12 +17,15 @@ import {keyStatus, readProfile, setChannelKey, writeProfile, KEY_CATALOGUE} from
 import {listSkills, RULE_FILE, ruleFiles} from '../src/studio/rules';
 import {Installer} from './studio-install';
 import {ChannelAnswers, platformPins, renderChannel, suggestedDir, writeChannel} from '../src/scaffold/channel';
-import type {ChannelProfile, NewChannel} from '../src/studio/api-types';
+import type {ChannelProfile, NewChannel, VideoState} from '../src/studio/api-types';
 import {approvalBlock, listVideos, loadChannelAt, safePath, videoState, videoSummary, type StepState} from '../src/studio/state';
 import {Comment, newCommentId, readApprovals, readComments, syncSignoffs, writeJson} from '../src/studio/review';
 import {stepById} from '../src/studio/steps';
 import {Runner} from './studio-run';
 import {AutopilotDriver} from './studio-autopilot';
+import {StudioChat} from './studio-chat';
+import {dependents} from '../src/studio/flow';
+import type {ChatAction} from '../src/studio/assistant';
 import {AUTOPILOT, stageRuns} from '../src/studio/flow';
 import {STAGES, type StageId} from '../src/studio/steps';
 import {MODULES} from '../src/modules.gen';
@@ -133,8 +136,8 @@ const videoDir = (root: string, ch: ReturnType<typeof channelById>['ch'], slug: 
   return d;
 };
 
-const fullVideo = (channel: string, root: string, ch: ReturnType<typeof loadChannelAt>, slug: string) =>
-  ({...videoState(root, ch, slug), runs: runner.runsFor(channel, slug, root), panels: panelsFor({root, channel: ch, channelId: channel, slug, platform: PLATFORM}, 'video'), autopilot: autopilot.get(root, ch, slug)});
+const fullVideo = (channel: string, root: string, ch: ReturnType<typeof loadChannelAt>, slug: string): VideoState =>
+  ({...videoState(root, ch, slug), runs: runner.runsFor(channel, slug, root), panels: panelsFor({root, channel: ch, channelId: channel, slug, platform: PLATFORM}, 'video'), autopilot: autopilot.get(root, ch, slug), chat: chat.view({channel, root, ch, slug})});
 
 /**
  * Record a step or scene decision (approvals.json), mirror owner approvals into claims.json sign-offs, and run vp's
@@ -177,6 +180,41 @@ const autopilot = new AutopilotDriver({
   stop: (id) => runner.stop(id),
   decide: (o) => decide({...o, kind: 'step', by: AUTOPILOT}),
   channels: () => channels().map((c) => ({id: c.id, root: c.root})),
+});
+
+/** The chat's actions, done the way the owner's buttons do them. Approvals are Autopilot-style (no sign-off, no credit gate). */
+const chatAct = async (c: {channel: string; root: string; ch: ReturnType<typeof loadChannelAt>; slug: string}, a: ChatAction): Promise<string> => {
+  const v = videoState(c.root, c.ch, c.slug);
+  const step = 'step' in a && a.step ? v.steps.find((s) => s.id === a.step) : undefined;
+  if ('step' in a && a.step && !step) throw new Error(`no step ${a.step}`);
+  const run = (id: string, instruction?: string, langs?: string[]) => runner.start({channel: c.channel, root: c.root, slug: c.slug, step: id, langs, extra: {instruction}, reviewer: REVIEWER});
+  switch (a.do) {
+    case 'run': run(a.step, a.instruction, a.langs); return `Started ${step!.name}`;
+    case 'redo': {
+      const back = [a.step, ...dependents(a.step)].filter((id) => v.steps.find((s) => s.id === id)?.decision);
+      for (const id of back) await decide({...c, kind: 'step', id, status: null, by: REVIEWER});
+      run(a.step, a.instruction);
+      return `Started ${step!.name} again${back.length ? `; took back ${back.length} approval${back.length > 1 ? 's' : ''} after it` : ''}`;
+    }
+    case 'approve': await decide({...c, kind: 'step', id: a.step, status: 'approved', note: `Claude chat: ${a.reason}`, by: AUTOPILOT}); return `Approved ${step!.name}`;
+    case 'sendBack': await decide({...c, kind: 'step', id: a.step, status: null, by: REVIEWER}); return `Took back ${step!.name}`;
+    case 'autopilot':
+      if (a.cmd === 'start' && !runner.claudeInfo()?.available) throw new Error('Autopilot needs Claude Code signed in');
+      autopilot.command(a.cmd, c.channel, c.root, c.ch, c.slug); return `Autopilot: ${a.cmd}`;
+    case 'comment': {
+      const file = join(videoDir(c.root, c.ch, c.slug), 'comments.json');
+      const cm = readComments(file);
+      cm.comments.push(Comment.parse({id: newCommentId(), at: new Date().toISOString(), by: 'claude', text: a.text.slice(0, 4000), status: 'open', ...(a.step ? {step: a.step} : {}), ...(a.scene ? {scene: a.scene} : {})}));
+      writeJson(file, cm);
+      return `Left a note on ${step?.name ?? (a.scene ? `scene ${a.scene}` : 'the video')}`;
+    }
+  }
+};
+const chat: StudioChat = new StudioChat({
+  video: (c): VideoState => fullVideo(c.channel, c.root, c.ch, c.slug) as VideoState,
+  claude: () => runner.claudeCli(),
+  platform: PLATFORM,
+  act: chatAct,
 });
 
 const route = async (req: IncomingMessage, res: ServerResponse) => {
@@ -353,6 +391,21 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
         if (cmd === 'start' && !runner.claudeInfo()?.available) throw new HttpError(409, 'Autopilot needs Claude Code signed in: see Setup');
         autopilot.command(cmd as 'start', parts[2], root, ch, slug);
         return send(res, 200, {ok: true, video: fullVideo(parts[2], root, ch, slug)});
+      }
+      // Claude chat: GET the conversation, POST {text, about} to ask. The answer lands in the same file; the page polls.
+      if (parts[5] === 'chat' && req.method === 'GET') return send(res, 200, chat.view({channel: parts[2], root, ch, slug}));
+      if (parts[5] === 'chat' && parts[6] === 'stop' && req.method === 'POST') return send(res, 200, {ok: chat.stop({channel: parts[2], root, ch, slug})});
+      if (parts[5] === 'chat' && parts[6] === 'act' && req.method === 'POST') {
+        const b = await readBody(req);
+        try { return send(res, 200, await chat.decide({channel: parts[2], root, ch, slug}, String(b.message), Number(b.index), b.approve === true)); }
+        catch (e) { throw new HttpError(409, (e as Error).message); }
+      }
+      if (parts[5] === 'chat' && !parts[6] && req.method === 'POST') {
+        const b = await readBody(req);
+        const text = String(b.text ?? '').trim();
+        if (!text) throw new HttpError(400, 'empty message');
+        try { return send(res, 200, chat.ask({channel: parts[2], root, ch, slug}, text, b.about ? String(b.about).slice(0, 200) : undefined)); }
+        catch (e) { throw new HttpError(409, (e as Error).message); }
       }
       if (parts[5] === 'runs' && req.method === 'POST') {
         const b = await readBody(req);

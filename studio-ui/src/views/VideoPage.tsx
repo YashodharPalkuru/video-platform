@@ -42,7 +42,7 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
   useEffect(() => { refresh(); }, [refresh]);
   // Live while something runs; otherwise re-read when the window regains focus (files may have changed in an editor).
   // Autopilot counts as live too: the page follows it step by step without a reload.
-  const running = video?.runs.some((r) => r.status === 'running' || r.status === 'queued') || video?.autopilot?.status === 'running';
+  const running = video?.runs.some((r) => r.status === 'running' || r.status === 'queued') || video?.autopilot?.status === 'running' || video?.chat?.messages.some((m) => m.status === 'thinking');
   useEffect(() => { if (!running) return; const t = setInterval(refresh, 2500); return () => clearInterval(t); }, [running, refresh]);
   useEffect(() => { const on = () => refresh(); addEventListener('focus', on); return () => removeEventListener('focus', on); }, [refresh]);
 
