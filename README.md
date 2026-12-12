@@ -6,6 +6,7 @@ How a video gets made, for any channel. Channel-agnostic.
 |---|---|
 | `vp` CLI (`cli/`) | validate, voice, stills, render, make, approve, audition, panel, schema, channel |
 | Studio app (`vp studio`, `vp workspace`, `src/studio/`, `studio-ui/`) | local review app: walk a video topic → publish pack, review steps and scenes (stills, voice, render, claims), approve or comment; runs vp steps and Claude skills from a run queue; extension panels. See [docs/studio.md](docs/studio.md) |
+| `vp` CLI (`cli/`) | validate, voice, stills, render, make, queue, ledger, approve, audition, panel, schema, channel |
 | Engine (`src/engine/`) | storyboard validation, markers (`{#m}`, `"@m"`), quantities (`$q.*`), plan, credit gates + ledger, voice library |
 | Schema (`src/schema/`) | storyboard zod schema, `channel.yaml` schema |
 | Voice (`cli/voice/`, `cli/align/`) | ElevenLabs, Google, Azure, Sarvam, espeak, draft providers; aligners |
@@ -14,6 +15,8 @@ How a video gets made, for any channel. Channel-agnostic.
 | Visual standard (`src/standard`, `vp render`) | every render is scored by `cli/motion_bench.py` (pace + framing) against the platform default standard ([docs/standard.md](docs/standard.md), v1.0) merged with any `channel.yaml standard` overrides (`vp channel` prints the result); a final render that breaks it fails (`--allow-below-standard` overrides); scores go to `out/<slug>/<lang>/render.json` and the channel's review manifest (`paths.review`). `vp bench` compares render settings |
 | Transitions | `motion.transition` names; the channel passes a `Transition` component to `createVideoRoot` and lists names in `channel.yaml transitions` |
 | Render (`@studio/video-platform/render`) | `createVideoRoot(cfg)`: one Remotion composition per language |
+| Batch queue (`src/queue`, `vp queue`, `vp make --all`) | many videos × languages × steps in one run; resumable (status file per job), limits per kind of work, time estimates learned from history, paid jobs held until `--confirm`. See [docs/queue-and-costs.md](docs/queue-and-costs.md) |
+| Cost ledger (`src/ledger`, `vp ledger`) | every paid call and render in one ledger; reports in ₹ and USD; money caps (`budget.spend`) on top of credit caps |
 
 | Assets (`src/assets/`, `vp asset`) | line-art icons and wordless diagrams in the channel style: Claude (skill video-assets) or a person writes SVG; `vp asset check` validates (viewBox, live area, one stroke, no fills but dots, one accent, no text) and `save` normalises to the kit part format, writes `assets/<kind>s/<name>.svg` + metadata (description, licence, hash) and `assets/index.json` for video-core `registerIcons()`; `missing` finds icon names a storyboard uses that nothing provides; `sheet` draws a light/dark contact sheet. No image APIs. See [docs/assets.md](docs/assets.md) |
 | Skills (`skills/`, Claude plugin) | 9 channel-agnostic skills (topics → performance). They read `channel.yaml`, the channel's `playbook/` and `lessons/`. See `skills/README.md` |
@@ -78,7 +81,7 @@ Published by Actions → **Release** (main; publish on + `confirm_version`) as `
 
 ## Credits
 
-Paid voice runs need script + draft approval (`vp approve`), `--final --confirm`, and stay under `budget.perRun` / `budget.perMonth` from `channel.yaml`. Every paid call is written to the ledger. Keys come from `.env` (never committed).
+Paid voice runs need script + draft approval (`vp approve`), `--final --confirm`, and stay under `budget.perRun` / `budget.perMonth` (credits) and, when set, `budget.spend` (money, ₹ or USD) from `channel.yaml`. Every paid call and every render is written to the ledger; `vp ledger` shows the spend. Keys come from `.env` (never committed).
 
 ## Status
 

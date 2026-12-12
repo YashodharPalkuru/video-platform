@@ -1,0 +1,87 @@
+/**
+ * Batch queue data model. A queue is a list of jobs (one vp command each) with dependencies, saved as files so a
+ * crash, Ctrl-C or reboot loses nothing: `vp queue run` picks up where it stopped.
+ *
+ *   <out>/queue/<id>/queue.json         the plan: jobs, commands, dependencies, estimates (written once)
+ *   <out>/queue/<id>/jobs/<job>.json    one status file per job (the runner rewrites it on every change)
+ *   <out>/queue/<id>/logs/<job>.log     the command's stdout + stderr
+ *   <out>/queue/<id>/run.lock           pid of the runner while it runs; cancel = request to stop
+ */
+
+/** Built-in steps. Any vp command can be a job (`args`); the step name is for display, grouping and estimates. */
+export type Step = 'validate' | 'voice' | 'stills' | 'render' | (string & {});
+
+/**
+ * Concurrency class. Each slot has its own limit, under the queue-wide one:
+ *   paid: jobs that spend money: ONE at a time, so each job's cap check sees the previous job's spend
+ *   render, stills: Chrome-heavy, already parallel inside (Remotion workers)
+ *   light: validate, draft voice, other quick work
+ */
+export type Slot = 'paid' | 'render' | 'stills' | 'light' | (string & {});
+export const DEFAULT_LIMITS: Record<string, number> = {paid: 1, render: 1, stills: 1, light: 4};
+
+export type JobEstimate = {seconds?: number; credits?: number; usd?: number};
+
+export type JobSpec = {
+  /** Unique in the queue, readable: <slug>.<lang>.<step> or <slug>.<step>. */
+  id: string;
+  slug: string;
+  lang?: string;
+  step: Step;
+  /** vp arguments, e.g. ["render", "demo", "--lang", "te"]. */
+  args: string[];
+  /** Job ids that must finish (done) first. */
+  after: string[];
+  slot: Slot;
+  /** Spends money: held until the run is started with confirmation. */
+  paid?: boolean;
+  estimate?: JobEstimate;
+};
+
+/**
+ * pending   waiting for its turn or its dependencies
+ * running   started (a stale "running" from a dead runner goes back to pending on resume)
+ * done      exit code 0
+ * failed    non-zero exit (retried with --retry-failed)
+ * blocked   a dependency failed or is blocked
+ * held      paid job; the run was not confirmed (vp queue run --confirm)
+ */
+export type JobStatus = 'pending' | 'running' | 'done' | 'failed' | 'blocked' | 'held';
+
+export type JobState = {
+  id: string;
+  status: JobStatus;
+  attempts: number;
+  startedAt?: string;
+  endedAt?: string;
+  seconds?: number;
+  exitCode?: number | null;
+  /** Last lines of output on failure, or why the job is blocked/held. */
+  reason?: string;
+  pid?: number;
+};
+
+export type QueueOptions = {
+  /** What was asked, for the record (and the studio). */
+  steps: Step[];
+  mode?: 'draft' | 'final';
+  finalVoice?: boolean;
+  /** Voice provider for every voice job (vp voice --provider), e.g. espeak on Linux. Default: the voice command's own choice. */
+  voiceProvider?: string;
+  allowBelowStandard?: boolean;
+};
+
+export type QueueSpec = {
+  version: 1;
+  id: string;
+  createdAt: string;
+  title: string;
+  /** Channel root (absolute): every job runs there. */
+  channelRoot: string;
+  options: QueueOptions;
+  jobs: JobSpec[];
+};
+
+export type RunnerInfo = {pid: number; startedAt: string; host: string; alive: boolean; stopRequested: boolean};
+
+export type QueueView = QueueSpec & {states: Record<string, JobState>; runner?: RunnerInfo};

@@ -1,7 +1,7 @@
 node_modules/
 out/
 public/voice/
-ledger/
+/ledger/
 .env
 .env.*
 *.log
@@ -12,3 +12,5 @@ __pycache__/
 # The studio UI bundle is committed (built with the private design-system package; CI cannot fetch it)
 !studio-ui/dist/
 studio-ui/node_modules/
+examples/*/public/voice/
+examples/*/ledger/
