@@ -54,6 +54,16 @@ export type VideoState = {
   steps: StepState[]; scenes: SceneState[]; claims: Claim[] | null; gates: Gates; comments: Comment[]; docs: string[];
   progress: {done: number; total: number};
   runs: RunState[]; panels: PanelRef[];
+  /** Autopilot state of this video (null: never started). */
+  autopilot?: AutopilotState | null;
+};
+export type AutopilotDecision = {step: string; at: string; verdict: 'approved' | 'sent back' | 'stopped' | 'warning'; reason: string; lang?: string};
+export type AutopilotState = {
+  version: 1; channel: string; slug: string; mode: 'draft';
+  status: 'running' | 'paused' | 'blocked' | 'done' | 'stopped';
+  startedAt: string; updatedAt: string; message: string;
+  tries: Record<string, number>; fixes: Record<string, number>; instruction: Record<string, string>; reviewing: Record<string, string>;
+  decisions: AutopilotDecision[]; runs: string[];
 };
 export type VideoSummary = {
   slug: string; title: string; langs: string[]; progress: {done: number; total: number};

@@ -76,7 +76,7 @@ function Start({s, channel, reload, open}: {s: ChannelSettings; channel: Channel
           </li>
         ))}
       </ol>
-      {install && install.status !== 'done' && <pre className="st-log" aria-label="npm install log">{install.log.slice(-40).join('\n')}</pre>}
+      {install && install.status !== 'done' && <pre className="st-log" tabIndex={0} aria-label="npm install log">{install.log.slice(-40).join('\n')}</pre>}
       <Text as="h2" variant="title">This computer</Text>
       <SetupChecks compact />
     </div>

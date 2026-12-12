@@ -1,7 +1,7 @@
 /** The workflow, one step at a time: what it made, what to check, approve or ask for changes, run it again. */
 import {useEffect, useState} from 'react';
 import {Alert, Badge, Button, Checkbox, Icon, Select, Text, Textarea, useToast} from '../ui';
-import type {OutputFile, StepState, VideoState} from '../../../src/studio/api-types';
+import type {GateCheck, OutputFile, StepState, VideoState} from '../../../src/studio/api-types';
 import type {VideoCtx} from './VideoPage';
 import {Status, StatusIcon, statusLabel} from '../status';
 import {FileView} from '../parts/FileView';
@@ -12,6 +12,7 @@ import {CommentBox, CommentList} from '../parts/Comments';
 import {ago, bytes, langName, useDraft} from '../format';
 import {api} from '../api';
 import {appendSpoken, MicButton} from '../parts/Dictation';
+import {StageBar} from './Stages';
 
 /** The step a page opens on: the one in the URL, else the first that waits for you, else the next to run. */
 export const pickStep = (video: VideoState, item?: string) =>
@@ -28,20 +29,7 @@ export function StepsView({ctx, item}: {ctx: VideoCtx; item?: string}) {
         <Select label={`Step ${video.steps.indexOf(current) + 1} of ${video.steps.length}`} value={current.id} onChange={(e) => ctx.open('steps', e.target.value)}
           options={video.steps.map((s, i) => ({value: s.id, label: `${String(i + 1).padStart(2, '0')} ${s.name} · ${statusLabel(running(s.id) ? 'running' : s.status)}`}))} />
       </div>
-      <nav className="st-steps" aria-label="Steps">
-        <ol>
-          {video.steps.map((s, i) => (
-            <li key={s.id}>
-              <button className={`st-step is-${running(s.id) ? 'running' : s.status}${s.id === current.id ? ' is-current' : ''}${s.status === 'skip' ? ' is-skip' : ''}`} aria-current={s.id === current.id ? 'step' : undefined} onClick={() => ctx.open('steps', s.id)}>
-                <span className="st-step-n">{String(i + 1).padStart(2, '0')}</span>
-                <span className="st-step-name">{s.name}</span>
-                {s.openComments > 0 && <span className="st-count" title={`${s.openComments} open comments`}>{s.openComments}</span>}
-                <StatusIcon value={running(s.id) ? 'running' : s.status} />
-              </button>
-            </li>
-          ))}
-        </ol>
-      </nav>
+      <StageBar ctx={ctx} stage={current.stage} current={current.id} />
       <StepDetail ctx={ctx} step={current} />
     </div>
   );
@@ -104,6 +92,12 @@ function StepDetail({ctx, step}: {ctx: VideoCtx; step: StepState}) {
       {(step.id === 'visuals' || step.id === 'voice') && video.gates && <GateNote ctx={ctx} />}
 
       <StandardNote standard={step.standard} />
+      {step.outdatedBy && (
+        <Alert variant="neutral" title={`${video.steps.find((s) => s.id === step.outdatedBy)?.name} changed after this was made`}>
+          Run it again so it matches.{video.autopilot?.status === 'running' ? ' Autopilot will do that about a minute after the last edit.' : ''}
+        </Alert>
+      )}
+      {(step.checks ?? []).filter((c) => !c.ok).map((c, i) => <GateCheckNote key={`${c.at}-${c.lang ?? ''}-${i}`} ctx={ctx} check={c} />)}
       {groups.map((g) => (
         <section key={g.key} className="st-output">
           <div className="st-row">
@@ -153,7 +147,7 @@ function StepDetail({ctx, step}: {ctx: VideoCtx; step: StepState}) {
           {run ? (
             <div className="st-row st-wrap st-decide"><Button icon="refresh-cw" loading disabled>{run.status === 'queued' ? 'Queued' : 'Running'}</Button><Text variant="body-s" tone="secondary">Follow it in the Claude pane.</Text></div>
           ) : step.outputs.length > 0 ? (
-            <Decide ctx={ctx} kind="step" id={step.id} state={step.status} blocked={standardBlock(step.standard)}
+            <Decide ctx={ctx} kind="step" id={step.id} state={step.status} blocked={standardBlock(step.standard) ?? checksBlock(step) ?? undefined}
               extra={!runOpen && <Button icon={step.runner === 'claude' ? 'zap' : 'play'} variant="ghost" onClick={() => setRunOpen(true)}>{step.runner === 'claude' && comments.some((c) => c.status === 'open') ? 'Revise with comments' : 'Run again'}</Button>} />
           ) : (
             <div className="st-row st-wrap st-decide">
@@ -164,6 +158,30 @@ function StepDetail({ctx, step}: {ctx: VideoCtx; step: StepState}) {
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * A visual-standard gate that fails at this step: the failures in plain words, and Fix with Claude, which reruns the
+ * step that owns the problem with the failures as its instruction. Estimates warn; measured results block approval.
+ */
+function GateCheckNote({ctx, check}: {ctx: VideoCtx; check: GateCheck}) {
+  const toast = useToast();
+  const owner = check.fix ? ctx.video.steps.find((s) => s.id === check.fix!.step) : undefined;
+  const fix = async () => {
+    try {
+      await api.run(ctx.channel, ctx.slug, {step: check.fix!.step, extra: {instruction: check.fix!.instruction}});
+      toast(`${owner?.name ?? check.fix!.step} is running again with these failures as its instruction`, {variant: 'success'});
+      await ctx.refresh();
+    } catch (e) { toast((e as Error).message, {variant: 'error'}); }
+  };
+  const busy = ctx.video.runs.some((r) => r.step === check.fix?.step && (r.status === 'running' || r.status === 'queued'));
+  return (
+    <Alert variant={check.estimated ? 'warning' : 'error'} title={`${check.estimated ? 'Likely below' : 'Below'} the visual standard${check.lang ? ` (${langName(check.lang)})` : ''}${check.estimated ? ': estimated before the voice and render' : ''}`}>
+      <ul className="st-gatefails">{check.fails.slice(0, 8).map((f) => <li key={f}>{f}</li>)}{check.fails.length > 8 && <li>and {check.fails.length - 8} more</li>}</ul>
+      {check.advice && <Text variant="body-s">{check.advice}</Text>}
+      {check.fix && <div className="st-row"><Button size="sm" variant="primary" icon="zap" loading={busy} disabled={busy} onClick={fix}>Fix with Claude{owner && owner.id !== check.at ? ` (${owner.name})` : ''}</Button></div>}
+    </Alert>
   );
 }
 
@@ -180,6 +198,12 @@ function GateNote({ctx}: {ctx: VideoCtx}) {
     </div>
   );
 }
+
+/** Measured early-gate failures block approval (the server refuses too); estimates only warn. */
+const checksBlock = (step: StepState) => {
+  const hard = (step.checks ?? []).filter((c) => !c.ok && !c.estimated);
+  return hard.length ? `Below the visual standard: ${hard.flatMap((c) => c.fails).slice(0, 2).join('; ')}` : null;
+};
 
 /** Outputs grouped by label (and language, showing the picked language first). */
 const groupOutputs = (outs: OutputFile[], lang: string) => {

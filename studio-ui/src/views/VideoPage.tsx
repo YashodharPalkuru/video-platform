@@ -13,6 +13,7 @@ import {WatchView} from './WatchView';
 import {ClaimsView} from './ClaimsView';
 import {CommentsView} from './CommentsView';
 import {ExtensionPanel} from './ExtensionPanel';
+import {AutopilotBar, StageNav} from './Stages';
 
 export type VideoCtx = {
   channel: string; slug: string; video: VideoState; lang: string;
@@ -30,6 +31,8 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
   const setLang = (l: string) => { setLangState(l); try { localStorage.setItem(langKey, l); } catch { /* private mode */ } };
   /** The Claude pane sits beside the page from 1280 px (remembered per browser); narrower, it opens as a sheet. */
   const wide = useMedia('(min-width: 1280px)');
+  /** The four stages sit in a left column from 1012 px; narrower, the stage bar on the Steps tab is enough. */
+  const roomy = useMedia('(min-width: 1012px)');
   const [paneOpen, setPaneOpenState] = useState(() => { try { return localStorage.getItem('vp-studio-pane') !== 'closed'; } catch { return true; } });
   const setPaneOpen = (v: boolean) => { setPaneOpenState(v); try { localStorage.setItem('vp-studio-pane', v ? 'open' : 'closed'); } catch { /* private mode */ } };
   const [sheet, setSheet] = useState(false);
@@ -38,7 +41,8 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
   }, [channel.id, slug]);
   useEffect(() => { refresh(); }, [refresh]);
   // Live while something runs; otherwise re-read when the window regains focus (files may have changed in an editor).
-  const running = video?.runs.some((r) => r.status === 'running' || r.status === 'queued');
+  // Autopilot counts as live too: the page follows it step by step without a reload.
+  const running = video?.runs.some((r) => r.status === 'running' || r.status === 'queued') || video?.autopilot?.status === 'running';
   useEffect(() => { if (!running) return; const t = setInterval(refresh, 2500); return () => clearInterval(t); }, [running, refresh]);
   useEffect(() => { const on = () => refresh(); addEventListener('focus', on); return () => removeEventListener('focus', on); }, [refresh]);
 
@@ -77,7 +81,13 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
   const live = video.runs.filter((r) => r.status === 'running' || r.status === 'queued').length;
   const pane = <ClaudePane ctx={ctx} about={about} onClose={wide ? () => setPaneOpen(false) : undefined} inSheet={!wide} />;
   return (
-    <div className={`st-video${wide && paneOpen ? ' has-pane' : ''}${(tab === 'scenes' && route.item) || tab === 'watch' ? ' is-focus' : ''}`}>
+    <div className={`st-video${wide && paneOpen ? ' has-pane' : ''}${roomy ? ' has-stages' : ''}${(tab === 'scenes' && route.item) || tab === 'watch' ? ' is-focus' : ''}`}>
+      {roomy && (
+        <aside className="st-stages-col">
+          <a className="st-back" href={`#/${encodeURIComponent(channel.id)}`}><Icon name="arrow-left" size="sm" />All videos</a>
+          <StageNav ctx={ctx} current={pickStep(video, tab === 'steps' ? route.item : undefined).stage} />
+        </aside>
+      )}
       <div className="st-page">
         <header className="st-head">
           <div className="st-head-title">
@@ -96,6 +106,7 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
             {(!wide || !paneOpen) && <Button icon="claude" count={live || undefined} onClick={() => (wide ? setPaneOpen(true) : setSheet(true))} aria-expanded={wide ? paneOpen : sheet}>Claude</Button>}
           </div>
         </header>
+        <AutopilotBar ctx={ctx} />
         <NeedsYou ctx={ctx} />
         <Tabs label="Video" value={tabs.some((t) => t.id === tab && !t.disabled) ? tab : 'steps'} onChange={(id) => go({channel: channel.id, slug, tab: id})}
           tabs={tabs.map((t) => ({...t, content: t.id === tab || (!tabs.some((x) => x.id === tab) && t.id === 'steps') ? t.content : null}))} />

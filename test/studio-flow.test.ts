@@ -124,3 +124,15 @@ test('autopilot: an edited script reruns what was made from it, after the edit s
   const later = autopilotTick(v, [], p, undefined, new Date(T0 + 120_000).toISOString());
   assert.deepEqual(later.filter((a) => a.kind === 'unapprove').map((a) => (a as any).step), ['visuals', 'thumbnail']);
 });
+
+test('autopilot: a failed run retries with what went wrong, never blind; sign-in errors stop at once', () => {
+  const v = video({});
+  const p = newPilot('c', 'v');
+  p.tries.topic = 1;
+  const retry = autopilotTick(v, [run('topic', 'failed', {log: ['→ Read brief.md', 'Error: research.md is missing']})], p);
+  assert.equal(retry[0].kind, 'run');
+  assert.match((retry[0] as any).instruction, /previous run of this step failed[\s\S]*research.md is missing/);
+  const auth = autopilotTick(v, [run('topic', 'failed', {log: ['✗ Authentication error: not signed in']})], p);
+  assert.equal(auth[0].kind, 'block');
+  assert.match((auth[0] as any).message, /Sign Claude in/);
+});

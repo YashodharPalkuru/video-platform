@@ -72,8 +72,9 @@ export function App() {
         {!claudeOk && <a className="st-header-warn" href={href({channel: PAGE.setup})} aria-label="Claude needs sign-in: open Setup"><Icon name="triangle-alert" /><span>Claude needs sign-in</span></a>}
         <ProfileMenu key={location.hash} ws={ws} channel={channel} />
       </header>
-      <div className={`st-body${side && !narrow ? '' : ' is-single'}`}>
-        {side && (narrow ? <Sheet open={menu} onClose={() => setMenu(false)} title={channel!.name}>{side}</Sheet> : <aside className="st-side">{side}</aside>)}
+      {/* A video page shows its four stages on the left instead of the video list (switch videos in the breadcrumb or Home). */}
+      <div className={`st-body${side && !narrow && !video ? '' : ' is-single'}`}>
+        {side && (narrow ? <Sheet open={menu} onClose={() => setMenu(false)} title={channel!.name}>{side}</Sheet> : !video && <aside className="st-side">{side}</aside>)}
         <main id="st-main" tabIndex={-1} className="st-main">{page}</main>
       </div>
     </div>

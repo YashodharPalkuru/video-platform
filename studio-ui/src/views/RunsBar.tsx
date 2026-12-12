@@ -48,7 +48,7 @@ function RunRow({ctx, r, open, onToggle}: {ctx: VideoCtx; r: RunState; open: boo
         <Text variant="caption" tone="secondary">{live ? (r.startedAt ? `started ${ago(r.startedAt)}` : 'waiting for the queue') : ago(r.endedAt)}</Text>
         {live && <Button size="sm" variant="ghost" icon="x" onClick={async () => { await api.stopRun(r.id).catch((e) => toast(e.message, {variant: 'error'})); ctx.refresh(); }}>Stop</Button>}
       </div>
-      {open && <pre ref={log} className="st-log" aria-live={live ? 'polite' : undefined}>{r.log.join('\n') || 'No output yet'}</pre>}
+      {open && <pre ref={log} className="st-log" tabIndex={0} aria-label={`${r.label} log`} aria-live={live ? 'polite' : undefined}>{r.log.join('\n') || 'No output yet'}</pre>}
       {!live && r.result && open && <Text as="p" variant="body-s" className="st-run-result">{r.result}</Text>}
     </div>
   );

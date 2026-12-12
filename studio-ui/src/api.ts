@@ -32,6 +32,8 @@ export const api = {
   setComment: (ch: string, slug: string, id: string, status: Comment['status']) => call<{comment: Comment}>('PATCH', `${v(ch, slug)}/comments/${enc(id)}`, {status}),
   run: (ch: string, slug: string, body: {step?: string; langs?: string[]; action?: {ext: string; panel: string; id: string}; extra?: Record<string, unknown>}) =>
     call<{run: RunState}>('POST', `${v(ch, slug)}/runs`, body),
+  runStage: (ch: string, slug: string, stage: string) => call<{started: number; video: VideoState}>('POST', `${v(ch, slug)}/stage/${enc(stage)}`, {}),
+  autopilot: (ch: string, slug: string, cmd: 'start' | 'pause' | 'resume' | 'stop') => call<{video: VideoState}>('POST', `${v(ch, slug)}/autopilot/${cmd}`, {}),
   stopRun: (id: string) => call<{ok: boolean}>('POST', `/api/runs/${enc(id)}/stop`, {}),
   panel: (ch: string, p: PanelRef, slug?: string) => call<PanelView>('GET', slug ? `${v(ch, slug)}/panels/${enc(p.ext)}/${enc(p.id)}` : `/api/channels/${enc(ch)}/panels/${enc(p.ext)}/${enc(p.id)}`),
   /** URL of a channel file (images, audio, video: served with Range support). */

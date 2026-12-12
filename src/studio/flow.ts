@@ -9,7 +9,7 @@
  * then stops for the owner. It never runs paid voice, a final render, uploads, or signs anything off for the owner:
  * its approvals are by "autopilot", which `vp check --stage upload` does not count as a human sign-off.
  */
-import type {RunState, StepState, VideoState} from './api-types';
+import type {AutopilotDecision, AutopilotState, RunState, StepState, VideoState} from './api-types';
 import {STEPS, type StageId} from './steps';
 
 export const AUTOPILOT = 'autopilot';
@@ -18,22 +18,8 @@ export const AUTOPILOT_SCOPE = ['topic', 'research', 'script', 'visuals', 'claim
 export const MAX_FIXES = 2;
 export const MAX_TRIES = 3;
 
-export type PilotDecision = {step: string; at: string; verdict: 'approved' | 'sent back' | 'stopped' | 'warning'; reason: string; lang?: string};
-export type PilotState = {
-  version: 1; channel: string; slug: string; mode: 'draft';
-  status: 'running' | 'paused' | 'blocked' | 'done' | 'stopped';
-  startedAt: string; updatedAt: string;
-  /** One line for the banner: what it is doing, why it stopped, or "Your turn: watch the draft". */
-  message: string;
-  tries: Record<string, number>; fixes: Record<string, number>;
-  /** Instruction for the next run of a step (a gate's failures, a review's fix). */
-  instruction: Record<string, string>;
-  /** Review started for this step at this output fingerprint. */
-  reviewing: Record<string, string>;
-  decisions: PilotDecision[];
-  /** Run ids Autopilot started (Stop stops these). */
-  runs: string[];
-};
+export type PilotDecision = AutopilotDecision;
+export type PilotState = AutopilotState;
 
 export type Action =
   | {kind: 'run'; step: string; langs?: string[]; instruction?: string}
@@ -127,6 +113,8 @@ export const parseReview = (text?: string): {approve: boolean; reason: string; f
   try { const j = JSON.parse(m[m.length - 1]); return typeof j.approve === 'boolean' ? {approve: j.approve, reason: String(j.reason ?? '').slice(0, 300), fix: j.fix ? String(j.fix).slice(0, 2000) : undefined} : null; } catch { return null; }
 };
 
+/** The end of a failed run's log, for the next try and the owner. */
+const failureText = (r: RunState) => r.log.filter((l) => !/^[✓✗■]/.test(l)).slice(-8).join('\n').slice(-1500);
 const lastLine = (r: RunState) => r.log.filter((l) => !/^[✓✗■]/.test(l)).at(-1)?.slice(0, 200) ?? `exit ${r.code ?? '?'}`;
 
 /**
@@ -171,8 +159,12 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
     const tries = p.tries[id] ?? 0;
     // A run that failed after the outputs were made: try again, then stop.
     if (last && last.status === 'failed' && Date.parse(last.endedAt ?? last.queuedAt) > (s.updated ?? 0)) {
-      if (tries >= MAX_TRIES) { acts.push({kind: 'block', step: id, message: `${s.name} failed ${tries} times: ${lastLine(last)}`}); return acts; }
-      acts.push({kind: 'run', step: id, ...(r.langs ? {langs: r.langs} : {}), instruction: p.instruction[id]});
+      // Retrying blind wastes a run: stop at once when nothing would change (sign-in, a vp command that fails the same
+      // way every time); a Claude step tries again with what went wrong as its instruction.
+      const why = failureText(last);
+      if (/not signed in|authentication|log ?in|\/login|credit balance|usage limit/i.test(last.log.slice(-12).join('\n'))) { acts.push({kind: 'block', step: id, message: `${s.name} could not run: ${lastLine(last)}. Sign Claude in (Setup), then Try again.`}); return acts; }
+      if (s.runner === 'vp' || tries >= MAX_TRIES) { acts.push({kind: 'block', step: id, message: `${s.name} failed${tries > 1 ? ` ${tries} times` : ''}: ${lastLine(last)}`}); return acts; }
+      acts.push({kind: 'run', step: id, instruction: `The previous run of this step failed. What it printed last:\n${why}\nFix the cause and finish the step.${p.instruction[id] ? `\n\n${p.instruction[id]}` : ''}`});
       continue;
     }
     if (s.lane && r.langs?.length) {
