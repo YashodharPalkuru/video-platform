@@ -22,19 +22,40 @@ The playbook holds the channel's **design frame**: theme, fonts and roles, accen
 
 ## 1. Visual plan
 
-Columns: scene id (section prefix + 2 digits) · narration (first words and markers) · shot type (real object | map | device | globe/space | diagram | data | type | breath) · what the viewer sees (hero object and what changes) · motion (camera + element moves) · beats (one big beat per clause: its `{#marker}` and the gap to the next beat) · component (existing, NEW-CORE, NEW-CHANNEL or NEW-ASSET) · assets (ids) · accent (the one accent element) · sfx (optional).
+Columns: scene id (section prefix + 2 digits) · ground (§Grounds below) · narration (first words and markers) · shot type (real object | map | device | globe/space | diagram | data | type | breath) · what the viewer sees (hero object and what changes) · motion (camera + element moves) · beats (one big beat per clause: its `{#marker}` and the gap to the next beat) · component (existing, NEW-CORE, NEW-CHANNEL or NEW-ASSET) · assets (ids) · accent (the one accent element) · sfx (optional).
 
 Shot rules:
 - Show the real thing first, then the diagram.
 - The hero object is big and cropped, never small in empty space.
 - No more than 2 scenes in a row of the same shot type.
 - **Visual standard: the platform default (`docs/standard.md` in video-platform; in a channel repo under `node_modules/`, and `vp channel` prints the resolved numbers) plus the channel's additions (`channel.yaml standard.doc`, usually `playbook/visual-standard.md`), which win where they differ.** Read both before planning. In short: nothing frozen > 1.5 s, a big change at least every 2.8 s, one big beat per clause (a change of at least 1% of the screen: caption swap, card, counter, filled shape, camera reframe); thin lines never carry a beat alone; pull back to the whole picture after a close-up resolves; hard cuts inside a section, transitions only at section changes.
+- **Variety (gate: `vp variety`, docs/standard.md §10):** every section opens on a new ground, no more than 3 scenes in a row on one ground, 4+ grounds per video, a transition into every section, no component in more than 20% of scenes, never the same component three times in a row. Plan grounds per section in the visual plan first, then vary within the section.
+- **Character:** if the channel has a presenter character (avatar component in the registry), use it in about 1 scene in 10: introducing a question, reacting to a surprise, pointing at the key object. Never as filler.
+- **No decoration that frames nothing:** no moving grey panels or discs behind content to keep the picture "alive". Motion comes from the content (the next beat, a counter, a camera reframe). Rendered frames fail on empty tonal panels (`maxEmptyPanel`).
 - Give every clause its beat and the word it lands on.
 - One accent per scene, in the playbook's design frame.
 - The narration must match the picture.
 - Quantities show both unit systems on screen where the channel's languages differ in units (`{q:key}`).
 - On-screen text ≤ `factcheck.screenWords` and never copies the narration.
 - Transitions only from `channel.yaml transitions`; sounds only from `channel.yaml sounds` or licensed files.
+
+### Grounds
+
+A ground is the scene's background (`scene.ground`; unset = `meta.theme`). Names come from `channel.yaml grounds` (the kit's list); a channel playbook may rename or restrict them. The @studio/video-core set and when to use each:
+
+| Ground | Use when |
+|---|---|
+| `paper` | Main teaching ground: words, cards, diagrams, treated photos and cutouts |
+| `ink` | Hooks, tension, space and night scenes, big numbers |
+| `blueprint` | Mechanisms, cutaways, measurements, how a part is built |
+| `deep` | Electronics, computing, data, "inside the machine" |
+| `accent` | At most one or two beats per video: the thesis, the twist, a section title |
+| `photo` | The scene fills the frame with treated media (photo, b-roll, map) |
+| `light` | Calm explanation on a cool off-white (flatter than paper) |
+
+`dark` is an old name for `ink`: same look, so the variety gate counts them as one ground.
+
+A typical rotation: cold open `ink` or `photo` → primer `paper` → mechanism `blueprint` or `deep` → history `paper` with treated archival images → twist `accent` beat then `ink` → close `paper`. Break long sections every 2–3 scenes (`paper` ↔ `ink`, or a `photo` beat).
 
 ## 2. Gap check
 
@@ -86,13 +107,14 @@ Redoing an existing storyboard: edit it in place and keep every other language's
 - Props named `at` or ending in `At` take `"@marker"`, `"@marker+0.4"`, seconds or `"end-0.5"`. Scene length follows the voice; `duration: {padAfter: 1}` for a beat, `{fixed: n}` for a silent scene.
 - Every on-screen word goes in `text` as `"$text.key"`, never typed into props; units via `{q:key}`.
 - `sfx`, `music`, `motion.transition` as needed. Leave other languages to video-localize. Voices come from `channel.yaml voices`.
-- Then `vp validate`, `vp check`, `vp stills`, and check the contact sheet against the plan; fix overlaps before handing over.
+- `ground` on every scene that leaves the video's theme; `motion.transition` on the last scene of each section.
+- Then `vp validate`, `vp variety` (must pass), `vp check`, `vp stills`, and check the contact sheet against the plan; fix overlaps before handing over.
 
 ## Checklist (pass/fail)
 
 1. Every sentence is covered.
 2. Real thing before diagram.
-3. ≤2 same shot types in a row; one big beat per clause. After render: the visual standard check `vp render` prints passes (platform defaults frozen ≤ 1.5 s, gap ≤ 2.8 s, solid 8–15%, centre 45–55%, merged with `channel.yaml standard` overrides). A final render that fails it stops.
+3. `vp variety` passes (grounds per section, runs ≤ 3, 4+ grounds, transitions into sections, layout share ≤ 20%). ≤2 same shot types in a row; one big beat per clause. After render: the visual standard check `vp render` prints passes (platform defaults frozen ≤ 1.5 s, gap ≤ 2.8 s, solid 8–15%, centre 45–55%, merged with `channel.yaml standard` overrides). A final render that fails it stops.
 4. One accent per scene; design frame followed; real assets treated per playbook.
 5. Gaps classed and sized.
 6. Assets licensed and attributed; nothing banned.

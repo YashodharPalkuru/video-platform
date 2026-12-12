@@ -92,7 +92,7 @@ test('parseReview takes the last JSON verdict', () => {
 const plan = (scenes: {frames: number; props?: Record<string, unknown>; words?: number}[]): Plan => ({
   lang: 'en', fps: 30, durationInFrames: scenes.reduce((a, s) => a + s.frames, 0), warnings: [],
   scenes: scenes.map((s, i) => ({id: `s${i}`, component: 'X', from: 0, durationInFrames: s.frames, audio: null, markers: {}, props: s.props ?? {},
-    words: Array.from({length: s.words ?? 0}, (_, k) => ({text: 'w', from: k * 10, to: k * 10 + 8})), motion: {enter: 'cut', pace: 1, drift: true}, timing: 'no-voice', sfx: [], music: 'on'})),
+    words: Array.from({length: s.words ?? 0}, (_, k) => ({text: 'w', from: k * 10, to: k * 10 + 8})), motion: {enter: 'cut', pace: 1, drift: true}, timing: 'no-voice', sfx: [], music: 'on', ground: 'light'})),
 });
 
 test('early gates: beat gaps from time props, wpm measured only with a real voice', () => {

@@ -6,10 +6,11 @@ import {fileArg} from './remotion';
 import {loadChannel, loadRegistry, PUBLIC} from './channel';
 import {assetRefs, missingAssets} from '../src/assets/missing';
 import {knownAssetNames} from './assets-channel';
+import {checkVariety} from '../src/standard/variety';
 const file = fileArg();
 if (!file) { console.error('usage: vp validate <video-slug | path/storyboard.json>'); process.exit(2); }
 const ch = loadChannel();
-const r = validateStoryboard(JSON.parse(readFileSync(file, 'utf8')), await loadRegistry(), ch.languages, ch.transitions, ch.baseLanguage);
+const r = validateStoryboard(JSON.parse(readFileSync(file, 'utf8')), await loadRegistry(), ch.languages, ch.transitions, ch.baseLanguage, ch.grounds);
 const issues = r.issues;
 // Sounds: every sfx / music bed is a channel.yaml sounds id, a file under public/, or an https URL.
 if (r.storyboard) {
@@ -23,6 +24,11 @@ if (r.storyboard) {
 if (r.storyboard) {
   const {names, kit} = await knownAssetNames();
   if (kit) for (const m of missingAssets(assetRefs(r.storyboard, ch.assets.refs), names)) issues.push({level: 'warn', where: `scene ${m.scene}.props.${m.path}`, msg: `asset "${m.name}" is not in the kit or the channel's assets (vp asset new ${m.name} --desc "...")`});
+}
+// Variety (grounds, layouts, transitions at sections): shown here as warnings; `vp variety` is the blocking gate.
+if (r.storyboard) {
+  const v = checkVariety(r.storyboard, ch.standard.variety);
+  for (const f of v.fails) issues.push({level: 'warn', where: 'variety', msg: f});
 }
 const ok = !issues.some((i) => i.level === 'error');
 for (const i of issues) console.log(`${i.level === 'error' ? 'ERROR' : 'warn '}  ${i.where}: ${i.msg}`);

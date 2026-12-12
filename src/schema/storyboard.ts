@@ -91,6 +91,11 @@ export const Scene = z.object({
   text: z.record(z.string(), Localized).default({}),
   motion: Motion.default({enter: 'cut', pace: 1, drift: true}),
   duration: Duration.default({min: 1.5, padBefore: 0.35, padAfter: 0.6}),
+  /**
+   * The ground this scene sits on (e.g. paper, ink, accent, blueprint, deep, photo; channel.yaml grounds). Unset = the
+   * video's theme (meta.theme). Change it at section changes and every few scenes (vp variety).
+   */
+  ground: z.string().regex(/^[a-z][a-z0-9-]*$/, 'ground name like "paper"').optional(),
   /** Script section this scene belongs to (e.g. cold_open, mechanism, close). Checked against channel.yaml factcheck.sections. */
   section: z.string().regex(/^[a-z0-9_]+$/).optional(),
   /** Sound effects in this scene. */

@@ -18,6 +18,8 @@ export type PlannedScene = {
   sfx: {sound: string; frame: number; gain?: number}[];
   /** Music bed mode for this scene. */
   music: 'on' | 'open' | 'off';
+  /** The scene's ground (scene.ground, else meta.theme). */
+  ground: string;
 };
 
 export type Plan = {lang: Lang; fps: number; durationInFrames: number; scenes: PlannedScene[]; warnings: string[]};
@@ -134,6 +136,7 @@ export const buildPlan = (sb: Storyboard, lang: Lang, manifest: VoiceManifest | 
       timing: d.fixed ? 'fixed' : voice ? voice.timing : 'no-voice',
       sfx: (s.sfx ?? []).map((x) => ({sound: x.sound, frame: Math.min(total - 1, resolveTime(x.at, ctx)), ...(x.gain != null ? {gain: x.gain} : {})})),
       music: s.music ?? 'on',
+      ground: s.ground ?? sb.meta.theme,
     };
     cursor += total;
     return planned;

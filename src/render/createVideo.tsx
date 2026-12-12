@@ -20,7 +20,11 @@ import {QaProbe, QA_ROOT_ATTR} from './qa-probe';
 export type VideoProps = {storyboard: StoryboardInput; lang: Lang; manifest?: VoiceManifest | null; plan?: Plan; sounds?: SoundMap; /** vp qa only: measure on-screen text and log it (qa-probe.tsx). */ qa?: boolean};
 type Theme = 'light' | 'dark';
 
-export type SceneContext = {scene: PlannedScene; theme: Theme; lang: Lang; pace: number; drift: boolean; durationInFrames: number};
+/** theme = the scene's light/dark (from its ground); ground = the scene's ground name (scene.ground or meta.theme). */
+export type SceneContext = {scene: PlannedScene; theme: Theme; ground: string; lang: Lang; pace: number; drift: boolean; durationInFrames: number};
+
+/** light/dark of the platform's ground names (@studio/video-core grounds). Channels with other grounds pass VideoConfig.groundTheme. */
+export const GROUND_THEME: Record<string, Theme> = {light: 'light', paper: 'light', dark: 'dark', ink: 'dark', accent: 'dark', blueprint: 'dark', deep: 'dark', photo: 'dark'};
 
 export type VideoConfig = {
   /** Component name -> {component}. The same object validate uses (with prop schemas). */
@@ -31,7 +35,9 @@ export type VideoConfig = {
   sample: StoryboardInput;
   /** Page colour behind every scene. */
   background: (theme: Theme) => string;
-  /** Wraps each scene: the channel's kit provider (theme, language, timing). */
+  /** light/dark for a ground name; default GROUND_THEME, then the video's theme for unknown names. */
+  groundTheme?: (ground: string) => Theme | undefined;
+  /** Wraps each scene: the channel's kit provider (theme, ground, language, timing). Pass `ground` to the kit's VideoProvider. */
   SceneProvider?: React.FC<SceneContext & {children: React.ReactNode}>;
   /**
    * Burned-in captions (storyboard meta.burnCaptions). Words are frames within the scene; `style` is meta.captionStyle
@@ -93,7 +99,7 @@ export const createVideo = (cfg: VideoConfig): React.FC<VideoProps> => {
       </AbsoluteFill>
     );
     return (
-      <Wrap scene={s} theme={theme} lang={lang} pace={s.motion.pace} drift={s.motion.drift} durationInFrames={s.durationInFrames}>
+      <Wrap scene={s} theme={(cfg.groundTheme?.(s.ground) ?? GROUND_THEME[s.ground]) ?? theme} ground={s.ground} lang={lang} pace={s.motion.pace} drift={s.motion.drift} durationInFrames={s.durationInFrames}>
         {T ? <T enter={prev ?? (enter === 'cut' ? 'cut' : 'fade')} exit={s.motion.transition} durationInFrames={s.durationInFrames}>{body}</T> : body}
         {s.audio ? <Sequence from={s.audio.startFrame} layout="none"><Audio src={staticFile(s.audio.src)} /></Sequence> : null}
         {captions && cfg.Caption ? <cfg.Caption words={s.words} style={captionStyle} /> : null}
