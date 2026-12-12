@@ -7,8 +7,8 @@ const base = {version: 1, name: 'T'};
 
 test('standard: a channel with no `standard` gets the platform default v1.0', () => {
   const std = Channel.parse(base).standard;
-  assert.deepEqual({version: std.version, pace: std.pace, framing: std.framing}, DEFAULT_STANDARD);
-  assert.deepEqual(DEFAULT_STANDARD, {version: '1.0', pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8}, framing: {solid: [0.08, 0.15], focalBand: [0.45, 0.55]}});
+  assert.deepEqual({version: std.version, pace: std.pace, framing: std.framing, vertical: std.vertical}, DEFAULT_STANDARD);
+  assert.deepEqual(DEFAULT_STANDARD, {version: '1.0', pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8}, framing: {solid: [0.08, 0.15], focalBand: [0.45, 0.55]}, vertical: {framing: {solid: [0.04, 0.15], focalBand: [0.4, 0.52]}}});
   assert.deepEqual(standardOverrides(std), []);
   assert.equal(checkScores({longestFrozenS: 1.2, longestGapS: 2.0, solidMedian: 0.1, centreX: 0.5}, std).ok, true);
   assert.equal(checkScores({longestFrozenS: 1.2, longestGapS: 2.0, solidMedian: 0.5, centreX: 0.1}, std).fails.length, 2);
@@ -44,4 +44,17 @@ test('standard: review manifest gets scores under steps[render].standard[mode]',
   assert.deepEqual(man.steps![1].standard, {draft: entry});
   assert.equal(man.updated, '2026-12-11');
   assert.equal(withReviewScores({steps: []}, 'draft', entry), null);
+});
+
+test('vertical renders use standard.vertical framing (proposed Shorts limits); pace is shared', async () => {
+  const {standardFor} = await import('../src/standard');
+  const std = Channel.parse({version: 1, name: 'X'}).standard;
+  const v = standardFor(std, {width: 1080, height: 1920});
+  assert.deepEqual(v.framing, {solid: [0.04, 0.15], focalBand: [0.4, 0.52]});
+  assert.equal(standardFor(std, {width: 1920, height: 1080}), std);
+  assert.equal(checkScores({solidMedian: 0.05, centreX: 0.44}, v).ok, true);
+  assert.equal(checkScores({solidMedian: 0.05, centreX: 0.44}, std).ok, false, 'same scores fail the 16:9 limits');
+  assert.equal(checkScores({longestGapS: 3.2}, v).ok, false);
+  const o = Channel.parse({version: 1, name: 'X', standard: {vertical: {framing: {focalBand: null}}}}).standard;
+  assert.deepEqual(standardOverrides(o), ['vertical.framing.focalBand']);
 });

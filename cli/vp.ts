@@ -14,6 +14,7 @@
  *   vp check <video> [--stage voice]  numbers need sourced claims; pacing; translations
  *   vp master <out.mp4> [--check]  loudness master: -14 LUFS, -1 dBTP
  *   vp facts init|sources|description|script|schema <video>
+ *   vp shorts <video> [--dry] [--stills] [--render]  vertical Shorts cut from a long video (docs/shorts.md)
  *   vp queue add|run|status|list|stop|rm   batch: many videos x languages, resumable (cli/queue.ts)
  *   vp make --all [--approve]      every video through the queue
  *   vp ledger [--by slug,provider] [--month 2026-12] | add | prices   costs in ₹ and USD, caps used
@@ -23,7 +24,7 @@
 import {extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-const COMMANDS: Record<string, string> = {validate: 'validate', voice: 'voice', stills: 'stills', render: 'render', make: 'make', approve: 'approve', audition: 'audition', panel: 'panel', schema: 'export-schema', channel: 'channel-check', check: 'facts', facts: 'facts', master: 'master', bench: 'bench', queue: 'queue', ledger: 'costs', asset: 'asset'};
+const COMMANDS: Record<string, string> = {validate: 'validate', voice: 'voice', stills: 'stills', render: 'render', make: 'make', approve: 'approve', audition: 'audition', panel: 'panel', schema: 'export-schema', channel: 'channel-check', check: 'facts', facts: 'facts', master: 'master', bench: 'bench', queue: 'queue', ledger: 'costs', asset: 'asset', shorts: 'shorts'};
 const argv = process.argv.slice(2);
 const ci = argv.indexOf('--channel');
 if (ci >= 0) { process.chdir(argv[ci + 1]); argv.splice(ci, 2); }
