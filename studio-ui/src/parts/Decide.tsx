@@ -1,0 +1,46 @@
+/** Approve / ask for changes on a step or a scene. "Changes" always carries a comment: that is what the next run reads. */
+import {useState, type ReactNode} from 'react';
+import {Button, Textarea, useToast} from '@studio/monodot-react';
+import type {DecisionState} from '../../../src/studio/api-types';
+import {api} from '../api';
+import type {VideoCtx} from '../views/VideoPage';
+
+/** quiet: secondary buttons, for grids where a red primary on every card would shout. extra: more buttons in the same row. */
+export function Decide({ctx, kind, id, state, lang, size = 'md', step, quiet, extra}: {ctx: VideoCtx; kind: 'step' | 'scene'; id: string; state: DecisionState | string; lang?: string; size?: 'md' | 'sm'; step?: string; quiet?: boolean; extra?: ReactNode}) {
+  const toast = useToast();
+  const [asking, setAsking] = useState(false);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const decide = async (status: 'approved' | 'changes' | null) => {
+    setBusy(status ?? 'clear');
+    try {
+      if (status === 'changes') {
+        const {comment} = await api.comment(ctx.channel, ctx.slug, {text, ...(kind === 'step' ? {step: id} : {scene: id, lang, step: step ?? 'visuals'})});
+        ctx.upsertComment(comment);
+      }
+      const r = await api.decide(ctx.channel, ctx.slug, kind, id, status, status === 'changes' ? text : undefined);
+      ctx.setVideo(r.video);
+      if (r.gate) toast(r.gate.message, {variant: r.gate.ok ? 'neutral' : 'error', duration: r.gate.ok ? undefined : 10000});
+      setAsking(false); setText('');
+    } catch (e) { toast((e as Error).message, {variant: 'error'}); }
+    finally { setBusy(null); }
+  };
+  if (asking) return (
+    <div className="st-decide-ask">
+      <Textarea label={kind === 'scene' ? `What should change in ${id}?` : 'What should change?'} rows={3} value={text} autoFocus onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim()) decide('changes'); if (e.key === 'Escape') setAsking(false); }} />
+      <div className="st-row st-end">
+        <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>Cancel</Button>
+        <Button size="sm" variant="primary" icon="send" disabled={!text.trim()} loading={busy === 'changes'} onClick={() => decide('changes')}>Ask for changes</Button>
+      </div>
+    </div>
+  );
+  return (
+    <div className="st-row st-wrap st-decide">
+      {state !== 'approved' && <Button size={size} variant={quiet ? 'secondary' : 'primary'} icon="check" loading={busy === 'approved'} onClick={() => decide('approved')}>{state === 'stale' ? 'Approve again' : 'Approve'}</Button>}
+      <Button size={size} variant={quiet ? 'ghost' : 'secondary'} icon="pencil" onClick={() => setAsking(true)}>{quiet ? 'Changes' : 'Ask for changes'}</Button>
+      {(state === 'approved' || state === 'changes' || state === 'stale') && <Button size={size} variant="ghost" loading={busy === 'clear'} onClick={() => decide(null)}>{quiet ? 'Undo' : 'Clear decision'}</Button>}
+      {extra}
+    </div>
+  );
+}

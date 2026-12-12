@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // Pack check: packs the package the way `npm publish` would, installs the tarball into a throwaway
 // node_modules, and proves a consumer needs no TypeScript loader:
-//   1. no .ts/.tsx runtime files in the tarball (only .d.ts), no tests or examples
+//   1. no .ts/.tsx runtime files in the tarball (only .d.ts; templates/ holds channel source, copied not run), no tests or examples
 //   2. every relative import in the shipped JS resolves to a shipped file
 //   3. plain `node` (NODE_OPTIONS cleared, so no tsx) imports every export by package name, from inside node_modules,
 //      where Node refuses to strip types (ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING)
 //   4. the installed `vp` bin runs against examples/minimal
+//   5. `vp create-channel` from the tarball makes a channel that `vp channel` and `vp validate hello` accept
 // Usage: node scripts/check-pack.mjs [--keep]
 import {execFileSync, spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync} from 'node:fs';
@@ -29,7 +30,7 @@ try {
 
   // 1. contents
   for (const f of files) {
-    if (/\.(ts|tsx|mts|cts)$/.test(f) && !/\.d\.ts$/.test(f)) problems.push(`TypeScript source in tarball: ${f}`);
+    if (/\.(ts|tsx|mts|cts)$/.test(f) && !/\.d\.ts$/.test(f) && !f.startsWith('templates/')) problems.push(`TypeScript source in tarball: ${f}`);
     if (/(^|\/)(test|examples)\/|\.test\.|(^|\/)\.env/.test(f)) problems.push(`test/example/env file in tarball: ${f}`);
   }
 
@@ -70,6 +71,16 @@ try {
     const r = spawnSync(process.execPath, [vp, '--channel', join(root, 'examples/minimal'), ...args], {env, encoding: 'utf8'});
     if (r.status !== 0) problems.push(`vp ${args.join(' ')} failed:\n${(r.stderr || r.stdout).trim().split('\n').slice(0, 6).join('\n')}`);
     else console.log(`ok  vp ${args.join(' ')}`);
+  }
+
+  // 5. a new channel from the shipped template works with the shipped CLI (it resolves the package from consumer/node_modules)
+  const fresh = join(tmp, 'consumer', 'fresh-channel');
+  const made = spawnSync(process.execPath, [vp, 'create-channel', fresh, '--yes', '--name', 'Pack Check', '--languages', 'en,es', '--made-for-kids', 'no', '--ai-use', 'no'], {env, encoding: 'utf8'});
+  if (made.status !== 0) problems.push(`vp create-channel failed:\n${(made.stderr || made.stdout).trim().split('\n').slice(0, 6).join('\n')}`);
+  else for (const args of [['channel'], ['validate', 'hello'], ['check', 'hello']]) {
+    const r = spawnSync(process.execPath, [vp, '--channel', fresh, ...args], {env, encoding: 'utf8'});
+    if (r.status !== 0) problems.push(`new channel: vp ${args.join(' ')} failed:\n${(r.stderr || r.stdout).trim().split('\n').slice(0, 8).join('\n')}`);
+    else console.log(`ok  new channel: vp ${args.join(' ')}`);
   }
 
   console.log(`${filename}: ${files.length} files`);

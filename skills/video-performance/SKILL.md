@@ -31,11 +31,11 @@ Channel files: `playbook/performance/benchmarks.md` (reference channels' public 
 | Retention curve | no | yes | Analytics API `audienceWatchRatio`, `relativeRetentionPerformance` |
 | Traffic sources | no | yes | Analytics API `insightTrafficSourceType` |
 
-Default: **Studio export** (the owner downloads CSVs into `videos/<slug>/inputs/`). The API path needs a Google Cloud project, consent screen, read-only scopes and a token the owner grants: **ask before creating any of that**. Never store tokens in the repo.
+Default: **Studio export** (the owner downloads CSVs into `videos/<slug>/inputs/`). API path: if the owner has signed in (`vp youtube status` shows analytics yes), run `vp analytics <slug>`: it writes `videos/<slug>/performance/d<N>-<lang>.{json,md}` (metrics, retention, drops mapped to scenes, traffic) and updates `performance/history.csv`. Impressions and CTR still come from the Studio export. Setup is the owner's (docs/youtube.md in the platform): **never sign in or create a Google Cloud project yourself**. Tokens never go in the repo.
 
 ## Steps (modes B-D)
 
-1. **Collect**: date, video age, source of each number. Missing metric: n/a, never estimate.
+1. **Collect**: `vp analytics <slug>` when signed in, plus the Studio CSVs. Date, video age, source of each number. Missing metric: n/a, never estimate.
 2. **Baseline**: own median from `history.csv` (videos 7+ days old). Under 5 own videos: early-phase reference numbers from `benchmarks.md` for views; absolute lines in `diagnosis.md` for CTR and 0:30 retention.
 3. **Diagnose**: `diagnosis.md` stages in order. Root cause = first failing stage; later ones are secondary.
 4. **Locate**: map each retention dip > 5 pts to a scene id with `out/<slug>/<base>/plan.json` (`<base>` = `channel.yaml baseLanguage`) (frames → seconds) or the voice manifest. Quote the narration.
@@ -45,7 +45,8 @@ Default: **Studio export** (the owner downloads CSVs into `videos/<slug>/inputs/
 8. **Gate**: show the owner. Confirmed lessons change the channel's playbook only after the owner approves; never edit these platform skills for one channel's lesson.
 
 ## history.csv columns
-`slug,publish_date,format,length_s,topic_type(evergreen|news),views_7d,views_28d,impressions_7d,ctr_7d,ret_30s,avd_s,avg_pct,rel_retention,subs_7d,top_traffic_source,thumbnail_variant,notes`
+`slug,publish_date,format,length_s,topic_type(evergreen|news),views_7d,views_28d,impressions_7d,ctr_7d,ret_30s,avd_s,avg_pct,rel_retention,subs_7d,top_traffic_source,thumbnail_variant,notes,lang`
+One row per video and language. `vp analytics` fills the measured columns and keeps every other cell; fill format, topic_type, impressions, CTR, thumbnail_variant and notes yourself.
 
 ## Report template
 ```

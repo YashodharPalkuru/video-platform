@@ -36,8 +36,9 @@ export const getBundle = async () => {
 
 export const loadStoryboard = (file: string) => Storyboard.parse(JSON.parse(readFileSync(file, 'utf8')));
 
-export const getComposition = async (serveUrl: string, storyboard: unknown, lang: Lang) => {
-  const inputProps: VideoProps = {storyboard: storyboard as VideoProps['storyboard'], lang, sounds: loadChannel().sounds};
+/** `extra` props reach the composition (e.g. {qa: true}); render calls must use the returned comp, which carries them. */
+export const getComposition = async (serveUrl: string, storyboard: unknown, lang: Lang, extra: Partial<VideoProps> = {}) => {
+  const inputProps: VideoProps = {storyboard: storyboard as VideoProps['storyboard'], lang, sounds: loadChannel().sounds, ...extra};
   const comp = await selectComposition({serveUrl, id: `Video-${lang}`, inputProps, browserExecutable, chromiumOptions});
   return {comp, inputProps, plan: (comp.props as VideoProps).plan as Plan};
 };

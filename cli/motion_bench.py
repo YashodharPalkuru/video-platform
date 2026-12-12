@@ -2,6 +2,7 @@
 
   python3 cli/motion_bench.py video.mp4 [--from S --to S] [--json]
   python3 cli/motion_bench.py video.mp4 --framing [--every 1.5]   (p25/median/p75 of coverage, margins, centroid)
+  python3 cli/motion_bench.py video.mp4 --json --runs 1.5 2.8      (also every frozen run > 1.5 s and gap > 2.8 s, for vp qa)
 
 Method (keep identical to the browser version):
 - decode with ffmpeg, scale to 96x54, one frame every 0.2 s of media time
@@ -40,7 +41,7 @@ def runs(flags):
     return [(m0 * STEP, (m1 - m0) * STEP) for m0, m1 in zip(marks, marks[1:])]
 
 
-def bench(fr):
+def bench(fr, frozen_over=None, gap_over=None):
     T = len(fr) * STEP
     # A: frozen
     ra = runs([f > 0.01 for f in fr])
@@ -59,7 +60,10 @@ def bench(fr):
          'longest_gaps': [(round(t, 1), round(x, 1)) for t, x in sorted(gaps, key=lambda z: -z[1])[:5]],
          'gaps_over_2s': sum(1 for x in g if x > 2), 'gaps_over_4s': sum(1 for x in g if x > 4),
          'pct_time_in_gaps_over_4s': round(sum(x for x in g if x > 4) / T * 100)}
-    return {'seconds': round(T, 1), **a, **b}
+    extra = {}
+    if frozen_over is not None: extra['frozen_runs'] = [(round(t, 1), round(x, 1)) for t, x in ra if x > frozen_over]
+    if gap_over is not None: extra['gap_runs'] = [(round(t, 1), round(x, 1)) for t, x in gaps if x > gap_over]
+    return {'seconds': round(T, 1), **a, **b, **extra}
 
 
 def framing(path, every=1.5, w=192, h=108):
@@ -97,5 +101,7 @@ if __name__ == '__main__':
         r = framing(path, get('--every') or 1.5)
         print(json.dumps(r) if '--json' in args else '\n'.join(f'{k}: {v}' for k, v in r.items()))
         sys.exit(0)
-    r = bench(fracs(path, get('--from'), get('--to')))
+    runs_at = args.index('--runs') if '--runs' in args else None
+    lim = (float(args[runs_at + 1]), float(args[runs_at + 2])) if runs_at is not None else (None, None)
+    r = bench(fracs(path, get('--from'), get('--to')), *lim)
     print(json.dumps(r) if '--json' in args else '\n'.join(f'{k}: {v}' for k, v in r.items()))

@@ -8,8 +8,8 @@ const root = fileURLToPath(new URL('../skills/', import.meta.url));
 const skills = readdirSync(root, {withFileTypes: true}).filter((d) => d.isDirectory()).map((d) => d.name);
 const BRANDED = /bit explorer|bit-explorer|monodot|kind of burgundy|think school|palki|\byash\b|\/mnt\/project-files/i;
 
-test('8 skills, each with name + description frontmatter matching its folder', () => {
-  assert.equal(skills.length, 8);
+test('9 skills, each with name + description frontmatter matching its folder', () => {
+  assert.equal(skills.length, 9);
   for (const s of skills) {
     const md = readFileSync(`${root}${s}/SKILL.md`, 'utf8');
     const fm = /^---\nname: (.+)\ndescription: (.+)\n---/.exec(md);
@@ -29,7 +29,7 @@ test('no channel-specific names in skill files', () => {
 test('no channel-specific names in the engine, CLI or docs either', () => {
   const walk = (d: string): string[] => readdirSync(d, {withFileTypes: true}).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]));
   const repo = fileURLToPath(new URL('../', import.meta.url));
-  const files = ['src', 'cli', 'docs'].flatMap((d) => walk(`${repo}${d}`)).filter((f) => /\.(ts|tsx|mjs|js|py|html|md|json)$/.test(f));
+  const files = ['src', 'cli', 'docs', 'studio-ui/src'].flatMap((d) => walk(`${repo}${d}`)).filter((f) => /\.(ts|tsx|mjs|js|py|html|md|json)$/.test(f));
   // Fixtures may name real places and sources; channel brands may not appear anywhere.
   const CHANNEL = /bit explorer|bit-explorer|bitexplorer|kind of burgundy|think school|palki/i;
   const hits = files.filter((f) => CHANNEL.test(readFileSync(f, 'utf8'))).map((f) => f.slice(repo.length));
@@ -39,7 +39,7 @@ test('no channel-specific names in the engine, CLI or docs either', () => {
 test('no first-channel topic content (GPS video) or owner name in skills, engine, CLI, tests or docs', () => {
   const walk = (d: string): string[] => readdirSync(d, {withFileTypes: true}).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]));
   const repo = fileURLToPath(new URL('../', import.meta.url));
-  const files = ['src', 'cli', 'docs', 'skills', 'test', 'voices'].flatMap((d) => walk(`${repo}${d}`)).filter((f) => /\.(ts|tsx|mjs|js|py|html|md|json)$/.test(f) && !f.endsWith('test/skills.test.ts'));
+  const files = ['src', 'cli', 'docs', 'skills', 'test', 'voices', 'studio-ui/src'].flatMap((d) => walk(`${repo}${d}`)).filter((f) => /\.(ts|tsx|mjs|js|py|html|md|json)$/.test(f) && !f.endsWith('test/skills.test.ts'));
   const TOPIC = /\bgps\b|satellite|constellation|trilateration|\byash\b|\bour final narrators\b/i;
   const hits = files.filter((f) => TOPIC.test(readFileSync(f, 'utf8'))).map((f) => `${f.slice(repo.length)}: ${readFileSync(f, 'utf8').match(TOPIC)?.[0]}`);
   assert.deepEqual(hits, []);

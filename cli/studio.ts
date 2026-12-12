@@ -1,0 +1,262 @@
+/**
+ * The studio app: walk a video from topic to publish pack, review every step and scene, leave comments the skills
+ * pick up on their next run. Local only (binds 127.0.0.1). The channel repo files are the contract; this server only
+ * reads them and writes videos/<slug>/approvals.json and comments.json.
+ *   vp studio                         from a workspace folder (workspace.yaml) or a channel repo
+ *   vp studio --workspace <dir>       explicit workspace
+ *   vp studio --port 4320             default 4318 (STUDIO_PORT)
+ */
+import {execFileSync} from 'node:child_process';
+import {createReadStream, existsSync, mkdirSync, statSync, writeFileSync} from 'node:fs';
+import {createServer, IncomingMessage, ServerResponse} from 'node:http';
+import {basename, dirname, extname, join, resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {abs, isChannel, loadWorkspace, Workspace} from '../src/studio/workspace';
+import {listVideos, loadChannelAt, safePath, videoState, videoSummary} from '../src/studio/state';
+import {Comment, newCommentId, readApprovals, readComments, writeJson} from '../src/studio/review';
+import {stepById} from '../src/studio/steps';
+import {Runner} from './studio-run';
+import {BUILTIN} from '../src/studio/extensions/index';
+import type {PanelContext, StudioExtension} from '../src/studio/extension';
+import {pathToFileURL} from 'node:url';
+
+const args = process.argv.slice(2);
+const flag = (n: string) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : undefined; };
+const DIR = resolve(flag('workspace') ?? '.');
+const PORT = Number(flag('port') ?? process.env.STUDIO_PORT ?? 4318);
+const HOST = '127.0.0.1';
+
+const git = (cwd: string, ...a: string[]) => { try { return execFileSync('git', a, {cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']}).trim(); } catch { return ''; } };
+/** This package's root (works from cli/ in the repo and dist/cli/ in the published package). */
+const PKG = [fileURLToPath(new URL('..', import.meta.url)), fileURLToPath(new URL('../..', import.meta.url))].find((d) => existsSync(join(d, 'cli', 'vp.mjs')))!;
+const UI = [join(PKG, 'studio-ui', 'dist')].find((d) => existsSync(join(d, 'index.html')));
+
+/** The workspace: workspace.yaml, or a lone channel repo (then the platform is this package). */
+const loadWs = (): {dir: string; ws: Workspace} => {
+  const w = loadWorkspace(DIR);
+  if (w) return {dir: DIR, ws: w};
+  if (isChannel(DIR)) return {dir: dirname(DIR), ws: {version: 1, channels: [basename(DIR)], extensions: []}};
+  throw new Error(`no workspace.yaml or channel.yaml in ${DIR}. Run vp workspace init, or start vp studio inside a channel repo.`);
+};
+const {dir: WS_DIR, ws: WS} = loadWs();
+const PLATFORM = WS.platform ? abs(WS_DIR, WS.platform) : PKG;
+const DESIGN = WS.design ? abs(WS_DIR, WS.design) : undefined;
+const channels = () => WS.channels.map((c) => ({id: basename(abs(WS_DIR, c)), root: abs(WS_DIR, c)})).filter((c) => existsSync(c.root));
+const channelById = (id: string) => {
+  const c = channels().find((x) => x.id === id);
+  if (!c) throw new HttpError(404, `unknown channel ${id}`);
+  return {...c, ch: loadChannelAt(c.root)};
+};
+const REVIEWER = WS.reviewer ?? (git(WS_DIR, 'config', 'user.name') || 'owner');
+/** Built-in extensions plus the workspace's own (workspace.yaml extensions). */
+const EXTENSIONS: StudioExtension[] = [...BUILTIN];
+for (const e of WS.extensions ?? []) {
+  try { EXTENSIONS.push((await import(pathToFileURL(abs(WS_DIR, e)).href)).default); } catch (err) { console.warn(`extension ${e} not loaded: ${(err as Error).message}`); }
+}
+const panelsFor = (ctx: PanelContext, scope: 'video' | 'channel') =>
+  EXTENSIONS.flatMap((x) => x.panels.filter((p) => p.scope === scope && (!p.when || p.when(ctx))).map((p) => ({ext: x.id, id: p.id, title: p.title, icon: p.icon, order: p.order ?? 100})))
+    .sort((a, b) => a.order - b.order);
+const panelView = async (ctx: PanelContext, ext: string, panel: string) => {
+  const x = EXTENSIONS.find((e) => e.id === ext);
+  if (!x || !x.panels.some((p) => p.id === panel)) throw new HttpError(404, `no panel ${ext}/${panel}`);
+  return x.view(panel, ctx);
+};
+const runner = new Runner({platform: PLATFORM, design: DESIGN, workspace: WS_DIR});
+
+class HttpError extends Error { constructor(public code: number, msg: string) { super(msg); } }
+const send = (res: ServerResponse, code: number, body: unknown, type = 'application/json') => {
+  res.writeHead(code, {'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff'});
+  res.end(type === 'application/json' ? JSON.stringify(body) : (body as string));
+};
+const readBody = async (req: IncomingMessage) => {
+  let s = '';
+  for await (const c of req) { s += c; if (s.length > 1e6) throw new HttpError(413, 'body too large'); }
+  return s ? JSON.parse(s) : {};
+};
+
+const MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif',
+  '.mp4': 'video/mp4', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4',
+  '.md': 'text/plain; charset=utf-8', '.srt': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json', '.log': 'text/plain; charset=utf-8',
+};
+/** Files with HTTP Range support (video seeking, audio scrubbing). */
+const serveFile = (req: IncomingMessage, res: ServerResponse, file: string) => {
+  if (!existsSync(file) || !statSync(file).isFile()) return send(res, 404, {error: 'not found'});
+  const size = statSync(file).size;
+  const type = MIME[extname(file).toLowerCase()] ?? 'application/octet-stream';
+  const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+  if (m && (m[1] || m[2])) {
+    const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+    const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+    if (start >= size || start > end) { res.writeHead(416, {'content-range': `bytes */${size}`}); return res.end(); }
+    res.writeHead(206, {'content-type': type, 'content-length': end - start + 1, 'content-range': `bytes ${start}-${end}/${size}`, 'accept-ranges': 'bytes', 'cache-control': 'no-cache'});
+    return createReadStream(file, {start, end}).pipe(res);
+  }
+  res.writeHead(200, {'content-type': type, 'content-length': size, 'accept-ranges': 'bytes', 'cache-control': 'no-cache'});
+  createReadStream(file).pipe(res);
+};
+
+const videoDir = (root: string, ch: ReturnType<typeof channelById>['ch'], slug: string) => {
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) throw new HttpError(400, 'bad slug');
+  const d = join(root, ch.paths.videos, slug);
+  return d;
+};
+
+const route = async (req: IncomingMessage, res: ServerResponse) => {
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  const p = url.pathname;
+  const parts = p.split('/').filter(Boolean).map(decodeURIComponent);
+
+  // Writes need our header: a page on another site can't set it without a CORS preflight, which we never answer.
+  if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers['x-vp-studio'] !== '1') throw new HttpError(403, 'missing x-vp-studio header');
+
+  if (parts[0] !== 'api') {
+    if (!UI) return send(res, 200, `<!doctype html><meta charset=utf-8><title>vp studio</title><p>The studio UI is not built. In the video-platform repo: <code>npm run studio:build</code>.</p>`, 'text/html; charset=utf-8');
+    const f = resolve(UI, '.' + (p === '/' ? '/index.html' : p));
+    if (f.startsWith(UI + '/') && existsSync(f) && statSync(f).isFile()) return serveFile(req, res, f);
+    return serveFile(req, res, join(UI, 'index.html')); // client-side routes
+  }
+
+  // /api/workspace
+  if (parts[1] === 'workspace' && req.method === 'GET') {
+    const repo = (kind: string, d?: string) => d && {kind, path: d, name: basename(d), exists: existsSync(d), branch: git(d, 'branch', '--show-current'), changed: git(d, 'status', '--porcelain').split('\n').filter(Boolean).length};
+    return send(res, 200, {
+      dir: WS_DIR, reviewer: REVIEWER,
+      repos: [repo('platform', PLATFORM), repo('design', DESIGN), ...channels().map((c) => repo('channel', c.root))].filter(Boolean),
+      channels: channels().map((c) => {
+        try {
+          const ch = loadChannelAt(c.root);
+          return {id: c.id, name: ch.name, handle: ch.handle, languages: ch.languages, baseLanguage: ch.baseLanguage, videos: listVideos(c.root, ch).map((v) => videoSummary(c.root, ch, v)),
+            panels: panelsFor({root: c.root, channel: ch, channelId: c.id, platform: PLATFORM}, 'channel')};
+        } catch (e) { return {id: c.id, name: c.id, error: (e as Error).message, videos: []}; }
+      }),
+      claude: runner.claudeInfo(),
+      extensions: EXTENSIONS.map((x) => ({id: x.id, description: x.description})),
+    });
+  }
+
+  // /api/channels/:ch/...
+  if (parts[1] === 'channels' && parts[2]) {
+    const {root, ch} = channelById(parts[2]);
+    if (parts[3] === 'file' && req.method === 'GET') {
+      const f = safePath(root, url.searchParams.get('path') ?? '');
+      if (!f) throw new HttpError(403, 'path outside the channel or hidden');
+      return serveFile(req, res, f);
+    }
+    if (parts[3] === 'panels' && parts[4] && parts[5] && req.method === 'GET') {
+      return send(res, 200, await panelView({root, channel: ch, channelId: parts[2], platform: PLATFORM}, parts[4], parts[5]));
+    }
+    // New video: a folder with a starter brief.md; the Topic step (Claude) fills in the rest.
+    if (parts[3] === 'videos' && !parts[4] && req.method === 'POST') {
+      const b = await readBody(req);
+      const title = String(b.title ?? '').trim().slice(0, 200);
+      const slug = String(b.slug ?? '').trim() || title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+      if (!title || !/^[a-z0-9][a-z0-9-]*$/.test(slug)) throw new HttpError(400, 'give a title (and optionally a slug: lowercase letters, digits, dashes)');
+      const vdir = videoDir(root, ch, slug);
+      if (existsSync(vdir)) throw new HttpError(409, `videos/${slug} already exists`);
+      mkdirSync(vdir, {recursive: true});
+      const idea = String(b.idea ?? '').trim().slice(0, 4000);
+      writeFileSync(join(vdir, 'brief.md'), `# ${title}\n\n${idea ? `Idea from the owner: ${idea}\n\n` : ''}_Starter brief written by vp studio. Run the Topic step to turn it into a full brief._\n`);
+      return send(res, 200, {ok: true, slug});
+    }
+    if (parts[3] === 'videos' && parts[4]) {
+      const slug = parts[4];
+      const vdir = videoDir(root, ch, slug);
+      if (!parts[5] && req.method === 'GET') {
+        if (!existsSync(vdir)) throw new HttpError(404, `no video ${slug}`);
+        const ctx: PanelContext = {root, channel: ch, channelId: parts[2], slug, platform: PLATFORM};
+        return send(res, 200, {...videoState(root, ch, slug), runs: runner.runsFor(parts[2], slug, root), panels: panelsFor(ctx, 'video')});
+      }
+      if (parts[5] === 'panels' && parts[6] && parts[7] && req.method === 'GET') {
+        return send(res, 200, await panelView({root, channel: ch, channelId: parts[2], slug, platform: PLATFORM}, parts[6], parts[7]));
+      }
+      if (parts[5] === 'decision' && req.method === 'POST') {
+        const b = await readBody(req);
+        const file = join(vdir, 'approvals.json');
+        const a = readApprovals(file);
+        const v = videoState(root, ch, slug);
+        const bucket = b.kind === 'scene' ? a.scenes : b.kind === 'step' ? a.steps : null;
+        if (!bucket) throw new HttpError(400, 'kind is step or scene');
+        const target = b.kind === 'scene' ? v.scenes.find((s) => s.id === b.id) : v.steps.find((s) => s.id === b.id);
+        if (!target) throw new HttpError(404, `no ${b.kind} ${b.id}`);
+        if (b.status === null) delete bucket[b.id];
+        else if (b.status === 'approved' || b.status === 'changes') bucket[b.id] = {status: b.status, at: new Date().toISOString(), by: REVIEWER, fingerprint: target.fingerprint, ...(b.note ? {note: String(b.note).slice(0, 2000)} : {})};
+        else throw new HttpError(400, 'status is approved, changes or null');
+        mkdirSync(vdir, {recursive: true});
+        writeJson(file, a);
+        // Approving a step with a credit gate also records vp's own approval in storyboard.json.
+        const step = b.kind === 'step' ? stepById(b.id) : undefined;
+        const gate = step?.vpApprove && b.status === 'approved' ? await runner.vpApprove(parts[2], root, slug, step.vpApprove) : undefined;
+        return send(res, 200, {ok: true, gate, video: {...videoState(root, ch, slug), runs: runner.runsFor(parts[2], slug, root), panels: panelsFor({root, channel: ch, channelId: parts[2], slug, platform: PLATFORM}, 'video')}});
+      }
+      if (parts[5] === 'comments' && req.method === 'POST' && !parts[6]) {
+        const b = await readBody(req);
+        const file = join(vdir, 'comments.json');
+        const c = readComments(file);
+        const text = String(b.text ?? '').trim();
+        if (!text) throw new HttpError(400, 'empty comment');
+        const item = Comment.parse({id: newCommentId(), at: new Date().toISOString(), by: REVIEWER, text: text.slice(0, 4000), status: 'open',
+          ...(b.step ? {step: String(b.step)} : {}), ...(b.scene ? {scene: String(b.scene)} : {}), ...(b.lang ? {lang: String(b.lang)} : {}),
+          ...(typeof b.time === 'number' ? {time: +b.time.toFixed(2)} : {}), ...(b.file ? {file: String(b.file)} : {})});
+        c.comments.push(item);
+        mkdirSync(vdir, {recursive: true});
+        writeJson(file, c);
+        return send(res, 200, {ok: true, comment: item});
+      }
+      if (parts[5] === 'comments' && parts[6] && req.method === 'PATCH') {
+        const b = await readBody(req);
+        const file = join(vdir, 'comments.json');
+        const c = readComments(file);
+        const item = c.comments.find((x) => x.id === parts[6]);
+        if (!item) throw new HttpError(404, 'no such comment');
+        if (!['open', 'addressed', 'resolved'].includes(b.status)) throw new HttpError(400, 'status is open, addressed or resolved');
+        item.status = b.status;
+        writeJson(file, c);
+        return send(res, 200, {ok: true, comment: item});
+      }
+      if (parts[5] === 'runs' && req.method === 'POST') {
+        const b = await readBody(req);
+        // An extension action runs only the vp args its own panel declares (looked up here, never taken from the request).
+        let action: {label: string; vp: string[]} | undefined;
+        if (b.action) {
+          const view = await panelView({root, channel: ch, channelId: parts[2], slug, platform: PLATFORM}, String(b.action.ext), String(b.action.panel));
+          const a = view.sections.flatMap((s) => (s.kind === 'actions' ? s.items : [])).find((x) => x.id === b.action.id);
+          if (!a) throw new HttpError(404, 'no such action');
+          if (a.disabled) throw new HttpError(409, a.disabled);
+          action = {label: a.label, vp: a.vp};
+        }
+        try {
+          const run = runner.start({channel: parts[2], root, slug, step: b.step ? String(b.step) : undefined, action, langs: Array.isArray(b.langs) ? b.langs.map(String) : undefined,
+            extra: {instruction: typeof b.extra?.instruction === 'string' ? b.extra.instruction : undefined, fresh: !!b.extra?.fresh, final: !!b.extra?.final}, reviewer: REVIEWER});
+          return send(res, 200, {ok: true, run});
+        } catch (e) { throw new HttpError(409, (e as Error).message); }
+      }
+    }
+  }
+
+  // /api/runs/:id (status + log; the app polls while a run is live), /api/runs/:id/stop
+  if (parts[1] === 'runs' && parts[2]) {
+    if (!parts[3] && req.method === 'GET') { const r = runner.get(parts[2]); if (!r) throw new HttpError(404, 'no such run'); return send(res, 200, r); }
+    if (parts[3] === 'stop' && req.method === 'POST') return send(res, 200, {ok: runner.stop(parts[2])});
+  }
+  throw new HttpError(404, 'not found');
+};
+
+const server = createServer(async (req, res) => {
+  try {
+    // Refuse other Host names (DNS rebinding): only localhost and 127.0.0.1 reach this server.
+    const host = (req.headers.host ?? '').replace(/:\d+$/, '');
+    if (!['localhost', '127.0.0.1'].includes(host)) return send(res, 403, {error: 'bad host'});
+    await route(req, res);
+  } catch (e) {
+    const code = e instanceof HttpError ? e.code : 500;
+    if (!res.headersSent) send(res, code, {error: (e as Error).message});
+  }
+});
+server.listen(PORT, HOST, () => {
+  console.log(`vp studio: http://localhost:${PORT}`);
+  console.log(`  workspace ${WS_DIR}`);
+  for (const c of channels()) console.log(`  channel   ${c.id}`);
+  if (!UI) console.log('  (UI not built: npm run studio:build in video-platform)');
+});

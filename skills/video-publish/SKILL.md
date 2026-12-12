@@ -5,7 +5,7 @@ description: Write the YouTube publish pack (description, chapters, sources, tag
 
 # Video publish pack
 
-Makes one file, `videos/<slug>/publish/pack.md`, that the owner copies into YouTube Studio. **Never upload, schedule or edit anything on YouTube.**
+Makes one file, `videos/<slug>/publish/pack.md`, that the owner copies into YouTube Studio. **Never upload, schedule or edit anything on YouTube.** (`vp publish --upload` is the owner's command.)
 
 ## Channel context (do this first)
 
@@ -50,10 +50,11 @@ Only VERIFIED or ESTIMATE numbers (keep the hedge). If a WRONG claim is still in
    | Hashtags | Exactly 3, last line (unless the playbook says otherwise). |
    No CAPS, "!!!", hype words, sponsor/social/affiliate walls, keyword dumps. Own words; never copy any channel's lines.
 5. **Tags.** 10-20: search terms, viewer questions, concepts. ≤500 chars by the API count (`pack.py` counts). No other channels' names.
-6. **Settings.** Category, language and audience from the playbook (default Science & Technology; `channel.yaml` main language; not made for kids). Captions: the render's `.srt` per language. Paid promotion No unless sponsored. AI use per the table below.
+6. **Settings.** Category, language and audience from the playbook (default Science & Technology; `channel.yaml` main language; not made for kids). Captions: the render's `.srt` per language. Paid promotion No unless sponsored. AI use per the table below. Write the decisions also as a fenced `yaml` block under `## Settings` so `vp publish` uses them (keys: `category`, `madeForKids`, `containsSyntheticMedia`, `paidPromotion`, `privacy` private|unlisted, `playlist`, `language`; leave out what `channel.yaml youtube.defaults` already says).
 7. **Pinned comment.** ≤3 short paragraphs, no links: one extra fact from story finds, the steelman answered, one question that invites real answers. No "like and subscribe".
 8. **End screen and cards.** End screen in the last 20 s (min 5 s, ≤4 elements): Subscribe + one video. Tell the render step to keep that area clear. Cards (max 5): own videos only, at the chapter where the topic comes up.
 9. **Upload checklist** (below) and **self-check**, then `python3 <skill>/pack.py check videos/<slug>/publish/pack.md` until PASS.
+10. **Dry run.** `vp publish <slug>` (no upload; add `--lang <l>` for `pack.<l>.md`). Put any `BLOCK` line in **Blockers**. The owner runs `vp publish <slug> --upload` (private) and publishes in Studio; never run `--upload` yourself.
 
 ## AI use / altered or synthetic content
 Rule (support.google.com/youtube/answer/14328491, `policy.md`): disclose **realistic** altered or synthetic content.
@@ -76,7 +77,7 @@ Inputs table
 ## Description (...)     ← one fenced block
 ## Chapters
 ## Tags                  ← one fenced, comma-separated line + count
-## Settings
+## Settings            ← notes, plus one fenced yaml block for vp publish
 ## Pinned comment
 ## End screen and cards
 ## Upload checklist
@@ -85,7 +86,7 @@ Inputs table
 ```
 
 ## Upload checklist (copy into each pack)
-- [ ] Video = final render (`vp master` applied, `vp master --check` ok), watched fully; SRT matches
+- [ ] Video = final render (`vp master` applied, `vp master --check` ok), `vp qa <slug>` passes (0 errors; warnings read), watched fully; SRT matches
 - [ ] Its render passed the channel's visual standard (`out/<slug>/<lang>/render.json` ok, or the review page shows PASS)
 - [ ] Title = thumbnail pick; thumbnail uploaded; optional Test & compare
 - [ ] Description pasted; chapter times from the real plan.json, first `0:00`
@@ -96,7 +97,7 @@ Inputs table
 - [ ] AI use set per table
 - [ ] Paid promotion set
 - [ ] End screen; cards if a related video exists
-- [ ] Upload as Private, check chapters, then schedule or publish
+- [ ] `vp publish <slug>` dry run clean; owner runs `--upload` (private), checks chapters in Studio, then schedules or publishes
 - [ ] Pin the comment after publishing
 
 ## Self-check (pass/fail)

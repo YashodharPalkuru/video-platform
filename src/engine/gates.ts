@@ -9,6 +9,7 @@
  * Pure functions here (tested in gates.test.ts); file and network work stays in scripts/.
  */
 import {createHash} from 'node:crypto';
+import {parseCostLedger} from '../ledger/entry';
 
 /** Providers that cost nothing. Everything else is paid and gated. */
 export const FREE_PROVIDERS = new Set(['draft', 'espeak']);
@@ -89,9 +90,11 @@ export const estimate = (lines: Line[], modelFor: (lang: string) => string): Est
 
 export type LedgerEntry = {at: string; provider: string; slug: string; lang: string; scene: string; voice: string; model: string; chars: number; credits: number; kind: 'voice' | 'audition'};
 export const monthOf = (d: Date | string) => new Date(d).toISOString().slice(0, 7);
-export const usedThisMonth = (ledger: LedgerEntry[], provider: string, now = new Date()) =>
-  ledger.filter((e) => e.provider === provider && monthOf(e.at) === monthOf(now)).reduce((a, e) => a + e.credits, 0);
-export const parseLedger = (jsonl: string): LedgerEntry[] => jsonl.split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l));
+/** Credits one provider used this calendar month (UTC). Takes any ledger entries (renders etc. have no credits). */
+export const usedThisMonth = (ledger: {at: string; provider: string; credits?: number}[], provider: string, now = new Date()) =>
+  ledger.filter((e) => e.provider === provider && monthOf(e.at) === monthOf(now)).reduce((a, e) => a + (e.credits ?? 0), 0);
+/** Voice-credit ledger lines (the cost ledger's format; bad lines skipped, see src/ledger). */
+export const parseLedger = (jsonl: string): LedgerEntry[] => parseCostLedger(jsonl).entries as LedgerEntry[];
 
 /** Cap check for a planned spend. Empty = allowed. */
 export const capCheck = (credits: number, used: number, caps: {perRun: number; perMonth: number}): string[] => {

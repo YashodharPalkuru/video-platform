@@ -1,0 +1,18 @@
+{
+  "name": "umbrella",
+  "kind": "icon",
+  "title": "Umbrella",
+  "description": "Open umbrella with scalloped canopy and hooked handle; accent = the tip",
+  "tags": [],
+  "licence": "Own work: drawn for this channel (no third-party artwork traced or copied).",
+  "source": "generated",
+  "author": "claude",
+  "createdAt": "2026-12-12T00:01:18.214Z",
+  "updatedAt": "2026-12-12T00:01:18.214Z",
+  "sha256": "441c3b6d79a94e2584218bdf6a7546ad4f43319db99e3982d3f169328480569c",
+  "parts": 4,
+  "box": [
+    48,
+    48
+  ]
+}

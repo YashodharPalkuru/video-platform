@@ -14,9 +14,10 @@ import {buildPlan, Plan, PlannedScene} from '../engine/plan';
 import {configureQuantities, type System} from '../engine/quantities';
 import type {VoiceManifest} from '../engine/voice-types';
 import {buildAudioPlan, type SoundMap} from '../audio/mix';
+import {QaProbe, QA_ROOT_ATTR} from './qa-probe';
 
 /** `sounds` = channel.yaml sounds (vp stills/render pass it; Studio falls back to VideoConfig.sounds). */
-export type VideoProps = {storyboard: StoryboardInput; lang: Lang; manifest?: VoiceManifest | null; plan?: Plan; sounds?: SoundMap};
+export type VideoProps = {storyboard: StoryboardInput; lang: Lang; manifest?: VoiceManifest | null; plan?: Plan; sounds?: SoundMap; /** vp qa only: measure on-screen text and log it (qa-probe.tsx). */ qa?: boolean};
 type Theme = 'light' | 'dark';
 
 export type SceneContext = {scene: PlannedScene; theme: Theme; lang: Lang; pace: number; drift: boolean; durationInFrames: number};
@@ -32,8 +33,11 @@ export type VideoConfig = {
   background: (theme: Theme) => string;
   /** Wraps each scene: the channel's kit provider (theme, language, timing). */
   SceneProvider?: React.FC<SceneContext & {children: React.ReactNode}>;
-  /** Burned-in captions (storyboard meta.burnCaptions). Words are frames within the scene. */
-  Caption?: React.FC<{words: PlannedScene['words']}>;
+  /**
+   * Burned-in captions (storyboard meta.burnCaptions). Words are frames within the scene; `style` is meta.captionStyle
+   * (vp shorts sets the channel's Shorts style). Kits that take seconds: `Caption: captionsInSeconds(Captions)`.
+   */
+  Caption?: React.FC<{words: PlannedScene['words']; style?: string}>;
   /** Components that run their own camera (no slow push-in). */
   ownCamera?: string[];
   /** channel.yaml units / locales, so on-screen quantities match the CLI. */
@@ -71,10 +75,11 @@ export const createVideo = (cfg: VideoConfig): React.FC<VideoProps> => {
   const own = new Set(cfg.ownCamera ?? []);
   const Wrap = cfg.SceneProvider ?? (({children}: {children: React.ReactNode}) => <>{children}</>);
 
-  const SceneView: React.FC<{s: PlannedScene; prev?: string; theme: Theme; lang: Lang; captions: boolean}> = ({s, prev, theme, lang, captions}) => {
+  const SceneView: React.FC<{s: PlannedScene; prev?: string; theme: Theme; lang: Lang; captions: boolean; captionStyle?: string; fps: number}> = ({s, prev, theme, lang, captions, captionStyle, fps}) => {
     const C = cfg.registry[s.component]?.component;
     const f = useCurrentFrame();
     const T = cfg.Transition;
+    const content = C ? <C {...s.props} /> : <div style={{color: 'red', fontSize: 60}}>Unknown component {s.component}</div>;
     const enter = s.motion.enter;
     const p = T || enter === 'cut' ? 1 : interpolate(f, [0, 10], [0, 1], {extrapolateRight: 'clamp'});
     const style: React.CSSProperties = enter === 'slide' && !T ? {transform: `translateX(${(1 - p) * 120}px)`, opacity: p} : {opacity: p};
@@ -82,7 +87,8 @@ export const createVideo = (cfg: VideoConfig): React.FC<VideoProps> => {
       <AbsoluteFill style={style}>
         {/* Camera push: 2D scenes keep moving. Components in ownCamera (3D, maps) run their own. */}
         <AbsoluteFill style={own.has(s.component) ? undefined : {transform: `scale(${interpolate(f, [0, s.durationInFrames], [1, 1.04], {extrapolateRight: 'clamp'})})`}}>
-          {C ? <C {...s.props} /> : <div style={{color: 'red', fontSize: 60}}>Unknown component {s.component}</div>}
+          {/* preroll: the component starts part-way into its animation (frame 0 shows settled content). */}
+          {s.motion.preroll ? <Sequence from={-Math.round(s.motion.preroll * fps)} layout="none" name="preroll">{content}</Sequence> : content}
         </AbsoluteFill>
       </AbsoluteFill>
     );
@@ -90,7 +96,7 @@ export const createVideo = (cfg: VideoConfig): React.FC<VideoProps> => {
       <Wrap scene={s} theme={theme} lang={lang} pace={s.motion.pace} drift={s.motion.drift} durationInFrames={s.durationInFrames}>
         {T ? <T enter={prev ?? (enter === 'cut' ? 'cut' : 'fade')} exit={s.motion.transition} durationInFrames={s.durationInFrames}>{body}</T> : body}
         {s.audio ? <Sequence from={s.audio.startFrame} layout="none"><Audio src={staticFile(s.audio.src)} /></Sequence> : null}
-        {captions && cfg.Caption ? <cfg.Caption words={s.words} /> : null}
+        {captions && cfg.Caption ? <cfg.Caption words={s.words} style={captionStyle} /> : null}
       </Wrap>
     );
   };
@@ -114,18 +120,19 @@ export const createVideo = (cfg: VideoConfig): React.FC<VideoProps> => {
     );
   };
 
-  const Video: React.FC<VideoProps> = ({storyboard, lang, plan, sounds}) => {
+  const Video: React.FC<VideoProps> = ({storyboard, lang, plan, sounds, qa}) => {
     const sb = React.useMemo(() => Storyboard.parse(storyboard), [storyboard]);
     if (!plan) return null;
     const theme = sb.meta.theme ?? 'light';
     return (
-      <AbsoluteFill style={{background: cfg.background(theme)}}>
+      <AbsoluteFill style={{background: cfg.background(theme)}} {...{[QA_ROOT_ATTR]: ''}}>
         {plan.scenes.map((s, i) => (
           <Sequence key={s.id} from={s.from} durationInFrames={s.durationInFrames} name={s.id}>
-            <SceneView s={s} prev={plan.scenes[i - 1]?.motion.transition} theme={theme} lang={lang} captions={!!sb.meta.burnCaptions} />
+            <SceneView s={s} prev={plan.scenes[i - 1]?.motion.transition} theme={theme} lang={lang} captions={!!sb.meta.burnCaptions} captionStyle={sb.meta.captionStyle} fps={plan.fps} />
           </Sequence>
         ))}
         {(sb.music || plan.scenes.some((s) => s.sfx.length)) && <Soundtrack sb={sb} plan={plan} sounds={sounds ?? cfg.sounds ?? {}} />}
+        {qa ? <QaProbe /> : null}
       </AbsoluteFill>
     );
   };

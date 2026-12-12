@@ -1,0 +1,23 @@
+{
+ "version": 1,
+ "meta": {"slug": "hello", "title": {"{{base}}": "Hello {{name_text}}"}, "langs": ["{{base}}"], "base": "{{base}}", "theme": "light"},
+ "scenes": [
+  {
+   "id": "open",
+   "component": "Title",
+   "narration": {"{{base}}": "Welcome to {#name}{{name_text}}."},
+   "props": {"title": "$text.t", "sub": "$text.s", "at": "@name"},
+   "text": {"t": {"{{base}}": "{{name_text}}"}, "s": {"{{base}}": "First video"}},
+   "motion": {"transition": "fade"}
+  },
+  {
+   "id": "bars",
+   "component": "Bars",
+   "narration": {"{{base}}": "One {#a}channel, {#b}one platform."},
+   "props": {"bars": [{"label": "$text.a", "value": 1, "at": "@a"}, {"label": "$text.b", "value": 1, "at": "@b"}]},
+   "text": {"a": {"{{base}}": "Channel"}, "b": {"{{base}}": "Platform"}},
+   "sfx": [{"sound": "tick", "at": "@a"}, {"sound": "tick", "at": "@b"}]
+  }
+ ],
+ "music": {"bed": "bed"}
+}

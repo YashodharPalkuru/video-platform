@@ -1,0 +1,24 @@
+{
+  "name": {{package_name_json}},
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio remotion/index.tsx",
+    "vp": "vp",
+    "check": "vp channel && vp validate hello"
+  },
+  "dependencies": {
+    "remotion": "{{remotion}}",
+    "react": "{{react}}",
+    "react-dom": "{{react}}",
+    "zod": "{{zod}}"
+  },
+  "devDependencies": {
+    "@studio/video-platform": "npm:{{vp_package}}@{{vp_version}}",
+    "@remotion/bundler": "{{remotion}}",
+    "@remotion/cli": "{{remotion}}",
+    "@remotion/renderer": "{{remotion}}",
+    "@types/react": "{{types_react}}",
+    "typescript": "{{typescript}}"
+  }
+}

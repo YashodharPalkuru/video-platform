@@ -46,6 +46,11 @@ export const Motion = z.object({
   drift: z.boolean().default(true),
   /** Transition into the next scene, by name. The channel's renderer supplies them (VideoConfig.Transition / transitions). */
   transition: z.string().min(1).optional(),
+  /**
+   * Seconds of the scene's animation to skip on screen (voice, captions and sounds are not moved). The first frame then
+   * shows settled content instead of an empty entry state. Shorts open with it so frame 0 is the hook.
+   */
+  preroll: z.number().min(0).max(5).optional(),
 });
 
 /** A sound: an id the channel maps in channel.yaml `sounds` (click, whoosh, focus...), or a file path under public/, or an https URL. */
@@ -94,6 +99,11 @@ export const Scene = z.object({
   music: z.enum(['on', 'open', 'off']).optional(),
   /** Free-form note for the reviewer. Never rendered. */
   note: z.string().optional(),
+  /**
+   * How this scene changes when it is cut into a vertical video (vp shorts): another component and/or props merged
+   * over `props`. `skip: true` keeps the scene out of every short.
+   */
+  vertical: z.object({component: z.string().min(1).optional(), props: z.record(z.string(), z.unknown()).optional(), skip: z.boolean().optional()}).optional(),
   /** Units typed by hand on purpose (e.g. a US rule-of-thumb analogy). Silences the hand-typed-unit warning for this scene. */
   manualUnits: z.boolean().optional(),
 });
@@ -112,6 +122,10 @@ export const Storyboard = z.object({
     theme: z.enum(['light', 'dark']),
     /** Burn word-by-word captions into the video. Off by default: upload the .srt instead. */
     burnCaptions: z.boolean().default(false),
+    /** Caption style name passed to the channel's Caption component (e.g. karaoke, build, standard). Kit default when unset. */
+    captionStyle: z.string().min(1).optional(),
+    /** Set by `vp shorts` on the storyboards it writes: the long video and scenes this one was cut from. */
+    derivedFrom: z.object({slug: z.string(), kind: z.string(), scenes: z.array(z.string()), hash: z.string().optional()}).optional(),
     /** Languages this storyboard must render in. */
     langs: z.array(Lang).default(['en']),
     /** Language the script is written in; every other language is a translation of it. Default "en" (channel.yaml baseLanguage). */
@@ -134,6 +148,13 @@ export const Storyboard = z.object({
   /** Music bed under the whole video (loops), ducked under the voice. */
   music: Music.optional(),
   quantities: z.record(z.string().regex(/^[a-z0-9_]+$/, 'snake_case key'), Quantity).default({}),
+  /** Hints for `vp shorts`. Without them the cutter scores every run of scenes on its own. */
+  shorts: z.object({
+    /** Segments the writer wants as Shorts, first to last scene id. Always picked first, in this order. */
+    picks: z.array(z.object({from: z.string(), to: z.string(), title: Localized.optional()})).default([]),
+    /** Scene ids never used in a short (e.g. "as we saw earlier" bridges, sponsor lines). */
+    avoid: z.array(z.string()).default([]),
+  }).optional(),
   scenes: z.array(Scene).min(1),
 }).superRefine((sb, ctx) => {
   // The base language must be present wherever text is given.
