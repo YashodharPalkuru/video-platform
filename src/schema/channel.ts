@@ -93,7 +93,25 @@ export const Channel = z.object({
     auditionText: z.record(z.string(), z.string().min(1)).optional(),
   }).default({default: {}}),
   /** Paid-voice caps (credits). Env vars VOICE_MAX_CREDITS_PER_RUN / _PER_MONTH / VOICE_AUDITION_MAX_CHARS override (old names ELEVENLABS_MAX_CREDITS_* / AUDITION_MAX_CHARS still read). */
-  budget: z.object({perRun: z.number().int().positive().default(8000), perMonth: z.number().int().positive().default(25000), auditionChars: z.number().int().positive().default(200)}).default({perRun: 8000, perMonth: 25000, auditionChars: 200}),
+  budget: z.object({
+    perRun: z.number().int().positive().default(8000),
+    perMonth: z.number().int().positive().default(25000),
+    auditionChars: z.number().int().positive().default(200),
+    /** Money caps over ALL paid work (voice, auditions, priced APIs), checked before a paid run starts. Omit = no money cap. */
+    spend: z.object({
+      currency: z.enum(['USD', 'INR']).default('USD'),
+      perMonth: z.number().positive().optional(),
+      perVideo: z.number().positive().optional(),
+    }).optional(),
+  }).default({perRun: 8000, perMonth: 25000, auditionChars: 200}),
+  /** How the cost ledger turns usage into money (`vp ledger`). Omitted = platform defaults (src/ledger/prices.ts, dated). */
+  costs: z.object({
+    /** USD per unit, per provider: {elevenlabs: {credit: 0.00008}, google: {char: 0.000016}, render: {minute: 0}}. */
+    prices: z.record(z.string(), z.object({credit: z.number().min(0).optional(), char: z.number().min(0).optional(), minute: z.number().min(0).optional()})).default({}),
+    /** Rupees per US dollar for reports and INR caps. Env VP_USD_INR wins. */
+    usdInr: z.number().positive().optional(),
+    usdInrAsOf: z.string().optional(),
+  }).default({prices: {}}),
   remotion: z.object({
     /** Remotion entry that calls registerRoot(createVideoRoot(...)). */
     entry: z.string().default('remotion/index.ts'),
