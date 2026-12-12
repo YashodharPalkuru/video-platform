@@ -69,7 +69,7 @@ export type JobState = {
   /** What the job reported (Claude runs: session to resume, final message, API-price estimate). */
   meta?: JobMeta;
 };
-export type JobMeta = {session?: string; result?: string; costUsd?: number};
+export type JobMeta = {session?: string; result?: string; costUsd?: number; contextTokens?: number};
 
 export type QueueOptions = {
   /** What was asked, for the record (and the studio). */

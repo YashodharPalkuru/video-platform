@@ -46,6 +46,8 @@ export type RunState = {
   command: string; log: string[];
   /** Claude runs: session to resume for the next feedback round, and what it reported. */
   session?: string; result?: string; costUsd?: number;
+  /** Claude runs: context size of its last model call (tokens), for the video lead's handover. */
+  contextTokens?: number;
 };
 export type PanelRef = {ext: string; id: string; title: string; icon?: string; order: number};
 
@@ -58,6 +60,8 @@ export type VideoState = {
   autopilot?: AutopilotState | null;
   /** The Claude chat about this video (src/studio/assistant.ts). */
   chat?: ChatState;
+  /** The video lead, when this video has one. */
+  lead?: LeadState | null;
 };
 /** Claude chat (src/studio/assistant.ts): what it can do, and the conversation. */
 export type ChatAction =
@@ -90,6 +94,18 @@ export type AutopilotState = {
   decisions: AutopilotDecision[]; runs: string[];
   /** Last Start/Continue/Try again: runs that failed before it no longer stop Autopilot (the owner asked to try again). */
   resumedAt?: string;
+  /** Claude steps waiting for their brief from the video lead (src/studio/lead.ts): the brief run and the run to start after it. */
+  briefing?: Record<string, {run: string; at: string; action: {step: string; langs?: string[]; instruction?: string; why?: string}}>;
+};
+/** The video lead: one persistent Claude session per video that briefs and checks each Claude step (src/studio/lead.ts). */
+export type LeadState = {
+  version: 1; slug: string;
+  /** Claude Code session id (--session-id first, --resume after). */
+  session: string; startedAt: string; sessionAt?: string;
+  /** What the lead keeps: decisions, owner feedback, settled facts, open risks. Carried into a new session on rollover. */
+  notes: string; notesAt?: string;
+  /** Lead runs seen; context size of the last one (tokens); sessions handed over because the context grew too big. */
+  turns?: number; contextTokens?: number; rollovers: number; previous?: string[]; lastRun?: string;
 };
 export type VideoSummary = {
   slug: string; title: string; langs: string[]; progress: {done: number; total: number};

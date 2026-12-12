@@ -9,13 +9,17 @@ import {join} from 'node:path';
 import type {Channel} from '../src/schema/channel';
 import type {RunState, VideoState} from '../src/studio/api-types';
 import {autopilotTick, newPilot, type Action, type PilotState} from '../src/studio/flow';
+import {parseBrief} from '../src/studio/lead';
 import {writeJson} from '../src/studio/review';
 import {loadChannelAt} from '../src/studio/state';
 
 type Deps = {
   video: (root: string, ch: Channel, slug: string) => Omit<VideoState, 'runs' | 'panels'>;
   runs: (channel: string, root: string, slug: string) => RunState[];
-  start: (o: {channel: string; root: string; slug: string; step: string; langs?: string[]; extra?: {instruction?: string}; review?: {files: string[]}}) => RunState;
+  start: (o: {channel: string; root: string; slug: string; step: string; langs?: string[]; extra?: {instruction?: string}; review?: {files: string[]};
+    brief?: {instruction?: string; why?: string; tries: number}; leadBrief?: string}) => RunState;
+  /** The video lead (src/studio/lead.ts): is it on for this channel, and bring its notes up to date with finished runs. */
+  lead?: {on: (ch: Channel) => boolean; sync: (root: string, ch: Channel, slug: string, runs: RunState[]) => void};
   stop: (id: string) => boolean;
   decide: (o: {channel: string; root: string; ch: Channel; slug: string; id: string; status: 'approved' | null; note?: string}) => Promise<unknown>;
   channels: () => {id: string; root: string}[];
@@ -82,6 +86,7 @@ export class AutopilotDriver {
       this.active.delete(key);
     } else {
       for (const id of p.runs) this.d.stop(id);
+      delete p.briefing;
       p.status = 'stopped'; p.message = 'Stopped';
       this.active.delete(key);
     }
@@ -111,11 +116,18 @@ export class AutopilotDriver {
     try { ch = loadChannelAt(root); } catch { return; }
     const p = this.get(root, ch, slug);
     if (!p || p.status !== 'running') { this.active.delete(`${root}|${slug}`); return; }
-    const runs = this.d.runs(channel, root, slug);
+    let runs = this.d.runs(channel, root, slug);
+    const now0 = new Date().toISOString();
+    // Workers waiting for their brief from the video lead: start each once its brief run has ended.
+    if (await this.startBriefed(p, runs, {channel, root, ch, slug}, now0)) runs = this.d.runs(channel, root, slug);
+    this.d.lead?.sync(root, ch, slug, runs);
     const v = {...this.d.video(root, ch, slug), runs, panels: []} as VideoState;
     const cfg = (ch as Channel & {autopilot?: {pauseAfter: string[]; maxFixes: number}}).autopilot ?? {pauseAfter: [], maxFixes: 2};
     let acts: Action[];
     try { acts = autopilotTick(v, runs, p, cfg); } catch (e) { acts = [{kind: 'block', step: '', message: `Autopilot error: ${(e as Error).message}`}]; }
+    // A step whose brief is being written is as good as running: nothing else may start or check it meanwhile.
+    const briefing = p.briefing ?? {};
+    acts = acts.filter((a) => !('step' in a) || !briefing[a.step] || a.kind === 'block');
     const now = new Date().toISOString();
     for (const a of acts) {
       if (p.status !== 'running') break;
@@ -132,10 +144,42 @@ export class AutopilotDriver {
     if (p.status !== 'running') this.active.delete(`${root}|${slug}`);
   }
 
+  /** Start the workers whose brief run has ended (with the brief; without it if the lead failed). True when any started. */
+  private async startBriefed(p: PilotState, runs: RunState[], c: {channel: string; root: string; ch: Channel; slug: string}, now: string) {
+    let started = false;
+    for (const [id, b] of Object.entries(p.briefing ?? {})) {
+      const br = runs.find((r) => r.id === b.run);
+      if (br && (br.status === 'queued' || br.status === 'running')) continue;
+      delete p.briefing![id];
+      // Stopped by the owner: drop it (the next tick decides afresh).
+      if (p.status !== 'running' || br?.status === 'stopped') continue;
+      const brief = br?.status === 'done' ? parseBrief(br.result).brief : '';
+      try {
+        const r = this.d.start({channel: c.channel, root: c.root, slug: c.slug, step: id, langs: b.action.langs, extra: {instruction: b.action.instruction}, ...(brief ? {leadBrief: brief} : {})});
+        p.runs.push(r.id);
+        p.tries[id] = (p.tries[id] ?? 0) + 1;
+        delete p.instruction[id];
+        p.decisions.push({step: id, at: now, verdict: brief ? 'started' : 'warning', reason: brief ? `Worker started with the lead's brief. ${b.action.why ?? ''}`.trim() : `The video lead gave no brief (${br ? br.log.at(-2) ?? br.status : 'run gone'}): the worker starts without one`, run: r.id});
+        started = true;
+      } catch (e) {
+        p.decisions.push({step: id, at: now, verdict: 'warning', reason: `Could not start after the brief: ${(e as Error).message}`});
+      }
+    }
+    return started;
+  }
+
   private async apply(a: Action, p: PilotState, c: {channel: string; root: string; ch: Channel; slug: string; v: VideoState}, now: string) {
     const step = (id: string) => c.v.steps.find((s) => s.id === id);
     switch (a.kind) {
       case 'run': {
+        // With a video lead, a Claude step first gets its brief; the worker starts when the brief is ready (startBriefed).
+        if (this.d.lead?.on(c.ch) && step(a.step)?.runner === 'claude') {
+          const r = this.d.start({channel: c.channel, root: c.root, slug: c.slug, step: a.step, langs: a.langs, brief: {instruction: a.instruction, why: a.why, tries: p.tries[a.step] ?? 0}});
+          p.runs.push(r.id);
+          p.briefing = {...p.briefing, [a.step]: {run: r.id, at: now, action: {step: a.step, ...(a.langs ? {langs: a.langs} : {}), ...(a.instruction ? {instruction: a.instruction} : {}), ...(a.why ? {why: a.why} : {})}}};
+          p.decisions.push({step: a.step, at: now, verdict: 'started', reason: `Video lead is writing the brief. ${a.why ?? ''}`.trim(), run: r.id});
+          return;
+        }
         const r = this.d.start({channel: c.channel, root: c.root, slug: c.slug, step: a.step, langs: a.langs, extra: {instruction: a.instruction}});
         p.runs.push(r.id);
         p.tries[a.step] = (p.tries[a.step] ?? 0) + 1;

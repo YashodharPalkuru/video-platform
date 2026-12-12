@@ -31,6 +31,8 @@ export type ClaudeStepInput = {
   vp?: string;
   /** Names of the steps that come after this one: their work is not this step's to do. */
   later?: string[];
+  /** The video lead's brief for this run (Autopilot), or its notes (a run the owner started). */
+  lead?: {brief?: string; notes?: string};
 };
 
 export const claudePrompt = (i: ClaudeStepInput) => {
@@ -43,6 +45,8 @@ export const claudePrompt = (i: ClaudeStepInput) => {
     i.changesNote ? `The owner asked for changes on this step: "${i.changesNote}"` : '',
     open.length ? `Open comments from the owner (${dir}/comments.json), address every one:\n${open.map((c) => `- [${c.id}]${c.scene ? ` scene ${c.scene}` : ''}${c.lang ? ` (${c.lang})` : ''}${c.time !== undefined ? ` at ${c.time}s` : ''}: ${c.text}`).join('\n')}` : 'There are no open comments for this step.',
     i.instruction ? `Extra instruction for this run: ${i.instruction}` : '',
+    i.lead?.brief ? `Brief from the video lead (the Claude session that keeps this video's decisions; follow it):\n${i.lead.brief}`
+      : i.lead?.notes ? `The video lead's notes on this video (decisions to respect):\n${i.lead.notes}` : '',
     [
       'Rules:',
       `- Write outputs in place in ${dir}/ (git keeps history). Keep file names the skill defines.`,
@@ -53,7 +57,7 @@ export const claudePrompt = (i: ClaudeStepInput) => {
       i.step.id === 'visuals' ? '' : '- Do not edit code (remotion/, src/, kit components). If code needs a fix, describe it in your final message as a proposal for the owner.',
       '- Files you write that keep notes from earlier rounds (review.md and the like): rewrite them to the current state; drop resolved or stale notes.',
       '- If something needs the owner (a choice, a fact you cannot verify), write it as a question in your final message instead of guessing.',
-      '- End with a short summary: files changed, comments addressed, questions for the owner.',
+      `- End with a short report${i.lead ? ' for the video lead' : ''}: files changed, decisions you made and why, comments addressed, questions for the owner.`,
     ].filter(Boolean).join('\n'),
   ];
   return lines.filter(Boolean).join('\n\n');
@@ -101,7 +105,7 @@ export const claudeEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => {
 };
 
 /** One line of `--output-format stream-json` -> what the run log shows, plus session/result facts. */
-export type StreamEvent = {log?: string; session?: string; result?: string; costUsd?: number; error?: boolean};
+export type StreamEvent = {log?: string; session?: string; result?: string; costUsd?: number; error?: boolean; contextTokens?: number};
 export const readStreamLine = (line: string): StreamEvent => {
   let m: any;
   try { m = JSON.parse(line); } catch { return line.trim() ? {log: line} : {}; }
@@ -109,11 +113,14 @@ export const readStreamLine = (line: string): StreamEvent => {
   if (m.type === 'system' && m.subtype === 'api_retry') return {log: `retrying (${m.error ?? m.error_status}) attempt ${m.attempt}`};
   if (m.type === 'assistant' && m.parent_tool_use_id == null) {
     const out: string[] = [];
+    // Context size of this model call: what the next call starts from (the video lead hands over past a limit).
+    const u = m.message?.usage;
+    const ctx = u ? (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.output_tokens ?? 0) : 0;
     for (const b of m.message?.content ?? []) {
       if (b.type === 'text' && b.text.trim()) out.push(b.text.trim());
       if (b.type === 'tool_use') out.push(`→ ${b.name}${toolHint(b.name, b.input)}`);
     }
-    return out.length ? {log: out.join('\n')} : {};
+    return {...(out.length ? {log: out.join('\n')} : {}), ...(ctx ? {contextTokens: ctx} : {})};
   }
   if (m.type === 'result') {
     // Tool calls the run was not allowed to make: shown, so a silent "it never ran the check" is visible.

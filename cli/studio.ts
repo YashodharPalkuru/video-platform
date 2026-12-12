@@ -17,7 +17,8 @@ import {keyStatus, readProfile, setChannelKey, writeProfile, KEY_CATALOGUE} from
 import {listSkills, RULE_FILE, ruleFiles} from '../src/studio/rules';
 import {Installer} from './studio-install';
 import {ChannelAnswers, platformPins, renderChannel, suggestedDir, writeChannel} from '../src/scaffold/channel';
-import type {ChannelProfile, NewChannel, VideoState} from '../src/studio/api-types';
+import type {ChannelProfile, NewChannel, RunState, VideoState} from '../src/studio/api-types';
+import {syncLead} from '../src/studio/lead';
 import {approvalBlock, listVideos, loadChannelAt, safePath, videoState, videoSummary, type StepState} from '../src/studio/state';
 import {Comment, newCommentId, readApprovals, readComments, syncSignoffs, writeJson} from '../src/studio/review';
 import {stepById} from '../src/studio/steps';
@@ -136,8 +137,18 @@ const videoDir = (root: string, ch: ReturnType<typeof channelById>['ch'], slug: 
   return d;
 };
 
-const fullVideo = (channel: string, root: string, ch: ReturnType<typeof loadChannelAt>, slug: string): VideoState =>
-  ({...videoState(root, ch, slug), runs: runner.runsFor(channel, slug, root), panels: panelsFor({root, channel: ch, channelId: channel, slug, platform: PLATFORM}, 'video'), autopilot: autopilot.get(root, ch, slug), chat: chat.view({channel, root, ch, slug})});
+/** Bring a video lead's notes up to date with its finished runs (src/studio/lead.ts syncLead). */
+const syncLeadOf = (root: string, ch: ReturnType<typeof loadChannelAt>, slug: string, runs: RunState[]) => {
+  const store = runner.leads(root, ch);
+  const s = store.get(slug);
+  const next = s && syncLead(s, runs);
+  if (next) store.save(next);
+  return next ?? s;
+};
+const fullVideo = (channel: string, root: string, ch: ReturnType<typeof loadChannelAt>, slug: string): VideoState => {
+  const runs = runner.runsFor(channel, slug, root);
+  return {...videoState(root, ch, slug), runs, lead: runner.leadOn(ch) ? syncLeadOf(root, ch, slug, runs) : null, panels: panelsFor({root, channel: ch, channelId: channel, slug, platform: PLATFORM}, 'video'), autopilot: autopilot.get(root, ch, slug), chat: chat.view({channel, root, ch, slug})};
+};
 
 /**
  * Record a step or scene decision (approvals.json), mirror owner approvals into claims.json sign-offs, and run vp's
@@ -180,6 +191,7 @@ const autopilot = new AutopilotDriver({
   stop: (id) => runner.stop(id),
   decide: (o) => decide({...o, kind: 'step', by: AUTOPILOT}),
   channels: () => channels().map((c) => ({id: c.id, root: c.root})),
+  lead: {on: (ch) => runner.leadOn(ch), sync: (root, ch, slug, runs) => { syncLeadOf(root, ch, slug, runs); }},
 });
 
 /** The chat's actions, done the way the owner's buttons do them. Approvals are Autopilot-style (no sign-off, no credit gate). */

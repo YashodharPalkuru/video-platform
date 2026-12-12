@@ -14,6 +14,11 @@ export const Autopilot = z.object({
   startOnNewVideo: z.boolean().default(true),
   /** Times it may send a step back with a gate's failures before it stops for the owner. */
   maxFixes: z.number().int().min(0).max(5).default(2),
+  /**
+   * A video lead: one Claude session per video that briefs each Claude step and checks its result, remembering the
+   * video's decisions (src/studio/lead.ts). Off: every step and check is a fresh Claude run that reads only the files.
+   */
+  lead: z.boolean().default(true),
 });
 export type AutopilotConfig = z.infer<typeof Autopilot>;
 
