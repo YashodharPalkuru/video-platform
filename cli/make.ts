@@ -2,6 +2,7 @@
  * One command, with the human gates built in.
  *   vp make <video>            validate -> voice -> stills + contact sheet, then STOP for review
  *   vp make <video> --approve  same, then final render + SRT per language
+ *   vp make --all [--approve]  every video in the channel, through the batch queue (vp queue; resumable)
  * Voice is the FREE draft unless --final (paid, gated: see src/engine/gates.ts; needs --confirm to spend).
  */
 import {readFileSync} from 'node:fs';
@@ -13,6 +14,13 @@ import {runRender} from './render';
 import {arg, fileArg} from './remotion';
 import {PUBLIC, loadChannel, loadRegistry} from './channel';
 
+if (process.argv.includes('--all')) { // every video, through the batch queue (resumable, one status file per job)
+  const {queueMain} = await import('./queue');
+  const pass = process.argv.slice(2).filter((a) => !['--all', '--approve'].includes(a));
+  const steps = ['validate', 'voice', 'stills', ...(process.argv.includes('--approve') ? ['render'] : [])].join(',');
+  const final = pass.includes('--final') ? ['--final-voice'] : []; // --confirm passes through to the run
+  process.exit(await queueMain(['add', '--all', '--steps', steps, ...pass.filter((a) => a !== '--final'), ...final, '--run']));
+}
 const file = fileArg();
 if (!file) { console.error('usage: vp make <video> [--lang en,te] [--approve]'); process.exit(2); }
 const {ok, issues, storyboard} = validateStoryboard(JSON.parse(readFileSync(file, 'utf8')), await loadRegistry(), loadChannel().languages, undefined, loadChannel().baseLanguage);

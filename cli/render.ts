@@ -4,6 +4,7 @@
  * Output: out/<slug>/<lang>/<slug>-<lang>.mp4 and .srt (with --draft: <slug>-<lang>-draft.mp4 at 720p)
  */
 import {OUT, loadChannel} from './channel';
+import {logLedger} from './ledger';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {checkScores, describeScores, standardFor, withReviewScores, type StandardScores} from '../src/standard';
 import {spawnSync} from 'node:child_process';
@@ -107,7 +108,9 @@ export const runRender = async (file: string, langs?: Lang[], mode: Mode = 'fina
     writeFileSync(join(dir, 'plan.json'), JSON.stringify(plan, null, 2));
     console.log(`\n${lang} (${mode}, ${Math.round(sb.meta.height * q.scale)}p): ${(plan.durationInFrames / plan.fps).toFixed(1)}s video in ${((Date.now() - t0) / 1000).toFixed(0)}s -> ${out}`);
     for (const w of plan.warnings) console.log(`  warn ${w}`);
-    const res = standardCheck(out, join(dir, `render${q.suffix}.json`), mode, {lang, seconds: Math.round((Date.now() - t0) / 1000), videoS: plan.durationInFrames / plan.fps}, {width: comp.width, height: comp.height});
+    const seconds = Math.round((Date.now() - t0) / 1000), videoS = plan.durationInFrames / plan.fps;
+    logLedger({at: new Date().toISOString(), provider: 'render', kind: 'render', slug: sb.meta.slug, lang, scene: mode, seconds, videoS}); // machine time; learns render speed for queue estimates
+    const res = standardCheck(out, join(dir, `render${q.suffix}.json`), mode, {lang, seconds, videoS}, {width: comp.width, height: comp.height});
     if (res) reviewScores(sb.meta.slug, mode, {version: res.version, ok: res.ok, fails: res.fails, scores: res.scores, checkedAt: res.checkedAt});
     if (res && !res.ok && mode === 'final') {
       if (allowBelow) console.log('  warn final render is below the visual standard (--allow-below-standard)');

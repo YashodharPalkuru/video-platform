@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><title>Tape measure</title>
+  <path d="M 6 19 C 6 12 11 8 18 8 L 25 8 C 31 8 34 12 34 18 L 34 37 L 13 37 C 9 37 6 34 6 30 Z" fill="none" stroke="currentColor"/>
+  <circle cx="20" cy="22" r="7" fill="none" stroke="currentColor"/>
+  <circle cx="20" cy="22" r="2.4" fill="currentColor" stroke="none"/>
+  <path d="M 12 37 L 12 41 L 20 41" fill="none" stroke="currentColor"/>
+  <path d="M 34 34 L 44 34 L 44 29" class="accent" fill="none" stroke="#D02A06"/>
+</svg>
