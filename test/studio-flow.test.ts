@@ -176,3 +176,15 @@ test('autopilot: Try again runs a step whose last run failed, instead of stoppin
   p.resumedAt = new Date(T0 + 60_000).toISOString();
   assert.equal(autopilotTick(v, [failed], p).find((a) => 'step' in a && a.step === 'claims')?.kind, 'run');
 });
+
+test('autopilot: lane tries count per language; English redone after upstream changes does not use up Hindi', () => {
+  const base = {topic: approved(), research: approved(), script: approved(), claims: approved(), visuals: approved(), thumbnail: approved(), localize: approved()};
+  const v = video({...base, voice: {status: 'review', outputs: [out('en.json', T0 + 10, 'en')], updated: T0 + 10}}, ['en', 'hi', 'te']);
+  const p = newPilot('c', 'v');
+  p.tries.voice = 3; p.tries['voice:en'] = 3;
+  const acts = autopilotTick(v, [], p).filter((a) => 'step' in a && a.step === 'voice');
+  assert.equal(acts[0]?.kind, 'run', JSON.stringify(acts));
+  assert.deepEqual((acts[0] as any).langs, ['hi', 'te']);
+  p.tries['voice:hi'] = 3;
+  assert.equal(autopilotTick(v, [], p).find((a) => 'step' in a && a.step === 'voice')?.kind, 'block');
+});
