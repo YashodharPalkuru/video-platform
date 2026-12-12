@@ -1,0 +1,18 @@
+{
+  "name": "headphones",
+  "kind": "icon",
+  "title": "Headphones",
+  "description": "Over-ear headphones: headband and two ear cups; accent = right ear cup",
+  "tags": [],
+  "licence": "Own work: drawn for this channel (no third-party artwork traced or copied).",
+  "source": "generated",
+  "author": "claude",
+  "createdAt": "2026-12-12T00:01:18.194Z",
+  "updatedAt": "2026-12-12T00:01:18.194Z",
+  "sha256": "1a6f8fcecabe3395da5b9affb762c24d2fd32188f13330a3e4c5d218ec2d2ae6",
+  "parts": 3,
+  "box": [
+    48,
+    48
+  ]
+}

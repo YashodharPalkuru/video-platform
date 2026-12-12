@@ -1,6 +1,6 @@
 # Video skills (channel-agnostic)
 
-Eight Claude skills that take a video from topic to report. They hold the **method**. Everything about one channel (audience, voice, reference channels, design frame, banned words, lessons) lives in that channel's repo and is read at run time.
+Nine Claude skills that take a video from topic to report. They hold the **method**. Everything about one channel (audience, voice, reference channels, design frame, banned words, lessons) lives in that channel's repo and is read at run time.
 
 | Order | Skill | In | Out (in the channel repo) |
 |---|---|---|---|
@@ -8,6 +8,7 @@ Eight Claude skills that take a video from topic to report. They hold the **meth
 | 2 | video-research | brief or script | `videos/<slug>/research.md`, `claims.json` |
 | 3 | video-script | brief + research | `videos/<slug>/script.md`, `beats.md` (beat sheet) |
 | 4 | video-visuals | script | `videos/<slug>/visuals/`, final `storyboard.json` |
+| 4b | video-assets | icon/diagram names from the gap check | `assets/icons/`, `assets/diagrams/`, `assets/index.json`, `assets/sheet.svg` |
 | 5 | video-localize | approved English storyboard | other languages filled, `localize/review.md` |
 | 6 | video-thumbnail | script or topic | `videos/<slug>/thumbnails/` |
 | 7 | video-publish | everything above + render | `videos/<slug>/publish/pack.md` |
@@ -36,7 +37,7 @@ my-channel/
   videos/<slug>/       brief.md research.md claims.json script.md beats.md storyboard.json visuals/ localize/ thumbnails/ publish/ report-d7.md
 ```
 
-Tools the skills call: `vp validate | check | facts | voice | stills | render | master` (this repo's CLI, a devDependency of the channel) and the Python helpers inside each skill folder.
+Tools the skills call: `vp validate | check | facts | voice | stills | render | master | asset` (this repo's CLI, a devDependency of the channel) and the Python helpers inside each skill folder.
 
 ## Rules for all skills
 

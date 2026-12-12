@@ -26,6 +26,10 @@
       "types": "./dist/src/render/createVideo.d.ts",
       "default": "./dist/src/render/createVideo.js"
     },
+    "./assets": {
+      "types": "./dist/src/assets/index.d.ts",
+      "default": "./dist/src/assets/index.js"
+    },
     "./webpack": {
       "types": "./dist/cli/webpack-override.d.ts",
       "default": "./dist/cli/webpack-override.js"

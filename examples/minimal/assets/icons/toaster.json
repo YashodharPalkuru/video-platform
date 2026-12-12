@@ -1,0 +1,18 @@
+{
+  "name": "toaster",
+  "kind": "icon",
+  "title": "Toaster",
+  "description": "Pop-up toaster with two slices of bread; accent = the slice popping up",
+  "tags": [],
+  "licence": "Own work: drawn for this channel (no third-party artwork traced or copied).",
+  "source": "generated",
+  "author": "claude",
+  "createdAt": "2026-12-12T00:01:18.211Z",
+  "updatedAt": "2026-12-12T00:01:18.211Z",
+  "sha256": "ebe9944d854b4b97eb68ace9fbc121be650ba2d2626bb5882ff64e15985e9bef",
+  "parts": 6,
+  "box": [
+    48,
+    48
+  ]
+}
