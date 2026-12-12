@@ -136,6 +136,8 @@ export class AutopilotDriver {
     const step = (id: string) => c.v.steps.find((s) => s.id === id);
     switch (a.kind) {
       case 'run': {
+        // Already queued or running (a rerun asked for twice): not a block, the next tick sees its result.
+        if (this.d.runs(c.channel, c.root, c.slug).some((x) => x.step === a.step && (x.status === 'queued' || x.status === 'running'))) return;
         const r = this.d.start({channel: c.channel, root: c.root, slug: c.slug, step: a.step, langs: a.langs, extra: {instruction: a.instruction}});
         p.runs.push(r.id);
         if (a.langs?.length) for (const l of a.langs) {

@@ -144,6 +144,14 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
   const by = (id: string) => v.steps.find((x) => x.id === id);
   const sendBack = (owner: string, instruction: string, reason: string, from: string, budget = owner): boolean => {
     if ((p.fixes[budget] ?? 0) >= MAX) return false;
+    // Two gates can send the same step back in one tick (Stills framing + render standard): one rerun carries both notes.
+    const queued = acts.find((a): a is Extract<Action, {kind: 'run'}> => a.kind === 'run' && a.step === owner);
+    if (queued) {
+      acts.push({kind: 'reset', steps: [], budget});
+      acts.push({kind: 'note', decision: {step: from, at: now, verdict: 'sent back', reason: `${reason} → added to ${by(owner)?.name ?? owner}'s rerun`}});
+      queued.instruction = `${queued.instruction ?? ''}\n\nAlso: ${instruction}`.trim();
+      return true;
+    }
     acts.push({kind: 'reset', steps: [owner, ...dependents(owner)].filter((x) => AUTOPILOT_SCOPE.includes(x)), budget});
     acts.push({kind: 'note', decision: {step: from, at: now, verdict: 'sent back', reason: owner === from ? reason : `${reason} → ${by(owner)?.name ?? owner} again`}});
     acts.push({kind: 'run', step: owner, instruction, why: `With the fix: ${instruction.slice(0, 200)}`});

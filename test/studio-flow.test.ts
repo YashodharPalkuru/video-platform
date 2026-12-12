@@ -218,3 +218,16 @@ test('autopilot: a measured Stills framing fail sends Visuals back on visuals:st
   p.fixes['visuals:stills'] = 2;
   assert.equal(autopilotTick(v, [], p).at(-1)!.kind, 'block');
 });
+
+test('autopilot: two gates sending Visuals back in one tick make one rerun with both notes', () => {
+  const all = Object.fromEntries(['topic', 'research', 'script', 'visuals', 'claims', 'thumbnail', 'localize', 'voice'].map((id) => [id, approved(T0, id === 'voice' ? 'en' : undefined)]));
+  const check = {at: 'stills' as const, lang: 'en', ok: false, estimated: false, fails: ['content covers 4%'], fix: {step: 'visuals', instruction: 'STILLS-NOTE'}};
+  const bad = {ok: false, results: [{lang: 'en', ok: false, fails: ['still 9.8s > 1.5s: mech-03 at 2:14 (9.8s)'], version: '1.1', mode: 'draft', path: 'x'}]};
+  const v = video({...all, stills: {status: 'review', outputs: [out('s.png', T0 + 50, 'en')], updated: T0 + 50, checks: [check]},
+    render: {status: 'review', outputs: [out('v.mp4', T0 + 100, 'en')], updated: T0 + 100, standard: bad}});
+  const acts = autopilotTick(v, [], newPilot('c', 'v'));
+  const runs = acts.filter((a) => a.kind === 'run' && a.step === 'visuals');
+  assert.equal(runs.length, 1, JSON.stringify(acts));
+  assert.match((runs[0] as any).instruction, /STILLS-NOTE[\s\S]*mech-03/);
+  assert.deepEqual(acts.filter((a) => a.kind === 'reset').map((a: any) => a.budget), ['visuals:stills', 'visuals:render']);
+});
