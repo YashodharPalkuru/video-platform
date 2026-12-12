@@ -115,7 +115,12 @@ export const earlyChecks = (root: string, ch: Channel, slug: string, langs: stri
   }
   const std = standardFor(ch.standard, {width: sb.meta.width, height: sb.meta.height});
   const base = sb.meta.base ?? ch.baseLanguage;
-  try { out.visuals = [paceGate(buildPlan(sb, base, null), std, {estimated: true, at: 'visuals'})]; } catch { /* storyboard the plan can't read: vp validate reports it */ }
+  try { (out.visuals ??= []).push(paceGate(buildPlan(sb, base, null), std, {estimated: true, at: 'visuals'})); } catch { /* storyboard the plan can't read: vp validate reports it */ }
+  // Localize: every other language's narration is IN storyboard.json (Voice and Render read only that file).
+  const missing = langs.filter((l) => l !== base).map((l) => ({l, ids: sb.scenes.filter((s) => s.narration?.[base] && !s.narration?.[l]).map((s) => s.id)})).filter((x) => x.ids.length);
+  if (langs.some((l) => l !== base)) out.localize = [{at: 'localize', ok: !missing.length, estimated: false,
+    fails: missing.map((m) => `${m.l}: no narration in storyboard.json for ${m.ids.length} of ${sb.scenes.length} scenes (${m.ids.slice(0, 5).join(', ')}${m.ids.length > 5 ? ', …' : ''})`),
+    fix: missing.length ? {step: 'localize', instruction: `storyboard.json is missing the ${missing.map((m) => m.l).join('/')} narration and text (Voice would read English). Re-draft the scenes that changed and run merge.py: it writes the translations into storyboard.json itself. Check every scene has narration.<lang> before you finish.`} : null}];
   for (const lang of langs) {
     const man = readJsonSafe(join(root, ch.remotion.publicDir, 'voice', slug, lang, 'manifest.json'));
     if (man?.scenes) {

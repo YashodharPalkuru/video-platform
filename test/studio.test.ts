@@ -228,3 +228,20 @@ test('a step changes when its content changes, not when a later step touches its
   assert.ok(videoState(root, ch, slug).steps.find((s) => s.id === 'research')!.updated! > t0);
   rmSync(ws, {recursive: true});
 });
+
+test('Localize gate: a language missing from storyboard.json fails and sends Localize back (Voice would read English)', () => {
+  const ws = scratch();
+  const root = join(ws, 'chan');
+  const ch = loadChannelAt(root);
+  const gate = () => videoState(root, ch, 'hello').steps.find((s) => s.id === 'localize')!.checks?.[0];
+  assert.equal(gate()?.ok, true, JSON.stringify(gate()));
+  const p = join(root, 'videos/hello/storyboard.json');
+  const sb = JSON.parse(readFileSync(p, 'utf8'));
+  delete sb.scenes[0].narration.es;
+  writeFileSync(p, JSON.stringify(sb));
+  const g = gate()!;
+  assert.equal(g.ok, false);
+  assert.match(g.fails[0], /^es: no narration in storyboard\.json for 1 of/);
+  assert.equal(g.fix?.step, 'localize');
+  rmSync(ws, {recursive: true});
+});

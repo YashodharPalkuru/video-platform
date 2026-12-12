@@ -18,7 +18,7 @@ Per language, the channel keeps `playbook/localize/style-<lang>.md` (register, s
 Files here: `validate.py` (checks), `merge.py` (drafts → localized storyboard + `review.md`).
 
 Output in `videos/<slug>/localize/`:
-1. `<slug>.localized.json`: same file, every target-language field filled. Nothing else changed. Copy it over `storyboard.json` after review.
+1. `storyboard.json` itself gets every target-language field (merge.py writes them; Voice and Render read only this file, and refuse a language whose narration is missing). `<slug>.localized.json` is a copy for review. Never leave translations only in the copy.
 2. `review.md`: one row per scene and language: confidence, length ratio, flags, the decision behind each adaptation, a blank reviewer column.
 3. Validator output pasted at the end of `review.md`.
 
