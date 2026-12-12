@@ -72,6 +72,25 @@ Scene layouts from @studio/video-core (`layouts/`) when the channel registry exp
 | `PhotoTimeline` | Dated thumbnails along an axis: history |
 | `PinBoard` | A map or plan with photo pins: where things are |
 
+More layouts: `Parallax` (2.5D photo: 2–4 layers, far first, nearer ones cutouts; the camera pushes or pans for the whole scene), `MapZoom` (country or city down to the street, with pins), `LineChart` (a trend with one highlighted point), `Pictogram` ("7 in 10" as icons), `Object3D` (a `.glb` model or simple shape on a turntable, for a mechanism a photo cannot show).
+
+### The hand-made layer
+
+These are what make a video read as made by a person. Use several in every video, each at the word that names the thing:
+
+| Piece | Use when |
+|---|---|
+| `Headline` | Section titles and theses. Words arrive one by one; put `*stars*` round the one phrase that carries the point (accent serif italic) |
+| `Annotate` | Point at the exact thing in an image: `circle`, `underline`, `arrow`, `box`, `bracket`, `cross`, `tick`, `scribble`, drawn on at the marker |
+| `HandLabel` | A 3–6 word note beside an arrow, in your own words ("this dial did all the work"), never a repeat of the narration |
+| `Puppet` | A cutout person or object that slides, drops, flips or swings in. Good for a visual joke or a "these two met" beat |
+| `Character` | The presenter, in about 1 scene in 10: `think` asks the question, `point` says look here, `surprised` for the twist, `facepalm` for the mistake, `wave` to open and close. One costume per video that fits the topic. A speech bubble holds at most 8 words |
+| `Grade` | One film look per section: `sepia` or `warm` for history, `cool` for computing, `noir` for a flashback |
+
+Transitions (only those in `channel.yaml transitions`): `dotWipe` chapter change, `iris` into the idea, `lineWipe` topic switch, `pan` next step, `zoomThrough` one level deeper, `whip` "meanwhile", `push` next item, `tear` chapter change on paper. Vary them: not the same transition at every section.
+
+Sound follows the picture: after the storyboard is done run `vp sfx <video>` (lists a cue per transition and entry), then `vp sfx <video> --write` and remove any that crowd the voice.
+
 Use at least 3 different layouts in a video and the full ground rotation. Before handing over, run `vp library <video>`: it lists the grounds, layouts and media the video uses and what it left unused. An unused item needs a reason in your summary (doesn't fit the topic), not habit.
 
 ## 2. Gap check

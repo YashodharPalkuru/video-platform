@@ -20,6 +20,7 @@ export default defineModule({
     {name: 'panel', file: 'panel', usage: ['vp panel                       local web panel (keys, voices, jobs)']},
     {name: 'schema', file: 'export-schema', usage: ["vp schema                      JSON Schemas for this channel's storyboards"]},
     {name: 'channel', file: 'channel-check', usage: ['vp channel                     check channel.yaml']},
+    {name: 'sfx', file: 'sfx', usage: ['vp sfx <video> [--write]       sound tied to the picture: propose (or add) a cue per transition and entry', 'vp sfx --roles                 sound roles and what each is for']},
     {name: 'master', file: 'master', usage: ['vp master <out.mp4> [--check]  loudness master: -14 LUFS, -1 dBTP']},
   ],
 });

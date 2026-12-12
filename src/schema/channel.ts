@@ -72,6 +72,10 @@ export const DEFAULT_STANDARD = {
     minMediaShare: 0.2,
     /** Most scenes in a row with no real media. */
     maxNoMediaRun: 6,
+    /** Share of scenes with at least one sound cue (sfx). Off by default: a channel turns it on once it has its sounds. */
+    minSfxShare: null as number | null,
+    /** Every sounded transition (not cut/fade) has a cue at the scene's end. Off by default, as above. */
+    sfxAtTransitions: null as boolean | null,
   },
 } as const;
 /** Measurable visual standard checked on every render (scores from cli/motion_bench.py). */
@@ -114,6 +118,8 @@ export const Standard = z.object({
     transitionAtSections: z.boolean().nullable().default(DEFAULT_STANDARD.variety.transitionAtSections),
     minMediaShare: z.number().min(0).max(1).nullable().default(DEFAULT_STANDARD.variety.minMediaShare),
     maxNoMediaRun: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.maxNoMediaRun),
+    minSfxShare: z.number().min(0).max(1).nullable().default(DEFAULT_STANDARD.variety.minSfxShare),
+    sfxAtTransitions: z.boolean().nullable().default(DEFAULT_STANDARD.variety.sfxAtTransitions),
   }).prefault({}),
   /** Blind design audit (`vp audit`): auditors per panel and the median scores a draft must reach (0-10). */
   audit: z.object({

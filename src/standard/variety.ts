@@ -7,8 +7,9 @@
  */
 import type {Standard} from '../schema/channel';
 import {mediaRefs} from '../media/record';
+import {soundStats} from '../audio/cues';
 
-type VarietyScene = {id: string; component: string; ground?: string; section?: string; motion?: {transition?: string}; props?: unknown};
+type VarietyScene = {id: string; component: string; ground?: string; section?: string; motion?: {transition?: string}; sfx?: {sound: string; at?: string | number}[]; props?: unknown};
 type VarietyBoard = {meta: {theme: string}; scenes: VarietyScene[]};
 export type VarietyRules = Standard['variety'];
 
@@ -102,6 +103,11 @@ export const checkVariety = (sb: VarietyBoard, rules: VarietyRules): VarietyResu
   if (rules.minMediaShare != null && stats.mediaScenes / stats.scenes < rules.minMediaShare) fails.push(`real media in ${stats.mediaScenes} of ${stats.scenes} scenes (${Math.round((stats.mediaScenes / stats.scenes) * 100)}%, need ${Math.round(rules.minMediaShare * 100)}%+): add photos, footage or cutouts (vp media search, MediaSplit, FullBleed, CardRow...)`);
   const [nm, nmAt] = stats.longestNoMediaRun;
   if (rules.maxNoMediaRun != null && nm > rules.maxNoMediaRun) fails.push(`${nm} scenes in a row without real media from ${nmAt} (max ${rules.maxNoMediaRun})`);
+  if (rules.minSfxShare != null || rules.sfxAtTransitions) {
+    const snd = soundStats(sb);
+    if (rules.minSfxShare != null && snd.scenesWithSfx / stats.scenes < rules.minSfxShare) fails.push(`sound cues in ${snd.scenesWithSfx} of ${stats.scenes} scenes (${Math.round((snd.scenesWithSfx / stats.scenes) * 100)}%, need ${Math.round(rules.minSfxShare * 100)}%+): run vp sfx <video> --write, then adjust`);
+    if (rules.sfxAtTransitions && snd.silentTransitions.length) fails.push(`transition with no sound after: ${snd.silentTransitions.join(', ')} (vp sfx <video> --write)`);
+  }
   const [c, cn, cAt] = stats.longestComponentRun;
   if (rules.maxComponentRun != null && cn > rules.maxComponentRun) fails.push(`${c} ${cn} times in a row from ${cAt} (max ${rules.maxComponentRun})`);
   return {ok: fails.length === 0, skipped: false, fails, stats};
