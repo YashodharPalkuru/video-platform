@@ -1,9 +1,9 @@
 /** Studio panel: what the channel (or one video) spent, in ₹ and USD, against its caps. Data from src/ledger. */
 import {join} from 'node:path';
-import {defineExtension, type PanelContext, type Section, type Stat} from '../extension';
-import {PRICES_AS_OF, capUse, fmtMoney, readCostLedger, resolvePricing, summarize, type GroupKey} from '../../ledger';
-import {capsFromEnv, usedThisMonth} from '../../engine/gates';
-import {fmtDuration} from '../../queue/report';
+import {defineExtension, type PanelContext, type Section, type Stat} from '../studio/extension';
+import {PRICES_AS_OF, capUse, fmtMoney, readCostLedger, resolvePricing, summarize, type GroupKey} from './index';
+import {capsFromEnv, usedThisMonth} from '../engine/gates';
+import {fmtDuration} from '../queue/report';
 
 const pct = (x?: number) => (x === undefined ? undefined : `${Math.round(x * 100)}%`);
 

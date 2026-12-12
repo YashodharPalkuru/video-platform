@@ -1,7 +1,8 @@
 // vp shorts: picker (scores, limits, hints) and vertical storyboard builder. Pure: no rendering.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Channel, Shorts} from '../src/schema/channel';
+import {Channel} from '../src/schema/channel';
+import {Shorts} from '../src/shorts/config';
 import {Storyboard} from '../src/schema/storyboard';
 import {buildPlan} from '../src/engine/plan';
 import {validateStoryboard} from '../src/engine/validate';

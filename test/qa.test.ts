@@ -1,7 +1,8 @@
 // vp qa checks are pure: measurements in, findings out. These tests feed synthetic measurements.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Channel, DEFAULT_QA} from '../src/schema/channel';
+import {Channel} from '../src/schema/channel';
+import {DEFAULT_QA} from '../src/qa/config';
 import {CHECKS, runChecks, formatReport, type Measurements, type QaContext} from '../src/qa';
 import {spec} from '../src/qa/checks/spec';
 import {blank} from '../src/qa/checks/blank';
@@ -171,7 +172,7 @@ test('qa studio panel: shows run actions, then per-language results and stills',
   const {mkdtempSync, mkdirSync, writeFileSync, rmSync} = await import('node:fs');
   const {tmpdir} = await import('node:os');
   const {join} = await import('node:path');
-  const {qa} = await import('../src/studio/extensions/qa');
+  const {qa} = await import('../src/qa/panel');
   const root = mkdtempSync(join(tmpdir(), 'vp-qa-ext-'));
   const c = Channel.parse({version: 1, name: 'T', languages: ['en', 'te']});
   const ctxp = {root, channel: c, channelId: 't', slug: 'demo', platform: root};

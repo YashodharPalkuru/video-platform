@@ -4,7 +4,7 @@
  */
 import {z} from 'zod';
 import {Lang} from './storyboard';
-import {AssetsConfig} from '../assets/style';
+import {MODULE_CONFIG} from './config.gen';
 
 const VoicePick = z.object({
   provider: z.string().min(1).describe('draft | espeak | elevenlabs | google | azure | sarvam'),
@@ -65,116 +65,7 @@ export const Standard = z.object({
 });
 export type Standard = z.infer<typeof Standard>;
 
-/**
- * YouTube settings. Nothing here is secret: OAuth client and tokens live outside the repo (~/.config/video-platform/youtube,
- * see docs/youtube.md). `vp publish` never makes a video public: private or unlisted only, or a schedule the owner confirms.
- */
-export const YouTube = z.object({
-  /** The channel's YouTube id (UC...). When set, publish and analytics refuse a token signed in to another channel. */
-  channelId: z.string().regex(/^UC[\w-]{22}$/, 'YouTube channel id like UC + 22 characters').optional(),
-  /** Token profile name under ~/.config/video-platform/youtube/ (one per Google account). Default: the channel handle or name. */
-  account: z.string().regex(/^[\w.-]+$/).optional(),
-  defaults: z.object({
-    privacy: z.enum(['private', 'unlisted']).default('private'),
-    /** Category name (e.g. "Science & Technology", "Education") or numeric id. */
-    category: z.string().default('Science & Technology'),
-    /** Made for kids (COPPA). No default on purpose: the owner decides once, here or per video. */
-    madeForKids: z.boolean().optional(),
-    /** Altered or synthetic content (YouTube "AI use"). No default on purpose: decide per channel or per video. */
-    containsSyntheticMedia: z.boolean().optional(),
-    paidPromotion: z.boolean().default(false),
-    license: z.enum(['youtube', 'creativeCommon']).default('youtube'),
-    embeddable: z.boolean().default(true),
-    /** Tell subscribers on upload. Off: uploads are private anyway; the owner publishes in Studio. */
-    notifySubscribers: z.boolean().default(false),
-    /** Playlist id per language (or "*" for all) that new uploads join. */
-    playlists: z.record(z.string(), z.string()).default({}),
-  }).prefault({}),
-});
 
-/** Words the Shorts picker reads in narration, per language. Built-in lists exist for en; other languages use only punctuation, numbers and length. */
-const ShortsLanguage = z.object({
-  /** Words that make an opening line speak to the viewer ("you", "your"). */
-  direct: z.array(z.string()).optional(),
-  /** Opening words that mean the line continues an earlier one ("so", "and", "this"). A short must not start there. */
-  dangling: z.array(z.string()).optional(),
-  /** Phrases that point back to earlier parts of the long video ("as we saw"). */
-  backRefs: z.array(z.string()).optional(),
-});
-
-/** `vp shorts`: how long videos are cut into vertical Shorts. Every key has a default. */
-export const Shorts = z.object({
-  /** How many shorts to cut per video. */
-  count: z.number().int().min(1).max(10).default(3),
-  /** Hard limit per short, every language, seconds. YouTube allows up to 180 s; over 60 s any copyright claim blocks the short. */
-  maxSeconds: z.number().positive().max(180).default(60),
-  minSeconds: z.number().positive().default(15),
-  /** Length the picker prefers, seconds. */
-  targetSeconds: z.tuple([z.number().positive(), z.number().positive()]).default([25, 50]),
-  /** Frame size. 9:16 by default; YouTube also accepts square. */
-  width: z.number().int().positive().default(1080),
-  height: z.number().int().positive().default(1920),
-  /** Burned-in caption style (passed to the channel's Caption component), or false for none. */
-  captions: z.union([z.string().min(1), z.literal(false)]).default('karaoke'),
-  /** Seconds of the opening scene's animation skipped so frame 0 already shows the hook. */
-  preroll: z.number().min(0).max(5).default(1),
-  /**
-   * Closing card: a component from the channel registry, shown silent for `seconds`. In props, "$text.title" is the long
-   * video's title and "$text.<key>" any key of `text`. null = no end card (better for looping).
-   */
-  endCard: z.object({
-    component: z.string().min(1),
-    props: z.record(z.string(), z.unknown()).default({}),
-    text: z.record(z.string(), z.record(z.string(), z.string())).default({}),
-    seconds: z.number().positive().max(10).default(2.5),
-  }).nullable().default(null),
-  /** Per component: what to use in vertical (`use` another component, `props` merged over), or `skip` scenes that cannot work vertical. */
-  components: z.record(z.string(), z.object({use: z.string().optional(), props: z.record(z.string(), z.unknown()).optional(), skip: z.boolean().optional()})).default({}),
-  /** Sections (scene.section) the picker prefers or never uses. */
-  sections: z.object({prefer: z.array(z.string()).default([]), avoid: z.array(z.string()).default([])}).prefault({}),
-  /** Word lists per language, merged over the built-in ones. */
-  language: z.record(z.string(), ShortsLanguage).default({}),
-});
-export type ShortsConfig = z.infer<typeof Shorts>;
-/** Margins a profile keeps clear of text, as shares of the frame. */
-const SafeArea = z.object({top: z.number().min(0).max(0.5), bottom: z.number().min(0).max(0.5), left: z.number().min(0).max(0.5), right: z.number().min(0).max(0.5)});
-/**
- * Platform defaults for `vp qa` (docs/qa.md). Long-form safe area = standard rule 7 (5% sides, 7% top/bottom).
- * Shorts: YouTube publishes no pixel numbers; these keep text clear of the title/caption block (bottom), the action
- * buttons (right) and the top bar, after common creator guides (Dec 2026). Tune per channel if the app changes.
- */
-export const DEFAULT_QA = {
-  skip: [] as string[],
-  safeArea: {
-    long: {top: 0.07, bottom: 0.07, left: 0.05, right: 0.05},
-    short: {top: 0.12, bottom: 0.25, left: 0.06, right: 0.14},
-  },
-  blankMinS: 0.5,
-  silenceMaxS: 3,
-  loudnessToleranceLU: 1,
-  captionDriftS: 0.25,
-  captionMaxCps: 22,
-  textSamplesPerScene: 4,
-};
-/** `vp qa` thresholds. Every key is optional; omitted keys take DEFAULT_QA. */
-export const Qa = z.object({
-  /** Check ids to switch off for this channel, e.g. [captions]. */
-  skip: z.array(z.string()).default(DEFAULT_QA.skip),
-  safeArea: z.object({long: SafeArea.default(DEFAULT_QA.safeArea.long), short: SafeArea.default(DEFAULT_QA.safeArea.short)}).prefault({}),
-  /** Uniform (blank or black) frames for at least this long are flagged, seconds. */
-  blankMinS: z.number().positive().default(DEFAULT_QA.blankMinS),
-  /** Longest silence in the final mix before it is flagged, seconds. */
-  silenceMaxS: z.number().positive().default(DEFAULT_QA.silenceMaxS),
-  /** Allowed distance from the master loudness target (src/audio/mix.ts LEVELS.master), LU. */
-  loudnessToleranceLU: z.number().positive().default(DEFAULT_QA.loudnessToleranceLU),
-  /** Word timings vs the voice track: warn above this, error above twice this, seconds. */
-  captionDriftS: z.number().positive().default(DEFAULT_QA.captionDriftS),
-  /** Caption reading speed, characters (graphemes) per second. */
-  captionMaxCps: z.number().positive().default(DEFAULT_QA.captionMaxCps),
-  /** Frames per scene the text check measures (settled end, mid, after markers). */
-  textSamplesPerScene: z.number().int().min(1).max(12).default(DEFAULT_QA.textSamplesPerScene),
-});
-export type Qa = z.infer<typeof Qa>;
 
 export const Channel = z.object({
   $schema: z.string().optional(),
@@ -244,20 +135,14 @@ export const Channel = z.object({
   }).default({videos: 'videos', out: 'out', ledger: 'ledger/voice-credits.jsonl', lessons: 'lessons', performance: 'performance'}),
   /** Visual standard overrides, merged over the platform default (docs/standard.md). A final render that breaks it fails (vp render --allow-below-standard to override). */
   standard: Standard.prefault({}),
-  /** `vp qa` thresholds over the platform defaults (DEFAULT_QA, docs/qa.md). */
-  qa: Qa.prefault({}),
   /** Sound ids used in storyboards (sfx, music bed) -> file under publicDir, optionally with a default gain in dB. */
   sounds: z.record(z.string().regex(/^[a-z0-9_-]+$/), z.union([z.string(), z.object({file: z.string(), gain: z.number().max(0).optional()})])).default({}),
   /** Transition names the channel's renderer supports. When set, `vp validate` rejects others. */
   transitions: z.array(z.string()).optional(),
   /** Rules for `vp check` (numbers need claims, pacing, banned words). Omitted keys use the platform defaults. */
   factcheck: FactCheck.prefault({}),
-  /** YouTube upload defaults for `vp publish` (a pack's Settings block overrides them per video). See src/youtube. */
-  youtube: YouTube.prefault({}),
-  /** Generated line-art assets (icons, diagrams): folder, style overrides, where storyboards name them. See `vp asset`. */
-  assets: AssetsConfig,
-  /** Vertical Shorts cut from long videos (`vp shorts`). */
-  shorts: Shorts.prefault({}),
+  /** Sections owned by platform modules (qa, shorts, youtube, assets...): src/<module>/config.ts, listed in the generated config.gen.ts. */
+  ...MODULE_CONFIG,
   /** Free-form guidance the skills append to their prompts (tone, banned phrases, reference channels...). */
   content: z.record(z.string(), z.unknown()).default({}),
 }).superRefine((c, ctx) => {

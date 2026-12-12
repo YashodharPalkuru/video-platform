@@ -1,7 +1,7 @@
 /** Reference extension: every file a video has, in the video folder and in the output folder. */
 import {existsSync, readdirSync, statSync} from 'node:fs';
 import {extname, join} from 'node:path';
-import {defineExtension, FileRef} from '../extension';
+import {defineExtension, FileRef} from './extension';
 
 const KIND: Record<string, FileRef['kind']> = {'.png': 'image', '.jpg': 'image', '.jpeg': 'image', '.webp': 'image', '.mp4': 'video', '.wav': 'audio', '.mp3': 'audio', '.m4a': 'audio', '.md': 'md', '.json': 'json', '.srt': 'text', '.txt': 'text'};
 const walk = (root: string, dir: string, depth = 4): string[] =>

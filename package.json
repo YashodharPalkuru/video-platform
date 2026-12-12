@@ -63,6 +63,7 @@
     "check:pack": "node scripts/check-pack.mjs",
     "test": "tsx --test src/engine/*.test.ts src/schema/*.test.ts test/*.test.ts",
     "typecheck": "tsc -p .",
+    "modules": "tsx scripts/modules.ts",
     "vp": "node cli/vp.mjs",
     "studio:build": "npm --prefix studio-ui install --no-audit --no-fund && npm --prefix studio-ui run build",
     "studio:dev": "npm --prefix studio-ui run dev"

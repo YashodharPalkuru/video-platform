@@ -3,7 +3,8 @@
  * so they run in tests without ffmpeg or a browser; cli/qa/measure.ts fills them in from a real video.
  */
 import type {Plan} from '../engine/plan';
-import type {Qa, Standard} from '../schema/channel';
+import type {Standard} from '../schema/channel';
+import type {Qa} from './config';
 
 export type Severity = 'error' | 'warn' | 'info';
 /** long = 16:9 video, short = 9:16 YouTube Short. */

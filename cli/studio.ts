@@ -16,8 +16,8 @@ import {listVideos, loadChannelAt, safePath, videoState, videoSummary} from '../
 import {Comment, newCommentId, readApprovals, readComments, syncSignoffs, writeJson} from '../src/studio/review';
 import {stepById} from '../src/studio/steps';
 import {Runner} from './studio-run';
-import {BUILTIN} from '../src/studio/extensions/index';
-import type {PanelContext, StudioExtension} from '../src/studio/extension';
+import {MODULES} from '../src/modules.gen';
+import {extensionProblem, type PanelContext, type StudioExtension} from '../src/studio/extension';
 import {pathToFileURL} from 'node:url';
 
 const args = process.argv.slice(2);
@@ -60,9 +60,14 @@ const syncClaimsSignoff = (root: string, ch: ReturnType<typeof loadChannelAt>, v
   writeJson(f, sheet);
 };
 /** Built-in extensions plus the workspace's own (workspace.yaml extensions). */
-const EXTENSIONS: StudioExtension[] = [...BUILTIN];
+/** Panels registered by platform modules (src/<id>/module.ts `studio`). */
+const EXTENSIONS: StudioExtension[] = MODULES.flatMap((m) => (m.studio ? [m.studio] : []));
 for (const e of WS.extensions ?? []) {
-  try { EXTENSIONS.push((await import(pathToFileURL(abs(WS_DIR, e)).href)).default); } catch (err) { console.warn(`extension ${e} not loaded: ${(err as Error).message}`); }
+  try {
+    const x = (await import(pathToFileURL(abs(WS_DIR, e)).href)).default;
+    const bad = extensionProblem(x);
+    if (bad) console.warn(`extension ${e} not loaded: ${bad}`); else EXTENSIONS.push(x);
+  } catch (err) { console.warn(`extension ${e} not loaded: ${(err as Error).message}`); }
 }
 const panelsFor = (ctx: PanelContext, scope: 'video' | 'channel') =>
   EXTENSIONS.flatMap((x) => x.panels.filter((p) => p.scope === scope && (!p.when || p.when(ctx))).map((p) => ({ext: x.id, id: p.id, title: p.title, icon: p.icon, order: p.order ?? 100})))

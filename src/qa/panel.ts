@@ -1,8 +1,8 @@
 /** QA panel: the latest `vp qa` report per language, findings in video order, stills of text problems. */
 import {existsSync, readFileSync, statSync} from 'node:fs';
 import {join} from 'node:path';
-import type {QaReport} from '../../qa/report';
-import {defineExtension, type Section} from '../extension';
+import type {QaReport} from './report';
+import {defineExtension, type Section} from '../studio/extension';
 
 const SEV = {error: 'Error', warn: 'Warning', info: 'Info'} as const;
 const clock = (t?: number) => (t == null ? '' : `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`);

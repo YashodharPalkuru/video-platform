@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {parse} from 'yaml';
 import {readFileSync} from 'node:fs';
 import {Channel} from '../src/schema/channel';
-import {assets} from '../src/studio/extensions/assets';
+import {assets} from '../src/assets/panel';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
 

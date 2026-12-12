@@ -5,8 +5,8 @@
  */
 import {existsSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
-import {defineExtension, type PanelContext, type Section} from '../extension';
-import {readRecord, studioUrl, videoUrl} from '../../youtube/record';
+import {defineExtension, type PanelContext, type Section} from '../studio/extension';
+import {readRecord, studioUrl, videoUrl} from './record';
 
 const recordFile = ({root, channel}: PanelContext, slug: string) => join(root, channel.paths.videos, slug, 'publish', 'youtube.json');
 const perfFiles = ({channel}: PanelContext, root: string, slug: string) => {

@@ -12,7 +12,7 @@
 import {stripMarkers, type Storyboard} from '../schema/storyboard';
 import type {Plan} from '../engine/plan';
 import {pick as pickText} from '../engine/plan';
-import type {ShortsConfig} from '../schema/channel';
+import type {ShortsConfig} from './config';
 
 export type Reason = {points: number; why: string};
 export type Candidate = {

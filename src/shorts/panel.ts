@@ -1,8 +1,8 @@
 /** Shorts panel for vp studio (paths in shorts.json are relative to the channel root, as the app expects): the vertical cuts of a video (videos/<slug>/shorts/shorts.json), why each was picked, players. */
 import {existsSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {defineExtension, type FileRef, type Section} from '../extension';
-import type {ShortsManifest} from '../../shorts/manifest';
+import {defineExtension, type FileRef, type Section} from '../studio/extension';
+import type {ShortsManifest} from './manifest';
 
 const manifestPath = (root: string, videos: string, slug: string) => join(root, videos, slug, 'shorts', 'shorts.json');
 const fmt = (s: Record<string, number>) => Object.entries(s).map(([l, v]) => `${l} ${v.toFixed(0)} s`).join(' · ');

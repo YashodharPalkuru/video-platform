@@ -1,8 +1,8 @@
 /** Studio panel: the channel's batch queues (vp queue). Data from src/queue; buttons run vp queue commands. */
 import {join} from 'node:path';
-import {defineExtension, type PanelContext, type Section} from '../extension';
-import {QueueStore, fmtDuration, summarizeQueue} from '../../queue';
-import {readCostLedger, resolvePricing, fmtMoney} from '../../ledger';
+import {defineExtension, type PanelContext, type Section} from '../studio/extension';
+import {QueueStore, fmtDuration, summarizeQueue} from './index';
+import {readCostLedger, resolvePricing, fmtMoney} from '../ledger';
 
 const LABEL: Record<string, string> = {pending: 'Waiting', running: 'Running', done: 'Done', failed: 'Failed', blocked: 'Blocked', held: 'Needs confirm'};
 const storeFor = ({root, channel}: PanelContext) => new QueueStore(join(root, channel.paths.out, 'queue'));

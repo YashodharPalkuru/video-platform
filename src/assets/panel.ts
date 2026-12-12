@@ -2,9 +2,9 @@
 import {existsSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {defineExtension, type PanelAction, type PanelContext, type Section} from '../extension';
-import {AssetStore} from '../../assets/store';
-import {assetRefs, missingAssets} from '../../assets/missing';
+import {defineExtension, type PanelAction, type PanelContext, type Section} from '../studio/extension';
+import {AssetStore} from './store';
+import {assetRefs, missingAssets} from './missing';
 
 const storeOf = ({root, channel}: PanelContext) => new AssetStore(join(root, channel.assets.dir), channel.assets);
 const rel = ({channel}: PanelContext, f: string) => `${channel.assets.dir}/${f}`;

@@ -11,7 +11,7 @@
  * Voice is reused: the long video's manifest entries are copied for the same scene ids (no new TTS).
  */
 import {stripMarkers, type Scene, type Storyboard, type StoryboardInput} from '../schema/storyboard';
-import type {ShortsConfig} from '../schema/channel';
+import type {ShortsConfig} from './config';
 import type {VoiceManifest} from '../engine/voice-types';
 import type {Candidate} from './pick';
 import {quantityRefs} from '../engine/quantities';
