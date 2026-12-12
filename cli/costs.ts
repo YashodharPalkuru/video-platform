@@ -66,6 +66,8 @@ if (sub === 'add') {
       ...r.rows.map((x) => line(by.map((k) => x.key[k] ?? '-'), x)),
       line(by.map((_, i) => (i ? '' : 'total')), r.total),
     ], [n, n + 1, n + 2, n + 3, n + 4]));
+    const c = r.total;
+    if (c.claudeRuns) console.log(`\nClaude: ${c.claudeRuns} runs, ${c.claudeTokens.toLocaleString('en-IN')} tokens, ≈ ${fmtMoney(c.claudeInr, 'INR')} (${fmtMoney(c.claudeUsd, 'USD')}) API-equivalent (not money on a Pro/Max plan; not in the ₹ column or budget caps)`);
     console.log(`\nrate ${pricing.fx.usdInr} ₹/$ (${pricing.fx.asOf}); prices: vp ledger prices`);
   }
   const caps = capsFromEnv(process.env, ch.budget);

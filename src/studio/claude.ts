@@ -7,6 +7,7 @@
  * them removed unless STUDIO_CLAUDE_API_KEY=1. Source: code.claude.com/docs/en/authentication (precedence) and
  * /headless (bare mode needs a key).
  */
+import {resultTokens, type Tokens} from '../ledger/claude';
 import type {Comment} from './api-types';
 
 /** Tools a step may use without asking. Edits stay inside the folders Claude is given (cwd + --add-dir). */
@@ -105,7 +106,7 @@ export const claudeEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => {
 };
 
 /** One line of `--output-format stream-json` -> what the run log shows, plus session/result facts. */
-export type StreamEvent = {log?: string; session?: string; result?: string; costUsd?: number; error?: boolean; contextTokens?: number};
+export type StreamEvent = {log?: string; session?: string; result?: string; costUsd?: number; tokens?: Tokens; models?: string[]; error?: boolean; contextTokens?: number};
 export const readStreamLine = (line: string): StreamEvent => {
   let m: any;
   try { m = JSON.parse(line); } catch { return line.trim() ? {log: line} : {}; }
@@ -126,7 +127,8 @@ export const readStreamLine = (line: string): StreamEvent => {
     // Tool calls the run was not allowed to make: shown, so a silent "it never ran the check" is visible.
     const denied = (m.permission_denials ?? []).map((d: any) => `✗ not allowed: ${d.tool_name}${toolHint(d.tool_name, d.tool_input)}`);
     const lines = [...denied, ...(m.is_error ? [`✗ ${m.result ?? m.subtype}`] : [])];
-    return {result: m.result, costUsd: m.total_cost_usd, session: m.session_id, error: !!m.is_error, log: lines.length ? lines.join('\n') : undefined};
+    const used = resultTokens(m);
+    return {result: m.result, costUsd: m.total_cost_usd, ...(used ? {tokens: used.tokens, models: used.models} : {}), session: m.session_id, error: !!m.is_error, log: lines.length ? lines.join('\n') : undefined};
   }
   return {};
 };

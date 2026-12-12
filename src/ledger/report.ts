@@ -2,18 +2,26 @@
 import type {CostEntry} from './entry';
 import {costOf, type Pricing} from './prices';
 
-export type GroupKey = 'month' | 'slug' | 'provider' | 'kind' | 'lang';
-export type Totals = {entries: number; credits: number; chars: number; renderSeconds: number; videoSeconds: number; usd: number; inr: number; unpriced: number};
+export type GroupKey = 'month' | 'slug' | 'provider' | 'kind' | 'lang' | 'scene';
+/** usd/inr = money. claudeTokens/claudeUsd/claudeInr = Claude runs at API prices (API-equivalent, not money on a plan). */
+export type Totals = {entries: number; credits: number; chars: number; renderSeconds: number; videoSeconds: number; usd: number; inr: number; unpriced: number; claudeRuns: number; claudeTokens: number; claudeUsd: number; claudeInr: number};
 export type ReportRow = Totals & {key: Partial<Record<GroupKey, string>>};
 export type Report = {rows: ReportRow[]; total: Totals; from?: string; to?: string; fx: Pricing['fx']};
 
 const monthOf = (at: string) => at.slice(0, 7);
 const keyValue = (e: CostEntry, k: GroupKey) => (k === 'month' ? monthOf(e.at) : String(e[k] ?? '-'));
-const zero = (): Totals => ({entries: 0, credits: 0, chars: 0, renderSeconds: 0, videoSeconds: 0, usd: 0, inr: 0, unpriced: 0});
+const zero = (): Totals => ({entries: 0, credits: 0, chars: 0, renderSeconds: 0, videoSeconds: 0, usd: 0, inr: 0, unpriced: 0, claudeRuns: 0, claudeTokens: 0, claudeUsd: 0, claudeInr: 0});
 
 export const addEntry = <T extends Totals>(t: T, e: CostEntry, pricing: Pricing): T => {
-  const c = costOf(e, pricing.prices);
   t.entries++;
+  if (e.kind === 'claude') {
+    t.claudeRuns++;
+    t.claudeTokens += e.tokens ? e.tokens.input + e.tokens.output + e.tokens.cacheRead + e.tokens.cacheWrite : 0;
+    t.claudeUsd += e.apiEquivalentUsd ?? 0;
+    t.claudeInr = t.claudeUsd * pricing.fx.usdInr;
+    return t;
+  }
+  const c = costOf(e, pricing.prices);
   t.credits += e.credits ?? 0;
   t.chars += e.chars ?? 0;
   if (e.kind === 'render') { t.renderSeconds += e.seconds ?? 0; t.videoSeconds += e.videoS ?? 0; }
@@ -40,7 +48,7 @@ export const summarize = (entries: CostEntry[], pricing: Pricing, by: GroupKey[]
     rows.set(id, addEntry(row, e, pricing));
     addEntry(total, e, pricing);
   }
-  const sorted = [...rows.values()].sort((a, b) => b.usd - a.usd || b.credits - a.credits || b.renderSeconds - a.renderSeconds);
+  const sorted = [...rows.values()].sort((a, b) => b.usd - a.usd || b.claudeUsd - a.claudeUsd || b.credits - a.credits || b.renderSeconds - a.renderSeconds);
   const ats = list.map((e) => e.at).sort();
   return {rows: sorted, total, from: ats[0], to: ats.at(-1), fx: pricing.fx};
 };

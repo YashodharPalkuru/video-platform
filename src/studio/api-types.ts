@@ -46,6 +46,8 @@ export type RunState = {
   command: string; log: string[];
   /** Claude runs: session to resume for the next feedback round, and what it reported. */
   session?: string; result?: string; costUsd?: number;
+  /** Claude runs: this run's tokens (input, output, cache read, cache write). costUsd is its API-equivalent estimate. */
+  tokens?: {input: number; output: number; cacheRead: number; cacheWrite: number};
   /** Claude runs: context size of its last model call (tokens), for the video lead's handover. */
   contextTokens?: number;
 };

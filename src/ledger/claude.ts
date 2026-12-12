@@ -1,0 +1,48 @@
+/**
+ * Claude runs in the ledger: tokens and Claude Code's own cost estimate at API prices (`total_cost_usd`).
+ * On a Pro/Max plan this is NOT money: it is what the same work would cost on the API ("API-equivalent"), so it is
+ * kept apart from real spend and never counts against budget.spend caps.
+ *
+ * Claude Code facts (code.claude.com/docs/en/agent-sdk/cost-tracking, checked 12 Dec 2026): the result message
+ * carries `total_cost_usd` and `modelUsage` (per model: inputTokens, outputTokens, cacheReadInputTokens,
+ * cacheCreationInputTokens, costUSD), subagents included; both are client-side estimates. A call that RESUMES a
+ * session reports the session's whole total, so a run's own share = this total minus the last one seen for the
+ * session (older Claude Code started resumed totals at zero: then the total is the run's own).
+ */
+import type {CostEntry} from './entry';
+
+export type Tokens = {input: number; output: number; cacheRead: number; cacheWrite: number};
+export const zeroTokens = (): Tokens => ({input: 0, output: 0, cacheRead: 0, cacheWrite: 0});
+export const tokenSum = (t: Tokens) => t.input + t.output + t.cacheRead + t.cacheWrite;
+
+/** Tokens + models from a stream-json `result` message: modelUsage when present (counts subagents), else usage. */
+export const resultTokens = (m: any): {tokens: Tokens; models: string[]} | undefined => {
+  const mu = m?.modelUsage ?? m?.model_usage;
+  if (mu && typeof mu === 'object' && Object.keys(mu).length) {
+    const t = zeroTokens();
+    for (const u of Object.values<any>(mu)) {
+      t.input += u.inputTokens ?? u.input_tokens ?? 0; t.output += u.outputTokens ?? u.output_tokens ?? 0;
+      t.cacheRead += u.cacheReadInputTokens ?? u.cache_read_input_tokens ?? 0; t.cacheWrite += u.cacheCreationInputTokens ?? u.cache_creation_input_tokens ?? 0;
+    }
+    return {tokens: t, models: Object.keys(mu)};
+  }
+  const u = m?.usage;
+  if (!u) return undefined;
+  return {tokens: {input: u.input_tokens ?? 0, output: u.output_tokens ?? 0, cacheRead: u.cache_read_input_tokens ?? 0, cacheWrite: u.cache_creation_input_tokens ?? 0}, models: []};
+};
+
+/** This run's own share of a (possibly resumed) session's totals, given the ledger so far. */
+export const runShare = (entries: CostEntry[], session: string | undefined, totalUsd: number, total: Tokens): {usd: number; tokens: Tokens} => {
+  const prev = session ? [...entries].reverse().find((e) => e.provider === 'claude' && e.session === session && e.sessionUsd !== undefined) : undefined;
+  if (!prev || totalUsd < (prev.sessionUsd ?? 0)) return {usd: totalUsd, tokens: total};
+  const p = prev.sessionTokens ?? zeroTokens();
+  const d = (a: number, b: number) => Math.max(0, a - b);
+  return {usd: Math.max(0, totalUsd - (prev.sessionUsd ?? 0)), tokens: {input: d(total.input, p.input), output: d(total.output, p.output), cacheRead: d(total.cacheRead, p.cacheRead), cacheWrite: d(total.cacheWrite, p.cacheWrite)}};
+};
+
+/** The ledger line for one Claude run. */
+export const claudeEntry = (o: {at: string; slug: string; step: string; lang?: string; session?: string; models?: string[]; totalUsd: number; total: Tokens; job?: string}, entries: CostEntry[]): CostEntry => {
+  const own = runShare(entries, o.session, o.totalUsd, o.total);
+  return {at: o.at, provider: 'claude', kind: 'claude', slug: o.slug, scene: o.step, ...(o.lang ? {lang: o.lang} : {}), ...(o.models?.length ? {model: o.models.join(',')} : {}),
+    apiEquivalentUsd: +own.usd.toFixed(6), tokens: own.tokens, ...(o.session ? {session: o.session, sessionUsd: o.totalUsd, sessionTokens: o.total} : {}), ...(o.job ? {job: o.job} : {})};
+};

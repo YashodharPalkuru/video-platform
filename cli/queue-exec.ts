@@ -6,7 +6,11 @@
  * Output goes to the job's log file (<out>/queue/<id>/logs/<job>.log), which the CLI and the studio both read.
  */
 import {spawn} from 'node:child_process';
-import {createWriteStream, existsSync, writeFileSync} from 'node:fs';
+import {createWriteStream, existsSync, readFileSync, writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {parse} from 'yaml';
+import {Channel} from '../src/schema/channel';
+import {appendCostEntry, claudeEntry, readCostLedger, zeroTokens} from '../src/ledger';
 import {fileURLToPath} from 'node:url';
 import type {Executor, JobMeta} from '../src/queue';
 import {claudeEnv, readStreamLine} from '../src/studio/claude';
@@ -24,6 +28,17 @@ export type ExecutorOptions = {
   vpCommand?: (root: string, args: string[]) => string[];
   /** Claude Code binary. Default `claude` on PATH. */
   claudeBin?: string;
+  /** Cost ledger for Claude runs' tokens. Default: the channel's (channel.yaml paths.ledger; VOICE_LEDGER overrides). */
+  ledgerFile?: (root: string) => string | undefined;
+};
+
+/** The channel's ledger file at root, without loading the whole channel module. */
+export const channelLedgerAt = (root: string): string | undefined => {
+  if (process.env.VOICE_LEDGER) return process.env.VOICE_LEDGER;
+  const f = ['channel.yaml', 'channel.yml'].map((x) => join(root, x)).find(existsSync);
+  if (!f) return undefined;
+  const r = Channel.safeParse(parse(readFileSync(f, 'utf8')));
+  return r.success ? join(root, r.data.paths.ledger) : undefined;
 };
 
 export const createExecutor = (o: ExecutorOptions = {}): Executor => (job, {root, log, env, confirmPaid}) => {
@@ -52,6 +67,7 @@ export const createExecutor = (o: ExecutorOptions = {}): Executor => (job, {root
       if (e.session) meta.session = e.session;
       if (e.result !== undefined) meta.result = e.result;
       if (e.costUsd !== undefined) meta.costUsd = e.costUsd;
+      if (e.tokens) { meta.tokens = e.tokens; meta.models = e.models; }
       if (e.contextTokens) meta.contextTokens = e.contextTokens;
       if (e.log) keep(`${e.log}\n`);
     }
@@ -62,6 +78,17 @@ export const createExecutor = (o: ExecutorOptions = {}): Executor => (job, {root
     child.on('close', (code) => {
       // The lead's session now exists (or a crashed first run left it half made: "already in use"): resume from here on.
       if (lead.marker && (meta.session || /already in use|already exists/i.test(tail))) { try { writeFileSync(lead.marker, `${new Date().toISOString()}\n`); } catch { /* next run retries */ } }
+      // Tokens + API-equivalent cost into the channel's cost ledger; the run keeps its own share (not the session's total).
+      if (claude && meta.costUsd !== undefined) {
+        try {
+          const file = o.ledgerFile ? o.ledgerFile(root) : channelLedgerAt(root);
+          if (file) {
+            const e = claudeEntry({at: new Date().toISOString(), slug: job.slug, step: job.step, lang: job.lang, session: meta.session, models: meta.models, totalUsd: meta.costUsd, total: meta.tokens ?? zeroTokens(), job: job.id}, readCostLedger(file));
+            appendCostEntry(file, e);
+            meta.costUsd = e.apiEquivalentUsd; meta.tokens = e.tokens;
+          }
+        } catch { /* the run's result matters more than its ledger line */ }
+      }
       out.end(`=== exit ${code}\n`); res({code, tail: failureReason(tail), ...(claude ? {meta} : {})}); });
   });
   return {pid: child.pid, done, kill: () => child.kill(claude ? 'SIGINT' : 'SIGTERM')};
