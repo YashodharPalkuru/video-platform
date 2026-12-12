@@ -103,6 +103,34 @@ export class QueueStore {
   }
   stopRequested(id: string) { return !!readJson<Lock>(join(this.dir(id), 'run.lock'))?.stop; }
 
+  /**
+   * Lease one of `limit` places in a slot for this channel, across processes (lock files in <root>/.slots/).
+   * Returns a release function, or null when the slot is full. Places held by dead processes on this host are freed.
+   */
+  leaseSlot(slot: string, limit: number): (() => void) | null {
+    if (!SAFE.test(slot)) throw new Error(`bad slot "${slot}"`);
+    const d = join(this.root, '.slots');
+    mkdirSync(d, {recursive: true});
+    const token = `${process.pid}-${Math.random().toString(36).slice(2, 10)}`;
+    for (let i = 0; i < Math.max(1, limit); i++) {
+      const f = join(d, `${slot}.${i}.lock`);
+      for (let tries = 0; tries < 2; tries++) {
+        try {
+          const fd = openSync(f, 'wx');
+          writeSync(fd, JSON.stringify({pid: process.pid, host: hostname(), token, at: new Date().toISOString()}));
+          closeSync(fd);
+          return () => { if (readJson<{token: string}>(f)?.token === token) rmSync(f, {force: true}); };
+        } catch (e) {
+          if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+          const l = readJson<{pid: number; host: string}>(f);
+          if (l && (l.host !== hostname() || pidAlive(l.pid))) break; // taken
+          rmSync(f, {force: true}); // stale or unreadable: take it over
+        }
+      }
+    }
+    return null;
+  }
+
   /** Delete a finished queue's folder (never one that is running). */
   remove(id: string) {
     if (this.runner(id)?.alive) throw new Error(`queue ${id} is running: vp queue stop ${id} first`);

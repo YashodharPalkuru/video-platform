@@ -119,6 +119,17 @@ test('server: reads a workspace, refuses writes without its header, records deci
     assert.equal(code, 403);
     const run = await fetch(`${vurl}/runs`, {method: 'POST', headers: h, body: JSON.stringify({step: 'script'})});
     assert.equal(run.status, 409, 'no claude on PATH: refused with a reason');
+    // A vp step runs through the platform job queue: a one-job queue under <out>/queue with origin studio.
+    const claims = (await (await fetch(`${vurl}/runs`, {method: 'POST', headers: h, body: JSON.stringify({step: 'claims'})})).json()).run;
+    let st = claims;
+    for (let i = 0; i < 100 && (st.status === 'queued' || st.status === 'running'); i++) { await new Promise((r) => setTimeout(r, 200)); st = await (await fetch(`${base}/runs/${claims.id}`)).json(); }
+    assert.ok(['done', 'failed'].includes(st.status), `run finished (${st.status})`);
+    assert.equal(st.command, 'vp check hello');
+    const q = JSON.parse(readFileSync(join(ws, 'chan/out/queue', claims.id, 'queue.json'), 'utf8'));
+    assert.equal(q.origin.by, 'studio');
+    assert.equal(q.jobs[0].slot, 'light');
+    assert.ok(st.log.length > 0, 'log read from the queue job log');
+    assert.equal((await (await fetch(vurl)).json()).runs[0].id, claims.id, 'run history comes from the queue folder');
     const panels = (await (await fetch(vurl)).json()).panels;
     assert.ok(panels.some((p: any) => p.ext === 'files'));
     const view = await (await fetch(`${vurl}/panels/files/files`)).json();

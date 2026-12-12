@@ -19,7 +19,8 @@ browser (studio-ui/, React + the design system)
 cli/studio.ts  ── reads ──▶ channel repo files (src/studio/state.ts)
    │           ── writes ─▶ videos/<slug>/approvals.json, comments.json   (src/studio/review.ts)
    │
-   └─ run queue (cli/studio-run.ts), one job at a time
+   └─ runs (cli/studio-run.ts) = the platform job queue (src/queue), one-job queue per run in <out>/queue/<id>/
+        │    slots shared with `vp queue` runs: render 1, stills 1, claude 1, light 4 (channel-wide leases)
         ├─ vp steps:  <channel>/node_modules/.../vp.mjs (the channel's pinned version) or the workspace platform
         ├─ extension actions: vp args declared by the extension's panel
         └─ Claude steps: claude -p … (src/studio/claude.ts), cwd = channel repo, --add-dir platform + design,
@@ -27,7 +28,9 @@ cli/studio.ts  ── reads ──▶ channel repo files (src/studio/state.ts)
 ```
 
 Nothing is hidden in a database: delete `approvals.json` and `comments.json` and the video is unreviewed again.
-Run records live in `<out>/<slug>/studio/runs/` (git-ignored with the rest of `out/`).
+Runs live in the job queue's folder, `<out>/queue/<id>/` (`queue.json` with `origin.by: studio`, the job's state and
+log), git-ignored with the rest of `out/`. `vp queue list` shows them next to batch queues; a run the studio left
+unfinished (crash, restart) resumes with `vp queue run <id>`.
 
 ## The workflow
 
@@ -75,22 +78,27 @@ read-only git, and search the web. It may not commit, push, run paid voice (`--f
 
 ## Extensions
 
-Other platform modules (render queue, cost ledger, QA, Shorts, assets, publishing, analytics) add panels without
-touching the UI. A panel is data: the server calls `view()` and the app draws stats, tables, files, markdown,
-alerts and action buttons with the design system. An action is a list of `vp` arguments; it runs through the
-studio's queue, so it gets live logs and history for free. See `src/studio/extension.ts` and the reference
-`src/studio/extensions/files.ts`.
+Platform modules (queue, cost ledger, QA, Shorts, assets, YouTube) add panels without touching the UI. A panel is
+data: the server calls `view()` and the app draws stats, tables, files, markdown, alerts and action buttons with the
+design system. An action is a list of `vp` arguments; it runs through the job queue, so it gets live logs, history
+and slot limits for free. Types: `src/studio/extension.ts`; small reference: `src/studio/files-panel.ts`.
+
+A built-in panel lives next to its module and is registered in that module's manifest; nothing else changes
+([contributing.md](contributing.md)):
 
 ```ts
-// src/studio/extensions/hello.ts, then add it to BUILTIN in src/studio/extensions/index.ts
+// src/hello/panel.ts
 export const hello = defineExtension({
   id: 'hello', description: 'Example',
   panels: [{id: 'hello', title: 'Hello', icon: 'star', scope: 'video'}],
   view: (_panel, {slug}) => ({sections: [{kind: 'actions', items: [{id: 'check', label: 'Run checks', vp: ['check', '{slug}']}]}]}),
 });
+// src/hello/module.ts: export default defineModule({id: 'hello', ..., studio: hello});  then npm run modules
 ```
 
-A workspace can load its own: `workspace.yaml` → `extensions: [tools/my-ext.mjs]` (default export).
+A workspace can load its own without changing the platform: `workspace.yaml` → `extensions: [tools/my-ext.mjs]`
+(default export a StudioExtension). The server checks its shape and its `apiVersion` (EXTENSION_API_VERSION, now 1)
+and skips it with a warning if either is wrong.
 
 ## The UI
 

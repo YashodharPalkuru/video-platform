@@ -44,3 +44,17 @@ export const planJobs = (input: PlanInput): JobSpec[] => {
 
 /** Queue id: sortable time + short random part, safe as a folder name. */
 export const newQueueId = (now = new Date(), rand = Math.random) => `${now.toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-')}-${Math.floor(rand() * 36 ** 4).toString(36).padStart(4, '0')}`;
+
+/**
+ * Slot for a single vp command (studio steps and panel actions): Chrome-heavy work shares the render/stills slots,
+ * paid voice the paid slot, everything else is light. Tested in test/queue.test.ts.
+ */
+export const slotFor = (args: string[]): string => {
+  const [cmd] = args;
+  const has = (f: string) => args.includes(f);
+  if (cmd === 'voice') return has('--final') ? 'paid' : 'light';
+  if (cmd === 'audition') return 'paid';
+  if (cmd === 'render' || cmd === 'bench' || cmd === 'qa' || cmd === 'master' || (cmd === 'shorts' && has('--render')) || (cmd === 'make')) return 'render';
+  if (cmd === 'stills' || (cmd === 'shorts' && has('--stills')) || (cmd === 'asset' && args[1] === 'sheet')) return 'stills';
+  return 'light';
+};

@@ -1,29 +1,30 @@
 /**
- * The studio's run queue: vp steps, extension actions and Claude steps, one at a time (renders and Claude both want
- * the whole machine), oldest first. Each run keeps its last 500 log lines in memory and a record on disk at
- * <channel>/<out>/<slug>/studio/runs/<id>.json, so history survives a restart.
+ * The studio's runs go through the platform job queue (src/queue), like `vp queue`: each run is a one-job queue in
+ * <channel>/<out>/queue/<id>/ (queue.json with origin.by = studio, job state, log file). Slots are leased
+ * channel-wide, so a studio render waits for a `vp queue` render and the other way round (render 1, stills 1,
+ * claude 1, light 4). History is the queue folder: `vp queue list` shows studio runs too, and nothing is kept only in memory.
  */
-import {ChildProcess, execFileSync, spawn, spawnSync} from 'node:child_process';
-import {existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {execFileSync, spawnSync} from 'node:child_process';
+import {existsSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import type {RunState, ClaudeInfo} from '../src/studio/api-types';
 import {stepById} from '../src/studio/steps';
 import {loadChannelAt} from '../src/studio/state';
 import {readApprovals, readComments} from '../src/studio/review';
-import {claudeArgs, claudeEnv, claudePrompt, readStreamLine} from '../src/studio/claude';
+import {claudeArgs, claudeEnv, claudePrompt} from '../src/studio/claude';
+import {QueueStore, newQueueId, runQueue, slotFor, type JobSpec, type QueueOrigin, type QueueSpec, type QueueView} from '../src/queue';
+import {createExecutor} from './queue-exec';
 
 export type RunnerOpts = {platform: string; design?: string; workspace: string};
-type Job = RunState & {root: string; cmd: string[]; cwd: string; env?: NodeJS.ProcessEnv; parse?: 'claude'};
-const MAX_LOG = 500;
-const NOISE = /Memory reported|docker run|lower amount|differing memory/;
+const MAX_LOG = 200;
+const NOISE = /Memory reported|docker run|lower amount|differing memory|^=== /;
 
 export class Runner {
-  private jobs: Job[] = [];
-  private child: ChildProcess | null = null;
-  private seq = 0;
   private claude: ClaudeInfo | undefined;
   private promptsFlag = false;
-  private loaded = new Set<string>();
+  /** Queue id -> channel root, for runs started or seen by this server (the API addresses a run by id only). */
+  private roots = new Map<string, string>();
+  private exec = createExecutor({vpCommand: (root, args) => this.vp(root, args).cmd});
   constructor(readonly opts: RunnerOpts) {}
 
   /** Is Claude Code installed and signed in? Checked once (a few hundred ms). */
@@ -43,30 +44,46 @@ export class Runner {
     return this.claude;
   }
 
-  private dirOf = (j: {root: string; slug: string}) => join(j.root, loadChannelAt(j.root).paths.out, j.slug, 'studio', 'runs');
-  private save(j: Job) {
-    const d = this.dirOf(j);
-    mkdirSync(d, {recursive: true});
-    const {root: _r, cmd: _c, cwd: _w, env: _e, parse: _p, ...rec} = j;
-    writeFileSync(join(d, `${j.id}.json`), JSON.stringify(rec, null, 1));
+  private store = (root: string) => new QueueStore(join(root, loadChannelAt(root).paths.out, 'queue'));
+
+  /** A studio run, read back from its queue folder. */
+  private toRun(store: QueueStore, v: QueueView): RunState {
+    const o = v.origin!;
+    const job = v.jobs[0];
+    const st = v.states[job.id];
+    const alive = !!v.runner?.alive;
+    const status: RunState['status'] = st.status === 'done' ? 'done' : st.status === 'failed' || st.status === 'blocked' ? 'failed'
+      : st.status === 'running' ? (alive ? 'running' : 'stopped') : alive && !v.runner?.stopRequested ? 'queued' : 'stopped';
+    const logFile = store.logFile(v.id, job.id);
+    const log = existsSync(logFile) ? readFileSync(logFile, 'utf8').split(/\r?\n/).filter((l) => l.trim() && !NOISE.test(l)).slice(-MAX_LOG) : [];
+    if (status === 'done') log.push(`✓ ${o.label} finished`); else if (status === 'failed') log.push(`✗ ${o.label} failed (exit ${st.exitCode ?? '?'})`); else if (status === 'stopped') log.push('■ stopped');
+    return {id: v.id, channel: o.channel, slug: o.slug, step: o.step, runner: o.runner, label: o.label, command: o.command, status,
+      queuedAt: v.createdAt, startedAt: st.startedAt, endedAt: st.endedAt, code: st.exitCode, log,
+      ...(st.meta?.session ? {session: st.meta.session} : {}), ...(st.meta?.result !== undefined ? {result: st.meta.result} : {}), ...(st.meta?.costUsd !== undefined ? {costUsd: st.meta.costUsd} : {})};
   }
-  /** Runs of a video: in memory, plus the last 20 from disk. */
-  runsFor(channel: string, slug: string, root?: string): RunState[] {
-    const key = `${channel}/${slug}`;
-    if (root && !this.loaded.has(key)) {
-      this.loaded.add(key);
-      const d = this.dirOf({root, slug});
-      if (existsSync(d)) for (const f of readdirSync(d).filter((f) => f.endsWith('.json')).sort().slice(-20)) {
-        try {
-          const r = JSON.parse(readFileSync(join(d, f), 'utf8')) as RunState;
-          if (!this.jobs.some((j) => j.id === r.id)) this.jobs.push({...r, status: r.status === 'running' || r.status === 'queued' ? 'stopped' : r.status, root, cmd: [], cwd: root});
-        } catch { /* skip a broken record */ }
-      }
-      this.jobs.sort((a, b) => a.queuedAt.localeCompare(b.queuedAt));
+  /** Studio runs of one video, newest first (last 20). */
+  private studioQueues(root: string, channel: string, slug?: string) {
+    const store = this.store(root);
+    const out: {store: QueueStore; v: QueueView}[] = [];
+    for (const id of store.ids().reverse()) {
+      if (out.length >= 20) break;
+      let v: QueueView;
+      try { v = store.read(id); } catch { continue; }
+      if (v.origin?.by !== 'studio' || v.origin.channel !== channel || (slug && v.origin.slug !== slug)) continue;
+      this.roots.set(id, root);
+      out.push({store, v});
     }
-    return this.jobs.filter((j) => j.channel === channel && j.slug === slug).slice(-20).reverse().map(publicRun);
+    return out;
   }
-  get(id: string) { const j = this.jobs.find((x) => x.id === id); return j ? publicRun(j) : null; }
+  runsFor(channel: string, slug: string, root?: string): RunState[] {
+    return root ? this.studioQueues(root, channel, slug).map(({store, v}) => this.toRun(store, v)) : [];
+  }
+  get(id: string) {
+    const root = this.roots.get(id);
+    if (!root) return null;
+    const store = this.store(root);
+    try { return this.toRun(store, store.read(id)); } catch { return null; }
+  }
 
   /** vp for this channel: its own pinned copy (node_modules/.bin/vp) when installed, else the workspace's platform repo. */
   private vp(root: string, args: string[]) {
@@ -76,18 +93,22 @@ export class Runner {
     return {cmd: [process.execPath, bin, '--channel', root, ...args], shown: `vp ${args.join(' ')}`};
   }
 
-  /** Queue a step (vp or Claude) or an extension action. */
+  /** Queue a step (vp or Claude) or an extension action: one job in a new queue, run in this process. */
   start(o: {channel: string; root: string; slug: string; step?: string; langs?: string[]; extra?: {instruction?: string; fresh?: boolean; final?: boolean}; reviewer: string; action?: {label: string; vp: string[]}}): RunState {
     const ch = loadChannelAt(o.root);
-    const busy = this.jobs.find((j) => j.channel === o.channel && j.slug === o.slug && j.step === (o.step ?? o.action?.label) && (j.status === 'queued' || j.status === 'running'));
-    if (busy) throw new Error(`${busy.label} is already ${busy.status}`);
-    const id = `${new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14)}-${++this.seq}`;
-    const base = {id, channel: o.channel, slug: o.slug, root: o.root, cwd: o.root, status: 'queued' as const, queuedAt: new Date().toISOString(), log: [] as string[]};
+    const mine = this.studioQueues(o.root, o.channel, o.slug).map(({store, v}) => ({v, r: this.toRun(store, v)}));
+    const stepKey = o.step ?? o.action?.label;
+    const busy = mine.find(({r}) => r.step === stepKey && (r.status === 'queued' || r.status === 'running'));
+    if (busy) throw new Error(`${busy.r.label} is already ${busy.r.status}`);
+    const id = newQueueId();
     const langs = (o.langs ?? []).filter((l) => /^[a-z]{2,3}(-[A-Z]{2})?$/.test(l));
-    let job: Job;
+    let job: Omit<JobSpec, 'id' | 'slot'> & {slot?: string};
+    let origin: QueueOrigin;
+    let prompt: string | undefined;
     if (o.action) {
-      const {cmd, shown} = this.vp(o.root, o.action.vp.map((a) => a.replace('{slug}', o.slug)));
-      job = {...base, step: o.action.label, runner: 'action', label: o.action.label, cmd, command: shown};
+      const args = o.action.vp.map((a) => a.replace('{slug}', o.slug));
+      job = {slug: o.slug, step: o.action.label, args, after: []};
+      origin = {by: 'studio', channel: o.channel, slug: o.slug, step: o.action.label, runner: 'action', label: o.action.label, command: `vp ${args.join(' ')}`};
     } else {
       const step = stepById(o.step ?? '');
       if (!step) throw new Error(`unknown step ${o.step}`);
@@ -95,75 +116,44 @@ export class Runner {
         const args = step.vp!.map((a) => a.replace('{slug}', o.slug));
         if (langs.length && step.id !== 'claims' && step.id !== 'check') args.push('--lang', langs.join(','));
         if (step.id === 'render' && o.extra?.final) args.splice(args.indexOf('--draft'), 1);
-        const {cmd, shown} = this.vp(o.root, args);
-        job = {...base, step: step.id, runner: 'vp', label: step.name, cmd, command: shown};
+        job = {slug: o.slug, step: step.id, args, after: []};
+        origin = {by: 'studio', channel: o.channel, slug: o.slug, step: step.id, runner: 'vp', label: step.name, command: `vp ${args.join(' ')}`};
       } else {
         const info = this.claudeInfo();
         if (!info?.available) throw new Error(info?.note ?? 'Claude Code is not available');
         const vdir = join(o.root, ch.paths.videos, o.slug);
         const sb = existsSync(join(vdir, 'storyboard.json')) ? JSON.parse(readFileSync(join(vdir, 'storyboard.json'), 'utf8')) : null;
-        const prompt = claudePrompt({
+        prompt = claudePrompt({
           step, slug: o.slug, videosDir: ch.paths.videos, runId: id, langs: sb?.meta?.langs ?? ch.languages,
           comments: readComments(join(vdir, 'comments.json')).comments,
           changesNote: (() => { const d = readApprovals(join(vdir, 'approvals.json')).steps[step.id]; return d?.status === 'changes' ? d.note : undefined; })(),
           instruction: o.extra?.instruction?.slice(0, 4000),
         });
         // Same step again: continue the last Claude session, so it remembers the previous round (unless "fresh").
-        const last = [...this.jobs].reverse().find((j) => j.channel === o.channel && j.slug === o.slug && j.step === step.id && j.runner === 'claude' && j.session && j.status === 'done');
+        const last = mine.find(({r}) => r.step === step.id && r.runner === 'claude' && r.session && r.status === 'done')?.r;
         const addDirs = [this.opts.platform, this.opts.design].filter((d): d is string => !!d && existsSync(d));
         const args = claudeArgs({prompt, addDirs, pluginDir: existsSync(join(this.opts.platform, '.claude-plugin')) ? this.opts.platform : undefined, resume: o.extra?.fresh ? undefined : last?.session, promptsFlag: this.promptsFlag, model: process.env.STUDIO_CLAUDE_MODEL});
-        job = {...base, step: step.id, runner: 'claude', label: `${step.name} (Claude)`, cmd: ['claude', ...args], command: `claude -p "<${step.skill} prompt>"${last?.session && !o.extra?.fresh ? ` --resume ${last.session.slice(0, 8)}` : ''}`, env: claudeEnv(process.env), parse: 'claude'};
-        job.log.push(`prompt:\n${prompt}`);
+        job = {slug: o.slug, step: step.id, kind: 'claude', args, after: [], slot: 'claude'};
+        origin = {by: 'studio', channel: o.channel, slug: o.slug, step: step.id, runner: 'claude', label: `${step.name} (Claude)`, command: `claude -p "<${step.skill} prompt>"${last?.session && !o.extra?.fresh ? ` --resume ${last.session.slice(0, 8)}` : ''}`};
       }
     }
-    this.jobs.push(job);
-    this.save(job);
-    this.pump();
-    return publicRun(job);
-  }
-
-  private pump() {
-    if (this.child) return;
-    const j = this.jobs.find((x) => x.status === 'queued');
-    if (!j) return;
-    j.status = 'running';
-    j.startedAt = new Date().toISOString();
-    const child = spawn(j.cmd[0], j.cmd.slice(1), {cwd: j.cwd, env: j.env ?? process.env, stdio: ['ignore', 'pipe', 'pipe']});
-    this.child = child;
-    let buf = '';
-    const add = (s: string) => { for (const l of s.split(/\r?\n/)) if (l.trim() && !NOISE.test(l)) j.log.push(l); if (j.log.length > MAX_LOG) j.log.splice(1, j.log.length - MAX_LOG); };
-    child.stdout!.on('data', (b: Buffer) => {
-      if (j.parse !== 'claude') return add(b.toString());
-      buf += b.toString();
-      const lines = buf.split('\n');
-      buf = lines.pop() ?? '';
-      for (const line of lines) {
-        const e = readStreamLine(line);
-        if (e.session) j.session = e.session;
-        if (e.result !== undefined) j.result = e.result;
-        if (e.costUsd !== undefined) j.costUsd = e.costUsd;
-        if (e.log) add(e.log);
-      }
+    const jobId = `${o.slug}.${String(origin.step).toLowerCase().replace(/[^\w.-]+/g, '-')}`;
+    const spec: QueueSpec = {version: 1, id, createdAt: new Date().toISOString(), title: `studio · ${o.slug} · ${origin.label}`, channelRoot: o.root,
+      options: {steps: [job.step]}, jobs: [{...job, id: jobId, slot: job.slot ?? slotFor(job.args)}], origin};
+    const store = this.store(o.root);
+    store.create(spec);
+    if (prompt) writeFileSync(store.logFile(id, jobId), `prompt:\n${prompt}\n`);
+    this.roots.set(id, o.root);
+    // Runs in this process; the queue files are the record. A crash leaves the job pending: `vp queue run <id>` resumes it.
+    runQueue(store, id, {exec: this.exec, concurrency: 1, pollMs: 500}).catch((e) => {
+      writeFileSync(store.logFile(id, jobId), `could not run: ${(e as Error).message}\n`, {flag: 'a'});
     });
-    child.stderr!.on('data', (b: Buffer) => add(b.toString()));
-    child.on('error', (e) => add(`✗ ${e.message}`));
-    child.on('close', (code) => {
-      this.child = null;
-      j.code = code;
-      j.endedAt = new Date().toISOString();
-      if (j.status === 'running') j.status = code === 0 ? 'done' : 'failed';
-      add(j.status === 'done' ? `✓ ${j.label} finished` : j.status === 'stopped' ? `■ stopped` : `✗ ${j.label} failed (exit ${code})`);
-      this.save(j);
-      this.pump();
-    });
+    return this.toRun(store, store.read(id));
   }
 
   stop(id: string) {
-    const j = this.jobs.find((x) => x.id === id);
-    if (!j) return false;
-    if (j.status === 'queued') { j.status = 'stopped'; this.save(j); return true; }
-    if (j.status === 'running' && this.child) { j.status = 'stopped'; this.child.kill('SIGINT'); setTimeout(() => this.child?.kill('SIGTERM'), 5000); return true; }
-    return false;
+    const root = this.roots.get(id);
+    return root ? this.store(root).requestStop(id) : false;
   }
 
   /** Record vp's own credit-gate approval (storyboard.json `approved`). Quick, so it runs directly, not queued. */
@@ -174,8 +164,3 @@ export class Runner {
     return {ok: r.status === 0, message: r.status === 0 ? `${shown}: ${out.at(-1) ?? 'ok'}` : `${shown} refused: ${out.at(-1) ?? `exit ${r.status}`}`};
   }
 }
-
-const publicRun = (j: Job | RunState): RunState => {
-  const {root: _r, cmd: _c, cwd: _w, env: _e, parse: _p, ...rec} = j as Job;
-  return {...rec, log: rec.log.slice(-200)};
-};

@@ -17,8 +17,13 @@ export type Step = 'validate' | 'voice' | 'stills' | 'render' | (string & {});
  *   render, stills: Chrome-heavy, already parallel inside (Remotion workers)
  *   light: validate, draft voice, other quick work
  */
-export type Slot = 'paid' | 'render' | 'stills' | 'light' | (string & {});
-export const DEFAULT_LIMITS: Record<string, number> = {paid: 1, render: 1, stills: 1, light: 4};
+export type Slot = 'paid' | 'render' | 'stills' | 'light' | 'claude' | (string & {});
+/**
+ * Jobs per slot. The limit holds across every runner of the channel (the CLI's `vp queue run` and the studio), not
+ * only inside one queue: a runner leases a slot (QueueStore.leaseSlot) before it starts a job.
+ *   claude: a Claude Code run from the studio (one at a time: it edits the channel repo)
+ */
+export const DEFAULT_LIMITS: Record<string, number> = {paid: 1, render: 1, stills: 1, light: 4, claude: 1};
 
 export type JobEstimate = {seconds?: number; credits?: number; usd?: number};
 
@@ -28,7 +33,9 @@ export type JobSpec = {
   slug: string;
   lang?: string;
   step: Step;
-  /** vp arguments, e.g. ["render", "demo", "--lang", "te"]. */
+  /** What runs: `vp` (default) with `args` as vp arguments, or `claude` with `args` as Claude Code CLI arguments. */
+  kind?: 'vp' | 'claude';
+  /** vp arguments, e.g. ["render", "demo", "--lang", "te"] (or claude arguments for kind claude). */
   args: string[];
   /** Job ids that must finish (done) first. */
   after: string[];
@@ -59,7 +66,10 @@ export type JobState = {
   /** Last lines of output on failure, or why the job is blocked/held. */
   reason?: string;
   pid?: number;
+  /** What the job reported (Claude runs: session to resume, final message, API-price estimate). */
+  meta?: JobMeta;
 };
+export type JobMeta = {session?: string; result?: string; costUsd?: number};
 
 export type QueueOptions = {
   /** What was asked, for the record (and the studio). */
@@ -80,7 +90,10 @@ export type QueueSpec = {
   channelRoot: string;
   options: QueueOptions;
   jobs: JobSpec[];
+  /** Who queued it, when not the `vp queue` CLI: the studio records the step a run belongs to. */
+  origin?: QueueOrigin;
 };
+export type QueueOrigin = {by: 'studio'; channel: string; slug: string; step: string; runner: 'vp' | 'claude' | 'action'; label: string; command: string};
 
 export type RunnerInfo = {pid: number; startedAt: string; host: string; alive: boolean; stopRequested: boolean};
 
