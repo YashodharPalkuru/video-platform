@@ -5,10 +5,11 @@ import {checkScores, describeStandard, standardOverrides, withReviewScores, spee
 
 const base = {version: 1, name: 'T'};
 
-test('standard: a channel with no `standard` gets the platform default v1.1', () => {
+test('standard: a channel with no `standard` gets the platform default v1.3', () => {
   const std = Channel.parse(base).standard;
-  assert.deepEqual({version: std.version, pace: std.pace, framing: std.framing, vertical: std.vertical}, DEFAULT_STANDARD);
-  assert.deepEqual(DEFAULT_STANDARD, {version: '1.1', pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8, maxWpm: 160}, framing: {solid: [0.08, 0.15], focalBand: [0.45, 0.55]}, vertical: {framing: {solid: [0.04, 0.15], focalBand: [0.4, 0.52]}}});
+  assert.deepEqual({version: std.version, pace: std.pace, framing: std.framing, vertical: std.vertical, maxEmptyPanel: std.maxEmptyPanel, variety: std.variety}, DEFAULT_STANDARD);
+  assert.deepEqual(DEFAULT_STANDARD, {version: '1.3', pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8, maxWpm: 160}, framing: {solid: [0.08, 0.15], focalBand: [0.45, 0.55]}, vertical: {framing: {solid: [0.04, 0.15], focalBand: [0.4, 0.52]}},
+    maxEmptyPanel: 0.12, variety: {minScenes: 12, maxGroundRun: 3, minGrounds: 4, sectionChangesGround: true, maxComponentShare: 0.2, maxComponentRun: 2, transitionAtSections: true, minMediaShare: 0.2, maxNoMediaRun: 6}});
   assert.deepEqual(standardOverrides(std), []);
   assert.equal(checkScores({longestFrozenS: 1.2, longestGapS: 2.0, solidMedian: 0.1, centreX: 0.5}, std).ok, true);
   assert.equal(checkScores({longestFrozenS: 1.2, longestGapS: 2.0, solidMedian: 0.5, centreX: 0.1}, std).fails.length, 2);
@@ -25,8 +26,8 @@ test('standard: channel values override one key at a time; null switches a frami
   assert.match(describeStandard(std), /channel overrides pace.maxBeatGapS, framing.focalBand/);
 });
 
-test('standard: a channel that restates the v1.1 numbers resolves to the same as one that omits them', () => {
-  const full = Channel.parse({...base, standard: {version: '1.1', doc: 'playbook/visual-standard.md', pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8, maxWpm: 160}, framing: {solid: [0.08, 0.15], focalBand: [0.45, 0.55]}}}).standard;
+test('standard: a channel that restates the v1.3 numbers resolves to the same as one that omits them', () => {
+  const full = Channel.parse({...base, standard: {version: '1.3', doc: 'playbook/visual-standard.md', pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8, maxWpm: 160}, framing: {solid: [0.08, 0.15], focalBand: [0.45, 0.55]}}}).standard;
   const slim = Channel.parse({...base, standard: {doc: 'playbook/visual-standard.md'}}).standard;
   assert.deepEqual(slim, full);
 });
@@ -72,4 +73,13 @@ test('standard: audit defaults to a 3-auditor panel with no targets', () => {
   const std = Standard.parse({});
   assert.equal(std.audit.panel, 3);
   assert.deepEqual(std.audit.target, {});
+});
+
+test('standard: empty decorative panels fail; null switches the check off', () => {
+  const std = Channel.parse(base).standard;
+  assert.deepEqual(checkScores({emptyPanel: 0.16}, std).fails, ['empty panel 16% > 12% (decoration that frames nothing)']);
+  assert.equal(checkScores({emptyPanel: 0.05}, std).ok, true);
+  const off = Channel.parse({...base, standard: {maxEmptyPanel: null, variety: {maxGroundRun: 5}}}).standard;
+  assert.equal(checkScores({emptyPanel: 0.5}, off).ok, true);
+  assert.deepEqual(standardOverrides(off), ['maxEmptyPanel', 'variety.maxGroundRun']);
 });

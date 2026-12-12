@@ -1,6 +1,7 @@
 import {DEFAULT_STANDARD, type Standard} from '../schema/channel';
 
 export {DEFAULT_STANDARD};
+export {checkVariety, varietyStats, describeVariety, sectionOf, groundOf, type VarietyResult, type VarietyStats, type VarietyRules} from './variety';
 
 /** Scores measured on a finished render (cli/motion_bench.py, plain and --framing). */
 export type StandardScores = {
@@ -9,6 +10,11 @@ export type StandardScores = {
   margins?: {left: number; right: number; top: number; bottom: number};
   /** Narration words per minute of speech. */
   speechWpm?: number;
+  /** Median over sampled frames of the largest content-free tonal panel (share of frame). */
+  emptyPanel?: number;
+  /** Report only (motion_bench --richness): ground cuts per minute and the longest stretch on one ground, in the render. */
+  groundChangesPerMin?: number;
+  longestGroundS?: number;
 };
 
 /** Narration speed from a render plan: words / speaking time, where speaking time is first to last word of each scene. */
@@ -33,6 +39,7 @@ export const checkScores = (s: Partial<StandardScores>, std: Standard) => {
   if (s.longestGapS != null && s.longestGapS > pace.maxBeatGapS) fails.push(`gap ${s.longestGapS}s > ${pace.maxBeatGapS}s`);
   if (s.speechWpm != null && pace.maxWpm != null && s.speechWpm > pace.maxWpm) fails.push(`narration ${s.speechWpm} wpm > ${pace.maxWpm}`);
   if (outside(s.solidMedian, framing.solid)) fails.push(`solid ${pct(s.solidMedian!)} outside ${pct(framing.solid![0])}-${pct(framing.solid![1])}`);
+  if (s.emptyPanel != null && std.maxEmptyPanel != null && s.emptyPanel > std.maxEmptyPanel) fails.push(`empty panel ${pct(s.emptyPanel)} > ${pct(std.maxEmptyPanel)} (decoration that frames nothing)`);
   if (outside(s.centreX, framing.focalBand)) fails.push(`centre ${pct(s.centreX!)} outside ${pct(framing.focalBand![0])}-${pct(framing.focalBand![1])}`);
   return {ok: fails.length === 0, fails};
 };
@@ -42,6 +49,8 @@ export const describeScores = (s: StandardScores, std: Standard, r: {ok: boolean
   const parts = [`still ${s.longestFrozenS}s (max ${std.pace.maxFrozenS}s)`, `gap ${s.longestGapS}s (max ${std.pace.maxBeatGapS}s)`];
   if (s.solidMedian != null) parts.push(`solid ${pct(s.solidMedian)}${std.framing.solid ? ` (${pct(std.framing.solid[0])}-${pct(std.framing.solid[1])})` : ''}`);
   if (s.centreX != null && s.centreY != null) parts.push(`centre ${pct(s.centreX)}, ${pct(s.centreY)}`);
+  if (s.groundChangesPerMin != null) parts.push(`grounds ${s.groundChangesPerMin}/min, longest ${s.longestGroundS ?? '?'} s`);
+  if (s.emptyPanel != null) parts.push(`empty panel ${pct(s.emptyPanel)}${std.maxEmptyPanel != null ? ` (max ${pct(std.maxEmptyPanel)})` : ''}`);
   if (s.speechWpm != null) parts.push(`narration ${s.speechWpm} wpm${std.pace.maxWpm != null ? ` (max ${std.pace.maxWpm})` : ''}`);
   if (s.margins) parts.push(`margins l/r/t/b ${[s.margins.left, s.margins.right, s.margins.top, s.margins.bottom].map(pct).join('/')}`);
   return `standard v${std.version}: ${parts.join(' · ')}  ${r.ok ? 'PASS' : 'FAIL: ' + r.fails.join('; ')}`;
@@ -64,6 +73,8 @@ export const standardOverrides = (std: Standard): string[] => {
   if (std.version !== d.version) out.push('version');
   for (const k of ['maxFrozenS', 'maxBeatGapS', 'maxWpm'] as const) if (std.pace[k] !== d.pace[k]) out.push(`pace.${k}`);
   for (const k of ['solid', 'focalBand'] as const) if (!same(std.framing[k], d.framing[k])) out.push(`framing.${k}`);
+  if (std.maxEmptyPanel !== d.maxEmptyPanel) out.push('maxEmptyPanel');
+  for (const k of Object.keys(d.variety) as (keyof typeof d.variety)[]) if (std.variety[k] !== d.variety[k]) out.push(`variety.${k}`);
   for (const k of ['solid', 'focalBand'] as const) if (!same(std.vertical.framing[k], d.vertical.framing[k])) out.push(`vertical.framing.${k}`);
   return out;
 };

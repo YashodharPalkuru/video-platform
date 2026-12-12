@@ -40,7 +40,7 @@ const Range = z.tuple([z.number(), z.number()]);
  * channel.yaml `standard` only lists what it changes; every key it leaves out takes these values.
  */
 export const DEFAULT_STANDARD = {
-  version: '1.1',
+  version: '1.3',
   pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8, maxWpm: 160},
   framing: {solid: [0.08, 0.15] as [number, number], focalBand: [0.45, 0.55] as [number, number]},
   /**
@@ -48,6 +48,31 @@ export const DEFAULT_STANDARD = {
    * (top 15%, bottom 33%, right 18%), so less of it is solid and the usable centre sits left of the middle. See docs/standard.md §2.
    */
   vertical: {framing: {solid: [0.04, 0.15] as [number, number], focalBand: [0.4, 0.52] as [number, number]}},
+  /** Largest frame share a content-free tonal panel may cover (decoration that frames nothing). Median over sampled frames. */
+  maxEmptyPanel: 0.12,
+  /**
+   * Variety, checked on the storyboard before anything renders (`vp variety`, src/standard/variety.ts). Skipped for
+   * storyboards with fewer than `minScenes` scenes (Shorts, demos). null = rule off.
+   */
+  variety: {
+    minScenes: 12,
+    /** Most scenes in a row on one ground. */
+    maxGroundRun: 3,
+    /** Different grounds in the video. */
+    minGrounds: 4,
+    /** Every section opens on a different ground from the scene before it. */
+    sectionChangesGround: true,
+    /** No component in more than this share of scenes. */
+    maxComponentShare: 0.2,
+    /** Most scenes in a row with the same component. */
+    maxComponentRun: 2,
+    /** A transition at every section change (docs/standard.md: cut by default, transitions at section changes). */
+    transitionAtSections: true,
+    /** Share of scenes that show real media (a photo, footage, GIF or cutout file). */
+    minMediaShare: 0.2,
+    /** Most scenes in a row with no real media. */
+    maxNoMediaRun: 6,
+  },
 } as const;
 /** Measurable visual standard checked on every render (scores from cli/motion_bench.py). */
 export const Standard = z.object({
@@ -75,6 +100,20 @@ export const Standard = z.object({
       solid: Range.nullable().default(DEFAULT_STANDARD.vertical.framing.solid),
       focalBand: Range.nullable().default(DEFAULT_STANDARD.vertical.framing.focalBand),
     }).prefault({}),
+  }).prefault({}),
+  /** Content-free tonal panels: largest share of the frame (median of sampled frames). null = not checked. */
+  maxEmptyPanel: z.number().min(0).max(1).nullable().default(DEFAULT_STANDARD.maxEmptyPanel),
+  /** Variety rules checked on the storyboard (`vp variety`). Each null = off. */
+  variety: z.object({
+    minScenes: z.number().int().min(0).default(DEFAULT_STANDARD.variety.minScenes),
+    maxGroundRun: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.maxGroundRun),
+    minGrounds: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.minGrounds),
+    sectionChangesGround: z.boolean().nullable().default(DEFAULT_STANDARD.variety.sectionChangesGround),
+    maxComponentShare: z.number().positive().max(1).nullable().default(DEFAULT_STANDARD.variety.maxComponentShare),
+    maxComponentRun: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.maxComponentRun),
+    transitionAtSections: z.boolean().nullable().default(DEFAULT_STANDARD.variety.transitionAtSections),
+    minMediaShare: z.number().min(0).max(1).nullable().default(DEFAULT_STANDARD.variety.minMediaShare),
+    maxNoMediaRun: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.maxNoMediaRun),
   }).prefault({}),
   /** Blind design audit (`vp audit`): auditors per panel and the median scores a draft must reach (0-10). */
   audit: z.object({
@@ -161,6 +200,11 @@ export const Channel = z.object({
   sounds: z.record(z.string().regex(/^[a-z0-9_-]+$/), z.union([z.string(), z.object({file: z.string(), gain: z.number().max(0).optional()})])).default({}),
   /** Transition names the channel's renderer supports. When set, `vp validate` rejects others. */
   transitions: z.array(z.string()).optional(),
+  /**
+   * Grounds the channel's kit draws (scene `ground`, e.g. paper, ink, accent, blueprint, deep, photo from
+   * @studio/video-core grounds). vp validate rejects others. Unset = any name; light and dark are always allowed.
+   */
+  grounds: z.array(z.string()).optional(),
   /** Rules for `vp check` (numbers need claims, pacing, banned words). Omitted keys use the platform defaults. */
   factcheck: FactCheck.prefault({}),
   /** Sections owned by platform modules (qa, shorts, youtube, assets...): src/<module>/config.ts, listed in the generated config.gen.ts. */

@@ -1,4 +1,4 @@
-# Video standard: v1.1 (2026-12-12)
+# Video standard: v1.3 (2026-12-12)
 
 The platform's default rules for how a faceless explainer looks and moves. Every channel gets them. A channel changes
 only what it must:
@@ -20,7 +20,7 @@ until it read as "a video, not a PowerPoint". The reference measurements live in
 
 | Key (`channel.yaml standard.`) | Default | Measured? |
 |---|---|---|
-| `version` | `1.1` | |
+| `version` | `1.2` | |
 | `pace.maxFrozenS` | 1.5 s | yes, fails a final render |
 | `pace.maxBeatGapS` | 2.8 s | yes, fails a final render |
 | `pace.maxWpm` | 160 words a minute of speech | yes (from the voice timing), fails a final render; `null` = not checked |
@@ -28,6 +28,14 @@ until it read as "a video, not a PowerPoint". The reference measurements live in
 | `framing.focalBand` | `[0.45, 0.55]` (centre of content, across) | yes; `null` = not checked |
 | `vertical.framing.solid` | `[0.04, 0.15]` for vertical renders (Shorts). **Proposed**, see §2 | yes; `null` = not checked |
 | `vertical.framing.focalBand` | `[0.40, 0.52]` for vertical renders. **Proposed** | yes; `null` = not checked |
+| `maxEmptyPanel` | 0.12 (largest content-free tonal panel, median of frames) | yes (`--framing` `empty_panel`), fails a final render; `null` = off |
+| `variety.maxGroundRun` | 3 scenes in a row on one ground | `vp variety` on the storyboard, §10 |
+| `variety.minGrounds` | 4 grounds per video | `vp variety` |
+| `variety.sectionChangesGround` | `true`: every section opens on a new ground | `vp variety` |
+| `variety.transitionAtSections` | `true`: a transition into every section | `vp variety` |
+| `variety.maxComponentShare` | 0.2 (no component in more than 20% of scenes) | `vp variety` |
+| `variety.maxComponentRun` | 2 (same component at most twice in a row) | `vp variety` |
+| `variety.minScenes` | 12 (shorter storyboards are not checked) | |
 | `factcheck.wpm` | target 155, max 175 wpm | `vp check` warns |
 | `factcheck.screenWords` | 6 words per on-screen string | `vp check` warns |
 | `factcheck.sceneSeconds` | 15 s of narration per scene | `vp check` warns |
@@ -99,7 +107,11 @@ floor, which is the intent: a short needs a picture, not only words. Re-measure 
 - **One accent colour, one accent idea at a time.** The accent word or number and the accent focal point mean the
   same thing.
 - **Theme per video** (dark or light) when the channel has both: the visuals plan proposes it with a one-line reason,
-  the owner approves it at the style frames, the storyboard stores it as `meta.theme` (required).
+  the owner approves it at the style frames, the storyboard stores it as `meta.theme` (required). It is the default
+  ground; scenes change ground with `scene.ground` (§10).
+- **Grounds** come from the channel's kit (`channel.yaml grounds`; @studio/video-core ships `paper`, `ink`, `accent`,
+  `blueprint`, `deep`, `photo`, each with a "use when" line). A ground changes the background only, never the brand's
+  accent, ink or fonts.
 
 ## 5. Units
 
@@ -162,6 +174,31 @@ agent with **no other context** (not the standard, not earlier audits, not the o
 - **Gate:** a draft goes to the owner when every median reaches `audit.target` (set it by rating a reference video with
   the same brief), or with the remaining gaps listed.
 
+## 10. Variety (v1.2)
+
+Drafts that sit on one ground with the same few layouts read as a template, and YouTube does not monetise "generic,
+repetitive or template-based" videos (YPP update, July 2026). So variety is a gate on the storyboard, at Visuals,
+before any voice or render money is spent: `vp variety <video>` (exit 1 on fail, `--json` for the studio).
+`vp validate` shows the same findings as warnings. In the studio, Autopilot runs it after Visuals together with
+`vp media check`: a fail sends Visuals back with every failure and the library catalogue; a media file that needs a
+person pauses for the owner. `vp library <video>` (and the Visuals step in the studio) reports which grounds, layouts
+and media the video uses out of what is available.
+
+1. **Change ground with the story.** Every section opens on a different ground from the scene before it; never more
+   than 3 scenes in a row on one ground; at least 4 grounds per video.
+2. **Mark the section change.** A transition into every section (rule from §6); the ground change rides on it.
+3. **Vary the layout.** No component in more than 20% of the scenes; never the same component three times in a row.
+4. **No decoration that frames nothing.** A tonal panel or disc with no content on it and no outline is filler; it
+   was used to pass the pace check with motion that means nothing. Rendered frames fail when the median largest such
+   panel covers more than 12% (`maxEmptyPanel`). Drawn shapes with an outline (a sphere, a card with a border) are not
+   counted.
+5. **Show real things.** At least 20% of scenes show a real photo, footage, GIF or cutout file (`minMediaShare`), and
+   never more than 6 scenes in a row without one (`maxNoMediaRun`). A scene counts when any prop names a media file
+   (`media/<file>.jpg`, `.png`, `.gif`, `.mp4`...); `vp media check` then gates its licence ([media.md](media.md)).
+
+Section = `scene.section`, else the scene id before the first `-` (`mech-03` → `mech`). Ground = `scene.ground`, else
+`meta.theme`.
+
 ## How it is measured (`cli/motion_bench.py`)
 
 - **Pace:** 96×54, one frame every 0.2 s. A pixel changed if mean |ΔRGB| > 20; `frac` = share changed.
@@ -171,12 +208,28 @@ agent with **no other context** (not the standard, not earlier audits, not the o
 - **Framing (`--framing`):** 192×108, one frame every 1.5 s; background = median of border pixels; content = mean
   |RGB − bg| > 60. Median coverage must be inside `framing.solid`; median centre of content inside
   `framing.focalBand`. Margins are reported. Text in the safe area (rule 7) is measured by `vp qa` ([qa.md](qa.md)); other content is checked by eye on the contact sheet.
+- **Empty panel (`--framing`):** 6×6 px cells; a cell is *tonal* when 80%+ of its pixels differ from the background
+  by 12–60 and none by more than 60. Largest 4-connected group of tonal cells whose surrounding cells are under 75%
+  content (no outline). Calibration: a draft with a gliding decorative panel scored 16% (fails); the approved
+  density pilot, full of outlined spheres, scored 3–5% (passes).
+- **Ground rotation (`--richness`, report only):** one frame a second; ground = border median; a change = mean
+  |ΔRGB| > 40 from the previous second's ground. Reported as ground changes per minute and the longest stretch on one
+  ground (render.json, describeScores). Media share is measured on the storyboard, not on pixels: treated photos are
+  mapped onto brand colours, so colour-count and mid-tone tests could not tell them from drawings (tried 12 Dec).
+- **`--content-only` (diagnosis only):** the pace count without tone-only changes; shows how much of a video's
+  motion is decoration.
 - **Studio app:** the Render and Check steps show the latest render's result (final or draft, whichever is newer) per
   language; while it fails, Approve is off and the server refuses it (asking for changes still works).
 - **Narration speed:** words / speaking time from the render plan (first to last word of each scene) ≤ `pace.maxWpm`.
 - Sizes, type and "no text over the hero" are checked by eye on the contact sheet (`vp stills`) and by the blind audit (§9).
 
 ## Changelog
+
+- **v1.3 (2026-12-12)**: §10 rule 5, real media share on the storyboard (`minMediaShare` 20%, `maxNoMediaRun` 6);
+  ground rotation measured on renders (`--richness`, report only).
+
+- **v1.2 (2026-12-12)**: §10 variety gate on the storyboard (`vp variety`: grounds per section, runs, layout share,
+  transitions into sections), scene `ground`, `channel.yaml grounds`, empty-panel framing check (`maxEmptyPanel`).
 
 - **v1.1 (2026-12-12)**: narration speed gate (`pace.maxWpm` 160); §8 layout grammar (15 rules) and §9 blind
   3-auditor audit (`vp audit`, `standard.audit`), from the first channel's iteration against a reference cold open.

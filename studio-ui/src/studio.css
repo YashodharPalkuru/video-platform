@@ -471,6 +471,7 @@ a.st-homecard:focus-visible { outline: 2px solid var(--focus-outlineColor); }
 .st-lane.is-shared { background: var(--bgColor-muted); }
 .st-lane-lang { color: var(--fgColor-muted); }
 .st-gatefails { margin: var(--base-size-4) 0 var(--base-size-8); padding-inline-start: var(--base-size-20); }
+.st-summary { margin: 0; white-space: pre-wrap; font: var(--text-body-shorthand-small, 12px/1.5 ui-monospace, monospace); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .st-link { all: unset; cursor: pointer; color: var(--fgColor-accent); font-weight: 600; }
 .st-link:hover { text-decoration: underline; }
 .st-link:focus-visible { outline: 2px solid var(--focus-outlineColor); outline-offset: 2px; }

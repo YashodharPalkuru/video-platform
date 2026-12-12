@@ -47,7 +47,7 @@ const stringsOf = (v: unknown, out: string[] = []): string[] => {
 };
 
 /** Full check: schema, component names, component props, markers, text keys, quantities, hand-typed units, per-language coverage. */
-export const validateStoryboard = (raw: unknown, registry: Registry, channelLangs?: string[], transitions?: string[], channelBase?: string): {ok: boolean; issues: Issue[]; storyboard?: Storyboard} => {
+export const validateStoryboard = (raw: unknown, registry: Registry, channelLangs?: string[], transitions?: string[], channelBase?: string, grounds?: string[]): {ok: boolean; issues: Issue[]; storyboard?: Storyboard} => {
   const issues: Issue[] = [];
   const parsed = Storyboard.safeParse(raw);
   if (!parsed.success) {
@@ -112,6 +112,8 @@ export const validateStoryboard = (raw: unknown, registry: Registry, channelLang
     const t = s.motion.transition;
     if (t && transitions && !transitions.includes(t)) issues.push({level: 'error', where: `scene ${s.id}`, msg: `transition "${t}" is not one of the channel's: ${transitions.join(', ') || '(none)'}`});
     if (t && i === sb.scenes.length - 1) issues.push({level: 'warn', where: `scene ${s.id}`, msg: 'transition on the last scene has no next scene'});
+    const g = s.ground;
+    if (g && grounds && !['light', 'dark', ...grounds].includes(g)) issues.push({level: 'error', where: `scene ${s.id}`, msg: `ground "${g}" is not one of the channel's: ${['light', 'dark', ...grounds].join(', ')}`});
   });
   for (const k of Object.keys(qs)) if (!usedQ.has(k)) issues.push({level: 'warn', where: `quantities.${k}`, msg: 'defined but never used'});
   return {ok: !issues.some((i) => i.level === 'error'), issues, storyboard: sb};
