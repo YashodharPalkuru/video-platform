@@ -193,3 +193,15 @@ test('fingerprint ignores review keys (storyboard approved, claims signoff), so 
   writeFileSync(f, JSON.stringify({story: 'x', claims: [{id: 'C1'}]}));
   assert.notEqual(fingerprint([f]), before);
 });
+
+test('claims scene links (written by Visuals) do not change the fingerprint', () => {
+  const d = mkdtempSync(join(tmpdir(), 'fp-claims-'));
+  const f = join(d, 'claims.json');
+  writeFileSync(f, JSON.stringify({claims: [{id: 'c1', text: 'x', status: 'verified'}]}));
+  const before = fingerprint([f]);
+  writeFileSync(f, JSON.stringify({claims: [{id: 'c1', text: 'x', status: 'verified', scenes: ['s1', 's2']}], signoff: {research: {by: 'o', date: 'd'}}}));
+  assert.equal(fingerprint([f]), before);
+  writeFileSync(f, JSON.stringify({claims: [{id: 'c1', text: 'y', status: 'verified'}]}));
+  assert.notEqual(fingerprint([f]), before);
+  rmSync(d, {recursive: true});
+});

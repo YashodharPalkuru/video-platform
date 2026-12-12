@@ -136,3 +136,10 @@ test('autopilot: a failed run retries with what went wrong, never blind; sign-in
   assert.equal(auth[0].kind, 'block');
   assert.match((auth[0] as any).message, /Sign Claude in/);
 });
+
+test('autopilot: a step changed by a later running step waits instead of re-reviewing on every write', () => {
+  const v = video({topic: approved(), research: {status: 'stale', outputs: [out('claims.json', T0 + 10)], updated: T0 + 10, decision: {status: 'approved', at: '', by: 'autopilot'}}, script: approved(), visuals: {status: 'todo'}});
+  const p = newPilot('c', 'v');
+  assert.ok(!autopilotTick(v, [run('visuals', 'running')], p).some((a) => 'step' in a && a.step === 'research'));
+  assert.equal(autopilotTick(v, [run('visuals', 'done')], p).find((a) => 'step' in a && a.step === 'research')?.kind, 'review');
+});

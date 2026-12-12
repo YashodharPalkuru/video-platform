@@ -72,11 +72,19 @@ export const readComments = (file: string): Comments => readJson(file, Comments,
  * claims.json `signoff` via the studio), so they must not count, or the approval would make its own step stale.
  */
 const REVIEW_KEYS: Record<string, string[]> = {'storyboard.json': ['approved'], 'claims.json': ['signoff']};
+/** claims.json also drops each claim's `scenes` (links Visuals adds) from the fingerprint: see contentForPrint. */
 const contentForPrint = (f: string): Buffer | string => {
   const raw = readFileSync(f);
   const keys = REVIEW_KEYS[f.split(/[\\/]/).pop()!];
   if (!keys) return raw;
-  try { const j = JSON.parse(raw.toString('utf8')); for (const k of keys) delete j[k]; return JSON.stringify(j); } catch { return raw; }
+  try {
+    const j = JSON.parse(raw.toString('utf8'));
+    for (const k of keys) delete j[k];
+    // Scene links in claims.json are written later by Visuals; they are not Research's work, so they must not make
+    // an approved Research step look changed (Autopilot re-reviewed Research after every Visuals edit).
+    if (Array.isArray(j.claims)) for (const c of j.claims) if (c && typeof c === 'object') delete c.scenes;
+    return JSON.stringify(j);
+  } catch { return raw; }
 };
 
 /** Fingerprint of files (content) + extra strings. Missing files count as "missing". */

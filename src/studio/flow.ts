@@ -152,6 +152,9 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
       }
       continue;
     }
+    // Changed after approval while a later step is running: that later step is editing a shared file (Visuals adds
+    // scene links to claims.json). Wait until it finishes instead of re-reviewing on every write.
+    if (s.status === 'stale' && runs.some((x) => live(x) && dependents(id).includes(x.step))) continue;
     const r = readiness(v, s, runs);
     if (!r.ready) continue;
     const mine = runs.filter((x) => x.step === id);
