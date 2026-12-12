@@ -5,7 +5,7 @@
  */
 import {OUT, loadChannel} from './channel';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
-import {checkScores, describeScores, withReviewScores, type StandardScores} from '../src/standard';
+import {checkScores, describeScores, speechWpm, withReviewScores, type StandardScores} from '../src/standard';
 import {spawnSync} from 'node:child_process';
 import {availableParallelism} from 'node:os';
 import {join} from 'node:path';
@@ -39,10 +39,10 @@ export const scoreVideo = (file: string, framing = true): StandardScores => {
   const f = bench(file, ['--framing']);
   return {...s, solidMedian: f.coverage[1], centreX: f.cx[1], centreY: f.cy[1], margins: {left: f.left[1], right: f.right[1], top: f.top[1], bottom: f.bottom[1]}};
 };
-export const standardCheck = (file: string, manifest: string, mode: Mode, extra: Record<string, unknown> = {}) => {
+export const standardCheck = (file: string, manifest: string, mode: Mode, extra: Record<string, unknown> = {}, wpm?: number) => {
   const std = loadChannel().standard;
   let scores: StandardScores;
-  try { scores = scoreVideo(file); } catch (e) { console.log(`  warn standard check did not run (${(e as Error).message})`); return null; }
+  try { scores = {...scoreVideo(file), speechWpm: wpm}; } catch (e) { console.log(`  warn standard check did not run (${(e as Error).message})`); return null; }
   const r = checkScores(scores, std);
   console.log(`  ${describeScores(scores, std, r)}`);
   const checkedAt = new Date().toISOString();
@@ -106,7 +106,7 @@ export const runRender = async (file: string, langs?: Lang[], mode: Mode = 'fina
     writeFileSync(join(dir, 'plan.json'), JSON.stringify(plan, null, 2));
     console.log(`\n${lang} (${mode}, ${Math.round(sb.meta.height * q.scale)}p): ${(plan.durationInFrames / plan.fps).toFixed(1)}s video in ${((Date.now() - t0) / 1000).toFixed(0)}s -> ${out}`);
     for (const w of plan.warnings) console.log(`  warn ${w}`);
-    const res = standardCheck(out, join(dir, `render${q.suffix}.json`), mode, {lang, seconds: Math.round((Date.now() - t0) / 1000), videoS: plan.durationInFrames / plan.fps});
+    const res = standardCheck(out, join(dir, `render${q.suffix}.json`), mode, {lang, seconds: Math.round((Date.now() - t0) / 1000), videoS: plan.durationInFrames / plan.fps}, speechWpm(plan));
     if (res) reviewScores(sb.meta.slug, mode, {version: res.version, ok: res.ok, fails: res.fails, scores: res.scores, checkedAt: res.checkedAt});
     if (res && !res.ok && mode === 'final') {
       if (allowBelow) console.log('  warn final render is below the visual standard (--allow-below-standard)');

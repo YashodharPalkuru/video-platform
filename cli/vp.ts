@@ -3,6 +3,7 @@
  *   vp validate <video>            schema, components, markers, quantities, languages
  *   vp voice <video> [--final [--confirm]] [--lang en,te] [--provider p] [--force]
  *   vp stills <video> [--lang ..]  review frames + contact sheet
+ *   vp audit <video> [--lang en]   blind design audit: frames, sheet, one brief per auditor
  *   vp render <video> [--lang ..]  MP4 + SRT per language
  *   vp make <video> [--approve]    validate -> voice -> stills (-> render)
  *   vp bench <props.json>          render-speed benchmark (GL backend, workers, draft)
@@ -18,7 +19,7 @@
  */
 import {fileURLToPath} from 'node:url';
 
-const COMMANDS: Record<string, string> = {validate: 'validate', voice: 'voice', stills: 'stills', render: 'render', make: 'make', approve: 'approve', audition: 'audition', panel: 'panel', schema: 'export-schema', channel: 'channel-check', check: 'facts', facts: 'facts', master: 'master', bench: 'bench'};
+const COMMANDS: Record<string, string> = {validate: 'validate', voice: 'voice', stills: 'stills', audit: 'audit', render: 'render', make: 'make', approve: 'approve', audition: 'audition', panel: 'panel', schema: 'export-schema', channel: 'channel-check', check: 'facts', facts: 'facts', master: 'master', bench: 'bench'};
 const argv = process.argv.slice(2);
 const ci = argv.indexOf('--channel');
 if (ci >= 0) { process.chdir(argv[ci + 1]); argv.splice(ci, 2); }

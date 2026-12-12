@@ -44,12 +44,22 @@ export const Standard = z.object({
     maxFrozenS: z.number().positive().default(1.5),
     /** Longest gap between big changes, seconds. */
     maxBeatGapS: z.number().positive().default(2.8),
+    /** Narration speed, words per minute of speech (first to last word of each scene). Unset: not checked. */
+    maxWpm: z.number().positive().optional(),
   }).prefault({}),
   framing: z.object({
     /** Median share of the screen that is solid content, [min, max]. */
     solid: Range.optional(),
     /** Horizontal centre of content, share of width, [min, max]. */
     focalBand: Range.optional(),
+  }).prefault({}),
+  /** Blind design audit (vp audit): auditors per panel and the median scores a draft must reach (0-10). */
+  audit: z.object({
+    panel: z.number().int().positive().default(3),
+    /** Keys: hierarchy, legibility, scale, framing, collisions, pacing, style, polish. */
+    target: z.record(z.string(), z.number().min(0).max(10)).default({}),
+    /** Reference the targets were measured on, e.g. "Kind of Burgundy cold open". */
+    reference: z.string().optional(),
   }).prefault({}),
 });
 export type Standard = z.infer<typeof Standard>;
