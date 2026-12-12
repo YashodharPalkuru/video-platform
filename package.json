@@ -1,6 +1,6 @@
 {
   "name": "@studio/video-platform",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "type": "module",
   "description": "Channel-agnostic YouTube video pipeline: storyboard engine, vp CLI, voice providers, credit gates. Channels plug in with channel.yaml and a component registry.",
   "repository": {
