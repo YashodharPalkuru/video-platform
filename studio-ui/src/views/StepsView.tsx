@@ -12,7 +12,7 @@ import {CommentBox, CommentList} from '../parts/Comments';
 import {ago, bytes, langName, useDraft} from '../format';
 import {api} from '../api';
 import {appendSpoken, MicButton} from '../parts/Dictation';
-import {StageBar} from './Stages';
+import {AutopilotView, StageBar} from './Stages';
 
 /** The step a page opens on: the one in the URL, else the first that waits for you, else the next to run. */
 export const pickStep = (video: VideoState, item?: string) =>
@@ -22,6 +22,13 @@ export function StepsView({ctx, item}: {ctx: VideoCtx; item?: string}) {
   const {video} = ctx;
   const current = pickStep(video, item);
   const running = (id: string) => video.runs.find((r) => r.step === id && (r.status === 'running' || r.status === 'queued'));
+  // Autopilot at work: its view only. Opening a step shows what it made, read-only, under it.
+  if (video.autopilot?.status === 'running') return (
+    <div className="st-split is-row">
+      <AutopilotView ctx={ctx} onPick={(id) => ctx.open('steps', id)} />
+      {item && <StepDetail ctx={ctx} step={current} readOnly />}
+    </div>
+  );
   return (
     <div className="st-split is-row">
       {/* Phones and narrow windows: one picker instead of a 12-row list above the work. */}
@@ -35,7 +42,7 @@ export function StepsView({ctx, item}: {ctx: VideoCtx; item?: string}) {
   );
 }
 
-function StepDetail({ctx, step}: {ctx: VideoCtx; step: StepState}) {
+function StepDetail({ctx, step, readOnly}: {ctx: VideoCtx; step: StepState; readOnly?: boolean}) {
   const {video} = ctx;
   // After an approval, move on to the next step that is waiting for review (the rhythm: read, approve, next).
   const [was, setWas] = useState({id: step.id, status: step.status});
@@ -97,7 +104,7 @@ function StepDetail({ctx, step}: {ctx: VideoCtx; step: StepState}) {
           Run it again so it matches.{video.autopilot?.status === 'running' ? ' Autopilot will do that about a minute after the last edit.' : ''}
         </Alert>
       )}
-      {(step.checks ?? []).filter((c) => !c.ok).map((c, i) => <GateCheckNote key={`${c.at}-${c.lang ?? ''}-${i}`} ctx={ctx} check={c} />)}
+      {(step.checks ?? []).filter((c) => !c.ok).map((c, i) => <GateCheckNote key={`${c.at}-${c.lang ?? ''}-${i}`} ctx={ctx} check={c} readOnly={readOnly} />)}
       {groups.map((g) => (
         <section key={g.key} className="st-output">
           <div className="st-row">
@@ -120,13 +127,13 @@ function StepDetail({ctx, step}: {ctx: VideoCtx; step: StepState}) {
         </details>
       )}
 
-      <section className="st-output">
+      {!readOnly && <section className="st-output">
         <Text as="h3" variant="title">Comments for the next run</Text>
         <CommentList channel={ctx.channel} slug={ctx.slug} comments={comments} onChange={ctx.upsertComment} />
         <CommentBox channel={ctx.channel} slug={ctx.slug} target={{step: step.id}} onDone={ctx.upsertComment} />
-      </section>
+      </section>}
 
-      {step.status !== 'skip' && (
+      {step.status !== 'skip' && !readOnly && (
         <div className="st-decide-bar">
           {runOpen && (
             <div className="st-runpanel" aria-label="Run this step">
@@ -165,7 +172,7 @@ function StepDetail({ctx, step}: {ctx: VideoCtx; step: StepState}) {
  * A visual-standard gate that fails at this step: the failures in plain words, and Fix with Claude, which reruns the
  * step that owns the problem with the failures as its instruction. Estimates warn; measured results block approval.
  */
-function GateCheckNote({ctx, check}: {ctx: VideoCtx; check: GateCheck}) {
+function GateCheckNote({ctx, check, readOnly}: {ctx: VideoCtx; check: GateCheck; readOnly?: boolean}) {
   const toast = useToast();
   const owner = check.fix ? ctx.video.steps.find((s) => s.id === check.fix!.step) : undefined;
   const fix = async () => {
@@ -180,7 +187,7 @@ function GateCheckNote({ctx, check}: {ctx: VideoCtx; check: GateCheck}) {
     <Alert variant={check.estimated ? 'warning' : 'error'} title={`${check.estimated ? 'Likely below' : 'Below'} the visual standard${check.lang ? ` (${langName(check.lang)})` : ''}${check.estimated ? ': estimated before the voice and render' : ''}`}>
       <ul className="st-gatefails">{check.fails.slice(0, 8).map((f) => <li key={f}>{f}</li>)}{check.fails.length > 8 && <li>and {check.fails.length - 8} more</li>}</ul>
       {check.advice && <Text variant="body-s">{check.advice}</Text>}
-      {check.fix && <div className="st-row"><Button size="sm" variant="primary" icon="zap" loading={busy} disabled={busy} onClick={fix}>Fix with Claude{owner && owner.id !== check.at ? ` (${owner.name})` : ''}</Button></div>}
+      {check.fix && !readOnly && <div className="st-row"><Button size="sm" variant="primary" icon="zap" loading={busy} disabled={busy} onClick={fix}>Fix with Claude{owner && owner.id !== check.at ? ` (${owner.name})` : ''}</Button></div>}
     </Alert>
   );
 }
