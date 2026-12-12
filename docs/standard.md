@@ -34,6 +34,7 @@ until it read as "a video, not a PowerPoint". The reference measurements live in
 | `variety.sectionChangesGround` | `true`: every section opens on a new ground | `vp variety` |
 | `variety.transitionAtSections` | `true`: a transition into every section | `vp variety` |
 | `variety.maxComponentShare` | 0.2 (no component in more than 20% of scenes) | `vp variety` |
+| `variety.minSfxShare`, `variety.sfxAtTransitions` | off (`null`); a channel with sounds sets e.g. 0.4 and `true` | `vp variety`, cues from `vp sfx` |
 | `variety.maxComponentRun` | 2 (same component at most twice in a row) | `vp variety` |
 | `variety.minScenes` | 12 (shorter storyboards are not checked) | |
 | `factcheck.wpm` | target 155, max 175 wpm | `vp check` warns |
@@ -225,6 +226,7 @@ Section = `scene.section`, else the scene id before the first `-` (`mech-03` →
 
 ## Changelog
 
+- **v1.3 addition (2026-12-13)**: optional sound rules, off by default: `variety.minSfxShare` (share of scenes with a sound cue) and `variety.sfxAtTransitions` (every sounded transition has a cue at the scene's end). Turn them on in `channel.yaml standard.variety` once the channel has its sounds; `vp sfx <video> --write` places the cues.
 - **v1.3 (2026-12-12)**: §10 rule 5, real media share on the storyboard (`minMediaShare` 20%, `maxNoMediaRun` 6);
   ground rotation measured on renders (`--richness`, report only).
 

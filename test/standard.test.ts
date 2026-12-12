@@ -9,7 +9,7 @@ test('standard: a channel with no `standard` gets the platform default v1.3', ()
   const std = Channel.parse(base).standard;
   assert.deepEqual({version: std.version, pace: std.pace, framing: std.framing, vertical: std.vertical, maxEmptyPanel: std.maxEmptyPanel, variety: std.variety}, DEFAULT_STANDARD);
   assert.deepEqual(DEFAULT_STANDARD, {version: '1.3', pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8, maxWpm: 160}, framing: {solid: [0.08, 0.15], focalBand: [0.45, 0.55]}, vertical: {framing: {solid: [0.04, 0.15], focalBand: [0.4, 0.52]}},
-    maxEmptyPanel: 0.12, variety: {minScenes: 12, maxGroundRun: 3, minGrounds: 4, sectionChangesGround: true, maxComponentShare: 0.2, maxComponentRun: 2, transitionAtSections: true, minMediaShare: 0.2, maxNoMediaRun: 6}});
+    maxEmptyPanel: 0.12, variety: {minScenes: 12, maxGroundRun: 3, minGrounds: 4, sectionChangesGround: true, maxComponentShare: 0.2, maxComponentRun: 2, transitionAtSections: true, minMediaShare: 0.2, maxNoMediaRun: 6, minSfxShare: null, sfxAtTransitions: null}});
   assert.deepEqual(standardOverrides(std), []);
   assert.equal(checkScores({longestFrozenS: 1.2, longestGapS: 2.0, solidMedian: 0.1, centreX: 0.5}, std).ok, true);
   assert.equal(checkScores({longestFrozenS: 1.2, longestGapS: 2.0, solidMedian: 0.5, centreX: 0.1}, std).fails.length, 2);
