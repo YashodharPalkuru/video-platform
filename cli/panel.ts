@@ -18,7 +18,7 @@ import {splitMarkers} from './voice';
 import {expandNarration} from '../src/engine/quantities';
 import {align} from './align';
 import {auditionCheck, capCheck, capsFromEnv, creditRate, isPaid, usedThisMonth} from '../src/engine/gates';
-import {logLedger, readLedger} from './ledger';
+import {logLedger, moneyGate, readLedger} from './ledger';
 import {elevenModel} from './voice/elevenlabs';
 
 loadEnv();
@@ -151,7 +151,7 @@ const server = createServer(async (req, res) => {
         // Paid samples are auditions: 200 characters max, monthly cap, logged to the ledger. Cached samples are free.
         const caps = capsFromEnv(process.env, loadChannel().budget);
         const credits = Math.ceil(clean.length * creditRate(model));
-        const why = [...auditionCheck(clean, caps.auditionChars), ...capCheck(credits, usedThisMonth(readLedger(), provider), caps)];
+        const why = [...auditionCheck(clean, caps.auditionChars), ...capCheck(credits, usedThisMonth(readLedger(), provider), caps), ...moneyGate(provider, credits, 'panel-sample', clean.length).why];
         if (why.length) return send(res, 400, {error: why.join('; ')});
         logLedger({at: new Date().toISOString(), provider, slug: 'panel-sample', lang, scene: id, voice, model, chars: clean.length, credits, kind: 'audition'});
       }

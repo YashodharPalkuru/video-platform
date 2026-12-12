@@ -1,10 +1,12 @@
 node_modules/
 out/
 public/voice/
-ledger/
+/ledger/
 .env
 .env.*
 *.log
 .DS_Store
 dist/
 __pycache__/
+examples/*/public/voice/
+examples/*/ledger/

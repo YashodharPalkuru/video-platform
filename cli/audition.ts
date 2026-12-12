@@ -12,7 +12,7 @@ import {join} from 'node:path';
 import {auditionCheck, capCheck, capsFromEnv, creditRate, usedThisMonth} from '../src/engine/gates';
 import {auditionLibrary} from '../src/engine/voice-library';
 import {loadEnv} from './env';
-import {logLedger, readLedger} from './ledger';
+import {logLedger, moneyGate, readLedger} from './ledger';
 import {tokenize} from './voice/common';
 import {elevenlabs, elevenModel} from './voice/elevenlabs';
 
@@ -47,7 +47,8 @@ const per = Math.ceil(text.length * creditRate(model));
 const credits = jobs.filter((j) => !j.cached).length * per;
 const used = usedThisMonth(readLedger(), 'elevenlabs');
 console.log(`audition ${lang} (${model}): ${jobs.length} voices x ${text.length} chars; ${jobs.filter((j) => j.cached).length} cached; ~${credits} credits (this month ${used} of ${caps.perMonth})`);
-const over = capCheck(credits, used, caps);
+const money = moneyGate('elevenlabs', credits, 'audition');
+const over = [...capCheck(credits, used, caps), ...money.why];
 if (over.length) { console.error(`not running:\n  - ${over.join('\n  - ')}`); process.exit(1); }
 if (credits > 0 && !args.includes('--confirm')) { console.log('Dry run: nothing generated. Add --confirm to spend these credits.'); process.exit(0); }
 if (!process.env.ELEVENLABS_API_KEY) { console.error('ELEVENLABS_API_KEY missing in .env'); process.exit(1); }
