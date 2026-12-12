@@ -1,14 +1,14 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Channel, Standard} from '../src/schema/channel';
-import {checkScores, describeStandard, standardOverrides, withReviewScores, DEFAULT_STANDARD} from '../src/standard';
+import {checkScores, describeStandard, standardOverrides, withReviewScores, speechWpm, DEFAULT_STANDARD} from '../src/standard';
 
 const base = {version: 1, name: 'T'};
 
-test('standard: a channel with no `standard` gets the platform default v1.0', () => {
+test('standard: a channel with no `standard` gets the platform default v1.1', () => {
   const std = Channel.parse(base).standard;
   assert.deepEqual({version: std.version, pace: std.pace, framing: std.framing, vertical: std.vertical}, DEFAULT_STANDARD);
-  assert.deepEqual(DEFAULT_STANDARD, {version: '1.0', pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8}, framing: {solid: [0.08, 0.15], focalBand: [0.45, 0.55]}, vertical: {framing: {solid: [0.04, 0.15], focalBand: [0.4, 0.52]}}});
+  assert.deepEqual(DEFAULT_STANDARD, {version: '1.1', pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8, maxWpm: 160}, framing: {solid: [0.08, 0.15], focalBand: [0.45, 0.55]}, vertical: {framing: {solid: [0.04, 0.15], focalBand: [0.4, 0.52]}}});
   assert.deepEqual(standardOverrides(std), []);
   assert.equal(checkScores({longestFrozenS: 1.2, longestGapS: 2.0, solidMedian: 0.1, centreX: 0.5}, std).ok, true);
   assert.equal(checkScores({longestFrozenS: 1.2, longestGapS: 2.0, solidMedian: 0.5, centreX: 0.1}, std).fails.length, 2);
@@ -25,8 +25,8 @@ test('standard: channel values override one key at a time; null switches a frami
   assert.match(describeStandard(std), /channel overrides pace.maxBeatGapS, framing.focalBand/);
 });
 
-test('standard: a channel that restates the old v1.0 numbers resolves to the same as one that omits them', () => {
-  const full = Channel.parse({...base, standard: {version: '1.0', doc: 'playbook/visual-standard.md', pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8}, framing: {solid: [0.08, 0.15], focalBand: [0.45, 0.55]}}}).standard;
+test('standard: a channel that restates the v1.1 numbers resolves to the same as one that omits them', () => {
+  const full = Channel.parse({...base, standard: {version: '1.1', doc: 'playbook/visual-standard.md', pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8, maxWpm: 160}, framing: {solid: [0.08, 0.15], focalBand: [0.45, 0.55]}}}).standard;
   const slim = Channel.parse({...base, standard: {doc: 'playbook/visual-standard.md'}}).standard;
   assert.deepEqual(slim, full);
 });
@@ -57,4 +57,19 @@ test('vertical renders use standard.vertical framing (proposed Shorts limits); p
   assert.equal(checkScores({longestGapS: 3.2}, v).ok, false);
   const o = Channel.parse({version: 1, name: 'X', standard: {vertical: {framing: {focalBand: null}}}}).standard;
   assert.deepEqual(standardOverrides(o), ['vertical.framing.focalBand']);
+});
+
+test('standard: narration speed is words per minute of speech; default max 160, null turns it off', () => {
+  // 30 fps: 4 words over 60 frames + 2 words over 30 frames = 6 words in 3 s = 120 wpm
+  const plan = {fps: 30, scenes: [{words: [{from: 0, to: 10}, {from: 10, to: 30}, {from: 30, to: 45}, {from: 45, to: 60}]}, {words: []}, {words: [{from: 100, to: 115}, {from: 115, to: 130}]}]};
+  assert.equal(speechWpm(plan), 120);
+  const s = {longestFrozenS: 1, longestGapS: 1, sPerBeat: 1, speechWpm: 184};
+  assert.deepEqual(checkScores(s, Standard.parse({})).fails, ['narration 184 wpm > 160']);
+  assert.equal(checkScores(s, Standard.parse({pace: {maxWpm: null}})).ok, true);
+});
+
+test('standard: audit defaults to a 3-auditor panel with no targets', () => {
+  const std = Standard.parse({});
+  assert.equal(std.audit.panel, 3);
+  assert.deepEqual(std.audit.target, {});
 });

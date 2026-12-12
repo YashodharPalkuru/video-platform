@@ -40,8 +40,8 @@ const Range = z.tuple([z.number(), z.number()]);
  * channel.yaml `standard` only lists what it changes; every key it leaves out takes these values.
  */
 export const DEFAULT_STANDARD = {
-  version: '1.0',
-  pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8},
+  version: '1.1',
+  pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8, maxWpm: 160},
   framing: {solid: [0.08, 0.15] as [number, number], focalBand: [0.45, 0.55] as [number, number]},
   /**
    * Vertical frames (9:16 Shorts). PROPOSED 12 Dec 2026, not yet confirmed: the Shorts UI keeps ~half the frame clear
@@ -60,6 +60,8 @@ export const Standard = z.object({
     maxFrozenS: z.number().positive().default(DEFAULT_STANDARD.pace.maxFrozenS),
     /** Longest gap between big changes, seconds. */
     maxBeatGapS: z.number().positive().default(DEFAULT_STANDARD.pace.maxBeatGapS),
+    /** Narration speed, words per minute of speech (first to last word of each scene). null = not checked. */
+    maxWpm: z.number().positive().nullable().default(DEFAULT_STANDARD.pace.maxWpm),
   }).prefault({}),
   framing: z.object({
     /** Median share of the screen that is solid content, [min, max]. null = not checked. */
@@ -73,6 +75,14 @@ export const Standard = z.object({
       solid: Range.nullable().default(DEFAULT_STANDARD.vertical.framing.solid),
       focalBand: Range.nullable().default(DEFAULT_STANDARD.vertical.framing.focalBand),
     }).prefault({}),
+  }).prefault({}),
+  /** Blind design audit (`vp audit`): auditors per panel and the median scores a draft must reach (0-10). */
+  audit: z.object({
+    panel: z.number().int().positive().default(3),
+    /** Keys: hierarchy, legibility, scale, framing, collisions, pacing, style, polish. Empty = no target. */
+    target: z.record(z.string(), z.number().min(0).max(10)).default({}),
+    /** What the targets were measured on, e.g. a reference video rated with the same brief. */
+    reference: z.string().optional(),
   }).prefault({}),
 });
 export type Standard = z.infer<typeof Standard>;

@@ -1,4 +1,4 @@
-# Video standard: v1.0 (2026-12-11)
+# Video standard: v1.1 (2026-12-12)
 
 The platform's default rules for how a faceless explainer looks and moves. Every channel gets them. A channel changes
 only what it must:
@@ -20,9 +20,10 @@ until it read as "a video, not a PowerPoint". The reference measurements live in
 
 | Key (`channel.yaml standard.`) | Default | Measured? |
 |---|---|---|
-| `version` | `1.0` | |
+| `version` | `1.1` | |
 | `pace.maxFrozenS` | 1.5 s | yes, fails a final render |
 | `pace.maxBeatGapS` | 2.8 s | yes, fails a final render |
+| `pace.maxWpm` | 160 words a minute of speech | yes (from the voice timing), fails a final render; `null` = not checked |
 | `framing.solid` | `[0.08, 0.15]` (8–15% of the screen) | yes; `null` = not checked |
 | `framing.focalBand` | `[0.45, 0.55]` (centre of content, across) | yes; `null` = not checked |
 | `vertical.framing.solid` | `[0.04, 0.15]` for vertical renders (Shorts). **Proposed**, see §2 | yes; `null` = not checked |
@@ -30,6 +31,8 @@ until it read as "a video, not a PowerPoint". The reference measurements live in
 | `factcheck.wpm` | target 155, max 175 wpm | `vp check` warns |
 | `factcheck.screenWords` | 6 words per on-screen string | `vp check` warns |
 | `factcheck.sceneSeconds` | 15 s of narration per scene | `vp check` warns |
+| `audit.panel` | 3 auditors per blind audit (`vp audit`) | median of the panel, see §9 |
+| `audit.target` | none; a channel sets its reference scores (0–10 per area) | by the panel, not by `vp render` |
 
 Example override: a slower, calmer channel.
 
@@ -122,6 +125,43 @@ floor, which is the intent: a short needs a picture, not only words. Re-measure 
 - One focal point; the hero object big and solid (no thin outlines or faint tints). Theme follows the video's
   `meta.theme`.
 
+## 8. Layout grammar (v1.1)
+
+Found by blind 3-auditor panels on a test clip, iterated against a reference channel's cold open until every median
+reached it. Each rule fixed a defect that at least 2 of 3 auditors named. The channel's tokens hold the exact numbers
+(design-studio `packages/video/tokens/video.json` → `layout`).
+
+| # | Rule | Defect it fixes |
+|---|---|---|
+| 1 | **One stage per idea, built in place.** About 4–5 stages a minute; new pieces join the stage, the stage does not re-compose. | "slideshow"; the eye re-finds the hero every beat |
+| 2 | **A lone object sits centred; when a partner arrives, one eased camera move (0.6–1.2 s) makes room.** Never hold a half-empty frame waiting for the next piece. | lopsided "waiting" frames |
+| 3 | **One stat column:** every kicker + number card at the same x and top, kept inside title-safe. | numbers hop around |
+| 4 | **Hero numbers 14–17% of frame height** (cap height); labels ≥ 4%; nothing that must be read under 3.5%. | too big / too small |
+| 5 | **Labels draw with their leaders**; a leader is short, ends on its object, never crosses another object. | floating stubs; leaders through art |
+| 6 | **No text on objects; ≥ 60 px (1080p) between a card and its object.** | cramped cards |
+| 7 | **Picture lands on the word.** A stat appears on its number word, not before. | narration/picture mismatch |
+| 8 | **No dead holds:** under 2 s with nothing new. A turn in the story gets motion, not a title card that repeats the voice. | dead frames, filler cards |
+| 9 | **Tight scene pads:** about 0.12 s before and 0.28 s after speech (storyboard `duration.padBefore/padAfter`). | dead air at every cut |
+| 10 | **One glyph per thing, one size per role:** one "you" dot, one icon per object type, one map style per stage. | "three dot designs", two scales of one object |
+| 11 | **A live value lives in one fixed slot and only counts forward**, never on moving objects. | readouts colliding, running backwards |
+| 12 | **The diagram shows the claim:** if the voice says two things differ, they visibly differ (exaggerated, labelled "not to scale"). | identical clocks under "they differ" |
+| 13 | **The accent means one thing per video**, in one exact colour everywhere. | accent as three meanings; two reds |
+| 14 | **Geometry is true** (signals only from things that can reach the receiver), and a glyph that reads as something else is replaced. | signals through the Earth; "no Wi-Fi" icon |
+| 15 | **Narration ≤ 160 words a minute** (`pace.maxWpm`). Faster, and pictures change before they are read; a draft voice's rate barely helps, so trim the script. | pacing stuck at 5–6/10 |
+
+## 9. Blind design audit (`vp audit`)
+
+`vp audit <video> [--lang en] [--draft]` writes `out/<slug>/<lang>/audit/`: one frame a second (1280×720), an overview
+sheet, and one filled-in brief per auditor (`brief-a.md` …, `audit.panel` of them). Give each brief to its own fresh
+agent with **no other context** (not the standard, not earlier audits, not the owner's notes).
+
+- Each auditor scores /10: hierarchy, legibility, object scale, framing, text-object collisions, pacing, style
+  consistency, polish; lists every defect with a fix; measures sizes; names its top 5 changes.
+- **Take the median of each score.** One auditor swings about ±1 between runs; a single audit cannot tell a gain from noise.
+- **Fix what at least 2 of 3 name.** Count a gain only when it holds across two panels.
+- **Gate:** a draft goes to the owner when every median reaches `audit.target` (set it by rating a reference video with
+  the same brief), or with the remaining gaps listed.
+
 ## How it is measured (`cli/motion_bench.py`)
 
 - **Pace:** 96×54, one frame every 0.2 s. A pixel changed if mean |ΔRGB| > 20; `frac` = share changed.
@@ -131,9 +171,13 @@ floor, which is the intent: a short needs a picture, not only words. Re-measure 
 - **Framing (`--framing`):** 192×108, one frame every 1.5 s; background = median of border pixels; content = mean
   |RGB − bg| > 60. Median coverage must be inside `framing.solid`; median centre of content inside
   `framing.focalBand`. Margins are reported. Text in the safe area (rule 7) is measured by `vp qa` ([qa.md](qa.md)); other content is checked by eye on the contact sheet.
-- Sizes, type and "no text over the hero" are checked by eye on the contact sheet (`vp stills`).
+- **Narration speed:** words / speaking time from the render plan (first to last word of each scene) ≤ `pace.maxWpm`.
+- Sizes, type and "no text over the hero" are checked by eye on the contact sheet (`vp stills`) and by the blind audit (§9).
 
 ## Changelog
+
+- **v1.1 (2026-12-12)**: narration speed gate (`pace.maxWpm` 160); §8 layout grammar (15 rules) and §9 blind
+  3-auditor audit (`vp audit`, `standard.audit`), from the first channel's iteration against a reference cold open.
 
 - **v1.0 (2026-12-11)**: moved into the platform from the first channel's standard (same numbers). Pace 1.5 s / 2.8 s,
   framing 8–15% solid and 45–55% centre, sizes, one accent, theme per video, units, transitions (cut by default),
