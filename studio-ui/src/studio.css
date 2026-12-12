@@ -339,3 +339,19 @@ details > summary:focus-visible { outline: 2px solid var(--focus); outline-offse
   .tl-kbd { display: none; }
 }
 .st-needs-title .st-sig-dot { background: var(--warning, var(--ink)); }
+
+/* Accent (Monodot red) has one job: "you are here" + focus. Never an action, never an error.
+   Selected video, current step, active tab and tool, current scene / moment, the logo dot, the focus ring. */
+.st-side .md-sidebar-item.md-is-selected::before, .st-side .md-sidebar-item[aria-current="page"]::before { background: var(--accent); }
+.st-side .md-sidebar-item[aria-current="page"] .md-icon { color: var(--accent-text); }
+.st-app { --component-tabs-indicator: var(--accent); }
+.st-app .md-tab[aria-selected="true"]::after { width: 16px; height: 2px; margin-left: -8px; background: var(--accent); }
+.st-step.is-current { box-shadow: inset 2px 0 0 var(--accent); }
+.st-step.is-current .st-step-n { color: var(--accent-text); }
+.st-tl.is-now { box-shadow: inset 2px 0 0 var(--accent); }
+.st-tl.is-now .st-tl-time { color: var(--accent-text); }
+/* Failed / destructive: a deeper brick, distinct from the accent, always with an ✕. */
+:root, [data-theme="dark"] { --danger: #d9534a; --danger-text: #e0574f; --danger-soft: #2a1210; --on-danger: #000; }
+[data-theme="light"] { --danger: #9e2a22; --danger-text: #9e2a22; --danger-soft: #f8e9e7; --on-danger: #fff; }
+.st-sig-danger .st-sig-dot, .st-need-danger .st-sig-dot { background: none; width: auto; height: auto; color: var(--danger); font: 700 11px/1 var(--font-sans); }
+.st-sig-danger .st-sig-dot::before, .st-need-danger .st-sig-dot::before { content: "✕"; }
