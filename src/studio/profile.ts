@@ -9,6 +9,7 @@ import {join} from 'node:path';
 import {isMap, parseDocument, type Document} from 'yaml';
 import {Channel} from '../schema/channel';
 import type {ChannelProfile, KeyStatus} from './api-types';
+import {modelOverrides, resolveModels, type ModelsConfig} from '../models/config';
 
 /** Keys the voice providers read (cli/voice/*.ts `keys`; test/studio-profile.test.ts keeps the two in step). */
 export const KEY_CATALOGUE: {name: string; label: string; provider: string}[] = [
@@ -35,6 +36,7 @@ export const readProfile = (root: string): ChannelProfile => {
     youtube: {channelId: ch.youtube.channelId, privacy: ch.youtube.defaults.privacy, category: ch.youtube.defaults.category,
       madeForKids: ch.youtube.defaults.madeForKids, containsSyntheticMedia: ch.youtube.defaults.containsSyntheticMedia},
     banned: (get(d, ['factcheck', 'banned']) as string[] | undefined) ?? [],
+    models: {values: resolveModels((ch as {models?: ModelsConfig}).models), platform: resolveModels()},
   };
 };
 
@@ -73,6 +75,19 @@ export const writeProfile = (root: string, p: ChannelProfile): string[] => {
   put(d, ['youtube', 'defaults', 'madeForKids'], p.youtube.madeForKids);
   put(d, ['youtube', 'defaults', 'containsSyntheticMedia'], p.youtube.containsSyntheticMedia);
   put(d, ['factcheck', 'banned'], p.banned.map((b) => b.trim()).filter(Boolean));
+  // Models: only what differs from the platform defaults is written, so a channel that changes nothing follows
+  // the platform when its defaults move.
+  if (p.models) {
+    const clean = (x: string) => x.trim();
+    const v = p.models.values;
+    const o = modelOverrides({default: clean(v.default), steps: Object.fromEntries(Object.entries(v.steps).map(([k, x]) => [k, clean(x)])), review: clean(v.review), lead: clean(v.lead), fix: clean(v.fix)});
+    for (const k of ['default', 'review', 'lead', 'fix'] as const) put(d, ['models', k], o?.[k]);
+    const had = (get(d, ['models', 'steps']) ?? {}) as Record<string, unknown>;
+    for (const k of Object.keys(had)) if (!(o?.steps as Record<string, string> | undefined)?.[k]) { d.deleteIn(['models', 'steps', k]); changed = true; }
+    for (const [k, x] of Object.entries(o?.steps ?? {})) put(d, ['models', 'steps', k], x);
+    if (d.hasIn(['models', 'steps']) && !Object.keys((get(d, ['models', 'steps']) ?? {}) as object).length) d.deleteIn(['models', 'steps']);
+    if (d.hasIn(['models']) && !Object.keys((get(d, ['models']) ?? {}) as object).length) d.deleteIn(['models']);
+  }
   const r = Channel.safeParse(d.toJS());
   if (!r.success) return r.error.issues.map((i) => `${i.path.join('.') || 'channel'}: ${i.message}`);
   if (changed) writeFileSync(channelFile(root), d.toString({flowCollectionPadding: false}));

@@ -46,6 +46,8 @@ export type RunState = {
   command: string; log: string[];
   /** Claude runs: session to resume for the next feedback round, and what it reported. */
   session?: string; result?: string; costUsd?: number;
+  /** Claude runs: the model that actually ran, as Claude Code reported it. */
+  model?: string;
   /** Claude runs: context size of its last model call (tokens), for the video lead's handover. */
   contextTokens?: number;
 };
@@ -162,7 +164,13 @@ export type ChannelProfile = {
   budget: {perRun: number; perMonth: number; spend?: {currency: 'USD' | 'INR'; perMonth?: number; perVideo?: number}};
   youtube: {channelId?: string; privacy: 'private' | 'unlisted'; category?: string; madeForKids?: boolean; containsSyntheticMedia?: boolean};
   banned: string[];
+  /**
+   * Claude model per kind of run (channel.yaml `models:` laid over the platform defaults, src/models/config.ts).
+   * `values` is what runs; `platform` is what runs when the channel says nothing. Saving writes only the differences.
+   */
+  models?: {values: ModelMap; platform: ModelMap};
 };
+export type ModelMap = {default: string; steps: Record<string, string>; review: string; lead: string; fix: string};
 /** A secret the channel can keep in its .env. The value never leaves the server: only whether it is set. */
 export type KeyStatus = {name: string; label: string; provider: string; set: boolean; from?: 'channel' | 'shell'; needed: boolean};
 export type ChannelSettings = {id: string; root: string; profile: ChannelProfile; keys: KeyStatus[]; installed: boolean; git: boolean;

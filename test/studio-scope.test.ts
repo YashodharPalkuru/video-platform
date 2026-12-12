@@ -7,7 +7,7 @@ import type {GateCheck, RunState, SceneState, StepState, VideoState} from '../sr
 import {knownScenes, sceneHashes, scopeFor, scopedPrompt, verifyScope} from '../src/studio/scope';
 import {claudePrompt, reviewPrompt} from '../src/studio/claude';
 import {leadReviewPrompt} from '../src/studio/lead';
-import {Models, modelFor} from '../src/models/config';
+import {Models, modelFor, modelOverrides, resolveModels} from '../src/models/config';
 import {Channel} from '../src/schema/channel';
 
 const T0 = 1_000_000;
@@ -162,23 +162,64 @@ test('prompts: a scoped fix is short and names the scenes; reviews ask for scene
   assert.match(leadReviewPrompt({step, slug: 'v', videosDir: 'videos', files: [], langs: ['en'], notes: '', started: false}), /"scenes":/);
 });
 
-test('models: per step, review and lead from channel.yaml; the environment overrides', () => {
+test('models: platform defaults, channel entries laid over them, the environment overrides all', () => {
+  // Nothing in channel.yaml: the platform map.
   const none = Models.parse({});
-  assert.equal(modelFor(none, {kind: 'step', step: 'visuals'}), undefined, 'account default');
+  assert.deepEqual(resolveModels(none), resolveModels(undefined));
+  assert.deepEqual(resolveModels(none), {default: 'sonnet', review: 'haiku', lead: 'sonnet', fix: 'sonnet',
+    steps: {topic: 'opus', research: 'sonnet', script: 'opus', visuals: 'opus', thumbnail: 'sonnet', localize: 'sonnet', publish: 'sonnet'}});
+  assert.equal(modelFor(none, {kind: 'step', step: 'script'}), 'opus');
+  assert.equal(modelFor(none, {kind: 'step', step: 'visuals', scoped: true}), 'sonnet', 'a scene fix is small work');
   assert.equal(modelFor(none, {kind: 'review'}), 'haiku');
-  assert.equal(modelFor(none, {kind: 'lead'}), undefined);
-  const m = Models.parse({default: 'sonnet', steps: {script: 'opus', visuals: 'claude-fable-5-2'}, lead: 'haiku', fix: 'sonnet'});
-  assert.equal(modelFor(m, {kind: 'step', step: 'script'}), 'opus');
+  assert.equal(modelFor(none, {kind: 'lead'}), 'sonnet');
+  // One entry changed: the rest keep the platform values.
+  const m = Models.parse({steps: {visuals: 'claude-fable-5-2', research: 'haiku'}, lead: 'haiku'});
   assert.equal(modelFor(m, {kind: 'step', step: 'visuals'}), 'claude-fable-5-2');
-  assert.equal(modelFor(m, {kind: 'step', step: 'visuals', scoped: true}), 'sonnet');
-  assert.equal(modelFor(m, {kind: 'step', step: 'topic'}), 'sonnet');
+  assert.equal(modelFor(m, {kind: 'step', step: 'research'}), 'haiku');
+  assert.equal(modelFor(m, {kind: 'step', step: 'script'}), 'opus');
   assert.equal(modelFor(m, {kind: 'lead'}), 'haiku');
+  // "account": no flag, the signed-in account's own default.
+  assert.equal(modelFor(Models.parse({steps: {script: 'account'}}), {kind: 'step', step: 'script'}), undefined);
   assert.equal(modelFor(m, {kind: 'review'}, {STUDIO_CLAUDE_MODEL: 'opus'}), 'opus');
+  // Only differences are written back.
+  assert.equal(modelOverrides(resolveModels()), undefined);
+  assert.deepEqual(modelOverrides(resolveModels(m)), {steps: {research: 'haiku', visuals: 'claude-fable-5-2'}, lead: 'haiku'});
   assert.throws(() => Models.parse({steps: {render: 'opus'}}), 'only Claude steps');
   assert.throws(() => Models.parse({default: 'son net; rm'}));
-  const ch = Channel.parse({version: 1, name: 'x', models: {steps: {script: 'opus'}}, autopilot: {lead: ['script', 'visuals']}}) as any;
-  assert.equal(ch.models.steps.script, 'opus');
+  const ch = Channel.parse({version: 1, name: 'x', models: {steps: {script: 'fable'}}, autopilot: {lead: ['script', 'visuals']}}) as any;
+  assert.equal(ch.models.steps.script, 'fable');
   assert.deepEqual(ch.autopilot.lead, ['script', 'visuals']);
+});
+
+test('profile: the studio shows the model map and saves only what differs from the platform', async () => {
+  const {cpSync, mkdtempSync, readFileSync} = await import('node:fs');
+  const {tmpdir} = await import('node:os');
+  const {join} = await import('node:path');
+  const {fileURLToPath} = await import('node:url');
+  const {readProfile, writeProfile} = await import('../src/studio/profile');
+  const root = join(mkdtempSync(join(tmpdir(), 'models-prof-')), 'chan');
+  cpSync(fileURLToPath(new URL('../examples/minimal', import.meta.url)), root, {recursive: true});
+  const p = readProfile(root);
+  assert.deepEqual(p.models!.values, p.models!.platform);
+  assert.equal(p.models!.values.steps.script, 'opus');
+  // Saved untouched: channel.yaml gets no models section.
+  assert.deepEqual(writeProfile(root, p), []);
+  assert.ok(!/^models:/m.test(readFileSync(join(root, 'channel.yaml'), 'utf8')));
+  // One change: one line.
+  p.models!.values.steps.script = 'fable';
+  assert.deepEqual(writeProfile(root, p), []);
+  const y = readFileSync(join(root, 'channel.yaml'), 'utf8');
+  assert.match(y, /models:\n\s+steps:\n\s+script: fable/);
+  assert.ok(!/visuals: opus|review:/.test(y));
+  assert.equal(readProfile(root).models!.values.steps.script, 'fable');
+  // Back to the platform value: the override is removed again.
+  const back = readProfile(root);
+  back.models!.values.steps.script = 'opus';
+  assert.deepEqual(writeProfile(root, back), []);
+  assert.ok(!/^models:/m.test(readFileSync(join(root, 'channel.yaml'), 'utf8')));
+  // A bad name is refused, nothing written.
+  back.models!.values.steps.script = 'not a model';
+  assert.ok(writeProfile(root, back).length > 0);
 });
 
 test('driver: a scoped gate fix skips the brief, is verified against the storyboard, and needs no second review', async () => {
@@ -272,6 +313,7 @@ if (a[0] === '--version') { console.log('9.9.9 (fake)'); process.exit(0); }
 if (a[0] === '--help') { console.log('help'); process.exit(0); }
 if (a[0] === 'auth') { console.log('signed in with a Claude subscription'); process.exit(0); }
 require('node:fs').appendFileSync(${JSON.stringify(argsLog)}, JSON.stringify(a) + '\\n');
+console.log(JSON.stringify({type: 'system', subtype: 'init', session_id: 's1', model: 'claude-' + (a[a.indexOf('--model') + 1]) + '-5-5'}));
 console.log(JSON.stringify({type: 'result', result: 'done', session_id: 's1', total_cost_usd: 0.01}));
 `);
   chmodSync(join(ws, '.bin', 'claude'), 0o755);
@@ -283,7 +325,8 @@ console.log(JSON.stringify({type: 'result', result: 'done', session_id: 's1', to
     const done = async (id: string) => { for (let i = 0; i < 200; i++) { const r = runner.get(id); if (r && r.status !== 'queued' && r.status !== 'running') return r; await new Promise((r) => setTimeout(r, 50)); } throw new Error('run did not end'); };
     const o = {channel: 'c', root, slug: 'v', reviewer: 'autopilot'};
     await done(runner.start({...o, step: 'visuals', extra: {instruction: 's3: holds still 9s'}, scope: {scenes: ['s3']}}).id);
-    await done(runner.start({...o, step: 'visuals'}).id);
+    const fullRun = await done(runner.start({...o, step: 'visuals'}).id);
+    assert.equal(fullRun.model, 'claude-opus-5-5', 'the run records the model that actually ran');
     await done(runner.start({...o, step: 'visuals', review: {files: ['videos/v/storyboard.json'], scenes: ['s3']}}).id);
     await done(runner.start({...o, step: 'script', review: {files: ['videos/v/script.md']}}).id);
     const calls = readFileSync(argsLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as string[]);

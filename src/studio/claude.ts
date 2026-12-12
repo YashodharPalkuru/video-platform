@@ -122,11 +122,11 @@ export const claudeEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => {
 };
 
 /** One line of `--output-format stream-json` -> what the run log shows, plus session/result facts. */
-export type StreamEvent = {log?: string; session?: string; result?: string; costUsd?: number; error?: boolean; contextTokens?: number};
+export type StreamEvent = {log?: string; model?: string; session?: string; result?: string; costUsd?: number; error?: boolean; contextTokens?: number};
 export const readStreamLine = (line: string): StreamEvent => {
   let m: any;
   try { m = JSON.parse(line); } catch { return line.trim() ? {log: line} : {}; }
-  if (m.type === 'system' && m.subtype === 'init') return {session: m.session_id, log: `claude ${m.model ?? ''} · session ${String(m.session_id).slice(0, 8)}${m.plugins?.length ? ` · plugins ${m.plugins.map((p: any) => p.name).join(', ')}` : ''}`};
+  if (m.type === 'system' && m.subtype === 'init') return {session: m.session_id, ...(m.model ? {model: String(m.model)} : {}), log: `claude ${m.model ?? ''} · session ${String(m.session_id).slice(0, 8)}${m.plugins?.length ? ` · plugins ${m.plugins.map((p: any) => p.name).join(', ')}` : ''}`};
   if (m.type === 'system' && m.subtype === 'api_retry') return {log: `retrying (${m.error ?? m.error_status}) attempt ${m.attempt}`};
   if (m.type === 'assistant' && m.parent_tool_use_id == null) {
     const out: string[] = [];

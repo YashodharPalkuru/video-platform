@@ -139,18 +139,34 @@ Autopilot is built so that code does what code can, and Claude only what is left
 | No second review | A gate fix of a storyboard Claude already passed, with every other scene and all words (narration, on-screen text) unchanged, is approved by the gates alone | `scopedOk` |
 | Localize kept | The same fix changed no words, so the translation still stands: Localize is approved as it is, not made again | `kept` |
 
-Models per kind of run, channel.yaml (values are Claude Code `--model` aliases or ids; unset = your account's default):
+**Models.** The studio starts every Claude run as its own process with a fixed `--model`, so the model is set by
+code, not suggested in a prompt. Platform defaults (`src/models/config.ts` `DEFAULT_MODELS`), used when channel.yaml
+says nothing:
+
+| Run | Model | Why |
+|---|---|---|
+| Topic, Script, Visuals | opus | They decide what the video says and shows |
+| Research, Thumbnail, Localize, Publish pack | sonnet | |
+| Scene fixes, video lead | sonnet | Small or bookkeeping work |
+| Review where the lead is off | haiku | Reads a few files, answers one line |
+
+Measured for Script on 12 Dec 2026 (same brief, 2 topics, 3 blind judges, score of 10): Sonnet 5.8, Opus 8.3,
+Fable 8.0. A channel changes single entries in **Profile → Claude models** or in channel.yaml; everything it does
+not name keeps following the platform:
 
 ```yaml
 models:
-  default: sonnet            # every Claude run without its own entry
-  steps: {script: opus, visuals: opus}   # the workers that write a step
-  review: haiku              # Autopilot's read-only check (default haiku; used when the lead is off for that step)
-  lead: sonnet               # the video lead's session: its briefs and checks
-  fix: sonnet                # scoped fixes (default: the step's model)
+  steps: {visuals: fable}    # topic, research, script, visuals, thumbnail, localize, publish
+  review: haiku
+  lead: sonnet
+  fix: sonnet
+  default: sonnet            # every run without its own entry
 autopilot:
   lead: [script, visuals]    # true (default), false, or the steps that get a lead
 ```
+
+Values are Claude Code `--model` aliases (`haiku`, `sonnet`, `opus`, `fable`) or full ids; `account` means no flag
+(your Claude account's own default). Each run records the model that actually ran and shows it in the runs bar.
 
 `STUDIO_CLAUDE_MODEL` in the environment still overrides all of it.
 
