@@ -3,7 +3,7 @@
  * kept in the channel's .env), Rules (CLAUDE.md + playbook/, what Claude follows for this channel). Edit any time.
  */
 import {useCallback, useEffect, useState} from 'react';
-import {Alert, Button, Icon, Input, RadioGroup, Select, Skeleton, Tabs, Text, Textarea, useToast} from '../ui';
+import {Alert, Badge, Button, Icon, Input, RadioGroup, Select, Skeleton, Tabs, Text, Textarea, useToast} from '../ui';
 import type {ChannelInfo, ChannelProfile, ChannelSettings, KeyStatus} from '../../../src/studio/api-types';
 import {api} from '../api';
 import {go, PAGE} from '../route';
@@ -159,36 +159,71 @@ function ProfileForm({s, channel, onSaved}: {s: ChannelSettings; channel: Channe
 }
 
 const MODEL_OPTIONS = [
-  {value: 'haiku', label: 'Haiku (fastest, cheapest)'}, {value: 'sonnet', label: 'Sonnet'}, {value: 'opus', label: 'Opus'},
-  {value: 'fable', label: 'Fable (most capable, 2× Opus)'}, {value: 'account', label: 'My Claude account default'},
+  {value: 'haiku', label: 'Haiku', note: 'fastest, cheapest'}, {value: 'sonnet', label: 'Sonnet', note: ''}, {value: 'opus', label: 'Opus', note: '2× Sonnet'},
+  {value: 'fable', label: 'Fable', note: 'most capable, 2× Opus'}, {value: 'account', label: 'Account default', note: 'what your Claude sign-in uses'},
 ];
-const MODEL_ROWS: {key: string; label: string; hint?: string}[] = [
-  {key: 'topic', label: 'Topic'}, {key: 'research', label: 'Research'}, {key: 'script', label: 'Script', hint: 'Writes the hook and the narration.'},
-  {key: 'visuals', label: 'Visuals'}, {key: 'thumbnail', label: 'Thumbnail'}, {key: 'localize', label: 'Localize'}, {key: 'publish', label: 'Publish pack'},
-];
+const modelName = (v: string) => MODEL_OPTIONS.find((o) => o.value === v)?.label ?? v;
 type Models = NonNullable<ChannelProfile['models']>;
-/** Which Claude model each kind of run uses. Shows the platform default; a change is written to channel.yaml as an override. */
+type ModelRow = {id: string; label: string; hint: string; value: string; platform: string; set: (x: string) => Models['values']};
+/**
+ * Which Claude model each kind of run uses. One switch for every run on top; below it one row per kind of run, with
+ * the platform default marked. Only what differs from the platform is written to channel.yaml.
+ */
 function ModelsSection({m, onChange}: {m: Models; onChange: (v: Models['values']) => void}) {
-  const v = m.values, pf = m.platform;
-  const opts = (cur: string, def: string) => [
-    ...MODEL_OPTIONS.map((o) => ({value: o.value, label: o.value === def ? `${o.label} · platform default` : o.label})),
-    ...(MODEL_OPTIONS.some((o) => o.value === cur) ? [] : [{value: cur, label: cur}]),
+  const v = m.values, pf = m.platform, all = v.all ?? '';
+  const step = (id: string, label: string, hint: string): ModelRow => ({id, label, hint, value: v.steps[id], platform: pf.steps[id], set: (x) => ({...v, steps: {...v.steps, [id]: x}})});
+  const other = (id: 'fix' | 'lead' | 'review', label: string, hint: string): ModelRow => ({id, label, hint, value: v[id], platform: pf[id], set: (x) => ({...v, [id]: x})});
+  const groups: {title: string; rows: ModelRow[]}[] = [
+    {title: 'Steps', rows: [
+      step('topic', 'Topic', 'Picks the angle and writes the brief.'), step('research', 'Research', 'Finds and checks the sources.'),
+      step('script', 'Script', 'Writes the hook and the narration.'), step('visuals', 'Visuals', 'Plans every scene of the storyboard.'),
+      step('thumbnail', 'Thumbnail', 'Titles and thumbnail variants.'), step('localize', 'Localize', 'Adapts the narration to your other languages.'),
+      step('publish', 'Publish pack', 'Description, chapters, tags.'),
+    ]},
+    {title: 'Other runs', rows: [
+      other('fix', 'Scene fixes', 'A rerun that edits only the scenes a check named.'), other('lead', 'Video lead', 'Briefs each step and checks its result.'),
+      other('review', 'Review without a lead', 'The read-only check when the lead is off for a step.'),
+    ]},
   ];
-  const changed = (cur: string, def: string) => (cur === def ? undefined : `Changed for this channel. Platform default: ${def}.`);
-  const top = (key: 'default' | 'review' | 'lead' | 'fix', label: string, hint: string) => (
-    <Select label={label} value={v[key]} options={opts(v[key], pf[key])} onChange={(e) => onChange({...v, [key]: e.target.value})} hint={changed(v[key], pf[key]) ?? hint} />
-  );
+  const changed = groups.flatMap((g) => g.rows).filter((r) => r.value !== r.platform).length;
+  const options = (cur: string, def?: string) => [
+    ...MODEL_OPTIONS.map((o) => ({value: o.value, label: `${o.label}${o.value === def ? ' · platform default' : o.note ? ` · ${o.note}` : ''}`})),
+    ...(MODEL_OPTIONS.some((o) => o.value === cur) || !cur ? [] : [{value: cur, label: cur}]),
+  ];
   return (
-    <Section title="Claude models">
-      <Text variant="body-s" tone="secondary">The studio starts every step on the model set here. Left alone, a channel follows the platform defaults, also when they change.</Text>
-      {MODEL_ROWS.map((r) => (
-        <Select key={r.key} label={r.label} value={v.steps[r.key]} options={opts(v.steps[r.key], pf.steps[r.key])}
-          onChange={(e) => onChange({...v, steps: {...v.steps, [r.key]: e.target.value}})} hint={changed(v.steps[r.key], pf.steps[r.key]) ?? r.hint} />
+    <section className="st-stack st-models">
+      <div className="st-models-head">
+        <div className="st-check-body">
+          <Text as="h2" variant="title">Claude models</Text>
+          <Text variant="body-s" tone="secondary">The studio starts every Claude run on the model set here. Rows you leave alone follow the platform, also when its defaults change.</Text>
+        </div>
+        {(changed > 0 || all) && <Button variant="secondary" size="sm" icon="refresh-cw" onClick={() => onChange({...pf, all: undefined})}>Reset to platform</Button>}
+      </div>
+      <div className={`st-model-all${all ? ' is-on' : ''}`}>
+        <div className="st-model-what">
+          <Text variant="label">One model for every run</Text>
+          <Text variant="caption" tone="secondary">{all ? `Every step, scene fix, lead and review runs on ${modelName(all)}. The rows below are kept for when you turn this off.` : 'Off. Each kind of run uses its own row below.'}</Text>
+        </div>
+        <Select hideLabel label="One model for every run" className="st-model-pick" value={all} options={[{value: '', label: 'Off · use the rows below'}, ...options(all)]}
+          onChange={(e) => onChange({...v, all: e.target.value || undefined})} />
+      </div>
+      {groups.map((g) => (
+        <div key={g.title} className={`st-model-group${all ? ' is-off' : ''}`} role="group" aria-label={g.title}>
+          <div className="st-model-title"><Text variant="caption" tone="secondary">{g.title}</Text>{all && <Text variant="caption" tone="secondary">Not used while one model is set</Text>}</div>
+          <ul className="st-model-list">
+            {g.rows.map((r) => (
+              <li key={r.id} className="st-model-row">
+                <div className="st-model-what">
+                  <span className="st-row st-wrap"><Text variant="label">{r.label}</Text>{r.value !== r.platform && <Badge variant="info" title={`Platform default: ${modelName(r.platform)}`}>Changed</Badge>}</span>
+                  <Text variant="caption" tone="secondary">{r.hint}</Text>
+                </div>
+                <Select hideLabel label={`Model for ${r.label}`} className="st-model-pick" disabled={!!all} value={r.value} options={options(r.value, r.platform)} onChange={(e) => onChange(r.set(e.target.value))} />
+              </li>
+            ))}
+          </ul>
+        </div>
       ))}
-      {top('fix', 'Scene fixes', 'A rerun that edits only the scenes a check named.')}
-      {top('lead', 'Video lead', 'Briefs each step and checks its result.')}
-      {top('review', 'Review without a lead', 'The read-only check when the lead is off for a step.')}
-    </Section>
+    </section>
   );
 }
 

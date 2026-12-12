@@ -172,7 +172,8 @@ export type ChannelProfile = {
    */
   models?: {values: ModelMap; platform: ModelMap};
 };
-export type ModelMap = {default: string; steps: Record<string, string>; review: string; lead: string; fix: string};
+/** `all`: one model for every run; the other entries are kept but unused while it is set. */
+export type ModelMap = {all?: string; default: string; steps: Record<string, string>; review: string; lead: string; fix: string};
 /** A secret the channel can keep in its .env. The value never leaves the server: only whether it is set. */
 export type KeyStatus = {name: string; label: string; provider: string; set: boolean; from?: 'channel' | 'shell'; needed: boolean};
 export type ChannelSettings = {id: string; root: string; profile: ChannelProfile; keys: KeyStatus[]; installed: boolean; git: boolean;

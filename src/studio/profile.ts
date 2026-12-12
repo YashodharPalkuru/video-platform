@@ -80,8 +80,8 @@ export const writeProfile = (root: string, p: ChannelProfile): string[] => {
   if (p.models) {
     const clean = (x: string) => x.trim();
     const v = p.models.values;
-    const o = modelOverrides({default: clean(v.default), steps: Object.fromEntries(Object.entries(v.steps).map(([k, x]) => [k, clean(x)])), review: clean(v.review), lead: clean(v.lead), fix: clean(v.fix)});
-    for (const k of ['default', 'review', 'lead', 'fix'] as const) put(d, ['models', k], o?.[k]);
+    const o = modelOverrides({...(v.all?.trim() ? {all: clean(v.all)} : {}), default: clean(v.default), steps: Object.fromEntries(Object.entries(v.steps).map(([k, x]) => [k, clean(x)])), review: clean(v.review), lead: clean(v.lead), fix: clean(v.fix)});
+    for (const k of ['all', 'default', 'review', 'lead', 'fix'] as const) put(d, ['models', k], o?.[k]);
     const had = (get(d, ['models', 'steps']) ?? {}) as Record<string, unknown>;
     for (const k of Object.keys(had)) if (!(o?.steps as Record<string, string> | undefined)?.[k]) { d.deleteIn(['models', 'steps', k]); changed = true; }
     for (const [k, x] of Object.entries(o?.steps ?? {})) put(d, ['models', 'steps', k], x);
