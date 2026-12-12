@@ -72,6 +72,7 @@ export const readComments = (file: string): Comments => readJson(file, Comments,
  * claims.json `signoff` via the studio), so they must not count, or the approval would make its own step stale.
  */
 const REVIEW_KEYS: Record<string, string[]> = {'storyboard.json': ['approved'], 'claims.json': ['signoff']};
+/** storyboard.json also keeps only the base language in the fingerprint: see contentForPrint. */
 /** claims.json also drops each claim's `scenes` (links Visuals adds) from the fingerprint: see contentForPrint. */
 const contentForPrint = (f: string): Buffer | string => {
   const raw = readFileSync(f);
@@ -83,6 +84,18 @@ const contentForPrint = (f: string): Buffer | string => {
     // Scene links in claims.json are written later by Visuals; they are not Research's work, so they must not make
     // an approved Research step look changed (Autopilot re-reviewed Research after every Visuals edit).
     if (Array.isArray(j.claims)) for (const c of j.claims) if (c && typeof c === 'object') delete c.scenes;
+    // Other languages in storyboard.json are Localize's work (merge.py writes them in): keep only the base language,
+    // or every Localize run would make Visuals look changed and loop Visuals -> Localize -> Visuals.
+    if (j.meta && Array.isArray(j.scenes)) {
+      const base = j.meta.base ?? 'en';
+      const only = (o: any) => (o && typeof o === 'object' && !Array.isArray(o) && base in o ? {[base]: o[base]} : o);
+      j.meta = {...j.meta, title: only(j.meta.title), langs: undefined};
+      for (const s of j.scenes) if (s && typeof s === 'object') {
+        if (s.narration) s.narration = only(s.narration);
+        if (s.on_screen_text) s.on_screen_text = only(s.on_screen_text);
+        if (s.text && typeof s.text === 'object') for (const k of Object.keys(s.text)) s.text[k] = only(s.text[k]);
+      }
+    }
     return JSON.stringify(j);
   } catch { return raw; }
 };

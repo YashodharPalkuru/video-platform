@@ -231,3 +231,11 @@ test('autopilot: two gates sending Visuals back in one tick make one rerun with 
   assert.match((runs[0] as any).instruction, /STILLS-NOTE[\s\S]*mech-03/);
   assert.deepEqual(acts.filter((a) => a.kind === 'reset').map((a: any) => a.budget), ['visuals:stills', 'visuals:render']);
 });
+
+test('autopilot: an approved Localize whose languages are missing from storyboard.json is taken back', () => {
+  const base = {topic: approved(), research: approved(), script: approved(), claims: approved(), visuals: approved(), thumbnail: approved()};
+  const lost = {at: 'localize' as const, ok: false, estimated: false, fails: ['hi: no narration in storyboard.json for 45 of 45 scenes'], fix: {step: 'localize', instruction: 'merge'}};
+  const v = video({...base, localize: {...approved(), checks: [lost]}}, ['en', 'hi']);
+  const acts = autopilotTick(v, [], newPilot('c', 'v'));
+  assert.deepEqual(acts[0], {kind: 'unapprove', step: 'localize'});
+});

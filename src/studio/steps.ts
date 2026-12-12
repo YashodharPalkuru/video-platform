@@ -72,7 +72,7 @@ export const STEPS: StepDef[] = [
     outputs: [{label: 'Voice manifest', path: '{public}/voice/{slug}/{lang}/manifest.json', kind: 'json', perLang: true}]},
   {id: 'stills', stage: 'produce', needs: ['voice'], lane: true, laneNeeds: 'localize', name: 'Stills', runner: 'vp', vp: ['stills', '{slug}'], platformVp: true, gate: 'Every scene reads at a glance',
     outputs: [{label: 'Contact sheet', path: '{out}/{slug}/{lang}/contact-sheet.png', kind: 'image', perLang: true}]},
-  {id: 'render', stage: 'produce', needs: ['voice'], lane: true, laneNeeds: 'localize', name: 'Render', runner: 'vp', vp: ['render', '{slug}', '--draft'], gate: 'Watch it end to end',
+  {id: 'render', stage: 'produce', needs: ['voice'], lane: true, laneNeeds: 'localize', name: 'Render', runner: 'vp', vp: ['render', '{slug}', '--draft'], platformVp: true, gate: 'Watch it end to end',
     outputs: [{label: 'Video', path: ['{out}/{slug}/{lang}/{slug}-{lang}.mp4', '{out}/{slug}/{lang}/{slug}-{lang}-draft.mp4'], kind: 'video', perLang: true},
       {label: 'Captions', path: '{out}/{slug}/{lang}/{slug}-{lang}.srt', kind: 'text', perLang: true}]},
   {id: 'check', stage: 'produce', needs: ['render'], lane: true, name: 'Check', runner: 'vp', vp: ['check', '{slug}', '--stage', 'voice'], platformVp: true, gate: 'Pacing, standard and fact checks pass',

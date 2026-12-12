@@ -228,3 +228,33 @@ test('a step changes when its content changes, not when a later step touches its
   assert.ok(videoState(root, ch, slug).steps.find((s) => s.id === 'research')!.updated! > t0);
   rmSync(ws, {recursive: true});
 });
+
+test('Localize gate: a language missing from storyboard.json fails and sends Localize back (Voice would read English)', () => {
+  const ws = scratch();
+  const root = join(ws, 'chan');
+  const ch = loadChannelAt(root);
+  const gate = () => videoState(root, ch, 'hello').steps.find((s) => s.id === 'localize')!.checks?.[0];
+  assert.equal(gate()?.ok, true, JSON.stringify(gate()));
+  const p = join(root, 'videos/hello/storyboard.json');
+  const sb = JSON.parse(readFileSync(p, 'utf8'));
+  delete sb.scenes[0].narration.es;
+  writeFileSync(p, JSON.stringify(sb));
+  const g = gate()!;
+  assert.equal(g.ok, false);
+  assert.match(g.fails[0], /^es: no narration in storyboard\.json for 1 of/);
+  assert.equal(g.fix?.step, 'localize');
+  rmSync(ws, {recursive: true});
+});
+
+test('fingerprint of storyboard.json ignores other languages (Localize writing hi/te must not make Visuals look changed)', () => {
+  const d = mkdtempSync(join(tmpdir(), 'fp-'));
+  const f = join(d, 'storyboard.json');
+  const sb = {meta: {slug: 'x', base: 'en', langs: ['en'], title: {en: 'T'}}, scenes: [{id: 'a', narration: {en: 'Hi'}, text: {k: {en: 'K'}}}]};
+  writeFileSync(f, JSON.stringify(sb));
+  const one = fingerprint([f]);
+  writeFileSync(f, JSON.stringify({meta: {...sb.meta, langs: ['en', 'hi'], title: {en: 'T', hi: 'टी'}}, scenes: [{id: 'a', narration: {en: 'Hi', hi: 'नमस्ते'}, text: {k: {en: 'K', hi: 'के'}}}]}));
+  assert.equal(fingerprint([f]), one);
+  writeFileSync(f, JSON.stringify({...sb, scenes: [{id: 'a', narration: {en: 'Hello'}, text: {k: {en: 'K'}}}]}));
+  assert.notEqual(fingerprint([f]), one);
+  rmSync(d, {recursive: true});
+});

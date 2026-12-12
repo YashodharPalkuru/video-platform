@@ -81,7 +81,7 @@ They read as **four stages**, each ending at one checkpoint (the left column of 
 | Localize | video-localize | localize/review.md (only for more than one language) | Visuals |
 | Voice | `vp voice` (free draft), per language | public voice manifests | Visuals; other languages also Localize |
 | Stills | `vp stills`, per language | contact sheets, per-scene stills, stills-standard.json | Voice |
-| Render | `vp render --draft` (final as an option), per language | mp4 + srt | Voice |
+| Render | `vp render --draft` (final as an option), per language, with the studio's vp so the standard names scenes | mp4 + srt | Voice |
 | Check | `vp check --stage voice`, per language | render scores | Render |
 | Publish pack | video-publish | publish/pack.md | Voice (chapter times) |
 
