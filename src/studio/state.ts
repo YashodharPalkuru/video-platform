@@ -105,7 +105,7 @@ export const earlyChecks = (root: string, ch: Channel, slug: string, langs: stri
         .filter((i) => i.level === 'error' && ['NUMBER_UNSOURCED', 'DATA_UNSOURCED', 'CLAIM_UNKNOWN_SCENE'].includes(i.code));
       const fails = bad.map((i) => `${i.scene ?? i.claim ?? ''}: ${i.message}`);
       (out.visuals ??= []).push({at: 'visuals', ok: !bad.length, fails, estimated: false,
-        fix: bad.length ? {step: 'visuals', instruction: `Numbers in the storyboard must each have a claim for their scene. In claims.json add the scene id to the claim's "scenes" (or fix the number to match the claim):\n${fails.map((f) => `- ${f}`).join('\n')}`} : null});
+        fix: bad.length ? {step: 'visuals', instruction: `Numbers in the storyboard must each have a claim for their scene. In claims.json add the scene id to the claim's "scenes", or fix the number to match the claim. Numbers of a worked example (toy arithmetic like 7^x mod 15) are not facts: list them in claims.json "exempt" as {"scene": "<id>", "value": <n>, "reason": "worked example"}.\n${fails.map((f) => `- ${f}`).join('\n')}`} : null});
     } catch { /* a storyboard the checker can't read: vp check reports it */ }
   }
   const std = standardFor(ch.standard, {width: sb.meta.width, height: sb.meta.height});

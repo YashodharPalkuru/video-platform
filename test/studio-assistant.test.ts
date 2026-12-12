@@ -21,7 +21,7 @@ const video = (): VideoState => ({
 
 test('context: every step, Autopilot decisions with reasons and times, failed run log tails', () => {
   const v = video();
-  const c = assistantContext(v, v.autopilot, v.runs, 'videos', '2026-12-12T16:02:00Z');
+  const c = assistantContext(v, v.autopilot, v.runs, 'videos', '2026-12-12T16:02:00Z', 'UTC');
   assert.match(c, /topic \(Topic.*approved by autopilot at 15:44:00/);
   assert.match(c, /15:40:00 topic sent back: No dated news hook/);
   assert.match(c, /Research \(Claude\) \[research\]: failed in 59 s/);
