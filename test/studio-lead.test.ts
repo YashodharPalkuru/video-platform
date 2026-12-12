@@ -181,3 +181,34 @@ test('autopilot with a lead: a brief survives Autopilot ending, and Try again st
   assert.equal(starts[1].leadBrief, 'Use a dated hook.', 'Try again uses the brief already written');
   d.command('stop', 'c', root, ch, 'v');
 });
+
+test('autopilot with a lead: a failed brief (usage limit) stops Autopilot instead of sending the worker in blind', async () => {
+  const {cpSync} = await import('node:fs');
+  const {fileURLToPath} = await import('node:url');
+  const {AutopilotDriver} = await import('../cli/studio-autopilot');
+  const {loadChannelAt} = await import('../src/studio/state');
+  const {STEPS} = await import('../src/studio/steps');
+  const root = join(mkdtempSync(join(tmpdir(), 'lead-ap3-')), 'chan');
+  cpSync(fileURLToPath(new URL('../examples/minimal', import.meta.url)), root, {recursive: true});
+  const ch = loadChannelAt(root);
+  const video = () => ({slug: 'v', dir: 'videos/v', title: 'V', langs: ['en'], base: 'en', fps: 30, hasStoryboard: false, scenes: [], claims: null, gates: null, comments: [], docs: [],
+    progress: {done: 0, total: STEPS.length},
+    steps: STEPS.map((d) => ({id: d.id, name: d.name, runner: d.runner, gate: d.gate, status: d.multiLangOnly ? 'skip' : 'todo', fingerprint: 'f', outputs: [], missing: [], openComments: 0, stage: d.stage, needs: d.needs, ...(d.lane ? {lane: true} : {})})),
+  }) as never;
+  const runs: RunState[] = [];
+  const starts: Record<string, unknown>[] = [];
+  const d = new AutopilotDriver({
+    video, runs: () => runs.slice().reverse(), stop: () => true, decide: async () => undefined, channels: () => [],
+    start: (o) => { starts.push(o); const r = run({id: `q${starts.length}`, step: o.brief ? `lead:${o.step}` : o.step, status: 'running'}); runs.push(r); return r; },
+    lead: {on: () => true, sync: () => undefined},
+  });
+  d.command('start', 'c', root, ch, 'v');
+  for (let i = 0; i < 40 && !starts.length; i++) await new Promise((r) => setTimeout(r, 25));
+  runs[0].status = 'failed'; runs[0].log = ['claude opus', "✗ You've hit your 5-hour limit · resets 6:40pm"];
+  await (d as never as {tick: (...a: string[]) => Promise<void>}).tick('c', root, 'v');
+  const p = d.get(root, ch, 'v')!;
+  assert.equal(starts.length, 1, 'no worker without a brief');
+  assert.equal(p.status, 'blocked');
+  assert.match(p.message, /could not write the brief for topic: You've hit your 5-hour limit/);
+  assert.deepEqual(p.briefing, {});
+});

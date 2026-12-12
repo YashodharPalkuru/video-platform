@@ -144,7 +144,7 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
   const by = (id: string) => v.steps.find((x) => x.id === id);
   const sendBack = (owner: string, instruction: string, reason: string, from: string, budget = owner): boolean => {
     // Already on its way (the lead is writing its brief, or it is queued/running): don't count another fix every tick.
-    if (runs.some((r) => live(r) && (r.step === owner || r.step === `lead:${owner}`))) return true;
+    if (p.briefing?.[owner] || runs.some((r) => live(r) && (r.step === owner || r.step === `lead:${owner}`))) return true;
     if ((p.fixes[budget] ?? 0) >= MAX) return false;
     // Two gates can send the same step back in one tick (Stills framing + render standard): one rerun carries both notes.
     const queued = acts.find((a): a is Extract<Action, {kind: 'run'}> => a.kind === 'run' && a.step === owner);

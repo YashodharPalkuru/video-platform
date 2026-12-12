@@ -166,13 +166,21 @@ export class AutopilotDriver {
       if (p.status !== 'running') continue;
       delete p.briefing![id];
       if (br?.status === 'stopped') continue;
-      const brief = br?.status === 'done' ? parseBrief(br.result).brief : '';
+      // No brief (usage limit, sign-in, a crash): stop rather than send the worker in blind. Try again writes a new brief.
+      if (br?.status === 'failed' || !br) {
+        const why = br ? br.log.filter((l) => !/^[✓■]/.test(l) && l.trim()).at(-1)?.replace(/^✗ /, '').slice(0, 200) ?? `exit ${br.code ?? '?'}` : 'its run is gone';
+        p.status = 'blocked';
+        p.message = `The video lead could not write the brief for ${id}: ${why}`;
+        p.decisions.push({step: id, at: now, verdict: 'stopped', reason: p.message, ...(br ? {run: br.id} : {})});
+        return started;
+      }
+      const brief = parseBrief(br.result).brief;
       try {
         const r = this.d.start({channel: c.channel, root: c.root, slug: c.slug, step: id, langs: b.action.langs, extra: {instruction: b.action.instruction}, ...(brief ? {leadBrief: brief} : {})});
         p.runs.push(r.id);
         countTry(p, b.action);
         delete p.instruction[id];
-        p.decisions.push({step: id, at: now, verdict: brief ? 'started' : 'warning', reason: brief ? `Worker started with the lead's brief. ${b.action.why ?? ''}`.trim() : `The video lead gave no brief (${br ? br.log.at(-2) ?? br.status : 'run gone'}): the worker starts without one`, run: r.id});
+        p.decisions.push({step: id, at: now, verdict: brief ? 'started' : 'warning', reason: brief ? `Worker started with the lead's brief. ${b.action.why ?? ''}`.trim() : 'The video lead finished but wrote no brief: the worker starts with the step\'s own instructions', run: r.id});
         started = true;
       } catch (e) {
         p.decisions.push({step: id, at: now, verdict: 'warning', reason: `Could not start after the brief: ${(e as Error).message}`});
