@@ -1,7 +1,7 @@
 node_modules/
 out/
 public/voice/
-ledger/
+/ledger/
 .env
 .env.*
 *.log
