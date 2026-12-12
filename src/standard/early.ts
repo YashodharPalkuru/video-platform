@@ -22,6 +22,8 @@ export type GateCheck = {
   fix: {step: string; instruction: string} | null;
   /** A setting to change instead, when fix is null or as well. */
   advice?: string;
+  /** A report shown on the step whether or not the gate passes (e.g. library usage at Visuals). */
+  summary?: string;
   lang?: string;
 };
 
@@ -121,4 +123,30 @@ export const paceProbeGate = (r: PaceRuns, std: Standard, plan: {fps: number; sc
     'Times are from the start of the video in this language. Do not change the narration.',
   ].filter(Boolean).join(' ');
   return {at: 'stills', lang, ok: fails.length === 0, fails, estimated: false, fix: fails.length ? {step: 'visuals', instruction} : null};
+};
+
+/**
+ * Visuals: the variety gate (grounds per section, layout spread, transitions, real-media share) on the storyboard.
+ * Measured on the file the Visuals step wrote, so it blocks: a video that looks the same throughout goes back to
+ * Visuals with every failure and the library to pick from.
+ */
+export const varietyGate = (r: {ok: boolean; skipped: boolean; fails: string[]}, catalogue?: string, summary?: string): GateCheck => ({
+  at: 'visuals', ...(summary ? {summary} : {}), ok: r.ok || r.skipped, estimated: false, fails: r.skipped ? [] : r.fails,
+  fix: r.ok || r.skipped ? null : {step: 'visuals', instruction: `The storyboard fails the variety gate (docs/standard.md §10). Change grounds, layouts and media, not the narration:\n${r.fails.map((f) => `- ${f}`).join('\n')}\nRun \`vp variety <video>\` until it passes.${catalogue ? `\n\n${catalogue}` : ''}`},
+});
+
+/**
+ * Visuals: every media file the storyboard names exists and has an ok licence record (vp media check). Missing or
+ * blocked files go back to Visuals; a file that needs a person (people, logos, share-alike) is not something a step
+ * can fix, so it fails with advice and no fix: Autopilot pauses for the owner.
+ */
+export const mediaGate = (r: {ok: boolean; needsPerson: boolean; items: {path: string; status: string; reasons: string[]}[]}): GateCheck => {
+  const bad = r.items.filter((i) => !['ok', 'pause'].includes(i.status));
+  const pause = r.items.filter((i) => i.status === 'pause');
+  return {
+    at: 'visuals', ok: r.ok && !r.needsPerson, estimated: false,
+    fails: [...bad.map((i) => `${i.path}: ${i.status}${i.reasons.length ? ` (${i.reasons[0]})` : ''}`), ...pause.map((i) => `${i.path}: needs a person (${i.reasons[0] ?? 'check'})`)],
+    fix: bad.length ? {step: 'visuals', instruction: `Media the storyboard uses is missing or not licensed for this channel:\n${bad.map((i) => `- ${i.path}: ${i.status}: ${i.reasons.join('; ')}`).join('\n')}\nFetch it with \`vp media search\` + \`vp media get\` (writes the licence record), record files you have with \`vp media add\`, or swap the file. Never use NC, ND, editorial or unknown licences.`} : null,
+    advice: pause.length ? `Check ${pause.map((i) => i.path).join(', ')}, then \`vp media clear <file> --by <name>\`` : undefined,
+  };
 };

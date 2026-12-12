@@ -104,6 +104,9 @@ function StepDetail({ctx, step, readOnly}: {ctx: VideoCtx; step: StepState; read
           Run it again so it matches.{video.autopilot?.status === 'running' ? ' Autopilot will do that about a minute after the last edit.' : ''}
         </Alert>
       )}
+      {(step.checks ?? []).filter((c) => c.summary).map((c, i) => (
+        <Alert key={`sum-${c.at}-${i}`} variant="neutral" title="Library used by this video"><pre className="st-summary">{c.summary}</pre></Alert>
+      ))}
       {(step.checks ?? []).filter((c) => !c.ok).map((c, i) => <GateCheckNote key={`${c.at}-${c.lang ?? ''}-${i}`} ctx={ctx} check={c} readOnly={readOnly} />)}
       {groups.map((g) => (
         <section key={g.key} className="st-output">
