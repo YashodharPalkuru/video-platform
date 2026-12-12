@@ -54,7 +54,7 @@ function Still({ctx, s, big}: {ctx: VideoCtx; s: SceneState; big?: boolean}) {
   if (!stills.length) return <div className={`st-still st-still-empty${big ? ' is-big' : ''}`}><Text variant="caption" tone="secondary">No still yet (run Stills)</Text></div>;
   return (
     <button className={`st-still${big ? ' is-big' : ''}`} onClick={() => setK((k + 1) % stills.length)} title={stills.length > 1 ? 'Show the other frame' : undefined}
-      aria-label={`${s.id} frame ${k + 1} of ${stills.length}`}>
+      aria-label={stills.length > 1 ? `${k === 0 ? 'mid' : 'end'} frame of ${s.id}, show the other` : `${s.id} frame`}>
       <img src={api.file(ctx.channel, stills[k])} alt="" loading="lazy" />
       {stills.length > 1 && <span className="st-still-tag">{k === 0 ? 'mid' : 'end'}</span>}
     </button>
@@ -110,8 +110,11 @@ function SceneFocus({ctx, index}: {ctx: VideoCtx; index: number}) {
     return () => removeEventListener('keydown', on);
   }, [ctx, prev, next]);
   // Approving moves on to the next scene: the review rhythm is approve, next, approve.
-  const [lastStatus, setLast] = useState(s.status);
-  useEffect(() => { if (s.status === 'approved' && lastStatus !== 'approved' && next) ctx.open('scenes', next.id); setLast(s.status); }, [s.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [last, setLast] = useState({id: s.id, status: s.status});
+  useEffect(() => {
+    if (last.id === s.id && s.status === 'approved' && last.status !== 'approved' && next) ctx.open('scenes', next.id);
+    setLast({id: s.id, status: s.status});
+  }, [s.id, s.status]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="st-focus">
       <div className="st-row">

@@ -1,5 +1,5 @@
 /** The workflow, one step at a time: what it made, what to check, approve or ask for changes, run it again. */
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {Alert, Badge, Button, Checkbox, Icon, Text, Textarea, useToast} from '@studio/monodot-react';
 import type {OutputFile, StepState} from '../../../src/studio/api-types';
 import type {VideoCtx} from './VideoPage';
@@ -37,6 +37,16 @@ export function StepsView({ctx, item}: {ctx: VideoCtx; item?: string}) {
 
 function StepDetail({ctx, step}: {ctx: VideoCtx; step: StepState}) {
   const {video} = ctx;
+  // After an approval, move on to the next step that is waiting for review (the rhythm: read, approve, next).
+  const [was, setWas] = useState({id: step.id, status: step.status});
+  useEffect(() => {
+    if (was.id === step.id && step.status === 'approved' && was.status !== 'approved') {
+      const i = video.steps.findIndex((s) => s.id === step.id);
+      const next = video.steps.slice(i + 1).find((s) => s.status === 'review' || s.status === 'stale');
+      if (next) ctx.open('steps', next.id);
+    }
+    setWas({id: step.id, status: step.status});
+  }, [step.id, step.status]); // eslint-disable-line react-hooks/exhaustive-deps
   const toast = useToast();
   const comments = video.comments.filter((c) => c.step === step.id && !c.scene);
   const run = video.runs.find((r) => r.step === step.id && (r.status === 'running' || r.status === 'queued'));
@@ -111,7 +121,7 @@ function StepDetail({ctx, step}: {ctx: VideoCtx; step: StepState}) {
           </div>
           {g.files[0].kind === 'image'
             ? <div className="st-imagegrid">{g.files.map((f) => <figure key={f.path}><FileView channel={ctx.channel} path={f.path} kind="image" version={f.mtime} /><figcaption>{f.path.split('/').pop()}</figcaption></figure>)}</div>
-            : g.files.map((f) => <div key={f.path} className={`st-output-body st-output-${f.kind}`}><FileView channel={ctx.channel} path={f.path} kind={f.kind === 'claims' || f.kind === 'storyboard' ? 'json' : f.kind} version={f.mtime} /></div>)}
+            : g.files.map((f) => <div key={f.path} className={`st-output-body st-output-${f.kind}`} tabIndex={f.kind === 'video' || f.kind === 'audio' ? undefined : 0} aria-label={f.path}><FileView channel={ctx.channel} path={f.path} kind={f.kind === 'claims' || f.kind === 'storyboard' ? 'json' : f.kind} version={f.mtime} /></div>)}
           {g.files[0].kind === 'claims' && <Button size="sm" variant="ghost" icon="arrow-right" onClick={() => ctx.open('claims')}>Open the claims table</Button>}
           {g.files[0].kind === 'storyboard' && <Button size="sm" variant="ghost" icon="arrow-right" onClick={() => ctx.open('scenes')}>Review scene by scene</Button>}
         </section>

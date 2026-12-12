@@ -14,6 +14,7 @@ const v = (ch: string, slug: string) => `/api/channels/${enc(ch)}/videos/${enc(s
 
 export const api = {
   workspace: () => call<WorkspaceInfo>('GET', '/api/workspace'),
+  newVideo: (ch: string, body: {title: string; slug?: string; idea?: string}) => call<{slug: string}>('POST', `/api/channels/${enc(ch)}/videos`, body),
   video: (ch: string, slug: string) => call<VideoState>('GET', v(ch, slug)),
   decide: (ch: string, slug: string, kind: 'step' | 'scene', id: string, status: 'approved' | 'changes' | null, note?: string) =>
     call<{video: VideoState; gate?: {ok: boolean; message: string}}>('POST', `${v(ch, slug)}/decision`, {kind, id, status, note}),

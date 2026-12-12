@@ -7,7 +7,7 @@
  *   vp studio --port 4320             default 4318 (STUDIO_PORT)
  */
 import {execFileSync} from 'node:child_process';
-import {createReadStream, existsSync, mkdirSync, readFileSync, statSync} from 'node:fs';
+import {createReadStream, existsSync, mkdirSync, statSync, writeFileSync} from 'node:fs';
 import {createServer, IncomingMessage, ServerResponse} from 'node:http';
 import {basename, dirname, extname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -146,6 +146,19 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
     }
     if (parts[3] === 'panels' && parts[4] && parts[5] && req.method === 'GET') {
       return send(res, 200, await panelView({root, channel: ch, channelId: parts[2], platform: PLATFORM}, parts[4], parts[5]));
+    }
+    // New video: a folder with a starter brief.md; the Topic step (Claude) fills in the rest.
+    if (parts[3] === 'videos' && !parts[4] && req.method === 'POST') {
+      const b = await readBody(req);
+      const title = String(b.title ?? '').trim().slice(0, 200);
+      const slug = String(b.slug ?? '').trim() || title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+      if (!title || !/^[a-z0-9][a-z0-9-]*$/.test(slug)) throw new HttpError(400, 'give a title (and optionally a slug: lowercase letters, digits, dashes)');
+      const vdir = videoDir(root, ch, slug);
+      if (existsSync(vdir)) throw new HttpError(409, `videos/${slug} already exists`);
+      mkdirSync(vdir, {recursive: true});
+      const idea = String(b.idea ?? '').trim().slice(0, 4000);
+      writeFileSync(join(vdir, 'brief.md'), `# ${title}\n\n${idea ? `Idea from the owner: ${idea}\n\n` : ''}_Starter brief written by vp studio. Run the Topic step to turn it into a full brief._\n`);
+      return send(res, 200, {ok: true, slug});
     }
     if (parts[3] === 'videos' && parts[4]) {
       const slug = parts[4];

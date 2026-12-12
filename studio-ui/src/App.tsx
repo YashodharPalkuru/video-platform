@@ -21,7 +21,7 @@ export function App() {
   if (!ws) return <div className="st-center"><Skeleton width={320} height={24} /></div>;
   if (!channel) return <div className="st-center"><EmptyState title="No channel in this workspace" body="Add a channel repo folder (with channel.yaml) next to workspace.yaml, then run vp workspace init." /></div>;
 
-  const items = channel.videos.map((v) => ({id: v.slug, icon: 'file' as const, label: v.title, badge: v.openComments ? `${v.openComments}` : `${v.progress.done}/${v.progress.total}`}));
+  const items = channel.videos.map((v) => ({id: v.slug, icon: 'file' as const, label: v.title, badge: `${v.progress.done}/${v.progress.total}`}));
   return (
     <div className="st-app">
       <Sidebar className="st-side" label="Videos" items={items} value={route.slug ?? ''} onChange={(slug) => go({channel: channel.id, slug})}
@@ -37,7 +37,7 @@ export function App() {
       <main className="st-main">
         {route.slug
           ? <VideoPage key={`${channel.id}/${route.slug}`} channel={channel} slug={route.slug} route={route} onChanged={load} />
-          : <ChannelPage channel={channel} ws={ws} />}
+          : <ChannelPage channel={channel} ws={ws} onCreated={async (slug) => { await load(); go({channel: channel.id, slug}); }} />}
       </main>
     </div>
   );

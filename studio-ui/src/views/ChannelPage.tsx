@@ -1,5 +1,6 @@
 /** Channel overview: every video with its current step, plus the channel's extension panels (ledger, analytics...). */
-import {Badge, Card, EmptyState, Progress, Table, Tabs, Text} from '@studio/monodot-react';
+import {Badge, Button, Card, Dialog, EmptyState, Input, Progress, Table, Tabs, Text, Textarea, useToast} from '@studio/monodot-react';
+import {api} from '../api';
 import type {ChannelInfo, WorkspaceInfo} from '../../../src/studio/api-types';
 import {go} from '../route';
 import {Status} from '../status';
@@ -7,8 +8,9 @@ import {ago, langName} from '../format';
 import {ExtensionPanel} from './ExtensionPanel';
 import {useState} from 'react';
 
-export function ChannelPage({channel, ws}: {channel: ChannelInfo; ws: WorkspaceInfo}) {
+export function ChannelPage({channel, ws, onCreated}: {channel: ChannelInfo; ws: WorkspaceInfo; onCreated: (slug: string) => void}) {
   const [tab, setTab] = useState('videos');
+  const [creating, setCreating] = useState(false);
   if (channel.error) return <EmptyState title={`${channel.name}: channel.yaml has a problem`} body={channel.error} />;
   const waiting = channel.videos.filter((v) => v.current && (v.current.status === 'review' || v.current.status === 'stale')).length;
   const videos = (
@@ -38,8 +40,12 @@ export function ChannelPage({channel, ws}: {channel: ChannelInfo; ws: WorkspaceI
           <Text variant="caption" tone="secondary">{channel.handle ?? channel.id}</Text>
           <Text as="h1" variant="headline-m">{channel.name}</Text>
         </div>
-        <div className="st-row">{(channel.languages ?? []).map((l) => <Badge key={l} variant="outline">{langName(l)}</Badge>)}</div>
+        <div className="st-row st-wrap">
+          {(channel.languages ?? []).map((l) => <Badge key={l} variant="outline">{langName(l)}</Badge>)}
+          <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>New video</Button>
+        </div>
       </header>
+      <NewVideo channel={channel.id} open={creating} onClose={() => setCreating(false)} onCreated={onCreated} />
       {panels.length ? (
         <Tabs label="Channel" value={tab} onChange={setTab} tabs={[
           {id: 'videos', label: 'Videos', content: tab === 'videos' ? videos : null},
@@ -47,5 +53,28 @@ export function ChannelPage({channel, ws}: {channel: ChannelInfo; ws: WorkspaceI
         ]} />
       ) : videos}
     </div>
+  );
+}
+
+function NewVideo({channel, open, onClose, onCreated}: {channel: string; open: boolean; onClose: () => void; onCreated: (slug: string) => void}) {
+  const [title, setTitle] = useState('');
+  const [idea, setIdea] = useState('');
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const slug = title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  const create = async () => {
+    setBusy(true);
+    try { const r = await api.newVideo(channel, {title, idea}); setTitle(''); setIdea(''); onClose(); onCreated(r.slug); }
+    catch (e) { toast((e as Error).message, {variant: 'error'}); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Dialog open={open} onClose={onClose} title="New video"
+      actions={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} disabled={!slug} onClick={create}>Create</Button></>}>
+      <div className="st-stack">
+        <Input label="Working title" value={title} onChange={(e) => setTitle(e.target.value)} hint={slug ? `Folder: videos/${slug}/` : 'You can change it later'} autoFocus />
+        <Textarea label="Idea" optional rows={3} value={idea} onChange={(e) => setIdea(e.target.value)} hint="A line or two for the Topic step: the angle, who it is for." />
+      </div>
+    </Dialog>
   );
 }
