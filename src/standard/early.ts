@@ -98,3 +98,27 @@ export const framingGate = (s: StillsScores, std: Standard, lang?: string): Gate
 
 /** Median of numbers (empty -> NaN). */
 export const median = (xs: number[]) => { const a = [...xs].sort((x, y) => x - y); return a.length ? (a.length % 2 ? a[(a.length - 1) / 2] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2) : NaN; };
+
+/**
+ * Pace measured before the render: a quick low-res render of every 0.2 s (the samples motion_bench takes anyway),
+ * measured exactly like the draft. Stills runs it, so a scene that holds still or has no new visual beat goes back
+ * to Visuals by name before Render. The draft render's check stays as the final confirmation.
+ */
+export type PaceRuns = {longestFrozenS: number; longestGapS: number; frozen: [number, number][]; gaps: [number, number][]};
+export const paceProbeGate = (r: PaceRuns, std: Standard, plan: {fps: number; scenes: {id: string; from: number; durationInFrames: number}[]}, lang?: string): GateCheck => {
+  const {maxFrozenS, maxBeatGapS} = std.pace;
+  const sceneAt = (t: number) => plan.scenes.find((x) => t * plan.fps >= x.from && t * plan.fps < x.from + x.durationInFrames)?.id ?? '?';
+  const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  const where = (xs: [number, number][]) => [...xs].sort((a, b) => b[1] - a[1]).map(([t, len]) => `${sceneAt(t)} at ${clock(t)} (${len}s)`);
+  const fails: string[] = [];
+  const frozen = where(r.frozen), gaps = where(r.gaps);
+  if (r.longestFrozenS > maxFrozenS) fails.push(`still ${r.longestFrozenS}s > ${maxFrozenS}s${frozen.length ? `: ${frozen.slice(0, 3).join(', ')}` : ''}`);
+  if (r.longestGapS > maxBeatGapS) fails.push(`gap ${r.longestGapS}s > ${maxBeatGapS}s${gaps.length ? `: ${gaps.slice(0, 3).join(', ')}` : ''}`);
+  const instruction = [
+    'A quick render of the video (measured like the draft) misses the visual standard\'s pace.',
+    frozen.length ? `The picture holds completely still for over ${maxFrozenS}s in: ${list(frozen, 20)}. Keep something moving there (a slow push, a counter, a pulsing marker).` : '',
+    gaps.length ? `No new visual beat for over ${maxBeatGapS}s in: ${list(gaps, 20)}. Add beats tied to narration markers ({#name} + *At props) so a new element, label or change appears at least every ${maxBeatGapS}s, or split the scene.` : '',
+    'Times are from the start of the video in this language. Do not change the narration.',
+  ].filter(Boolean).join(' ');
+  return {at: 'stills', lang, ok: fails.length === 0, fails, estimated: false, fix: fails.length ? {step: 'visuals', instruction} : null};
+};

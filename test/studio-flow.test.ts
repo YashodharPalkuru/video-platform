@@ -239,3 +239,15 @@ test('autopilot: an approved Localize whose languages are missing from storyboar
   const acts = autopilotTick(v, [], newPilot('c', 'v'));
   assert.deepEqual(acts[0], {kind: 'unapprove', step: 'localize'});
 });
+
+test('pace probe gate (before render): names the scenes and sends Visuals back', async () => {
+  const {paceProbeGate} = await import('../src/standard/early');
+  const std = {pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8, maxWpm: 160}} as any;
+  const plan = {fps: 30, scenes: [{id: 'cold-01', from: 0, durationInFrames: 300}, {id: 'mech-09', from: 300, durationInFrames: 600}]};
+  const g = paceProbeGate({longestFrozenS: 1.2, longestGapS: 6.2, frozen: [], gaps: [[12.4, 6.2], [2, 3]]}, std, plan, 'en');
+  assert.equal(g.ok, false);
+  assert.equal(g.fails[0], 'gap 6.2s > 2.8s: mech-09 at 0:12 (6.2s), cold-01 at 0:02 (3s)');
+  assert.equal(g.fix?.step, 'visuals');
+  assert.match(g.fix!.instruction, /mech-09 at 0:12/);
+  assert.equal(paceProbeGate({longestFrozenS: 1, longestGapS: 2, frozen: [], gaps: []}, std, plan).ok, true);
+});
