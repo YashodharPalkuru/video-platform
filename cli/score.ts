@@ -15,7 +15,8 @@ export const scoreVideo = (file: string, framing = true): StandardScores => {
   const s: StandardScores = {longestFrozenS: m.longest_frozen_s, longestGapS: Math.max(0, ...m.longest_gaps.map(([, g]: [number, number]) => g)), sPerBeat: m.s_per_event};
   if (!framing) return s;
   const f = motionBench(file, ['--framing']);
-  return {...s, solidMedian: f.coverage[1], centreX: f.cx[1], centreY: f.cy[1], margins: {left: f.left[1], right: f.right[1], top: f.top[1], bottom: f.bottom[1]}, ...(f.empty_panel ? {emptyPanel: f.empty_panel[1]} : {})};
+  const rich = motionBench(file, ['--richness']);
+  return {...s, groundChangesPerMin: rich.ground_changes_per_min, longestGroundS: rich.longest_ground_s, solidMedian: f.coverage[1], centreX: f.cx[1], centreY: f.cy[1], margins: {left: f.left[1], right: f.right[1], top: f.top[1], bottom: f.bottom[1]}, ...(f.empty_panel ? {emptyPanel: f.empty_panel[1]} : {})};
 };
 
 /** Every frozen run and beat gap over the limits: [start s, length s]. */

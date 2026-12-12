@@ -8,10 +8,10 @@ import {buildPlan} from '../src/engine/plan';
 import {z} from 'zod';
 
 const rules = Channel.parse({version: 1, name: 'T'}).standard.variety;
-type S = {id: string; component: string; ground?: string; transition?: string};
+type S = {id: string; component: string; ground?: string; transition?: string; src?: string};
 const board = (scenes: S[], theme: 'light' | 'dark' = 'dark') => Storyboard.parse({
   version: 1, meta: {slug: 'v', title: {en: 'V'}, theme},
-  scenes: scenes.map((s) => ({id: s.id, component: s.component, ...(s.ground ? {ground: s.ground} : {}), ...(s.transition ? {motion: {transition: s.transition}} : {})})),
+  scenes: scenes.map((s) => ({id: s.id, component: s.component, ...(s.ground ? {ground: s.ground} : {}), ...(s.transition ? {motion: {transition: s.transition}} : {}), ...(s.src ? {props: {media: {src: s.src}}} : {})})),
 });
 // Today's drafts: one ground, no transitions, a few components over and over (quantum EN: 45 scenes, ChipsXL 9, Browser 8).
 const same = board(Array.from({length: 16}, (_, i) => ({id: `${['cold', 'primer', 'mech', 'close'][Math.floor(i / 4)]}-0${i % 4 + 1}`, component: i % 2 ? 'Chips' : 'Browser'})));
@@ -32,7 +32,7 @@ test('variety: grounds per section, transitions at section changes and mixed lay
   const comps = ['Title', 'Chips', 'Browser', 'Number', 'Timeline', 'Diagram', 'Map', 'Photo'];
   const scenes: S[] = [];
   plan.forEach(([sec, g], k) => {
-    for (let i = 0; i < 4; i++) scenes.push({id: `${sec}-0${i + 1}`, component: comps[(k * 4 + i) % comps.length], ground: i === 3 ? 'paper' : g, transition: i === 3 ? 'dotWipe' : undefined});
+    for (let i = 0; i < 4; i++) scenes.push({id: `${sec}-0${i + 1}`, component: comps[(k * 4 + i) % comps.length], ground: i === 3 ? 'paper' : g, transition: i === 3 ? 'dotWipe' : undefined, src: i % 2 ? `media/${sec}-${i}.jpg` : undefined});
   });
   // Section ends on paper; the next section must open on something else.
   scenes[4].ground = 'ink'; scenes[8].ground = 'blueprint';
@@ -45,7 +45,7 @@ test('variety: grounds per section, transitions at section changes and mixed lay
 test('variety: short storyboards (Shorts, demos) are skipped; null switches a rule off', () => {
   const short = board(same.scenes.slice(0, 6).map((s) => ({id: s.id, component: s.component})));
   assert.equal(checkVariety(short, rules).skipped, true);
-  const loose = {...rules, maxGroundRun: null, minGrounds: null, sectionChangesGround: null, transitionAtSections: null, maxComponentShare: null, maxComponentRun: null};
+  const loose = {...rules, maxGroundRun: null, minGrounds: null, sectionChangesGround: null, transitionAtSections: null, maxComponentShare: null, maxComponentRun: null, minMediaShare: null, maxNoMediaRun: null};
   assert.equal(checkVariety(same, loose).ok, true);
   assert.equal(sectionOf({id: 'mech-03'}), 'mech');
   assert.equal(sectionOf({id: 'x-1', section: 'mechanism'}), 'mechanism');
@@ -66,4 +66,11 @@ test('variety: dark and ink are one ground (alias), so switching between them is
   assert.equal(groundOf({ground: 'dark'}, {meta: {theme: 'light'}}), 'ink');
   assert.equal(groundOf({}, {meta: {theme: 'dark'}}), 'ink');
   assert.equal(groundOf({ground: 'paper'}, {meta: {theme: 'dark'}}), 'paper');
+});
+
+test('variety: drafts with no real media fail with the fix named', () => {
+  const r = checkVariety(same, rules);
+  assert.match(r.fails.join('\n'), /real media in 0 of 16 scenes \(0%, need 20%\+\)/);
+  assert.match(r.fails.join('\n'), /16 scenes in a row without real media from cold-01 \(max 6\)/);
+  assert.equal(varietyStats(same).mediaScenes, 0);
 });

@@ -2,6 +2,7 @@
 
   python3 cli/motion_bench.py video.mp4 [--from S --to S] [--json]
   python3 cli/motion_bench.py video.mp4 --framing [--every 1.5]   (p25/median/p75 of coverage, margins, centroid, empty_panel)
+  python3 cli/motion_bench.py video.mp4 --richness [--every 1]    (ground changes/min, distinct grounds, longest ground)
   python3 cli/motion_bench.py video.mp4 --content-only             (pace counting content changes only: finds tone-only motion)
   python3 cli/motion_bench.py video.mp4 --json --runs 1.5 2.8      (also every frozen run > 1.5 s and gap > 2.8 s, for vp qa)
 
@@ -147,10 +148,38 @@ def empty_panel(fr, w, h, bg, cell=6):
     return best / (cw * chh)
 
 
+def richness(path, every=1.0, w=192, h=104):
+    """Ground rotation as seen in the render, one frame per `every` s. Ground = border median colour; a change = mean
+    |RGB| > 40 from the previous frame's ground (cuts between grounds, not motion); distinct = grounds 40+ apart.
+    Media share is measured on the storyboard (vp variety), not here: treated photos are mapped onto brand colours by
+    design, so pixels cannot tell a photo from a drawing reliably (tried 12 Dec: colour count and mid-tone tests did
+    not separate them)."""
+    cmd = [shutil.which('ffmpeg') or '/opt/homebrew/bin/ffmpeg', '-v', 'error', '-i', path, '-vf', f'fps={1 / every},scale={w}:{h}:flags=area,format=rgb24', '-f', 'rawvideo', '-']
+    raw = subprocess.run(cmd, capture_output=True, check=True).stdout
+    sz = w * h * 3; n = len(raw) // sz
+    if n == 0: return {'frames': 0}
+    d = lambda a, b: sum(abs(a[c] - b[c]) for c in range(3)) / 3
+    grounds, changes, prev, run, longest = [], 0, None, 0, 0
+    for i in range(n):
+        fr = raw[i * sz:(i + 1) * sz]
+        bg = bg_of(fr, w, h)
+        if prev is not None and d(bg, prev) > 40: changes += 1; longest = max(longest, run); run = 0
+        run += 1; prev = bg
+        if all(d(bg, g) > 40 for g in grounds): grounds.append(bg)
+    longest = max(longest, run)
+    mins = n * every / 60
+    return {'frames': n, 'ground_changes_per_min': round(changes / mins, 2) if mins else 0,
+            'distinct_grounds': len(grounds), 'longest_ground_s': round(longest * every, 1)}
+
+
 if __name__ == '__main__':
     args = sys.argv[1:]
     get = lambda k: float(args[args.index(k) + 1]) if k in args else None
     path = args[0]
+    if '--richness' in args:
+        r = richness(path, get('--every') or 1.0)
+        print(json.dumps(r) if '--json' in args else '\n'.join(f'{k}: {v}' for k, v in r.items()))
+        sys.exit(0)
     if '--framing' in args:
         r = framing(path, get('--every') or 1.5)
         print(json.dumps(r) if '--json' in args else '\n'.join(f'{k}: {v}' for k, v in r.items()))

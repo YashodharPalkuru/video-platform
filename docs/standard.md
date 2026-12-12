@@ -1,4 +1,4 @@
-# Video standard: v1.2 (2026-12-12)
+# Video standard: v1.3 (2026-12-12)
 
 The platform's default rules for how a faceless explainer looks and moves. Every channel gets them. A channel changes
 only what it must:
@@ -189,6 +189,9 @@ before any voice or render money is spent: `vp variety <video>` (exit 1 on fail,
    was used to pass the pace check with motion that means nothing. Rendered frames fail when the median largest such
    panel covers more than 12% (`maxEmptyPanel`). Drawn shapes with an outline (a sphere, a card with a border) are not
    counted.
+5. **Show real things.** At least 20% of scenes show a real photo, footage, GIF or cutout file (`minMediaShare`), and
+   never more than 6 scenes in a row without one (`maxNoMediaRun`). A scene counts when any prop names a media file
+   (`media/<file>.jpg`, `.png`, `.gif`, `.mp4`...); `vp media check` then gates its licence ([media.md](media.md)).
 
 Section = `scene.section`, else the scene id before the first `-` (`mech-03` → `mech`). Ground = `scene.ground`, else
 `meta.theme`.
@@ -206,6 +209,10 @@ Section = `scene.section`, else the scene id before the first `-` (`mech-03` →
   by 12–60 and none by more than 60. Largest 4-connected group of tonal cells whose surrounding cells are under 75%
   content (no outline). Calibration: a draft with a gliding decorative panel scored 16% (fails); the approved
   density pilot, full of outlined spheres, scored 3–5% (passes).
+- **Ground rotation (`--richness`, report only):** one frame a second; ground = border median; a change = mean
+  |ΔRGB| > 40 from the previous second's ground. Reported as ground changes per minute and the longest stretch on one
+  ground (render.json, describeScores). Media share is measured on the storyboard, not on pixels: treated photos are
+  mapped onto brand colours, so colour-count and mid-tone tests could not tell them from drawings (tried 12 Dec).
 - **`--content-only` (diagnosis only):** the pace count without tone-only changes; shows how much of a video's
   motion is decoration.
 - **Studio app:** the Render and Check steps show the latest render's result (final or draft, whichever is newer) per
@@ -214,6 +221,9 @@ Section = `scene.section`, else the scene id before the first `-` (`mech-03` →
 - Sizes, type and "no text over the hero" are checked by eye on the contact sheet (`vp stills`) and by the blind audit (§9).
 
 ## Changelog
+
+- **v1.3 (2026-12-12)**: §10 rule 5, real media share on the storyboard (`minMediaShare` 20%, `maxNoMediaRun` 6);
+  ground rotation measured on renders (`--richness`, report only).
 
 - **v1.2 (2026-12-12)**: §10 variety gate on the storyboard (`vp variety`: grounds per section, runs, layout share,
   transitions into sections), scene `ground`, `channel.yaml grounds`, empty-panel framing check (`maxEmptyPanel`).

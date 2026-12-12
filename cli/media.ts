@@ -8,6 +8,8 @@
  *   vp media check <video> [--json]        gate: exit 1 when a file is missing, unrecorded or blocked; 3 when one needs a person
  *   vp media credits <video> [--all] [--json]   credit lines for the description and the Sources card
  *   vp media list [--json]
+ *   vp media inbox --licence paid --service S [--plan P]   record every unrecorded file dropped in <media.dir>/inbox/
+ *   vp media ai-brief "<subject>" [--style engraving|sticker|flat|blueprint]   prompt for a non-realistic AI prop
  * Files live in <remotion.publicDir>/<media.dir>/ (default public/media); storyboards refer to them as "media/<file>".
  */
 import {createHash} from 'node:crypto';
@@ -18,9 +20,11 @@ import {loadStoryboard} from './remotion';
 import {MediaRecord, checkMedia, creditLine, kindOfFile, mediaRefs, MEDIA_EXT} from '../src/media/record';
 import {LICENCES, Licence, classify} from '../src/media/licence';
 import {PROVIDERS, PROVIDER_IDS, search, type Hit, type ProviderId} from '../src/media/providers';
+import {AI_STYLES, aiPrompt, checkAiPrompt, type AiStyle} from '../src/media/ai';
+import {renameSync} from 'node:fs';
 
 const [cmd, ...args] = process.argv.slice(2);
-const VALUED = new Set(['--provider', '--kind', '--limit', '--as', '--licence', '--source', '--author', '--title', '--service', '--plan', '--ai', '--by', '--note', '--from']);
+const VALUED = new Set(['--style', '--provider', '--kind', '--limit', '--as', '--licence', '--source', '--author', '--title', '--service', '--plan', '--ai', '--by', '--note', '--from']);
 const opt = (k: string) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : undefined; };
 const flag = (k: string) => args.includes(`--${k}`);
 const positional = args.filter((a, i) => !a.startsWith('--') && !VALUED.has(args[i - 1]));
@@ -36,6 +40,7 @@ const recordPath = (file: string) => join(dir, basename(file, extname(file)) + '
 const slug = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').slice(0, 60) || 'media';
 const sha = (f: string) => createHash('sha256').update(readFileSync(f)).digest('hex');
 const now = () => new Date().toISOString();
+const relativeTo = (p: string) => p.replace(process.cwd() + '/', '');
 
 function readRecord(file: string): {record?: MediaRecord; error?: string} {
   const p = recordPath(file); if (!existsSync(p)) return {};
@@ -152,6 +157,36 @@ async function main() {
       if (json) { console.log(JSON.stringify(rows, null, 2)); break; }
       for (const r of rows) console.log(`${(r.verdict?.status ?? (r.error ? 'invalid' : 'no-record')).padEnd(9)} ${r.file}${r.record ? `  ${r.record.licence} · ${r.record.source.provider}` : ''}`);
       if (!rows.length) console.log(`no media in ${cfg.dir}/ yet (vp media search "<query>")`);
+      break;
+    }
+
+    case 'inbox': {
+      // Paid stock (Storyblocks, Adobe Stock...) is downloaded by a person in the browser: no API, and Envato forbids
+      // automation. Drop the files in <media.dir>/inbox/, then record them all under the plan they were licensed with.
+      const inbox = join(dir, 'inbox');
+      const files = existsSync(inbox) ? readdirSync(inbox).filter((f) => MEDIA_EXT.test(f)) : [];
+      if (!files.length) { console.log(`inbox empty: drop licensed files in ${relativeTo(inbox)}`); break; }
+      const licence = Licence.safeParse(opt('licence') ?? (opt('service') ? 'paid' : undefined));
+      if (!licence.success) fail(`--licence (or --service for paid stock) is required: ${LICENCES.join(', ')}`);
+      if (licence.data === 'paid' && !opt('service')) fail('--service is required for paid stock (e.g. Storyblocks)');
+      for (const f of files) {
+        const ext = extname(f).toLowerCase(); const file = `${slug(basename(f, ext))}${ext}`;
+        if (existsSync(join(dir, file))) { console.log(`skip ${f}: ${cfg.dir}/${file} exists`); continue; }
+        renameSync(join(inbox, f), join(dir, file));
+        const rec: MediaRecord = {file, kind: kindOfFile(file), title: basename(f, ext), source: {provider: (opt('service') ?? 'own').toLowerCase(), url: opt('source')}, licence: licence.data!,
+          paid: opt('service') ? {service: opt('service')!, plan: opt('plan'), licensedAt: now().slice(0, 10)} : undefined, fetchedAt: now(), sha256: sha(join(dir, file))};
+        writeRecord(rec); console.log(`recorded ${cfg.dir}/${file}  ${showVerdict(rec)}`);
+      }
+      break;
+    }
+
+    case 'ai-brief': {
+      const subject = positional.join(' ') || fail('usage: vp media ai-brief "<subject>" [--style engraving|sticker|flat|blueprint]');
+      const style = (opt('style') ?? 'engraving') as AiStyle;
+      if (!(style in AI_STYLES)) fail(`--style must be one of ${Object.keys(AI_STYLES).join(', ')}`);
+      const p = aiPrompt(subject, style); const issues = checkAiPrompt(subject);
+      if (issues.length) fail(`not a prop: ${issues.join('; ')}`, 1);
+      console.log(p + `\n\nAfter generating: vp media add <file> --licence AI --ai <tool> --as <name>  (cut it out first for a Cutout; record the cutout with --from)`);
       break;
     }
 

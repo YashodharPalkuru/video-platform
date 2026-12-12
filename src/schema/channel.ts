@@ -40,7 +40,7 @@ const Range = z.tuple([z.number(), z.number()]);
  * channel.yaml `standard` only lists what it changes; every key it leaves out takes these values.
  */
 export const DEFAULT_STANDARD = {
-  version: '1.2',
+  version: '1.3',
   pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8, maxWpm: 160},
   framing: {solid: [0.08, 0.15] as [number, number], focalBand: [0.45, 0.55] as [number, number]},
   /**
@@ -68,6 +68,10 @@ export const DEFAULT_STANDARD = {
     maxComponentRun: 2,
     /** A transition at every section change (docs/standard.md: cut by default, transitions at section changes). */
     transitionAtSections: true,
+    /** Share of scenes that show real media (a photo, footage, GIF or cutout file). */
+    minMediaShare: 0.2,
+    /** Most scenes in a row with no real media. */
+    maxNoMediaRun: 6,
   },
 } as const;
 /** Measurable visual standard checked on every render (scores from cli/motion_bench.py). */
@@ -108,6 +112,8 @@ export const Standard = z.object({
     maxComponentShare: z.number().positive().max(1).nullable().default(DEFAULT_STANDARD.variety.maxComponentShare),
     maxComponentRun: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.maxComponentRun),
     transitionAtSections: z.boolean().nullable().default(DEFAULT_STANDARD.variety.transitionAtSections),
+    minMediaShare: z.number().min(0).max(1).nullable().default(DEFAULT_STANDARD.variety.minMediaShare),
+    maxNoMediaRun: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.maxNoMediaRun),
   }).prefault({}),
   /** Blind design audit (`vp audit`): auditors per panel and the median scores a draft must reach (0-10). */
   audit: z.object({
