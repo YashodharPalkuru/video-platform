@@ -12,6 +12,9 @@ export type StandardScores = {
   speechWpm?: number;
   /** Median over sampled frames of the largest content-free tonal panel (share of frame). */
   emptyPanel?: number;
+  /** Report only (motion_bench --richness): ground cuts per minute and the longest stretch on one ground, in the render. */
+  groundChangesPerMin?: number;
+  longestGroundS?: number;
 };
 
 /** Narration speed from a render plan: words / speaking time, where speaking time is first to last word of each scene. */
@@ -46,6 +49,7 @@ export const describeScores = (s: StandardScores, std: Standard, r: {ok: boolean
   const parts = [`still ${s.longestFrozenS}s (max ${std.pace.maxFrozenS}s)`, `gap ${s.longestGapS}s (max ${std.pace.maxBeatGapS}s)`];
   if (s.solidMedian != null) parts.push(`solid ${pct(s.solidMedian)}${std.framing.solid ? ` (${pct(std.framing.solid[0])}-${pct(std.framing.solid[1])})` : ''}`);
   if (s.centreX != null && s.centreY != null) parts.push(`centre ${pct(s.centreX)}, ${pct(s.centreY)}`);
+  if (s.groundChangesPerMin != null) parts.push(`grounds ${s.groundChangesPerMin}/min, longest ${s.longestGroundS ?? '?'} s`);
   if (s.emptyPanel != null) parts.push(`empty panel ${pct(s.emptyPanel)}${std.maxEmptyPanel != null ? ` (max ${pct(std.maxEmptyPanel)})` : ''}`);
   if (s.speechWpm != null) parts.push(`narration ${s.speechWpm} wpm${std.pace.maxWpm != null ? ` (max ${std.pace.maxWpm})` : ''}`);
   if (s.margins) parts.push(`margins l/r/t/b ${[s.margins.left, s.margins.right, s.margins.top, s.margins.bottom].map(pct).join('/')}`);

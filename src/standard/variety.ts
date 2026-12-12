@@ -6,8 +6,9 @@
  * Ground of a scene   = `scene.ground`, else the video's theme (meta.theme: light or dark).
  */
 import type {Standard} from '../schema/channel';
+import {mediaRefs} from '../media/record';
 
-type VarietyScene = {id: string; component: string; ground?: string; section?: string; motion?: {transition?: string}};
+type VarietyScene = {id: string; component: string; ground?: string; section?: string; motion?: {transition?: string}; props?: unknown};
 type VarietyBoard = {meta: {theme: string}; scenes: VarietyScene[]};
 export type VarietyRules = Standard['variety'];
 
@@ -21,6 +22,9 @@ export type VarietyStats = {
   sections: string[];
   /** Section changes (scene id that opens the section) and whether each has a ground change / transition. */
   sectionChanges: {at: string; ground: boolean; transition: boolean}[];
+  /** Scenes that show a real media file (vp media), and the longest run without one: [length, first scene id]. */
+  mediaScenes: number;
+  longestNoMediaRun: [number, string];
 };
 export type VarietyResult = {ok: boolean; skipped: boolean; fails: string[]; stats: VarietyStats};
 
@@ -42,6 +46,16 @@ const longestRun = (xs: string[], ids: string[]): [string, number, string] => {
   }
   return best;
 };
+const longestRunOf = (xs: string[], ids: string[], v: string): [number, string] => {
+  let best: [number, string] = [0, ''];
+  for (let i = 0; i < xs.length;) {
+    if (xs[i] !== v) { i++; continue; }
+    let j = i; while (j < xs.length && xs[j] === v) j++;
+    if (j - i > best[0]) best = [j - i, ids[i]];
+    i = j;
+  }
+  return best;
+};
 const count = (xs: string[]) => xs.reduce<Record<string, number>>((m, x) => ((m[x] = (m[x] ?? 0) + 1), m), {});
 
 export const varietyStats = (sb: VarietyBoard): VarietyStats => {
@@ -49,6 +63,7 @@ export const varietyStats = (sb: VarietyBoard): VarietyStats => {
   const gs = sb.scenes.map((s) => groundOf(s, sb));
   const cs = sb.scenes.map((s) => s.component);
   const secs = sb.scenes.map(sectionOf);
+  const ms = sb.scenes.map((s) => (mediaRefs({scenes: [s]}).length ? 'y' : 'n'));
   const sectionChanges: VarietyStats['sectionChanges'] = [];
   for (let i = 1; i < sb.scenes.length; i++) {
     if (secs[i] === secs[i - 1]) continue;
@@ -59,6 +74,7 @@ export const varietyStats = (sb: VarietyBoard): VarietyStats => {
   return {
     scenes: sb.scenes.length, grounds: count(gs), longestGroundRun: longestRun(gs, ids), components: count(cs),
     longestComponentRun: longestRun(cs, ids), sections: [...new Set(secs)], sectionChanges,
+    mediaScenes: ms.filter((m) => m === 'y').length, longestNoMediaRun: longestRunOf(ms, ids, 'n'),
   };
 };
 
@@ -83,6 +99,9 @@ export const checkVariety = (sb: VarietyBoard, rules: VarietyRules): VarietyResu
     const limit = Math.max(1, Math.floor(rules.maxComponentShare * stats.scenes));
     for (const [c, n] of Object.entries(stats.components)) if (n > limit) fails.push(`${c} in ${n} of ${stats.scenes} scenes (max ${limit}, ${Math.round(rules.maxComponentShare * 100)}%): use another layout for some`);
   }
+  if (rules.minMediaShare != null && stats.mediaScenes / stats.scenes < rules.minMediaShare) fails.push(`real media in ${stats.mediaScenes} of ${stats.scenes} scenes (${Math.round((stats.mediaScenes / stats.scenes) * 100)}%, need ${Math.round(rules.minMediaShare * 100)}%+): add photos, footage or cutouts (vp media search, MediaSplit, FullBleed, CardRow...)`);
+  const [nm, nmAt] = stats.longestNoMediaRun;
+  if (rules.maxNoMediaRun != null && nm > rules.maxNoMediaRun) fails.push(`${nm} scenes in a row without real media from ${nmAt} (max ${rules.maxNoMediaRun})`);
   const [c, cn, cAt] = stats.longestComponentRun;
   if (rules.maxComponentRun != null && cn > rules.maxComponentRun) fails.push(`${c} ${cn} times in a row from ${cAt} (max ${rules.maxComponentRun})`);
   return {ok: fails.length === 0, skipped: false, fails, stats};
@@ -92,7 +111,7 @@ export const checkVariety = (sb: VarietyBoard, rules: VarietyRules): VarietyResu
 export const describeVariety = (r: VarietyResult) => {
   const s = r.stats;
   const g = Object.entries(s.grounds).map(([k, n]) => `${k} ${n}`).join(', ');
-  const head = `variety: ${s.scenes} scenes, grounds ${g}, ${Object.keys(s.components).length} components, ${s.sectionChanges.length} section changes`;
+  const head = `variety: ${s.scenes} scenes, grounds ${g}, ${Object.keys(s.components).length} components, ${s.sectionChanges.length} section changes, media in ${s.mediaScenes}`;
   if (r.skipped) return `${head}  SKIPPED (short storyboard)`;
   return `${head}  ${r.ok ? 'PASS' : 'FAIL: ' + r.fails.join('; ')}`;
 };

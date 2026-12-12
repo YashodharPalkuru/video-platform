@@ -14,6 +14,14 @@ vp media credits my-video                           # lines for the description 
 
 Paid stock, your own photos and AI images: `vp media add <file> --licence paid --service Storyblocks --plan "Unlimited"`, `--licence own`, `--licence AI --ai <tool>` (add `--realistic` if it could pass for a real photo). A derived file (cutout, halftone) is `vp media add cut.png --from saturn-v.jpg --cutout`: it inherits the parent's licence.
 
+## Paid stock inbox
+
+Storyblocks, Adobe Stock and iStock files are downloaded by a person in the browser (Envato forbids automation). Drop them in `public/media/inbox/` and record them all at once: `vp media inbox --service Storyblocks --plan "Unlimited"`. Each file moves into `public/media/` with a `paid` record (service, plan, date).
+
+## AI props (non-realistic only)
+
+`vp media ai-brief "a vacuum tube" --style engraving|sticker|flat|blueprint` prints a prompt for an illustration nobody could take for a photo: one object, plain background, no text, no logos, no real people. A subject that asks for a realistic image ("photorealistic", "cinematic", "portrait of <Name>") is refused. Generate it with any image model, then `vp media add <file> --licence AI --ai <tool>`. No paid image API is called from the platform.
+
 ## Licence policy (`src/media/licence.ts`)
 
 | Licence | Verdict | Credit |

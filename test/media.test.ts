@@ -96,3 +96,13 @@ test('channel.yaml media section has defaults', () => {
   const m = (ch as unknown as {media: {dir: string; providers: string[]}}).media;
   assert.equal(m.dir, 'media'); assert.ok(m.providers.includes('met'));
 });
+
+import {aiPrompt, checkAiPrompt} from '../src/media/ai';
+test('AI props: illustration prompts only; realistic asks are refused', () => {
+  const p = aiPrompt('a vacuum tube', 'engraving');
+  assert.match(p, /engraving/); assert.match(p, /No text/); assert.deepEqual(checkAiPrompt(p), []);
+  assert.equal(checkAiPrompt('photorealistic rocket over Earth').length, 1);
+  assert.equal(checkAiPrompt('cinematic shot of a launch').length, 1);
+  assert.equal(checkAiPrompt('portrait of Grace Hopper').length, 1);
+  assert.equal(checkAiPrompt('a gear with the company logo').length, 1);
+});
