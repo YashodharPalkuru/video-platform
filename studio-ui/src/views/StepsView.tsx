@@ -1,7 +1,7 @@
 /** The workflow, one step at a time: what it made, what to check, approve or ask for changes, run it again. */
 import {useEffect, useState} from 'react';
-import {Alert, Badge, Button, Checkbox, Icon, Select, Text, Textarea, useToast} from '@studio/monodot-react';
-import type {OutputFile, StepState} from '../../../src/studio/api-types';
+import {Alert, Badge, Button, Checkbox, Icon, Select, Text, Textarea, useToast} from '../ui';
+import type {OutputFile, StepState, VideoState} from '../../../src/studio/api-types';
 import type {VideoCtx} from './VideoPage';
 import {Status, StatusIcon, statusLabel} from '../status';
 import {FileView} from '../parts/FileView';
@@ -12,9 +12,13 @@ import {ago, bytes, langName} from '../format';
 import {api} from '../api';
 import {appendSpoken, MicButton} from '../parts/Dictation';
 
+/** The step a page opens on: the one in the URL, else the first that waits for you, else the next to run. */
+export const pickStep = (video: VideoState, item?: string) =>
+  video.steps.find((s) => s.id === item) ?? video.steps.find((s) => s.status === 'review' || s.status === 'stale' || s.status === 'changes') ?? video.steps.find((s) => s.status === 'todo') ?? video.steps[0];
+
 export function StepsView({ctx, item}: {ctx: VideoCtx; item?: string}) {
   const {video} = ctx;
-  const current = video.steps.find((s) => s.id === item) ?? video.steps.find((s) => s.status === 'review' || s.status === 'stale' || s.status === 'changes') ?? video.steps.find((s) => s.status === 'todo') ?? video.steps[0];
+  const current = pickStep(video, item);
   const running = (id: string) => video.runs.find((r) => r.step === id && (r.status === 'running' || r.status === 'queued'));
   return (
     <div className="st-split">
@@ -85,7 +89,7 @@ function StepDetail({ctx, step}: {ctx: VideoCtx; step: StepState}) {
           </Text>
         </div>
         {step.status !== 'skip' && (
-          <Button variant={step.status === 'todo' ? 'inverse' : 'secondary'} icon={step.runner === 'claude' ? 'zap' : 'play'} loading={!!run} onClick={start}>
+          <Button variant={step.status === 'todo' ? 'primary' : 'secondary'} icon={step.runner === 'claude' ? 'zap' : 'play'} loading={!!run} onClick={start}>
             {run ? 'Running' : step.status === 'todo' ? `Run ${step.name.toLowerCase()}` : step.runner === 'claude' && comments.some((c) => c.status === 'open') ? 'Revise with comments' : 'Run again'}
           </Button>
         )}

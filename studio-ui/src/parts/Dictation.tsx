@@ -5,7 +5,7 @@
  * The language is one setting for the whole studio (profile menu), stored in this browser.
  */
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {IconButton, Text} from '@studio/monodot-react';
+import {IconButton, Text} from '../ui';
 
 type Rec = {lang: string; continuous: boolean; interimResults: boolean; start(): void; stop(): void; abort(): void;
   onresult: ((e: {resultIndex: number; results: ArrayLike<ArrayLike<{transcript: string}> & {isFinal: boolean}>}) => void) | null;

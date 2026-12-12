@@ -3,7 +3,7 @@
  * keyboard review: ← → move, A approves, C asks for changes. Decisions land in approvals.json, notes in comments.json.
  */
 import {useEffect, useMemo, useState} from 'react';
-import {Button, Chip, EmptyState, IconButton, Text, useToast} from '@studio/monodot-react';
+import {Button, Chip, EmptyState, IconButton, Text, useToast} from '../ui';
 import type {SceneState} from '../../../src/studio/api-types';
 import type {VideoCtx} from './VideoPage';
 import {Status} from '../status';

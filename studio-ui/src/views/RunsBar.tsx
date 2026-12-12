@@ -1,6 +1,6 @@
 /** Runs of this video: the live one with its log, then recent ones. The page polls while anything is queued or running. */
 import {useEffect, useRef, useState} from 'react';
-import {Button, Icon, Text, useToast} from '@studio/monodot-react';
+import {Button, Icon, Text, useToast} from '../ui';
 import type {RunState} from '../../../src/studio/api-types';
 import type {VideoCtx} from './VideoPage';
 import {api} from '../api';

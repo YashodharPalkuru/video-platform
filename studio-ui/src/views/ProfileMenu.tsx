@@ -3,13 +3,13 @@
  * skills and setup, and the theme. Each browser tab keeps its own channel (it is in the URL).
  */
 import {useState} from 'react';
-import {Avatar, Icon, Popover, SegmentedControl, Select, Text, useTheme} from '@studio/monodot-react';
+import {Avatar, Icon, Popover, SegmentedControl, Select, Text, useTheme} from '../ui';
 import {DICTATION_LANGS, getDictationLang, setDictationLang, speechSupported} from '../parts/Dictation';
 import type {ChannelInfo, WorkspaceInfo} from '../../../src/studio/api-types';
 import {go, href, PAGE} from '../route';
 
 export function ProfileMenu({ws, channel}: {ws: WorkspaceInfo; channel?: ChannelInfo}) {
-  const {preference, setTheme} = useTheme({fallback: 'dark'});
+  const {preference, setTheme} = useTheme();
   const claude = ws.claude;
   const [dictation, setDictation] = useState(getDictationLang);
   const claudeOk = !!claude?.available && !/not signed in/.test(claude.auth ?? '');
@@ -17,11 +17,11 @@ export function ProfileMenu({ws, channel}: {ws: WorkspaceInfo; channel?: Channel
     <Popover className="st-profile" align="end" label="Channel profile and settings"
       trigger={<span className="st-profile-trigger">
         <Avatar name={channel?.name ?? 'No channel'} size="sm" />
+        <span className="st-sr">Channel and settings: </span>
         <span className="st-profile-name">
           <span className="st-profile-title">{channel?.name ?? 'No channel yet'}</span>
           {channel?.handle && <span className="st-profile-handle">{channel.handle}</span>}
         </span>
-        <Icon name="chevron-down" size="sm" />
       </span>}>
       <div className="st-menu">
         {ws.channels.length > 0 && (

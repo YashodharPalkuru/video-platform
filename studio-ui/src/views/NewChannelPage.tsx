@@ -4,7 +4,7 @@
  * profile on "Finish setup" (packages, voice keys, rules).
  */
 import {useState} from 'react';
-import {Alert, Button, Input, RadioGroup, Text, Textarea, useToast} from '@studio/monodot-react';
+import {Alert, Button, Input, RadioGroup, Text, Textarea, useToast} from '../ui';
 import {api} from '../api';
 import {SetupChecks} from './SetupPage';
 
@@ -61,7 +61,7 @@ export function NewChannelPage({first, onCreated}: {first: boolean; onCreated: (
         </div>
         {err && <Alert variant="error" title="Could not create the channel">{err}</Alert>}
         <div className="st-row">
-          <Button variant="inverse" icon="plus" loading={busy} disabled={!f.name.trim() || !handleOk || !langs.length} onClick={create}>Create channel</Button>
+          <Button variant="primary" icon="plus" loading={busy} disabled={!f.name.trim() || !handleOk || !langs.length} onClick={create}>Create channel</Button>
           <Text variant="caption" tone="secondary">Next: install packages, voice keys and rules on the channel profile.</Text>
         </div>
       </section>

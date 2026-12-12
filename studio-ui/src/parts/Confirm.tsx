@@ -1,6 +1,6 @@
 /** Promise-style confirm on the design-system Dialog (no browser confirm()). */
 import {createContext, useCallback, useContext, useRef, useState, type ReactNode} from 'react';
-import {Button, Dialog, Text} from '@studio/monodot-react';
+import {Button, Dialog, Text} from '../ui';
 
 type Ask = (o: {title: string; body?: ReactNode; ok?: string}) => Promise<boolean>;
 const Ctx = createContext<Ask>(async () => false);
@@ -15,7 +15,7 @@ export function ConfirmProvider({children}: {children: ReactNode}) {
     <Ctx.Provider value={ask}>
       {children}
       <Dialog open={!!q} onClose={() => close(false)} title={q?.title ?? ''}
-        actions={<><Button variant="ghost" onClick={() => close(false)}>Cancel</Button><Button variant="inverse" onClick={() => close(true)}>{q?.ok ?? 'Continue'}</Button></>}>
+        actions={<><Button variant="ghost" onClick={() => close(false)}>Cancel</Button><Button variant="primary" onClick={() => close(true)}>{q?.ok ?? 'Continue'}</Button></>}>
         {typeof q?.body === 'string' ? <Text as="p" variant="body">{q.body}</Text> : q?.body}
       </Dialog>
     </Ctx.Provider>

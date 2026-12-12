@@ -1,13 +1,14 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-color-mode="auto" data-light-theme="light" data-dark-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
     <title>Video studio</title>
-    <!-- Monodot themeScript (theme.js): stored preference before first paint, dark by default -->
-    <script>try{var t=localStorage.getItem('monodot-theme')||'dark';if(t==='system')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+    <!-- Theme before first paint: Light, Dark or Auto (follow the system). Same key as src/ui StudioTheme. -->
+    <script>try{var t=localStorage.getItem('vp-studio-theme')||localStorage.getItem('monodot-theme');var m=t==='light'||t==='dark'?t:'auto';document.documentElement.setAttribute('data-color-mode',m)}catch(e){}</script>
   </head>
-  <body class="md-root">
+  <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

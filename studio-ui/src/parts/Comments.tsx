@@ -1,6 +1,6 @@
 /** Comment list + box. A comment is a note for the next run of the step's skill: it reads open ones and marks them addressed. */
 import {useState} from 'react';
-import {Button, Icon, Text, Textarea, useToast} from '@studio/monodot-react';
+import {Button, Icon, Text, Textarea, useToast} from '../ui';
 import type {Comment} from '../../../src/studio/api-types';
 import {api} from '../api';
 import {ago, secs} from '../format';

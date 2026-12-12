@@ -1,6 +1,6 @@
 /** Approve / ask for changes on a step or a scene. "Changes" always carries a comment: that is what the next run reads. */
 import {useState, type ReactNode} from 'react';
-import {Button, Textarea, useToast} from '@studio/monodot-react';
+import {Button, Textarea, useToast} from '../ui';
 import type {DecisionState} from '../../../src/studio/api-types';
 import {api} from '../api';
 import type {VideoCtx} from '../views/VideoPage';
@@ -35,13 +35,13 @@ export function Decide({ctx, kind, id, state, lang, size = 'md', step, quiet, ex
         <MicButton what="the change request" onText={(w) => setText((t) => appendSpoken(t, w))} />
         <span className="st-grow" />
         <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>Cancel</Button>
-        <Button size="sm" variant="inverse" icon="send" disabled={!text.trim()} loading={busy === 'changes'} onClick={() => decide('changes')}>Ask for changes</Button>
+        <Button size="sm" variant="primary" icon="send" disabled={!text.trim()} loading={busy === 'changes'} onClick={() => decide('changes')}>Ask for changes</Button>
       </div>
     </div>
   );
   return (
     <div className="st-row st-wrap st-decide">
-      {state !== 'approved' && <Button size={size} variant={quiet ? 'secondary' : 'success'} className={quiet ? 'st-approve-quiet' : undefined} icon="check" loading={busy === 'approved'} disabled={!!blocked} title={blocked} onClick={() => decide('approved')}>{state === 'stale' ? 'Approve again' : 'Approve'}</Button>}
+      {state !== 'approved' && <Button size={size} variant={quiet ? 'secondary' : 'primary'} className={quiet ? 'st-approve-quiet' : undefined} icon="check" loading={busy === 'approved'} disabled={!!blocked} title={blocked} onClick={() => decide('approved')}>{state === 'stale' ? 'Approve again' : 'Approve'}</Button>}
       <Button size={size} variant={quiet ? 'ghost' : 'secondary'} icon="pencil" onClick={() => setAsking(true)}>{quiet ? 'Changes' : 'Ask for changes'}</Button>
       {(state === 'approved' || state === 'changes' || state === 'stale') && <Button size={size} variant="ghost" loading={busy === 'clear'} onClick={() => decide(null)}>{quiet ? 'Undo' : 'Clear decision'}</Button>}
       {extra}

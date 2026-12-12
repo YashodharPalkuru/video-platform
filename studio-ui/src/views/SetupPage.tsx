@@ -1,6 +1,6 @@
 /** Setup: is this computer ready? Each check shows what was found and the exact fix; "Check again" after fixing. */
 import {useCallback, useEffect, useState} from 'react';
-import {Alert, Button, Icon, Skeleton, Text} from '@studio/monodot-react';
+import {Alert, Button, Icon, Skeleton, Text} from '../ui';
 import type {SetupCheck, SetupInfo} from '../../../src/studio/api-types';
 import {api} from '../api';
 

@@ -1,6 +1,6 @@
 /** Watch the latest render with the scene list beside it; comments pin to the current time and scene. */
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {Button, EmptyState, Text, useToast} from '@studio/monodot-react';
+import {Button, EmptyState, Text, useToast} from '../ui';
 import type {VideoCtx} from './VideoPage';
 import {api} from '../api';
 import {Decide} from '../parts/Decide';
@@ -28,7 +28,7 @@ export function WatchView({ctx}: {ctx: VideoCtx}) {
     catch (e) { toast((e as Error).message, {variant: 'error'}); }
   });
   useEffect(() => { if (talk.listening) { el.current?.pause(); pin.current = {time: +t.toFixed(1), scene: now?.id}; } }, [talk.listening]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!file) return <EmptyState title="No render yet" body="Run the Render step (a 720p draft takes a minute or two), then watch it here." action={<Button variant="inverse" icon="arrow-right" onClick={() => ctx.open('steps', 'render')}>Go to Render</Button>} />;
+  if (!file) return <EmptyState title="No render yet" body="Run the Render step (a 720p draft takes a minute or two), then watch it here." action={<Button variant="primary" icon="arrow-right" onClick={() => ctx.open('steps', 'render')}>Go to Render</Button>} />;
   const seek = (s: number) => { if (el.current) { el.current.currentTime = s; el.current.play().catch(() => {}); } };
   return (
     <div className="st-watch">

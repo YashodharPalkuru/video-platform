@@ -1,5 +1,5 @@
 /** The visual standard result of the latest render: pass, or what failed per language. Approve stays off while it fails. */
-import {Alert, Text} from '@studio/monodot-react';
+import {Alert, Text} from '../ui';
 import type {StepStandard} from '../../../src/studio/api-types';
 import {langName} from '../format';
 

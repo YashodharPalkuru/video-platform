@@ -1,7 +1,7 @@
-/** Status words + icons + colour. Colour is never alone (always icon and words). Amber = needs you, green = approved,
- * blue = Claude or vp is on it, red = failed only. Red is never an action colour here. */
-import {Badge, Icon} from '@studio/monodot-react';
-import type {DecisionState, StepStatus} from '../../src/studio/api-types';
+/** Status words + icons + colour (Primer Labels). Colour is never alone (always icon and words). Amber = needs you,
+ * green = approved, blue = Claude or vp is on it, red = failed only. */
+import {Badge, Icon} from './ui';
+import type {DecisionState, StepStatus, VideoSummary} from '../../src/studio/api-types';
 
 type Variant = 'neutral' | 'outline' | 'success' | 'warning' | 'info' | 'danger';
 type Look = {label: string; icon: string; variant: Variant};
@@ -42,4 +42,20 @@ const RUN: Record<'running' | 'queued' | 'done' | 'failed' | 'stopped', Look> = 
 export function RunStatus({value}: {value: keyof typeof RUN}) {
   const l = RUN[value];
   return <Badge variant={l.variant} className="st-status"><Icon name={l.icon as any} size="sm" />{l.label}</Badge>;
+}
+
+/**
+ * One dot per step: green = approved, then the current step (amber when it waits for you, blue when changes are asked),
+ * hollow = still to do. Approvals mostly go in order, so this reads as a progress line; the words say the exact count.
+ */
+export function ProgressDots({video}: {video: Pick<VideoSummary, 'progress' | 'current'>}) {
+  const {done, total} = video.progress;
+  const cur = video.current;
+  const curTone = !cur ? '' : cur.status === 'review' || cur.status === 'stale' ? 'is-review' : cur.status === 'changes' ? 'is-changes' : '';
+  const words = `${done} of ${total} steps approved${cur ? `, next: ${cur.name} (${statusLabel(cur.status).toLowerCase()})` : ''}`;
+  return (
+    <span className="st-dots" role="img" aria-label={words} title={words}>
+      {Array.from({length: total}, (_, i) => <span key={i} className={`st-dot${i < done ? ' is-done' : i === done && curTone ? ` ${curTone}` : ''}`} />)}
+    </span>
+  );
 }

@@ -128,28 +128,44 @@ and skips it with a warning if either is wrong.
 
 ## The UI
 
-`studio-ui/` is a Vite + React app on the design system (`@studio/monodot-react` from GitHub Packages). The built
-bundle `studio-ui/dist/` is committed and shipped in the package, because CI cannot fetch the private design-system
-package. After changing the UI: `GITHUB_PACKAGES_TOKEN=… npm run studio:build` and commit `studio-ui/dist`.
+`studio-ui/` is a Vite + React app on GitHub's [Primer](https://primer.style) (`@primer/react`, `@primer/octicons-react`,
+`@primer/primitives`, all MIT, from public npm). Why Primer and not Monodot: the studio is a work tool (lists, review
+states, forms, logs), which is what Primer is built for; Monodot stays the brand system for videos, thumbnails and
+sites. `studio-ui/src/ui/` is the only folder that imports Primer: views use its small API (`Button`, `Badge`, `Tabs`,
+`Input`, ...), so a Primer upgrade touches one folder. App CSS (`studio.css`) uses Primer tokens only
+(`--fgColor-*`, `--bgColor-*`, `--base-size-*`). The built bundle `studio-ui/dist/` is committed and shipped in the
+package. After changing the UI: `npm run studio:build` (no token needed) and commit `studio-ui/dist`.
 `npm run studio:dev` serves the UI with hot reload against a running `vp studio`.
+
+**Layout.** Header: home, where you are (channel / video), a warning when Claude is not signed in, and the channel
+profile menu (channels, profile, skills, setup, Light / Dark / Auto, dictation language). Left: Overview and the
+channel's videos, each with one dot per step (green approved, amber needs you, blue changes asked, hollow to do).
+Middle: the page. Right, on video pages: the **Claude pane** (below).
+
+**Home.** One number (videos that need you), one green button (review the next one), and the rest as a list.
+
+**Claude pane.** What Claude or vp is doing now (runs, live log, Stop), and one box to talk to it. Your words go to
+what you are looking at: the open step, the open scene, or the render on Watch. Save them as a comment (the next run
+reads it) or, on a Claude step, **Run with this** (Claude redoes the step now with your words as the instruction).
+From 1280 px the pane sits beside the page (hide it with its button; the choice is remembered); narrower, the
+**Claude** button in the video header opens it as a sheet.
 
 Keys: in a scene, `A` approves, `C` asks for changes, `←` `→` move, `Esc` goes back to the grid. Hold `V` to talk
 (below).
 
 **Colour means status, never decoration.** Amber = needs you (ready for review, changed since approval, Claude replies
-to check), green = approved (and the Approve button), blue = Claude or vp is on it (running, changes asked), red =
-failed only. Colour always comes with an icon and words. The main action of a screen is one filled button: Approve
-(green) when a step waits for review, Run (white/black) when it has not started. The "Needs you" strip at the top of
-a video links to what waits on you. Tokens: Monodot `--success`, `--warning`, `--info`, `--danger` (each with `-text`,
-`-soft`, `on-`); the studio falls back to neutral colours on a Monodot without them.
+to check), green = approved, blue = Claude or vp is on it (running, changes asked), red = failed only. Colour always
+comes with an icon and words. Each screen has one green (Primer primary) button for its main action: Approve when a
+step waits for review, Run when it has not started, Review on Home.
 
-**Narrow screens.** Below 1000 px the video list moves behind the menu button; below 860 px the steps become one
-picker and Approve / Ask for changes stay at the bottom of the screen. Touch screens get 44 px targets.
+**Narrow screens.** Below 1012 px the video list moves behind the menu button and the Claude pane behind the Claude
+button; below 860 px the steps become one picker and Approve / Ask for changes stay at the bottom of the screen.
+Touch screens get 44 px targets.
 
 ### Talk instead of type
 
-Every box that goes to Claude (Ask for changes, a run's instruction, comments) has a mic button: press, talk, press
-again; the words are added to the box for you to check before sending. On a scene (one by one) and on Watch, hold `V`
+The Claude pane has a big mic. Every box that goes to Claude (Ask for changes, a run's instruction, comments) also has
+a mic button: press, talk, press again; the words are added to the box for you to check before sending. On a scene (one by one) and on Watch, hold `V`
 and talk: on release the words are saved as a comment on that scene, or at that moment of the video (it pauses).
 The language is set in the profile menu (English (India) by default, English (US), Hindi, Telugu).
 
