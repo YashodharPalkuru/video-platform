@@ -70,7 +70,7 @@ def framing(path, every=1.5, w=192, h=108):
     """Framing: where content sits. One frame every `every` s at w x h. Background = per-channel median of border
     pixels (every 4th pixel on rows 1 and h-2, columns 1 and w-2); content = mean |RGB - bg| > 60.
     Per frame: coverage, margins (1st/99th percentile of content x/y to the edge, fraction of w/h), centroid."""
-    cmd = [shutil.which('ffmpeg') or '/opt/homebrew/bin/ffmpeg', '-v', 'error', '-i', path, '-vf', f'fps={1 / every},scale={w}:{h}:flags=area,format=rgb24', '-f', 'rawvideo', '-']
+    cmd = [shutil.which('ffmpeg') or '/opt/homebrew/bin/ffmpeg', '-v', 'error', '-i', path, '-vf', ('' if path.lower().endswith(('.png', '.jpg', '.jpeg', '.webp')) else f'fps={1 / every},') + f'scale={w}:{h}:flags=area,format=rgb24', '-f', 'rawvideo', '-']
     raw = subprocess.run(cmd, capture_output=True, check=True).stdout
     sz = w * h * 3
     keys = ['coverage', 'left', 'right', 'top', 'bottom', 'cx', 'cy']
@@ -90,6 +90,7 @@ def framing(path, every=1.5, w=192, h=108):
         rows.append({'coverage': len(xs) / (w * h), 'left': q(xs, .01) / w, 'right': (w - 1 - q(xs, .99)) / w, 'top': q(ys, .01) / h,
                      'bottom': (h - 1 - q(ys, .99)) / h, 'cx': sum(xs) / len(xs) / w, 'cy': sum(ys) / len(ys) / h})
     pct = lambda a, f: sorted(a)[min(len(a) - 1, int(len(a) * f))]
+    if not rows: return {'frames': 0}
     return {'frames': len(rows), **{k: [round(pct([r[k] for r in rows], f), 2) for f in (.25, .5, .75)] for k in keys}}
 
 

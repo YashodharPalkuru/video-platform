@@ -1,0 +1,98 @@
+/**
+ * Early gates: the visual standard checked at the step that causes a problem, not only on the finished render.
+ *   visuals  pace estimated from the storyboard (voice timing estimated from word counts)
+ *   voice    narration wpm exact (word timings), pace with real scene lengths
+ *   stills   framing (solid, centre) measured on the settled still of every scene (vp stills writes stills-standard.json)
+ *   render   everything, measured on the video (render.json), as before
+ * A failure names the step that fixes it and the instruction to give it, so the studio (and Autopilot) can rerun that
+ * step with the failures as feedback. Estimates warn; measured results block approval. Pure (tested in test/early-gates.test.ts).
+ */
+import type {Plan, PlannedScene} from '../engine/plan';
+import type {Standard} from '../schema/channel';
+import {speechWpm} from './index';
+
+export type GateAt = 'visuals' | 'voice' | 'stills';
+export type GateCheck = {
+  at: GateAt; ok: boolean;
+  /** Plain-language failures, one per problem. */
+  fails: string[];
+  /** true: from estimates (warns only). false: measured (blocks approval until fixed). */
+  estimated: boolean;
+  /** The step that fixes it and what to tell it; null when it is a setting, not something a step can redo. */
+  fix: {step: string; instruction: string} | null;
+  /** A setting to change instead, when fix is null or as well. */
+  advice?: string;
+  lang?: string;
+};
+
+const TIME_KEY = /^(at|.+At)$/;
+/** Frames inside a scene where something new happens on screen: resolved time props (at, revealAt...) and sound cues. */
+export const sceneBeats = (s: PlannedScene): number[] => {
+  const out: number[] = [];
+  const walk = (v: unknown, key: string) => {
+    if (typeof v === 'number' && TIME_KEY.test(key)) out.push(v);
+    else if (Array.isArray(v)) v.forEach((x) => walk(x, key));
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, k);
+  };
+  walk(s.props, '');
+  for (const x of s.sfx) out.push(x.frame);
+  return out.filter((f) => f > 0 && f < s.durationInFrames).sort((a, b) => a - b);
+};
+
+/** Longest stretch in each scene with no new visual beat (the cut into the scene counts as one), seconds. */
+export const beatGaps = (plan: Plan) => plan.scenes.map((s) => {
+  const marks = [0, ...sceneBeats(s), s.durationInFrames];
+  let longest = 0, from = 0;
+  for (let i = 1; i < marks.length; i++) if (marks[i] - marks[i - 1] > longest) { longest = marks[i] - marks[i - 1]; from = marks[i - 1]; }
+  return {id: s.id, seconds: +(longest / plan.fps).toFixed(1), from: +(from / plan.fps).toFixed(1), sceneSeconds: +(s.durationInFrames / plan.fps).toFixed(1)};
+});
+
+const list = (xs: string[], n = 6) => xs.length > n ? `${xs.slice(0, n).join('; ')}; and ${xs.length - n} more` : xs.join('; ');
+
+/**
+ * Pace gate. estimated = no real voice yet (Visuals); with a voice manifest (Voice) the scene lengths are real, and
+ * wpm is measured from word timings. Beats are what the storyboard declares; components that animate on their own
+ * may move more, so the beat-gap part stays a warning even with a real voice.
+ */
+export const paceGate = (plan: Plan, std: Standard, o: {estimated: boolean; at: GateAt; lang?: string; freeVoice?: boolean}): GateCheck => {
+  const max = std.pace.maxBeatGapS;
+  const long = beatGaps(plan).filter((g) => g.seconds > max);
+  const fails = long.map((g) => `${g.id}: ${g.seconds}s with no new visual beat${g.from ? ` from ${g.from}s` : ''} (scene ${g.sceneSeconds}s, limit ${max}s)`);
+  const wpm = o.estimated ? undefined : speechWpm(plan);
+  const fastWpm = wpm != null && std.pace.maxWpm != null && wpm > std.pace.maxWpm;
+  if (fastWpm) fails.unshift(`narration ${wpm} wpm, limit ${std.pace.maxWpm}`);
+  const instruction = long.length
+    ? `The visual standard allows at most ${max}s without a new visual beat and ${std.pace.maxFrozenS}s of a frozen frame. These scenes break it${o.estimated ? ' (estimated from the script length)' : ''}: ${list(fails.filter((f) => !f.startsWith('narration')), 20)}. In storyboard.json give each one more beats (time props such as at / revealAt tied to narration markers, builds, counters, sound cues) or split it into shorter scenes. Keep motion.drift on. Do not change the narration.`
+    : '';
+  return {
+    at: o.at, lang: o.lang, ok: fails.length === 0, fails,
+    // Only the measured wpm blocks: beat gaps stay estimates (components can animate on their own).
+    estimated: !fastWpm,
+    fix: long.length ? {step: 'visuals', instruction} : null,
+    ...(fastWpm ? {advice: o.freeVoice
+      ? `The free draft voice speaks too fast for the standard. Lower DRAFT_RATE_${(o.lang ?? 'en').toUpperCase().replace('-', '_')} (or ESPEAK_SPEED on Linux) and run Voice again with --force.`
+      : 'Slow the voice down (channel.yaml voices: speed) or trim the narration, then run Voice again.'} : {}),
+  };
+};
+
+/** Framing measured on stills: median over scenes, like the render's median over frames. */
+export type StillsScores = {solidMedian: number; centreX: number; scenes: {id: string; solid: number; cx: number}[]};
+export const framingGate = (s: StillsScores, std: Standard, lang?: string): GateCheck => {
+  const {solid, focalBand} = std.framing;
+  const pct = (x: number) => `${Math.round(x * 100)}%`;
+  const fails: string[] = [];
+  if (solid && (s.solidMedian < solid[0] || s.solidMedian > solid[1])) fails.push(`content covers ${pct(s.solidMedian)} of the frame, standard ${pct(solid[0])}-${pct(solid[1])}`);
+  if (focalBand && (s.centreX < focalBand[0] || s.centreX > focalBand[1])) fails.push(`content centre at ${pct(s.centreX)} across, standard ${pct(focalBand[0])}-${pct(focalBand[1])}`);
+  const worst = solid ? s.scenes.filter((x) => x.solid < solid[0] || x.solid > solid[1]).map((x) => `${x.id} ${pct(x.solid)}`) : [];
+  const off = focalBand ? s.scenes.filter((x) => x.cx < focalBand[0] || x.cx > focalBand[1]).map((x) => `${x.id} ${pct(x.cx)}`) : [];
+  const instruction = [
+    'The settled stills miss the visual standard\'s framing.',
+    worst.length && solid ? `Scenes outside ${pct(solid[0])}-${pct(solid[1])} coverage: ${list(worst, 20)}. Make the subject bigger (or smaller) in storyboard.json props: larger type, larger diagrams, fewer empty areas.` : '',
+    off.length && focalBand ? `Scenes off centre (${pct(focalBand[0])}-${pct(focalBand[1])} across): ${list(off, 20)}. Centre the main subject.` : '',
+    'Do not change the narration.',
+  ].filter(Boolean).join(' ');
+  return {at: 'stills', lang, ok: fails.length === 0, fails, estimated: false, fix: fails.length ? {step: 'visuals', instruction} : null};
+};
+
+/** Median of numbers (empty -> NaN). */
+export const median = (xs: number[]) => { const a = [...xs].sort((x, y) => x - y); return a.length ? (a.length % 2 ? a[(a.length - 1) / 2] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2) : NaN; };

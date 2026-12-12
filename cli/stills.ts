@@ -10,6 +10,10 @@ import {join} from 'node:path';
 import {renderStill} from '@remotion/renderer';
 import {browserLog, RENDER_TIMEOUT} from './remotion';
 import {Lang} from '../src/schema/storyboard';
+import {motionBench} from './score';
+import {loadChannel} from './channel';
+import {framingGate, median} from '../src/standard/early';
+import {standardFor} from '../src/standard';
 import {arg, browserExecutable, chromiumOptions, fileArg, getBundle, getComposition, loadStoryboard} from './remotion';
 
 // Font for contact-sheet labels: first that exists (Linux, macOS). Labels are skipped if ffmpeg lacks drawtext (e.g. Homebrew ffmpeg without freetype).
@@ -54,8 +58,27 @@ export const runStills = async (file: string, langs?: Lang[]) => {
     console.log(`${lang}: ${files.length} stills, ${(plan.durationInFrames / plan.fps).toFixed(1)}s -> ${sheet}`);
     for (const w of plan.warnings) console.log(`  warn ${w}`);
     sheets.push(sheet);
+    stillsStandard(dir, plan.scenes.map((s) => s.id), {width: comp.width, height: comp.height}, lang);
   }
   return sheets;
+};
+
+/**
+ * Framing gate on the stills: the render's framing measure (motion_bench --framing) on each scene's settled still,
+ * median over scenes -> out/<slug>/<lang>/stills-standard.json. The studio shows it on the Stills step, so framing
+ * is fixed before a render. Skipped with a warning when python3 or ffmpeg is missing.
+ */
+const stillsStandard = (dir: string, ids: string[], size: {width: number; height: number}, lang: string) => {
+  try {
+    const scenes = ids.map((id) => ({id, f: motionBench(join(dir, 'stills', `${id}-b.png`), ['--framing', '--every', '1'])})).filter((x) => x.f.frames > 0)
+      .map((x) => ({id: x.id, solid: x.f.coverage[1], cx: x.f.cx[1]}));
+    if (!scenes.length) return;
+    const scores = {solidMedian: +median(scenes.map((s) => s.solid)).toFixed(3), centreX: +median(scenes.map((s) => s.cx)).toFixed(3), scenes};
+    const std = standardFor(loadChannel().standard, size);
+    const gate = framingGate(scores, std, lang);
+    writeFileSync(join(dir, 'stills-standard.json'), JSON.stringify({standard: std.version, checkedAt: new Date().toISOString(), ...gate, scores}, null, 2));
+    console.log(`  framing ${gate.ok ? 'ok' : `below the standard: ${gate.fails.join('; ')}`}`);
+  } catch (e) { console.log(`  warn framing check did not run (${(e as Error).message})`); }
 };
 
 if (import.meta.url === `file://${process.argv[1]}`) {

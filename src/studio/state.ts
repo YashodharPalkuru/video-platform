@@ -10,7 +10,12 @@ import {STEPS, StepDef, fillPath, OutputKind} from './steps';
 import {Approvals, Comment, decisionState, DecisionState, fingerprint, readApprovals, readComments, sceneFingerprint} from './review';
 import {paidGate, narrationHash} from '../engine/gates';
 import {configureQuantities, expandNarration, expandText} from '../engine/quantities';
-import {stripMarkers} from '../schema/storyboard';
+import {stripMarkers, Storyboard} from '../schema/storyboard';
+import {buildPlan} from '../engine/plan';
+import {FREE_PROVIDERS} from '../engine/gates';
+import {paceGate, type GateCheck} from '../standard/early';
+import {standardFor} from '../standard';
+import {outdatedBy} from './flow';
 import type * as Api from './api-types';
 
 export const loadChannelAt = (dir: string): Channel => {
@@ -46,7 +51,15 @@ export type StepState = {
   status: StepStatus; decision?: Approvals['steps'][string]; fingerprint: string;
   outputs: OutputFile[]; missing: string[]; openComments: number; updated?: number;
   standard?: Api.StepStandard;
+  /** Early gates on this step (Visuals, Voice, Stills): the visual standard checked where the problem is made. */
+  checks?: GateCheck[];
+  stage: StepDef['stage']; needs: string[]; lane?: boolean;
+  /** Set when a step it is made from changed after it: that step's id. */
+  outdatedBy?: string;
 };
+
+/** Marks the placeholder brief.md the studio writes for a new video. */
+export const STARTER_MARK = '_Starter brief written by vp studio.';
 
 /** Steps whose approval needs the render to pass the visual standard. */
 export const STANDARD_STEPS = ['render', 'check'];
@@ -63,11 +76,35 @@ export const standardResult = (root: string, ch: Channel, slug: string, langs: s
   return results.length ? {ok: results.every((r) => r.ok), results} : undefined;
 };
 
-/** Why a step cannot be approved yet, or null. */
-export const approvalBlock = (s: {id: string; standard?: Api.StepStandard}) =>
-  s.standard && !s.standard.ok
-    ? `below the visual standard: ${s.standard.results.filter((r) => !r.ok).map((r) => `${r.lang}: ${r.fails.join('; ')}`).join(' · ')}. Fix the video and render again.`
-    : null;
+/** Why a step cannot be approved yet, or null. Measured early-gate failures block; estimates only warn. */
+export const approvalBlock = (s: {id: string; standard?: Api.StepStandard; checks?: GateCheck[]}) => {
+  if (s.standard && !s.standard.ok) return `below the visual standard: ${s.standard.results.filter((r) => !r.ok).map((r) => `${r.lang}: ${r.fails.join('; ')}`).join(' · ')}. Fix the video and render again.`;
+  const hard = (s.checks ?? []).filter((c) => !c.ok && !c.estimated);
+  return hard.length ? `below the visual standard: ${hard.map((c) => `${c.lang ? `${c.lang}: ` : ''}${c.fails.join('; ')}`).join(' · ')}.` : null;
+};
+
+/**
+ * Early gates per step, from what exists now: Visuals = pace estimated from the storyboard, Voice = wpm and pace with
+ * the real voice timing per language, Stills = framing from stills-standard.json (written by vp stills).
+ */
+export const earlyChecks = (root: string, ch: Channel, slug: string, langs: string[], rawSb: any): Record<string, GateCheck[]> => {
+  const out: Record<string, GateCheck[]> = {};
+  const parsed = rawSb ? Storyboard.safeParse(rawSb) : null;
+  if (!parsed?.success) return out;
+  const sb = parsed.data;
+  const std = standardFor(ch.standard, {width: sb.meta.width, height: sb.meta.height});
+  const base = sb.meta.base ?? ch.baseLanguage;
+  try { out.visuals = [paceGate(buildPlan(sb, base, null), std, {estimated: true, at: 'visuals'})]; } catch { /* storyboard the plan can't read: vp validate reports it */ }
+  for (const lang of langs) {
+    const man = readJsonSafe(join(root, ch.remotion.publicDir, 'voice', slug, lang, 'manifest.json'));
+    if (man?.scenes) {
+      try { (out.voice ??= []).push(paceGate(buildPlan(sb, lang, man), std, {estimated: false, at: 'voice', lang, freeVoice: FREE_PROVIDERS.has(String(man.provider))})); } catch { /* idem */ }
+    }
+    const st = readJsonSafe(join(root, ch.paths.out, slug, lang, 'stills-standard.json'));
+    if (st && typeof st.ok === 'boolean' && Array.isArray(st.fails)) (out.stills ??= []).push({at: 'stills', lang, ok: st.ok, fails: st.fails.map(String), estimated: false, fix: st.fix ?? null});
+  }
+  return out;
+};
 
 const vars = (ch: Channel, slug: string, lang?: string) => ({videos: ch.paths.videos, out: ch.paths.out, public: ch.remotion.publicDir, slug, lang});
 
@@ -76,7 +113,7 @@ const fp = (root: string, files: string[]) =>
   fingerprint(files.filter((f) => statSync(join(root, f)).size <= 5e6).map((f) => join(root, f)),
     files.filter((f) => statSync(join(root, f)).size > 5e6).map((f) => { const s = statSync(join(root, f)); return `${f}:${s.size}:${s.mtimeMs}`; }));
 
-export const stepState = (root: string, ch: Channel, slug: string, langs: string[], step: StepDef, approvals: Approvals, comments: Comment[]): StepState => {
+export const stepState = (root: string, ch: Channel, slug: string, langs: string[], step: StepDef, approvals: Approvals, comments: Comment[], checks?: GateCheck[]): StepState => {
   const outputs: OutputFile[] = [];
   const missing: string[] = [];
   for (const o of step.outputs) {
@@ -91,13 +128,17 @@ export const stepState = (root: string, ch: Channel, slug: string, langs: string
   const decision = approvals.steps[step.id];
   const skip = step.multiLangOnly && ch.languages.length < 2 && langs.length < 2;
   const d: DecisionState = decisionState(decision, print);
-  const status: StepStatus = skip ? 'skip' : d !== 'none' ? d : outputs.length ? 'review' : 'todo';
+  // The studio's starter brief (New video) is a placeholder, not the Topic step's work.
+  const starter = step.id === 'topic' && outputs.length === 1 && readFileSync(join(root, outputs[0].path), 'utf8').includes(STARTER_MARK);
+  const status: StepStatus = skip ? 'skip' : d !== 'none' ? d : outputs.length && !starter ? 'review' : 'todo';
   return {
     id: step.id, name: step.name, runner: step.runner, skill: step.skill, vp: step.vp, gate: step.gate,
     status, decision, fingerprint: print, outputs, missing,
     openComments: comments.filter((c) => c.step === step.id && c.status !== 'resolved').length,
     updated: outputs.length ? Math.max(...outputs.map((o) => o.mtime)) : undefined,
     ...(STANDARD_STEPS.includes(step.id) ? {standard: standardResult(root, ch, slug, langs)} : {}),
+    ...(checks?.length ? {checks} : {}),
+    stage: step.stage, needs: step.needs, ...(step.lane ? {lane: true} : {}),
   };
 };
 
@@ -117,7 +158,8 @@ export const videoState = (root: string, ch: Channel, slug: string) => {
   const base: string = sb?.meta?.base ?? ch.baseLanguage;
   const approvals = readApprovals(join(root, vdir, 'approvals.json'));
   const comments = readComments(join(root, vdir, 'comments.json')).comments;
-  const steps = STEPS.map((s) => stepState(root, ch, slug, langs, s, approvals, comments));
+  const early = earlyChecks(root, ch, slug, langs, sb);
+  const steps = STEPS.map((s) => stepState(root, ch, slug, langs, s, approvals, comments, early[s.id]));
 
   const plans: Record<string, any> = {};
   const manifests: Record<string, any> = {};
@@ -162,6 +204,9 @@ export const videoState = (root: string, ch: Channel, slug: string) => {
   } : null;
   const docs = listFiles(root, vdir).filter((f) => /\.(md|json|png|jpe?g|webp|mp4|srt)$/i.test(f) && !/(approvals|comments)\.json$/.test(f));
 
+  // Out of date: something a step was made from changed later (Autopilot reruns it; the page says why).
+  const shape = {langs, base, steps} as unknown as Api.VideoState;
+  for (const s of steps) { const src = outdatedBy(shape, s as unknown as Api.StepState); if (src) s.outdatedBy = src.id; }
   const done = steps.filter((s) => s.status === 'approved' || s.status === 'skip').length;
   return {
     slug, dir: vdir,

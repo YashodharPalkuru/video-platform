@@ -23,7 +23,7 @@ export type Slot = 'paid' | 'render' | 'stills' | 'light' | 'claude' | (string &
  * only inside one queue: a runner leases a slot (QueueStore.leaseSlot) before it starts a job.
  *   claude: a Claude Code run from the studio (one at a time: it edits the channel repo)
  */
-export const DEFAULT_LIMITS: Record<string, number> = {paid: 1, render: 1, stills: 1, light: 4, claude: 1};
+export const DEFAULT_LIMITS: Record<string, number> = {paid: 1, render: 1, stills: 1, light: 4, claude: 2};
 
 export type JobEstimate = {seconds?: number; credits?: number; usd?: number};
 

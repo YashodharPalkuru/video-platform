@@ -22,6 +22,9 @@ import {approvalBlock, listVideos, loadChannelAt, safePath, videoState, videoSum
 import {Comment, newCommentId, readApprovals, readComments, syncSignoffs, writeJson} from '../src/studio/review';
 import {stepById} from '../src/studio/steps';
 import {Runner} from './studio-run';
+import {AutopilotDriver} from './studio-autopilot';
+import {AUTOPILOT, stageRuns} from '../src/studio/flow';
+import {STAGES, type StageId} from '../src/studio/steps';
 import {MODULES} from '../src/modules.gen';
 import {extensionProblem, type PanelContext, type StudioExtension} from '../src/studio/extension';
 import {pathToFileURL} from 'node:url';
@@ -62,7 +65,8 @@ const syncClaimsSignoff = (root: string, ch: ReturnType<typeof loadChannelAt>, v
   const f = join(vdir, 'claims.json');
   if (!existsSync(f)) return;
   const sheet = JSON.parse(readFileSync(f, 'utf8'));
-  const approved = videoState(root, ch, slug).steps.filter((s) => s.status === 'approved' && s.decision).map((s) => ({step: s.id, by: s.decision!.by, at: s.decision!.at}));
+  // Autopilot's approvals are not human sign-offs: `vp check --stage voice|upload` still asks the owner.
+  const approved = videoState(root, ch, slug).steps.filter((s) => s.status === 'approved' && s.decision && s.decision.by !== AUTOPILOT).map((s) => ({step: s.id, by: s.decision!.by, at: s.decision!.at}));
   const next = syncSignoffs(sheet.signoff, approved, ch.languages, ch.baseLanguage);
   if (JSON.stringify(next) === JSON.stringify(sheet.signoff ?? {})) return;
   if (Object.keys(next).length) sheet.signoff = next; else delete sheet.signoff;
@@ -128,6 +132,44 @@ const videoDir = (root: string, ch: ReturnType<typeof channelById>['ch'], slug: 
   const d = join(root, ch.paths.videos, slug);
   return d;
 };
+
+const fullVideo = (channel: string, root: string, ch: ReturnType<typeof loadChannelAt>, slug: string) =>
+  ({...videoState(root, ch, slug), runs: runner.runsFor(channel, slug, root), panels: panelsFor({root, channel: ch, channelId: channel, slug, platform: PLATFORM}, 'video'), autopilot: autopilot.get(root, ch, slug)});
+
+/**
+ * Record a step or scene decision (approvals.json), mirror owner approvals into claims.json sign-offs, and run vp's
+ * own credit-gate approval for steps that have one. Autopilot decides through here too, as by "autopilot": its
+ * approvals are never sign-offs and never pass a credit gate (those stay the owner's).
+ */
+const decide = async (o: {channel: string; root: string; ch: ReturnType<typeof loadChannelAt>; slug: string; kind: string; id: string; status: unknown; note?: unknown; by: string}) => {
+  const vdir = videoDir(o.root, o.ch, o.slug);
+  const file = join(vdir, 'approvals.json');
+  const a = readApprovals(file);
+  const v = videoState(o.root, o.ch, o.slug);
+  const bucket = o.kind === 'scene' ? a.scenes : o.kind === 'step' ? a.steps : null;
+  if (!bucket) throw new HttpError(400, 'kind is step or scene');
+  const target = o.kind === 'scene' ? v.scenes.find((s) => s.id === o.id) : v.steps.find((s) => s.id === o.id);
+  if (!target) throw new HttpError(404, `no ${o.kind} ${o.id}`);
+  const block = o.kind === 'step' && o.status === 'approved' ? approvalBlock(target as StepState) : null;
+  if (block) throw new HttpError(409, `Can't approve ${o.id}: ${block}`);
+  if (o.status === null) delete bucket[o.id];
+  else if (o.status === 'approved' || o.status === 'changes') bucket[o.id] = {status: o.status, at: new Date().toISOString(), by: o.by, fingerprint: target.fingerprint, ...(o.note ? {note: String(o.note).slice(0, 2000)} : {})};
+  else throw new HttpError(400, 'status is approved, changes or null');
+  mkdirSync(vdir, {recursive: true});
+  writeJson(file, a);
+  if (o.kind === 'step') syncClaimsSignoff(o.root, o.ch, vdir, o.slug);
+  const step = o.kind === 'step' ? stepById(o.id) : undefined;
+  return step?.vpApprove && o.status === 'approved' && o.by !== AUTOPILOT ? await runner.vpApprove(o.channel, o.root, o.slug, step.vpApprove) : undefined;
+};
+
+const autopilot = new AutopilotDriver({
+  video: (root, ch, slug) => videoState(root, ch, slug),
+  runs: (channel, root, slug) => runner.runsFor(channel, slug, root),
+  start: (o) => runner.start({...o, reviewer: AUTOPILOT, by: 'autopilot'}),
+  stop: (id) => runner.stop(id),
+  decide: (o) => decide({...o, kind: 'step', by: AUTOPILOT}),
+  channels: () => channels().map((c) => ({id: c.id, root: c.root})),
+});
 
 const route = async (req: IncomingMessage, res: ServerResponse) => {
   const url = new URL(req.url ?? '/', 'http://localhost');
@@ -240,40 +282,25 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
       mkdirSync(vdir, {recursive: true});
       const idea = String(b.idea ?? '').trim().slice(0, 4000);
       writeFileSync(join(vdir, 'brief.md'), `# ${title}\n\n${idea ? `Idea from the owner: ${idea}\n\n` : ''}_Starter brief written by vp studio. Run the Topic step to turn it into a full brief._\n`);
-      return send(res, 200, {ok: true, slug});
+      // Autopilot is the default way a video moves: it starts now unless the channel turned that off or Claude is missing.
+      const auto = b.autopilot !== false && ch.autopilot.startOnNewVideo && runner.claudeInfo()?.available;
+      if (auto) autopilot.command('start', parts[2], root, ch, slug);
+      return send(res, 200, {ok: true, slug, autopilot: !!auto});
     }
     if (parts[3] === 'videos' && parts[4]) {
       const slug = parts[4];
       const vdir = videoDir(root, ch, slug);
       if (!parts[5] && req.method === 'GET') {
         if (!existsSync(vdir)) throw new HttpError(404, `no video ${slug}`);
-        const ctx: PanelContext = {root, channel: ch, channelId: parts[2], slug, platform: PLATFORM};
-        return send(res, 200, {...videoState(root, ch, slug), runs: runner.runsFor(parts[2], slug, root), panels: panelsFor(ctx, 'video')});
+        return send(res, 200, fullVideo(parts[2], root, ch, slug));
       }
       if (parts[5] === 'panels' && parts[6] && parts[7] && req.method === 'GET') {
         return send(res, 200, await panelView({root, channel: ch, channelId: parts[2], slug, platform: PLATFORM}, parts[6], parts[7]));
       }
       if (parts[5] === 'decision' && req.method === 'POST') {
         const b = await readBody(req);
-        const file = join(vdir, 'approvals.json');
-        const a = readApprovals(file);
-        const v = videoState(root, ch, slug);
-        const bucket = b.kind === 'scene' ? a.scenes : b.kind === 'step' ? a.steps : null;
-        if (!bucket) throw new HttpError(400, 'kind is step or scene');
-        const target = b.kind === 'scene' ? v.scenes.find((s) => s.id === b.id) : v.steps.find((s) => s.id === b.id);
-        if (!target) throw new HttpError(404, `no ${b.kind} ${b.id}`);
-        const block = b.kind === 'step' && b.status === 'approved' ? approvalBlock(target as StepState) : null;
-        if (block) throw new HttpError(409, `Can't approve ${b.id}: ${block}`);
-        if (b.status === null) delete bucket[b.id];
-        else if (b.status === 'approved' || b.status === 'changes') bucket[b.id] = {status: b.status, at: new Date().toISOString(), by: REVIEWER, fingerprint: target.fingerprint, ...(b.note ? {note: String(b.note).slice(0, 2000)} : {})};
-        else throw new HttpError(400, 'status is approved, changes or null');
-        mkdirSync(vdir, {recursive: true});
-        writeJson(file, a);
-        if (b.kind === 'step') syncClaimsSignoff(root, ch, vdir, slug);
-        // Approving a step with a credit gate also records vp's own approval in storyboard.json.
-        const step = b.kind === 'step' ? stepById(b.id) : undefined;
-        const gate = step?.vpApprove && b.status === 'approved' ? await runner.vpApprove(parts[2], root, slug, step.vpApprove) : undefined;
-        return send(res, 200, {ok: true, gate, video: {...videoState(root, ch, slug), runs: runner.runsFor(parts[2], slug, root), panels: panelsFor({root, channel: ch, channelId: parts[2], slug, platform: PLATFORM}, 'video')}});
+        const gate = await decide({channel: parts[2], root, ch, slug, kind: b.kind, id: String(b.id), status: b.status, note: b.note, by: REVIEWER});
+        return send(res, 200, {ok: true, gate, video: fullVideo(parts[2], root, ch, slug)});
       }
       if (parts[5] === 'comments' && req.method === 'POST' && !parts[6]) {
         const b = await readBody(req);
@@ -299,6 +326,25 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
         item.status = b.status;
         writeJson(file, c);
         return send(res, 200, {ok: true, comment: item});
+      }
+      // Run stage: start every step of a stage that can run now (dependencies respected; slots decide what runs at once).
+      if (parts[5] === 'stage' && parts[6] && req.method === 'POST') {
+        if (!STAGES.some((x) => x.id === parts[6])) throw new HttpError(404, `no stage ${parts[6]}`);
+        const v = {...videoState(root, ch, slug), runs: runner.runsFor(parts[2], slug, root), panels: []};
+        const started = [];
+        for (const a of stageRuns(v as any, v.runs, parts[6] as StageId)) {
+          if (a.kind !== 'run') continue;
+          try { started.push(runner.start({channel: parts[2], root, slug, step: a.step, langs: a.langs, reviewer: REVIEWER})); } catch { /* already running */ }
+        }
+        return send(res, 200, {ok: true, started: started.length, video: fullVideo(parts[2], root, ch, slug)});
+      }
+      // Autopilot: start | pause | resume | stop. Its state lives in <out>/queue/autopilot/<slug>.json, so a reload or restart picks it up.
+      if (parts[5] === 'autopilot' && parts[6] && req.method === 'POST') {
+        const cmd = parts[6];
+        if (!['start', 'pause', 'resume', 'stop'].includes(cmd)) throw new HttpError(404, 'start, pause, resume or stop');
+        if (cmd === 'start' && !runner.claudeInfo()?.available) throw new HttpError(409, 'Autopilot needs Claude Code signed in: see Setup');
+        autopilot.command(cmd as 'start', parts[2], root, ch, slug);
+        return send(res, 200, {ok: true, video: fullVideo(parts[2], root, ch, slug)});
       }
       if (parts[5] === 'runs' && req.method === 'POST') {
         const b = await readBody(req);

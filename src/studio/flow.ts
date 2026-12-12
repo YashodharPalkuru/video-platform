@@ -1,0 +1,242 @@
+/**
+ * How a video moves through its steps: which steps can run now (Run stage), and what Autopilot does next.
+ * Pure: takes the video state and its runs, returns actions; the server (cli/studio-autopilot.ts) carries them out.
+ * Tested in test/studio-flow.test.ts.
+ *
+ * Autopilot ("Auto to draft"): runs every free step from Topic to the draft render. Claude steps are checked by a
+ * second, read-only Claude pass against the step's gate; vp steps by their exit code and the early gates. A failed
+ * gate sends the step that owns the problem back with the failures as its instruction (at most MAX_FIXES times),
+ * then stops for the owner. It never runs paid voice, a final render, uploads, or signs anything off for the owner:
+ * its approvals are by "autopilot", which `vp check --stage upload` does not count as a human sign-off.
+ */
+import type {RunState, StepState, VideoState} from './api-types';
+import {STEPS, type StageId} from './steps';
+
+export const AUTOPILOT = 'autopilot';
+/** Steps Autopilot runs. Check (sign-offs) and Publish pack wait for the owner. */
+export const AUTOPILOT_SCOPE = ['topic', 'research', 'script', 'visuals', 'claims', 'thumbnail', 'localize', 'voice', 'stills', 'render'];
+export const MAX_FIXES = 2;
+export const MAX_TRIES = 3;
+
+export type PilotDecision = {step: string; at: string; verdict: 'approved' | 'sent back' | 'stopped' | 'warning'; reason: string; lang?: string};
+export type PilotState = {
+  version: 1; channel: string; slug: string; mode: 'draft';
+  status: 'running' | 'paused' | 'blocked' | 'done' | 'stopped';
+  startedAt: string; updatedAt: string;
+  /** One line for the banner: what it is doing, why it stopped, or "Your turn: watch the draft". */
+  message: string;
+  tries: Record<string, number>; fixes: Record<string, number>;
+  /** Instruction for the next run of a step (a gate's failures, a review's fix). */
+  instruction: Record<string, string>;
+  /** Review started for this step at this output fingerprint. */
+  reviewing: Record<string, string>;
+  decisions: PilotDecision[];
+  /** Run ids Autopilot started (Stop stops these). */
+  runs: string[];
+};
+
+export type Action =
+  | {kind: 'run'; step: string; langs?: string[]; instruction?: string}
+  | {kind: 'review'; step: string; fingerprint: string}
+  | {kind: 'approve'; step: string; reason: string}
+  | {kind: 'reset'; steps: string[]}
+  | {kind: 'unapprove'; step: string}
+  | {kind: 'note'; decision: PilotDecision}
+  | {kind: 'block'; step: string; message: string}
+  | {kind: 'pause'; message: string}
+  | {kind: 'done'; message: string};
+
+const ok = (s?: StepState) => !!s && (s.status === 'approved' || s.status === 'skip');
+const live = (r: RunState) => r.status === 'queued' || r.status === 'running';
+
+/** Steps that need `id`, directly or through others (what a redo of `id` makes out of date). */
+export const dependents = (id: string): string[] => {
+  const out = new Set<string>();
+  const add = (x: string) => { for (const s of STEPS) if ((s.needs.includes(x) || s.laneNeeds === x) && !out.has(s.id)) { out.add(s.id); add(s.id); } };
+  add(id);
+  return [...out];
+};
+
+/** Newest output time of a step, per language for lane outputs ('' = not per language). */
+const newest = (s: StepState, lang?: string) => Math.max(0, ...s.outputs.filter((o) => lang === undefined || !o.lang || o.lang === lang).map((o) => o.mtime));
+
+/** Languages a lane step still has to make: no output yet, or older than what it is made from. */
+export const laneTodo = (v: VideoState, s: StepState): string[] => {
+  const by = (id: string) => v.steps.find((x) => x.id === id)!;
+  return v.langs.filter((lang) => {
+    const mine = newest(s, lang);
+    if (!s.outputs.some((o) => o.lang === lang)) return true;
+    const from = Math.max(...s.needs.map((n) => newest(by(n), lang)), lang !== v.base && STEPS.find((x) => x.id === s.id)?.laneNeeds ? newest(by(STEPS.find((x) => x.id === s.id)!.laneNeeds!)) : 0);
+    return from > mine + 1000;
+  });
+};
+
+/** Seconds an upstream change must be quiet before dependent steps rerun (the owner may still be editing). */
+export const SETTLE_S = 60;
+
+/** The step whose newer output makes this one out of date (e.g. the script changed after the storyboard was made), or null. */
+export const outdatedBy = (v: VideoState, s: StepState): StepState | null => {
+  if (!s.outputs.length || s.status === 'skip') return null;
+  const by = (id: string) => v.steps.find((x) => x.id === id);
+  if (s.lane) {
+    const def = STEPS.find((x) => x.id === s.id)!;
+    for (const lang of v.langs) {
+      if (!s.outputs.some((o) => o.lang === lang)) continue;
+      const mine = newest(s, lang);
+      const src = [...s.needs, ...(lang !== v.base && def.laneNeeds ? [def.laneNeeds] : [])].map(by).find((n) => n && n.status !== 'skip' && newest(n, n.lane ? lang : undefined) > mine + 1000);
+      if (src) return src;
+    }
+    return null;
+  }
+  return s.needs.map(by).find((n) => n && n.status !== 'skip' && (n.updated ?? 0) > (s.updated ?? 0) + 1000) ?? null;
+};
+
+/** Can this step start now: what it needs is approved (a lane language also needs its translation), and it isn't running. */
+export const readiness = (v: VideoState, s: StepState, runs: RunState[]): {ready: boolean; langs?: string[]; why?: string} => {
+  if (s.status === 'skip') return {ready: false, why: 'not needed'};
+  const by = (id: string) => v.steps.find((x) => x.id === id);
+  const missing = s.needs.filter((n) => !ok(by(n)));
+  if (missing.length) return {ready: false, why: `waits for ${missing.map((n) => by(n)?.name ?? n).join(', ')}`};
+  if (runs.some((r) => live(r) && (r.step === s.id || r.step === `review:${s.id}`))) return {ready: false, why: 'running'};
+  if (!s.lane) return {ready: true};
+  const def = STEPS.find((x) => x.id === s.id)!;
+  const translated = !def.laneNeeds || ok(by(def.laneNeeds));
+  const langs = laneTodo(v, s).filter((l) => l === v.base || translated);
+  // Nothing left to make: ready to be checked (Autopilot) or approved; Run stage has nothing to start.
+  return {ready: true, langs, ...(langs.length ? {} : {why: translated ? 'all languages made' : `other languages wait for ${by(def.laneNeeds!)?.name}`})};
+};
+
+/** Run stage: every step of the stage that can start now and has nothing to review yet (or is out of date). */
+export const stageRuns = (v: VideoState, runs: RunState[], stage: StageId): Action[] => {
+  const out: Action[] = [];
+  for (const s of v.steps.filter((x) => x.stage === stage)) {
+    if (s.status === 'approved') continue;
+    const r = readiness(v, s, runs);
+    if (!r.ready) continue;
+    if (s.lane) { if (r.langs?.length) out.push({kind: 'run', step: s.id, langs: r.langs}); }
+    else if (!s.outputs.length || s.status === 'todo' || s.status === 'changes' || s.outdatedBy) out.push({kind: 'run', step: s.id});
+  }
+  return out;
+};
+
+/** The JSON verdict a review run ends with: {"approve": bool, "reason": "...", "fix": "..."}. */
+export const parseReview = (text?: string): {approve: boolean; reason: string; fix?: string} | null => {
+  if (!text) return null;
+  const m = text.match(/\{[^{}]*"approve"[^{}]*\}/g);
+  if (!m) return null;
+  try { const j = JSON.parse(m[m.length - 1]); return typeof j.approve === 'boolean' ? {approve: j.approve, reason: String(j.reason ?? '').slice(0, 300), fix: j.fix ? String(j.fix).slice(0, 2000) : undefined} : null; } catch { return null; }
+};
+
+const lastLine = (r: RunState) => r.log.filter((l) => !/^[✓✗■]/.test(l)).at(-1)?.slice(0, 200) ?? `exit ${r.code ?? '?'}`;
+
+/**
+ * Autopilot's next actions. Called every few seconds while it runs; returns nothing while runs are going and nothing
+ * is ready. Steps run side by side when their needs allow (Visuals with Thumbnail, a language's voice with another's
+ * translation).
+ */
+export type PilotConfig = {pauseAfter: string[]; maxFixes: number};
+export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cfg: PilotConfig = {pauseAfter: [], maxFixes: MAX_FIXES}, now = new Date().toISOString()): Action[] => {
+  const acts: Action[] = [];
+  const MAX = cfg.maxFixes;
+  const approve = (id: string, reason: string) => {
+    acts.push({kind: 'approve', step: id, reason});
+    if (cfg.pauseAfter.includes(id)) acts.push({kind: 'pause', message: `Paused after ${by(id)?.name ?? id}, as this channel asks: check it, then Continue`});
+  };
+  const by = (id: string) => v.steps.find((x) => x.id === id);
+  const sendBack = (owner: string, instruction: string, reason: string, from: string): boolean => {
+    if ((p.fixes[owner] ?? 0) >= MAX) return false;
+    acts.push({kind: 'reset', steps: [owner, ...dependents(owner)].filter((x) => AUTOPILOT_SCOPE.includes(x))});
+    acts.push({kind: 'note', decision: {step: from, at: now, verdict: 'sent back', reason: owner === from ? reason : `${reason} → ${by(owner)?.name ?? owner} again`}});
+    acts.push({kind: 'run', step: owner, instruction});
+    return true;
+  };
+  const nowMs = Date.parse(now);
+  const settled = (src: StepState) => nowMs - (src.updated ?? 0) > SETTLE_S * 1000;
+  for (const id of AUTOPILOT_SCOPE) {
+    const s = by(id);
+    if (!s || s.status === 'skip') continue;
+    const src = outdatedBy(v, s);
+    if (s.status === 'approved') {
+      // Something it was made from changed (e.g. the script was edited): take the approval back so it runs again.
+      if (src && settled(src) && !runs.some((r) => live(r) && r.step === src.id)) {
+        acts.push({kind: 'unapprove', step: id});
+        acts.push({kind: 'note', decision: {step: id, at: now, verdict: 'warning', reason: `${src.name} changed after ${s.name} was made: running it again`}});
+      }
+      continue;
+    }
+    const r = readiness(v, s, runs);
+    if (!r.ready) continue;
+    const mine = runs.filter((x) => x.step === id);
+    const last = mine[0];
+    const tries = p.tries[id] ?? 0;
+    // A run that failed after the outputs were made: try again, then stop.
+    if (last && last.status === 'failed' && Date.parse(last.endedAt ?? last.queuedAt) > (s.updated ?? 0)) {
+      if (tries >= MAX_TRIES) { acts.push({kind: 'block', step: id, message: `${s.name} failed ${tries} times: ${lastLine(last)}`}); return acts; }
+      acts.push({kind: 'run', step: id, ...(r.langs ? {langs: r.langs} : {}), instruction: p.instruction[id]});
+      continue;
+    }
+    if (s.lane && r.langs?.length) {
+      if (tries >= MAX_TRIES + (p.fixes[id] ?? 0)) { acts.push({kind: 'block', step: id, message: `${s.name} keeps coming out incomplete (${r.langs.join(', ')})`}); return acts; }
+      acts.push({kind: 'run', step: id, langs: r.langs});
+      continue;
+    }
+    // A lane step is checked and approved once every language is made (others may still wait for their translation).
+    if (s.lane && laneTodo(v, s).length) continue;
+    const outdated = !s.lane && !!src && settled(src);
+    // A vp step (claims check, voice, stills) counts only after a run of it that is newer than what it reads.
+    const lastDone = mine.find((x) => x.status === 'done');
+    const needsAt = Math.max(0, ...s.needs.map((n) => by(n)?.updated ?? 0));
+    const unrun = s.runner === 'vp' && !s.lane && (!lastDone || Date.parse(lastDone.endedAt ?? lastDone.queuedAt) < needsAt);
+    if (!s.outputs.length || s.status === 'todo' || s.status === 'changes' || outdated || unrun) {
+      if (tries >= MAX_TRIES + (p.fixes[id] ?? 0)) { acts.push({kind: 'block', step: id, message: `${s.name} made no output after ${tries} runs`}); return acts; }
+      acts.push({kind: 'run', step: id, instruction: p.instruction[id]});
+      continue;
+    }
+    // Outputs are here: gates first (cheap, measured), then Claude's review.
+    const failing = (s.checks ?? []).filter((c) => !c.ok);
+    const hard = failing.filter((c) => !c.estimated);
+    const std = s.standard && !s.standard.ok ? s.standard : undefined;
+    if (std) {
+      const fails = std.results.filter((x) => !x.ok).map((x) => `${x.lang}: ${x.fails.join('; ')}`).join(' · ');
+      if (!sendBack('visuals', `The draft render missed the visual standard (${fails}). Fix the storyboard so the next render passes: more visual beats where the picture holds still, subject size and centring for framing. Do not change the narration.`, `Below the standard: ${fails}`, id)) {
+        acts.push({kind: 'block', step: id, message: `The draft still misses the standard after ${MAX} fixes: ${fails}`});
+        return acts;
+      }
+      continue;
+    }
+    const fixable = failing.find((c) => c.fix);
+    if (fixable && (p.fixes[fixable.fix!.step] ?? 0) < MAX) {
+      sendBack(fixable.fix!.step, fixable.fix!.instruction, `${fixable.estimated ? 'Likely below' : 'Below'} the standard${fixable.lang ? ` (${fixable.lang})` : ''}: ${fixable.fails.slice(0, 3).join('; ')}`, id);
+      continue;
+    }
+    if (hard.length) {
+      acts.push({kind: 'block', step: id, message: `${s.name}: ${hard.map((c) => `${c.lang ? `${c.lang}: ` : ''}${c.fails.join('; ')}`).join(' · ')}${hard.find((c) => c.advice)?.advice ? `. ${hard.find((c) => c.advice)!.advice}` : ''}`});
+      return acts;
+    }
+    if (id === 'render') { acts.push({kind: 'done', message: 'Your turn: watch the draft'}); return acts; }
+    const warn = failing.length ? ` Warning: ${failing.flatMap((c) => c.fails).slice(0, 2).join('; ')}.` : '';
+    if (s.runner === 'vp') { approve(id, `${last ? `${last.command} finished` : 'Output present'}; checks pass.${warn}`); if (acts.at(-1)?.kind === 'pause') return acts; continue; }
+    // Claude step: a read-only review against the gate, once per version of the outputs.
+    const review = runs.find((x) => x.step === `review:${id}`);
+    if (p.reviewing[id] !== s.fingerprint) { acts.push({kind: 'review', step: id, fingerprint: s.fingerprint}); continue; }
+    if (!review || live(review)) continue;
+    const verdict = review.status === 'done' ? parseReview(review.result) : null;
+    if (!verdict) {
+      if ((p.tries[`review:${id}`] ?? 0) >= 2) { acts.push({kind: 'block', step: id, message: `Could not get a review of ${s.name}: ${lastLine(review)}`}); return acts; }
+      acts.push({kind: 'review', step: id, fingerprint: s.fingerprint});
+      continue;
+    }
+    if (verdict.approve) { approve(id, verdict.reason + warn); if (acts.at(-1)?.kind === 'pause') return acts; continue; }
+    if (!sendBack(id, verdict.fix ?? verdict.reason, verdict.reason, id)) {
+      acts.push({kind: 'block', step: id, message: `${s.name} still doesn't pass review after ${MAX} fixes: ${verdict.reason}`});
+      return acts;
+    }
+  }
+  if (!acts.length && !runs.some(live) && AUTOPILOT_SCOPE.every((id) => ok(by(id)) || id === 'render')) acts.push({kind: 'done', message: 'Your turn: watch the draft'});
+  return acts;
+};
+
+export const newPilot = (channel: string, slug: string, now = new Date().toISOString()): PilotState => ({
+  version: 1, channel, slug, mode: 'draft', status: 'running', startedAt: now, updatedAt: now, message: 'Starting',
+  tries: {}, fixes: {}, instruction: {}, reviewing: {}, decisions: [], runs: [],
+});

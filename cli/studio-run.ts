@@ -2,7 +2,7 @@
  * The studio's runs go through the platform job queue (src/queue), like `vp queue`: each run is a one-job queue in
  * <channel>/<out>/queue/<id>/ (queue.json with origin.by = studio, job state, log file). Slots are leased
  * channel-wide, so a studio render waits for a `vp queue` render and the other way round (render 1, stills 1,
- * claude 1, light 4). History is the queue folder: `vp queue list` shows studio runs too, and nothing is kept only in memory.
+ * claude 2, light 4). History is the queue folder: `vp queue list` shows studio runs too, and nothing is kept only in memory.
  */
 import {spawnSync} from 'node:child_process';
 import {existsSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
@@ -11,7 +11,7 @@ import type {RunState, ClaudeInfo} from '../src/studio/api-types';
 import {stepById} from '../src/studio/steps';
 import {loadChannelAt} from '../src/studio/state';
 import {readApprovals, readComments} from '../src/studio/review';
-import {claudeArgs, claudeEnv, claudePrompt} from '../src/studio/claude';
+import {claudeArgs, claudeEnv, claudePrompt, reviewPrompt} from '../src/studio/claude';
 import {QueueStore, newQueueId, runQueue, slotFor, type JobSpec, type QueueOrigin, type QueueSpec, type QueueView} from '../src/queue';
 import {createExecutor} from './queue-exec';
 import {claudeBin, claudeStatus, type ClaudeStatus} from '../src/studio/setup';
@@ -93,10 +93,12 @@ export class Runner {
   }
 
   /** Queue a step (vp or Claude) or an extension action: one job in a new queue, run in this process. */
-  start(o: {channel: string; root: string; slug: string; step?: string; langs?: string[]; extra?: {instruction?: string; fresh?: boolean; final?: boolean}; reviewer: string; action?: {label: string; vp: string[]}}): RunState {
+  start(o: {channel: string; root: string; slug: string; step?: string; langs?: string[]; extra?: {instruction?: string; fresh?: boolean; final?: boolean}; reviewer: string; action?: {label: string; vp: string[]};
+    /** Autopilot's read-only review of a Claude step's outputs (run key "review:<step>"). */
+    review?: {files: string[]}; by?: 'autopilot'}): RunState {
     const ch = loadChannelAt(o.root);
     const mine = this.studioQueues(o.root, o.channel, o.slug).map(({store, v}) => ({v, r: this.toRun(store, v)}));
-    const stepKey = o.step ?? o.action?.label;
+    const stepKey = o.review ? `review:${o.step}` : o.step ?? o.action?.label;
     const busy = mine.find(({r}) => r.step === stepKey && (r.status === 'queued' || r.status === 'running'));
     if (busy) throw new Error(`${busy.r.label} is already ${busy.r.status}`);
     const id = newQueueId();
@@ -104,7 +106,16 @@ export class Runner {
     let job: Omit<JobSpec, 'id' | 'slot'> & {slot?: string};
     let origin: QueueOrigin;
     let prompt: string | undefined;
-    if (o.action) {
+    if (o.review) {
+      const step = stepById(o.step ?? '');
+      if (!step) throw new Error(`unknown step ${o.step}`);
+      const info = this.claudeInfo();
+      if (!info?.available) throw new Error(info?.note ?? 'Claude Code is not available');
+      prompt = reviewPrompt({step, slug: o.slug, videosDir: ch.paths.videos, files: o.review.files, langs: ch.languages});
+      const args = claudeArgs({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: process.env.STUDIO_CLAUDE_MODEL, readOnly: true});
+      job = {slug: o.slug, step: `review:${step.id}`, kind: 'claude', args, after: [], slot: 'claude'};
+      origin = {by: 'studio', channel: o.channel, slug: o.slug, step: `review:${step.id}`, runner: 'claude', label: `Check ${step.name} (Autopilot)`, command: `claude -p "<review ${step.id}>" (read-only)`};
+    } else if (o.action) {
       const args = o.action.vp.map((a) => a.replace('{slug}', o.slug));
       job = {slug: o.slug, step: o.action.label, args, after: []};
       origin = {by: 'studio', channel: o.channel, slug: o.slug, step: o.action.label, runner: 'action', label: o.action.label, command: `vp ${args.join(' ')}`};

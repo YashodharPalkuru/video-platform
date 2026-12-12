@@ -39,7 +39,7 @@ test('fingerprint follows file content', () => {
 test('step paths: templates, globs, safe paths', () => {
   assert.equal(fillPath('{out}/{slug}/{lang}/x.png', {videos: 'v', out: 'o', public: 'p', slug: 's', lang: 'en'}), 'o/s/en/x.png');
   assert.throws(() => fillPath('{lang}', {videos: 'v', out: 'o', public: 'p', slug: 's'}));
-  assert.deepEqual(STEPS.map((s) => s.id), ['topic', 'research', 'script', 'claims', 'visuals', 'localize', 'voice', 'stills', 'render', 'check', 'thumbnail', 'publish']);
+  assert.deepEqual(STEPS.map((s) => s.id), ['topic', 'research', 'script', 'visuals', 'claims', 'thumbnail', 'localize', 'voice', 'stills', 'render', 'check', 'publish']);
   for (const s of STEPS) assert.ok(s.runner === 'claude' ? s.skill && existsSync(join(repo, 'skills', s.skill, 'SKILL.md')) : s.vp?.length, `${s.id}: skill or vp command`);
   const ws = scratch();
   assert.deepEqual(expand(join(ws, 'chan'), 'videos/hello/*.json'), ['videos/hello/claims.json', 'videos/hello/storyboard.json']);

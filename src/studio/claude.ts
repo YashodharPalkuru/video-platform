@@ -51,13 +51,31 @@ export const claudePrompt = (i: ClaudeStepInput) => {
   return lines.filter(Boolean).join('\n\n');
 };
 
-export type ClaudeArgsInput = {prompt: string; addDirs: string[]; pluginDir?: string; resume?: string; model?: string; promptsFlag: boolean};
+/** Read-only tools for Autopilot's review pass: it judges, it never edits. */
+export const REVIEW_TOOLS = ['Read', 'Glob', 'Grep', 'Bash(ls *)', 'Bash(cat *)', 'Bash(ffprobe *)'];
+export const REVIEW_DENIED = ['Edit', 'Write', 'NotebookEdit', 'Bash(git *)', ...CLAUDE_DENIED];
+
+/**
+ * Autopilot's check of a Claude step: a second, read-only pass that judges the outputs against the step's gate and
+ * ends with one JSON line {"approve": true|false, "reason": "...", "fix": "..."} (parsed by flow.ts parseReview).
+ */
+export const reviewPrompt = (i: {step: {id: string; name: string; gate: string; skill?: string}; slug: string; videosDir: string; files: string[]; langs: string[]}) => [
+  `You are reviewing the "${i.step.name}" step of the video "${i.slug}" before it moves on, standing in for the owner. You are in its channel repo; the video folder is ${i.videosDir}/${i.slug}/.`,
+  `What the owner checks at this step: ${i.step.gate}.`,
+  i.step.skill ? `The ${i.step.skill} skill made it; its quality checklist and the channel's playbook/ and lessons/ are the bar.` : '',
+  `Files to read: ${i.files.join(', ') || '(none listed: look in the video folder)'}. Languages: ${i.langs.join(', ')}.`,
+  'Be strict about facts, clarity and the channel rules; do not ask for taste changes. Approve when an owner would reasonably approve.',
+  'Do not edit any file. Do not ask questions.',
+  'End your answer with exactly one line of JSON and nothing after it: {"approve": true or false, "reason": "one sentence the owner reads", "fix": "if not approved: the concrete changes to make, as an instruction to the step"}',
+].filter(Boolean).join('\n\n');
+
+export type ClaudeArgsInput = {prompt: string; addDirs: string[]; pluginDir?: string; resume?: string; model?: string; promptsFlag: boolean; readOnly?: boolean};
 export const claudeArgs = (i: ClaudeArgsInput) => [
   '-p', i.prompt,
   '--output-format', 'stream-json', '--verbose',
-  '--permission-mode', 'acceptEdits',
-  '--allowedTools', CLAUDE_TOOLS.join(','),
-  '--disallowedTools', CLAUDE_DENIED.join(','),
+  '--permission-mode', i.readOnly ? 'default' : 'acceptEdits',
+  '--allowedTools', (i.readOnly ? REVIEW_TOOLS : CLAUDE_TOOLS).join(','),
+  '--disallowedTools', (i.readOnly ? REVIEW_DENIED : CLAUDE_DENIED).join(','),
   ...(i.promptsFlag ? ['--permission-prompts', 'none'] : []),
   ...i.addDirs.flatMap((d) => ['--add-dir', d]),
   ...(i.pluginDir ? ['--plugin-dir', i.pluginDir] : []),

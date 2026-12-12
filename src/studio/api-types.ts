@@ -20,7 +20,14 @@ export type StepState = {
   status: StepStatus; decision?: Decision; fingerprint: string; outputs: OutputFile[]; missing: string[]; openComments: number; updated?: number;
   /** Render and Check steps: the standard result; approving is refused while it fails. */
   standard?: StepStandard;
+  /** Early gates (Visuals, Voice, Stills). estimated = warns; measured = blocks approval. fix = step to rerun with instruction. */
+  checks?: GateCheck[];
+  stage: StageId; needs: string[]; lane?: boolean;
+  /** A step it is made from changed after it was made: that step's id (it should run again). */
+  outdatedBy?: string;
 };
+export type StageId = 'plan' | 'write' | 'picture' | 'produce';
+export type GateCheck = {at: 'visuals' | 'voice' | 'stills'; ok: boolean; fails: string[]; estimated: boolean; fix: {step: string; instruction: string} | null; advice?: string; lang?: string};
 export type SceneState = {
   id: string; section?: string; component: string; note?: string;
   narration: Record<string, string>; text: Record<string, Record<string, string>>;

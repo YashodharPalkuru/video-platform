@@ -46,7 +46,7 @@ cli/studio.ts  ── reads ──▶ channel repo files (src/studio/state.ts)
    │           ── writes ─▶ videos/<slug>/approvals.json, comments.json   (src/studio/review.ts)
    │
    └─ runs (cli/studio-run.ts) = the platform job queue (src/queue), one-job queue per run in <out>/queue/<id>/
-        │    slots shared with `vp queue` runs: render 1, stills 1, claude 1, light 4 (channel-wide leases)
+        │    slots shared with `vp queue` runs: render 1, stills 1, claude 2, light 4 (channel-wide leases)
         ├─ vp steps:  <channel>/node_modules/.../vp.mjs (the channel's pinned version) or the workspace platform
         ├─ extension actions: vp args declared by the extension's panel
         └─ Claude steps: claude -p … (src/studio/claude.ts), cwd = channel repo, --add-dir platform + design,
