@@ -54,7 +54,7 @@ export const claudePrompt = (i: ClaudeStepInput) => {
       `- Do not edit ${dir}/approvals.json. Do not run paid voice (--final/--confirm), uploads, git commit or git push.`,
       i.vp ? `- Run vp as: ${i.vp} <command> (for example ${i.vp} validate ${i.slug}). Other spellings may be blocked.` : '',
       i.later?.length ? `- Do only this step. These come later and are not yours to do or wait for: ${i.later.join(', ')}.` : '',
-      i.step.id === 'visuals' ? '' : '- Do not edit code (remotion/, src/, kit components). If code needs a fix, describe it in your final message as a proposal for the owner.',
+      i.step.id === 'visuals' ? `- Shared kit code (remotion/kit/*, components, registry) renders EVERY video of the channel, and other videos may be in production. Put motion specific to this video in its own file (e.g. remotion/kit/${i.slug}.tsx) or behind new props/components; never change how an existing shared component looks or moves by default. If a shared default must change, describe it in your final message as a proposal for the owner.` : '- Do not edit code (remotion/, src/, kit components). If code needs a fix, describe it in your final message as a proposal for the owner.',
       '- Files you write that keep notes from earlier rounds (review.md and the like): rewrite them to the current state; drop resolved or stale notes.',
       '- If something needs the owner (a choice, a fact you cannot verify), write it as a question in your final message instead of guessing.',
       `- End with a short report${i.lead ? ' for the video lead' : ''}: files changed, decisions you made and why, comments addressed, questions for the owner.`,
