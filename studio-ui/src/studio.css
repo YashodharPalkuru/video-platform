@@ -403,5 +403,5 @@ a.st-homecard:focus-visible { outline: 2px solid var(--focus-outlineColor); }
 .st-homecards { list-style: none; margin: 0; padding: 0; }
 @media (max-width: 767px) {
   .st-video .st-head h1.st-t-headline-m { font-size: var(--text-title-size-medium); line-height: 1.3; }
-  .st-video.is-focus .st-head-title { display: none; } /* the title is in the top bar; the scene comes first */
+  .st-video.is-focus .st-head-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } /* visually hidden (the h1 stays for screen readers): the title is in the top bar, the scene comes first */
 }
