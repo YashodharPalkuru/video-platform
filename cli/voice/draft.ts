@@ -7,7 +7,7 @@
 // System voice (i) > Voice.
 // Per-language overrides: DRAFT_VOICE_EN / _HI / _TE (voice name), DRAFT_RATE_* (words per minute),
 // DRAFT_PITCH_* (e.g. 0.72 lowers pitch ~30%; makes Geeta closer to a male Telugu narrator, but less natural).
-// After changing DRAFT_PITCH_* or DRAFT_RATE_*, re-run with --force: the cache key has the voice, not these.
+// Rate and pitch are in the cache key (cacheTag): changing them re-makes the audio.
 import {execFileSync} from 'node:child_process';
 import {writeFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -48,6 +48,7 @@ export const draft: Provider = {
   label: 'Draft (macOS say, free)',
   keys: [],
   timestamps: 'estimated',
+  cacheTag: (lang) => `rate ${pick(lang, RATE, 'DRAFT_RATE')} pitch ${process.env[`DRAFT_PITCH_${lang.toUpperCase()}`] ?? 1}`,
   async listVoices(lang) {
     const v = bestDraftVoice(lang);
     return [{id: v, label: `macOS ${v} (${lang})`}];

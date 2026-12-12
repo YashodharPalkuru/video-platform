@@ -107,6 +107,8 @@ test('early gates: beat gaps from time props, wpm measured only with a real voic
   assert.equal(fast.estimated, false);
   assert.match(fast.fails[0], /wpm, limit 160/);
   assert.match(fast.advice!, /DRAFT_RATE_EN/);
+  assert.equal(fast.fix?.step, 'voice', 'a too-fast free draft voice is made again once (free)');
+  assert.equal(paceGate(plan([{frames: 60, words: 20, props: {at: 30}}]), std, {estimated: false, at: 'voice', lang: 'en', freeVoice: false}).fix, null, 'paid voice: the owner decides');
 });
 
 test('early gates: framing on stills', () => {

@@ -95,7 +95,7 @@ export const prepareVoice = async (sb: Storyboard, langs: Lang[], opts: VoiceOpt
       const narr = expandNarration(raw, lang, sb.quantities ?? {}, (k) => console.warn(`  ! ${s.id}: quantity "${k}" is not defined`));
       const {text, at} = splitMarkers(narr);
       if (!text) continue;
-      const hash = createHash('sha1').update(`${providerName}|${voice}|${model}|${text}|${JSON.stringify(at)}|${p.timestamps === 'estimated' ? process.env.ALIGNER ?? 'auto' : ''}`).digest('hex').slice(0, 12);
+      const hash = createHash('sha1').update(`${providerName}|${voice}|${model}|${text}|${JSON.stringify(at)}|${p.timestamps === 'estimated' ? process.env.ALIGNER ?? 'auto' : ''}${p.cacheTag ? `|${p.cacheTag(lang)}` : ''}`).digest('hex').slice(0, 12);
       const rel = `voice/${sb.meta.slug}/${lang}/${s.id}.wav`;
       const prev = old?.scenes[s.id] as (SceneVoice & {hash?: string}) | undefined;
       lines.push({s, text, at, hash, rel, cached: !opts.force && prev?.hash === hash && existsSync(join(PUBLIC(), rel))});

@@ -12,6 +12,7 @@ export const espeak: Provider = {
   label: 'eSpeak (offline test)',
   keys: [],
   timestamps: 'estimated',
+  cacheTag: () => `speed ${speed()}`,
   async listVoices(lang) {
     return [{id: {en: 'en-us', hi: 'hi', te: 'te'}[lang] ?? lang, label: `espeak ${lang}`}];
   },

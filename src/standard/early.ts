@@ -68,7 +68,8 @@ export const paceGate = (plan: Plan, std: Standard, o: {estimated: boolean; at: 
     at: o.at, lang: o.lang, ok: fails.length === 0, fails,
     // Only the measured wpm blocks: beat gaps stay estimates (components can animate on their own).
     estimated: !fastWpm,
-    fix: long.length ? {step: 'visuals', instruction} : null,
+    // A free draft voice that reads too fast: make it again once (free; a changed draft rate re-makes the audio).
+    fix: long.length ? {step: 'visuals', instruction} : fastWpm && o.freeVoice ? {step: 'voice', instruction: 'Make the free draft voice again at the current draft rate.'} : null,
     ...(fastWpm ? {advice: o.freeVoice
       ? `The free draft voice speaks too fast for the standard. Lower DRAFT_RATE_${(o.lang ?? 'en').toUpperCase().replace('-', '_')} (or ESPEAK_SPEED on Linux) and run Voice again with --force.`
       : 'Slow the voice down (channel.yaml voices: speed) or trim the narration, then run Voice again.'} : {}),
