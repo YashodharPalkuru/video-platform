@@ -410,3 +410,6 @@ const listen = (port: number, tries: number) => {
   server.listen(port, HOST);
 };
 listen(PORT, flag('port') ? 0 : 10);
+// Ctrl-C / kill: running queues stop their jobs on the same signal (src/queue/runner.ts), then the studio exits.
+// Without this the open server kept the process alive. Autopilot resumes on the next start; stopped steps run again.
+for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => { console.log(`vp studio: ${sig}, stopping`); server.close(); setTimeout(() => process.exit(0), 1500); });

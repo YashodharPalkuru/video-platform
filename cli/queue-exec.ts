@@ -31,7 +31,8 @@ export const createExecutor = (o: ExecutorOptions = {}): Executor => (job, {root
   const args = [...job.args, ...(job.paid && confirmPaid ? ['--confirm'] : [])];
   const cmd = claude ? [o.claudeBin ?? 'claude', ...args] : (o.vpCommand?.(root, args) ?? [process.execPath, defaultVpBin(), ...args]);
   out.write(`\n=== ${new Date().toISOString()} ${claude ? 'claude -p' : `vp ${args.join(' ')}`}\n`);
-  const childEnv = {...process.env, ...env, FORCE_COLOR: '0'};
+  // No __pycache__ in the platform's skill folders when a run calls their Python helpers.
+  const childEnv = {...process.env, ...env, FORCE_COLOR: '0', PYTHONDONTWRITEBYTECODE: '1'};
   const child = spawn(cmd[0], cmd.slice(1), {cwd: root, env: claude ? claudeEnv(childEnv) : childEnv, stdio: ['ignore', 'pipe', 'pipe']});
   let tail = '';
   const keep = (s: string) => { out.write(s); tail = (tail + s).slice(-4000); };
