@@ -76,7 +76,8 @@ Rule of two: a NEW-CHANNEL piece moves to video-core when a second video or chan
 Allowed: public-domain agency media (NASA, NOAA, USGS; ESA where marked) credited in the description; OpenStreetMap data (ODbL, "© OpenStreetMap contributors" on screen and in the description); Wikimedia Commons CC0 or CC BY only (author + licence in the description); own work.
 Banned: brand device look-alikes and logos as subjects; YouTube or TV screenshots; unlicensed stock; AI images of real people or events presented as real. The playbook may tighten this list.
 
-`assets.json` entry: `id, file, sourceUrl, licence, attribution, usedIn` (scene ids). The publish pack copies the attributions.
+Real images: aim for at least one real image (photo, archive scan, footage, GIF or cutout) per section, more in history and "what it looks like" beats. Find them with `vp media search "<query>"` (NASA, The Met, Commons, Library of Congress, Pexels, Pixabay), take one with `vp media get <n> --as <name>`, which writes the licence record. Use them in the storyboard as `media/<file>` with `Photo` (treatment `mono` default, `duotone` for people and places, `accent` for the section's hero object, `print` for engravings and documents), `Cutout` (objects and portraits as stickers), `Broll` (full-bleed footage, `photo` ground) or `Gif`. Never leave a frame's colour to the image: `treatment: "none"` only when colour is the point.
+`vp media check <video>` must pass (exit 0). Exit 3 means a file needs a person (people, logos, share-alike): list it in your summary and do not clear it yourself. `vp media credits <video>` gives the credit lines for the publish pack.
 
 ## 4. Style frames (human gate)
 

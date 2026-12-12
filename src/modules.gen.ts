@@ -4,6 +4,7 @@ import assets from './assets/module';
 import engine from './engine/module';
 import factcheck from './factcheck/module';
 import ledger from './ledger/module';
+import media from './media/module';
 import qa from './qa/module';
 import queue from './queue/module';
 import scaffold from './scaffold/module';
@@ -13,4 +14,4 @@ import studio from './studio/module';
 import youtube from './youtube/module';
 
 /** All platform modules, in help/table order. */
-export const MODULES: VpModule[] = [assets, engine, factcheck, ledger, qa, queue, scaffold, shorts, standard, studio, youtube].sort((a, b) => (a.order ?? 50) - (b.order ?? 50) || a.id.localeCompare(b.id));
+export const MODULES: VpModule[] = [assets, engine, factcheck, ledger, media, qa, queue, scaffold, shorts, standard, studio, youtube].sort((a, b) => (a.order ?? 50) - (b.order ?? 50) || a.id.localeCompare(b.id));
