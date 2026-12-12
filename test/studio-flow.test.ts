@@ -268,3 +268,11 @@ test('autopilot: no second send-back (and no fix counted) while the lead is stil
   const acts = autopilotTick(v, [run('lead:visuals', 'running')], newPilot('c', 'v'));
   assert.ok(!acts.some((a) => a.kind === 'reset' || a.kind === 'block'), JSON.stringify(acts));
 });
+
+test('autopilot: Claude\'s usage limit stops at once with the reset time, no retry', () => {
+  const v = video({topic: approved(), research: {status: 'review', outputs: [out('research.md', T0)], updated: T0}});
+  const failed = run('research', 'failed', {log: ["You've hit your 5-hour limit · resets 12:10am (Asia/Calcutta)", '✗ Research failed (exit 1)'], queuedAt: new Date(T0 + 5000).toISOString(), endedAt: new Date(T0 + 9000).toISOString()});
+  const acts = autopilotTick(v, [failed], newPilot('c', 'v'));
+  assert.equal(acts.at(-1)!.kind, 'block', JSON.stringify(acts));
+  assert.match((acts.at(-1) as any).message, /usage limit is reached \(resets 12:10am \(Asia\/Calcutta/);
+});
