@@ -105,5 +105,5 @@ frames, contact sheets, next-best runs, and buttons for the commands above.
 
 - The picker reads narration and structure, not pictures. A scene that needs the previous scene's picture to make
   sense will not be caught; use `shorts.avoid` or `vertical.skip`.
-- Final renders are held to the same visual standard as long videos (`docs/standard.md`). Its framing limits were
-  set on 16:9 videos; a vertical profile is not defined yet.
+- Final renders are held to the visual standard (`docs/standard.md`) with its vertical framing profile
+  (`standard.vertical`, proposed 12 Dec 2026, to be confirmed).

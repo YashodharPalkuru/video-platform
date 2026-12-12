@@ -25,6 +25,8 @@ until it read as "a video, not a PowerPoint". The reference measurements live in
 | `pace.maxBeatGapS` | 2.8 s | yes, fails a final render |
 | `framing.solid` | `[0.08, 0.15]` (8–15% of the screen) | yes; `null` = not checked |
 | `framing.focalBand` | `[0.45, 0.55]` (centre of content, across) | yes; `null` = not checked |
+| `vertical.framing.solid` | `[0.04, 0.15]` for vertical renders (Shorts). **Proposed**, see §2 | yes; `null` = not checked |
+| `vertical.framing.focalBand` | `[0.40, 0.52]` for vertical renders. **Proposed** | yes; `null` = not checked |
 | `factcheck.wpm` | target 155, max 175 wpm | `vp check` warns |
 | `factcheck.screenWords` | 6 words per on-screen string | `vp check` warns |
 | `factcheck.sceneSeconds` | 15 s of narration per scene | `vp check` warns |
@@ -59,6 +61,24 @@ standard:
 10. **Fill the frame:** content spans at least half the frame, and 8–15% of the screen is solid content (clearly
     different from the background), not faint tints.
 11. **No text over the hero object:** cards and readouts sit beside it, on whichever side has room.
+
+### Vertical (9:16, Shorts). Proposed 12 Dec 2026, not yet confirmed by the owner
+
+A render taller than wide is held to `vertical.framing` instead of `framing`; pace (§1) is the same.
+
+12. **Keep clear of the Shorts UI:** top 15% (search, channel), bottom 33% (title, description, sound), right 18%
+    (like, comment, share). Content sits between the top zone and the burned-in captions; captions sit just above
+    the bottom zone.
+13. **Solid content 4–15%.** The UI zones leave about 40% of the frame for content plus captions, against about 75%
+    in 16:9, so the 8% floor scales to about 4%. The ceiling stays.
+14. **Focal point 40–52% across.** The usable width runs from 9% to 82%, so its centre is about 45%, left of the
+    frame's middle.
+
+How the numbers were set (assumptions, not measured on reference channels): the zones come from docs/video.md in
+design-studio, from secondary sources (YouTube's overlay guide could not be fetched). YouTube's own rule is only
+"square or vertical, up to 3 minutes" ([Help 15424877](https://support.google.com/youtube/answer/15424877)). First
+check: 6 example shorts (text-only, `vp shorts`) scored solid 2–5% and centre 41–47%. Text-only scenes still fail the
+floor, which is the intent: a short needs a picture, not only words. Re-measure on real Shorts before confirming.
 
 ## 3. Sizes (share of frame height; the channel's tokens set the exact px)
 
