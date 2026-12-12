@@ -8,7 +8,7 @@
  */
 
 /** What a line is for. Free text is allowed so new modules can add kinds without a platform change. */
-export type CostKind = 'voice' | 'audition' | 'render' | 'api' | 'other' | (string & {});
+export type CostKind = 'voice' | 'audition' | 'render' | 'claude' | 'api' | 'other' | (string & {});
 
 export type CostEntry = {
   /** ISO time the cost happened. */
@@ -34,6 +34,14 @@ export type CostEntry = {
   note?: string;
   /** Queue job that caused it (set automatically from VP_QUEUE_JOB when a queue runs the command). */
   job?: string;
+  /** Claude runs (kind claude): tokens of this run, and Claude Code's estimate at API prices. NOT money on a plan:
+   *  reported apart from spend and never counted against budget caps (src/ledger/claude.ts). */
+  tokens?: {input: number; output: number; cacheRead: number; cacheWrite: number};
+  apiEquivalentUsd?: number;
+  /** Claude session and its running totals (a resumed session reports the whole session; the next run subtracts). */
+  session?: string;
+  sessionUsd?: number;
+  sessionTokens?: {input: number; output: number; cacheRead: number; cacheWrite: number};
 };
 
 export const isCostEntry = (x: unknown): x is CostEntry => {

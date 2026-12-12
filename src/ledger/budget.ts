@@ -12,6 +12,7 @@ export const spendSoFar = (entries: CostEntry[], slug: string, pricing: Pricing,
   const month = now.toISOString().slice(0, 7);
   let monthUsd = 0, videoUsd = 0;
   for (const e of entries) {
+    if (e.kind === 'claude') continue; // API-equivalent on a plan, not money
     const {usd} = costOf(e, pricing.prices);
     if (e.at.slice(0, 7) === month) monthUsd += usd;
     if (e.slug === slug) videoUsd += usd;
