@@ -25,7 +25,12 @@ export type VarietyStats = {
 export type VarietyResult = {ok: boolean; skipped: boolean; fails: string[]; stats: VarietyStats};
 
 export const sectionOf = (s: {id: string; section?: string}) => s.section ?? s.id.split('-')[0];
-export const groundOf = (s: {ground?: string}, sb: {meta: {theme: string}}) => s.ground ?? sb.meta.theme;
+/** Names that draw the same ground (video-core GROUND_ALIASES): `dark` is `ink`, so dark -> ink is not a ground change. */
+export const GROUND_ALIASES: Record<string, string> = {dark: 'ink'};
+export const groundOf = (s: {ground?: string}, sb: {meta: {theme: string}}) => {
+  const g = s.ground ?? sb.meta.theme;
+  return GROUND_ALIASES[g] ?? g;
+};
 
 const longestRun = (xs: string[], ids: string[]): [string, number, string] => {
   let best: [string, number, string] = ['', 0, ''];

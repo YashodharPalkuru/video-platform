@@ -51,6 +51,9 @@ A ground is the scene's background (`scene.ground`; unset = `meta.theme`). Names
 | `deep` | Electronics, computing, data, "inside the machine" |
 | `accent` | At most one or two beats per video: the thesis, the twist, a section title |
 | `photo` | The scene fills the frame with treated media (photo, b-roll, map) |
+| `light` | Calm explanation on Monodot off-white (cooler, flatter than paper) |
+
+`dark` is an old name for `ink`: same look, so the variety gate counts them as one ground.
 
 A typical rotation: cold open `ink` or `photo` → primer `paper` → mechanism `blueprint` or `deep` → history `paper` with treated archival images → twist `accent` beat then `ink` → close `paper`. Break long sections every 2–3 scenes (`paper` ↔ `ink`, or a `photo` beat).
 

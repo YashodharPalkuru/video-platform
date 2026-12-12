@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Channel} from '../src/schema/channel';
 import {Storyboard} from '../src/schema/storyboard';
-import {checkVariety, varietyStats, describeVariety, sectionOf} from '../src/standard/variety';
+import {checkVariety, varietyStats, describeVariety, sectionOf, groundOf} from '../src/standard/variety';
 import {validateStoryboard} from '../src/engine/validate';
 import {buildPlan} from '../src/engine/plan';
 import {z} from 'zod';
@@ -19,8 +19,8 @@ const same = board(Array.from({length: 16}, (_, i) => ({id: `${['cold', 'primer'
 test('variety: one ground, no section transitions and repeated layouts fail with named fixes', () => {
   const r = checkVariety(same, rules);
   assert.equal(r.ok, false);
-  assert.match(r.fails.join('\n'), /16 scenes in a row on "dark" from cold-01/);
-  assert.match(r.fails.join('\n'), /1 ground \(dark\), need 4\+/);
+  assert.match(r.fails.join('\n'), /16 scenes in a row on "ink" from cold-01/);
+  assert.match(r.fails.join('\n'), /1 ground \(ink\), need 4\+/);
   assert.match(r.fails.join('\n'), /section opens on the same ground .*: primer-01, mech-01, close-01/);
   assert.match(r.fails.join('\n'), /no transition into section start: primer-01, mech-01, close-01/);
   assert.match(r.fails.join('\n'), /Chips in 8 of 16 scenes \(max 3, 20%\)/);
@@ -60,4 +60,10 @@ test('ground: planned per scene (default = theme), unknown grounds rejected by v
   const r = validateStoryboard(raw, reg as never, undefined, undefined, undefined, ['paper', 'ink']);
   assert.deepEqual(r.issues.filter((i) => i.level === 'error').map((i) => i.msg), ['ground "neon" is not one of the channel\'s: light, dark, paper, ink']);
   assert.equal(validateStoryboard(raw, reg as never).ok, true, 'no channel list = any name');
+});
+
+test('variety: dark and ink are one ground (alias), so switching between them is not a change', () => {
+  assert.equal(groundOf({ground: 'dark'}, {meta: {theme: 'light'}}), 'ink');
+  assert.equal(groundOf({}, {meta: {theme: 'dark'}}), 'ink');
+  assert.equal(groundOf({ground: 'paper'}, {meta: {theme: 'dark'}}), 'paper');
 });
