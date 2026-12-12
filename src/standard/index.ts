@@ -7,6 +7,15 @@ export type StandardScores = {
   longestFrozenS: number; longestGapS: number; sPerBeat: number;
   solidMedian?: number; centreX?: number; centreY?: number;
   margins?: {left: number; right: number; top: number; bottom: number};
+  /** Narration words per minute of speech. */
+  speechWpm?: number;
+};
+
+/** Narration speed from a render plan: words / speaking time, where speaking time is first to last word of each scene. */
+export const speechWpm = (plan: {fps: number; scenes: {words: {from: number; to: number}[]}[]}) => {
+  let words = 0, frames = 0;
+  for (const s of plan.scenes) if (s.words.length) { words += s.words.length; frames += s.words[s.words.length - 1].to - s.words[0].from; }
+  return frames > 0 ? Math.round(words / (frames / plan.fps / 60)) : undefined;
 };
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -22,6 +31,7 @@ export const checkScores = (s: Partial<StandardScores>, std: Standard) => {
   const {pace, framing} = std;
   if (s.longestFrozenS != null && s.longestFrozenS > pace.maxFrozenS) fails.push(`still ${s.longestFrozenS}s > ${pace.maxFrozenS}s`);
   if (s.longestGapS != null && s.longestGapS > pace.maxBeatGapS) fails.push(`gap ${s.longestGapS}s > ${pace.maxBeatGapS}s`);
+  if (s.speechWpm != null && pace.maxWpm != null && s.speechWpm > pace.maxWpm) fails.push(`narration ${s.speechWpm} wpm > ${pace.maxWpm}`);
   if (outside(s.solidMedian, framing.solid)) fails.push(`solid ${pct(s.solidMedian!)} outside ${pct(framing.solid![0])}-${pct(framing.solid![1])}`);
   if (outside(s.centreX, framing.focalBand)) fails.push(`centre ${pct(s.centreX!)} outside ${pct(framing.focalBand![0])}-${pct(framing.focalBand![1])}`);
   return {ok: fails.length === 0, fails};
@@ -32,6 +42,7 @@ export const describeScores = (s: StandardScores, std: Standard, r: {ok: boolean
   const parts = [`still ${s.longestFrozenS}s (max ${std.pace.maxFrozenS}s)`, `gap ${s.longestGapS}s (max ${std.pace.maxBeatGapS}s)`];
   if (s.solidMedian != null) parts.push(`solid ${pct(s.solidMedian)}${std.framing.solid ? ` (${pct(std.framing.solid[0])}-${pct(std.framing.solid[1])})` : ''}`);
   if (s.centreX != null && s.centreY != null) parts.push(`centre ${pct(s.centreX)}, ${pct(s.centreY)}`);
+  if (s.speechWpm != null) parts.push(`narration ${s.speechWpm} wpm${std.pace.maxWpm != null ? ` (max ${std.pace.maxWpm})` : ''}`);
   if (s.margins) parts.push(`margins l/r/t/b ${[s.margins.left, s.margins.right, s.margins.top, s.margins.bottom].map(pct).join('/')}`);
   return `standard v${std.version}: ${parts.join(' · ')}  ${r.ok ? 'PASS' : 'FAIL: ' + r.fails.join('; ')}`;
 };
@@ -51,7 +62,7 @@ export const standardOverrides = (std: Standard): string[] => {
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   const out: string[] = [];
   if (std.version !== d.version) out.push('version');
-  for (const k of ['maxFrozenS', 'maxBeatGapS'] as const) if (std.pace[k] !== d.pace[k]) out.push(`pace.${k}`);
+  for (const k of ['maxFrozenS', 'maxBeatGapS', 'maxWpm'] as const) if (std.pace[k] !== d.pace[k]) out.push(`pace.${k}`);
   for (const k of ['solid', 'focalBand'] as const) if (!same(std.framing[k], d.framing[k])) out.push(`framing.${k}`);
   for (const k of ['solid', 'focalBand'] as const) if (!same(std.vertical.framing[k], d.vertical.framing[k])) out.push(`vertical.framing.${k}`);
   return out;
@@ -61,5 +72,5 @@ export const standardOverrides = (std: Standard): string[] => {
 export const describeStandard = (std: Standard) => {
   const r = (x: readonly [number, number] | null) => (x ? `${pct(x[0])}-${pct(x[1])}` : 'not checked');
   const o = standardOverrides(std);
-  return `standard v${std.version}: still <= ${std.pace.maxFrozenS}s, gap <= ${std.pace.maxBeatGapS}s, solid ${r(std.framing.solid)}, centre ${r(std.framing.focalBand)}; vertical solid ${r(std.vertical.framing.solid)}, centre ${r(std.vertical.framing.focalBand)} (platform default${o.length ? `; channel overrides ${o.join(', ')}` : ''})`;
+  return `standard v${std.version}: still <= ${std.pace.maxFrozenS}s, gap <= ${std.pace.maxBeatGapS}s, narration <= ${std.pace.maxWpm ?? 'any'} wpm, solid ${r(std.framing.solid)}, centre ${r(std.framing.focalBand)}; vertical solid ${r(std.vertical.framing.solid)}, centre ${r(std.vertical.framing.focalBand)} (platform default${o.length ? `; channel overrides ${o.join(', ')}` : ''})`;
 };
