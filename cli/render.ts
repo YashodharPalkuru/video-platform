@@ -6,7 +6,7 @@
 import {OUT, loadChannel} from './channel';
 import {logLedger} from './ledger';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
-import {checkScores, describeScores, withReviewScores, type StandardScores} from '../src/standard';
+import {checkScores, describeScores, standardFor, withReviewScores, type StandardScores} from '../src/standard';
 import {scoreVideo} from './score';
 import {availableParallelism} from 'node:os';
 import {join} from 'node:path';
@@ -20,14 +20,15 @@ import {arg, browserExecutable, chromiumOptions, fileArg, getBundle, getComposit
  * channel.yaml `standard` and writes them to out/<slug>/<lang>/render[-draft].json (and the review manifest, if the
  * channel has paths.review). A final render that breaks the standard fails; a draft only warns.
  */
-export const standardCheck = (file: string, manifest: string, mode: Mode, extra: Record<string, unknown> = {}) => {
-  const std = loadChannel().standard;
+export const standardCheck = (file: string, manifest: string, mode: Mode, extra: Record<string, unknown> = {}, size?: {width: number; height: number}) => {
+  const std = standardFor(loadChannel().standard, size); // vertical renders use standard.vertical framing
   let scores: StandardScores;
   try { scores = scoreVideo(file); } catch (e) { console.log(`  warn standard check did not run (${(e as Error).message})`); return null; }
   const r = checkScores(scores, std);
   console.log(`  ${describeScores(scores, std, r)}`);
   const checkedAt = new Date().toISOString();
-  writeFileSync(manifest, JSON.stringify({file, mode, standard: std.version, checkedAt, ...r, scores, ...extra}, null, 2));
+  const profile = size && size.height > size.width ? 'vertical' : 'landscape';
+  writeFileSync(manifest, JSON.stringify({file, mode, standard: std.version, profile, checkedAt, ...r, scores, ...extra}, null, 2));
   return {...r, scores, checkedAt, version: std.version};
 };
 const reviewScores = (slug: string, mode: Mode, entry: Parameters<typeof withReviewScores>[2]) => {
@@ -73,7 +74,7 @@ export const runRender = async (file: string, langs?: Lang[], mode: Mode = 'fina
     for (const w of plan.warnings) console.log(`  warn ${w}`);
     const seconds = Math.round((Date.now() - t0) / 1000), videoS = plan.durationInFrames / plan.fps;
     logLedger({at: new Date().toISOString(), provider: 'render', kind: 'render', slug: sb.meta.slug, lang, scene: mode, seconds, videoS}); // machine time; learns render speed for queue estimates
-    const res = standardCheck(out, join(dir, `render${q.suffix}.json`), mode, {lang, seconds, videoS});
+    const res = standardCheck(out, join(dir, `render${q.suffix}.json`), mode, {lang, seconds, videoS}, {width: comp.width, height: comp.height});
     if (res) reviewScores(sb.meta.slug, mode, {version: res.version, ok: res.ok, fails: res.fails, scores: res.scores, checkedAt: res.checkedAt});
     if (res && !res.ok && mode === 'final') {
       if (allowBelow) console.log('  warn final render is below the visual standard (--allow-below-standard)');

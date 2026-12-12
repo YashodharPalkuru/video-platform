@@ -43,6 +43,11 @@ export const DEFAULT_STANDARD = {
   version: '1.0',
   pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8},
   framing: {solid: [0.08, 0.15] as [number, number], focalBand: [0.45, 0.55] as [number, number]},
+  /**
+   * Vertical frames (9:16 Shorts). PROPOSED 12 Dec 2026, not yet confirmed: the Shorts UI keeps ~half the frame clear
+   * (top 15%, bottom 33%, right 18%), so less of it is solid and the usable centre sits left of the middle. See docs/standard.md §2.
+   */
+  vertical: {framing: {solid: [0.04, 0.15] as [number, number], focalBand: [0.4, 0.52] as [number, number]}},
 } as const;
 /** Measurable visual standard checked on every render (scores from cli/motion_bench.py). */
 export const Standard = z.object({
@@ -61,6 +66,13 @@ export const Standard = z.object({
     solid: Range.nullable().default(DEFAULT_STANDARD.framing.solid),
     /** Horizontal centre of content, share of width, [min, max]. null = not checked. */
     focalBand: Range.nullable().default(DEFAULT_STANDARD.framing.focalBand),
+  }).prefault({}),
+  /** Framing limits for vertical renders (height > width, e.g. Shorts). Pace is the same for every shape. */
+  vertical: z.object({
+    framing: z.object({
+      solid: Range.nullable().default(DEFAULT_STANDARD.vertical.framing.solid),
+      focalBand: Range.nullable().default(DEFAULT_STANDARD.vertical.framing.focalBand),
+    }).prefault({}),
   }).prefault({}),
 });
 export type Standard = z.infer<typeof Standard>;
