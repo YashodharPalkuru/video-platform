@@ -9,6 +9,7 @@ import {existsSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import type {RunState, ClaudeInfo} from '../src/studio/api-types';
 import {stepById} from '../src/studio/steps';
+import {dependents} from '../src/studio/flow';
 import {loadChannelAt} from '../src/studio/state';
 import {readApprovals, readComments} from '../src/studio/review';
 import {claudeArgs, claudeEnv, claudePrompt, reviewPrompt} from '../src/studio/claude';
@@ -20,6 +21,8 @@ export type RunnerOpts = {platform: string; design?: string; workspace: string};
 const MAX_LOG = 200;
 /** First arg of a job that runs with the studio's own vp (src/studio/steps.ts platformVp). */
 const PLATFORM_VP = '@studio-vp';
+/** Steps made from this one (directly or not), by name: not this step's job. */
+const laterNames = (id: string) => dependents(id).map((d) => stepById(d)?.name ?? d);
 const NOISE = /Memory reported|docker run|lower amount|differing memory|^=== /;
 
 export class Runner {
@@ -92,6 +95,9 @@ export class Runner {
   }
 
   /** vp for this channel: its own pinned copy (node_modules/.bin/vp) when installed, else the workspace's platform repo. */
+  /** The vp a Claude step should call: the studio's own, run from the channel folder (Claude's working directory). */
+  private vpForClaude = () => `node "${join(this.opts.platform, 'cli', 'vp.mjs')}" --channel .`;
+
   private vp(root: string, args: string[]) {
     // PLATFORM_VP first arg (set by start() for platformVp steps; kept in queue.json so a resumed job does the same).
     if (args[0] === PLATFORM_VP) {
@@ -123,7 +129,7 @@ export class Runner {
       if (!step) throw new Error(`unknown step ${o.step}`);
       const info = this.claudeInfo();
       if (!info?.available) throw new Error(info?.note ?? 'Claude Code is not available');
-      prompt = reviewPrompt({step, slug: o.slug, videosDir: ch.paths.videos, files: o.review.files, langs: ch.languages});
+      prompt = reviewPrompt({step, slug: o.slug, videosDir: ch.paths.videos, files: o.review.files, langs: ch.languages, later: laterNames(step.id)});
       const args = claudeArgs({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: process.env.STUDIO_CLAUDE_MODEL, readOnly: true});
       job = {slug: o.slug, step: `review:${step.id}`, kind: 'claude', args, after: [], slot: 'claude'};
       origin = {by: 'studio', channel: o.channel, slug: o.slug, step: `review:${step.id}`, runner: 'claude', label: `Check ${step.name} (Autopilot)`, command: `claude -p "<review ${step.id}>" (read-only)`};
@@ -150,6 +156,7 @@ export class Runner {
           comments: readComments(join(vdir, 'comments.json')).comments,
           changesNote: (() => { const d = readApprovals(join(vdir, 'approvals.json')).steps[step.id]; return d?.status === 'changes' ? d.note : undefined; })(),
           instruction: o.extra?.instruction?.slice(0, 4000),
+          vp: this.vpForClaude(), later: laterNames(step.id),
         });
         // Same step again: continue the last Claude session, so it remembers the previous round (unless "fresh").
         const last = mine.find(({r}) => r.step === step.id && r.runner === 'claude' && r.session && r.status === 'done')?.r;

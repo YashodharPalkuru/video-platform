@@ -22,6 +22,8 @@ Output in `videos/<slug>/localize/`:
 2. `review.md`: one row per scene and language: confidence, length ratio, flags, the decision behind each adaptation, a blank reviewer column.
 3. Validator output pasted at the end of `review.md`.
 
+Each run rewrites `review.md` to the current state: no notes left over from an earlier round (resolved conflicts, decisions already made). Pronunciation is checked later, at the Voice step; list risky words (acronyms, names) in `review.md` for it, but do not generate voice here.
+
 Workflow: write `adaptations.md` → one draft per language (`draft-<lang>.json`: `{lang, title, scenes:[{id, narration, text:{key:..}, confidence, note}]}`; languages can be drafted in parallel) → `python3 merge.py <storyboard> <out_dir> draft-<lang>.json ...` → tighten lines flagged >1.5× → re-run merge → `vp validate <slug>` and `vp check <slug>`.
 
 ## Method

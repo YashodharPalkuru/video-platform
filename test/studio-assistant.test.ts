@@ -60,3 +60,14 @@ test('chat: Claude answers in the chat, its actions wait for Approve, and run on
   await assert.rejects(chat.decide(c, m.id, 0, true), /already done/);
   assert.equal(done.length, 1);
 });
+
+test('step prompts: the studio vp, later steps are not this step\'s job, denied tool calls show in the log', async () => {
+  const {claudePrompt, reviewPrompt, readStreamLine} = await import('../src/studio/claude');
+  const p = claudePrompt({step: {id: 'localize', name: 'Localize', gate: 'g', skill: 'video-localize'}, slug: 'v', videosDir: 'videos', runId: 'r', comments: [], langs: ['en', 'hi'], vp: 'node "/p/cli/vp.mjs" --channel .', later: ['Voice', 'Render']});
+  assert.match(p, /Run vp as: node "\/p\/cli\/vp.mjs" --channel \. <command>/);
+  assert.match(p, /not yours to do or wait for: Voice, Render/);
+  assert.match(p, /Do not edit code/);
+  assert.match(reviewPrompt({step: {id: 'localize', name: 'Localize', gate: 'g'}, slug: 'v', videosDir: 'videos', files: [], langs: ['hi'], later: ['Voice']}), /Never require what later steps do \(Voice\)/);
+  const e = readStreamLine(JSON.stringify({type: 'result', result: 'ok', permission_denials: [{tool_name: 'Bash', tool_input: {command: 'node_modules/.bin/vp validate v'}}]}));
+  assert.match(e.log!, /not allowed: Bash node_modules\/.bin\/vp validate v/);
+});
