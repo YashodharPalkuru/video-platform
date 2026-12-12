@@ -3,7 +3,7 @@
  * keyboard review: ← → move, A approves, C asks for changes. Decisions land in approvals.json, notes in comments.json.
  */
 import {useEffect, useMemo, useState} from 'react';
-import {Button, Chip, EmptyState, IconButton, Text} from '@studio/monodot-react';
+import {Button, Chip, EmptyState, IconButton, Text, useToast} from '@studio/monodot-react';
 import type {SceneState} from '../../../src/studio/api-types';
 import type {VideoCtx} from './VideoPage';
 import {Status} from '../status';
@@ -11,6 +11,7 @@ import {Decide} from '../parts/Decide';
 import {CommentBox, CommentList} from '../parts/Comments';
 import {api} from '../api';
 import {langName, secs} from '../format';
+import {appendSpoken, TalkPill, useHoldToTalk} from '../parts/Dictation';
 
 type Filter = 'all' | 'todo' | 'changes' | 'comments';
 const FILTERS: {id: Filter; label: string; test: (s: SceneState) => boolean}[] = [
@@ -110,6 +111,13 @@ function SceneFocus({ctx, index}: {ctx: VideoCtx; index: number}) {
     addEventListener('keydown', on);
     return () => removeEventListener('keydown', on);
   }, [ctx, prev, next]);
+  // Hold V and talk: the words become a comment on this scene (step Visuals, this language).
+  const toast = useToast();
+  const talk = useHoldToTalk(async (spoken) => {
+    const text = appendSpoken('', spoken);
+    try { const {comment} = await api.comment(ctx.channel, ctx.slug, {scene: s.id, lang: ctx.lang, step: 'visuals', text}); ctx.upsertComment(comment); toast(`Comment saved on ${s.id}`); }
+    catch (e) { toast((e as Error).message, {variant: 'error'}); }
+  });
   // Approving moves on to the next scene: the review rhythm is approve, next, approve.
   const [last, setLast] = useState({id: s.id, status: s.status});
   useEffect(() => {
@@ -153,7 +161,8 @@ function SceneFocus({ctx, index}: {ctx: VideoCtx; index: number}) {
           )}
           {s.note && <Text as="p" variant="body-s" tone="secondary">Note: {s.note}</Text>}
           <Decide ctx={ctx} kind="scene" id={s.id} state={s.status} lang={ctx.lang} />
-          <Text variant="caption" tone="secondary">Keys: A approve · C ask for changes · ← → move · Esc grid</Text>
+          <Text variant="caption" tone="secondary">Keys: A approve · C ask for changes · {talk.supported ? 'hold V to talk a comment · ' : ''}← → move · Esc grid</Text>
+          <TalkPill d={talk} target={`comment on ${s.id}`} />
           <CommentList channel={ctx.channel} slug={ctx.slug} comments={comments} onChange={ctx.upsertComment} />
           <CommentBox channel={ctx.channel} slug={ctx.slug} target={{scene: s.id, lang: ctx.lang, step: 'visuals'}} onDone={ctx.upsertComment} placeholder={`Note on ${s.id} (${langName(ctx.lang)})`} />
         </div>

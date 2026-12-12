@@ -24,7 +24,7 @@ export function ChannelPage({channel, ws, onCreated}: {channel: ChannelInfo; ws:
         <Table caption="Videos" rowKey="slug" rows={channel.videos.map((v) => ({...v, key: v.slug}))} columns={[
           {key: 'title', label: 'Video', render: (v) => <a href={`#/${channel.id}/${v.slug}`} className="st-link-strong">{v.title}</a>},
           {key: 'current', label: 'Next', render: (v) => v.current ? <span className="st-row"><Text variant="body-s">{v.current.name}</Text><Status value={v.current.status} /></span> : <Text variant="body-s">Done</Text>},
-          {key: 'progress', label: 'Approved', render: (v) => <span className="st-row"><Progress label={`${v.progress.done} of ${v.progress.total} steps approved`} value={v.progress.done} max={v.progress.total} variant="dots" segments={v.progress.total} /></span>},
+          {key: 'progress', label: 'Approved', render: (v) => <span className="st-row"><Progress className="st-progress" label={`${v.progress.done} of ${v.progress.total} steps approved`} value={v.progress.done} max={v.progress.total} /><Text variant="body-s" tone="secondary">{v.progress.done}/{v.progress.total}</Text></span>},
           {key: 'langs', label: 'Languages', render: (v) => v.langs.map(langName).join(', ')},
           {key: 'updated', label: 'Changed', render: (v) => ago(v.updated)},
         ]} />
@@ -42,7 +42,7 @@ export function ChannelPage({channel, ws, onCreated}: {channel: ChannelInfo; ws:
         </div>
         <div className="st-row st-wrap">
           {(channel.languages ?? []).map((l) => <Badge key={l} variant="outline">{langName(l)}</Badge>)}
-          <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>New video</Button>
+          <Button variant="inverse" icon="plus" onClick={() => setCreating(true)}>New video</Button>
         </div>
       </header>
       <NewVideo channel={channel.id} open={creating} onClose={() => setCreating(false)} onCreated={onCreated} />
@@ -70,7 +70,7 @@ function NewVideo({channel, open, onClose, onCreated}: {channel: string; open: b
   };
   return (
     <Dialog open={open} onClose={onClose} title="New video"
-      actions={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} disabled={!slug} onClick={create}>Create</Button></>}>
+      actions={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="inverse" loading={busy} disabled={!slug} onClick={create}>Create</Button></>}>
       <div className="st-stack">
         <Input label="Working title" value={title} onChange={(e) => setTitle(e.target.value)} hint={slug ? `Folder: videos/${slug}/` : 'You can change it later'} autoFocus />
         <Textarea label="Idea" optional rows={3} value={idea} onChange={(e) => setIdea(e.target.value)} hint="A line or two for the Topic step: the angle, who it is for." />

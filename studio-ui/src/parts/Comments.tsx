@@ -4,6 +4,7 @@ import {Button, Icon, Text, Textarea, useToast} from '@studio/monodot-react';
 import type {Comment} from '../../../src/studio/api-types';
 import {api} from '../api';
 import {ago, secs} from '../format';
+import {appendSpoken, MicButton} from './Dictation';
 
 export type CommentTarget = {step?: string; scene?: string; lang?: string; time?: number; file?: string};
 
@@ -23,6 +24,8 @@ export function CommentBox({channel, slug, target, onDone, placeholder, autoFocu
       <Textarea label="Comment" rows={2} value={text} placeholder={placeholder ?? 'What should change? The next run reads this.'} autoFocus={autoFocus}
         onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submit(); }} />
       <div className="st-row st-end">
+        <MicButton what="the comment" onText={(w) => setText((t) => appendSpoken(t, w))} />
+        <span className="st-grow" />
         <Text variant="caption" tone="secondary">⌘↵ to send</Text>
         <Button size="sm" variant="secondary" icon="send" loading={busy} disabled={!text.trim()} onClick={submit}>Add comment</Button>
       </div>

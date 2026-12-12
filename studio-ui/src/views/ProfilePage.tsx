@@ -60,7 +60,7 @@ function Start({s, channel, reload, open}: {s: ChannelSettings; channel: Channel
   const voices = Object.keys(s.profile.voices).length;
   const items: {done: boolean | 'info'; title: string; body: string; action?: React.ReactNode}[] = [
     {done: s.installed, title: 'Install packages', body: s.installed ? 'Platform and video kit are installed in the channel.' : 'Installs the platform and video kit (needs the GitHub Packages token, see Setup).',
-      action: <Button size="sm" variant={s.installed ? 'ghost' : 'primary'} loading={install?.status === 'running'} onClick={async () => { try { setInstall(await api.install(channel.id)); } catch (e) { toast((e as Error).message, {variant: 'error'}); } }}>{s.installed ? 'Reinstall' : 'Install'}</Button>},
+      action: <Button size="sm" variant={s.installed ? 'ghost' : 'inverse'} loading={install?.status === 'running'} onClick={async () => { try { setInstall(await api.install(channel.id)); } catch (e) { toast((e as Error).message, {variant: 'error'}); } }}>{s.installed ? 'Reinstall' : 'Install'}</Button>},
     {done: voices > 0, title: 'Pick a narrator per language', body: voices ? `${voices} language${voices > 1 ? 's' : ''} have a voice.` : 'Drafts use a free voice; the final voice is your pick (Profile → Voices).', action: <Button size="sm" variant="ghost" onClick={() => open('profile')}>Profile</Button>},
     {done: !needKeys.length, title: 'Voice API keys', body: needKeys.length ? `Missing: ${needKeys.map((k) => k.label).join(', ')}.` : 'Every key your voices need is set (or none is needed yet).', action: <Button size="sm" variant="ghost" onClick={() => open('keys')}>Keys</Button>},
     {done: 'info', title: 'Rules for Claude', body: 'CLAUDE.md and playbook/ say how this channel writes, looks and sounds. Starter files are in place; make them yours.', action: <Button size="sm" variant="ghost" onClick={() => open('rules')}>Rules</Button>},
@@ -150,7 +150,7 @@ function ProfileForm({s, channel, onSaved}: {s: ChannelSettings; channel: Channe
       </Section>
       {err && <Alert variant="error" title="Not saved">{err}</Alert>}
       <div className="st-row st-sticky-actions">
-        <Button variant="primary" icon="check" loading={busy} onClick={save}>Save profile</Button>
+        <Button variant="inverse" icon="check" loading={busy} onClick={save}>Save profile</Button>
         <Text variant="caption" tone="secondary">Writes channel.yaml; comments and other settings stay as they are.</Text>
       </div>
     </div>
@@ -223,7 +223,7 @@ function Rules({s, channel, item, open}: {s: ChannelSettings; channel: ChannelIn
           <>
             <Textarea label={path} rows={22} value={text} onChange={(e) => setText(e.target.value)} className="st-editor" spellCheck={false} />
             <div className="st-row">
-              <Button variant="primary" icon="check" loading={busy} disabled={text === orig} onClick={save}>Save</Button>
+              <Button variant="inverse" icon="check" loading={busy} disabled={text === orig} onClick={save}>Save</Button>
               <Button variant="ghost" disabled={text === orig} onClick={() => setText(orig)}>Undo changes</Button>
               <Text variant="caption" tone="secondary">Saved in the channel repo; commit it with git like any file.</Text>
             </div>

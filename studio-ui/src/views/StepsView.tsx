@@ -1,14 +1,15 @@
 /** The workflow, one step at a time: what it made, what to check, approve or ask for changes, run it again. */
 import {useEffect, useState} from 'react';
-import {Alert, Badge, Button, Checkbox, Icon, Text, Textarea, useToast} from '@studio/monodot-react';
+import {Alert, Badge, Button, Checkbox, Icon, Select, Text, Textarea, useToast} from '@studio/monodot-react';
 import type {OutputFile, StepState} from '../../../src/studio/api-types';
 import type {VideoCtx} from './VideoPage';
-import {Status, StatusIcon} from '../status';
+import {Status, StatusIcon, statusLabel} from '../status';
 import {FileView} from '../parts/FileView';
 import {Decide} from '../parts/Decide';
 import {CommentBox, CommentList} from '../parts/Comments';
 import {ago, bytes, langName} from '../format';
 import {api} from '../api';
+import {appendSpoken, MicButton} from '../parts/Dictation';
 
 export function StepsView({ctx, item}: {ctx: VideoCtx; item?: string}) {
   const {video} = ctx;
@@ -16,6 +17,11 @@ export function StepsView({ctx, item}: {ctx: VideoCtx; item?: string}) {
   const running = (id: string) => video.runs.find((r) => r.step === id && (r.status === 'running' || r.status === 'queued'));
   return (
     <div className="st-split">
+      {/* Phones and narrow windows: one picker instead of a 12-row list above the work. */}
+      <div className="st-steps-pick">
+        <Select label={`Step ${video.steps.indexOf(current) + 1} of ${video.steps.length}`} value={current.id} onChange={(e) => ctx.open('steps', e.target.value)}
+          options={video.steps.map((s, i) => ({value: s.id, label: `${String(i + 1).padStart(2, '0')} ${s.name} · ${statusLabel(running(s.id) ? 'running' : s.status)}`}))} />
+      </div>
       <nav className="st-steps" aria-label="Steps">
         <ol>
           {video.steps.map((s, i) => (
@@ -78,7 +84,7 @@ function StepDetail({ctx, step}: {ctx: VideoCtx; step: StepState}) {
           </Text>
         </div>
         {step.status !== 'skip' && (
-          <Button variant={step.status === 'todo' ? 'primary' : 'secondary'} icon={step.runner === 'claude' ? 'zap' : 'play'} loading={!!run} onClick={start}>
+          <Button variant={step.status === 'todo' ? 'inverse' : 'secondary'} icon={step.runner === 'claude' ? 'zap' : 'play'} loading={!!run} onClick={start}>
             {run ? 'Running' : step.status === 'todo' ? `Run ${step.name.toLowerCase()}` : step.runner === 'claude' && comments.some((c) => c.status === 'open') ? 'Revise with comments' : 'Run again'}
           </Button>
         )}
@@ -95,7 +101,7 @@ function StepDetail({ctx, step}: {ctx: VideoCtx; step: StepState}) {
       )}
       {(step.id === 'visuals' || step.id === 'voice') && video.gates && <GateNote ctx={ctx} />}
 
-      {step.status !== 'skip' && step.outputs.length > 0 && <Decide ctx={ctx} kind="step" id={step.id} state={step.status} />}
+      {step.status !== 'skip' && step.outputs.length > 0 && <div className="st-decide-bar"><Decide ctx={ctx} kind="step" id={step.id} state={step.status} /></div>}
 
       {step.status !== 'skip' && (
         <details className="st-runopts">
@@ -103,6 +109,7 @@ function StepDetail({ctx, step}: {ctx: VideoCtx; step: StepState}) {
           <div className="st-stack">
             {step.runner === 'claude' && <>
               <Textarea label="Instruction for this run" hint="Optional. Open comments for this step are always included." rows={2} value={instruction} onChange={(e) => setInstruction(e.target.value)} />
+              <MicButton what="the instruction" onText={(w) => setInstruction((t) => appendSpoken(t, w))} />
               {hasClaudeSession && <Checkbox label="Start a fresh Claude session" description="By default the run continues the last session for this step, so Claude remembers the previous round." checked={fresh} onCheckedChange={setFresh} />}
             </>}
             {step.runner === 'vp' && video.langs.length > 1 && step.id !== 'claims' && step.id !== 'check' &&

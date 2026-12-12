@@ -133,4 +133,29 @@ bundle `studio-ui/dist/` is committed and shipped in the package, because CI can
 package. After changing the UI: `GITHUB_PACKAGES_TOKEN=… npm run studio:build` and commit `studio-ui/dist`.
 `npm run studio:dev` serves the UI with hot reload against a running `vp studio`.
 
-Keys: in a scene, `A` approves, `C` asks for changes, `←` `→` move, `Esc` goes back to the grid.
+Keys: in a scene, `A` approves, `C` asks for changes, `←` `→` move, `Esc` goes back to the grid. Hold `V` to talk
+(below).
+
+**Colour means status, never decoration.** Amber = needs you (ready for review, changed since approval, Claude replies
+to check), green = approved (and the Approve button), blue = Claude or vp is on it (running, changes asked), red =
+failed only. Colour always comes with an icon and words. The main action of a screen is one filled button: Approve
+(green) when a step waits for review, Run (white/black) when it has not started. The "Needs you" strip at the top of
+a video links to what waits on you. Tokens: Monodot `--success`, `--warning`, `--info`, `--danger` (each with `-text`,
+`-soft`, `on-`); the studio falls back to neutral colours on a Monodot without them.
+
+**Narrow screens.** Below 1000 px the video list moves behind the menu button; below 860 px the steps become one
+picker and Approve / Ask for changes stay at the bottom of the screen. Touch screens get 44 px targets.
+
+### Talk instead of type
+
+Every box that goes to Claude (Ask for changes, a run's instruction, comments) has a mic button: press, talk, press
+again; the words are added to the box for you to check before sending. On a scene (one by one) and on Watch, hold `V`
+and talk: on release the words are saved as a comment on that scene, or at that moment of the video (it pauses).
+The language is set in the profile menu (English (India) by default, English (US), Hindi, Telugu).
+
+| Engine | Where | Cost | Notes |
+| --- | --- | --- | --- |
+| Browser speech recognition (built in) | Chrome, Edge, Safari | Free | Live words while you speak. Chrome sends the audio to Google, Safari to Apple. Firefox has none: the mic hides. |
+| macOS dictation | Any box, any browser | Free | Press `Fn` twice. |
+| Claude Code `/voice` | Terminal in the workspace | In your Claude plan | The dictation of the Claude apps. Anthropic offers it only in its own apps, not to other apps. |
+| Local Whisper (planned) | Your Mac, offline | Free | Better for accents; about 1.6 GB model. |

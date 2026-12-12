@@ -1,12 +1,13 @@
 /** Watch the latest render with the scene list beside it; comments pin to the current time and scene. */
-import {useMemo, useRef, useState} from 'react';
-import {Button, EmptyState, Text} from '@studio/monodot-react';
+import {useEffect, useMemo, useRef, useState} from 'react';
+import {Button, EmptyState, Text, useToast} from '@studio/monodot-react';
 import type {VideoCtx} from './VideoPage';
 import {api} from '../api';
 import {Decide} from '../parts/Decide';
 import {CommentBox} from '../parts/Comments';
 import {Status} from '../status';
 import {clock, secs} from '../format';
+import {appendSpoken, TalkPill, useHoldToTalk} from '../parts/Dictation';
 
 export function WatchView({ctx}: {ctx: VideoCtx}) {
   const {video, lang} = ctx;
@@ -17,7 +18,16 @@ export function WatchView({ctx}: {ctx: VideoCtx}) {
   const timeline = useMemo(() => video.scenes.filter((s) => s.timing[lang]).map((s) => ({id: s.id, from: s.timing[lang].from, to: s.timing[lang].from + s.timing[lang].seconds, status: s.status})), [video.scenes, lang]);
   const now = timeline.find((s) => t >= s.from && t < s.to);
   const timed = video.comments.filter((c) => c.time !== undefined && (!c.lang || c.lang === lang)).sort((a, b) => a.time! - b.time!);
-  if (!file) return <EmptyState title="No render yet" body="Run the Render step (a 720p draft takes a minute or two), then watch it here." action={<Button variant="primary" icon="arrow-right" onClick={() => ctx.open('steps', 'render')}>Go to Render</Button>} />;
+  // Hold V and talk: the video pauses, and the words become a comment pinned to that moment and scene.
+  const toast = useToast();
+  const pin = useRef<{time: number; scene?: string}>({time: 0});
+  const talk = useHoldToTalk(async (spoken) => {
+    const text = appendSpoken('', spoken);
+    try { const {comment} = await api.comment(ctx.channel, ctx.slug, {step: 'render', lang, ...pin.current, text}); ctx.upsertComment(comment); toast(`Comment saved at ${secs(pin.current.time)}`); }
+    catch (e) { toast((e as Error).message, {variant: 'error'}); }
+  });
+  useEffect(() => { if (talk.listening) { el.current?.pause(); pin.current = {time: +t.toFixed(1), scene: now?.id}; } }, [talk.listening]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!file) return <EmptyState title="No render yet" body="Run the Render step (a 720p draft takes a minute or two), then watch it here." action={<Button variant="inverse" icon="arrow-right" onClick={() => ctx.open('steps', 'render')}>Go to Render</Button>} />;
   const seek = (s: number) => { if (el.current) { el.current.currentTime = s; el.current.play().catch(() => {}); } };
   return (
     <div className="st-watch">
@@ -28,9 +38,10 @@ export function WatchView({ctx}: {ctx: VideoCtx}) {
           <span className="st-grow" />
           <Status value={render.status} />
         </div>
+        <TalkPill d={talk} target={`comment at ${secs(pin.current.time)}${pin.current.scene ? ` (${pin.current.scene})` : ''}`} />
         <Decide ctx={ctx} kind="step" id="render" state={render.status} />
         <CommentBox key={now?.id} channel={ctx.channel} slug={ctx.slug} target={{step: 'render', lang, time: +t.toFixed(1), scene: now?.id}} onDone={ctx.upsertComment}
-          placeholder={`Comment at ${secs(t)}${now ? ` (${now.id})` : ''}. Pause first to pin the moment.`} />
+          placeholder={`Comment at ${secs(t)}${now ? ` (${now.id})` : ''}. Pause first to pin the moment${talk.supported ? ', or hold V and talk' : ''}.`} />
         {timed.length > 0 && (
           <ul className="st-timed">
             {timed.map((c) => (

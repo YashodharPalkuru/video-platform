@@ -1,17 +1,19 @@
-/** Status words + icons. Monodot rule: no traffic-light colours; status is an icon plus text, red only where you are needed. */
+/** Status words + icons + colour. Colour is never alone (always icon and words). Amber = needs you, green = approved,
+ * blue = Claude or vp is on it, red = failed only. Red is never an action colour here. */
 import {Badge, Icon} from '@studio/monodot-react';
 import type {DecisionState, StepStatus} from '../../src/studio/api-types';
 
-type Look = {label: string; icon: string; variant: 'neutral' | 'outline' | 'accent' | 'inverse'};
+type Variant = 'neutral' | 'outline' | 'success' | 'warning' | 'info' | 'danger';
+type Look = {label: string; icon: string; variant: Variant};
 const LOOK: Record<StepStatus | DecisionState | 'running' | 'queued', Look> = {
-  review: {label: 'Ready for review', icon: 'eye', variant: 'neutral'},
-  approved: {label: 'Approved', icon: 'circle-check', variant: 'outline'},
-  changes: {label: 'Changes asked', icon: 'pencil', variant: 'neutral'},
-  stale: {label: 'Changed since approval', icon: 'triangle-alert', variant: 'accent'},
+  review: {label: 'Ready for review', icon: 'eye', variant: 'warning'},
+  approved: {label: 'Approved', icon: 'circle-check', variant: 'success'},
+  changes: {label: 'Changes asked', icon: 'pencil', variant: 'info'},
+  stale: {label: 'Changed since approval', icon: 'triangle-alert', variant: 'warning'},
   todo: {label: 'Not started', icon: 'clock', variant: 'outline'},
   skip: {label: 'Not needed', icon: 'minus', variant: 'outline'},
   none: {label: 'Not reviewed', icon: 'eye', variant: 'outline'},
-  running: {label: 'Running', icon: 'refresh-cw', variant: 'inverse'},
+  running: {label: 'Running', icon: 'refresh-cw', variant: 'info'},
   queued: {label: 'Queued', icon: 'clock', variant: 'neutral'},
 };
 export const statusLabel = (s: keyof typeof LOOK) => LOOK[s].label;
@@ -33,8 +35,8 @@ export function StatusIcon({value}: {value: keyof typeof LOOK}) {
 /** Run states are not review states: a failed run is not "changed since approval". */
 const RUN: Record<'running' | 'queued' | 'done' | 'failed' | 'stopped', Look> = {
   running: LOOK.running, queued: LOOK.queued,
-  done: {label: 'Finished', icon: 'circle-check', variant: 'outline'},
-  failed: {label: 'Failed', icon: 'circle-x', variant: 'accent'},
+  done: {label: 'Finished', icon: 'circle-check', variant: 'success'},
+  failed: {label: 'Failed', icon: 'circle-x', variant: 'danger'},
   stopped: {label: 'Stopped', icon: 'minus', variant: 'outline'},
 };
 export function RunStatus({value}: {value: keyof typeof RUN}) {

@@ -11,6 +11,7 @@ md.use({walkTokens: (t) => {
 }});
 
 export function Markdown({text}: {text: string}) {
-  const html = useMemo(() => md.parse(text, {async: false}) as string, [text]);
+  // Wide tables scroll sideways inside their own box: tabindex lets keyboard users scroll them too (WCAG 2.1.1).
+  const html = useMemo(() => (md.parse(text, {async: false}) as string).replace(/<table>/g, '<table tabindex="0">'), [text]);
   return <div className="st-md" dangerouslySetInnerHTML={{__html: html}} />;
 }

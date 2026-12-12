@@ -40,7 +40,7 @@ function SectionView({s, channel, slug, panel, onRun}: {s: Section; channel: str
         <div className="st-stack">
         <div className="st-row st-wrap">
           {s.items.map((a) => (
-            <Button key={a.id} variant={a.primary ? 'primary' : 'secondary'} disabled={!!a.disabled || !slug} title={a.disabled ?? (slug ? `vp ${a.vp.join(' ')}` : 'open a video to run this')}
+            <Button key={a.id} variant={a.primary ? 'inverse' : 'secondary'} disabled={!!a.disabled || !slug} title={a.disabled ?? (slug ? `vp ${a.vp.join(' ')}` : 'open a video to run this')}
               aria-describedby={a.disabled ? `why-${panel.ext}-${a.id}` : undefined}
               onClick={async () => {
                 if (a.confirm && !(await ask({title: a.label, body: a.confirm, ok: a.label}))) return;

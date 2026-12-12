@@ -61,7 +61,7 @@ export function NewChannelPage({first, onCreated}: {first: boolean; onCreated: (
         </div>
         {err && <Alert variant="error" title="Could not create the channel">{err}</Alert>}
         <div className="st-row">
-          <Button variant="primary" icon="plus" loading={busy} disabled={!f.name.trim() || !handleOk || !langs.length} onClick={create}>Create channel</Button>
+          <Button variant="inverse" icon="plus" loading={busy} disabled={!f.name.trim() || !handleOk || !langs.length} onClick={create}>Create channel</Button>
           <Text variant="caption" tone="secondary">Next: install packages, voice keys and rules on the channel profile.</Text>
         </div>
       </section>
