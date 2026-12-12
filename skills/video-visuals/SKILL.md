@@ -84,7 +84,7 @@ These are what make a video read as made by a person. Use several in every video
 | `Annotate` | Point at the exact thing in an image: `circle`, `underline`, `arrow`, `box`, `bracket`, `cross`, `tick`, `scribble`, drawn on at the marker |
 | `HandLabel` | A 3–6 word note beside an arrow, in your own words ("this dial did all the work"), never a repeat of the narration |
 | `Puppet` | A cutout person or object that slides, drops, flips or swings in. Good for a visual joke or a "these two met" beat |
-| `Character` | The presenter, in about 1 scene in 10: `think` asks the question, `point` says look here, `surprised` for the twist, `facepalm` for the mistake, `wave` to open and close. One costume per video that fits the topic. A speech bubble holds at most 8 words |
+| `Character` | The presenter, in about 1 scene in 10. Poses: `think` asks the question, `point` and `pointUp` say look here, `explain` walks through it, `hold` presents an object, `wow` for the twist, `oops` for the mistake, `shrug` for a trade-off, `cheer` and `thumbsUp` for the payoff, `wave` to open and close, `idle` otherwise. The face follows the pose (set `expression` to override). One `outfit` per video that fits the topic: `casual`, `lab`, `site`, `workshop`, `space`. `talk: 'voice'` moves the mouth with the narration. A speech bubble (`say`) holds at most 8 words |
 | `Grade` | One film look per section: `sepia` or `warm` for history, `cool` for computing, `noir` for a flashback |
 
 Transitions (only those in `channel.yaml transitions`): `dotWipe` chapter change, `iris` into the idea, `lineWipe` topic switch, `pan` next step, `zoomThrough` one level deeper, `whip` "meanwhile", `push` next item, `tear` chapter change on paper. Vary them: not the same transition at every section.
