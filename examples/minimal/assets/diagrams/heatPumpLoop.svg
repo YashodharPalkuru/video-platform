@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270" width="480" height="270" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><title>Heat pump loop</title>
+  <rect x="40" y="60" width="120" height="150" rx="12" fill="none" stroke="currentColor"/>
+  <path d="M 64 110 L 80 130 L 96 110 L 112 130 L 128 110 L 136 120" fill="none" stroke="currentColor"/>
+  <path d="M 60 170 L 140 170" fill="none" stroke="currentColor"/>
+  <rect x="320" y="60" width="120" height="150" rx="12" fill="none" stroke="currentColor"/>
+  <circle cx="380" cy="135" r="42" fill="none" stroke="currentColor"/>
+  <path d="M 380 135 L 380 100 M 380 135 L 410 152 M 380 135 L 350 152" fill="none" stroke="currentColor"/>
+  <path d="M 160 95 L 320 95" fill="none" stroke="currentColor"/>
+  <path d="M 160 175 L 320 175" fill="none" stroke="currentColor"/>
+  <circle cx="240" cy="175" r="14" fill="none" stroke="currentColor"/>
+  <path d="M 228 81 L 248 95 L 228 109" class="accent" fill="none" stroke="#D02A06"/>
+</svg>
