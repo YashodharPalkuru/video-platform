@@ -11,7 +11,7 @@ Eight Claude skills that take a video from topic to report. They hold the **meth
 | 5 | video-localize | approved English storyboard | other languages filled, `localize/review.md` |
 | 6 | video-thumbnail | script or topic | `videos/<slug>/thumbnails/` |
 | 7 | video-publish | everything above + render | `videos/<slug>/publish/pack.md` |
-| 8 | video-performance | Studio exports | `videos/<slug>/report-d<N>.md`, `performance/history.csv`, `lessons/` |
+| 8 | video-performance | Studio exports, `vp analytics` | `videos/<slug>/report-d<N>.md`, `performance/history.csv`, `lessons/` |
 
 ## The channel contract
 
@@ -36,7 +36,7 @@ my-channel/
   videos/<slug>/       brief.md research.md claims.json script.md beats.md storyboard.json visuals/ localize/ thumbnails/ publish/ report-d7.md
 ```
 
-Tools the skills call: `vp validate | check | facts | voice | stills | render | master` (this repo's CLI, a devDependency of the channel) and the Python helpers inside each skill folder.
+Tools the skills call: `vp validate | check | facts | voice | stills | render | master | publish (dry run only) | analytics` (this repo's CLI, a devDependency of the channel) and the Python helpers inside each skill folder.
 
 ## Rules for all skills
 
