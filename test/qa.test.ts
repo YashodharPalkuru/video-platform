@@ -22,7 +22,7 @@ const fps = 30;
 /** Two scenes: intro 0-3 s (voice, words at 0.5-2.5 s), body 3-8 s (voice). Audio starts 0.3 s into each scene. */
 const scene = (id: string, from: number, dur: number, words: [string, number, number][], timing = 'provider'): Plan['scenes'][number] => ({
   id, component: 'Title', from: from * fps, durationInFrames: dur * fps, audio: {src: `voice/x/en/${id}.wav`, startFrame: 9}, markers: {m: 30},
-  words: words.map(([t, a, b]) => ({text: t, from: Math.round(a * fps), to: Math.round(b * fps)})), props: {}, motion: {enter: 'cut', pace: 1, drift: true}, timing: timing as never, sfx: [], music: 'on',
+  words: words.map(([t, a, b]) => ({text: t, from: Math.round(a * fps), to: Math.round(b * fps)})), props: {}, motion: {enter: 'cut', pace: 1, drift: true}, timing: timing as never, sfx: [], music: 'on', ground: 'light',
 });
 const plan: Plan = {lang: 'en', fps, durationInFrames: 8 * fps, warnings: [], scenes: [
   scene('intro', 0, 3, [['Hello', 0.5, 0.9], ['world.', 1.0, 1.5], ['This', 1.9, 2.1], ['works.', 2.2, 2.6]]),
