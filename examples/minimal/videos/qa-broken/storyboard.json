@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "meta": {"slug": "qa-broken", "title": {"en": "Broken on purpose (vp qa demo)", "es": "Roto a propósito (demo de vp qa)"}, "langs": ["en", "es"], "theme": "light"},
+  "scenes": [
+    {
+      "id": "late-title",
+      "component": "Title",
+      "props": {"title": "$text.t", "at": 1.4},
+      "text": {"t": {"en": "Late title", "es": "Título tardío"}},
+      "duration": {"fixed": 2.2}
+    },
+    {
+      "id": "long-word",
+      "component": "Title",
+      "narration": {"en": "Some words never fit on one line.", "es": "Algunas palabras nunca caben en una línea."},
+      "props": {"title": "$text.t", "sub": "$text.s"},
+      "text": {
+        "t": {"en": "Supercalifragilisticexpialidocious", "es": "Electroencefalografistas"},
+        "s": {"en": "This subtitle line is far too long for the frame, so it reaches the edges of the safe area", "es": "Esta línea de subtítulo es demasiado larga para el cuadro, así que llega a los bordes del área segura"}
+      }
+    }
+  ]
+}

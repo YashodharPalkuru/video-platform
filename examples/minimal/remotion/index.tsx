@@ -22,6 +22,7 @@ registerRoot(
     sample: sample as never,
     background: (t) => (t === 'dark' ? '#111' : '#F2F2F2'),
     units: {es: 'metric'},
+    locales: {es: 'es-ES'},
     sounds: {tick: {file: 'sounds/tick.wav', gain: -16}, bed: 'sounds/bed.wav'},
     Transition,
   }),

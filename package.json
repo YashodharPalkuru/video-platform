@@ -48,6 +48,7 @@
     "dist",
     "cli/vp.mjs",
     "docs/standard.md",
+    "docs/qa.md",
     "voices",
     "skills",
     ".claude-plugin",
