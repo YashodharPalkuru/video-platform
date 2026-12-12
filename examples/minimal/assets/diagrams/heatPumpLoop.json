@@ -1,0 +1,18 @@
+{
+  "name": "heatPumpLoop",
+  "kind": "diagram",
+  "title": "Heat pump loop",
+  "description": "Heat pump: indoor and outdoor units joined by two refrigerant pipes; accent = flow direction arrow",
+  "tags": [],
+  "licence": "Own work: drawn for this channel (no third-party artwork traced or copied).",
+  "source": "generated",
+  "author": "claude",
+  "createdAt": "2026-12-12T00:01:18.197Z",
+  "updatedAt": "2026-12-12T00:01:18.197Z",
+  "sha256": "d376ac687947f3eda4e44aea53537e4422f43d347d5d7ee53a3e4f61717f502c",
+  "parts": 10,
+  "box": [
+    480,
+    270
+  ]
+}

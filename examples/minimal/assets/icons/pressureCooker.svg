@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><title>Pressure cooker</title>
+  <path d="M 9 24 L 39 24 L 39 36 C 39 40 36 42 32 42 L 16 42 C 12 42 9 40 9 36 Z" fill="none" stroke="currentColor"/>
+  <path d="M 7 24 C 9 16 39 16 41 24" fill="none" stroke="currentColor"/>
+  <path d="M 9 29 L 4 29 M 39 29 L 44 29" fill="none" stroke="currentColor"/>
+  <path d="M 24 17 L 24 13" fill="none" stroke="currentColor"/>
+  <rect x="20" y="7" width="8" height="6" rx="2" class="accent" fill="none" stroke="#D02A06"/>
+</svg>
