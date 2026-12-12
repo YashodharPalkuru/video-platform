@@ -3,7 +3,7 @@ import {Badge, Button, Dialog, EmptyState, Icon, Input, Table, Tabs, Text, Texta
 import {api} from '../api';
 import type {ChannelInfo, VideoSummary, WorkspaceInfo} from '../../../src/studio/api-types';
 import {go, href, PAGE} from '../route';
-import {ProgressDots, Status, statusLabel} from '../status';
+import {ProgressDots, Status, statusLabel, LiveMark} from '../status';
 import {ago, langName, useMedia} from '../format';
 import {ExtensionPanel} from './ExtensionPanel';
 import {useEffect, useState} from 'react';
@@ -20,7 +20,7 @@ export function ChannelPage({channel, ws, onCreated}: {channel: ChannelInfo; ws:
       <HomeCards channel={channel} ws={ws} />
       {channel.videos.length ? (phone ? <VideoList channel={channel} /> : (
         <Table caption="Videos" rowKey="slug" rows={channel.videos.map((v) => ({...v, key: v.slug}))} columns={[
-          {key: 'title', label: 'Video', render: (v) => <a href={`#/${channel.id}/${v.slug}`} className="st-link-strong">{v.title}</a>},
+          {key: 'title', label: 'Video', render: (v) => <span className="st-vtitle"><a href={`#/${channel.id}/${v.slug}`} className="st-link-strong">{v.title}</a><LiveMark live={v.live} /></span>},
           {key: 'current', label: 'Next', render: (v) => v.current ? <span className="st-row"><Text variant="body-s">{v.current.name}</Text><Status value={v.current.status} /></span> : <Text variant="body-s">Done</Text>},
           {key: 'progress', label: 'Approved', render: (v) => <span className="st-row"><ProgressDots video={v} /><Text variant="body-s" tone="secondary">{v.progress.done}/{v.progress.total}</Text></span>},
           {key: 'langs', label: 'Languages', render: (v) => v.langs.map(langName).join(', ')},
@@ -126,6 +126,7 @@ function VideoList({channel}: {channel: ChannelInfo}) {
           <li key={v.slug}>
             <a href={href({channel: channel.id, slug: v.slug})}>
               <span className="st-vlist-title">{v.title}</span>
+              <LiveMark live={v.live} />
               <span className="st-row st-wrap">{v.current ? <><Text variant="body-s">{v.current.name}</Text><Status value={v.current.status} /></> : <Text variant="body-s">Done</Text>}</span>
               <span className="st-row"><ProgressDots video={v} /><Text variant="caption" tone="secondary">{v.progress.done}/{v.progress.total} · {ago(v.updated)}</Text></span>
             </a>

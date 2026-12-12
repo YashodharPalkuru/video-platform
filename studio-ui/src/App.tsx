@@ -16,7 +16,7 @@ import {SetupPage} from './views/SetupPage';
 import {NewChannelPage} from './views/NewChannelPage';
 import {ProfilePage} from './views/ProfilePage';
 import {SkillsPage} from './views/SkillsPage';
-import {ProgressDots} from './status';
+import {LiveMark, ProgressDots} from './status';
 import {useMedia} from './format';
 
 export function App() {
@@ -29,6 +29,9 @@ export function App() {
   useEffect(() => setMenu(false), [location.hash]);
   const load = useCallback(() => api.workspace().then((w) => { setWs(w); setErr(null); return w; }, (e) => { setErr(e.message); return null; }), []);
   useEffect(() => { load(); }, [load]);
+  // While any video has work going on, refresh the list so Home's running marks stay true.
+  const busy = ws?.channels.some((c) => c.videos.some((v) => v.live));
+  useEffect(() => { if (!busy) return; const t = setInterval(load, 4000); return () => clearInterval(t); }, [busy, load]);
 
   const special = route.channel === PAGE.setup || route.channel === PAGE.newChannel;
   const channel = special ? undefined : ws?.channels.find((c) => c.id === route.channel) ?? ws?.channels[0];
@@ -92,7 +95,7 @@ function VideoNav({channel, current, ws}: {channel: ChannelInfo; current?: strin
         <NavList.Group title="Videos">
           {channel.videos.map((v) => (
             <NavList.Item key={v.slug} href={href({channel: channel.id, slug: v.slug})} aria-current={v.slug === current ? 'page' : undefined}>
-              <span className="st-nav-title">{v.title}</span>
+              <span className="st-nav-title">{v.title}</span>{v.live && <LiveMark live={v.live} compact />}
               <NavList.Description variant="block"><ProgressDots video={v} /></NavList.Description>
             </NavList.Item>
           ))}

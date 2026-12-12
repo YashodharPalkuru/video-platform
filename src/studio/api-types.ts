@@ -68,6 +68,8 @@ export type AutopilotState = {
 export type VideoSummary = {
   slug: string; title: string; langs: string[]; progress: {done: number; total: number};
   current: {id: string; name: string; status: StepStatus} | null; openComments: number; updated: number;
+  /** Work going on now: what runs (or what Autopilot is doing). Set by the server for the Home list. */
+  live?: {label: string; autopilot: boolean} | null;
 };
 export type ChannelInfo = {id: string; name: string; handle?: string; languages?: string[]; baseLanguage?: string; error?: string; videos: VideoSummary[]; panels?: PanelRef[]};
 export type ClaudeInfo = {available: boolean; version?: string; auth?: string; note?: string} | null;

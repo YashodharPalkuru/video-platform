@@ -162,6 +162,14 @@ const decide = async (o: {channel: string; root: string; ch: ReturnType<typeof l
   return step?.vpApprove && o.status === 'approved' && o.by !== AUTOPILOT ? await runner.vpApprove(o.channel, o.root, o.slug, step.vpApprove) : undefined;
 };
 
+/** What is going on in a video right now (Home shows a spinner and this label): Autopilot first, else live runs. */
+const liveWork = (channel: string, root: string, ch: ReturnType<typeof loadChannelAt>, slug: string) => {
+  const p = autopilot.get(root, ch, slug);
+  const runs = runner.runsFor(channel, slug, root).filter((r) => r.status === 'running' || r.status === 'queued');
+  if (p?.status === 'running') return {label: `Autopilot: ${runs.map((r) => r.label).join(' · ') || p.message}`, autopilot: true};
+  return runs.length ? {label: runs.map((r) => r.label).join(' · '), autopilot: false} : null;
+};
+
 const autopilot = new AutopilotDriver({
   video: (root, ch, slug) => videoState(root, ch, slug),
   runs: (channel, root, slug) => runner.runsFor(channel, slug, root),
@@ -195,7 +203,7 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
       channels: channels().map((c) => {
         try {
           const ch = loadChannelAt(c.root);
-          return {id: c.id, name: ch.name, handle: ch.handle, languages: ch.languages, baseLanguage: ch.baseLanguage, videos: listVideos(c.root, ch).map((v) => videoSummary(c.root, ch, v)),
+          return {id: c.id, name: ch.name, handle: ch.handle, languages: ch.languages, baseLanguage: ch.baseLanguage, videos: listVideos(c.root, ch).map((v) => ({...videoSummary(c.root, ch, v), live: liveWork(c.id, c.root, ch, v)})),
             panels: panelsFor({root: c.root, channel: ch, channelId: c.id, platform: PLATFORM}, 'channel')};
         } catch (e) { return {id: c.id, name: c.id, error: (e as Error).message, videos: []}; }
       }),

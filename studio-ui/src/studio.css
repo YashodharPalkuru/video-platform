@@ -541,3 +541,13 @@ a.st-homecard:focus-visible { outline: 2px solid var(--focus-outlineColor); }
   .st-chat-fab.is-open { display: none; }
   .st-video .st-decide-bar { padding-right: 72px; }
 }
+
+/* ---- Running mark (Home, video list) ---- */
+.st-vtitle { display: inline-flex; align-items: center; gap: var(--base-size-8); flex-wrap: wrap; }
+.st-livemark { display: inline-flex; align-items: center; gap: var(--base-size-4); color: var(--fgColor-accent); font-size: var(--text-caption-size); max-width: 100%; }
+.st-livemark-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 280px; }
+.st-livemark-spin { display: inline-grid; animation: st-spin 1.6s linear infinite; }
+.st-livemark.is-auto .st-livemark-spin { animation: st-bob 1.2s ease-in-out infinite; }
+@keyframes st-bob { 50% { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .st-livemark-spin { animation: none !important; } }
+.st-vlist .st-livemark { margin-top: 2px; }
