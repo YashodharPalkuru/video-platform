@@ -20,8 +20,9 @@ export const DRAFT_PREFS: Record<string, string[]> = {
   te: ['Geeta (Enhanced)', 'Geeta'],
 };
 export const DRAFT_VOICES: Record<string, string> = {en: 'Samantha', hi: 'Lekha', te: 'Geeta'}; // always installed
-// Below the standard's 160 wpm: measured speech runs ~8% faster than the nominal rate (pauses are not counted).
-const RATE: Record<string, string> = {en: '145', hi: '140', te: '135'};
+// Below the standard's 160 wpm: measured speech runs ~12% faster than the nominal rate (pauses are not counted;
+// 145 measured 162 wpm on a real script).
+const RATE: Record<string, string> = {en: '135', hi: '130', te: '125'};
 const pick = (lang: string, table: Record<string, string>, prefix: string) => process.env[`${prefix}_${lang.toUpperCase()}`] ?? table[lang] ?? table.en;
 
 /** Installed `say` voices: [name, locale]. */

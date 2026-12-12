@@ -104,11 +104,12 @@ test('early gates: beat gaps from time props, wpm measured only with a real voic
   assert.equal(est.fix?.step, 'visuals');
   // 20 words in 190 frames ≈ 189 wpm: measured, blocks, with voice advice.
   const fast = paceGate(plan([{frames: 60, words: 20, props: {at: 30}}]), std, {estimated: false, at: 'voice', lang: 'en', freeVoice: true});
-  assert.equal(fast.estimated, false);
+  assert.equal(fast.estimated, true, 'a free draft voice that reads fast only warns');
   assert.match(fast.fails[0], /wpm, limit 160/);
   assert.match(fast.advice!, /DRAFT_RATE_EN/);
-  assert.equal(fast.fix?.step, 'voice', 'a too-fast free draft voice is made again once (free)');
-  assert.equal(paceGate(plan([{frames: 60, words: 20, props: {at: 30}}]), std, {estimated: false, at: 'voice', lang: 'en', freeVoice: false}).fix, null, 'paid voice: the owner decides');
+  const paid = paceGate(plan([{frames: 60, words: 20, props: {at: 30}}]), std, {estimated: false, at: 'voice', lang: 'en', freeVoice: false});
+  assert.equal(paid.estimated, false, 'the paid voice blocks');
+  assert.equal(paid.fix, null, 'paid voice: the owner decides');
 });
 
 test('early gates: framing on stills', () => {
