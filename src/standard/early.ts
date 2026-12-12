@@ -89,6 +89,7 @@ export const framingGate = (s: StillsScores, std: Standard, lang?: string): Gate
   const instruction = [
     'The settled stills miss the visual standard\'s framing.',
     worst.length && solid ? `Scenes outside ${pct(solid[0])}-${pct(solid[1])} coverage: ${list(worst, 20)}. Make the subject bigger (or smaller) in storyboard.json props: larger type, larger diagrams, fewer empty areas.` : '',
+    solid && s.solidMedian < solid[0] ? `Most frames are too empty (median ${pct(s.solidMedian)}): enlarge the main element and add supporting shapes, labels or icons so content fills ${pct(solid[0])}-${pct(solid[1])} of the frame.` : '',
     off.length && focalBand ? `Scenes off centre (${pct(focalBand[0])}-${pct(focalBand[1])} across): ${list(off, 20)}. Centre the main subject.` : '',
     'Do not change the narration.',
   ].filter(Boolean).join(' ');

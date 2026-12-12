@@ -218,9 +218,11 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
       }
       continue;
     }
-    const fixable = failing.find((c) => c.fix);
-    if (fixable && (p.fixes[fixable.fix!.step] ?? 0) < MAX) {
-      sendBack(fixable.fix!.step, fixable.fix!.instruction, `${fixable.estimated ? 'Likely below' : 'Below'} the standard${fixable.lang ? ` (${fixable.lang})` : ''}: ${fixable.fails.slice(0, 3).join('; ')}`, id);
+    // Estimates share the owner's budget; a measured gate (stills, voice) gets its own, so early estimate fixes don't use it up.
+    const fixable = failing.find((c) => c.fix && (p.fixes[c.estimated ? c.fix.step : `${c.fix.step}:${c.at}`] ?? 0) < MAX);
+    if (fixable) {
+      const budget = fixable.estimated ? fixable.fix!.step : `${fixable.fix!.step}:${fixable.at}`;
+      sendBack(fixable.fix!.step, fixable.fix!.instruction, `${fixable.estimated ? 'Likely below' : 'Below'} the standard${fixable.lang ? ` (${fixable.lang})` : ''}: ${fixable.fails.slice(0, 3).join('; ')}`, id, budget);
       continue;
     }
     if (hard.length) {
