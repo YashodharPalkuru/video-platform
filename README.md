@@ -15,7 +15,8 @@ How a video gets made, for any channel. Channel-agnostic.
 | Transitions | `motion.transition` names; the channel passes a `Transition` component to `createVideoRoot` and lists names in `channel.yaml transitions` |
 | Render (`@studio/video-platform/render`) | `createVideoRoot(cfg)`: one Remotion composition per language |
 
-| Skills (`skills/`, Claude plugin) | 8 channel-agnostic skills (topics → performance). They read `channel.yaml`, the channel's `playbook/` and `lessons/`. See `skills/README.md` |
+| Assets (`src/assets/`, `vp asset`) | line-art icons and wordless diagrams in the channel style: Claude (skill video-assets) or a person writes SVG; `vp asset check` validates (viewBox, live area, one stroke, no fills but dots, one accent, no text) and `save` normalises to the kit part format, writes `assets/<kind>s/<name>.svg` + metadata (description, licence, hash) and `assets/index.json` for video-core `registerIcons()`; `missing` finds icon names a storyboard uses that nothing provides; `sheet` draws a light/dark contact sheet. No image APIs. See [docs/assets.md](docs/assets.md) |
+| Skills (`skills/`, Claude plugin) | 9 channel-agnostic skills (topics → performance). They read `channel.yaml`, the channel's `playbook/` and `lessons/`. See `skills/README.md` |
 
 ## Install the skills (any Claude Code account)
 

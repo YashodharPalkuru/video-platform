@@ -4,6 +4,8 @@ import {isSoundRef, resolveSound} from '../src/audio/mix';
 import {validateStoryboard} from '../src/engine/validate';
 import {fileArg} from './remotion';
 import {loadChannel, loadRegistry, PUBLIC} from './channel';
+import {assetRefs, missingAssets} from '../src/assets/missing';
+import {knownAssetNames} from './assets-channel';
 const file = fileArg();
 if (!file) { console.error('usage: vp validate <video-slug | path/storyboard.json>'); process.exit(2); }
 const ch = loadChannel();
@@ -16,6 +18,11 @@ if (r.storyboard) {
     if (!isSoundRef(snd, ch.sounds)) issues.push({level: 'error', where, msg: `sound "${snd}" is not in channel.yaml sounds (${Object.keys(ch.sounds).join(', ') || 'none'}) and is not a file or https URL`});
     else { const f = resolveSound(snd, ch.sounds).src; if (!/^https:/.test(f) && !existsSync(join(PUBLIC(), f))) issues.push({level: 'warn', where, msg: `${f} not found in ${PUBLIC()}/`}); }
   }
+}
+// Icons and other named assets: each must be a kit name or a saved channel asset (checked when the registry exports iconNames).
+if (r.storyboard) {
+  const {names, kit} = await knownAssetNames();
+  if (kit) for (const m of missingAssets(assetRefs(r.storyboard, ch.assets.refs), names)) issues.push({level: 'warn', where: `scene ${m.scene}.props.${m.path}`, msg: `asset "${m.name}" is not in the kit or the channel's assets (vp asset new ${m.name} --desc "...")`});
 }
 const ok = !issues.some((i) => i.level === 'error');
 for (const i of issues) console.log(`${i.level === 'error' ? 'ERROR' : 'warn '}  ${i.where}: ${i.msg}`);

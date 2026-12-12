@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><title>Washing machine</title>
+  <rect x="8" y="4" width="32" height="40" rx="4" fill="none" stroke="currentColor"/>
+  <path d="M 8 13 L 40 13" fill="none" stroke="currentColor"/>
+  <circle cx="13.5" cy="8.5" r="2.4" fill="currentColor" stroke="none"/>
+  <path d="M 26 8.5 L 34 8.5" fill="none" stroke="currentColor"/>
+  <circle cx="24" cy="28" r="10" fill="none" stroke="currentColor"/>
+  <path d="M 16.5 30 C 19 27 21.5 33 24 30 C 26.5 27 29 33 31.5 30" class="accent" fill="none" stroke="#D02A06"/>
+</svg>
