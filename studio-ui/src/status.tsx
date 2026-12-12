@@ -20,8 +20,8 @@ export const statusLabel = (s: keyof typeof LOOK) => LOOK[s].label;
 export function Status({value, compact}: {value: keyof typeof LOOK; compact?: boolean}) {
   const l = LOOK[value];
   return (
-    <Badge variant={l.variant} className="st-status" title={compact ? l.label : undefined}>
-      <Icon name={l.icon as any} size="sm" />
+    <Badge variant="outline" className={`st-status st-sig-${l.variant}`} title={compact ? l.label : undefined}>
+      <span className="st-sig-dot" aria-hidden />
       {compact ? <span className="st-sr">{l.label}</span> : l.label}
     </Badge>
   );
@@ -41,5 +41,5 @@ const RUN: Record<'running' | 'queued' | 'done' | 'failed' | 'stopped', Look> = 
 };
 export function RunStatus({value}: {value: keyof typeof RUN}) {
   const l = RUN[value];
-  return <Badge variant={l.variant} className="st-status"><Icon name={l.icon as any} size="sm" />{l.label}</Badge>;
+  return <Badge variant="outline" className={`st-status st-sig-${l.variant}`}><span className="st-sig-dot" aria-hidden />{l.label}</Badge>;
 }

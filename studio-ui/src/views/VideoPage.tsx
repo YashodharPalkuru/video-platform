@@ -107,14 +107,14 @@ function NeedsYou({ctx}: {ctx: VideoCtx}) {
     ...(replies.length ? [{key: 'replies', tone: 'warning' as const, icon: 'message-circle', text: `${replies.length} Claude repl${replies.length > 1 ? 'ies' : 'y'} to check`, go: () => ctx.open('comments')}] : []),
   ];
   if (!items.length) return (
-    <div className="st-needs is-clear" role="status"><Icon name="circle-check" size="sm" /><Text variant="body-s">Nothing waiting for you. Run the next step when you are ready.</Text></div>
+    <div className="st-needs is-clear" role="status"><span className="st-sig-dot" aria-hidden /><Text variant="body-s">Nothing waiting for you. Run the next step when you are ready.</Text></div>
   );
   return (
     <nav className="st-needs" aria-label="Needs you">
       <Text variant="body-s" className="st-needs-title"><strong>Needs you</strong></Text>
       <ul>
         {items.map((i) => (
-          <li key={i.key}><button className={`st-need st-need-${i.tone}`} onClick={i.go}><Icon name={i.icon as any} size="sm" />{i.text}<Icon name="arrow-right" size="sm" /></button></li>
+          <li key={i.key}><button className={`st-need st-need-${i.tone}`} onClick={i.go}><span className="st-sig-dot" aria-hidden />{i.text}<Icon name="arrow-right" size="sm" /></button></li>
         ))}
       </ul>
     </nav>

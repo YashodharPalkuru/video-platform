@@ -40,7 +40,7 @@ export function Decide({ctx, kind, id, state, lang, size = 'md', step, quiet, ex
   );
   return (
     <div className="st-row st-wrap st-decide">
-      {state !== 'approved' && <Button size={size} variant={quiet ? 'secondary' : 'success'} className={quiet ? 'st-approve-quiet' : undefined} icon="check" loading={busy === 'approved'} onClick={() => decide('approved')}>{state === 'stale' ? 'Approve again' : 'Approve'}</Button>}
+      {state !== 'approved' && <Button size={size} variant={quiet ? 'secondary' : 'inverse'} icon="check" loading={busy === 'approved'} onClick={() => decide('approved')}>{state === 'stale' ? 'Approve again' : 'Approve'}</Button>}
       <Button size={size} variant={quiet ? 'ghost' : 'secondary'} icon="pencil" onClick={() => setAsking(true)}>{quiet ? 'Changes' : 'Ask for changes'}</Button>
       {(state === 'approved' || state === 'changes' || state === 'stale') && <Button size={size} variant="ghost" loading={busy === 'clear'} onClick={() => decide(null)}>{quiet ? 'Undo' : 'Clear decision'}</Button>}
       {extra}
