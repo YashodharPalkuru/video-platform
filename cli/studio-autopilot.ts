@@ -26,6 +26,14 @@ type Deps = {
 };
 
 const TICK_MS = 2500;
+/** A started run counts as a try: per language for lane runs; `fresh` (inputs changed) restarts the count at 1. */
+const countTry = (p: PilotState, a: {step: string; langs?: string[]; fresh?: boolean | string[]}) => {
+  if (a.langs?.length) for (const l of a.langs) {
+    const k = `${a.step}:${l}`;
+    p.tries[k] = (Array.isArray(a.fresh) && a.fresh.includes(l)) ? 1 : (p.tries[k] ?? 0) + 1;
+  }
+  p.tries[a.step] = a.fresh === true ? 1 : (p.tries[a.step] ?? 0) + 1;
+};
 const MAX_DECISIONS = 200;
 
 export class AutopilotDriver {
@@ -157,7 +165,7 @@ export class AutopilotDriver {
       try {
         const r = this.d.start({channel: c.channel, root: c.root, slug: c.slug, step: id, langs: b.action.langs, extra: {instruction: b.action.instruction}, ...(brief ? {leadBrief: brief} : {})});
         p.runs.push(r.id);
-        p.tries[id] = (p.tries[id] ?? 0) + 1;
+        countTry(p, b.action);
         delete p.instruction[id];
         p.decisions.push({step: id, at: now, verdict: brief ? 'started' : 'warning', reason: brief ? `Worker started with the lead's brief. ${b.action.why ?? ''}`.trim() : `The video lead gave no brief (${br ? br.log.at(-2) ?? br.status : 'run gone'}): the worker starts without one`, run: r.id});
         started = true;
@@ -176,17 +184,13 @@ export class AutopilotDriver {
         if (this.d.lead?.on(c.ch) && step(a.step)?.runner === 'claude') {
           const r = this.d.start({channel: c.channel, root: c.root, slug: c.slug, step: a.step, langs: a.langs, brief: {instruction: a.instruction, why: a.why, tries: p.tries[a.step] ?? 0}});
           p.runs.push(r.id);
-          p.briefing = {...p.briefing, [a.step]: {run: r.id, at: now, action: {step: a.step, ...(a.langs ? {langs: a.langs} : {}), ...(a.instruction ? {instruction: a.instruction} : {}), ...(a.why ? {why: a.why} : {})}}};
+          p.briefing = {...p.briefing, [a.step]: {run: r.id, at: now, action: {step: a.step, ...(a.langs ? {langs: a.langs} : {}), ...(a.instruction ? {instruction: a.instruction} : {}), ...(a.why ? {why: a.why} : {}), ...(a.fresh ? {fresh: a.fresh} : {})}}};
           p.decisions.push({step: a.step, at: now, verdict: 'started', reason: `Video lead is writing the brief. ${a.why ?? ''}`.trim(), run: r.id});
           return;
         }
         const r = this.d.start({channel: c.channel, root: c.root, slug: c.slug, step: a.step, langs: a.langs, extra: {instruction: a.instruction}});
         p.runs.push(r.id);
-        if (a.langs?.length) for (const l of a.langs) {
-          const k = `${a.step}:${l}`;
-          p.tries[k] = (Array.isArray(a.fresh) && a.fresh.includes(l)) ? 1 : (p.tries[k] ?? 0) + 1;
-        }
-        p.tries[a.step] = a.fresh === true ? 1 : (p.tries[a.step] ?? 0) + 1;
+        countTry(p, a);
         delete p.instruction[a.step];
         p.decisions.push({step: a.step, at: now, verdict: 'started', reason: a.why ?? 'Starting', run: r.id});
         return;

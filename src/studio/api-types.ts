@@ -107,7 +107,7 @@ export type AutopilotState = {
   /** Last Start/Continue/Try again: runs that failed before it no longer stop Autopilot (the owner asked to try again). */
   resumedAt?: string;
   /** Claude steps waiting for their brief from the video lead (src/studio/lead.ts): the brief run and the run to start after it. */
-  briefing?: Record<string, {run: string; at: string; action: {step: string; langs?: string[]; instruction?: string; why?: string}}>;
+  briefing?: Record<string, {run: string; at: string; action: {step: string; langs?: string[]; instruction?: string; why?: string; fresh?: boolean | string[]}}>;
 };
 /** The video lead: one persistent Claude session per video that briefs and checks each Claude step (src/studio/lead.ts). */
 export type LeadState = {
