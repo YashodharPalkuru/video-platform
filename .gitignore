@@ -8,3 +8,5 @@ ledger/
 .DS_Store
 dist/
 __pycache__/
+examples/*/public/voice/
+examples/*/ledger/
