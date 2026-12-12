@@ -68,7 +68,7 @@ test('autopilot: a failed early gate sends the owning step back, then stops afte
     assert.equal((acts[0] as any).steps[0], 'visuals');
   assert.ok(!(acts[0] as any).steps.includes('claims'), 'the fact check comes before Visuals, so it is not reset');
   assert.equal((acts[2] as any).step, 'visuals');
-  p.fixes.visuals = 2;
+  p.fixes['visuals:stills'] = 2;
   const stop = autopilotTick(v, [], p);
   assert.equal(stop.at(-1)!.kind, 'block');
 });
@@ -204,4 +204,30 @@ test('autopilot: a draft below the standard sends Visuals back on its own budget
   assert.match((acts.find((a) => a.kind === 'run') as any).instruction, /mech-03 at 2:14/);
   p.fixes['visuals:render'] = 2;
   assert.equal(autopilotTick(v, [], p).at(-1)!.kind, 'block');
+});
+
+test('autopilot: a measured Stills framing fail sends Visuals back on visuals:stills, even after early fixes are spent', () => {
+  const all = Object.fromEntries(['topic', 'research', 'script', 'visuals', 'claims', 'thumbnail', 'localize', 'voice'].map((id) => [id, approved(T0, id === 'voice' ? 'en' : undefined)]));
+  const check = {at: 'stills' as const, lang: 'en', ok: false, estimated: false, fails: ['content covers 4% of the frame, standard 8%-15%'], fix: {step: 'visuals', instruction: 'enlarge the main element'}};
+  const v = video({...all, stills: {status: 'review', outputs: [out('s.png', T0 + 50, 'en')], updated: T0 + 50, checks: [check]}});
+  const p = newPilot('c', 'v');
+  p.fixes.visuals = 2;
+  const acts = autopilotTick(v, [], p);
+  assert.equal(acts[0].kind, 'reset', JSON.stringify(acts));
+  assert.equal((acts[0] as any).budget, 'visuals:stills');
+  p.fixes['visuals:stills'] = 2;
+  assert.equal(autopilotTick(v, [], p).at(-1)!.kind, 'block');
+});
+
+test('autopilot: two gates sending Visuals back in one tick make one rerun with both notes', () => {
+  const all = Object.fromEntries(['topic', 'research', 'script', 'visuals', 'claims', 'thumbnail', 'localize', 'voice'].map((id) => [id, approved(T0, id === 'voice' ? 'en' : undefined)]));
+  const check = {at: 'stills' as const, lang: 'en', ok: false, estimated: false, fails: ['content covers 4%'], fix: {step: 'visuals', instruction: 'STILLS-NOTE'}};
+  const bad = {ok: false, results: [{lang: 'en', ok: false, fails: ['still 9.8s > 1.5s: mech-03 at 2:14 (9.8s)'], version: '1.1', mode: 'draft', path: 'x'}]};
+  const v = video({...all, stills: {status: 'review', outputs: [out('s.png', T0 + 50, 'en')], updated: T0 + 50, checks: [check]},
+    render: {status: 'review', outputs: [out('v.mp4', T0 + 100, 'en')], updated: T0 + 100, standard: bad}});
+  const acts = autopilotTick(v, [], newPilot('c', 'v'));
+  const runs = acts.filter((a) => a.kind === 'run' && a.step === 'visuals');
+  assert.equal(runs.length, 1, JSON.stringify(acts));
+  assert.match((runs[0] as any).instruction, /STILLS-NOTE[\s\S]*mech-03/);
+  assert.deepEqual(acts.filter((a) => a.kind === 'reset').map((a: any) => a.budget), ['visuals:stills', 'visuals:render']);
 });

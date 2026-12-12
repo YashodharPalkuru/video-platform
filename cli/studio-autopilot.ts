@@ -180,6 +180,8 @@ export class AutopilotDriver {
     const step = (id: string) => c.v.steps.find((s) => s.id === id);
     switch (a.kind) {
       case 'run': {
+        // Already queued or running (a rerun asked for twice): not a block, the next tick sees its result.
+        if (this.d.runs(c.channel, c.root, c.slug).some((x) => (x.step === a.step || x.step === `lead:${a.step}`) && (x.status === 'queued' || x.status === 'running')) || p.briefing?.[a.step]) return;
         // With a video lead, a Claude step first gets its brief; the worker starts when the brief is ready (startBriefed).
         if (this.d.lead?.on(c.ch) && step(a.step)?.runner === 'claude') {
           const r = this.d.start({channel: c.channel, root: c.root, slug: c.slug, step: a.step, langs: a.langs, brief: {instruction: a.instruction, why: a.why, tries: p.tries[a.step] ?? 0}});
