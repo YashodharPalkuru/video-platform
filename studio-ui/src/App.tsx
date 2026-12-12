@@ -16,6 +16,7 @@ import {SetupPage} from './views/SetupPage';
 import {NewChannelPage} from './views/NewChannelPage';
 import {ProfilePage} from './views/ProfilePage';
 import {SkillsPage} from './views/SkillsPage';
+import {StudioChat} from './views/StudioChat';
 import {LiveMark, ProgressDots} from './status';
 import {useMedia} from './format';
 
@@ -80,6 +81,8 @@ export function App() {
         {side && (narrow ? <Sheet open={menu} onClose={() => setMenu(false)} title={channel!.name}>{side}</Sheet> : !video && <aside className="st-side">{side}</aside>)}
         <main id="st-main" tabIndex={-1} className="st-main">{page}</main>
       </div>
+      {/* A video page has its own Claude (that video); everywhere else Claude watches every video (the orchestrator). */}
+      {!route.slug?.match(/^[a-z0-9]/) && ws.channels.length > 0 && <StudioChat onChanged={load} />}
     </div>
   );
 }

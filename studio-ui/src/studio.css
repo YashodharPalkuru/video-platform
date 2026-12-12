@@ -612,3 +612,11 @@ a.st-homecard:focus-visible { outline: 2px solid var(--focus-outlineColor); }
 @media (prefers-reduced-motion: reduce) { .st-now-dot, .st-dots { animation: none !important; } }
 
 .st-chat-msg.is-claude { max-width: 100%; width: 100%; box-sizing: border-box; }
+
+/* ---- Video lead, Open in Claude, platform-issue report ---- */
+.st-lead { display: grid; gap: var(--base-size-4); padding: var(--base-size-12); border: 1px solid var(--borderColor-muted); border-radius: var(--borderRadius-medium); background: var(--bgColor-muted); }
+.st-lead h3 { margin: 0; }
+.st-lead-notes summary { cursor: pointer; }
+.st-lead-notes p { margin: var(--base-size-8) 0 0; white-space: pre-wrap; }
+.st-open-menu { display: grid; gap: var(--base-size-8); padding: var(--base-size-8); width: 240px; }
+.st-report { max-height: 52vh; white-space: pre-wrap; }

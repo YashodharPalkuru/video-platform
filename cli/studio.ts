@@ -6,7 +6,8 @@
  *   vp studio --workspace <dir>       explicit workspace
  *   vp studio --port 4320             default 4318 (STUDIO_PORT)
  */
-import {execFileSync, spawnSync} from 'node:child_process';
+import {execFileSync, spawn, spawnSync} from 'node:child_process';
+import {claudeEnv} from '../src/studio/claude';
 import {createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync} from 'node:fs';
 import {createServer, IncomingMessage, ServerResponse} from 'node:http';
 import {basename, dirname, extname, join, resolve} from 'node:path';
@@ -314,6 +315,35 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
       claude: runner.claudeInfo(),
       extensions: EXTENSIONS.map((x) => ({id: x.id, description: x.description})),
     });
+  }
+
+  // POST /api/open-session {session, where: desktop|terminal, channel?}: open a saved Claude session (lead, run, chat)
+  // on this computer. Desktop can't fork (claude --desktop takes no other flags), so it refuses while a run uses it.
+  if (parts[1] === 'open-session' && req.method === 'POST') {
+    const b = await readBody(req);
+    const session = String(b.session ?? '');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(session)) throw new HttpError(400, 'bad session id');
+    const cwd = b.channel ? channelById(String(b.channel)).root : WS_DIR;
+    const cl = runner.claudeCli();
+    if (!cl) throw new HttpError(409, 'Claude Code is not signed in: see Setup');
+    if (b.where === 'desktop') {
+      const busy = channels().some((c) => { try { const ch = loadChannelAt(c.root); return listVideos(c.root, ch).some((slug) => {
+        const lead = runner.leads(c.root, ch).get(slug);
+        return runner.runsFor(c.id, slug, c.root).some((r) => (r.status === 'running' || r.status === 'queued') && (r.session === session || (lead?.session === session && /^Lead /.test(r.label))));
+      }); } catch { return false; } }) || chat.busyWith(session);
+      if (busy) throw new HttpError(409, 'A run is using this session right now. Pause Autopilot (or wait for the run), then open it in Claude Desktop.');
+      const child = spawn(cl.bin, ['--desktop', '--resume', session], {cwd, env: claudeEnv(process.env), detached: true, stdio: 'ignore'});
+      child.on('error', () => {}); child.unref();
+      return send(res, 200, {ok: true, message: 'Opening in Claude Desktop'});
+    }
+    if (b.where === 'terminal') {
+      if (process.platform !== 'darwin') throw new HttpError(400, 'Terminal opening works on macOS only: copy the command instead');
+      const cmd = `cd '${cwd.replace(/'/g, `'\\''`)}' && '${cl.bin.replace(/'/g, `'\\''`)}' --resume ${session} --fork-session`;
+      const child = spawn('osascript', ['-e', `tell application "Terminal" to do script ${JSON.stringify(cmd)}`, '-e', 'tell application "Terminal" to activate'], {detached: true, stdio: 'ignore'});
+      child.on('error', () => {}); child.unref();
+      return send(res, 200, {ok: true, message: 'Opening in Terminal (a copy of the session)'});
+    }
+    throw new HttpError(400, 'where is desktop or terminal');
   }
 
   // /api/studio/chat: the studio-wide chat (orchestrator) over every video. Same contract as a video's chat.

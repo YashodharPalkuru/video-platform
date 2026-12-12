@@ -15,6 +15,8 @@ import {RunsBar} from './RunsBar';
 import {pickStep} from './StepsView';
 import {ago, langName, useDraft, useMedia} from '../format';
 import {DecisionsList, NowCard, StageStrip, at} from './Stages';
+import {LeadCard, OpenInClaude, ReportDialog} from '../parts/Lead';
+import type {IssueReport} from '../../../src/studio/api-types';
 import type {ChatMessage} from '../../../src/studio/api-types';
 
 export type PaneTarget = {label: string; target: CommentTarget; runStep?: string};
@@ -95,6 +97,7 @@ export function ActivityPane({ctx, onClose}: {ctx: VideoCtx; onClose?: () => voi
       )}
       <StageStrip video={ctx.video} />
       <NowCard ctx={ctx} />
+      <LeadCard ctx={ctx} />
       {p && p.decisions.length > 0 && (
         <div className="st-pane-runs">
           <Text as="h3" variant="label">Autopilot log</Text>
@@ -114,11 +117,16 @@ type Entry = {kind: 'chat'; m: ChatMessage} | {kind: 'pilot'; at: string; step: 
 
 /** Claude's answer: text, then each proposed action as a card. Nothing runs until Approve. */
 function Answer({ctx, m}: {ctx: VideoCtx; m: ChatMessage}) {
+  return <AnswerView m={m} onAct={async (i, approve) => { const chat = await api.chatAct(ctx.channel, ctx.slug, m.id, i, approve); ctx.setVideo({...ctx.video, chat}); await ctx.refresh(); }} />;
+}
+/** An answer in any chat (a video's or the studio-wide one); onAct approves or dismisses proposal i. */
+export function AnswerView({m, onAct}: {m: ChatMessage; onAct: (i: number, approve: boolean) => Promise<void>}) {
   const toast = useToast();
   const [busy, setBusy] = useState<number | null>(null);
+  const [report, setReport] = useState<IssueReport | null>(null);
   const act = async (i: number, approve: boolean) => {
     setBusy(i);
-    try { const chat = await api.chatAct(ctx.channel, ctx.slug, m.id, i, approve); ctx.setVideo({...ctx.video, chat}); await ctx.refresh(); }
+    try { await onAct(i, approve); }
     catch (e) { toast((e as Error).message, {variant: 'error'}); }
     finally { setBusy(null); }
   };
@@ -134,6 +142,7 @@ function Answer({ctx, m}: {ctx: VideoCtx; m: ChatMessage}) {
           <div className="st-grow">
             <Text variant="body-s">{a.label}</Text>
             {a.state !== 'proposed' && <Text variant="caption" tone="secondary">{a.state === 'dismissed' ? 'Dismissed' : a.message ?? a.state}</Text>}
+            {a.report && <div className="st-row"><Button size="sm" variant="primary" icon="copy" onClick={() => setReport({title: a.label, text: a.report!})}>Copy for Claude</Button></div>}
           </div>
           {a.state === 'proposed' && (
             <div className="st-row">
@@ -144,6 +153,7 @@ function Answer({ctx, m}: {ctx: VideoCtx; m: ChatMessage}) {
         </div>
       ))}
       <Text variant="caption" tone="secondary">Claude · {at(m.at)}{m.status === 'failed' ? ' · did not finish' : ''}</Text>
+      <ReportDialog report={report} onClose={() => setReport(null)} />
     </div>
   );
 }
@@ -220,6 +230,7 @@ export function ClaudePane({ctx, about, onClose}: {ctx: VideoCtx; about: PaneTar
   const pick = (m: 'ask' | 'notes') => { setMode(m); try { sessionStorage.setItem('vp-studio-chat-mode', m); } catch { /* private mode */ } };
   const toast = useToast();
   const live = ctx.video.runs.filter((r) => r.runner === 'claude' && (r.status === 'running' || r.status === 'queued'));
+  const chatSession = [...(ctx.video.chat?.messages ?? [])].reverse().find((m) => m.session)?.session;
   const stopRuns = async () => {
     try { for (const r of live) await api.stopRun(r.id); await ctx.refresh(); toast(`Stopped ${live.length} Claude run${live.length > 1 ? 's' : ''}`, {variant: 'neutral'}); }
     catch (e) { toast((e as Error).message, {variant: 'error'}); }
@@ -233,6 +244,7 @@ export function ClaudePane({ctx, about, onClose}: {ctx: VideoCtx; about: PaneTar
           <Text variant="caption" tone="secondary">{live.length ? `${live.map((r) => r.label).join(' · ')}: working` : 'Watching this video'}</Text>
         </div>
         {live.length > 0 && <Button size="sm" variant="ghost" icon="stop" onClick={stopRuns}>Stop runs</Button>}
+        {chatSession && <OpenInClaude session={chatSession} channel={ctx.channel} cwd={ctx.video.root} busy={ctx.video.chat?.messages.some((m) => m.status === 'thinking')} label="Open" />}
         {onClose && <IconButton icon="x" size="sm" label="Close Claude" onClick={onClose} />}
       </header>
       <div className="st-chat-modes" role="tablist" aria-label="Chat mode">

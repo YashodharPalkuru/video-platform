@@ -95,6 +95,7 @@ export class StudioChat {
     const reply: ChatMessage = {id: `c-${stamp}`, role: 'claude', at: now, text: '', status: 'thinking', progress: 'Reading the studio state'};
     s.messages.push(reply);
     this.busy.add(key);
+    this.sessions.set(key, session);
     this.save(sc, s);
 
     let child: ReturnType<typeof spawn>;
@@ -144,6 +145,10 @@ export class StudioChat {
     child.on('error', (e) => { lastErr = e.message; });
     return this.getIn(sc);
   }
+
+  /** Is a chat answer running on this Claude session now? (Opening it in Desktop meanwhile would mix two writers.) */
+  busyWith(session: string) { return [...this.sessions.entries()].some(([k, sid]) => sid === session && this.busy.has(k)); }
+  private sessions = new Map<string, string | undefined>();
 
   stop(c: Ctx) { return this.stopIn(this.scope(c)); }
   /** Stop button: end Claude's answer now. */

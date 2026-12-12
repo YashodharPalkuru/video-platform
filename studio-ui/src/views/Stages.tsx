@@ -3,6 +3,7 @@
  * the language lanes of Produce, and the Autopilot bar. Steps are still the unit of work; stages are how they read.
  */
 import {useEffect, useState} from 'react';
+import {ReportButton} from '../parts/Lead';
 import {Button, Icon, Text, useToast} from '../ui';
 import type {AutopilotState, StageId, StepState, VideoState} from '../../../src/studio/api-types';
 import {STAGES} from '../../../src/studio/steps';
@@ -238,6 +239,7 @@ export function NowCard({ctx}: {ctx: VideoCtx}) {
   const live = video.runs.filter((r) => r.status === 'running' || r.status === 'queued');
   if (!live.length && (!p || p.status === 'stopped')) return null;
   const say = (step: string, label: string) => {
+    if (/^Lead /.test(label)) return label;
     if (step.startsWith('review:')) return `Checking ${label.replace(/^Check | \(Autopilot\)$/g, '')} against its gate`;
     return `Working on ${label.replace(/ \((Claude|Autopilot)\)$/, '')}`;
   };
@@ -260,6 +262,7 @@ export function NowCard({ctx}: {ctx: VideoCtx}) {
           </div>
         );
       }) : <Text variant="body-s">{p?.message}</Text>}
+      {p?.status === 'blocked' && <div className="st-row"><ReportButton ctx={ctx} /></div>}
     </section>
   );
 }
