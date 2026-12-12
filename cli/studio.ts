@@ -274,7 +274,7 @@ const allVideos = () => channels().flatMap((c) => {
 const studioScope = (): ChatScope => ({
   key: '_studio', dir: join(WS_DIR, '.vp-studio', 'chat'), name: '_studio', cwd: WS_DIR,
   addDirs: [PLATFORM, ...channels().map((c) => c.root)].filter((d) => existsSync(d) && !d.startsWith(WS_DIR + '/')),
-  context: (now) => studioContext(allVideos(), now),
+  context: (now, tz) => studioContext(allVideos(), now, tz),
   prompt: (i) => studioPrompt(i),
   label: (a) => {
     let name = (id: string) => id, title = a.video ?? '?';
@@ -284,6 +284,8 @@ const studioScope = (): ChatScope => ({
   act: (a) => chatAct(videoRef(a.video), a),
 });
 
+/** The browser's IANA time zone (the owner's), when it is one this Node knows. */
+const validTz = (tz: unknown) => { if (typeof tz !== 'string' || tz.length > 64) return undefined; try { new Intl.DateTimeFormat('en', {timeZone: tz}); return tz; } catch { return undefined; } };
 const route = async (req: IncomingMessage, res: ServerResponse) => {
   const url = new URL(req.url ?? '/', 'http://localhost');
   const p = url.pathname;
@@ -360,7 +362,7 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
       const b = await readBody(req);
       const text = String(b.text ?? '').trim();
       if (!text) throw new HttpError(400, 'text is required');
-      try { return send(res, 200, chat.askIn(sc, text)); } catch (e) { throw new HttpError(409, (e as Error).message); }
+      try { return send(res, 200, chat.askIn(sc, text, undefined, validTz(b.tz))); } catch (e) { throw new HttpError(409, (e as Error).message); }
     }
   }
 
@@ -520,7 +522,7 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
         const b = await readBody(req);
         const text = String(b.text ?? '').trim();
         if (!text) throw new HttpError(400, 'empty message');
-        try { return send(res, 200, chat.ask({channel: parts[2], root, ch, slug}, text, b.about ? String(b.about).slice(0, 200) : undefined)); }
+        try { return send(res, 200, chat.ask({channel: parts[2], root, ch, slug}, text, b.about ? String(b.about).slice(0, 200) : undefined, validTz(b.tz))); }
         catch (e) { throw new HttpError(409, (e as Error).message); }
       }
       if (parts[5] === 'runs' && req.method === 'POST') {

@@ -52,7 +52,13 @@ test('studio-wide context: one block per video, blocked and running first-line f
   assert.match(c, /Autopilot blocked: Stills failed/);
   assert.match(c, /Failed 16:00:31: Stills \[run q1\]: Error: motion_bench.py/);
   assert.match(c, /Video lead \(session 11111111, 4 turns, 41k context\): US angle/);
-  assert.match(c, /Running: Visuals \(Claude\) since 16:00:01/);
+  assert.match(c, /Running now: Visuals \(Claude\) since 16:00:01/);
+  assert.match(c, /Running now: nothing/);
+  assert.match(c, /history, not what runs now/);
+  // Times in the owner's zone, with the offset spelled out.
+  const ist = studioContext([{channel: 'bit', channelName: 'B', v: blocked}], '2026-12-12T18:09:00Z', 'Asia/Kolkata');
+  assert.match(ist, /Now 23:39:00 \(owner's time, Asia\/Kolkata, UTC\+05:30\)/);
+  assert.match(ist, /21:30:32 stills stopped/);
   assert.match(studioPrompt({contextFile: 'x', question: 'what is happening?', first: true}), /studio orchestrator[\s\S]*"video": "<channel>\/<slug>"/);
 });
 

@@ -19,6 +19,11 @@ export const CHAT_NEVER_RUN = ['publish', 'check'];
 let TZ: string | undefined;
 const time = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString('en-GB', {hour12: false, timeZone: TZ}) : '');
 const zone = () => TZ ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+/** "Asia/Calcutta, UTC+05:30": the zone and its offset now, so Claude never has to work out the owner's time. */
+const zoneLabel = (now: string) => {
+  const off = new Intl.DateTimeFormat('en-GB', {timeZone: zone(), timeZoneName: 'longOffset'}).formatToParts(new Date(now)).find((x) => x.type === 'timeZoneName')?.value.replace('GMT', 'UTC') || 'UTC';
+  return `${zone()}, ${off === 'UTC' ? 'UTC+00:00' : off}`;
+};
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
 
 /** The app state as a brief Claude reads first. Short enough for every message; points at files for detail. */
@@ -135,13 +140,15 @@ export type StudioVideo = {channel: string; channelName: string; v: VideoState; 
  * The studio-wide brief (the orchestrator): every video of every channel in a few lines each, so "what's happening"
  * has one answer. Points at each video's files and lead notes for detail.
  */
+const runs0 = (v: VideoState) => v.runs.filter((r) => r.status === 'running' || r.status === 'queued');
 export const studioContext = (videos: StudioVideo[], now = new Date().toISOString(), timeZone?: string) => {
   TZ = timeZone;
   const live = (r: RunState) => r.status === 'running' || r.status === 'queued';
   const L: string[] = [];
   const going = videos.filter(({v}) => v.runs.some(live) || v.autopilot?.status === 'running');
   const blocked = videos.filter(({v}) => v.autopilot?.status === 'blocked' || v.autopilot?.status === 'paused');
-  L.push(`# Studio: ${videos.length} videos, ${going.length} with work going, ${blocked.length} waiting for the owner. Now ${time(now)} (owner's time, ${zone()}; say times this way)`);
+  L.push(`# Studio: ${videos.length} videos, ${going.length} with work going, ${blocked.length} waiting for the owner. Now ${time(now)} (owner's time, ${zoneLabel(now)}).`);
+  L.push('Every time below is already in the owner\'s time: repeat them as written, never convert them or use file timestamps. What runs now is only each video\'s "Running now" line; Autopilot\'s calls are history (a "started" call does not mean it is still running).');
   for (const {channel, channelName, v, lead} of videos) {
     L.push('', `## ${v.title} (video "${channel}/${v.slug}", channel ${channelName})`);
     const cur = v.steps.find((s) => s.status !== 'approved' && s.status !== 'skip');
@@ -150,11 +157,12 @@ export const studioContext = (videos: StudioVideo[], now = new Date().toISOStrin
     if (need.length) L.push(`- Waiting for review: ${need.map((s) => `${s.name} (${s.status})`).join(', ')}`);
     const p = v.autopilot;
     if (p) {
-      L.push(`- Autopilot ${p.status}${p.message ? `: ${clip(p.message, 200)}` : ''} (since ${time(p.startedAt)})`);
+      L.push(`- Autopilot ${p.status}${p.status === 'running' && !runs0(v).length ? ' (between runs)' : ''}${p.message ? `: ${clip(p.message, 200)}` : ''} (since ${time(p.startedAt)})`);
+      if (p.decisions.length) L.push('  Last Autopilot calls (history, not what runs now):');
       for (const d of p.decisions.slice(-4)) L.push(`    ${time(d.at)} ${d.step || '-'} ${d.verdict}: ${clip(d.reason.replace(/\s+/g, ' '), 180)}`);
     } else L.push('- Autopilot: never started');
     const runs = v.runs.filter(live);
-    if (runs.length) L.push(`- Running: ${runs.map((r) => `${r.label}${r.startedAt ? ` since ${time(r.startedAt)}` : ' (queued)'}`).join(' · ')}`);
+    L.push(`- Running now: ${runs.length ? runs.map((r) => `${r.label}${r.status === 'running' && r.startedAt ? ` since ${time(r.startedAt)}` : ' (queued)'}`).join(' · ') : 'nothing'}`);
     for (const r of v.runs.filter((x) => x.status === 'failed').slice(0, 2)) L.push(`- Failed ${time(r.endedAt ?? r.queuedAt)}: ${r.label} [run ${r.id}]: ${clip((r.log.filter((l) => !/^[✓✗■]/.test(l)).at(-1) ?? '').replace(/\s+/g, ' '), 200)}`);
     const open = v.comments.filter((c) => c.status === 'open').length;
     if (open) L.push(`- ${open} open comments from the owner`);

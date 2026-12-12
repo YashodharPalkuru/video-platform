@@ -28,7 +28,7 @@ type Deps = {
  */
 export type ChatScope = {
   key: string; dir: string; name: string; cwd: string; addDirs: string[];
-  context: (now: string) => string;
+  context: (now: string, timeZone?: string) => string;
   prompt: (i: {contextFile: string; question: string; about?: string; first: boolean}) => string;
   label: (a: ChatAction) => string;
   act: (a: ChatAction) => Promise<ActResult>;
@@ -48,7 +48,7 @@ export class StudioChat {
     const video = () => (v ??= this.d.video(c));
     return {
       key: `${c.root}|${c.slug}`, dir: join(c.root, c.ch.paths.out, 'studio', 'chat'), name: c.slug, cwd: c.root, addDirs: [this.d.platform].filter(existsSync),
-      context: (now) => { v = undefined; const x = video(); return assistantContext(x, x.autopilot, x.runs, c.ch.paths.videos, now); },
+      context: (now, tz) => { v = undefined; const x = video(); return assistantContext(x, x.autopilot, x.runs, c.ch.paths.videos, now, tz); },
       prompt: (i) => assistantPrompt({...i, slug: c.slug}),
       label: (a) => describeAction(a, (id) => video().steps.find((x) => x.id === id)?.name ?? id),
       act: (a) => this.d.act(c, a),
@@ -78,9 +78,9 @@ export class StudioChat {
     if (m) { f(m); this.save(sc, s); }
   }
 
-  ask(c: Ctx, text: string, about?: string): ChatState { return this.askIn(this.scope(c), text, about); }
+  ask(c: Ctx, text: string, about?: string, timeZone?: string): ChatState { return this.askIn(this.scope(c), text, about, timeZone); }
   /** The owner's message: stored at once, Claude's answer arrives in the same file (the page polls it). */
-  askIn(sc: ChatScope, text: string, about?: string): ChatState {
+  askIn(sc: ChatScope, text: string, about?: string, timeZone?: string): ChatState {
     const key = sc.key;
     if (this.busy.has(key)) throw new Error('Claude is still answering the last message');
     const cl = this.d.claude();
@@ -101,7 +101,7 @@ export class StudioChat {
     let child: ReturnType<typeof spawn>;
     try {
       const ctxFile = join(sc.dir, `${sc.name}.context.md`);
-      writeFileSync(ctxFile, sc.context(now));
+      writeFileSync(ctxFile, sc.context(now, timeZone));
       const prompt = sc.prompt({contextFile: ctxFile, question: text, about, first: !session});
       const args = claudeArgs({prompt, addDirs: sc.addDirs, promptsFlag: cl.promptsFlag, readOnly: true, resume: session, model: process.env.STUDIO_CLAUDE_MODEL});
       child = spawn(cl.bin, args, {cwd: sc.cwd, env: claudeEnv(process.env), stdio: ['ignore', 'pipe', 'pipe']});

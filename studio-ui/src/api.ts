@@ -10,6 +10,8 @@ const call = async <T>(method: string, url: string, body?: unknown): Promise<T> 
   return j as T;
 };
 const enc = encodeURIComponent;
+/** The owner's time zone: chat answers say times in it. */
+const browserTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; } };
 const v = (ch: string, slug: string) => `/api/channels/${enc(ch)}/videos/${enc(slug)}`;
 
 const c = (ch: string) => `/api/channels/${enc(ch)}`;
@@ -34,13 +36,13 @@ export const api = {
     call<{run: RunState}>('POST', `${v(ch, slug)}/runs`, body),
   runStage: (ch: string, slug: string, stage: string) => call<{started: number; video: VideoState}>('POST', `${v(ch, slug)}/stage/${enc(stage)}`, {}),
   autopilot: (ch: string, slug: string, cmd: 'start' | 'pause' | 'resume' | 'stop') => call<{video: VideoState}>('POST', `${v(ch, slug)}/autopilot/${cmd}`, {}),
-  chat: (ch: string, slug: string, text: string, about?: string) => call<ChatState>('POST', `${v(ch, slug)}/chat`, {text, about}),
+  chat: (ch: string, slug: string, text: string, about?: string) => call<ChatState>('POST', `${v(ch, slug)}/chat`, {text, about, tz: browserTz()}),
   chatStop: (ch: string, slug: string) => call<{ok: boolean}>('POST', `${v(ch, slug)}/chat/stop`, {}),
   chatAct: (ch: string, slug: string, message: string, index: number, approve: boolean) => call<ChatState>('POST', `${v(ch, slug)}/chat/act`, {message, index, approve}),
   report: (ch: string, slug: string, o: {step?: string; run?: string}) => call<IssueReport>('GET', `${v(ch, slug)}/report?${new URLSearchParams(Object.entries(o).filter(([, x]) => x) as [string, string][])}`),
   openSession: (session: string, where: 'desktop' | 'terminal', channel?: string) => call<{ok: boolean; message: string}>('POST', '/api/open-session', {session, where, channel}),
   studioChat: () => call<ChatState>('GET', '/api/studio/chat'),
-  studioAsk: (text: string) => call<ChatState>('POST', '/api/studio/chat', {text}),
+  studioAsk: (text: string) => call<ChatState>('POST', '/api/studio/chat', {text, tz: browserTz()}),
   studioStop: () => call<{ok: boolean}>('POST', '/api/studio/chat/stop', {}),
   studioAct: (message: string, index: number, approve: boolean) => call<ChatState>('POST', '/api/studio/chat/act', {message, index, approve}),
   stopRun: (id: string) => call<{ok: boolean}>('POST', `/api/runs/${enc(id)}/stop`, {}),
