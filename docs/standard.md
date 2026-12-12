@@ -110,7 +110,7 @@ standard:
     one; no gap over `pace.maxBeatGapS`.
 - **Framing (`--framing`):** 192×108, one frame every 1.5 s; background = median of border pixels; content = mean
   |RGB − bg| > 60. Median coverage must be inside `framing.solid`; median centre of content inside
-  `framing.focalBand`. Margins are reported; the safe area is checked by eye on the contact sheet.
+  `framing.focalBand`. Margins are reported. Text in the safe area (rule 7) is measured by `vp qa` ([qa.md](qa.md)); other content is checked by eye on the contact sheet.
 - Sizes, type and "no text over the hero" are checked by eye on the contact sheet (`vp stills`).
 
 ## Changelog

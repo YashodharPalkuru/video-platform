@@ -14,9 +14,10 @@ import {buildPlan, Plan, PlannedScene} from '../engine/plan';
 import {configureQuantities, type System} from '../engine/quantities';
 import type {VoiceManifest} from '../engine/voice-types';
 import {buildAudioPlan, type SoundMap} from '../audio/mix';
+import {QaProbe, QA_ROOT_ATTR} from './qa-probe';
 
 /** `sounds` = channel.yaml sounds (vp stills/render pass it; Studio falls back to VideoConfig.sounds). */
-export type VideoProps = {storyboard: StoryboardInput; lang: Lang; manifest?: VoiceManifest | null; plan?: Plan; sounds?: SoundMap};
+export type VideoProps = {storyboard: StoryboardInput; lang: Lang; manifest?: VoiceManifest | null; plan?: Plan; sounds?: SoundMap; /** vp qa only: measure on-screen text and log it (qa-probe.tsx). */ qa?: boolean};
 type Theme = 'light' | 'dark';
 
 export type SceneContext = {scene: PlannedScene; theme: Theme; lang: Lang; pace: number; drift: boolean; durationInFrames: number};
@@ -119,18 +120,19 @@ export const createVideo = (cfg: VideoConfig): React.FC<VideoProps> => {
     );
   };
 
-  const Video: React.FC<VideoProps> = ({storyboard, lang, plan, sounds}) => {
+  const Video: React.FC<VideoProps> = ({storyboard, lang, plan, sounds, qa}) => {
     const sb = React.useMemo(() => Storyboard.parse(storyboard), [storyboard]);
     if (!plan) return null;
     const theme = sb.meta.theme ?? 'light';
     return (
-      <AbsoluteFill style={{background: cfg.background(theme)}}>
+      <AbsoluteFill style={{background: cfg.background(theme)}} {...{[QA_ROOT_ATTR]: ''}}>
         {plan.scenes.map((s, i) => (
           <Sequence key={s.id} from={s.from} durationInFrames={s.durationInFrames} name={s.id}>
             <SceneView s={s} prev={plan.scenes[i - 1]?.motion.transition} theme={theme} lang={lang} captions={!!sb.meta.burnCaptions} captionStyle={sb.meta.captionStyle} fps={plan.fps} />
           </Sequence>
         ))}
         {(sb.music || plan.scenes.some((s) => s.sfx.length)) && <Soundtrack sb={sb} plan={plan} sounds={sounds ?? cfg.sounds ?? {}} />}
+        {qa ? <QaProbe /> : null}
       </AbsoluteFill>
     );
   };

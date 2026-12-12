@@ -50,6 +50,7 @@
     "docs/standard.md",
     "docs/youtube.md",
     "templates",
+    "docs/qa.md",
     "voices",
     "skills",
     ".claude-plugin",
