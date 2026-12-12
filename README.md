@@ -7,6 +7,7 @@ How a video gets made, for any channel. Channel-agnostic.
 | `vp` CLI (`cli/`) | validate, voice, stills, render, make, approve, audition, panel, schema, channel |
 | Studio app (`vp studio`, `vp workspace`, `src/studio/`, `studio-ui/`) | local review app: walk a video topic → publish pack, review steps and scenes (stills, voice, render, claims), approve or comment; runs vp steps and Claude skills from a run queue; extension panels. See [docs/studio.md](docs/studio.md) |
 | `vp` CLI (`cli/`) | validate, voice, stills, render, make, queue, ledger, approve, audition, panel, schema, channel |
+| `vp` CLI (`cli/`) | validate, voice, stills, render, make, approve, audition, panel, schema, channel, publish, analytics, youtube, create-channel |
 | Engine (`src/engine/`) | storyboard validation, markers (`{#m}`, `"@m"`), quantities (`$q.*`), plan, credit gates + ledger, voice library |
 | Schema (`src/schema/`) | storyboard zod schema, `channel.yaml` schema |
 | Voice (`cli/voice/`, `cli/align/`) | ElevenLabs, Google, Azure, Sarvam, espeak, draft providers; aligners |
@@ -14,6 +15,8 @@ How a video gets made, for any channel. Channel-agnostic.
 | Sound (`src/audio/mix.ts`, `vp master`) | `sfx` per scene (at a marker), `music` bed ducked under the voice, per-scene on/open/off; sound ids map to files in `channel.yaml sounds`; master to -14 LUFS / -1 dBTP |
 | Visual standard (`src/standard`, `vp render`) | every render is scored by `cli/motion_bench.py` (pace + framing) against the platform default standard ([docs/standard.md](docs/standard.md), v1.0) merged with any `channel.yaml standard` overrides (`vp channel` prints the result); a final render that breaks it fails (`--allow-below-standard` overrides); scores go to `out/<slug>/<lang>/render.json` and the channel's review manifest (`paths.review`). `vp bench` compares render settings |
 | Transitions | `motion.transition` names; the channel passes a `Transition` component to `createVideoRoot` and lists names in `channel.yaml transitions` |
+| YouTube (`src/youtube/`, `vp publish`, `vp analytics`, `vp youtube`) | upload a finished video **as private** with thumbnail, captions, playlist (dry run by default; resumable; `youtube.json` record), pull Analytics into `performance/`. Your own OAuth client, tokens outside the repo. [docs/youtube.md](docs/youtube.md) |
+| New channel (`vp create-channel`, `templates/channel`) | asks a few questions (or flags), writes a channel repo pinned to this platform version: channel.yaml, Remotion entry + registry, sample video, playbook/lessons/performance skeletons |
 | Render (`@studio/video-platform/render`) | `createVideoRoot(cfg)`: one Remotion composition per language |
 | Batch queue (`src/queue`, `vp queue`, `vp make --all`) | many videos × languages × steps in one run; resumable (status file per job), limits per kind of work, time estimates learned from history, paid jobs held until `--confirm`. See [docs/queue-and-costs.md](docs/queue-and-costs.md) |
 | Cost ledger (`src/ledger`, `vp ledger`) | every paid call and render in one ledger; reports in ₹ and USD; money caps (`budget.spend`) on top of credit caps |
@@ -33,6 +36,8 @@ Not here: visual components (design-studio `video-core`, `video-math`) and chann
 
 ## A channel repo
 
+Start one with `node cli/vp.mjs create-channel <folder>` from a checkout of this repo, or `npx -p @yashodharpalkuru/video-platform vp create-channel <folder>` (needs `@yashodharpalkuru:registry=https://npm.pkg.github.com` and the token line from Install in `~/.npmrc`). It asks a few questions, or takes flags (`--name --languages en,es --yes`, see `cli/create-channel.ts`).
+
 ```
 my-channel/
   channel.yaml            # audience, languages (+ baseLanguage, default en), voices, budget, paths
@@ -51,6 +56,8 @@ npx vp voice <slug>                  # draft voice; --final --confirm spends cre
 npx vp stills <slug>
 npx vp render <slug>
 npx vp master out/<slug>/en/<slug>-en.mp4   # loudness for upload
+npx vp publish <slug>                # dry run; --upload sends it as private (docs/youtube.md)
+npx vp analytics <slug>              # numbers into videos/<slug>/performance/
 ```
 
 Second example: `examples/video-core-channel` (design-studio video-core components, own brand colour, en + es; wrap video-core components in `msTimes()` from `@studio/video-platform/render`).

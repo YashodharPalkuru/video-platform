@@ -64,6 +64,33 @@ export const Standard = z.object({
 });
 export type Standard = z.infer<typeof Standard>;
 
+/**
+ * YouTube settings. Nothing here is secret: OAuth client and tokens live outside the repo (~/.config/video-platform/youtube,
+ * see docs/youtube.md). `vp publish` never makes a video public: private or unlisted only, or a schedule the owner confirms.
+ */
+export const YouTube = z.object({
+  /** The channel's YouTube id (UC...). When set, publish and analytics refuse a token signed in to another channel. */
+  channelId: z.string().regex(/^UC[\w-]{22}$/, 'YouTube channel id like UC + 22 characters').optional(),
+  /** Token profile name under ~/.config/video-platform/youtube/ (one per Google account). Default: the channel handle or name. */
+  account: z.string().regex(/^[\w.-]+$/).optional(),
+  defaults: z.object({
+    privacy: z.enum(['private', 'unlisted']).default('private'),
+    /** Category name (e.g. "Science & Technology", "Education") or numeric id. */
+    category: z.string().default('Science & Technology'),
+    /** Made for kids (COPPA). No default on purpose: the owner decides once, here or per video. */
+    madeForKids: z.boolean().optional(),
+    /** Altered or synthetic content (YouTube "AI use"). No default on purpose: decide per channel or per video. */
+    containsSyntheticMedia: z.boolean().optional(),
+    paidPromotion: z.boolean().default(false),
+    license: z.enum(['youtube', 'creativeCommon']).default('youtube'),
+    embeddable: z.boolean().default(true),
+    /** Tell subscribers on upload. Off: uploads are private anyway; the owner publishes in Studio. */
+    notifySubscribers: z.boolean().default(false),
+    /** Playlist id per language (or "*" for all) that new uploads join. */
+    playlists: z.record(z.string(), z.string()).default({}),
+  }).prefault({}),
+});
+
 export const Channel = z.object({
   $schema: z.string().optional(),
   version: z.literal(1),
@@ -127,7 +154,9 @@ export const Channel = z.object({
     lessons: z.string().default('lessons').describe('performance lessons the skills read'),
     /** Optional folder of review manifests (<slug>.json with a steps[] entry id "render"); vp render writes its scores there. */
     review: z.string().optional(),
-  }).default({videos: 'videos', out: 'out', ledger: 'ledger/voice-credits.jsonl', lessons: 'lessons'}),
+    /** Channel-wide performance data: history.csv (one row per video and language), written by `vp analytics`. */
+    performance: z.string().default('performance'),
+  }).default({videos: 'videos', out: 'out', ledger: 'ledger/voice-credits.jsonl', lessons: 'lessons', performance: 'performance'}),
   /** Visual standard overrides, merged over the platform default (docs/standard.md). A final render that breaks it fails (vp render --allow-below-standard to override). */
   standard: Standard.prefault({}),
   /** Sound ids used in storyboards (sfx, music bed) -> file under publicDir, optionally with a default gain in dB. */
@@ -136,6 +165,8 @@ export const Channel = z.object({
   transitions: z.array(z.string()).optional(),
   /** Rules for `vp check` (numbers need claims, pacing, banned words). Omitted keys use the platform defaults. */
   factcheck: FactCheck.prefault({}),
+  /** YouTube upload defaults for `vp publish` (a pack's Settings block overrides them per video). See src/youtube. */
+  youtube: YouTube.prefault({}),
   /** Free-form guidance the skills append to their prompts (tone, banned phrases, reference channels...). */
   content: z.record(z.string(), z.unknown()).default({}),
 }).superRefine((c, ctx) => {

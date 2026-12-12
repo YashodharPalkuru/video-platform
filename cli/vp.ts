@@ -19,12 +19,16 @@
  *   vp queue add|run|status|list|stop|rm   batch: many videos x languages, resumable (cli/queue.ts)
  *   vp make --all [--approve]      every video through the queue
  *   vp ledger [--by slug,provider] [--month 2026-12] | add | prices   costs in ₹ and USD, caps used
+ *   vp publish <slug> [--upload]   YouTube upload pack: dry run by default; uploads private (docs/youtube.md)
+ *   vp analytics <slug>|--all      YouTube numbers -> videos/<slug>/performance/, performance/history.csv
+ *   vp youtube login|status|logout sign in with your own Google OAuth client
+ *   vp create-channel [folder]     new channel repo from the template (questions or flags)
  * <video> = a slug under the channel's videos folder, or a path to a storyboard .json.
  */
 import {extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-const COMMANDS: Record<string, string> = {studio: 'studio', workspace: 'workspace', validate: 'validate', voice: 'voice', stills: 'stills', render: 'render', make: 'make', approve: 'approve', audition: 'audition', panel: 'panel', schema: 'export-schema', channel: 'channel-check', check: 'facts', facts: 'facts', master: 'master', bench: 'bench', queue: 'queue', ledger: 'costs'};
+const COMMANDS: Record<string, string> = {studio: 'studio', workspace: 'workspace', validate: 'validate', voice: 'voice', stills: 'stills', render: 'render', make: 'make', approve: 'approve', audition: 'audition', panel: 'panel', schema: 'export-schema', channel: 'channel-check', check: 'facts', facts: 'facts', master: 'master', bench: 'bench', queue: 'queue', ledger: 'costs', publish: 'publish', analytics: 'analytics', youtube: 'youtube', 'create-channel': 'create-channel'};
 const argv = process.argv.slice(2);
 const ci = argv.indexOf('--channel');
 if (ci >= 0) { process.chdir(argv[ci + 1]); argv.splice(ci, 2); }

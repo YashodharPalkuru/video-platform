@@ -44,6 +44,8 @@
     "dist",
     "cli/vp.mjs",
     "docs/standard.md",
+    "docs/youtube.md",
+    "templates",
     "voices",
     "skills",
     ".claude-plugin",

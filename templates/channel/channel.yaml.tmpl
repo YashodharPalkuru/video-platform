@@ -1,0 +1,29 @@
+# {{name}}: channel profile. Everything that makes this channel different lives here; the platform reads it.
+# Check it with: npx vp channel      Reference: node_modules/@studio/video-platform (src/schema/channel.ts)
+version: 1
+name: {{name_json}}
+{{handle_line}}
+audience:
+  country: {{country_json}}
+  niche: {{niche_json}}
+  level: {{level_json}}
+languages: {{languages_json}}
+baseLanguage: {{base}}
+remotion:
+  entry: remotion/index.tsx
+  registry: remotion/registry.tsx
+sounds:
+  tick: {file: sounds/tick.wav, gain: -16}
+  bed: sounds/bed.wav
+transitions: [cut, fade]
+budget: {perRun: 8000, perMonth: 25000}
+factcheck:
+  banned: [like and subscribe, smash that]
+youtube:
+  defaults:
+    privacy: private              # vp publish uploads private (or unlisted); you publish in Studio
+    category: Science & Technology
+{{made_for_kids_line}}
+{{ai_use_line}}
+content:
+  owner: {{owner_json}}

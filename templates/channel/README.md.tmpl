@@ -1,0 +1,38 @@
+# {{name}}
+
+A YouTube channel built on [video-platform]({{vp_repo}}): the platform holds the pipeline and the video skills,
+this repo holds only what is this channel's own (profile, scenes, videos, playbook, lessons).
+
+## First run
+
+```sh
+export GITHUB_PACKAGES_TOKEN=...   # classic token with read:packages (platform packages are on GitHub Packages)
+npm install
+npx vp channel                     # checks channel.yaml
+npx vp validate hello              # the sample video
+npx vp voice hello                 # free draft voice
+npx vp stills hello                # review frames
+npm run studio                     # Remotion Studio
+```
+
+## Making a video
+
+`videos/<slug>/` holds everything for one video. With the video-platform Claude plugin installed:
+topics → research → script → visuals → localize → thumbnail → publish → performance. The CLI does the checks and renders:
+`vp validate | check | voice | stills | render | master | publish | analytics`.
+
+## Layout
+
+| Path | What |
+|---|---|
+| channel.yaml | audience, languages, voices, budget, YouTube defaults |
+| remotion/ | the channel's scenes (`registry.tsx`) and Remotion entry |
+| videos/&lt;slug&gt;/ | brief, research, claims, script, storyboard, thumbnails, publish pack |
+| playbook/ | the channel's rules for each skill |
+| lessons/ | what real videos taught (from video-performance) |
+| performance/history.csv | one row per published video (vp analytics) |
+
+## Publishing
+
+`npx vp publish <slug>` shows what would be uploaded; `--upload` sends it **as private**. You check it in
+YouTube Studio and publish there. One-time setup: `npx vp youtube login` (see the platform's docs/youtube.md).
