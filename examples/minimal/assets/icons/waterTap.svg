@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><title>Water tap</title>
+  <path d="M 6 10 L 6 30" fill="none" stroke="currentColor"/>
+  <path d="M 6 15 L 26 15 C 32 15 35 19 35 25 L 35 28" fill="none" stroke="currentColor"/>
+  <path d="M 6 24 L 24 24 C 27 24 28 26 28 28" fill="none" stroke="currentColor"/>
+  <path d="M 26 28 L 37 28" fill="none" stroke="currentColor"/>
+  <path d="M 17 15 L 17 9 M 11 8 L 23 8" fill="none" stroke="currentColor"/>
+  <path d="M 31.5 34 C 29 38 29 41 31.5 42 C 34 41 34 38 31.5 34 Z" class="accent" fill="none" stroke="#D02A06"/>
+</svg>

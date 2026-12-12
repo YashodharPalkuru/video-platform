@@ -22,7 +22,7 @@ The playbook holds the channel's **design frame**: theme, fonts and roles, accen
 
 ## 1. Visual plan
 
-Columns: scene id (section prefix + 2 digits) · narration (first words and markers) · shot type (real object | map | device | globe/space | diagram | data | type | breath) · what the viewer sees (hero object and what changes) · motion (camera + element moves) · beats (one big beat per clause: its `{#marker}` and the gap to the next beat) · component (existing, NEW-CORE or NEW-CHANNEL) · assets (ids) · accent (the one accent element) · sfx (optional).
+Columns: scene id (section prefix + 2 digits) · narration (first words and markers) · shot type (real object | map | device | globe/space | diagram | data | type | breath) · what the viewer sees (hero object and what changes) · motion (camera + element moves) · beats (one big beat per clause: its `{#marker}` and the gap to the next beat) · component (existing, NEW-CORE, NEW-CHANNEL or NEW-ASSET) · assets (ids) · accent (the one accent element) · sfx (optional).
 
 Shot rules:
 - Show the real thing first, then the diagram.
@@ -43,7 +43,10 @@ Shot rules:
 | EXISTS | - |
 | NEW-CORE (device, map, globe, chart, motion or camera primitive; anything 2+ channels or videos need) | design-studio `video-core` / `video-math`, issue labelled `from:<channel>/<slug>` |
 | NEW-CHANNEL | the channel repo's `remotion/` components, registered in its registry |
+| NEW-ASSET (a static line-art icon or wordless diagram the kit lacks) | the channel's `assets/`, drawn with the video-assets skill (`vp asset`), approved on its contact sheet |
 | EXTERNAL | `assets.json` |
+
+Icons: list every icon name the plan uses; `npx vp asset missing <slug>` (once a storyboard exists) or the kit's icon names tell you which are NEW-ASSET. Draw them before the style frames so the frames show the real icons.
 
 Rule of two: a NEW-CHANNEL piece moves to video-core when a second video or channel needs it. Size each gap S (<2 h), M (<1 day), L (>1 day); flag any L. Open issues only with the owner's go-ahead; until then list them in `gaps.md`.
 

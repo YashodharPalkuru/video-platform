@@ -23,12 +23,13 @@
  *   vp analytics <slug>|--all      YouTube numbers -> videos/<slug>/performance/, performance/history.csv
  *   vp youtube login|status|logout sign in with your own Google OAuth client
  *   vp create-channel [folder]     new channel repo from the template (questions or flags)
+ *   vp asset brief|new|check|save|list|missing|sheet   line-art icons and diagrams in the channel style
  * <video> = a slug under the channel's videos folder, or a path to a storyboard .json.
  */
 import {extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-const COMMANDS: Record<string, string> = {studio: 'studio', workspace: 'workspace', validate: 'validate', voice: 'voice', stills: 'stills', render: 'render', make: 'make', approve: 'approve', audition: 'audition', panel: 'panel', schema: 'export-schema', channel: 'channel-check', check: 'facts', facts: 'facts', master: 'master', bench: 'bench', queue: 'queue', ledger: 'costs', publish: 'publish', analytics: 'analytics', youtube: 'youtube', 'create-channel': 'create-channel'};
+const COMMANDS: Record<string, string> = {studio: 'studio', workspace: 'workspace', validate: 'validate', voice: 'voice', stills: 'stills', render: 'render', make: 'make', approve: 'approve', audition: 'audition', panel: 'panel', schema: 'export-schema', channel: 'channel-check', check: 'facts', facts: 'facts', master: 'master', bench: 'bench', queue: 'queue', ledger: 'costs', publish: 'publish', analytics: 'analytics', youtube: 'youtube', 'create-channel': 'create-channel', asset: 'asset'};
 const argv = process.argv.slice(2);
 const ci = argv.indexOf('--channel');
 if (ci >= 0) { process.chdir(argv[ci + 1]); argv.splice(ci, 2); }

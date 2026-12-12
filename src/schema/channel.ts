@@ -4,6 +4,7 @@
  */
 import {z} from 'zod';
 import {Lang} from './storyboard';
+import {AssetsConfig} from '../assets/style';
 
 const VoicePick = z.object({
   provider: z.string().min(1).describe('draft | espeak | elevenlabs | google | azure | sarvam'),
@@ -167,6 +168,8 @@ export const Channel = z.object({
   factcheck: FactCheck.prefault({}),
   /** YouTube upload defaults for `vp publish` (a pack's Settings block overrides them per video). See src/youtube. */
   youtube: YouTube.prefault({}),
+  /** Generated line-art assets (icons, diagrams): folder, style overrides, where storyboards name them. See `vp asset`. */
+  assets: AssetsConfig,
   /** Free-form guidance the skills append to their prompts (tone, banned phrases, reference channels...). */
   content: z.record(z.string(), z.unknown()).default({}),
 }).superRefine((c, ctx) => {
