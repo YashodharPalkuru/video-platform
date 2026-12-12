@@ -73,7 +73,12 @@ export const standardResult = (root: string, ch: Channel, slug: string, langs: s
     const files = ['render.json', 'render-draft.json'].map((f) => join(ch.paths.out, slug, lang, f)).filter((f) => existsSync(join(root, f)));
     const f = files.sort((a, b) => statSync(join(root, b)).mtimeMs - statSync(join(root, a)).mtimeMs)[0];
     const j = f && readJsonSafe(join(root, f));
-    if (j && typeof j.ok === 'boolean') results.push({lang, ok: j.ok, fails: Array.isArray(j.fails) ? j.fails.map(String) : [], version: String(j.standard ?? ''), mode: String(j.mode ?? ''), path: f});
+    if (!j || typeof j.ok !== 'boolean') continue;
+    let fails: string[] = Array.isArray(j.fails) ? j.fails.map(String) : [];
+    // A draft speaks with the free draft voice: its speed is the tool's, not the script's (the paid voice is judged at final).
+    const voice = readJsonSafe(join(root, ch.remotion.publicDir, 'voice', slug, lang, 'manifest.json'));
+    if (j.mode === 'draft' && FREE_PROVIDERS.has(String(voice?.provider))) fails = fails.filter((x) => !/^narration .* wpm/.test(x));
+    results.push({lang, ok: fails.length === 0, fails, version: String(j.standard ?? ''), mode: String(j.mode ?? ''), path: f});
   }
   return results.length ? {ok: results.every((r) => r.ok), results} : undefined;
 };

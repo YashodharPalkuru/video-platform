@@ -104,9 +104,12 @@ test('early gates: beat gaps from time props, wpm measured only with a real voic
   assert.equal(est.fix?.step, 'visuals');
   // 20 words in 190 frames ≈ 189 wpm: measured, blocks, with voice advice.
   const fast = paceGate(plan([{frames: 60, words: 20, props: {at: 30}}]), std, {estimated: false, at: 'voice', lang: 'en', freeVoice: true});
-  assert.equal(fast.estimated, false);
+  assert.equal(fast.estimated, true, 'a free draft voice that reads fast only warns');
   assert.match(fast.fails[0], /wpm, limit 160/);
   assert.match(fast.advice!, /DRAFT_RATE_EN/);
+  const paid = paceGate(plan([{frames: 60, words: 20, props: {at: 30}}]), std, {estimated: false, at: 'voice', lang: 'en', freeVoice: false});
+  assert.equal(paid.estimated, false, 'the paid voice blocks');
+  assert.equal(paid.fix, null, 'paid voice: the owner decides');
 });
 
 test('early gates: framing on stills', () => {
@@ -187,4 +190,18 @@ test('autopilot: lane tries count per language; English redone after upstream ch
   assert.deepEqual((acts[0] as any).langs, ['hi', 'te']);
   p.tries['voice:hi'] = 3;
   assert.equal(autopilotTick(v, [], p).find((a) => 'step' in a && a.step === 'voice')?.kind, 'block');
+});
+
+test('autopilot: a draft below the standard sends Visuals back on its own budget, then stops for the owner', () => {
+  const all = Object.fromEntries(['topic', 'research', 'script', 'visuals', 'claims', 'thumbnail', 'voice', 'stills'].map((id) => [id, approved(T0, ['voice', 'stills'].includes(id) ? 'en' : undefined)]));
+  const bad = {ok: false, results: [{lang: 'en', ok: false, fails: ['still 9.8s > 1.5s: mech-03 at 2:14 (9.8s)'], version: '1.1', mode: 'draft', path: 'x'}]};
+  const v = video({...all, render: {status: 'review', outputs: [out('v.mp4', T0 + 100, 'en')], updated: T0 + 100, standard: bad}});
+  const p = newPilot('c', 'v');
+  p.fixes.visuals = 2; // spent on early estimates
+  const acts = autopilotTick(v, [], p);
+  assert.equal(acts[0].kind, 'reset');
+  assert.equal((acts[0] as any).budget, 'visuals:render');
+  assert.match((acts.find((a) => a.kind === 'run') as any).instruction, /mech-03 at 2:14/);
+  p.fixes['visuals:render'] = 2;
+  assert.equal(autopilotTick(v, [], p).at(-1)!.kind, 'block');
 });

@@ -26,7 +26,7 @@ export type Action =
   | {kind: 'run'; step: string; langs?: string[]; instruction?: string; why?: string; fresh?: boolean | string[]}
   | {kind: 'review'; step: string; fingerprint: string; why?: string}
   | {kind: 'approve'; step: string; reason: string}
-  | {kind: 'reset'; steps: string[]}
+  | {kind: 'reset'; steps: string[]; budget?: string}
   | {kind: 'unapprove'; step: string}
   | {kind: 'note'; decision: PilotDecision}
   | {kind: 'block'; step: string; message: string}
@@ -142,9 +142,9 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
     if (cfg.pauseAfter.includes(id)) acts.push({kind: 'pause', message: `Paused after ${by(id)?.name ?? id}, as this channel asks: check it, then Continue`});
   };
   const by = (id: string) => v.steps.find((x) => x.id === id);
-  const sendBack = (owner: string, instruction: string, reason: string, from: string): boolean => {
-    if ((p.fixes[owner] ?? 0) >= MAX) return false;
-    acts.push({kind: 'reset', steps: [owner, ...dependents(owner)].filter((x) => AUTOPILOT_SCOPE.includes(x))});
+  const sendBack = (owner: string, instruction: string, reason: string, from: string, budget = owner): boolean => {
+    if ((p.fixes[budget] ?? 0) >= MAX) return false;
+    acts.push({kind: 'reset', steps: [owner, ...dependents(owner)].filter((x) => AUTOPILOT_SCOPE.includes(x)), budget});
     acts.push({kind: 'note', decision: {step: from, at: now, verdict: 'sent back', reason: owner === from ? reason : `${reason} → ${by(owner)?.name ?? owner} again`}});
     acts.push({kind: 'run', step: owner, instruction, why: `With the fix: ${instruction.slice(0, 200)}`});
     return true;
@@ -211,7 +211,8 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
     const std = s.standard && !s.standard.ok ? s.standard : undefined;
     if (std) {
       const fails = std.results.filter((x) => !x.ok).map((x) => `${x.lang}: ${x.fails.join('; ')}`).join(' · ');
-      if (!sendBack('visuals', `The draft render missed the visual standard (${fails}). Fix the storyboard so the next render passes: more visual beats where the picture holds still, subject size and centring for framing. Do not change the narration.`, `Below the standard: ${fails}`, id)) {
+      // The render standard has its own fix budget: Visuals may already have spent its tries on the early estimates.
+      if (!sendBack('visuals', `The draft render missed the visual standard (${fails}). Fix the storyboard so the next render passes: the scenes named hold still too long (give them more visual beats tied to narration markers, or split them); "solid" is how much of the frame has content (bigger subjects, fuller layouts when it is low). Do not change the narration.`, `Below the standard: ${fails}`, id, 'visuals:render')) {
         acts.push({kind: 'block', step: id, message: `The draft still misses the standard after ${MAX} fixes: ${fails}`});
         return acts;
       }

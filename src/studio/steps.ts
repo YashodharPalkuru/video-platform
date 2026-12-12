@@ -30,7 +30,7 @@ export type StepDef = {
   vp?: string[];
   /**
    * Runs with the studio's own vp, not the channel's pinned copy: the step relies on flags or files that come with
-   * this studio version (a check or gate, not something that renders the video). Other vp steps keep the pin.
+   * this studio version (checks, gates, the free draft voice; never paid voice or the render). Other vp steps keep the pin.
    */
   platformVp?: boolean;
   outputs: OutputSpec[];
@@ -68,7 +68,7 @@ export const STEPS: StepDef[] = [
     outputs: [{label: 'Thumbnails', path: '{videos}/{slug}/thumbnails/*.png', kind: 'image'}]},
   {id: 'localize', stage: 'produce', needs: ['visuals'], name: 'Localize', runner: 'claude', skill: 'video-localize', gate: 'Native-speaker read of every language', multiLangOnly: true,
     outputs: [{label: 'Translation review', path: '{videos}/{slug}/localize/review.md', kind: 'md'}]},
-  {id: 'voice', stage: 'produce', needs: ['visuals'], lane: true, laneNeeds: 'localize', name: 'Voice', runner: 'vp', vp: ['voice', '{slug}'], gate: 'Listen to the free draft voice, scene by scene', vpApprove: 'draft',
+  {id: 'voice', stage: 'produce', needs: ['visuals'], lane: true, laneNeeds: 'localize', name: 'Voice', runner: 'vp', vp: ['voice', '{slug}'], platformVp: true, gate: 'Listen to the free draft voice, scene by scene', vpApprove: 'draft',
     outputs: [{label: 'Voice manifest', path: '{public}/voice/{slug}/{lang}/manifest.json', kind: 'json', perLang: true}]},
   {id: 'stills', stage: 'produce', needs: ['voice'], lane: true, laneNeeds: 'localize', name: 'Stills', runner: 'vp', vp: ['stills', '{slug}'], platformVp: true, gate: 'Every scene reads at a glance',
     outputs: [{label: 'Contact sheet', path: '{out}/{slug}/{lang}/contact-sheet.png', kind: 'image', perLang: true}]},

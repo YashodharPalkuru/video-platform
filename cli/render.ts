@@ -7,7 +7,7 @@ import {OUT, loadChannel} from './channel';
 import {logLedger} from './ledger';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {checkScores, describeScores, standardFor, withReviewScores, type StandardScores, speechWpm} from '../src/standard';
-import {scoreVideo} from './score';
+import {motionRuns, scoreVideo} from './score';
 import {availableParallelism} from 'node:os';
 import {join} from 'node:path';
 import {renderMedia} from '@remotion/renderer';
@@ -20,11 +20,21 @@ import {arg, browserExecutable, chromiumOptions, fileArg, getBundle, getComposit
  * channel.yaml `standard` and writes them to out/<slug>/<lang>/render[-draft].json (and the review manifest, if the
  * channel has paths.review). A final render that breaks the standard fails; a draft only warns.
  */
-export const standardCheck = (file: string, manifest: string, mode: Mode, extra: Record<string, unknown> = {}, size?: {width: number; height: number}, wpm?: number) => {
+export const standardCheck = (file: string, manifest: string, mode: Mode, extra: Record<string, unknown> = {}, size?: {width: number; height: number}, wpm?: number, plan?: {fps: number; scenes: {id: string; from: number; durationInFrames: number}[]}) => {
   const std = standardFor(loadChannel().standard, size); // vertical renders use standard.vertical framing
   let scores: StandardScores;
   try { scores = {...scoreVideo(file), speechWpm: wpm}; } catch (e) { console.log(`  warn standard check did not run (${(e as Error).message})`); return null; }
   const r = checkScores(scores, std);
+  // Name the scene behind a pace failure, so the fix can go to the right place ("still 9.8s … in mech-03 at 2:14").
+  if (plan && r.fails.some((f) => /^(still|gap) /.test(f))) {
+    try {
+      const runs = motionRuns(file, std.pace.maxFrozenS, std.pace.maxBeatGapS);
+      const sceneAt = (t: number) => plan.scenes.find((x) => t * plan.fps >= x.from && t * plan.fps < x.from + x.durationInFrames)?.id ?? '?';
+      const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+      const top = (list: [number, number][]) => [...list].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t, len]) => `${sceneAt(t)} at ${clock(t)} (${len}s)`).join(', ');
+      r.fails = r.fails.map((f) => (f.startsWith('still ') && runs.frozen.length ? `${f}: ${top(runs.frozen)}` : f.startsWith('gap ') && runs.gaps.length ? `${f}: ${top(runs.gaps)}` : f));
+    } catch { /* the totals stand without places */ }
+  }
   console.log(`  ${describeScores(scores, std, r)}`);
   const checkedAt = new Date().toISOString();
   const profile = size && size.height > size.width ? 'vertical' : 'landscape';
@@ -74,7 +84,7 @@ export const runRender = async (file: string, langs?: Lang[], mode: Mode = 'fina
     for (const w of plan.warnings) console.log(`  warn ${w}`);
     const seconds = Math.round((Date.now() - t0) / 1000), videoS = plan.durationInFrames / plan.fps;
     logLedger({at: new Date().toISOString(), provider: 'render', kind: 'render', slug: sb.meta.slug, lang, scene: mode, seconds, videoS}); // machine time; learns render speed for queue estimates
-    const res = standardCheck(out, join(dir, `render${q.suffix}.json`), mode, {lang, seconds, videoS}, {width: comp.width, height: comp.height}, speechWpm(plan));
+    const res = standardCheck(out, join(dir, `render${q.suffix}.json`), mode, {lang, seconds, videoS}, {width: comp.width, height: comp.height}, speechWpm(plan), plan);
     if (res) reviewScores(sb.meta.slug, mode, {version: res.version, ok: res.ok, fails: res.fails, scores: res.scores, checkedAt: res.checkedAt});
     if (res && !res.ok && mode === 'final') {
       if (allowBelow) console.log('  warn final render is below the visual standard (--allow-below-standard)');

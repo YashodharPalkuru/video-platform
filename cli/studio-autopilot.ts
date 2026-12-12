@@ -85,7 +85,7 @@ export class AutopilotDriver {
       if (p.status === 'blocked') {
         // The owner looked at what stopped it: give that step a fresh set of tries.
         const step = p.decisions.filter((x) => x.verdict === 'stopped').at(-1)?.step;
-        if (step) { for (const k of Object.keys(p.tries)) if (k === step || k === `review:${step}` || k.startsWith(`${step}:`)) delete p.tries[k]; delete p.fixes[step]; }
+        if (step) { for (const k of Object.keys(p.tries)) if (k === step || k === `review:${step}` || k.startsWith(`${step}:`)) delete p.tries[k]; for (const k of Object.keys(p.fixes)) if (k === step || k.endsWith(`:${step}`)) delete p.fixes[k]; }
       }
       p.status = 'running'; p.message = 'Starting'; p.resumedAt = new Date().toISOString();
       this.active.set(key, {channel, root, slug});
@@ -209,7 +209,7 @@ export class AutopilotDriver {
         p.decisions.push({step: a.step, at: now, verdict: 'approved', reason: a.reason});
         return;
       case 'reset': {
-        const owner = a.steps[0];
+        const owner = a.budget ?? a.steps[0];
         p.fixes[owner] = (p.fixes[owner] ?? 0) + 1;
         for (const id of a.steps) {
           delete p.reviewing[id];
