@@ -244,7 +244,13 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
       acts.push({kind: 'block', step: id, message: `${s.name}: ${hard.map((c) => `${c.lang ? `${c.lang}: ` : ''}${c.fails.join('; ')}`).join(' · ')}${hard.find((c) => c.advice)?.advice ? `. ${hard.find((c) => c.advice)!.advice}` : ''}`});
       return acts;
     }
-    if (id === 'render') { acts.push({kind: 'done', message: 'Your turn: watch the draft'}); return acts; }
+    if (id === 'render') {
+      // Done only when this tick changed nothing upstream (a send-back, rerun or Localize redo) and nothing is running:
+      // otherwise an old passing draft would end Autopilot before the redo it just asked for starts.
+      const moving = acts.some((a) => a.kind !== 'note') || runs.some(live);
+      if (!moving) acts.push({kind: 'done', message: 'Your turn: watch the draft'});
+      return acts;
+    }
     const warn = failing.length ? ` Warning: ${failing.flatMap((c) => c.fails).slice(0, 2).join('; ')}.` : '';
     if (s.runner === 'vp') { approve(id, `${last ? `${last.command} finished` : 'Output present'}; checks pass.${warn}`); if (acts.at(-1)?.kind === 'pause') return acts; continue; }
     // Claude step: a read-only review against the gate, once per version of the outputs.

@@ -251,3 +251,12 @@ test('pace probe gate (before render): names the scenes and sends Visuals back',
   assert.match(g.fix!.instruction, /mech-09 at 0:12/);
   assert.equal(paceProbeGate({longestFrozenS: 1, longestGapS: 2, frozen: [], gaps: []}, std, plan).ok, true);
 });
+
+test('autopilot: a passing old draft does not end the run in a tick that sent something back', () => {
+  const all = Object.fromEntries(['topic', 'research', 'script', 'claims', 'visuals', 'thumbnail', 'localize', 'voice', 'stills'].map((id) => [id, approved(T0, ['voice', 'stills'].includes(id) ? 'en' : undefined)]));
+  const lost = {at: 'localize' as const, ok: false, estimated: false, fails: ['hi: no narration'], fix: {step: 'localize', instruction: 'merge'}};
+  const v = video({...all, localize: {...approved(), checks: [lost]}, render: {status: 'review', outputs: [out('v.mp4', T0 + 100, 'en')], updated: T0 + 100, standard: {ok: true, results: []}}}, ['en', 'hi']);
+  const acts = autopilotTick(v, [], newPilot('c', 'v'));
+  assert.ok(!acts.some((a) => a.kind === 'done'), JSON.stringify(acts));
+  assert.ok(acts.some((a) => a.kind === 'unapprove'));
+});
