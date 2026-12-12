@@ -40,14 +40,16 @@ export const runStills = async (file: string, langs?: Lang[]) => {
       await renderStill({composition: comp, serveUrl, inputProps, frame: sh.frame, output: out, browserExecutable, chromiumOptions, timeoutInMilliseconds: RENDER_TIMEOUT, onBrowserLog: browserLog});
       files.push(out);
     }
-    // contact sheet: 4 columns, labelled
-    const cols = 4, rows = Math.ceil(files.length / cols);
+    // contact sheet, labelled: 4 columns of 640x360 tiles; vertical videos (Shorts) 6 columns of 360x640.
+    const tall = comp.height > comp.width;
+    const [tw, th] = tall ? [360, 640] : [640, 360];
+    const cols = tall ? 6 : 4, rows = Math.ceil(files.length / cols);
     const inputs = files.flatMap((f) => ['-i', f]);
-    const lab = shots.map((sh, i) => `[${i}:v]scale=640:360,drawbox=y=ih-34:w=iw:h=34:color=black@0.75:t=fill${HAS_DRAWTEXT && FONT ? `,drawtext=fontfile=${FONT}:text='${sh.label.replace(/[:']/g, ' ')}':x=10:y=h-26:fontsize=18:fontcolor=white` : ''}[v${i}]`).join(';');
-    const pad = Array.from({length: rows * cols - files.length}, (_, k) => `color=c=black:s=640x360:d=1[p${k}]`).join(';');
+    const lab = shots.map((sh, i) => `[${i}:v]scale=${tw}:${th},drawbox=y=ih-34:w=iw:h=34:color=black@0.75:t=fill${HAS_DRAWTEXT && FONT ? `,drawtext=fontfile=${FONT}:text='${sh.label.replace(/[:']/g, ' ')}':x=10:y=h-26:fontsize=18:fontcolor=white` : ''}[v${i}]`).join(';');
+    const pad = Array.from({length: rows * cols - files.length}, (_, k) => `color=c=black:s=${tw}x${th}:d=1[p${k}]`).join(';');
     const all = [...shots.map((_, i) => `[v${i}]`), ...Array.from({length: rows * cols - files.length}, (_, k) => `[p${k}]`)].join('');
     const sheet = join(dir, 'contact-sheet.png');
-    const filter = `${lab}${pad ? ';' + pad : ''};${all}xstack=inputs=${rows * cols}:layout=${Array.from({length: rows * cols}, (_, i) => `${(i % cols) * 640}_${Math.floor(i / cols) * 360}`).join('|')}[out]`;
+    const filter = `${lab}${pad ? ';' + pad : ''};${all}xstack=inputs=${rows * cols}:layout=${Array.from({length: rows * cols}, (_, i) => `${(i % cols) * tw}_${Math.floor(i / cols) * th}`).join('|')}[out]`;
     execFileSync('ffmpeg', ['-y', '-v', 'error', ...inputs, '-filter_complex', filter, '-map', '[out]', '-frames:v', '1', sheet]);
     console.log(`${lang}: ${files.length} stills, ${(plan.durationInFrames / plan.fps).toFixed(1)}s -> ${sheet}`);
     for (const w of plan.warnings) console.log(`  warn ${w}`);
