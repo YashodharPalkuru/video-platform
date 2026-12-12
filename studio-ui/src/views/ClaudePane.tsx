@@ -141,7 +141,7 @@ export function AnswerView({m, onAct}: {m: ChatMessage; onAct: (i: number, appro
           <Icon name={a.state === 'done' ? 'circle-check' : a.state === 'failed' ? 'circle-x' : a.state === 'dismissed' ? 'minus' : 'zap'} size="sm" />
           <div className="st-grow">
             <Text variant="body-s">{a.label}</Text>
-            {a.state !== 'proposed' && <Text variant="caption" tone="secondary">{a.state === 'dismissed' ? 'Dismissed' : a.message ?? a.state}</Text>}
+            {a.state !== 'proposed' && <Text variant="caption" tone="secondary" className="st-proposal-msg">{a.state === 'dismissed' ? 'Dismissed' : a.message ?? a.state}</Text>}
             {a.report && <div className="st-row"><Button size="sm" variant="primary" icon="copy" onClick={() => setReport({title: a.label, text: a.report!})}>Copy for Claude</Button></div>}
           </div>
           {a.state === 'proposed' && (

@@ -620,3 +620,5 @@ a.st-homecard:focus-visible { outline: 2px solid var(--focus-outlineColor); }
 .st-lead-notes p { margin: var(--base-size-8) 0 0; white-space: pre-wrap; }
 .st-open-menu { display: grid; gap: var(--base-size-8); padding: var(--base-size-8); width: 240px; }
 .st-report { max-height: 52vh; white-space: pre-wrap; }
+.st-proposal-msg { display: block; margin-top: var(--base-size-4); }
+.st-proposal .st-grow > .st-row { margin-top: var(--base-size-8); }

@@ -124,7 +124,7 @@ export const describeAction = (a: ChatAction, name: (id: string) => string) => {
     case 'sendBack': return `Take back ${name(a.step)}`;
     case 'autopilot': return `${a.cmd[0].toUpperCase()}${a.cmd.slice(1)} Autopilot`;
     case 'comment': return `Note on ${a.step ? name(a.step) : a.scene ? `scene ${a.scene}` : 'the video'}`;
-    case 'report': return `Make a platform-issue report${a.step ? ` (${name(a.step)})` : ''}: ${clip(a.summary, 100)}`;
+    case 'report': return `Make a platform-issue report${a.step ? ` (${name(a.step)})` : ''}`;
   }
 };
 

@@ -277,9 +277,9 @@ const studioScope = (): ChatScope => ({
   context: (now) => studioContext(allVideos(), now),
   prompt: (i) => studioPrompt(i),
   label: (a) => {
-    let name = (id: string) => id;
-    try { const r = videoRef(a.video); const v = videoState(r.root, r.ch, r.slug); name = (id) => v.steps.find((x) => x.id === id)?.name ?? id; } catch { /* shown as is */ }
-    return `${a.video ?? '?'}: ${describeAction(a, name)}`;
+    let name = (id: string) => id, title = a.video ?? '?';
+    try { const r = videoRef(a.video); const v = videoState(r.root, r.ch, r.slug); title = v.title; name = (id) => v.steps.find((x) => x.id === id)?.name ?? id; } catch { /* shown as is */ }
+    return `${title}: ${describeAction(a, name)}`;
   },
   act: (a) => chatAct(videoRef(a.video), a),
 });
