@@ -30,6 +30,14 @@
       "types": "./dist/cli/webpack-override.d.ts",
       "default": "./dist/cli/webpack-override.js"
     },
+    "./ledger": {
+      "types": "./dist/src/ledger/index.d.ts",
+      "default": "./dist/src/ledger/index.js"
+    },
+    "./queue": {
+      "types": "./dist/src/queue/index.d.ts",
+      "default": "./dist/src/queue/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

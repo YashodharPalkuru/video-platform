@@ -23,8 +23,8 @@ import {espeak} from './voice/espeak';
 import {channelModels, elevenlabs, elevenModel} from './voice/elevenlabs';
 for (const [lang, v] of Object.entries(loadChannel().voices.default)) if (v.provider === 'elevenlabs' && v.model) channelModels[lang] = v.model;
 import {draft} from './voice/draft';
-import {capCheck, capsFromEnv, creditRate, estimate, fmtEstimate, isPaid, paidGate, usedThisMonth} from '../src/engine/gates';
-import {logLedger, readLedger} from './ledger';
+import {capCheck, capsFromEnv, creditRate, estimate, fmtEstimate, isPaid, paidGate, usedThisMonth, type Estimate} from '../src/engine/gates';
+import {logLedger, moneyGate, readLedger} from './ledger';
 import {google} from './voice/google';
 import {azure} from './voice/azure';
 import {sarvam} from './voice/sarvam';
@@ -64,12 +64,8 @@ const modelOf = (provider: string, lang: string) => (provider === 'elevenlabs' ?
 type Job = {lang: Lang; providerName: string; p: Provider; voice: string; dir: string; mfPath: string; old: VoiceManifest | null;
   lines: {s: Storyboard['scenes'][number]; text: string; at: Record<string, number>; hash: string; rel: string; cached: boolean}[]};
 
-/**
- * Default is the FREE draft voice. --final uses the storyboard's voice, else the channel's pick (voices.default or its library).
- * Any paid provider must pass the gates in src/engine/gates.ts: script + draft approved for this exact narration,
- * no [VERIFY], cost estimate shown and --confirm given, and the per-run and monthly caps.
- */
-export const runVoice = async (sb: Storyboard, langs: Lang[], opts: VoiceOpts = {}) => {
+/** Work out every line to voice (provider, voice, cache state) without generating anything. Throws on missing keys or narrator. */
+export const prepareVoice = async (sb: Storyboard, langs: Lang[], opts: VoiceOpts = {}): Promise<Job[]> => {
   loadEnv();
   const jobs: Job[] = [];
   for (const lang of langs) {
@@ -104,21 +100,37 @@ export const runVoice = async (sb: Storyboard, langs: Lang[], opts: VoiceOpts = 
     }
     jobs.push({lang, providerName, p, voice, dir, mfPath, old, lines});
   }
+  return jobs;
+};
 
-  // ---- gates for paid providers ----
-  for (const prov of new Set(jobs.filter((j) => isPaid(j.providerName)).map((j) => j.providerName))) {
+export type PaidPlan = {provider: string; gate: string[]; estimate: Estimate; used: number; caps: ReturnType<typeof capsFromEnv>; money: ReturnType<typeof moneyGate>; over: string[]};
+/** One entry per paid provider in the jobs: approval gate, cost estimate, credit + money caps. Nothing is spent. Used by runVoice and the batch queue preflight. */
+export const paidPlans = (sb: Storyboard, jobs: Job[]): PaidPlan[] =>
+  [...new Set(jobs.filter((j) => isPaid(j.providerName)).map((j) => j.providerName))].map((prov) => {
     const pj = jobs.filter((j) => j.providerName === prov);
-    const why = paidGate(sb);
-    if (why.length) throw new Error(`${prov} is a paid voice; not running:\n  - ${why.join('\n  - ')}\nUse the free draft voice meanwhile: vp voice ${opts.file ?? '<storyboard>'}`);
     const est = estimate(pj.flatMap((j) => j.lines.map((l) => ({lang: j.lang, id: l.s.id, chars: l.text.length, cached: l.cached}))), (lang) => modelOf(prov, lang));
     const caps = capsFromEnv(process.env, loadChannel().budget);
     const used = usedThisMonth(readLedger(), prov);
-    console.log(fmtEstimate(est, prov, used, caps));
-    const over = capCheck(est.credits, used, caps);
-    if (over.length) throw new Error(`not running:\n  - ${over.join('\n  - ')}`);
-    if (est.credits > 0 && !opts.confirm) {
+    const money = moneyGate(prov, est.credits, sb.meta.slug, Object.values(est.byLang).reduce((a, b) => a + b.newChars, 0));
+    return {provider: prov, gate: paidGate(sb), estimate: est, used, caps, money, over: [...capCheck(est.credits, used, caps), ...money.why]};
+  });
+
+/**
+ * Default is the FREE draft voice. --final uses the storyboard's voice, else the channel's pick (voices.default or its library).
+ * Any paid provider must pass the gates in src/engine/gates.ts: script + draft approved for this exact narration,
+ * no [VERIFY], cost estimate shown and --confirm given, the per-run and monthly credit caps, and the money caps (budget.spend).
+ */
+export const runVoice = async (sb: Storyboard, langs: Lang[], opts: VoiceOpts = {}) => {
+  const jobs = await prepareVoice(sb, langs, opts);
+  // ---- gates for paid providers ----
+  for (const p of paidPlans(sb, jobs)) {
+    if (p.gate.length) throw new Error(`${p.provider} is a paid voice; not running:\n  - ${p.gate.join('\n  - ')}\nUse the free draft voice meanwhile: vp voice ${opts.file ?? '<storyboard>'}`);
+    console.log(fmtEstimate(p.estimate, p.provider, p.used, p.caps));
+    console.log(p.money.line);
+    if (p.over.length) throw new Error(`not running:\n  - ${p.over.join('\n  - ')}`);
+    if (p.estimate.credits > 0 && !opts.confirm) {
       console.log('Dry run: nothing generated. Add --confirm to spend these credits.');
-      return {dryRun: true, estimate: est};
+      return {dryRun: true, estimate: p.estimate};
     }
   }
 
