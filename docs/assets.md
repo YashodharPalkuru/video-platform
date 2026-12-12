@@ -82,12 +82,9 @@ export {iconNames} from '@studio/video-core'; // lets vp asset missing / vp vali
 
 ## Calibration
 
-The checker was run on the 209 kit icons (built from the kit's own part strings): 190 pass and normalise
-idempotently. 19 break the kit's own documented rules, mostly by 1–2 units: 17 reach outside the 4–44 live area,
-3 strokes touch the viewBox edge, 2 have two accent parts, 3 have filled shapes (QR code squares, two big accent
-circles). They are qrCode fan wrench thermometer craneHook skyscraper windTurbine coolingTower factory train ship
-bicycle railCar flask prism ruler warning target lightbulbIdea. Generated assets are held to the documented rules; the
-kit icons are left as they are.
+The checker was run on the 209 kit icons (built from the kit's own part strings): 190 passed and normalised
+idempotently; 19 broke the kit's own documented rules by 1–2 units (live area, clipped strokes, two accent parts,
+filled shapes). design-studio PR 45 moves those 19 inside the rules, after which all 209 pass.
 
 ## Extending
 
