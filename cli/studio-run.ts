@@ -82,7 +82,7 @@ export class Runner {
     if (status === 'done') log.push(`✓ ${o.label} finished`); else if (status === 'failed') log.push(`✗ ${o.label} failed (exit ${st.exitCode ?? '?'})`); else if (status === 'stopped') log.push('■ stopped');
     return {id: v.id, channel: o.channel, slug: o.slug, step: o.step, runner: o.runner, label: o.label, command: o.command, status,
       queuedAt: v.createdAt, startedAt: st.startedAt, endedAt: st.endedAt, code: st.exitCode, log,
-      ...(st.meta?.contextTokens ? {contextTokens: st.meta.contextTokens} : {}), ...(st.meta?.session ? {session: st.meta.session} : {}), ...(st.meta?.result !== undefined ? {result: st.meta.result} : {}), ...(st.meta?.costUsd !== undefined ? {costUsd: st.meta.costUsd} : {}), ...(st.meta?.model ? {model: st.meta.model} : {})};
+      ...(st.meta?.contextTokens ? {contextTokens: st.meta.contextTokens} : {}), ...(st.meta?.session ? {session: st.meta.session} : {}), ...(st.meta?.result !== undefined ? {result: st.meta.result} : {}), ...(st.meta?.costUsd !== undefined ? {costUsd: st.meta.costUsd} : {}), ...(st.meta?.tokens ? {tokens: st.meta.tokens} : {}), ...(st.meta?.model ? {model: st.meta.model} : {})};
   }
   /** Studio runs of one video, newest first (last 20). */
   private studioQueues(root: string, channel: string, slug?: string) {

@@ -32,6 +32,9 @@ export function RunsBar({ctx}: {ctx: VideoCtx}) {
   );
 }
 
+/** 1234 -> 1.2k, 1234567 -> 1.2M */
+const fmtTokens = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n));
+
 function RunRow({ctx, r, open, onToggle}: {ctx: VideoCtx; r: RunState; open: boolean; onToggle: () => void}) {
   const toast = useToast();
   const log = useRef<HTMLPreElement>(null);
@@ -46,7 +49,7 @@ function RunRow({ctx, r, open, onToggle}: {ctx: VideoCtx; r: RunState; open: boo
         <Text variant="caption" tone="secondary"><code>{r.command}</code></Text>
         <span className="st-grow" />
         {r.model && <Text variant="caption" tone="secondary" title="The Claude model this run actually used, as Claude Code reported it.">{r.model.replace(/^claude-/, '')}</Text>}
-        {r.costUsd !== undefined && <Text variant="caption" tone="secondary" title="Claude Code's own estimate at API prices. On a subscription this counts against your plan's usage limits, not money.">≈ ${r.costUsd.toFixed(2)} API-equivalent</Text>}
+        {r.costUsd !== undefined && <Text variant="caption" tone="secondary" title={`Claude Code's own estimate at API prices. On a subscription this counts against your plan's usage limits, not money.${r.tokens ? `\nInput ${r.tokens.input.toLocaleString()} · output ${r.tokens.output.toLocaleString()} · cache read ${r.tokens.cacheRead.toLocaleString()} · cache write ${r.tokens.cacheWrite.toLocaleString()}` : ''}`}>{r.tokens ? `${fmtTokens(r.tokens.input + r.tokens.output + r.tokens.cacheRead + r.tokens.cacheWrite)} tokens · ` : ''}≈ ${r.costUsd.toFixed(2)} API-equivalent</Text>}
         <Text variant="caption" tone="secondary">{live ? (r.startedAt ? `started ${ago(r.startedAt)}` : 'waiting for the queue') : ago(r.endedAt)}</Text>
         {r.runner === 'claude' && r.session && <OpenInClaude session={r.session} channel={ctx.channel} cwd={ctx.video.root} busy={live} label="Open" />}
         {r.status === 'failed' && <ReportButton ctx={ctx} run={r.id} />}

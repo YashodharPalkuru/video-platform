@@ -69,7 +69,8 @@ export type JobState = {
   /** What the job reported (Claude runs: session to resume, final message, API-price estimate). */
   meta?: JobMeta;
 };
-export type JobMeta = {session?: string; result?: string; costUsd?: number; contextTokens?: number;
+/** costUsd/tokens: this run's own share (a resumed session's totals minus what earlier runs already logged). */
+export type JobMeta = {session?: string; result?: string; costUsd?: number; tokens?: {input: number; output: number; cacheRead: number; cacheWrite: number}; models?: string[]; contextTokens?: number;
   /** Claude runs: the model that actually ran (from the run's first stream line), e.g. claude-opus-5-5. */
   model?: string};
 
