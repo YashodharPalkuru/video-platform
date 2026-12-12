@@ -12,9 +12,14 @@ export type Comment = {
   text: string; status: 'open' | 'addressed' | 'resolved'; reply?: string; addressedAt?: string; run?: string;
 };
 export type OutputFile = {label: string; kind: OutputKind; path: string; lang?: string; mtime: number; size: number};
+/** The visual standard result of the latest render per language (out/<slug>/<lang>/render[-draft].json). */
+export type StandardResult = {lang: string; ok: boolean; fails: string[]; version: string; mode: string; path: string};
+export type StepStandard = {ok: boolean; results: StandardResult[]};
 export type StepState = {
   id: string; name: string; runner: 'claude' | 'vp'; skill?: string; vp?: string[]; gate: string;
   status: StepStatus; decision?: Decision; fingerprint: string; outputs: OutputFile[]; missing: string[]; openComments: number; updated?: number;
+  /** Render and Check steps: the standard result; approving is refused while it fails. */
+  standard?: StepStandard;
 };
 export type SceneState = {
   id: string; section?: string; component: string; note?: string;

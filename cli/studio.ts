@@ -18,7 +18,7 @@ import {listSkills, RULE_FILE, ruleFiles} from '../src/studio/rules';
 import {Installer} from './studio-install';
 import {ChannelAnswers, platformPins, renderChannel, suggestedDir, writeChannel} from '../src/scaffold/channel';
 import type {ChannelProfile, NewChannel} from '../src/studio/api-types';
-import {listVideos, loadChannelAt, safePath, videoState, videoSummary} from '../src/studio/state';
+import {approvalBlock, listVideos, loadChannelAt, safePath, videoState, videoSummary, type StepState} from '../src/studio/state';
 import {Comment, newCommentId, readApprovals, readComments, syncSignoffs, writeJson} from '../src/studio/review';
 import {stepById} from '../src/studio/steps';
 import {Runner} from './studio-run';
@@ -262,6 +262,8 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
         if (!bucket) throw new HttpError(400, 'kind is step or scene');
         const target = b.kind === 'scene' ? v.scenes.find((s) => s.id === b.id) : v.steps.find((s) => s.id === b.id);
         if (!target) throw new HttpError(404, `no ${b.kind} ${b.id}`);
+        const block = b.kind === 'step' && b.status === 'approved' ? approvalBlock(target as StepState) : null;
+        if (block) throw new HttpError(409, `Can't approve ${b.id}: ${block}`);
         if (b.status === null) delete bucket[b.id];
         else if (b.status === 'approved' || b.status === 'changes') bucket[b.id] = {status: b.status, at: new Date().toISOString(), by: REVIEWER, fingerprint: target.fingerprint, ...(b.note ? {note: String(b.note).slice(0, 2000)} : {})};
         else throw new HttpError(400, 'status is approved, changes or null');

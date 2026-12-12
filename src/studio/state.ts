@@ -45,7 +45,29 @@ export type StepState = {
   id: string; name: string; runner: StepDef['runner']; skill?: string; vp?: string[]; gate: string;
   status: StepStatus; decision?: Approvals['steps'][string]; fingerprint: string;
   outputs: OutputFile[]; missing: string[]; openComments: number; updated?: number;
+  standard?: Api.StepStandard;
 };
+
+/** Steps whose approval needs the render to pass the visual standard. */
+export const STANDARD_STEPS = ['render', 'check'];
+
+/** The latest render's standard result per language: the newer of render.json (final) and render-draft.json. */
+export const standardResult = (root: string, ch: Channel, slug: string, langs: string[]): Api.StepStandard | undefined => {
+  const results: Api.StandardResult[] = [];
+  for (const lang of langs) {
+    const files = ['render.json', 'render-draft.json'].map((f) => join(ch.paths.out, slug, lang, f)).filter((f) => existsSync(join(root, f)));
+    const f = files.sort((a, b) => statSync(join(root, b)).mtimeMs - statSync(join(root, a)).mtimeMs)[0];
+    const j = f && readJsonSafe(join(root, f));
+    if (j && typeof j.ok === 'boolean') results.push({lang, ok: j.ok, fails: Array.isArray(j.fails) ? j.fails.map(String) : [], version: String(j.standard ?? ''), mode: String(j.mode ?? ''), path: f});
+  }
+  return results.length ? {ok: results.every((r) => r.ok), results} : undefined;
+};
+
+/** Why a step cannot be approved yet, or null. */
+export const approvalBlock = (s: {id: string; standard?: Api.StepStandard}) =>
+  s.standard && !s.standard.ok
+    ? `below the visual standard: ${s.standard.results.filter((r) => !r.ok).map((r) => `${r.lang}: ${r.fails.join('; ')}`).join(' · ')}. Fix the video and render again.`
+    : null;
 
 const vars = (ch: Channel, slug: string, lang?: string) => ({videos: ch.paths.videos, out: ch.paths.out, public: ch.remotion.publicDir, slug, lang});
 
@@ -75,6 +97,7 @@ export const stepState = (root: string, ch: Channel, slug: string, langs: string
     status, decision, fingerprint: print, outputs, missing,
     openComments: comments.filter((c) => c.step === step.id && c.status !== 'resolved').length,
     updated: outputs.length ? Math.max(...outputs.map((o) => o.mtime)) : undefined,
+    ...(STANDARD_STEPS.includes(step.id) ? {standard: standardResult(root, ch, slug, langs)} : {}),
   };
 };
 
