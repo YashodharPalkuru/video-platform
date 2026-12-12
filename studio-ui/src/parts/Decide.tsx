@@ -5,13 +5,14 @@ import type {DecisionState} from '../../../src/studio/api-types';
 import {api} from '../api';
 import type {VideoCtx} from '../views/VideoPage';
 import {appendSpoken, MicButton} from './Dictation';
+import {useDraft} from '../format';
 
 /** quiet: secondary buttons, for grids where a filled button on every card would shout. extra: more buttons in the same row. */
 /** blocked: why Approve is off (e.g. the render fails the visual standard); the server refuses it too. */
 export function Decide({ctx, kind, id, state, lang, size = 'md', step, quiet, extra, blocked}: {ctx: VideoCtx; kind: 'step' | 'scene'; id: string; state: DecisionState | string; lang?: string; size?: 'md' | 'sm'; step?: string; quiet?: boolean; extra?: ReactNode; blocked?: string}) {
   const toast = useToast();
   const [asking, setAsking] = useState(false);
-  const [text, setText] = useState('');
+  const [text, setText] = useDraft(`changes:${ctx.channel}/${ctx.slug}/${kind}/${id}/${lang ?? ''}`);
   const [busy, setBusy] = useState<string | null>(null);
   const decide = async (status: 'approved' | 'changes' | null) => {
     setBusy(status ?? 'clear');

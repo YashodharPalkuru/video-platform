@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Merge per-language drafts into a storyboard and write review.md.
 
-Usage: python3 merge.py <storyboard.json> <out_dir> draft-<lang>.json [draft-<lang2>.json ...]
+Usage: python3 merge.py <storyboard.json> <out_dir> draft-<lang>.json [draft-<lang2>.json ...] [--no-apply]
+Writes the target-language fields into <storyboard.json> itself (Voice and Render read only that file), plus a
+localized copy in <out_dir>. --no-apply: the copy only.
 Draft shape: {"lang","title","scenes":[{"id","narration","on_screen_text"|"text":{key:..},"confidence","note"}]}
 """
 import json, os, sys, subprocess, importlib.util
@@ -10,9 +12,11 @@ here = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("v", os.path.join(here, "validate.py"))
 v = importlib.util.module_from_spec(spec); spec.loader.exec_module(v)
 
-src, out = sys.argv[1], sys.argv[2]
+argv = [a for a in sys.argv[1:] if a != "--no-apply"]
+apply = "--no-apply" not in sys.argv
+src, out = argv[0], argv[1]
 sb = json.load(open(src, encoding="utf-8"))
-drafts = [json.load(open(p, encoding="utf-8")) for p in sys.argv[3:]]
+drafts = [json.load(open(p, encoding="utf-8")) for p in argv[2:]]
 byid = {s["id"]: s for s in sb["scenes"]}
 langs = [d["lang"] for d in drafts]
 meta = {}
@@ -37,6 +41,9 @@ BASE = sb.get("meta", {}).get("base", "en")
 slug = os.path.splitext(os.path.basename(src))[0].replace("-storyboard", "")
 dst = os.path.join(out, f"{slug}.localized.json")
 json.dump(sb, open(dst, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+if apply:  # only target-language fields changed; the base language and everything else are as Visuals left them
+    json.dump(sb, open(src, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    print("applied to", src)
 
 issues, rows = v.check(sb, langs)
 ratio = {(r["id"], r["lang"]): r for r in rows}

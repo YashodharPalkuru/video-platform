@@ -7,7 +7,7 @@
 // System voice (i) > Voice.
 // Per-language overrides: DRAFT_VOICE_EN / _HI / _TE (voice name), DRAFT_RATE_* (words per minute),
 // DRAFT_PITCH_* (e.g. 0.72 lowers pitch ~30%; makes Geeta closer to a male Telugu narrator, but less natural).
-// After changing DRAFT_PITCH_* or DRAFT_RATE_*, re-run with --force: the cache key has the voice, not these.
+// Rate and pitch are in the cache key (cacheTag): changing them re-makes the audio.
 import {execFileSync} from 'node:child_process';
 import {writeFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -20,7 +20,9 @@ export const DRAFT_PREFS: Record<string, string[]> = {
   te: ['Geeta (Enhanced)', 'Geeta'],
 };
 export const DRAFT_VOICES: Record<string, string> = {en: 'Samantha', hi: 'Lekha', te: 'Geeta'}; // always installed
-const RATE: Record<string, string> = {en: '170', hi: '155', te: '150'};
+// Below the standard's 160 wpm: measured speech runs ~12% faster than the nominal rate (pauses are not counted;
+// 145 measured 162 wpm on a real script).
+const RATE: Record<string, string> = {en: '135', hi: '130', te: '125'};
 const pick = (lang: string, table: Record<string, string>, prefix: string) => process.env[`${prefix}_${lang.toUpperCase()}`] ?? table[lang] ?? table.en;
 
 /** Installed `say` voices: [name, locale]. */
@@ -47,6 +49,7 @@ export const draft: Provider = {
   label: 'Draft (macOS say, free)',
   keys: [],
   timestamps: 'estimated',
+  cacheTag: (lang) => `rate ${pick(lang, RATE, 'DRAFT_RATE')} pitch ${process.env[`DRAFT_PITCH_${lang.toUpperCase()}`] ?? 1}`,
   async listVoices(lang) {
     const v = bestDraftVoice(lang);
     return [{id: v, label: `macOS ${v} (${lang})`}];

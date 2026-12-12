@@ -2,29 +2,32 @@
 import {Badge, Button, Dialog, EmptyState, Icon, Input, Table, Tabs, Text, Textarea, useToast} from '../ui';
 import {api} from '../api';
 import type {ChannelInfo, VideoSummary, WorkspaceInfo} from '../../../src/studio/api-types';
-import {go, href} from '../route';
-import {ProgressDots, Status, statusLabel} from '../status';
-import {ago, langName} from '../format';
+import {go, href, PAGE} from '../route';
+import {ProgressDots, Status, statusLabel, LiveMark} from '../status';
+import {ago, langName, useMedia} from '../format';
 import {ExtensionPanel} from './ExtensionPanel';
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 
 export function ChannelPage({channel, ws, onCreated}: {channel: ChannelInfo; ws: WorkspaceInfo; onCreated: (slug: string) => void}) {
   const [tab, setTab] = useState('videos');
   const [creating, setCreating] = useState(false);
+  const phone = useMedia('(max-width: 767px)');
+  useEffect(() => { const on = (e: Event) => setTab((e as CustomEvent<string>).detail); addEventListener('st-channel-tab', on); return () => removeEventListener('st-channel-tab', on); }, []);
   if (channel.error) return <EmptyState title={`${channel.name}: channel.yaml has a problem`} body={channel.error} />;
     const videos = (
     <div className="st-stack">
       <NeedsYouHome channel={channel} onNew={() => setCreating(true)} />
-      {channel.videos.length ? (
+      <HomeCards channel={channel} ws={ws} />
+      {channel.videos.length ? (phone ? <VideoList channel={channel} /> : (
         <Table caption="Videos" rowKey="slug" rows={channel.videos.map((v) => ({...v, key: v.slug}))} columns={[
-          {key: 'title', label: 'Video', render: (v) => <a href={`#/${channel.id}/${v.slug}`} className="st-link-strong">{v.title}</a>},
+          {key: 'title', label: 'Video', render: (v) => <span className="st-vtitle"><a href={`#/${channel.id}/${v.slug}`} className="st-link-strong">{v.title}</a><LiveMark live={v.live} /></span>},
           {key: 'current', label: 'Next', render: (v) => v.current ? <span className="st-row"><Text variant="body-s">{v.current.name}</Text><Status value={v.current.status} /></span> : <Text variant="body-s">Done</Text>},
           {key: 'progress', label: 'Approved', render: (v) => <span className="st-row"><ProgressDots video={v} /><Text variant="body-s" tone="secondary">{v.progress.done}/{v.progress.total}</Text></span>},
           {key: 'langs', label: 'Languages', render: (v) => v.langs.map(langName).join(', ')},
           {key: 'updated', label: 'Changed', render: (v) => ago(v.updated)},
         ]} />
-      ) : <EmptyState title="No videos yet" body="Start one with New video: give a working title and the idea, then run the Topic step." />}
-      <Text variant="caption" tone="secondary">Extensions: {ws.extensions.map((e) => e.id).join(', ') || 'none'} · Claude: {ws.claude?.available ? `${ws.claude.version ?? ''} ${ws.claude.auth ?? ''}` : 'not checked'}</Text>
+      )) : <EmptyState title="No videos yet" body="Start one with New video: give a working title and the idea, then run the Topic step." />}
+      <Text variant="caption" tone="secondary">Extensions: {ws.extensions.map((e) => e.id).join(', ') || 'none'}</Text>
     </div>
   );
   const panels = channel.panels ?? [];
@@ -110,5 +113,50 @@ function NeedsYouHome({channel, onNew}: {channel: ChannelInfo; onNew: () => void
         </ul>
       )}
     </section>
+  );
+}
+
+/** Phones: one row per video (title, next step, dots) instead of a five-column table. */
+function VideoList({channel}: {channel: ChannelInfo}) {
+  return (
+    <section aria-labelledby="vlist-title" className="st-vlist">
+      <Text as="h2" variant="title" id="vlist-title">Videos</Text>
+      <ul>
+        {channel.videos.map((v) => (
+          <li key={v.slug}>
+            <a href={href({channel: channel.id, slug: v.slug})}>
+              <span className="st-vlist-title">{v.title}</span>
+              <LiveMark live={v.live} />
+              <span className="st-row st-wrap">{v.current ? <><Text variant="body-s">{v.current.name}</Text><Status value={v.current.status} /></> : <Text variant="body-s">Done</Text>}</span>
+              <span className="st-row"><ProgressDots video={v} /><Text variant="caption" tone="secondary">{v.progress.done}/{v.progress.total} · {ago(v.updated)}</Text></span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Claude ready?, open comments, and the spend tab: the three things to glance at before starting. */
+function HomeCards({channel, ws}: {channel: ChannelInfo; ws: WorkspaceInfo}) {
+  const claudeOk = !!ws.claude?.available && !/not signed in/.test(ws.claude.auth ?? '');
+  const comments = channel.videos.reduce((a, v) => a + v.openComments, 0);
+  const costs = (channel.panels ?? []).find((p) => p.id === 'costs' || p.ext === 'costs');
+  return (
+    <ul className="st-homecards" aria-label="Status">
+      <li><a className="st-homecard" href={href({channel: PAGE.setup})}>
+        <Text variant="caption" tone="secondary">Claude</Text>
+        <span className={`st-homecard-value ${claudeOk ? 'st-homecard-ok' : 'st-homecard-warn'}`}><Icon name={claudeOk ? 'circle-check' : 'triangle-alert'} />{claudeOk ? 'Signed in' : 'Needs sign-in'}</span>
+      </a></li>
+      <li><div className="st-homecard">
+        <Text variant="caption" tone="secondary">Open comments</Text>
+        <span className="st-homecard-value">{comments}</span>
+      </div></li>
+      <li>{costs
+        ? <a className="st-homecard" href="#" onClick={(e) => { e.preventDefault(); window.dispatchEvent(new CustomEvent('st-channel-tab', {detail: `${costs.ext}:${costs.id}`})); }}>
+            <Text variant="caption" tone="secondary">Voice and spend</Text><span className="st-homecard-value">See costs<Icon name="arrow-right" /></span></a>
+        : <div className="st-homecard"><Text variant="caption" tone="secondary">Videos in progress</Text><span className="st-homecard-value">{channel.videos.filter((v) => v.progress.done < v.progress.total).length}</span></div>}
+      </li>
+    </ul>
   );
 }

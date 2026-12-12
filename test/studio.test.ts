@@ -2,7 +2,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -39,7 +39,7 @@ test('fingerprint follows file content', () => {
 test('step paths: templates, globs, safe paths', () => {
   assert.equal(fillPath('{out}/{slug}/{lang}/x.png', {videos: 'v', out: 'o', public: 'p', slug: 's', lang: 'en'}), 'o/s/en/x.png');
   assert.throws(() => fillPath('{lang}', {videos: 'v', out: 'o', public: 'p', slug: 's'}));
-  assert.deepEqual(STEPS.map((s) => s.id), ['topic', 'research', 'script', 'claims', 'visuals', 'localize', 'voice', 'stills', 'render', 'check', 'thumbnail', 'publish']);
+  assert.deepEqual(STEPS.map((s) => s.id), ['topic', 'research', 'script', 'claims', 'visuals', 'thumbnail', 'localize', 'voice', 'stills', 'render', 'check', 'publish']);
   for (const s of STEPS) assert.ok(s.runner === 'claude' ? s.skill && existsSync(join(repo, 'skills', s.skill, 'SKILL.md')) : s.vp?.length, `${s.id}: skill or vp command`);
   const ws = scratch();
   assert.deepEqual(expand(join(ws, 'chan'), 'videos/hello/*.json'), ['videos/hello/claims.json', 'videos/hello/storyboard.json']);
@@ -146,10 +146,12 @@ test('server: reads a workspace, refuses writes without its header, records deci
     let st = claims;
     for (let i = 0; i < 100 && (st.status === 'queued' || st.status === 'running'); i++) { await new Promise((r) => setTimeout(r, 200)); st = await (await fetch(`${base}/runs/${claims.id}`)).json(); }
     assert.ok(['done', 'failed'].includes(st.status), `run finished (${st.status})`);
-    assert.equal(st.command, 'vp check hello');
+    assert.equal(st.command, 'vp check hello --script --report');
     const q = JSON.parse(readFileSync(join(ws, 'chan/out/queue', claims.id, 'queue.json'), 'utf8'));
     assert.equal(q.origin.by, 'studio');
     assert.equal(q.jobs[0].slot, 'light');
+    assert.equal(q.jobs[0].args[0], '@studio-vp', "the fact check runs with the studio's own vp, not the channel's pin");
+    assert.ok(st.log.some((l: string) => /script fact check|no script/.test(l)), `script mode ran: ${st.log.slice(-3).join(' | ')}`);
     assert.ok(st.log.length > 0, 'log read from the queue job log');
     assert.equal((await (await fetch(vurl)).json()).runs[0].id, claims.id, 'run history comes from the queue folder');
     // A render below the visual standard can't be approved (the UI disables the button; the server refuses too).
@@ -192,4 +194,77 @@ test('fingerprint ignores review keys (storyboard approved, claims signoff), so 
   assert.equal(fingerprint([f]), before);
   writeFileSync(f, JSON.stringify({story: 'x', claims: [{id: 'C1'}]}));
   assert.notEqual(fingerprint([f]), before);
+});
+
+test('claims scene links (written by Visuals) do not change the fingerprint', () => {
+  const d = mkdtempSync(join(tmpdir(), 'fp-claims-'));
+  const f = join(d, 'claims.json');
+  writeFileSync(f, JSON.stringify({claims: [{id: 'c1', text: 'x', status: 'verified'}]}));
+  const before = fingerprint([f]);
+  writeFileSync(f, JSON.stringify({claims: [{id: 'c1', text: 'x', status: 'verified', scenes: ['s1', 's2']}], signoff: {research: {by: 'o', date: 'd'}}}));
+  assert.equal(fingerprint([f]), before);
+  writeFileSync(f, JSON.stringify({claims: [{id: 'c1', text: 'y', status: 'verified'}]}));
+  assert.notEqual(fingerprint([f]), before);
+  rmSync(d, {recursive: true});
+});
+
+test('a step changes when its content changes, not when a later step touches its file (no Research -> Script cascade)', () => {
+  const ws = scratch();
+  const root = join(ws, 'chan');
+  const ch = loadChannelAt(root);
+  const slug = 'hello';
+  const vdir = join(root, ch.paths.videos, slug);
+  writeFileSync(join(vdir, 'research.md'), '# notes');
+  writeFileSync(join(vdir, 'claims.json'), JSON.stringify({story: slug, claims: [{id: 'c1', text: 'x', scenes: []}]}));
+  const t0 = videoState(root, ch, slug).steps.find((s) => s.id === 'research')!.updated!;
+  // Visuals adds scene links a little later: same content as far as Research goes.
+  const later = new Date(Date.now() + 5000);
+  writeFileSync(join(vdir, 'claims.json'), JSON.stringify({story: slug, claims: [{id: 'c1', text: 'x', scenes: ['s1']}]}));
+  utimesSync(join(vdir, 'claims.json'), later, later);
+  assert.equal(videoState(root, ch, slug).steps.find((s) => s.id === 'research')!.updated, t0);
+  // A real edit moves it.
+  writeFileSync(join(vdir, 'claims.json'), JSON.stringify({story: slug, claims: [{id: 'c1', text: 'changed', scenes: ['s1']}]}));
+  utimesSync(join(vdir, 'claims.json'), later, later);
+  assert.ok(videoState(root, ch, slug).steps.find((s) => s.id === 'research')!.updated! > t0);
+  rmSync(ws, {recursive: true});
+});
+
+test('Localize gate: a language missing from storyboard.json fails and sends Localize back (Voice would read English)', () => {
+  const ws = scratch();
+  const root = join(ws, 'chan');
+  const ch = loadChannelAt(root);
+  const gate = () => videoState(root, ch, 'hello').steps.find((s) => s.id === 'localize')!.checks?.[0];
+  assert.equal(gate()?.ok, true, JSON.stringify(gate()));
+  const p = join(root, 'videos/hello/storyboard.json');
+  const sb = JSON.parse(readFileSync(p, 'utf8'));
+  delete sb.scenes[0].narration.es;
+  writeFileSync(p, JSON.stringify(sb));
+  const g = gate()!;
+  assert.equal(g.ok, false);
+  assert.match(g.fails[0], /^es: no narration in storyboard\.json for 1 of/);
+  assert.equal(g.fix?.step, 'localize');
+  rmSync(ws, {recursive: true});
+});
+
+test('fingerprint of storyboard.json ignores other languages (Localize writing hi/te must not make Visuals look changed)', () => {
+  const d = mkdtempSync(join(tmpdir(), 'fp-'));
+  const f = join(d, 'storyboard.json');
+  const sb = {meta: {slug: 'x', base: 'en', langs: ['en'], title: {en: 'T'}}, scenes: [{id: 'a', narration: {en: 'Hi'}, text: {k: {en: 'K'}}}]};
+  writeFileSync(f, JSON.stringify(sb));
+  const one = fingerprint([f]);
+  writeFileSync(f, JSON.stringify({meta: {...sb.meta, langs: ['en', 'hi'], title: {en: 'T', hi: 'टी'}}, scenes: [{id: 'a', narration: {en: 'Hi', hi: 'नमस्ते'}, text: {k: {en: 'K', hi: 'के'}}}]}));
+  assert.equal(fingerprint([f]), one);
+  writeFileSync(f, JSON.stringify({...sb, scenes: [{id: 'a', narration: {en: 'Hello'}, text: {k: {en: 'K'}}}]}));
+  assert.notEqual(fingerprint([f]), one);
+  rmSync(d, {recursive: true});
+});
+
+test('fingerprint of claims.json ignores exempt (Visuals marks worked examples; Research did not change)', () => {
+  const d = mkdtempSync(join(tmpdir(), 'fp-'));
+  const f = join(d, 'claims.json');
+  writeFileSync(f, JSON.stringify({claims: [{id: 'C1', value: 31}]}));
+  const one = fingerprint([f]);
+  writeFileSync(f, JSON.stringify({claims: [{id: 'C1', value: 31}], exempt: [{scene: 'mech-07', value: 7, reason: 'worked example'}]}));
+  assert.equal(fingerprint([f]), one);
+  rmSync(d, {recursive: true});
 });

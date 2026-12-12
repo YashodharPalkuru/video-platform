@@ -12,7 +12,7 @@ import type {Comment} from './api-types';
 /** Tools a step may use without asking. Edits stay inside the folders Claude is given (cwd + --add-dir). */
 export const CLAUDE_TOOLS = [
   'Read', 'Edit', 'Write', 'Glob', 'Grep', 'WebSearch', 'WebFetch', 'Skill', 'TodoWrite',
-  'Bash(npx vp *)', 'Bash(vp *)', 'Bash(npm run *)', 'Bash(python3 *)', 'Bash(node *)',
+  'Bash(npx vp *)', 'Bash(vp *)', 'Bash(node_modules/.bin/vp *)', 'Bash(./node_modules/.bin/vp *)', 'Bash(npm run *)', 'Bash(python3 *)', 'Bash(node *)',
   'Bash(ls *)', 'Bash(cat *)', 'Bash(git status*)', 'Bash(git diff*)', 'Bash(git log*)', 'Bash(ffprobe *)',
 ];
 /** Never: these spend money or leave the machine. */
@@ -27,6 +27,12 @@ export type ClaudeStepInput = {
   /** Free text the owner typed for this run. */
   instruction?: string;
   langs: string[];
+  /** How this run calls vp (the studio's own vp, so new checks exist), e.g. `node /…/cli/vp.mjs --channel .`. */
+  vp?: string;
+  /** Names of the steps that come after this one: their work is not this step's to do. */
+  later?: string[];
+  /** The video lead's brief for this run (Autopilot), or its notes (a run the owner started). */
+  lead?: {brief?: string; notes?: string};
 };
 
 export const claudePrompt = (i: ClaudeStepInput) => {
@@ -39,25 +45,51 @@ export const claudePrompt = (i: ClaudeStepInput) => {
     i.changesNote ? `The owner asked for changes on this step: "${i.changesNote}"` : '',
     open.length ? `Open comments from the owner (${dir}/comments.json), address every one:\n${open.map((c) => `- [${c.id}]${c.scene ? ` scene ${c.scene}` : ''}${c.lang ? ` (${c.lang})` : ''}${c.time !== undefined ? ` at ${c.time}s` : ''}: ${c.text}`).join('\n')}` : 'There are no open comments for this step.',
     i.instruction ? `Extra instruction for this run: ${i.instruction}` : '',
+    i.lead?.brief ? `Brief from the video lead (the Claude session that keeps this video's decisions; follow it):\n${i.lead.brief}`
+      : i.lead?.notes ? `The video lead's notes on this video (decisions to respect):\n${i.lead.notes}` : '',
     [
       'Rules:',
       `- Write outputs in place in ${dir}/ (git keeps history). Keep file names the skill defines.`,
       `- For each comment you addressed, edit ${dir}/comments.json: set "status": "addressed", "reply": one line saying what changed and in which file, "addressedAt": the current ISO time, "run": "${i.runId}". Never set "resolved" and never delete comments.`,
       `- Do not edit ${dir}/approvals.json. Do not run paid voice (--final/--confirm), uploads, git commit or git push.`,
+      i.vp ? `- Run vp as: ${i.vp} <command> (for example ${i.vp} validate ${i.slug}). Other spellings may be blocked.` : '',
+      i.later?.length ? `- Do only this step. These come later and are not yours to do or wait for: ${i.later.join(', ')}.` : '',
+      i.step.id === 'visuals' ? `- Shared kit code (remotion/kit/*, components, registry) renders EVERY video of the channel, and other videos may be in production. Put motion specific to this video in its own file (e.g. remotion/kit/${i.slug}.tsx) or behind new props/components; never change how an existing shared component looks or moves by default. If a shared default must change, describe it in your final message as a proposal for the owner.` : '- Do not edit code (remotion/, src/, kit components). If code needs a fix, describe it in your final message as a proposal for the owner.',
+      '- Files you write that keep notes from earlier rounds (review.md and the like): rewrite them to the current state; drop resolved or stale notes.',
       '- If something needs the owner (a choice, a fact you cannot verify), write it as a question in your final message instead of guessing.',
-      '- End with a short summary: files changed, comments addressed, questions for the owner.',
-    ].join('\n'),
+      `- End with a short report${i.lead ? ' for the video lead' : ''}: files changed, decisions you made and why, comments addressed, questions for the owner.`,
+    ].filter(Boolean).join('\n'),
   ];
   return lines.filter(Boolean).join('\n\n');
 };
 
-export type ClaudeArgsInput = {prompt: string; addDirs: string[]; pluginDir?: string; resume?: string; model?: string; promptsFlag: boolean};
+/** Read-only tools for Autopilot's review pass: it judges, it never edits. */
+export const REVIEW_TOOLS = ['Read', 'Glob', 'Grep', 'Bash(ls *)', 'Bash(cat *)', 'Bash(ffprobe *)'];
+export const REVIEW_DENIED = ['Edit', 'Write', 'NotebookEdit', 'Bash(git *)', ...CLAUDE_DENIED];
+
+/**
+ * Autopilot's check of a Claude step: a second, read-only pass that judges the outputs against the step's gate and
+ * ends with one JSON line {"approve": true|false, "reason": "...", "fix": "..."} (parsed by flow.ts parseReview).
+ */
+export const reviewPrompt = (i: {step: {id: string; name: string; gate: string; skill?: string}; slug: string; videosDir: string; files: string[]; langs: string[]; later?: string[]}) => [
+  `You are reviewing the "${i.step.name}" step of the video "${i.slug}" before it moves on, standing in for the owner. You are in its channel repo; the video folder is ${i.videosDir}/${i.slug}/.`,
+  `What the owner checks at this step: ${i.step.gate}.`,
+  i.step.skill ? `The ${i.step.skill} skill made it; its quality checklist and the channel's playbook/ and lessons/ are the bar.` : '',
+  `Files to read: ${i.files.join(', ') || '(none listed: look in the video folder)'}. Languages: ${i.langs.join(', ')}.`,
+  'Be strict about facts, clarity and the channel rules; do not ask for taste changes. Approve when an owner would reasonably approve.',
+  i.later?.length ? `Judge only this step's own work. Never require what later steps do (${i.later.join(', ')}): for example a voice or render check is not this step's job.` : '',
+  'A note in the files that only asks the owner a question is fine: do not fail the step for it.',
+  'Do not edit any file. Do not ask questions.',
+  'End your answer with exactly one line of JSON and nothing after it: {"approve": true or false, "reason": "one sentence the owner reads", "fix": "if not approved: the concrete changes to make, as an instruction to the step"}',
+].filter(Boolean).join('\n\n');
+
+export type ClaudeArgsInput = {prompt: string; addDirs: string[]; pluginDir?: string; resume?: string; model?: string; promptsFlag: boolean; readOnly?: boolean};
 export const claudeArgs = (i: ClaudeArgsInput) => [
   '-p', i.prompt,
   '--output-format', 'stream-json', '--verbose',
-  '--permission-mode', 'acceptEdits',
-  '--allowedTools', CLAUDE_TOOLS.join(','),
-  '--disallowedTools', CLAUDE_DENIED.join(','),
+  '--permission-mode', i.readOnly ? 'default' : 'acceptEdits',
+  '--allowedTools', (i.readOnly ? REVIEW_TOOLS : CLAUDE_TOOLS).join(','),
+  '--disallowedTools', (i.readOnly ? REVIEW_DENIED : CLAUDE_DENIED).join(','),
   ...(i.promptsFlag ? ['--permission-prompts', 'none'] : []),
   ...i.addDirs.flatMap((d) => ['--add-dir', d]),
   ...(i.pluginDir ? ['--plugin-dir', i.pluginDir] : []),
@@ -73,7 +105,7 @@ export const claudeEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => {
 };
 
 /** One line of `--output-format stream-json` -> what the run log shows, plus session/result facts. */
-export type StreamEvent = {log?: string; session?: string; result?: string; costUsd?: number; error?: boolean};
+export type StreamEvent = {log?: string; session?: string; result?: string; costUsd?: number; error?: boolean; contextTokens?: number};
 export const readStreamLine = (line: string): StreamEvent => {
   let m: any;
   try { m = JSON.parse(line); } catch { return line.trim() ? {log: line} : {}; }
@@ -81,13 +113,21 @@ export const readStreamLine = (line: string): StreamEvent => {
   if (m.type === 'system' && m.subtype === 'api_retry') return {log: `retrying (${m.error ?? m.error_status}) attempt ${m.attempt}`};
   if (m.type === 'assistant' && m.parent_tool_use_id == null) {
     const out: string[] = [];
+    // Context size of this model call: what the next call starts from (the video lead hands over past a limit).
+    const u = m.message?.usage;
+    const ctx = u ? (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.output_tokens ?? 0) : 0;
     for (const b of m.message?.content ?? []) {
       if (b.type === 'text' && b.text.trim()) out.push(b.text.trim());
       if (b.type === 'tool_use') out.push(`→ ${b.name}${toolHint(b.name, b.input)}`);
     }
-    return out.length ? {log: out.join('\n')} : {};
+    return {...(out.length ? {log: out.join('\n')} : {}), ...(ctx ? {contextTokens: ctx} : {})};
   }
-  if (m.type === 'result') return {result: m.result, costUsd: m.total_cost_usd, session: m.session_id, error: !!m.is_error, log: m.is_error ? `✗ ${m.result ?? m.subtype}` : undefined};
+  if (m.type === 'result') {
+    // Tool calls the run was not allowed to make: shown, so a silent "it never ran the check" is visible.
+    const denied = (m.permission_denials ?? []).map((d: any) => `✗ not allowed: ${d.tool_name}${toolHint(d.tool_name, d.tool_input)}`);
+    const lines = [...denied, ...(m.is_error ? [`✗ ${m.result ?? m.subtype}`] : [])];
+    return {result: m.result, costUsd: m.total_cost_usd, session: m.session_id, error: !!m.is_error, log: lines.length ? lines.join('\n') : undefined};
+  }
   return {};
 };
 const toolHint = (name: string, input: any) => {
