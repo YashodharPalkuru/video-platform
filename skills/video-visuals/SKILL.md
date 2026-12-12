@@ -51,7 +51,7 @@ A ground is the scene's background (`scene.ground`; unset = `meta.theme`). Names
 | `deep` | Electronics, computing, data, "inside the machine" |
 | `accent` | At most one or two beats per video: the thesis, the twist, a section title |
 | `photo` | The scene fills the frame with treated media (photo, b-roll, map) |
-| `light` | Calm explanation on Monodot off-white (cooler, flatter than paper) |
+| `light` | Calm explanation on a cool off-white (flatter than paper) |
 
 `dark` is an old name for `ink`: same look, so the variety gate counts them as one ground.
 
