@@ -1,7 +1,7 @@
 {
   "name": "video-platform",
   "version": "0.2.1",
-  "description": "Channel-agnostic YouTube video skills: topics, research, script, visuals, localize, thumbnail, publish, performance. Channel rules come from channel.yaml and playbook/ in the channel repo.",
+  "description": "Channel-agnostic YouTube video skills: topics, research, script, visuals, assets, localize, thumbnail, publish, performance. Channel rules come from channel.yaml and playbook/ in the channel repo.",
   "author": {
     "name": "YashodharPalkuru"
   }

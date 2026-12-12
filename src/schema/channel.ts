@@ -4,6 +4,7 @@
  */
 import {z} from 'zod';
 import {Lang} from './storyboard';
+import {AssetsConfig} from '../assets/style';
 
 const VoicePick = z.object({
   provider: z.string().min(1).describe('draft | espeak | elevenlabs | google | azure | sarvam'),
@@ -42,6 +43,11 @@ export const DEFAULT_STANDARD = {
   version: '1.0',
   pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8},
   framing: {solid: [0.08, 0.15] as [number, number], focalBand: [0.45, 0.55] as [number, number]},
+  /**
+   * Vertical frames (9:16 Shorts). PROPOSED 12 Dec 2026, not yet confirmed: the Shorts UI keeps ~half the frame clear
+   * (top 15%, bottom 33%, right 18%), so less of it is solid and the usable centre sits left of the middle. See docs/standard.md §2.
+   */
+  vertical: {framing: {solid: [0.04, 0.15] as [number, number], focalBand: [0.4, 0.52] as [number, number]}},
 } as const;
 /** Measurable visual standard checked on every render (scores from cli/motion_bench.py). */
 export const Standard = z.object({
@@ -60,6 +66,13 @@ export const Standard = z.object({
     solid: Range.nullable().default(DEFAULT_STANDARD.framing.solid),
     /** Horizontal centre of content, share of width, [min, max]. null = not checked. */
     focalBand: Range.nullable().default(DEFAULT_STANDARD.framing.focalBand),
+  }).prefault({}),
+  /** Framing limits for vertical renders (height > width, e.g. Shorts). Pace is the same for every shape. */
+  vertical: z.object({
+    framing: z.object({
+      solid: Range.nullable().default(DEFAULT_STANDARD.vertical.framing.solid),
+      focalBand: Range.nullable().default(DEFAULT_STANDARD.vertical.framing.focalBand),
+    }).prefault({}),
   }).prefault({}),
 });
 export type Standard = z.infer<typeof Standard>;
@@ -104,6 +117,51 @@ export const Qa = z.object({
 });
 export type Qa = z.infer<typeof Qa>;
 
+/** Words the Shorts picker reads in narration, per language. Built-in lists exist for en; other languages use only punctuation, numbers and length. */
+const ShortsLanguage = z.object({
+  /** Words that make an opening line speak to the viewer ("you", "your"). */
+  direct: z.array(z.string()).optional(),
+  /** Opening words that mean the line continues an earlier one ("so", "and", "this"). A short must not start there. */
+  dangling: z.array(z.string()).optional(),
+  /** Phrases that point back to earlier parts of the long video ("as we saw"). */
+  backRefs: z.array(z.string()).optional(),
+});
+
+/** `vp shorts`: how long videos are cut into vertical Shorts. Every key has a default. */
+export const Shorts = z.object({
+  /** How many shorts to cut per video. */
+  count: z.number().int().min(1).max(10).default(3),
+  /** Hard limit per short, every language, seconds. YouTube allows up to 180 s; over 60 s any copyright claim blocks the short. */
+  maxSeconds: z.number().positive().max(180).default(60),
+  minSeconds: z.number().positive().default(15),
+  /** Length the picker prefers, seconds. */
+  targetSeconds: z.tuple([z.number().positive(), z.number().positive()]).default([25, 50]),
+  /** Frame size. 9:16 by default; YouTube also accepts square. */
+  width: z.number().int().positive().default(1080),
+  height: z.number().int().positive().default(1920),
+  /** Burned-in caption style (passed to the channel's Caption component), or false for none. */
+  captions: z.union([z.string().min(1), z.literal(false)]).default('karaoke'),
+  /** Seconds of the opening scene's animation skipped so frame 0 already shows the hook. */
+  preroll: z.number().min(0).max(5).default(1),
+  /**
+   * Closing card: a component from the channel registry, shown silent for `seconds`. In props, "$text.title" is the long
+   * video's title and "$text.<key>" any key of `text`. null = no end card (better for looping).
+   */
+  endCard: z.object({
+    component: z.string().min(1),
+    props: z.record(z.string(), z.unknown()).default({}),
+    text: z.record(z.string(), z.record(z.string(), z.string())).default({}),
+    seconds: z.number().positive().max(10).default(2.5),
+  }).nullable().default(null),
+  /** Per component: what to use in vertical (`use` another component, `props` merged over), or `skip` scenes that cannot work vertical. */
+  components: z.record(z.string(), z.object({use: z.string().optional(), props: z.record(z.string(), z.unknown()).optional(), skip: z.boolean().optional()})).default({}),
+  /** Sections (scene.section) the picker prefers or never uses. */
+  sections: z.object({prefer: z.array(z.string()).default([]), avoid: z.array(z.string()).default([])}).prefault({}),
+  /** Word lists per language, merged over the built-in ones. */
+  language: z.record(z.string(), ShortsLanguage).default({}),
+});
+export type ShortsConfig = z.infer<typeof Shorts>;
+
 export const Channel = z.object({
   $schema: z.string().optional(),
   version: z.literal(1),
@@ -132,7 +190,25 @@ export const Channel = z.object({
     auditionText: z.record(z.string(), z.string().min(1)).optional(),
   }).default({default: {}}),
   /** Paid-voice caps (credits). Env vars VOICE_MAX_CREDITS_PER_RUN / _PER_MONTH / VOICE_AUDITION_MAX_CHARS override (old names ELEVENLABS_MAX_CREDITS_* / AUDITION_MAX_CHARS still read). */
-  budget: z.object({perRun: z.number().int().positive().default(8000), perMonth: z.number().int().positive().default(25000), auditionChars: z.number().int().positive().default(200)}).default({perRun: 8000, perMonth: 25000, auditionChars: 200}),
+  budget: z.object({
+    perRun: z.number().int().positive().default(8000),
+    perMonth: z.number().int().positive().default(25000),
+    auditionChars: z.number().int().positive().default(200),
+    /** Money caps over ALL paid work (voice, auditions, priced APIs), checked before a paid run starts. Omit = no money cap. */
+    spend: z.object({
+      currency: z.enum(['USD', 'INR']).default('USD'),
+      perMonth: z.number().positive().optional(),
+      perVideo: z.number().positive().optional(),
+    }).optional(),
+  }).default({perRun: 8000, perMonth: 25000, auditionChars: 200}),
+  /** How the cost ledger turns usage into money (`vp ledger`). Omitted = platform defaults (src/ledger/prices.ts, dated). */
+  costs: z.object({
+    /** USD per unit, per provider: {elevenlabs: {credit: 0.00008}, google: {char: 0.000016}, render: {minute: 0}}. */
+    prices: z.record(z.string(), z.object({credit: z.number().min(0).optional(), char: z.number().min(0).optional(), minute: z.number().min(0).optional()})).default({}),
+    /** Rupees per US dollar for reports and INR caps. Env VP_USD_INR wins. */
+    usdInr: z.number().positive().optional(),
+    usdInrAsOf: z.string().optional(),
+  }).default({prices: {}}),
   remotion: z.object({
     /** Remotion entry that calls registerRoot(createVideoRoot(...)). */
     entry: z.string().default('remotion/index.ts'),
@@ -160,6 +236,10 @@ export const Channel = z.object({
   transitions: z.array(z.string()).optional(),
   /** Rules for `vp check` (numbers need claims, pacing, banned words). Omitted keys use the platform defaults. */
   factcheck: FactCheck.prefault({}),
+  /** Vertical Shorts cut from long videos (`vp shorts`). */
+  shorts: Shorts.prefault({}),
+  /** Generated line-art assets (icons, diagrams): folder, style overrides, where storyboards name them. See `vp asset`. */
+  assets: AssetsConfig,
   /** Free-form guidance the skills append to their prompts (tone, banned phrases, reference channels...). */
   content: z.record(z.string(), z.unknown()).default({}),
 }).superRefine((c, ctx) => {

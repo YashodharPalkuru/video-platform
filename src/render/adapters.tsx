@@ -25,3 +25,18 @@ export function msTimes<P extends object>(C: React.ComponentType<P>): React.FC<P
   W.displayName = `msTimes(${C.displayName ?? C.name ?? 'Component'})`;
   return W;
 }
+
+type FrameWord = {text: string; from: number; to: number};
+/**
+ * Caption kits that read word times in SECONDS ({text, start, end}, e.g. video-core Captions) get them from the
+ * platform's frames: `Caption: captionsInSeconds(Captions)`. `style` passes through (storyboard meta.captionStyle).
+ */
+export function captionsInSeconds<P extends {words: {text: string; start: number; end: number}[]; style?: any}>(C: React.ComponentType<P>): React.FC<{words: FrameWord[]; style?: string}> {
+  const W: React.FC<{words: FrameWord[]; style?: string}> = ({words, style}) => {
+    const {fps} = useVideoConfig();
+    const ws = React.useMemo(() => words.map((w) => ({text: w.text, start: w.from / fps, end: w.to / fps})), [words, fps]);
+    return <C {...({words: ws, ...(style ? {style} : {})} as unknown as P)} />;
+  };
+  W.displayName = `captionsInSeconds(${C.displayName ?? C.name ?? 'Captions'})`;
+  return W;
+}

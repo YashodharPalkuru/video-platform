@@ -12,6 +12,10 @@ export type StandardScores = {
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const outside = (x: number | undefined, r: readonly [number, number] | null | undefined) => x != null && r != null && (x < r[0] || x > r[1]);
 
+/** The limits for one frame shape: vertical renders (height > width) use `vertical.framing`; pace is shared. */
+export const standardFor = (std: Standard, size?: {width: number; height: number}): Standard =>
+  size && size.height > size.width ? {...std, framing: std.vertical.framing} : std;
+
 /** Pass/fail against the channel's resolved standard (platform defaults + channel overrides). Limits set to null are skipped. */
 export const checkScores = (s: Partial<StandardScores>, std: Standard) => {
   const fails: string[] = [];
@@ -49,6 +53,7 @@ export const standardOverrides = (std: Standard): string[] => {
   if (std.version !== d.version) out.push('version');
   for (const k of ['maxFrozenS', 'maxBeatGapS'] as const) if (std.pace[k] !== d.pace[k]) out.push(`pace.${k}`);
   for (const k of ['solid', 'focalBand'] as const) if (!same(std.framing[k], d.framing[k])) out.push(`framing.${k}`);
+  for (const k of ['solid', 'focalBand'] as const) if (!same(std.vertical.framing[k], d.vertical.framing[k])) out.push(`vertical.framing.${k}`);
   return out;
 };
 
@@ -56,5 +61,5 @@ export const standardOverrides = (std: Standard): string[] => {
 export const describeStandard = (std: Standard) => {
   const r = (x: readonly [number, number] | null) => (x ? `${pct(x[0])}-${pct(x[1])}` : 'not checked');
   const o = standardOverrides(std);
-  return `standard v${std.version}: still <= ${std.pace.maxFrozenS}s, gap <= ${std.pace.maxBeatGapS}s, solid ${r(std.framing.solid)}, centre ${r(std.framing.focalBand)} (platform default${o.length ? `; channel overrides ${o.join(', ')}` : ''})`;
+  return `standard v${std.version}: still <= ${std.pace.maxFrozenS}s, gap <= ${std.pace.maxBeatGapS}s, solid ${r(std.framing.solid)}, centre ${r(std.framing.focalBand)}; vertical solid ${r(std.vertical.framing.solid)}, centre ${r(std.vertical.framing.focalBand)} (platform default${o.length ? `; channel overrides ${o.join(', ')}` : ''})`;
 };

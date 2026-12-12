@@ -17,5 +17,7 @@ jobs:
       - run: node cli/vp.mjs --channel examples/minimal channel
       - run: node cli/vp.mjs --channel examples/minimal validate hello
       - run: node cli/vp.mjs --channel examples/minimal check hello
+      - name: Saved assets still pass and index.json is current
+        run: node cli/vp.mjs --channel examples/minimal asset index && git diff --exit-code examples/minimal/assets/index.json
       - name: Packed tarball runs without a TypeScript loader
         run: npm run check:pack

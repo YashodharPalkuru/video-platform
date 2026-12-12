@@ -4,18 +4,22 @@ How a video gets made, for any channel. Channel-agnostic.
 
 | Part | What it does |
 |---|---|
-| `vp` CLI (`cli/`) | validate, voice, stills, render, make, approve, audition, panel, schema, channel |
+| `vp` CLI (`cli/`) | validate, voice, stills, render, make, queue, ledger, approve, audition, panel, schema, channel |
 | Engine (`src/engine/`) | storyboard validation, markers (`{#m}`, `"@m"`), quantities (`$q.*`), plan, credit gates + ledger, voice library |
 | Schema (`src/schema/`) | storyboard zod schema, `channel.yaml` schema |
 | Voice (`cli/voice/`, `cli/align/`) | ElevenLabs, Google, Azure, Sarvam, espeak, draft providers; aligners |
 | Fact check (`src/factcheck/`, `vp check`, `vp facts`) | every number needs a sourced claim in `videos/<slug>/claims.json`; a person sets `verified`; pacing, translations, banned words, Sources card, sign-off gates per stage |
 | Sound (`src/audio/mix.ts`, `vp master`) | `sfx` per scene (at a marker), `music` bed ducked under the voice, per-scene on/open/off; sound ids map to files in `channel.yaml sounds`; master to -14 LUFS / -1 dBTP |
+| Shorts (`src/shorts`, `vp shorts`) | picks 3-5 self-contained runs of scenes from a long video (hook first line, full-sentence ending, fits the limit in every language; reasons shown), rebuilds them as 1080x1920 storyboards with burned-in captions, a hook on frame 0 and an optional end card, reuses the long video's voice, writes `videos/<slug>/shorts/shorts.json` for review ([docs/shorts.md](docs/shorts.md)) |
 | Visual standard (`src/standard`, `vp render`) | every render is scored by `cli/motion_bench.py` (pace + framing) against the platform default standard ([docs/standard.md](docs/standard.md), v1.0) merged with any `channel.yaml standard` overrides (`vp channel` prints the result); a final render that breaks it fails (`--allow-below-standard` overrides); scores go to `out/<slug>/<lang>/render.json` and the channel's review manifest (`paths.review`). `vp bench` compares render settings |
 | QA (`src/qa`, `vp qa`) | automatic checks on a render before upload: YouTube spec, freshness vs storyboard, black/blank and frozen frames, silence and missing voice, loudness, captions (stale, speed, sync drift vs the voice), text cut off / clipped / outside the safe area (measured in Chrome), long-form and Shorts. Report `out/<slug>/<lang>/qa.json` (studio QA panel). See [docs/qa.md](docs/qa.md) |
 | Transitions | `motion.transition` names; the channel passes a `Transition` component to `createVideoRoot` and lists names in `channel.yaml transitions` |
 | Render (`@studio/video-platform/render`) | `createVideoRoot(cfg)`: one Remotion composition per language |
+| Batch queue (`src/queue`, `vp queue`, `vp make --all`) | many videos × languages × steps in one run; resumable (status file per job), limits per kind of work, time estimates learned from history, paid jobs held until `--confirm`. See [docs/queue-and-costs.md](docs/queue-and-costs.md) |
+| Cost ledger (`src/ledger`, `vp ledger`) | every paid call and render in one ledger; reports in ₹ and USD; money caps (`budget.spend`) on top of credit caps |
 
-| Skills (`skills/`, Claude plugin) | 8 channel-agnostic skills (topics → performance). They read `channel.yaml`, the channel's `playbook/` and `lessons/`. See `skills/README.md` |
+| Assets (`src/assets/`, `vp asset`) | line-art icons and wordless diagrams in the channel style: Claude (skill video-assets) or a person writes SVG; `vp asset check` validates (viewBox, live area, one stroke, no fills but dots, one accent, no text) and `save` normalises to the kit part format, writes `assets/<kind>s/<name>.svg` + metadata (description, licence, hash) and `assets/index.json` for video-core `registerIcons()`; `missing` finds icon names a storyboard uses that nothing provides; `sheet` draws a light/dark contact sheet. No image APIs. See [docs/assets.md](docs/assets.md) |
+| Skills (`skills/`, Claude plugin) | 9 channel-agnostic skills (topics → performance). They read `channel.yaml`, the channel's `playbook/` and `lessons/`. See `skills/README.md` |
 
 ## Install the skills (any Claude Code account)
 
@@ -49,6 +53,7 @@ npx vp stills <slug>
 npx vp render <slug>
 npx vp master out/<slug>/en/<slug>-en.mp4   # loudness for upload
 npx vp qa <slug>                     # automatic checks before upload (docs/qa.md)
+npx vp shorts <slug> --stills        # vertical Shorts from the long video (--dry to preview, --render)
 ```
 
 Second example: `examples/video-core-channel` (design-studio video-core components, own brand colour, en + es; wrap video-core components in `msTimes()` from `@studio/video-platform/render`).
@@ -78,7 +83,7 @@ Published by Actions → **Release** (main; publish on + `confirm_version`) as `
 
 ## Credits
 
-Paid voice runs need script + draft approval (`vp approve`), `--final --confirm`, and stay under `budget.perRun` / `budget.perMonth` from `channel.yaml`. Every paid call is written to the ledger. Keys come from `.env` (never committed).
+Paid voice runs need script + draft approval (`vp approve`), `--final --confirm`, and stay under `budget.perRun` / `budget.perMonth` (credits) and, when set, `budget.spend` (money, ₹ or USD) from `channel.yaml`. Every paid call and every render is written to the ledger; `vp ledger` shows the spend. Keys come from `.env` (never committed).
 
 ## Status
 
