@@ -2,15 +2,22 @@
  * What the studio app shows for a channel and its videos, read from the channel repo. Node only.
  * Everything is derived from files on disk, so a skill, a vp command or a hand edit all show up the same way.
  */
-import {existsSync, readdirSync, readFileSync, statSync} from 'node:fs';
+import {existsSync, mkdirSync, readdirSync, readFileSync, statSync} from 'node:fs';
 import {basename, dirname, join, relative, resolve} from 'node:path';
 import {parse} from 'yaml';
 import {Channel} from '../schema/channel';
 import {STEPS, StepDef, fillPath, OutputKind} from './steps';
-import {Approvals, Comment, decisionState, DecisionState, fingerprint, readApprovals, readComments, sceneFingerprint} from './review';
+import {Approvals, Comment, decisionState, DecisionState, fingerprint, readApprovals, readComments, sceneFingerprint, writeJson} from './review';
 import {paidGate, narrationHash} from '../engine/gates';
 import {configureQuantities, expandNarration, expandText} from '../engine/quantities';
-import {stripMarkers} from '../schema/storyboard';
+import {stripMarkers, Storyboard} from '../schema/storyboard';
+import {buildPlan} from '../engine/plan';
+import {FREE_PROVIDERS} from '../engine/gates';
+import {paceGate, type GateCheck} from '../standard/early';
+import {standardFor} from '../standard';
+import {check as factCheck} from '../factcheck/check';
+import {ClaimsSheet} from '../factcheck/claims';
+import {outdatedBy} from './flow';
 import type * as Api from './api-types';
 
 export const loadChannelAt = (dir: string): Channel => {
@@ -46,7 +53,15 @@ export type StepState = {
   status: StepStatus; decision?: Approvals['steps'][string]; fingerprint: string;
   outputs: OutputFile[]; missing: string[]; openComments: number; updated?: number;
   standard?: Api.StepStandard;
+  /** Early gates on this step (Visuals, Voice, Stills): the visual standard checked where the problem is made. */
+  checks?: GateCheck[];
+  stage: StepDef['stage']; needs: string[]; lane?: boolean;
+  /** Set when a step it is made from changed after it: that step's id. */
+  outdatedBy?: string;
 };
+
+/** Marks the placeholder brief.md the studio writes for a new video. */
+export const STARTER_MARK = '_Starter brief written by vp studio.';
 
 /** Steps whose approval needs the render to pass the visual standard. */
 export const STANDARD_STEPS = ['render', 'check'];
@@ -58,16 +73,77 @@ export const standardResult = (root: string, ch: Channel, slug: string, langs: s
     const files = ['render.json', 'render-draft.json'].map((f) => join(ch.paths.out, slug, lang, f)).filter((f) => existsSync(join(root, f)));
     const f = files.sort((a, b) => statSync(join(root, b)).mtimeMs - statSync(join(root, a)).mtimeMs)[0];
     const j = f && readJsonSafe(join(root, f));
-    if (j && typeof j.ok === 'boolean') results.push({lang, ok: j.ok, fails: Array.isArray(j.fails) ? j.fails.map(String) : [], version: String(j.standard ?? ''), mode: String(j.mode ?? ''), path: f});
+    if (!j || typeof j.ok !== 'boolean') continue;
+    let fails: string[] = Array.isArray(j.fails) ? j.fails.map(String) : [];
+    // A draft speaks with the free draft voice: its speed is the tool's, not the script's (the paid voice is judged at final).
+    const voice = readJsonSafe(join(root, ch.remotion.publicDir, 'voice', slug, lang, 'manifest.json'));
+    if (j.mode === 'draft' && FREE_PROVIDERS.has(String(voice?.provider))) fails = fails.filter((x) => !/^narration .* wpm/.test(x));
+    results.push({lang, ok: fails.length === 0, fails, version: String(j.standard ?? ''), mode: String(j.mode ?? ''), path: f});
   }
   return results.length ? {ok: results.every((r) => r.ok), results} : undefined;
 };
 
-/** Why a step cannot be approved yet, or null. */
-export const approvalBlock = (s: {id: string; standard?: Api.StepStandard}) =>
-  s.standard && !s.standard.ok
-    ? `below the visual standard: ${s.standard.results.filter((r) => !r.ok).map((r) => `${r.lang}: ${r.fails.join('; ')}`).join(' · ')}. Fix the video and render again.`
-    : null;
+/** Why a step cannot be approved yet, or null. Measured early-gate failures block; estimates only warn. */
+export const approvalBlock = (s: {id: string; standard?: Api.StepStandard; checks?: GateCheck[]}) => {
+  if (s.standard && !s.standard.ok) return `below the visual standard: ${s.standard.results.filter((r) => !r.ok).map((r) => `${r.lang}: ${r.fails.join('; ')}`).join(' · ')}. Fix the video and render again.`;
+  const hard = (s.checks ?? []).filter((c) => !c.ok && !c.estimated);
+  return hard.length ? `below the visual standard: ${hard.map((c) => `${c.lang ? `${c.lang}: ` : ''}${c.fails.join('; ')}`).join(' · ')}.` : null;
+};
+
+/**
+ * Early gates per step, from what exists now: Visuals = pace estimated from the storyboard, Voice = wpm and pace with
+ * the real voice timing per language, Stills = framing from stills-standard.json (written by vp stills).
+ */
+/** Languages written in a non-Latin script: their voice must not speak mostly Latin words. */
+const NON_LATIN = new Set(['hi', 'te', 'ta', 'kn', 'ml', 'bn', 'mr', 'gu', 'pa', 'or', 'ur', 'ar', 'fa', 'he', 'ru', 'uk', 'el', 'th', 'ja', 'zh', 'ko']);
+export const earlyChecks = (root: string, ch: Channel, slug: string, langs: string[], rawSb: any): Record<string, GateCheck[]> => {
+  const out: Record<string, GateCheck[]> = {};
+  // Write stage: `vp check --script --report` (the Fact check step) leaves its result for the studio.
+  const fs = readJsonSafe(join(root, ch.paths.out, slug, 'facts-script.json'));
+  if (fs && typeof fs.ok === 'boolean' && Array.isArray(fs.fails)) out.claims = [{at: 'script', ok: fs.ok, fails: fs.fails.map(String), estimated: false, fix: fs.fix ?? null}];
+  const parsed = rawSb ? Storyboard.safeParse(rawSb) : null;
+  if (!parsed?.success) return out;
+  const sb = parsed.data;
+  // Picture stage: every number spoken or shown in a scene has a claim for that scene (the storyboard half of the fact check).
+  const sheet = ClaimsSheet.safeParse(readJsonSafe(join(root, ch.paths.videos, slug, 'claims.json')));
+  if (sheet.success) {
+    try {
+      const bad = factCheck(sb, sheet.data, {stage: 'draft', langs: [sb.meta.base ?? ch.baseLanguage], rules: ch.factcheck})
+        .filter((i) => i.level === 'error' && ['NUMBER_UNSOURCED', 'DATA_UNSOURCED', 'CLAIM_UNKNOWN_SCENE'].includes(i.code));
+      const fails = bad.map((i) => `${i.scene ?? i.claim ?? ''}: ${i.message}`);
+      (out.visuals ??= []).push({at: 'visuals', ok: !bad.length, fails, estimated: false,
+        fix: bad.length ? {step: 'visuals', instruction: `Numbers in the storyboard must each have a claim for their scene. In claims.json add the scene id to the claim's "scenes", or fix the number to match the claim. Numbers of a worked example (toy arithmetic like 7^x mod 15) are not facts: list them in claims.json "exempt" as {"scene": "<id>", "value": <n>, "reason": "worked example"}.\n${fails.map((f) => `- ${f}`).join('\n')}`} : null});
+    } catch { /* a storyboard the checker can't read: vp check reports it */ }
+  }
+  const std = standardFor(ch.standard, {width: sb.meta.width, height: sb.meta.height});
+  const base = sb.meta.base ?? ch.baseLanguage;
+  try { (out.visuals ??= []).push(paceGate(buildPlan(sb, base, null), std, {estimated: true, at: 'visuals'})); } catch { /* storyboard the plan can't read: vp validate reports it */ }
+  // Localize: every other language's narration is IN storyboard.json (Voice and Render read only that file).
+  const missing = langs.filter((l) => l !== base).map((l) => ({l, ids: sb.scenes.filter((s) => s.narration?.[base] && !s.narration?.[l]).map((s) => s.id)})).filter((x) => x.ids.length);
+  if (langs.some((l) => l !== base)) out.localize = [{at: 'localize', ok: !missing.length, estimated: false,
+    fails: missing.map((m) => `${m.l}: no narration in storyboard.json for ${m.ids.length} of ${sb.scenes.length} scenes (${m.ids.slice(0, 5).join(', ')}${m.ids.length > 5 ? ', …' : ''})`),
+    fix: missing.length ? {step: 'localize', instruction: `storyboard.json is missing the ${missing.map((m) => m.l).join('/')} narration and text (Voice would read English). Re-draft the scenes that changed and run merge.py: it writes the translations into storyboard.json itself. Check every scene has narration.<lang> before you finish.`} : null}];
+  for (const lang of langs) {
+    const man = readJsonSafe(join(root, ch.remotion.publicDir, 'voice', slug, lang, 'manifest.json'));
+    if (man?.scenes && lang !== base && NON_LATIN.has(lang.split('-')[0])) {
+      // The voice must speak this language: a manifest of Latin words means it read the base-language text.
+      const text = Object.values(man.scenes as Record<string, {words?: {text: string}[]}>).flatMap((s) => s.words ?? []).map((w) => w.text).join('');
+      const letters = (text.match(/\p{L}/gu) ?? []).length, latin = (text.match(/\p{Script=Latin}/gu) ?? []).length;
+      const share = letters ? latin / letters : 0;
+      if (letters) (out.voice ??= []).push({at: 'voice', lang, ok: share <= 0.5, estimated: false,
+        fails: share > 0.5 ? [`the ${lang} voice speaks ${Math.round(share * 100)}% Latin letters: it read the ${base} text`] : [],
+        fix: share > 0.5 ? {step: 'voice', instruction: `Re-voice ${lang} from storyboard.json narration.${lang}.`} : null});
+    }
+    if (man?.scenes) {
+      try { (out.voice ??= []).push(paceGate(buildPlan(sb, lang, man), std, {estimated: false, at: 'voice', lang, freeVoice: FREE_PROVIDERS.has(String(man.provider))})); } catch { /* idem */ }
+    }
+    const st = readJsonSafe(join(root, ch.paths.out, slug, lang, 'stills-standard.json'));
+    if (st && typeof st.ok === 'boolean' && Array.isArray(st.fails)) (out.stills ??= []).push({at: 'stills', lang, ok: st.ok, fails: st.fails.map(String), estimated: false, fix: st.fix ?? null});
+    const pace = readJsonSafe(join(root, ch.paths.out, slug, lang, 'stills-pace.json'));
+    if (pace && typeof pace.ok === 'boolean' && Array.isArray(pace.fails)) (out.stills ??= []).push({at: 'stills', lang, ok: pace.ok, fails: pace.fails.map(String), estimated: false, fix: pace.fix ?? null});
+  }
+  return out;
+};
 
 const vars = (ch: Channel, slug: string, lang?: string) => ({videos: ch.paths.videos, out: ch.paths.out, public: ch.remotion.publicDir, slug, lang});
 
@@ -76,7 +152,7 @@ const fp = (root: string, files: string[]) =>
   fingerprint(files.filter((f) => statSync(join(root, f)).size <= 5e6).map((f) => join(root, f)),
     files.filter((f) => statSync(join(root, f)).size > 5e6).map((f) => { const s = statSync(join(root, f)); return `${f}:${s.size}:${s.mtimeMs}`; }));
 
-export const stepState = (root: string, ch: Channel, slug: string, langs: string[], step: StepDef, approvals: Approvals, comments: Comment[]): StepState => {
+export const stepState = (root: string, ch: Channel, slug: string, langs: string[], step: StepDef, approvals: Approvals, comments: Comment[], checks?: GateCheck[]): StepState => {
   const outputs: OutputFile[] = [];
   const missing: string[] = [];
   for (const o of step.outputs) {
@@ -91,13 +167,17 @@ export const stepState = (root: string, ch: Channel, slug: string, langs: string
   const decision = approvals.steps[step.id];
   const skip = step.multiLangOnly && ch.languages.length < 2 && langs.length < 2;
   const d: DecisionState = decisionState(decision, print);
-  const status: StepStatus = skip ? 'skip' : d !== 'none' ? d : outputs.length ? 'review' : 'todo';
+  // The studio's starter brief (New video) is a placeholder, not the Topic step's work.
+  const starter = step.id === 'topic' && outputs.length === 1 && readFileSync(join(root, outputs[0].path), 'utf8').includes(STARTER_MARK);
+  const status: StepStatus = skip ? 'skip' : d !== 'none' ? d : outputs.length && !starter ? 'review' : 'todo';
   return {
     id: step.id, name: step.name, runner: step.runner, skill: step.skill, vp: step.vp, gate: step.gate,
     status, decision, fingerprint: print, outputs, missing,
     openComments: comments.filter((c) => c.step === step.id && c.status !== 'resolved').length,
     updated: outputs.length ? Math.max(...outputs.map((o) => o.mtime)) : undefined,
     ...(STANDARD_STEPS.includes(step.id) ? {standard: standardResult(root, ch, slug, langs)} : {}),
+    ...(checks?.length ? {checks} : {}),
+    stage: step.stage, needs: step.needs, ...(step.lane ? {lane: true} : {}),
   };
 };
 
@@ -110,6 +190,25 @@ export type SceneState = {
   fingerprint: string; decision?: Approvals['scenes'][string]; status: DecisionState; comments: number;
 };
 
+/**
+ * When a step's work last really changed: the time its fingerprint changed, not the newest file time. A later step
+ * that touches a shared file without changing what counts (Visuals adds scene links to claims.json, which the
+ * fingerprint ignores) then no longer makes everything after Research look out of date. Kept in
+ * <out>/<slug>/studio/changed.json; lane steps keep per-language file times.
+ */
+const contentTimes = (root: string, ch: Channel, slug: string, steps: StepState[]) => {
+  const file = join(root, ch.paths.out, slug, 'studio', 'changed.json');
+  const rec: Record<string, {fp: string; at: number}> = readJsonSafe(file) ?? {};
+  let dirty = false;
+  for (const s of steps) {
+    if (s.lane || s.updated === undefined) continue;
+    const r = rec[s.id];
+    if (r && r.fp === s.fingerprint) s.updated = r.at;
+    else { rec[s.id] = {fp: s.fingerprint, at: s.updated}; dirty = true; }
+  }
+  if (dirty) { try { mkdirSync(dirname(file), {recursive: true}); writeJson(file, rec); } catch { /* read-only checkout: file times it is */ } }
+};
+
 export const videoState = (root: string, ch: Channel, slug: string) => {
   const vdir = join(ch.paths.videos, slug);
   const sb = readJsonSafe(join(root, vdir, 'storyboard.json'));
@@ -117,7 +216,9 @@ export const videoState = (root: string, ch: Channel, slug: string) => {
   const base: string = sb?.meta?.base ?? ch.baseLanguage;
   const approvals = readApprovals(join(root, vdir, 'approvals.json'));
   const comments = readComments(join(root, vdir, 'comments.json')).comments;
-  const steps = STEPS.map((s) => stepState(root, ch, slug, langs, s, approvals, comments));
+  const early = earlyChecks(root, ch, slug, langs, sb);
+  const steps = STEPS.map((s) => stepState(root, ch, slug, langs, s, approvals, comments, early[s.id]));
+  contentTimes(root, ch, slug, steps);
 
   const plans: Record<string, any> = {};
   const manifests: Record<string, any> = {};
@@ -162,10 +263,13 @@ export const videoState = (root: string, ch: Channel, slug: string) => {
   } : null;
   const docs = listFiles(root, vdir).filter((f) => /\.(md|json|png|jpe?g|webp|mp4|srt)$/i.test(f) && !/(approvals|comments)\.json$/.test(f));
 
+  // Out of date: something a step was made from changed later (Autopilot reruns it; the page says why).
+  const shape = {langs, base, steps} as unknown as Api.VideoState;
+  for (const s of steps) { const src = outdatedBy(shape, s as unknown as Api.StepState); if (src) s.outdatedBy = src.id; }
   const done = steps.filter((s) => s.status === 'approved' || s.status === 'skip').length;
   return {
     slug, dir: vdir,
-    title: sb?.meta?.title?.[base] ?? titleFromBrief(root, vdir) ?? slug,
+    title: sb?.meta?.title?.[base] ?? titleFromBrief(root, vdir) ?? titleFromSlug(slug),
     langs, base, theme: sb?.meta?.theme, fps: sb?.meta?.fps ?? 30,
     hasStoryboard: !!sb,
     steps, scenes, claims, gates, comments, docs,
@@ -208,3 +312,6 @@ export const safePath = (root: string, rel: string) => {
   if (r.startsWith('..') || r.split(/[\\/]/).some((p) => p.startsWith('.')) || resolve(root) === abs) return null;
   return abs;
 };
+
+/** A video with no title yet: "nuclear-sub-reactor" -> "Nuclear sub reactor" (the folder name, readable). */
+export const titleFromSlug = (slug: string) => { const t = slug.replace(/[-_]+/g, ' ').trim(); return t.charAt(0).toUpperCase() + t.slice(1); };

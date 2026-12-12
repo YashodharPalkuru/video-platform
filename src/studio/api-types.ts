@@ -20,7 +20,14 @@ export type StepState = {
   status: StepStatus; decision?: Decision; fingerprint: string; outputs: OutputFile[]; missing: string[]; openComments: number; updated?: number;
   /** Render and Check steps: the standard result; approving is refused while it fails. */
   standard?: StepStandard;
+  /** Early gates (Visuals, Voice, Stills). estimated = warns; measured = blocks approval. fix = step to rerun with instruction. */
+  checks?: GateCheck[];
+  stage: StageId; needs: string[]; lane?: boolean;
+  /** A step it is made from changed after it was made: that step's id (it should run again). */
+  outdatedBy?: string;
 };
+export type StageId = 'plan' | 'write' | 'picture' | 'produce';
+export type GateCheck = {at: 'script' | 'visuals' | 'localize' | 'voice' | 'stills'; ok: boolean; fails: string[]; estimated: boolean; fix: {step: string; instruction: string} | null; advice?: string; lang?: string};
 export type SceneState = {
   id: string; section?: string; component: string; note?: string;
   narration: Record<string, string>; text: Record<string, Record<string, string>>;
@@ -39,6 +46,8 @@ export type RunState = {
   command: string; log: string[];
   /** Claude runs: session to resume for the next feedback round, and what it reported. */
   session?: string; result?: string; costUsd?: number;
+  /** Claude runs: context size of its last model call (tokens), for the video lead's handover. */
+  contextTokens?: number;
 };
 export type PanelRef = {ext: string; id: string; title: string; icon?: string; order: number};
 
@@ -47,10 +56,74 @@ export type VideoState = {
   steps: StepState[]; scenes: SceneState[]; claims: Claim[] | null; gates: Gates; comments: Comment[]; docs: string[];
   progress: {done: number; total: number};
   runs: RunState[]; panels: PanelRef[];
+  /** Autopilot state of this video (null: never started). */
+  autopilot?: AutopilotState | null;
+  /** The Claude chat about this video (src/studio/assistant.ts). */
+  chat?: ChatState;
+  /** The video lead, when this video has one. */
+  lead?: LeadState | null;
+  /** The channel repo folder on this computer (for "Open in Claude Code" commands). */
+  root?: string;
+};
+/** Claude chat (src/studio/assistant.ts): what it can do, and the conversation. */
+export type ChatAction = (
+  | {do: 'run'; step: string; instruction?: string; langs?: string[]}
+  /** Take back the step's approval and every step after it that was made from it, then run the step with a fix. */
+  | {do: 'redo'; step: string; instruction: string}
+  | {do: 'approve'; step: string; reason: string}
+  | {do: 'sendBack'; step: string; reason: string}
+  | {do: 'autopilot'; cmd: 'start' | 'pause' | 'resume' | 'stop'}
+  | {do: 'comment'; text: string; step?: string; scene?: string}
+  /** A platform issue (not the video's content): bundle step, error, logs and commits for the owner to paste into Claude Code. Never a fix. */
+  | {do: 'report'; summary: string; step?: string; run?: string}
+) & {
+  /** The studio-wide chat: which video ("<channel>/<slug>"). */
+  video?: string;
+};
+/** An action Claude proposes: nothing happens until the owner presses Approve (or Dismiss). */
+export type ChatActionResult = {action: ChatAction; label: string; state: 'proposed' | 'done' | 'failed' | 'dismissed'; message?: string;
+  /** A report action: the text to copy. */
+  report?: string};
+export type ChatMessage = {
+  id: string; role: 'you' | 'claude'; at: string; text: string;
+  /** Claude: thinking until its run ends; progress = what it is looking at now. */
+  status?: 'thinking' | 'done' | 'failed'; progress?: string; actions?: ChatActionResult[]; session?: string;
+  /** What the owner was looking at when they asked. */
+  about?: string;
+};
+export type ChatState = {version: 1; slug: string; messages: ChatMessage[]};
+/** A platform-issue report (src/studio/report.ts): markdown to paste into Claude Code. */
+export type IssueReport = {title: string; text: string; file?: string};
+
+export type AutopilotDecision = {step: string; at: string; verdict: 'approved' | 'sent back' | 'stopped' | 'warning' | 'started' | 'checking'; reason: string; lang?: string;
+  /** started/checking: the run it started (its log and how long it took). */
+  run?: string};
+export type AutopilotState = {
+  version: 1; channel: string; slug: string; mode: 'draft';
+  status: 'running' | 'paused' | 'blocked' | 'done' | 'stopped';
+  startedAt: string; updatedAt: string; message: string;
+  tries: Record<string, number>; fixes: Record<string, number>; instruction: Record<string, string>; reviewing: Record<string, string>;
+  decisions: AutopilotDecision[]; runs: string[];
+  /** Last Start/Continue/Try again: runs that failed before it no longer stop Autopilot (the owner asked to try again). */
+  resumedAt?: string;
+  /** Claude steps waiting for their brief from the video lead (src/studio/lead.ts): the brief run and the run to start after it. */
+  briefing?: Record<string, {run: string; at: string; action: {step: string; langs?: string[]; instruction?: string; why?: string; fresh?: boolean | string[]}}>;
+};
+/** The video lead: one persistent Claude session per video that briefs and checks each Claude step (src/studio/lead.ts). */
+export type LeadState = {
+  version: 1; slug: string;
+  /** Claude Code session id (--session-id first, --resume after). */
+  session: string; startedAt: string; sessionAt?: string;
+  /** What the lead keeps: decisions, owner feedback, settled facts, open risks. Carried into a new session on rollover. */
+  notes: string; notesAt?: string;
+  /** Lead runs seen; context size of the last one (tokens); sessions handed over because the context grew too big. */
+  turns?: number; contextTokens?: number; rollovers: number; previous?: string[]; lastRun?: string;
 };
 export type VideoSummary = {
   slug: string; title: string; langs: string[]; progress: {done: number; total: number};
   current: {id: string; name: string; status: StepStatus} | null; openComments: number; updated: number;
+  /** Work going on now: what runs (or what Autopilot is doing). Set by the server for the Home list. */
+  live?: {label: string; autopilot: boolean} | null;
 };
 export type ChannelInfo = {id: string; name: string; handle?: string; languages?: string[]; baseLanguage?: string; error?: string; videos: VideoSummary[]; panels?: PanelRef[]};
 export type ClaudeInfo = {available: boolean; version?: string; auth?: string; note?: string} | null;

@@ -1,6 +1,8 @@
 /**
  * Fact tooling: every number in a video needs a sourced claim, verified by a person.
  *   vp check <video> [--stage draft|voice|upload] [--target 5-8] [--voice auto|none] [--claims f] [--json]
+ *   vp check <video> --script        Write stage: claims sheet + numbers in script.md (no storyboard needed);
+ *                                    writes <out>/<video>/facts-script.json for the studio
  *   vp facts init <video>            add a [VERIFY] stub claim for every unsourced number
  *   vp facts sources <video> [--write]  Sources end-card scene from the claims sheet (needs a Sources component)
  *   vp facts description <video>     sources block for the YouTube description
@@ -14,7 +16,8 @@ import {Storyboard} from '../src/schema/storyboard';
 import {ClaimsSheet, claimsJsonSchema, STAGE_NAMES, type Stage} from '../src/factcheck/claims';
 import * as C from '../src/factcheck/check';
 import * as X from '../src/factcheck/extract';
-import {loadChannel, loadRegistry, PUBLIC, storyboardPath} from './channel';
+import {loadChannel, loadRegistry, OUT, PUBLIC, storyboardPath} from './channel';
+import {mkdirSync} from 'node:fs';
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];
@@ -45,6 +48,24 @@ function loadSheet() {
 }
 const hooks = async () => Object.fromEntries(Object.entries(await loadRegistry()).filter(([, e]) => e.facts).map(([k, e]) => [k, e.facts!]));
 
+if (cmd === 'check' && flag('script')) {
+  const dir = dirname(sbPath);
+  const slug = basename(dir);
+  const read = (f: string) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8') : '');
+  if (!read('script.md')) fail(`no script at ${join(dir, 'script.md')}: run the Script step first`);
+  const issues = C.checkScript(read('script.md'), read('beats.md'), loadSheet(), {slug, rules: ch.factcheck});
+  const errors = issues.filter((i) => i.level === 'error');
+  const line = (i: C.Issue) => `${i.claim ? `${i.claim}: ` : ''}${i.message}`;
+  const research = errors.some((i) => C.RESEARCH_CODES.has(i.code));
+  const fix = errors.length ? {step: research ? 'research' : 'script', instruction: `The fact check of the script failed. Fix every item, then finish the step:\n${errors.map((i) => `- ${i.code}: ${line(i)}`).join('\n')}`} : null;
+  const report = join(resolve(OUT()), slug, 'facts-script.json');
+  mkdirSync(dirname(report), {recursive: true});
+  writeFileSync(report, JSON.stringify({ok: !errors.length, fails: errors.map(line), warnings: issues.filter((i) => i.level === 'warn').map(line), fix, at: new Date().toISOString()}, null, 1) + '\n');
+  if (flag('json')) console.log(JSON.stringify({video: slug, mode: 'script', errors: errors.length, issues}, null, 1));
+  else { for (const i of issues) console.log(`${i.level.padEnd(6)}${i.code.padEnd(24)}${line(i)}`); console.log(`\n${slug} · script fact check → ${errors.length} errors, ${issues.length - errors.length} warnings (${report})`); }
+  // --report: the studio reads the file as a gate (failures send the step back), so the run itself succeeds.
+  process.exit(errors.length && !flag('report') ? 1 : 0);
+}
 if (cmd === 'check') {
   const sb = loadStory(); const sheet = loadSheet();
   const stage = arg('stage', 'draft') as Stage; if (!STAGE_NAMES.includes(stage)) fail(`--stage must be one of ${STAGE_NAMES.join(', ')}`);

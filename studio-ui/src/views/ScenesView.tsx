@@ -12,6 +12,7 @@ import {CommentBox, CommentList} from '../parts/Comments';
 import {api} from '../api';
 import {langName, secs} from '../format';
 import {appendSpoken, TalkPill, useHoldToTalk} from '../parts/Dictation';
+import {ImageViewer} from '../parts/ImageViewer';
 
 type Filter = 'all' | 'todo' | 'changes' | 'comments';
 const FILTERS: {id: Filter; label: string; test: (s: SceneState) => boolean}[] = [
@@ -25,6 +26,7 @@ const clean = (t?: string) => (t ?? '').trim();
 
 export function ScenesView({ctx, item}: {ctx: VideoCtx; item?: string}) {
   const [filter, setFilter] = useState<Filter>('all');
+  const [view, setView] = useState<number | null>(null);
   const scenes = ctx.video.scenes;
   const focus = scenes.findIndex((s) => s.id === item);
   if (!scenes.length) return <EmptyState title="No scenes yet" body="The storyboard (Visuals step) lists the scenes." />;
@@ -32,8 +34,13 @@ export function ScenesView({ctx, item}: {ctx: VideoCtx; item?: string}) {
   const shown = scenes.filter(FILTERS.find((f) => f.id === filter)!.test);
   const counts = Object.fromEntries(FILTERS.map((f) => [f.id, scenes.filter(f.test).length]));
   const approved = scenes.filter((s) => s.status === 'approved').length;
+  const viewable = shown.filter((x) => (x.stills[ctx.lang] ?? []).length);
+  const vs = view !== null ? viewable[view] : undefined;
   return (
     <div className="st-stack">
+      {vs && <ImageViewer index={view!} onIndex={setView} onClose={() => setView(null)}
+        items={viewable.map((x) => ({src: api.file(ctx.channel, x.stills[ctx.lang][0]), title: `${x.id}${x.section ? ` · ${x.section}` : ''}`, caption: clean(x.narration[ctx.lang])}))}
+        side={<SceneSide ctx={ctx} s={vs} />} />}
       <div className="st-row st-wrap">
         {FILTERS.map((f) => <Chip key={f.id} label={`${f.label} ${counts[f.id]}`} selected={filter === f.id} onClick={() => setFilter(f.id)} />)}
         <span className="st-grow" />
@@ -42,27 +49,28 @@ export function ScenesView({ctx, item}: {ctx: VideoCtx; item?: string}) {
       </div>
       {shown.length ? (
         <ul className="st-scenegrid">
-          {shown.map((s) => <li key={s.id}><SceneCard ctx={ctx} s={s} /></li>)}
+          {shown.map((s) => <li key={s.id}><SceneCard ctx={ctx} s={s} onView={() => setView(shown.filter((x) => (x.stills[ctx.lang] ?? []).length).findIndex((x) => x.id === s.id))} /></li>)}
         </ul>
       ) : <EmptyState title="Nothing here" body="No scene matches this filter." />}
     </div>
   );
 }
 
-function Still({ctx, s, big}: {ctx: VideoCtx; s: SceneState; big?: boolean}) {
+function Still({ctx, s, big, onView}: {ctx: VideoCtx; s: SceneState; big?: boolean; onView?: () => void}) {
   const stills = s.stills[ctx.lang] ?? [];
   const [k, setK] = useState(0);
   if (!stills.length) return <div className={`st-still st-still-empty${big ? ' is-big' : ''}`}><Text variant="caption" tone="secondary">No still yet (run Stills)</Text></div>;
   return (
-    <button className={`st-still${big ? ' is-big' : ''}`} onClick={() => setK((k + 1) % stills.length)} title={stills.length > 1 ? 'Show the other frame' : undefined}
-      aria-label={stills.length > 1 ? `${k === 0 ? 'mid' : 'end'} frame of ${s.id}, show the other` : `${s.id} frame`}>
+    <button className={`st-still${big ? ' is-big' : ''}`} onClick={() => (onView ? onView() : setK((k + 1) % stills.length))} title={onView ? 'Open in the viewer' : stills.length > 1 ? 'Show the other frame' : undefined}
+    >
       <img src={api.file(ctx.channel, stills[k])} alt="" loading="lazy" />
       {stills.length > 1 && <span className="st-still-tag">{k === 0 ? 'mid' : 'end'}</span>}
+      <span className="st-sr">{onView ? ` frame of ${s.id}, open in the viewer` : stills.length > 1 ? ` frame of ${s.id}, show the other` : ` frame of ${s.id}`}</span>
     </button>
   );
 }
 
-function SceneCard({ctx, s}: {ctx: VideoCtx; s: SceneState}) {
+function SceneCard({ctx, s, onView}: {ctx: VideoCtx; s: SceneState; onView: () => void}) {
   const [open, setOpen] = useState(false);
   const audio = s.audio[ctx.lang];
   const t = s.timing[ctx.lang];
@@ -70,7 +78,7 @@ function SceneCard({ctx, s}: {ctx: VideoCtx; s: SceneState}) {
   const openCount = comments.filter((c) => c.status !== 'resolved').length;
   return (
     <article className={`st-scene st-scene-${s.status}`} aria-labelledby={`sc-${s.id}`}>
-      <Still ctx={ctx} s={s} />
+      <Still ctx={ctx} s={s} onView={onView} />
       <div className="st-scene-body">
         <div className="st-row">
           <button id={`sc-${s.id}`} className="st-scene-id" onClick={() => ctx.open('scenes', s.id)}>{s.id}</button>
@@ -124,8 +132,12 @@ function SceneFocus({ctx, index}: {ctx: VideoCtx; index: number}) {
     if (last.id === s.id && s.status === 'approved' && last.status !== 'approved' && next) ctx.open('scenes', next.id);
     setLast({id: s.id, status: s.status});
   }, [s.id, s.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [view, setView] = useState<number | null>(null);
+  const frames = s.stills[ctx.lang] ?? [];
   return (
     <div className="st-focus">
+      {view !== null && frames[view] && <ImageViewer index={view} onIndex={setView} onClose={() => setView(null)}
+        items={frames.map((f, i) => ({src: api.file(ctx.channel, f), title: `${s.id} · ${i ? 'settled end' : 'middle'} frame`}))} side={<SceneSide ctx={ctx} s={s} />} />}
       <div className="st-row">
         <Button size="sm" variant="ghost" icon="arrow-left" onClick={() => ctx.open('scenes')}>All scenes</Button>
         <span className="st-grow" />
@@ -137,7 +149,7 @@ function SceneFocus({ctx, index}: {ctx: VideoCtx; index: number}) {
         <div className="st-stack">
           <div className="st-focus-stills">
             {(s.stills[ctx.lang] ?? []).length ? (s.stills[ctx.lang]).map((f, i) => (
-              <figure key={f}><img src={api.file(ctx.channel, f)} alt={`${s.id} ${i ? 'end' : 'middle'} frame`} /><figcaption>{i ? 'Settled end' : 'Middle'}</figcaption></figure>
+              <figure key={f}><button className="st-still-open" onClick={() => setView(i)} aria-label={`Open the ${i ? 'end' : 'middle'} frame of ${s.id} in the viewer`}><img src={api.file(ctx.channel, f)} alt={`${s.id} ${i ? 'end' : 'middle'} frame`} /></button><figcaption>{i ? 'Settled end' : 'Middle'}</figcaption></figure>
             )) : <Still ctx={ctx} s={s} big />}
           </div>
           {audio && <audio className="st-audio" src={api.file(ctx.channel, audio.path)} controls autoPlay={false} />}
@@ -167,6 +179,21 @@ function SceneFocus({ctx, index}: {ctx: VideoCtx; index: number}) {
           <CommentBox channel={ctx.channel} slug={ctx.slug} target={{scene: s.id, lang: ctx.lang, step: 'visuals'}} onDone={ctx.upsertComment} placeholder={`Note on ${s.id} (${langName(ctx.lang)})`} />
         </div>
       </div>
+    </div>
+  );
+}
+
+/** The viewer's side panel for a scene: what it says, its status, and the decision (A / C work here too). */
+function SceneSide({ctx, s}: {ctx: VideoCtx; s: SceneState}) {
+  const t = s.timing[ctx.lang];
+  const comments = ctx.video.comments.filter((c) => c.scene === s.id);
+  return (
+    <div className="st-stack">
+      <div className="st-row"><Text as="h2" variant="title">{s.id}</Text>{s.status !== 'none' && <Status value={s.status} />}</div>
+      <Text variant="caption" tone="secondary">{[s.section, s.component, t && `${secs(t.from)} → ${secs(t.from + t.seconds)}`].filter(Boolean).join(' · ')}</Text>
+      <Text as="p" variant="body" lang={ctx.lang}>{clean(s.narration[ctx.lang] ?? s.narration[ctx.video.base]) || <em>Silent beat</em>}</Text>
+      <Decide ctx={ctx} kind="scene" id={s.id} state={s.status} lang={ctx.lang} />
+      <CommentList channel={ctx.channel} slug={ctx.slug} comments={comments} onChange={ctx.upsertComment} />
     </div>
   );
 }

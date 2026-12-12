@@ -46,7 +46,7 @@ cli/studio.ts  ── reads ──▶ channel repo files (src/studio/state.ts)
    │           ── writes ─▶ videos/<slug>/approvals.json, comments.json   (src/studio/review.ts)
    │
    └─ runs (cli/studio-run.ts) = the platform job queue (src/queue), one-job queue per run in <out>/queue/<id>/
-        │    slots shared with `vp queue` runs: render 1, stills 1, claude 1, light 4 (channel-wide leases)
+        │    slots shared with `vp queue` runs: render 1, stills 1, claude 2, light 4 (channel-wide leases)
         ├─ vp steps:  <channel>/node_modules/.../vp.mjs (the channel's pinned version) or the workspace platform
         ├─ extension actions: vp args declared by the extension's panel
         └─ Claude steps: claude -p … (src/studio/claude.ts), cwd = channel repo, --add-dir platform + design,
@@ -60,27 +60,75 @@ unfinished (crash, restart) resumes with `vp queue run <id>`.
 
 ## The workflow
 
-`src/studio/steps.ts` lists the steps, what makes each one, the files it leaves and what you check:
+`src/studio/steps.ts` lists the steps, what makes each one, the files it leaves, what you check, and what each needs.
+They read as **four stages**, each ending at one checkpoint (the left column of a video page):
 
-| Step | Made by | Files |
+| Stage | Steps (→ waits, ∥ alongside) | Checkpoint |
 |---|---|---|
-| Topic | video-topics | brief.md |
-| Research | video-research | research.md, claims.json |
-| Script | video-script | script.md, beats.md |
-| Claims | `vp check` | claims.json |
-| Visuals | video-visuals | visuals/visual-plan.md, visuals/frames/*.png, storyboard.json |
-| Localize | video-localize | localize/review.md (only for more than one language) |
-| Voice | `vp voice` (free draft) | public voice manifests |
-| Stills | `vp stills` | contact sheets, per-scene stills |
-| Render | `vp render --draft` (final as an option) | mp4 + srt |
-| Check | `vp check --stage voice` | render scores |
-| Thumbnail | video-thumbnail | thumbnails/*.png |
-| Publish pack | video-publish | publish/pack.md |
+| Plan | Topic → Research | Topic and key facts |
+| Write | Script → Fact check | The script and its facts |
+| Picture | Visuals ∥ Thumbnail | Storyboard and a thumbnail |
+| Produce | Localize, then per language: Voice → Stills ∥ Render → Check; Publish pack | Watch each language |
+
+| Step | Made by | Files | Needs |
+|---|---|---|---|
+| Topic | video-topics | brief.md | |
+| Research | video-research | research.md, claims.json | Topic |
+| Script | video-script | script.md, beats.md | Research |
+| Fact check | `vp check --script --report`: claims sheet + every number in script.md, no storyboard needed (failures send Research or Script back) | claims.json, out/<slug>/facts-script.json | Script |
+| Visuals | video-visuals; gate: every number in the storyboard has a claim for its scene | visuals/visual-plan.md, visuals/frames/*.png, storyboard.json | Script |
+| Thumbnail | video-thumbnail | thumbnails/*.png | Script |
+| Localize | video-localize | localize/review.md (only for more than one language) | Visuals |
+| Voice | `vp voice` (free draft), per language | public voice manifests | Visuals; other languages also Localize |
+| Stills | `vp stills`, per language | contact sheets, per-scene stills, stills-standard.json, stills-pace.json | Voice |
+| Render | `vp render --draft` (final as an option), per language, with the studio's vp so the standard names scenes | mp4 + srt | Voice |
+| Check | `vp check --stage voice`, per language | render scores | Render |
+| Publish pack | video-publish | publish/pack.md | Voice (chapter times) |
+
+**Run stage** starts every step of the stage that can start now. Slots decide what runs at once (render 1,
+stills 1, claude 2): English can be voiced and rendered while Hindi is still being translated.
 
 A step's status comes from its files and your decision: *not started*, *ready for review*, *approved*,
 *changes asked*, or *changed since approval* (the files changed after you approved: the decision stores a
-fingerprint of them). Approving **Visuals** also runs `vp approve <slug> script` and approving **Voice** runs
-`vp approve <slug> draft`, so the paid-voice gate stays where it was. Paid voice itself is never started from the app.
+fingerprint of them). A step is **out of date** when something it was made from changed later (e.g. you edited the
+script after the storyboard was made); the page says so and Autopilot runs it again. Approving **Visuals** also runs
+`vp approve <slug> script` and approving **Voice** runs `vp approve <slug> draft`, so the paid-voice gate stays where
+it was. Paid voice itself is never started from the app.
+
+### Gates: the standard checked where the problem is made
+
+The visual standard (docs/standard.md) used to be measured only on the render, the most expensive place to find a
+problem. Each rule is now checked at the earliest step that can check it (`src/standard/early.ts`):
+
+| Rule | Checked at | How | Fixed by |
+|---|---|---|---|
+| Beat gap ≤ 2.8 s, still ≤ 1.5 s | Visuals (estimate), Voice (real scene lengths) | Time props (`at`, `…At`) and sound cues per scene | Visuals |
+| Narration ≤ 160 wpm | Voice | Word timings | Voice setting (speed), or trim narration |
+| Solid 8–15 %, centre 45–55 % | Stills | `motion_bench --framing` on each settled still | Visuals |
+| Beat gap, still (measured) | Stills | Quick render of every 0.2 s at 1/5 size (`stills-pace.json`), measured like the draft, scenes named | Visuals |
+| All of them | Render | The video itself: final confirmation | Visuals |
+
+Estimates warn; measured results block approval. A failing gate shows the failures and **Fix with Claude**, which
+runs the step that owns the problem with the failures as its instruction.
+
+### Autopilot
+
+On by default for a new video (channel.yaml `autopilot.startOnNewVideo`). It walks the stages on its own up to the
+draft render, live on the page: the stages light up, each step ticks through running → approved, and **Decided for
+you** lists every approval with its reason (each can be undone; undo pauses Autopilot).
+
+- Claude steps get a second, read-only Claude pass that judges the outputs against the step's gate and answers with
+  a verdict and a fix. vp steps count on their exit code and the gates.
+- A failed gate or review sends the owning step back **with the failures as its instruction**, at most
+  `autopilot.maxFixes` times (default 2); a failed Claude run retries with what went wrong. Then it stops for you.
+  A sign-in error or a failing vp command stops at once (a blind retry would fail the same way).
+- When an upstream output changes, the steps made from it are unapproved and run again, after 60 s of quiet.
+- Always stops for you: paid voice, the final render, Check (sign-offs), Publish pack, any upload. Its approvals are
+  by `autopilot`, which is never a sign-off in claims.json and never passes a credit gate.
+- channel.yaml `autopilot.pauseAfter: [script]` adds checkpoints (none by default).
+
+State per video: `<out>/queue/autopilot/<slug>.json`, so a reload or a restarted studio picks it up. Logic:
+`src/studio/flow.ts` (pure, tested); driver: `cli/studio-autopilot.ts`.
 
 ## The review contract (for skills)
 

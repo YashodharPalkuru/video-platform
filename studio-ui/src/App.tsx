@@ -16,7 +16,8 @@ import {SetupPage} from './views/SetupPage';
 import {NewChannelPage} from './views/NewChannelPage';
 import {ProfilePage} from './views/ProfilePage';
 import {SkillsPage} from './views/SkillsPage';
-import {ProgressDots} from './status';
+import {StudioChat} from './views/StudioChat';
+import {LiveMark, ProgressDots} from './status';
 import {useMedia} from './format';
 
 export function App() {
@@ -29,6 +30,9 @@ export function App() {
   useEffect(() => setMenu(false), [location.hash]);
   const load = useCallback(() => api.workspace().then((w) => { setWs(w); setErr(null); return w; }, (e) => { setErr(e.message); return null; }), []);
   useEffect(() => { load(); }, [load]);
+  // While any video has work going on, refresh the list so Home's running marks stay true.
+  const busy = ws?.channels.some((c) => c.videos.some((v) => v.live));
+  useEffect(() => { if (!busy) return; const t = setInterval(load, 4000); return () => clearInterval(t); }, [busy, load]);
 
   const special = route.channel === PAGE.setup || route.channel === PAGE.newChannel;
   const channel = special ? undefined : ws?.channels.find((c) => c.id === route.channel) ?? ws?.channels[0];
@@ -72,10 +76,13 @@ export function App() {
         {!claudeOk && <a className="st-header-warn" href={href({channel: PAGE.setup})} aria-label="Claude needs sign-in: open Setup"><Icon name="triangle-alert" /><span>Claude needs sign-in</span></a>}
         <ProfileMenu key={location.hash} ws={ws} channel={channel} />
       </header>
-      <div className={`st-body${side && !narrow ? '' : ' is-single'}`}>
-        {side && (narrow ? <Sheet open={menu} onClose={() => setMenu(false)} title={channel!.name}>{side}</Sheet> : <aside className="st-side">{side}</aside>)}
+      {/* A video page shows its four stages on the left instead of the video list (switch videos in the breadcrumb or Home). */}
+      <div className={`st-body${side && !narrow && !video ? '' : ' is-single'}`}>
+        {side && (narrow ? <Sheet open={menu} onClose={() => setMenu(false)} title={channel!.name}>{side}</Sheet> : !video && <aside className="st-side">{side}</aside>)}
         <main id="st-main" tabIndex={-1} className="st-main">{page}</main>
       </div>
+      {/* A video page has its own Claude (that video); everywhere else Claude watches every video (the orchestrator). */}
+      {!route.slug?.match(/^[a-z0-9]/) && ws.channels.length > 0 && <StudioChat onChanged={load} />}
     </div>
   );
 }
@@ -91,7 +98,7 @@ function VideoNav({channel, current, ws}: {channel: ChannelInfo; current?: strin
         <NavList.Group title="Videos">
           {channel.videos.map((v) => (
             <NavList.Item key={v.slug} href={href({channel: channel.id, slug: v.slug})} aria-current={v.slug === current ? 'page' : undefined}>
-              <span className="st-nav-title">{v.title}</span>
+              <span className="st-nav-title">{v.title}</span>{v.live && <LiveMark live={v.live} compact />}
               <NavList.Description variant="block"><ProgressDots video={v} /></NavList.Description>
             </NavList.Item>
           ))}

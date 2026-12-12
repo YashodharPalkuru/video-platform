@@ -6,13 +6,14 @@ import {api} from '../api';
 import {go, Route} from '../route';
 import {langName, useMedia} from '../format';
 import {ProgressDots} from '../status';
-import {ClaudePane, paneTarget} from './ClaudePane';
+import {ActivityPane, ClaudeChat, paneTarget} from './ClaudePane';
 import {pickStep, StepsView} from './StepsView';
 import {ScenesView} from './ScenesView';
 import {WatchView} from './WatchView';
 import {ClaimsView} from './ClaimsView';
 import {CommentsView} from './CommentsView';
 import {ExtensionPanel} from './ExtensionPanel';
+import {AutopilotBar, StageNav} from './Stages';
 
 export type VideoCtx = {
   channel: string; slug: string; video: VideoState; lang: string;
@@ -25,9 +26,13 @@ export type VideoCtx = {
 export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelInfo; slug: string; route: Route; onChanged: () => void}) {
   const [video, setVideo] = useState<VideoState | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [lang, setLang] = useState<string | null>(null);
-  /** The Claude pane sits beside the page from 1280 px (remembered per browser); narrower, it opens as a sheet. */
+  const langKey = `vp-studio-lang:${channel.id}/${slug}`;
+  const [lang, setLangState] = useState<string | null>(() => { try { return localStorage.getItem(langKey); } catch { return null; } });
+  const setLang = (l: string) => { setLangState(l); try { localStorage.setItem(langKey, l); } catch { /* private mode */ } };
+  /** The Activity pane sits beside the page from 1280 px (remembered per browser); narrower, it opens as a sheet. Claude is a chat (bottom right). */
   const wide = useMedia('(min-width: 1280px)');
+  /** The four stages sit in a left column from 1012 px; narrower, the stage bar on the Steps tab is enough. */
+  const roomy = useMedia('(min-width: 1012px)');
   const [paneOpen, setPaneOpenState] = useState(() => { try { return localStorage.getItem('vp-studio-pane') !== 'closed'; } catch { return true; } });
   const setPaneOpen = (v: boolean) => { setPaneOpenState(v); try { localStorage.setItem('vp-studio-pane', v ? 'open' : 'closed'); } catch { /* private mode */ } };
   const [sheet, setSheet] = useState(false);
@@ -36,7 +41,8 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
   }, [channel.id, slug]);
   useEffect(() => { refresh(); }, [refresh]);
   // Live while something runs; otherwise re-read when the window regains focus (files may have changed in an editor).
-  const running = video?.runs.some((r) => r.status === 'running' || r.status === 'queued');
+  // Autopilot counts as live too: the page follows it step by step without a reload.
+  const running = video?.runs.some((r) => r.status === 'running' || r.status === 'queued') || video?.autopilot?.status === 'running' || video?.chat?.messages.some((m) => m.status === 'thinking');
   useEffect(() => { if (!running) return; const t = setInterval(refresh, 2500); return () => clearInterval(t); }, [running, refresh]);
   useEffect(() => { const on = () => refresh(); addEventListener('focus', on); return () => removeEventListener('focus', on); }, [refresh]);
 
@@ -73,9 +79,16 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
   const about = paneTarget(ctx, tab, route.item);
   const next = pickStep(video);
   const live = video.runs.filter((r) => r.status === 'running' || r.status === 'queued').length;
-  const pane = <ClaudePane ctx={ctx} about={about} onClose={wide ? () => setPaneOpen(false) : () => setSheet(false)} />;
+  const pane = <ActivityPane ctx={ctx} onClose={wide ? () => setPaneOpen(false) : undefined} />;
+  const auto = video.autopilot?.status === 'running';
   return (
-    <div className={`st-video${wide && paneOpen ? ' has-pane' : ''}`}>
+    <div className={`st-video${wide && paneOpen ? ' has-pane' : ''}${roomy ? ' has-stages' : ''}${(tab === 'scenes' && route.item) || tab === 'watch' ? ' is-focus' : ''}`}>
+      {roomy && (
+        <aside className="st-stages-col">
+          <a className="st-back" href={`#/${encodeURIComponent(channel.id)}`}><Icon name="arrow-left" size="sm" />All videos</a>
+          <StageNav ctx={ctx} current={pickStep(video, tab === 'steps' ? route.item : undefined).stage} />
+        </aside>
+      )}
       <div className="st-page">
         <header className="st-head">
           <div className="st-head-title">
@@ -83,23 +96,25 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
             <div className="st-row st-wrap">
               <ProgressDots video={{progress: video.progress, current: next && {id: next.id, name: next.name, status: next.status}}} />
               <Text variant="body-s" tone="secondary">{video.progress.done} of {video.progress.total} steps approved</Text>
-              {video.theme && <Badge variant="outline">{video.theme} video theme</Badge>}
-              <Text variant="caption" tone="secondary" className="st-mono">{video.dir}</Text>
+              {video.theme && <span className="st-head-extra"><Badge variant="outline">{video.theme} video theme</Badge></span>}
+              <Text variant="caption" tone="secondary" className="st-mono st-head-extra">{video.dir}</Text>
             </div>
           </div>
           <div className="st-row st-wrap">
             {video.langs.length > 1 && (
               <SegmentedControl label="Language" value={ctx.lang} onChange={setLang} options={video.langs.map((l) => ({value: l, label: langName(l)}))} />
             )}
-            {(!wide || !paneOpen) && <Button icon="claude" count={live || undefined} onClick={() => (wide ? setPaneOpen(true) : setSheet(true))} aria-expanded={wide ? paneOpen : sheet}>Claude</Button>}
+            {(!wide || !paneOpen) && <Button icon="refresh-cw" count={live || undefined} onClick={() => (wide ? setPaneOpen(true) : setSheet(true))} aria-expanded={wide ? paneOpen : sheet}>Activity</Button>}
           </div>
         </header>
-        <NeedsYou ctx={ctx} />
+        <AutopilotBar ctx={ctx} />
+        {!auto && <NeedsYou ctx={ctx} />}
         <Tabs label="Video" value={tabs.some((t) => t.id === tab && !t.disabled) ? tab : 'steps'} onChange={(id) => go({channel: channel.id, slug, tab: id})}
           tabs={tabs.map((t) => ({...t, content: t.id === tab || (!tabs.some((x) => x.id === tab) && t.id === 'steps') ? t.content : null}))} />
       </div>
-      {wide && paneOpen && <aside className="st-pane-col" aria-label="Claude">{pane}</aside>}
-      {!wide && <Sheet open={sheet} onClose={() => setSheet(false)} title="Claude" side="right">{pane}</Sheet>}
+      {wide && paneOpen && <aside className="st-pane-col" aria-label="Activity">{pane}</aside>}
+      {!wide && <Sheet open={sheet} onClose={() => setSheet(false)} title="Activity" side="right">{pane}</Sheet>}
+      <ClaudeChat ctx={ctx} about={about} />
     </div>
   );
 }

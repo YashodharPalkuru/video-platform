@@ -89,13 +89,16 @@ export const prepareVoice = async (sb: Storyboard, langs: Lang[], opts: VoiceOpt
     const old: VoiceManifest | null = existsSync(mfPath) ? JSON.parse(readFileSync(mfPath, 'utf8')) : null;
     const model = modelOf(providerName, lang);
     const lines: Job['lines'] = [];
+    const base = sb.meta.base ?? 'en';
+    const untranslated = lang === base ? [] : sb.scenes.filter((s) => s.narration?.[base] && !s.narration?.[lang]).map((s) => s.id);
+    if (untranslated.length) throw new Error(`${lang}: no ${lang} narration in storyboard.json for ${untranslated.length} scenes (${untranslated.slice(0, 5).join(', ')}${untranslated.length > 5 ? ', …' : ''}). The voice would read the ${base} text. Run Localize first (it writes translations into storyboard.json).`);
     for (const s of sb.scenes) {
-      const raw = s.narration?.[lang] ?? s.narration?.[sb.meta.base ?? 'en'];
+      const raw = s.narration?.[lang];
       if (!raw) continue;
       const narr = expandNarration(raw, lang, sb.quantities ?? {}, (k) => console.warn(`  ! ${s.id}: quantity "${k}" is not defined`));
       const {text, at} = splitMarkers(narr);
       if (!text) continue;
-      const hash = createHash('sha1').update(`${providerName}|${voice}|${model}|${text}|${JSON.stringify(at)}|${p.timestamps === 'estimated' ? process.env.ALIGNER ?? 'auto' : ''}`).digest('hex').slice(0, 12);
+      const hash = createHash('sha1').update(`${providerName}|${voice}|${model}|${text}|${JSON.stringify(at)}|${p.timestamps === 'estimated' ? process.env.ALIGNER ?? 'auto' : ''}${p.cacheTag ? `|${p.cacheTag(lang)}` : ''}`).digest('hex').slice(0, 12);
       const rel = `voice/${sb.meta.slug}/${lang}/${s.id}.wav`;
       const prev = old?.scenes[s.id] as (SceneVoice & {hash?: string}) | undefined;
       lines.push({s, text, at, hash, rel, cached: !opts.force && prev?.hash === hash && existsSync(join(PUBLIC(), rel))});

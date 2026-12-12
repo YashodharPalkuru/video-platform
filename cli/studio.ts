@@ -6,7 +6,8 @@
  *   vp studio --workspace <dir>       explicit workspace
  *   vp studio --port 4320             default 4318 (STUDIO_PORT)
  */
-import {execFileSync, spawnSync} from 'node:child_process';
+import {execFileSync, spawn, spawnSync} from 'node:child_process';
+import {claudeEnv} from '../src/studio/claude';
 import {createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync} from 'node:fs';
 import {createServer, IncomingMessage, ServerResponse} from 'node:http';
 import {basename, dirname, extname, join, resolve} from 'node:path';
@@ -17,11 +18,20 @@ import {keyStatus, readProfile, setChannelKey, writeProfile, KEY_CATALOGUE} from
 import {listSkills, RULE_FILE, ruleFiles} from '../src/studio/rules';
 import {Installer} from './studio-install';
 import {ChannelAnswers, platformPins, renderChannel, suggestedDir, writeChannel} from '../src/scaffold/channel';
-import type {ChannelProfile, NewChannel} from '../src/studio/api-types';
+import type {ChannelProfile, IssueReport, NewChannel, RunState, VideoState} from '../src/studio/api-types';
+import {syncLead} from '../src/studio/lead';
 import {approvalBlock, listVideos, loadChannelAt, safePath, videoState, videoSummary, type StepState} from '../src/studio/state';
 import {Comment, newCommentId, readApprovals, readComments, syncSignoffs, writeJson} from '../src/studio/review';
 import {stepById} from '../src/studio/steps';
 import {Runner} from './studio-run';
+import {AutopilotDriver} from './studio-autopilot';
+import {StudioChat, type ActResult, type ChatScope} from './studio-chat';
+import {issueReport, reportRun, type RepoFacts} from '../src/studio/report';
+import {release as osRelease} from 'node:os';
+import {dependents} from '../src/studio/flow';
+import {describeAction, studioContext, studioPrompt, type ChatAction} from '../src/studio/assistant';
+import {AUTOPILOT, stageRuns} from '../src/studio/flow';
+import {STAGES, type StageId} from '../src/studio/steps';
 import {MODULES} from '../src/modules.gen';
 import {extensionProblem, type PanelContext, type StudioExtension} from '../src/studio/extension';
 import {pathToFileURL} from 'node:url';
@@ -62,7 +72,8 @@ const syncClaimsSignoff = (root: string, ch: ReturnType<typeof loadChannelAt>, v
   const f = join(vdir, 'claims.json');
   if (!existsSync(f)) return;
   const sheet = JSON.parse(readFileSync(f, 'utf8'));
-  const approved = videoState(root, ch, slug).steps.filter((s) => s.status === 'approved' && s.decision).map((s) => ({step: s.id, by: s.decision!.by, at: s.decision!.at}));
+  // Autopilot's approvals are not human sign-offs: `vp check --stage voice|upload` still asks the owner.
+  const approved = videoState(root, ch, slug).steps.filter((s) => s.status === 'approved' && s.decision && s.decision.by !== AUTOPILOT).map((s) => ({step: s.id, by: s.decision!.by, at: s.decision!.at}));
   const next = syncSignoffs(sheet.signoff, approved, ch.languages, ch.baseLanguage);
   if (JSON.stringify(next) === JSON.stringify(sheet.signoff ?? {})) return;
   if (Object.keys(next).length) sheet.signoff = next; else delete sheet.signoff;
@@ -129,6 +140,152 @@ const videoDir = (root: string, ch: ReturnType<typeof channelById>['ch'], slug: 
   return d;
 };
 
+/** Bring a video lead's notes up to date with its finished runs (src/studio/lead.ts syncLead). */
+const syncLeadOf = (root: string, ch: ReturnType<typeof loadChannelAt>, slug: string, runs: RunState[]) => {
+  const store = runner.leads(root, ch);
+  const s = store.get(slug);
+  const next = s && syncLead(s, runs);
+  if (next) store.save(next);
+  return next ?? s;
+};
+const fullVideo = (channel: string, root: string, ch: ReturnType<typeof loadChannelAt>, slug: string): VideoState => {
+  const runs = runner.runsFor(channel, slug, root);
+  return {...videoState(root, ch, slug), root, runs, lead: runner.leadOn(ch) ? syncLeadOf(root, ch, slug, runs) : null, panels: panelsFor({root, channel: ch, channelId: channel, slug, platform: PLATFORM}, 'video'), autopilot: autopilot.get(root, ch, slug), chat: chat.view({channel, root, ch, slug})};
+};
+
+/**
+ * Record a step or scene decision (approvals.json), mirror owner approvals into claims.json sign-offs, and run vp's
+ * own credit-gate approval for steps that have one. Autopilot decides through here too, as by "autopilot": its
+ * approvals are never sign-offs and never pass a credit gate (those stay the owner's).
+ */
+const decide = async (o: {channel: string; root: string; ch: ReturnType<typeof loadChannelAt>; slug: string; kind: string; id: string; status: unknown; note?: unknown; by: string}) => {
+  const vdir = videoDir(o.root, o.ch, o.slug);
+  const file = join(vdir, 'approvals.json');
+  const a = readApprovals(file);
+  const v = videoState(o.root, o.ch, o.slug);
+  const bucket = o.kind === 'scene' ? a.scenes : o.kind === 'step' ? a.steps : null;
+  if (!bucket) throw new HttpError(400, 'kind is step or scene');
+  const target = o.kind === 'scene' ? v.scenes.find((s) => s.id === o.id) : v.steps.find((s) => s.id === o.id);
+  if (!target) throw new HttpError(404, `no ${o.kind} ${o.id}`);
+  const block = o.kind === 'step' && o.status === 'approved' ? approvalBlock(target as StepState) : null;
+  if (block) throw new HttpError(409, `Can't approve ${o.id}: ${block}`);
+  if (o.status === null) delete bucket[o.id];
+  else if (o.status === 'approved' || o.status === 'changes') bucket[o.id] = {status: o.status, at: new Date().toISOString(), by: o.by, fingerprint: target.fingerprint, ...(o.note ? {note: String(o.note).slice(0, 2000)} : {})};
+  else throw new HttpError(400, 'status is approved, changes or null');
+  mkdirSync(vdir, {recursive: true});
+  writeJson(file, a);
+  if (o.kind === 'step') syncClaimsSignoff(o.root, o.ch, vdir, o.slug);
+  const step = o.kind === 'step' ? stepById(o.id) : undefined;
+  return step?.vpApprove && o.status === 'approved' && o.by !== AUTOPILOT ? await runner.vpApprove(o.channel, o.root, o.slug, step.vpApprove) : undefined;
+};
+
+/** What is going on in a video right now (Home shows a spinner and this label): Autopilot first, else live runs. */
+const liveWork = (channel: string, root: string, ch: ReturnType<typeof loadChannelAt>, slug: string) => {
+  const p = autopilot.get(root, ch, slug);
+  const runs = runner.runsFor(channel, slug, root).filter((r) => r.status === 'running' || r.status === 'queued');
+  if (p?.status === 'running') return {label: `Autopilot: ${runs.map((r) => r.label).join(' · ') || p.message}`, autopilot: true};
+  return runs.length ? {label: runs.map((r) => r.label).join(' · '), autopilot: false} : null;
+};
+
+const autopilot = new AutopilotDriver({
+  video: (root, ch, slug) => videoState(root, ch, slug),
+  runs: (channel, root, slug) => runner.runsFor(channel, slug, root),
+  start: (o) => runner.start({...o, reviewer: AUTOPILOT, by: 'autopilot'}),
+  stop: (id) => runner.stop(id),
+  decide: (o) => decide({...o, kind: 'step', by: AUTOPILOT}),
+  channels: () => channels().map((c) => ({id: c.id, root: c.root})),
+  lead: {on: (ch) => runner.leadOn(ch), sync: (root, ch, slug, runs) => { syncLeadOf(root, ch, slug, runs); }},
+});
+
+/** The chat's actions, done the way the owner's buttons do them. Approvals are Autopilot-style (no sign-off, no credit gate). */
+/** A platform-issue report (src/studio/report.ts) with this computer's facts; also saved under <out>/studio/reports/. */
+const makeReport = (channel: string, root: string, ch: ReturnType<typeof loadChannelAt>, slug: string, o: {step?: string; run?: string; summary?: string}): IssueReport => {
+  const v = fullVideo(channel, root, ch, slug);
+  const repo = (name: string, path: string, version?: string): RepoFacts => ({name, path, branch: git(path, 'branch', '--show-current') || undefined, commit: git(path, 'rev-parse', '--short', 'HEAD') || undefined,
+    dirty: git(path, 'status', '--porcelain').split('\n').filter(Boolean).length, ...(version ? {version} : {})});
+  const run = o.run ? v.runs.find((r) => r.id === o.run) : undefined;
+  const which = reportRun({run, runs: v.runs, step: o.step});
+  const r = issueReport({video: {...v, channel}, step: o.step, run: which, runs: v.runs, pilot: v.autopilot, lead: v.lead, summary: o.summary,
+    repos: [repo('video-platform', PLATFORM, platformPins(PLATFORM).vp_version), ...(DESIGN ? [repo('design-studio', DESIGN)] : []), repo(`channel ${channel}`, root)],
+    env: {node: process.version, os: `${process.platform} ${osRelease()} ${process.arch}`, claude: runner.claudeInfo()?.version, studio: `127.0.0.1:${PORT}`},
+    files: [which && runner.logPath(which.id), join(root, ch.paths.out, 'queue', 'autopilot', `${slug}.json`)].filter((f): f is string => !!f && existsSync(f))});
+  const dir = join(root, ch.paths.out, 'studio', 'reports');
+  mkdirSync(dir, {recursive: true});
+  const file = join(dir, `${slug}-${new Date().toISOString().replace(/[:.]/g, '-')}.md`);
+  writeFileSync(file, r.text);
+  return {...r, file};
+};
+
+const chatAct = async (c: {channel: string; root: string; ch: ReturnType<typeof loadChannelAt>; slug: string}, a: ChatAction): Promise<ActResult> => {
+  const v = videoState(c.root, c.ch, c.slug);
+  const step = 'step' in a && a.step ? v.steps.find((s) => s.id === a.step) : undefined;
+  if ('step' in a && a.step && !step) throw new Error(`no step ${a.step}`);
+  const run = (id: string, instruction?: string, langs?: string[]) => runner.start({channel: c.channel, root: c.root, slug: c.slug, step: id, langs, extra: {instruction}, reviewer: REVIEWER});
+  switch (a.do) {
+    case 'run': run(a.step, a.instruction, a.langs); return `Started ${step!.name}`;
+    case 'redo': {
+      const back = [a.step, ...dependents(a.step)].filter((id) => v.steps.find((s) => s.id === id)?.decision);
+      for (const id of back) await decide({...c, kind: 'step', id, status: null, by: REVIEWER});
+      run(a.step, a.instruction);
+      return `Started ${step!.name} again${back.length ? `; took back ${back.length} approval${back.length > 1 ? 's' : ''} after it` : ''}`;
+    }
+    case 'approve': await decide({...c, kind: 'step', id: a.step, status: 'approved', note: `Claude chat: ${a.reason}`, by: AUTOPILOT}); return `Approved ${step!.name}`;
+    case 'sendBack': await decide({...c, kind: 'step', id: a.step, status: null, by: REVIEWER}); return `Took back ${step!.name}`;
+    case 'autopilot':
+      if (a.cmd === 'start' && !runner.claudeInfo()?.available) throw new Error('Autopilot needs Claude Code signed in');
+      autopilot.command(a.cmd, c.channel, c.root, c.ch, c.slug); return `Autopilot: ${a.cmd}`;
+    case 'report': {
+      const r = makeReport(c.channel, c.root, c.ch, c.slug, {step: a.step, run: a.run, summary: a.summary});
+      return {message: `Report ready: ${r.title}. Copy it into Claude Code in the platform repo.`, report: r.text};
+    }
+    case 'comment': {
+      const file = join(videoDir(c.root, c.ch, c.slug), 'comments.json');
+      const cm = readComments(file);
+      cm.comments.push(Comment.parse({id: newCommentId(), at: new Date().toISOString(), by: 'claude', text: a.text.slice(0, 4000), status: 'open', ...(a.step ? {step: a.step} : {}), ...(a.scene ? {scene: a.scene} : {})}));
+      writeJson(file, cm);
+      return `Left a note on ${step?.name ?? (a.scene ? `scene ${a.scene}` : 'the video')}`;
+    }
+  }
+};
+const chat: StudioChat = new StudioChat({
+  video: (c): VideoState => fullVideo(c.channel, c.root, c.ch, c.slug) as VideoState,
+  claude: () => runner.claudeCli(),
+  platform: PLATFORM,
+  act: chatAct,
+});
+
+/**
+ * The studio-wide chat (the orchestrator): every video of every channel, in the workspace folder. Its actions name
+ * their video and run through the same chatAct, only after the owner's Approve.
+ */
+const videoRef = (ref?: string) => {
+  const m = /^([\w.-]+)\/([a-z0-9][a-z0-9-]*)$/.exec(ref ?? '');
+  if (!m) throw new Error('the action names no video ("<channel>/<slug>")');
+  const {root, ch} = channelById(m[1]);
+  if (!listVideos(root, ch).includes(m[2])) throw new Error(`no video ${ref}`);
+  return {channel: m[1], root, ch, slug: m[2]};
+};
+const allVideos = () => channels().flatMap((c) => {
+  try {
+    const ch = loadChannelAt(c.root);
+    return listVideos(c.root, ch).map((slug) => { const v = fullVideo(c.id, c.root, ch, slug); return {channel: c.id, channelName: ch.name, v, lead: v.lead}; });
+  } catch { return []; }
+});
+const studioScope = (): ChatScope => ({
+  key: '_studio', dir: join(WS_DIR, '.vp-studio', 'chat'), name: '_studio', cwd: WS_DIR,
+  addDirs: [PLATFORM, ...channels().map((c) => c.root)].filter((d) => existsSync(d) && !d.startsWith(WS_DIR + '/')),
+  context: (now, tz) => studioContext(allVideos(), now, tz),
+  prompt: (i) => studioPrompt(i),
+  label: (a) => {
+    let name = (id: string) => id, title = a.video ?? '?';
+    try { const r = videoRef(a.video); const v = videoState(r.root, r.ch, r.slug); title = v.title; name = (id) => v.steps.find((x) => x.id === id)?.name ?? id; } catch { /* shown as is */ }
+    return `${title}: ${describeAction(a, name)}`;
+  },
+  act: (a) => chatAct(videoRef(a.video), a),
+});
+
+/** The browser's IANA time zone (the owner's), when it is one this Node knows. */
+const validTz = (tz: unknown) => { if (typeof tz !== 'string' || tz.length > 64) return undefined; try { new Intl.DateTimeFormat('en', {timeZone: tz}); return tz; } catch { return undefined; } };
 const route = async (req: IncomingMessage, res: ServerResponse) => {
   const url = new URL(req.url ?? '/', 'http://localhost');
   const p = url.pathname;
@@ -153,13 +310,60 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
       channels: channels().map((c) => {
         try {
           const ch = loadChannelAt(c.root);
-          return {id: c.id, name: ch.name, handle: ch.handle, languages: ch.languages, baseLanguage: ch.baseLanguage, videos: listVideos(c.root, ch).map((v) => videoSummary(c.root, ch, v)),
+          return {id: c.id, name: ch.name, handle: ch.handle, languages: ch.languages, baseLanguage: ch.baseLanguage, videos: listVideos(c.root, ch).map((v) => ({...videoSummary(c.root, ch, v), live: liveWork(c.id, c.root, ch, v)})),
             panels: panelsFor({root: c.root, channel: ch, channelId: c.id, platform: PLATFORM}, 'channel')};
         } catch (e) { return {id: c.id, name: c.id, error: (e as Error).message, videos: []}; }
       }),
       claude: runner.claudeInfo(),
       extensions: EXTENSIONS.map((x) => ({id: x.id, description: x.description})),
     });
+  }
+
+  // POST /api/open-session {session, where: desktop|terminal, channel?}: open a saved Claude session (lead, run, chat)
+  // on this computer. Desktop can't fork (claude --desktop takes no other flags), so it refuses while a run uses it.
+  if (parts[1] === 'open-session' && req.method === 'POST') {
+    const b = await readBody(req);
+    const session = String(b.session ?? '');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(session)) throw new HttpError(400, 'bad session id');
+    const cwd = b.channel ? channelById(String(b.channel)).root : WS_DIR;
+    const cl = runner.claudeCli();
+    if (!cl) throw new HttpError(409, 'Claude Code is not signed in: see Setup');
+    if (b.where === 'desktop') {
+      const busy = channels().some((c) => { try { const ch = loadChannelAt(c.root); return listVideos(c.root, ch).some((slug) => {
+        const lead = runner.leads(c.root, ch).get(slug);
+        return runner.runsFor(c.id, slug, c.root).some((r) => (r.status === 'running' || r.status === 'queued') && (r.session === session || (lead?.session === session && /^Lead /.test(r.label))));
+      }); } catch { return false; } }) || chat.busyWith(session);
+      if (busy) throw new HttpError(409, 'A run is using this session right now. Pause Autopilot (or wait for the run), then open it in Claude Desktop.');
+      const child = spawn(cl.bin, ['--desktop', '--resume', session], {cwd, env: claudeEnv(process.env), detached: true, stdio: 'ignore'});
+      child.on('error', () => {}); child.unref();
+      return send(res, 200, {ok: true, message: 'Opening in Claude Desktop'});
+    }
+    if (b.where === 'terminal') {
+      if (process.platform !== 'darwin') throw new HttpError(400, 'Terminal opening works on macOS only: copy the command instead');
+      const cmd = `cd '${cwd.replace(/'/g, `'\\''`)}' && '${cl.bin.replace(/'/g, `'\\''`)}' --resume ${session} --fork-session`;
+      const child = spawn('osascript', ['-e', `tell application "Terminal" to do script ${JSON.stringify(cmd)}`, '-e', 'tell application "Terminal" to activate'], {detached: true, stdio: 'ignore'});
+      child.on('error', () => {}); child.unref();
+      return send(res, 200, {ok: true, message: 'Opening in Terminal (a copy of the session)'});
+    }
+    throw new HttpError(400, 'where is desktop or terminal');
+  }
+
+  // /api/studio/chat: the studio-wide chat (orchestrator) over every video. Same contract as a video's chat.
+  if (parts[1] === 'studio' && parts[2] === 'chat') {
+    const sc = studioScope();
+    if (!parts[3] && req.method === 'GET') return send(res, 200, chat.viewIn(sc));
+    if (parts[3] === 'stop' && req.method === 'POST') return send(res, 200, {ok: chat.stopIn(sc)});
+    if (parts[3] === 'act' && req.method === 'POST') {
+      const b = await readBody(req);
+      try { return send(res, 200, await chat.decideIn(sc, String(b.message), Number(b.index), b.approve === true)); }
+      catch (e) { throw new HttpError(409, (e as Error).message); }
+    }
+    if (!parts[3] && req.method === 'POST') {
+      const b = await readBody(req);
+      const text = String(b.text ?? '').trim();
+      if (!text) throw new HttpError(400, 'text is required');
+      try { return send(res, 200, chat.askIn(sc, text, undefined, validTz(b.tz))); } catch (e) { throw new HttpError(409, (e as Error).message); }
+    }
   }
 
   // /api/setup: is this computer ready (Claude signed in, Node, git, ffmpeg, packages token)? ?fresh=1 re-checks Claude.
@@ -240,40 +444,25 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
       mkdirSync(vdir, {recursive: true});
       const idea = String(b.idea ?? '').trim().slice(0, 4000);
       writeFileSync(join(vdir, 'brief.md'), `# ${title}\n\n${idea ? `Idea from the owner: ${idea}\n\n` : ''}_Starter brief written by vp studio. Run the Topic step to turn it into a full brief._\n`);
-      return send(res, 200, {ok: true, slug});
+      // Autopilot is the default way a video moves: it starts now unless the channel turned that off or Claude is missing.
+      const auto = b.autopilot !== false && ch.autopilot.startOnNewVideo && runner.claudeInfo()?.available;
+      if (auto) autopilot.command('start', parts[2], root, ch, slug);
+      return send(res, 200, {ok: true, slug, autopilot: !!auto});
     }
     if (parts[3] === 'videos' && parts[4]) {
       const slug = parts[4];
       const vdir = videoDir(root, ch, slug);
       if (!parts[5] && req.method === 'GET') {
         if (!existsSync(vdir)) throw new HttpError(404, `no video ${slug}`);
-        const ctx: PanelContext = {root, channel: ch, channelId: parts[2], slug, platform: PLATFORM};
-        return send(res, 200, {...videoState(root, ch, slug), runs: runner.runsFor(parts[2], slug, root), panels: panelsFor(ctx, 'video')});
+        return send(res, 200, fullVideo(parts[2], root, ch, slug));
       }
       if (parts[5] === 'panels' && parts[6] && parts[7] && req.method === 'GET') {
         return send(res, 200, await panelView({root, channel: ch, channelId: parts[2], slug, platform: PLATFORM}, parts[6], parts[7]));
       }
       if (parts[5] === 'decision' && req.method === 'POST') {
         const b = await readBody(req);
-        const file = join(vdir, 'approvals.json');
-        const a = readApprovals(file);
-        const v = videoState(root, ch, slug);
-        const bucket = b.kind === 'scene' ? a.scenes : b.kind === 'step' ? a.steps : null;
-        if (!bucket) throw new HttpError(400, 'kind is step or scene');
-        const target = b.kind === 'scene' ? v.scenes.find((s) => s.id === b.id) : v.steps.find((s) => s.id === b.id);
-        if (!target) throw new HttpError(404, `no ${b.kind} ${b.id}`);
-        const block = b.kind === 'step' && b.status === 'approved' ? approvalBlock(target as StepState) : null;
-        if (block) throw new HttpError(409, `Can't approve ${b.id}: ${block}`);
-        if (b.status === null) delete bucket[b.id];
-        else if (b.status === 'approved' || b.status === 'changes') bucket[b.id] = {status: b.status, at: new Date().toISOString(), by: REVIEWER, fingerprint: target.fingerprint, ...(b.note ? {note: String(b.note).slice(0, 2000)} : {})};
-        else throw new HttpError(400, 'status is approved, changes or null');
-        mkdirSync(vdir, {recursive: true});
-        writeJson(file, a);
-        if (b.kind === 'step') syncClaimsSignoff(root, ch, vdir, slug);
-        // Approving a step with a credit gate also records vp's own approval in storyboard.json.
-        const step = b.kind === 'step' ? stepById(b.id) : undefined;
-        const gate = step?.vpApprove && b.status === 'approved' ? await runner.vpApprove(parts[2], root, slug, step.vpApprove) : undefined;
-        return send(res, 200, {ok: true, gate, video: {...videoState(root, ch, slug), runs: runner.runsFor(parts[2], slug, root), panels: panelsFor({root, channel: ch, channelId: parts[2], slug, platform: PLATFORM}, 'video')}});
+        const gate = await decide({channel: parts[2], root, ch, slug, kind: b.kind, id: String(b.id), status: b.status, note: b.note, by: REVIEWER});
+        return send(res, 200, {ok: true, gate, video: fullVideo(parts[2], root, ch, slug)});
       }
       if (parts[5] === 'comments' && req.method === 'POST' && !parts[6]) {
         const b = await readBody(req);
@@ -299,6 +488,42 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
         item.status = b.status;
         writeJson(file, c);
         return send(res, 200, {ok: true, comment: item});
+      }
+      // Run stage: start every step of a stage that can run now (dependencies respected; slots decide what runs at once).
+      if (parts[5] === 'stage' && parts[6] && req.method === 'POST') {
+        if (!STAGES.some((x) => x.id === parts[6])) throw new HttpError(404, `no stage ${parts[6]}`);
+        const v = {...videoState(root, ch, slug), runs: runner.runsFor(parts[2], slug, root), panels: []};
+        const started = [];
+        for (const a of stageRuns(v as any, v.runs, parts[6] as StageId)) {
+          if (a.kind !== 'run') continue;
+          try { started.push(runner.start({channel: parts[2], root, slug, step: a.step, langs: a.langs, reviewer: REVIEWER})); } catch { /* already running */ }
+        }
+        return send(res, 200, {ok: true, started: started.length, video: fullVideo(parts[2], root, ch, slug)});
+      }
+      // Autopilot: start | pause | resume | stop. Its state lives in <out>/queue/autopilot/<slug>.json, so a reload or restart picks it up.
+      if (parts[5] === 'autopilot' && parts[6] && req.method === 'POST') {
+        const cmd = parts[6];
+        if (!['start', 'pause', 'resume', 'stop'].includes(cmd)) throw new HttpError(404, 'start, pause, resume or stop');
+        if (cmd === 'start' && !runner.claudeInfo()?.available) throw new HttpError(409, 'Autopilot needs Claude Code signed in: see Setup');
+        autopilot.command(cmd as 'start', parts[2], root, ch, slug);
+        return send(res, 200, {ok: true, video: fullVideo(parts[2], root, ch, slug)});
+      }
+      // Platform-issue report: GET ?step=&run= -> {title, text, file} (also saved under <out>/studio/reports/).
+      if (parts[5] === 'report' && req.method === 'GET') return send(res, 200, makeReport(parts[2], root, ch, slug, {step: url.searchParams.get('step') ?? undefined, run: url.searchParams.get('run') ?? undefined}));
+      // Claude chat: GET the conversation, POST {text, about} to ask. The answer lands in the same file; the page polls.
+      if (parts[5] === 'chat' && req.method === 'GET') return send(res, 200, chat.view({channel: parts[2], root, ch, slug}));
+      if (parts[5] === 'chat' && parts[6] === 'stop' && req.method === 'POST') return send(res, 200, {ok: chat.stop({channel: parts[2], root, ch, slug})});
+      if (parts[5] === 'chat' && parts[6] === 'act' && req.method === 'POST') {
+        const b = await readBody(req);
+        try { return send(res, 200, await chat.decide({channel: parts[2], root, ch, slug}, String(b.message), Number(b.index), b.approve === true)); }
+        catch (e) { throw new HttpError(409, (e as Error).message); }
+      }
+      if (parts[5] === 'chat' && !parts[6] && req.method === 'POST') {
+        const b = await readBody(req);
+        const text = String(b.text ?? '').trim();
+        if (!text) throw new HttpError(400, 'empty message');
+        try { return send(res, 200, chat.ask({channel: parts[2], root, ch, slug}, text, b.about ? String(b.about).slice(0, 200) : undefined, validTz(b.tz))); }
+        catch (e) { throw new HttpError(409, (e as Error).message); }
       }
       if (parts[5] === 'runs' && req.method === 'POST') {
         const b = await readBody(req);
@@ -356,3 +581,6 @@ const listen = (port: number, tries: number) => {
   server.listen(port, HOST);
 };
 listen(PORT, flag('port') ? 0 : 10);
+// Ctrl-C / kill: running queues stop their jobs on the same signal (src/queue/runner.ts), then the studio exits.
+// Without this the open server kept the process alive. Autopilot resumes on the next start; stopped steps run again.
+for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => { console.log(`vp studio: ${sig}, stopping`); server.close(); setTimeout(() => process.exit(0), 1500); });
