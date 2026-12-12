@@ -1,0 +1,115 @@
+/** Channel profiles in the studio: profile read/write keeps channel.yaml intact, keys stay on the server, new channels from the UI. */
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {existsSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {KEY_CATALOGUE, keyStatus, readProfile, setChannelKey, writeProfile} from '../src/studio/profile';
+import {RULE_FILE, listSkills, ruleFiles} from '../src/studio/rules';
+import {renderChannel, writeChannel} from '../src/scaffold/channel';
+
+const repo = fileURLToPath(new URL('../', import.meta.url));
+const newChannel = () => {
+  const dir = join(mkdtempSync(join(tmpdir(), 'vp-prof-')), 'chan');
+  writeChannel(dir, renderChannel({name: 'Kitchen Physics', handle: '@kitchenphysics', languages: ['en', 'es']}, repo));
+  return dir;
+};
+
+test('key catalogue lists every key a voice provider reads', () => {
+  const declared = readdirSync(join(repo, 'cli/voice')).filter((f) => f.endsWith('.ts'))
+    .flatMap((f) => [...(/keys:\s*\[([^\]]*)\]/.exec(readFileSync(join(repo, 'cli/voice', f), 'utf8'))?.[1].matchAll(/'([A-Z0-9_]+)'/g) ?? [])].map((m) => m[1]));
+  assert.deepEqual([...new Set(declared)].sort(), KEY_CATALOGUE.map((k) => k.name).sort());
+});
+
+test('profile: edits land in channel.yaml, comments and other keys stay, invalid edits are refused', () => {
+  const dir = newChannel();
+  const before = readFileSync(join(dir, 'channel.yaml'), 'utf8');
+  const p = readProfile(dir);
+  assert.equal(p.name, 'Kitchen Physics');
+  assert.deepEqual(p.languages, ['en', 'es']);
+  assert.deepEqual(writeProfile(dir, p), []);
+  assert.equal(readFileSync(join(dir, 'channel.yaml'), 'utf8'), before, 'saving an unchanged profile changes nothing');
+  assert.deepEqual(writeProfile(dir, {...p, audience: {...p.audience, niche: 'cooking science'}, voices: {en: {provider: 'elevenlabs', voice: 'abc123'}}, youtube: {...p.youtube, madeForKids: false}}), []);
+  const after = readFileSync(join(dir, 'channel.yaml'), 'utf8');
+  assert.match(after, /niche: "?cooking science"?/);
+  assert.match(after, /^# Kitchen Physics: channel profile/m, 'header comment kept');
+  assert.match(after, /registry: remotion\/registry.tsx/, 'fields outside the profile kept');
+  assert.equal(readProfile(dir).voices.en.voice, 'abc123');
+  assert.ok(writeProfile(dir, {...p, baseLanguage: 'fr'}).length, 'base language outside languages is refused');
+  assert.match(readFileSync(join(dir, 'channel.yaml'), 'utf8'), /niche: "?cooking science"?/, 'refused write left the file alone');
+});
+
+test('keys: stored in the channel .env (600), reported as set or missing, never as values', () => {
+  const dir = newChannel();
+  const p = {...readProfile(dir), voices: {en: {provider: 'elevenlabs', voice: 'v'}}};
+  assert.equal(keyStatus(dir, p, {}).find((k) => k.name === 'ELEVENLABS_API_KEY')!.needed, true);
+  setChannelKey(dir, 'ELEVENLABS_API_KEY', 'sk_secret_1\n');
+  assert.equal(readFileSync(join(dir, '.env'), 'utf8'), 'ELEVENLABS_API_KEY=sk_secret_1\n');
+  assert.equal(statSync(join(dir, '.env')).mode & 0o777, 0o600);
+  const st = keyStatus(dir, p, {});
+  assert.equal(st.find((k) => k.name === 'ELEVENLABS_API_KEY')!.set, true);
+  assert.ok(!JSON.stringify(st).includes('sk_secret_1'));
+  setChannelKey(dir, 'ELEVENLABS_API_KEY', '');
+  assert.equal(keyStatus(dir, p, {}).find((k) => k.name === 'ELEVENLABS_API_KEY')!.set, false);
+  assert.throws(() => setChannelKey(dir, 'PATH', 'x'));
+});
+
+test('rules and skills: CLAUDE.md + playbook editable, skills read-only with their playbook file', () => {
+  const dir = newChannel();
+  assert.ok(RULE_FILE.test('CLAUDE.md') && RULE_FILE.test('playbook/script.md') && RULE_FILE.test('lessons/a/b.md'));
+  assert.ok(!RULE_FILE.test('channel.yaml') && !RULE_FILE.test('../x.md') && !RULE_FILE.test('playbook/../.env') && !RULE_FILE.test('.env'));
+  const files = ruleFiles(dir).map((f) => f.path);
+  assert.equal(files[0], 'CLAUDE.md');
+  assert.ok(files.includes('playbook/script.md'));
+  const skills = listSkills(repo, dir);
+  const script = skills.find((s) => s.name === 'video-script')!;
+  assert.ok(script.description.length > 20);
+  assert.deepEqual(script.channelFiles, ['playbook/script.md']);
+});
+
+test('server: empty folder → setup checks → new channel → settings, keys, rules', async () => {
+  const ws = mkdtempSync(join(tmpdir(), 'vp-ws-'));
+  const port = 4400 + Math.floor(Math.random() * 500);
+  const srv = spawn(process.execPath, [join(repo, 'cli/vp.mjs'), 'studio', '--workspace', ws, '--port', String(port)], {env: {...process.env, PATH: `${join(process.execPath, '..')}`, GITHUB_PACKAGES_TOKEN: '', STUDIO_CLAUDE_BIN: '/nonexistent/claude'}, stdio: ['ignore', 'pipe', 'pipe']});
+  try {
+    await new Promise<void>((res, rej) => {
+      const t = setTimeout(() => rej(new Error('server did not start')), 20000);
+      srv.stdout.on('data', (b) => { if (String(b).includes('vp studio:')) { clearTimeout(t); res(); } });
+      srv.on('exit', (c) => { clearTimeout(t); rej(new Error(`server exited ${c}`)); });
+    });
+    const base = `http://127.0.0.1:${port}/api`;
+    const h = {'x-vp-studio': '1', 'content-type': 'application/json'};
+    assert.deepEqual((await (await fetch(`${base}/workspace`)).json()).channels, []);
+    const setup = await (await fetch(`${base}/setup`)).json();
+    const claude = setup.checks.find((c: {id: string}) => c.id === 'claude');
+    assert.equal(claude.ok, false);
+    assert.match(claude.fix, /Install Claude Code/);
+    assert.ok(setup.checks.find((c: {id: string}) => c.id === 'claude-login').required);
+    assert.equal((await fetch(`${base}/channels`, {method: 'POST', headers: h, body: JSON.stringify({name: ''})})).status, 400);
+    const made = await (await fetch(`${base}/channels`, {method: 'POST', headers: h, body: JSON.stringify({name: 'Kitchen Physics', handle: '@kitchenphysics', languages: ['en', 'es']})})).json();
+    assert.equal(made.id, 'kitchenphysics');
+    assert.ok(existsSync(join(ws, 'kitchenphysics/channel.yaml')));
+    assert.match(readFileSync(join(ws, 'workspace.yaml'), 'utf8'), /kitchenphysics/);
+    assert.equal((await fetch(`${base}/channels`, {method: 'POST', headers: h, body: JSON.stringify({name: 'Kitchen Physics', handle: '@kitchenphysics'})})).status, 409);
+    const w = await (await fetch(`${base}/workspace`)).json();
+    assert.equal(w.channels[0].name, 'Kitchen Physics');
+    const ch = `${base}/channels/kitchenphysics`;
+    const s = await (await fetch(`${ch}/settings`)).json();
+    assert.equal(s.profile.handle, '@kitchenphysics');
+    assert.equal(s.installed, false);
+    const k = await (await fetch(`${ch}/keys/ELEVENLABS_API_KEY`, {method: 'PUT', headers: h, body: JSON.stringify({value: 'sk_top_secret'})})).json();
+    assert.ok(k.keys.find((x: {name: string}) => x.name === 'ELEVENLABS_API_KEY').set);
+    assert.ok(!JSON.stringify(await (await fetch(`${ch}/settings`)).json()).includes('sk_top_secret'));
+    assert.equal((await fetch(`${ch}/keys/PATH`, {method: 'PUT', headers: h, body: '{"value":"x"}'})).status, 400);
+    assert.equal((await fetch(`${ch}/rules?path=channel.yaml`, {method: 'PUT', headers: h, body: '{"text":"x"}'})).status, 403);
+    assert.equal((await fetch(`${ch}/rules?path=CLAUDE.md`, {method: 'PUT', headers: h, body: JSON.stringify({text: '# Rules\n- Never say smash that'})})).status, 200);
+    assert.match(readFileSync(join(ws, 'kitchenphysics/CLAUDE.md'), 'utf8'), /smash that/);
+    const prof = {...s.profile, audience: {...s.profile.audience, niche: 'cooking science'}};
+    assert.equal((await fetch(`${ch}/profile`, {method: 'PUT', headers: h, body: JSON.stringify(prof)})).status, 200);
+    assert.equal((await fetch(`${ch}/profile`, {method: 'PUT', headers: h, body: JSON.stringify({...prof, baseLanguage: 'fr'})})).status, 400);
+    const skills = await (await fetch(`${base}/skills?channel=kitchenphysics`)).json();
+    assert.ok(skills.skills.some((x: {name: string}) => x.name === 'video-visuals'));
+  } finally { srv.kill(); }
+});

@@ -28,7 +28,7 @@ export function ChannelPage({channel, ws, onCreated}: {channel: ChannelInfo; ws:
           {key: 'langs', label: 'Languages', render: (v) => v.langs.map(langName).join(', ')},
           {key: 'updated', label: 'Changed', render: (v) => ago(v.updated)},
         ]} />
-      ) : <EmptyState title="No videos yet" body={`Create a folder under videos/ (or run the topic skill) and it shows up here.`} />}
+      ) : <EmptyState title="No videos yet" body="Start one with New video: give a working title and the idea, then run the Topic step." />}
       <Text variant="caption" tone="secondary">Extensions: {ws.extensions.map((e) => e.id).join(', ') || 'none'} · Claude: {ws.claude?.available ? `${ws.claude.version ?? ''} ${ws.claude.auth ?? ''}` : 'not checked'}</Text>
     </div>
   );

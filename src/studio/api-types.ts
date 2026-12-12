@@ -54,3 +54,27 @@ export type WorkspaceInfo = {
   repos: {kind: 'platform' | 'design' | 'channel'; path: string; name: string; exists: boolean; branch: string; changed: number}[];
   channels: ChannelInfo[]; claude: ClaudeInfo; extensions: {id: string; description: string}[];
 };
+
+/** One readiness check (Setup screen). `fix` is the exact next step when it fails. */
+export type SetupCheck = {id: string; label: string; ok: boolean; required: boolean; detail?: string; fix?: string; /** The command to copy, when the fix is one. */ command?: string};
+export type SetupInfo = {checks: SetupCheck[]; workspace: string; platformVersion: string; channelsDir: string};
+
+/** Channel profile: the editable part of channel.yaml (the rest stays as written). */
+export type ChannelProfile = {
+  name: string; handle?: string; description?: string;
+  audience: {country?: string; niche?: string; level?: string};
+  languages: string[]; baseLanguage: string;
+  voices: Record<string, {provider: string; voice: string; model?: string}>;
+  budget: {perRun: number; perMonth: number; spend?: {currency: 'USD' | 'INR'; perMonth?: number; perVideo?: number}};
+  youtube: {channelId?: string; privacy: 'private' | 'unlisted'; category?: string; madeForKids?: boolean; containsSyntheticMedia?: boolean};
+  banned: string[];
+};
+/** A secret the channel can keep in its .env. The value never leaves the server: only whether it is set. */
+export type KeyStatus = {name: string; label: string; provider: string; set: boolean; from?: 'channel' | 'shell'; needed: boolean};
+export type ChannelSettings = {id: string; root: string; profile: ChannelProfile; keys: KeyStatus[]; installed: boolean; git: boolean;
+  rules: {path: string; title: string}[]; install?: InstallState};
+export type InstallState = {status: 'running' | 'done' | 'failed'; startedAt: string; endedAt?: string; code?: number | null; log: string[]};
+/** New channel answers (same fields as `vp create-channel`). */
+export type NewChannel = {name: string; handle?: string; country?: string; niche?: string; level?: string; languages?: string[]; baseLanguage?: string;
+  owner?: string; madeForKids?: boolean; containsSyntheticMedia?: boolean; folder?: string};
+export type SkillInfo = {name: string; description: string; path: string; channelFiles: string[]};

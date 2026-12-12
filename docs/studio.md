@@ -9,6 +9,32 @@ vp studio --workspace ~/Projects # http://localhost:4318
 ```
 
 Inside a channel repo, `npx vp studio` works without a workspace (one channel, this package as the platform).
+In an empty folder, `vp studio` opens on **Setup** and **New YouTube channel**: the first channel is created there and
+`workspace.yaml` is written with it.
+
+## Channel profiles
+
+Each YouTube channel is a profile: its own folder and git repo (channel.yaml, CLAUDE.md, playbook/, videos/). The menu at
+the top right of every page switches channel, opens the channel profile, skills and setup, creates a channel, and sets
+the theme (Light, Dark, Auto). The channel is in the URL, so each browser tab (or browser) can work on a different
+channel against one studio; runs queue per channel. Two workspaces run as two studios: a busy port moves to the next
+free one (4318, 4319, …) unless `--port` is given.
+
+| Screen | What it does | Server |
+|---|---|---|
+| Setup (`#/_setup`) | Claude Code installed and signed in (subscription login, no API key), Node 20+, git, ffmpeg, GitHub Packages token; each failing check shows the fix and the command | `GET /api/setup[?fresh=1]` (src/studio/setup.ts) |
+| New channel (`#/_new`) | checks, then the `vp create-channel` answers; writes the template next to the other channels, `git init` + first commit, adds it to workspace.yaml | `POST /api/channels` (src/scaffold/channel.ts) |
+| Profile (`#/<ch>/_profile`) | Getting started (npm install, narrators, keys), Profile form (channel.yaml fields, comments kept, schema-checked), Keys, Rules for Claude | `GET …/settings`, `PUT …/profile`, `PUT …/keys/<NAME>`, `POST …/install`, `PUT …/rules?path=` (src/studio/profile.ts, rules.ts) |
+| Skills (`#/<ch>/_skills`) | the platform skills every run loads (read-only) and the playbook file that adjusts each for this channel | `GET /api/skills?channel=` |
+
+**Keys** (ElevenLabs, Google, Azure, Sarvam) go to the channel's `.env` (chmod 600, git-ignored). The server only says
+whether a key is set (in `.env` or the studio's shell) and whether the channel's voices need it; a value never goes back
+to the browser. YouTube sign-in stays `vp youtube login` (Google tokens in ~/.config/video-platform/youtube/).
+
+**Channel rules, strongest first.** 1) Checks in code: channel.yaml limits and the vp check, standard and QA gates block a
+step whatever Claude wrote. 2) `CLAUDE.md` in the channel: Claude reads it on every run (runs start in the channel root).
+3) `playbook/<step>.md`: each video-* skill reads its file first and it wins over the skill's defaults. Skills stay in
+the platform and are changed there by PR; a per-channel copy of a skill would drift and only loads when Claude picks it.
 
 ## How it fits together
 
