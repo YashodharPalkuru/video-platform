@@ -29,7 +29,7 @@ Shot rules:
 - The hero object is big and cropped, never small in empty space.
 - No more than 2 scenes in a row of the same shot type.
 - **Visual standard: the platform default (`docs/standard.md` in video-platform; in a channel repo under `node_modules/`, and `vp channel` prints the resolved numbers) plus the channel's additions (`channel.yaml standard.doc`, usually `playbook/visual-standard.md`), which win where they differ.** Read both before planning. In short: nothing frozen > 1.5 s, a big change at least every 2.8 s, one big beat per clause (a change of at least 1% of the screen: caption swap, card, counter, filled shape, camera reframe); thin lines never carry a beat alone; pull back to the whole picture after a close-up resolves; hard cuts inside a section, transitions only at section changes.
-- **Variety (gate: `vp variety`, docs/standard.md §10):** every section opens on a new ground, no more than 3 scenes in a row on one ground, 4+ grounds per video, a transition into every section, no component in more than 20% of scenes, never the same component three times in a row. Plan grounds per section in the visual plan first, then vary within the section.
+- **Variety (gate: `vp variety`, docs/standard.md §10):** every section opens on a new ground, no more than 3 scenes in a row on one ground, 4+ grounds per video, a transition into every section, no component in more than 20% of scenes, never the same component three times in a row, real media in at least 20% of scenes and never more than 6 scenes in a row without it. Autopilot runs the same gate after Visuals and sends the storyboard back with the failures. Plan grounds per section in the visual plan first, then vary within the section.
 - **Character:** if the channel has a presenter character (avatar component in the registry), use it in about 1 scene in 10: introducing a question, reacting to a surprise, pointing at the key object. Never as filler.
 - **No decoration that frames nothing:** no moving grey panels or discs behind content to keep the picture "alive". Motion comes from the content (the next beat, a counter, a camera reframe). Rendered frames fail on empty tonal panels (`maxEmptyPanel`).
 - Give every clause its beat and the word it lands on.
@@ -56,6 +56,23 @@ A ground is the scene's background (`scene.ground`; unset = `meta.theme`). Names
 `dark` is an old name for `ink`: same look, so the variety gate counts them as one ground.
 
 A typical rotation: cold open `ink` or `photo` → primer `paper` → mechanism `blueprint` or `deep` → history `paper` with treated archival images → twist `accent` beat then `ink` → close `paper`. Break long sections every 2–3 scenes (`paper` ↔ `ink`, or a `photo` beat).
+
+### Layouts
+
+Scene layouts from @studio/video-core (`layouts/`) when the channel registry exposes them. Each takes a `media` spec (`{src, kind?, treatment?, frame?}`); `vp library --catalogue` prints the current list.
+
+| Layout | Use when |
+|---|---|
+| `MediaSplit` | Image one side, words the other: most explaining scenes |
+| `FullBleed` | The image is the scene, words on a scrim: cold opens, places, scale |
+| `PortraitQuote` | A person: cutout portrait and a pull quote |
+| `Callouts` | Numbered pins on an image: "what you are looking at" |
+| `Compare` | A vs B images and a verdict: then/now, theirs/ours |
+| `CardRow` | 2–4 media cards with depth: examples, kinds, steps |
+| `PhotoTimeline` | Dated thumbnails along an axis: history |
+| `PinBoard` | A map or plan with photo pins: where things are |
+
+Use at least 3 different layouts in a video and the full ground rotation. Before handing over, run `vp library <video>`: it lists the grounds, layouts and media the video uses and what it left unused. An unused item needs a reason in your summary (doesn't fit the topic), not habit.
 
 ## 2. Gap check
 
@@ -109,13 +126,13 @@ Redoing an existing storyboard: edit it in place and keep every other language's
 - Every on-screen word goes in `text` as `"$text.key"`, never typed into props; units via `{q:key}`.
 - `sfx`, `music`, `motion.transition` as needed. Leave other languages to video-localize. Voices come from `channel.yaml voices`.
 - `ground` on every scene that leaves the video's theme; `motion.transition` on the last scene of each section.
-- Then `vp validate`, `vp variety` (must pass), `vp check`, `vp stills`, and check the contact sheet against the plan; fix overlaps before handing over.
+- Then `vp validate`, `vp variety` (must pass), `vp media check` (must pass), `vp library` (report), `vp check`, `vp stills`, and check the contact sheet against the plan; fix overlaps before handing over.
 
 ## Checklist (pass/fail)
 
 1. Every sentence is covered.
 2. Real thing before diagram.
-3. `vp variety` passes (grounds per section, runs ≤ 3, 4+ grounds, transitions into sections, layout share ≤ 20%). ≤2 same shot types in a row; one big beat per clause. After render: the visual standard check `vp render` prints passes (platform defaults frozen ≤ 1.5 s, gap ≤ 2.8 s, solid 8–15%, centre 45–55%, merged with `channel.yaml standard` overrides). A final render that fails it stops.
+3. `vp variety` passes (grounds per section, runs ≤ 3, 4+ grounds, transitions into sections, layout share ≤ 20%, media in ≥ 20% of scenes, ≤ 6 scenes without media); `vp media check` passes; `vp library` shows 3+ layouts. ≤2 same shot types in a row; one big beat per clause. After render: the visual standard check `vp render` prints passes (platform defaults frozen ≤ 1.5 s, gap ≤ 2.8 s, solid 8–15%, centre 45–55%, merged with `channel.yaml standard` overrides). A final render that fails it stops.
 4. One accent per scene; design frame followed; real assets treated per playbook.
 5. Gaps classed and sized.
 6. Assets licensed and attributed; nothing banned.

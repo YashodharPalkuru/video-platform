@@ -13,7 +13,10 @@ import {configureQuantities, expandNarration, expandText} from '../engine/quanti
 import {stripMarkers, Storyboard} from '../schema/storyboard';
 import {buildPlan} from '../engine/plan';
 import {FREE_PROVIDERS} from '../engine/gates';
-import {paceGate, type GateCheck} from '../standard/early';
+import {paceGate, varietyGate, mediaGate, type GateCheck} from '../standard/early';
+import {checkVariety} from '../standard/variety';
+import {checkMedia, mediaRefs, MediaRecord} from '../media/record';
+import {describeUsage, libraryCatalogue, libraryUsage} from '../standard/library';
 import {standardFor} from '../standard';
 import {check as factCheck} from '../factcheck/check';
 import {ClaimsSheet} from '../factcheck/claims';
@@ -118,6 +121,19 @@ export const earlyChecks = (root: string, ch: Channel, slug: string, langs: stri
   const std = standardFor(ch.standard, {width: sb.meta.width, height: sb.meta.height});
   const base = sb.meta.base ?? ch.baseLanguage;
   try { (out.visuals ??= []).push(paceGate(buildPlan(sb, base, null), std, {estimated: true, at: 'visuals'})); } catch { /* storyboard the plan can't read: vp validate reports it */ }
+  // Picture stage: the library is actually used (grounds per section, layout spread, real media), and every media file is licensed.
+  (out.visuals ??= []).push(varietyGate(checkVariety(sb, std.variety), libraryCatalogue(ch), describeUsage(libraryUsage(sb, ch))));
+  const refs = mediaRefs(sb);
+  if (refs.length) {
+    const pub = join(root, ch.remotion.publicDir);
+    (out.visuals ??= []).push(mediaGate(checkMedia(refs, (p) => {
+      if (!existsSync(join(pub, p))) return {exists: false};
+      const rec = join(pub, dirname(p), basename(p).replace(/\.[^.]+$/, '') + '.json');
+      if (!existsSync(rec)) return {exists: true};
+      const r = MediaRecord.safeParse(readJsonSafe(rec));
+      return r.success ? {exists: true, record: r.data} : {exists: true, error: `${basename(rec)}: invalid record`};
+    })));
+  }
   // Localize: every other language's narration is IN storyboard.json (Voice and Render read only that file).
   const missing = langs.filter((l) => l !== base).map((l) => ({l, ids: sb.scenes.filter((s) => s.narration?.[base] && !s.narration?.[l]).map((s) => s.id)})).filter((x) => x.ids.length);
   if (langs.some((l) => l !== base)) out.localize = [{at: 'localize', ok: !missing.length, estimated: false,

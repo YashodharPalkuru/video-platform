@@ -179,7 +179,10 @@ agent with **no other context** (not the standard, not earlier audits, not the o
 Drafts that sit on one ground with the same few layouts read as a template, and YouTube does not monetise "generic,
 repetitive or template-based" videos (YPP update, July 2026). So variety is a gate on the storyboard, at Visuals,
 before any voice or render money is spent: `vp variety <video>` (exit 1 on fail, `--json` for the studio).
-`vp validate` shows the same findings as warnings.
+`vp validate` shows the same findings as warnings. In the studio, Autopilot runs it after Visuals together with
+`vp media check`: a fail sends Visuals back with every failure and the library catalogue; a media file that needs a
+person pauses for the owner. `vp library <video>` (and the Visuals step in the studio) reports which grounds, layouts
+and media the video uses out of what is available.
 
 1. **Change ground with the story.** Every section opens on a different ground from the scene before it; never more
    than 3 scenes in a row on one ground; at least 4 grounds per video.
