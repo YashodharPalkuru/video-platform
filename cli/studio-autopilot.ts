@@ -77,8 +77,11 @@ export class AutopilotDriver {
     // Start again keeps the log: a fresh set of tries, same history (the owner reads what happened before).
     if (cmd === 'start' || !p) {
       const prev = p?.decisions ?? [];
+      // A brief the lead already wrote (Autopilot ended or was blocked meanwhile) is kept: Try again uses it.
+      const briefs = p?.status !== 'stopped' ? p?.briefing : undefined;
       p = newPilot(channel, slug);
       p.decisions = prev;
+      if (briefs && Object.keys(briefs).length) p.briefing = briefs;
       if (prev.length) p.decisions.push({step: '', at: p.startedAt, verdict: 'started', reason: 'Autopilot started again'});
     }
     if (cmd === 'start' || cmd === 'resume') {
@@ -135,7 +138,8 @@ export class AutopilotDriver {
     try { acts = autopilotTick(v, runs, p, cfg); } catch (e) { acts = [{kind: 'block', step: '', message: `Autopilot error: ${(e as Error).message}`}]; }
     // A step whose brief is being written is as good as running: nothing else may start or check it meanwhile.
     const briefing = p.briefing ?? {};
-    acts = acts.filter((a) => !('step' in a) || !briefing[a.step] || a.kind === 'block');
+    // Nor is the video done while a worker still waits for its brief.
+    acts = acts.filter((a) => ('step' in a ? !briefing[a.step] || a.kind === 'block' : a.kind !== 'done' || !Object.keys(briefing).length));
     const now = new Date().toISOString();
     for (const a of acts) {
       if (p.status !== 'running') break;
@@ -158,9 +162,10 @@ export class AutopilotDriver {
     for (const [id, b] of Object.entries(p.briefing ?? {})) {
       const br = runs.find((r) => r.id === b.run);
       if (br && (br.status === 'queued' || br.status === 'running')) continue;
+      // Not running: keep it for Continue / Try again. Stopped by the owner: drop it (the next tick decides afresh).
+      if (p.status !== 'running') continue;
       delete p.briefing![id];
-      // Stopped by the owner: drop it (the next tick decides afresh).
-      if (p.status !== 'running' || br?.status === 'stopped') continue;
+      if (br?.status === 'stopped') continue;
       const brief = br?.status === 'done' ? parseBrief(br.result).brief : '';
       try {
         const r = this.d.start({channel: c.channel, root: c.root, slug: c.slug, step: id, langs: b.action.langs, extra: {instruction: b.action.instruction}, ...(brief ? {leadBrief: brief} : {})});
