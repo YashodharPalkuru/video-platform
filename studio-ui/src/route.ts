@@ -2,6 +2,8 @@
 import {useEffect, useState} from 'react';
 
 export type Route = {channel?: string; slug?: string; tab?: string; item?: string};
+/** Pages that are not a video. Real slugs and channel ids never start with "_". */
+export const PAGE = {setup: '_setup', newChannel: '_new', profile: '_profile', skills: '_skills'} as const;
 const parse = (): Route => {
   const [channel, slug, tab, item] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
   return {channel: channel || undefined, slug: slug || undefined, tab: tab || undefined, item: item || undefined};

@@ -1,19 +1,29 @@
 /** Typed client for the vp studio server (cli/studio.ts). Every write sends x-vp-studio, which the server requires. */
-import type {Comment, PanelRef, RunState, VideoState, WorkspaceInfo} from '../../src/studio/api-types';
+import type {ChannelProfile, ChannelSettings, Comment, InstallState, KeyStatus, NewChannel, PanelRef, RunState, SetupInfo, SkillInfo, VideoState, WorkspaceInfo} from '../../src/studio/api-types';
 import type {PanelView} from '../../src/studio/extension';
 
 export class ApiError extends Error {}
 const call = async <T>(method: string, url: string, body?: unknown): Promise<T> => {
   const r = await fetch(url, {method, headers: body === undefined ? {'x-vp-studio': '1'} : {'content-type': 'application/json', 'x-vp-studio': '1'}, body: body === undefined ? undefined : JSON.stringify(body)});
   const j = await r.json().catch(() => ({error: `${r.status} ${r.statusText}`}));
-  if (!r.ok || j.error) throw new ApiError(j.error ?? `${r.status}`);
+  if (!r.ok || j?.error) throw new ApiError(j?.error ?? `${r.status}`);
   return j as T;
 };
 const enc = encodeURIComponent;
 const v = (ch: string, slug: string) => `/api/channels/${enc(ch)}/videos/${enc(slug)}`;
 
+const c = (ch: string) => `/api/channels/${enc(ch)}`;
 export const api = {
   workspace: () => call<WorkspaceInfo>('GET', '/api/workspace'),
+  setup: (fresh?: boolean) => call<SetupInfo>('GET', `/api/setup${fresh ? '?fresh=1' : ''}`),
+  skills: (ch?: string) => call<{skills: SkillInfo[]}>('GET', `/api/skills${ch ? `?channel=${enc(ch)}` : ''}`),
+  createChannel: (body: NewChannel) => call<{id: string; dir: string; git: boolean}>('POST', '/api/channels', body),
+  settings: (ch: string) => call<ChannelSettings>('GET', `${c(ch)}/settings`),
+  saveProfile: (ch: string, p: ChannelProfile) => call<{profile: ChannelProfile}>('PUT', `${c(ch)}/profile`, p),
+  setKey: (ch: string, name: string, value: string) => call<{keys: KeyStatus[]}>('PUT', `${c(ch)}/keys/${enc(name)}`, {value}),
+  install: (ch: string) => call<InstallState>('POST', `${c(ch)}/install`, {}),
+  installState: (ch: string) => call<InstallState | null>('GET', `${c(ch)}/install`),
+  saveRule: (ch: string, path: string, text: string) => call<{ok: boolean}>('PUT', `${c(ch)}/rules?path=${enc(path)}`, {text}),
   newVideo: (ch: string, body: {title: string; slug?: string; idea?: string}) => call<{slug: string}>('POST', `/api/channels/${enc(ch)}/videos`, body),
   video: (ch: string, slug: string) => call<VideoState>('GET', v(ch, slug)),
   decide: (ch: string, slug: string, kind: 'step' | 'scene', id: string, status: 'approved' | 'changes' | null, note?: string) =>

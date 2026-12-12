@@ -4,7 +4,7 @@
  * channel-wide, so a studio render waits for a `vp queue` render and the other way round (render 1, stills 1,
  * claude 1, light 4). History is the queue folder: `vp queue list` shows studio runs too, and nothing is kept only in memory.
  */
-import {execFileSync, spawnSync} from 'node:child_process';
+import {spawnSync} from 'node:child_process';
 import {existsSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import type {RunState, ClaudeInfo} from '../src/studio/api-types';
@@ -14,6 +14,7 @@ import {readApprovals, readComments} from '../src/studio/review';
 import {claudeArgs, claudeEnv, claudePrompt} from '../src/studio/claude';
 import {QueueStore, newQueueId, runQueue, slotFor, type JobSpec, type QueueOrigin, type QueueSpec, type QueueView} from '../src/queue';
 import {createExecutor} from './queue-exec';
+import {claudeBin, claudeStatus, type ClaudeStatus} from '../src/studio/setup';
 
 export type RunnerOpts = {platform: string; design?: string; workspace: string};
 const MAX_LOG = 200;
@@ -24,25 +25,23 @@ export class Runner {
   private promptsFlag = false;
   /** Queue id -> channel root, for runs started or seen by this server (the API addresses a run by id only). */
   private roots = new Map<string, string>();
-  private exec = createExecutor({vpCommand: (root, args) => this.vp(root, args).cmd});
-  constructor(readonly opts: RunnerOpts) {}
+  private makeExec = () => createExecutor({vpCommand: (root, args) => this.vp(root, args).cmd, claudeBin: this.status?.bin ?? claudeBin(this.opts.workspace)});
+  private exec!: ReturnType<typeof createExecutor>;
+  constructor(readonly opts: RunnerOpts) { this.exec = this.makeExec(); }
 
-  /** Is Claude Code installed and signed in? Checked once (a few hundred ms). */
+  /** Is Claude Code installed and signed in? Checked once (a second); recheck() after the owner signs in. */
   claudeInfo(): ClaudeInfo {
     if (this.claude !== undefined) return this.claude;
-    try {
-      const version = execFileSync('claude', ['--version'], {encoding: 'utf8', timeout: 10000}).trim();
-      this.promptsFlag = execFileSync('claude', ['--help'], {encoding: 'utf8', timeout: 10000}).includes('--permission-prompts');
-      const st = spawnSync('claude', ['auth', 'status', '--text'], {encoding: 'utf8', timeout: 10000, env: claudeEnv(process.env)});
-      const text = `${st.stdout ?? ''}${st.stderr ?? ''}`;
-      const auth = /not (logged|signed) in/i.test(text) ? 'not signed in: run claude, then /login' : /subscription|claude\.ai|pro|max/i.test(text) ? 'signed in (subscription)' : text.split('\n').find((l) => l.trim())?.trim().slice(0, 80);
-      const note = process.env.ANTHROPIC_API_KEY && process.env.STUDIO_CLAUDE_API_KEY !== '1' ? 'ANTHROPIC_API_KEY is set in this shell; studio runs ignore it and use your login' : undefined;
-      this.claude = {available: true, version, auth, note};
-    } catch {
-      this.claude = {available: false, note: 'claude not found on PATH: install Claude Code and sign in'};
-    }
+    const st = this.claudeStatus();
+    this.claude = st.available ? {available: true, version: st.version, auth: st.signedIn ? st.auth : 'not signed in: see Setup', note: st.note} : {available: false, note: 'Claude Code not found: see Setup'};
     return this.claude;
   }
+  private status: ClaudeStatus | undefined;
+  claudeStatus(): ClaudeStatus {
+    if (!this.status) { this.status = claudeStatus(this.opts.workspace); this.promptsFlag = this.status.promptsFlag; this.exec = this.makeExec(); }
+    return this.status;
+  }
+  recheck() { this.claude = undefined; this.status = undefined; return this.claudeStatus(); }
 
   private store = (root: string) => new QueueStore(join(root, loadChannelAt(root).paths.out, 'queue'));
 

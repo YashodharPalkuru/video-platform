@@ -6,12 +6,18 @@
  *   vp studio --workspace <dir>       explicit workspace
  *   vp studio --port 4320             default 4318 (STUDIO_PORT)
  */
-import {execFileSync} from 'node:child_process';
+import {execFileSync, spawnSync} from 'node:child_process';
 import {createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync} from 'node:fs';
 import {createServer, IncomingMessage, ServerResponse} from 'node:http';
 import {basename, dirname, extname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {abs, isChannel, loadWorkspace, Workspace} from '../src/studio/workspace';
+import {abs, isChannel, loadWorkspace, Workspace, WORKSPACE_FILE, workspaceYaml} from '../src/studio/workspace';
+import {machineChecks} from '../src/studio/setup';
+import {keyStatus, readProfile, setChannelKey, writeProfile, KEY_CATALOGUE} from '../src/studio/profile';
+import {listSkills, RULE_FILE, ruleFiles} from '../src/studio/rules';
+import {Installer} from './studio-install';
+import {ChannelAnswers, platformPins, renderChannel, suggestedDir, writeChannel} from '../src/scaffold/channel';
+import type {ChannelProfile, NewChannel} from '../src/studio/api-types';
 import {listVideos, loadChannelAt, safePath, videoState, videoSummary} from '../src/studio/state';
 import {Comment, newCommentId, readApprovals, readComments, syncSignoffs, writeJson} from '../src/studio/review';
 import {stepById} from '../src/studio/steps';
@@ -32,13 +38,16 @@ const PKG = [fileURLToPath(new URL('..', import.meta.url)), fileURLToPath(new UR
 const UI = [join(PKG, 'studio-ui', 'dist')].find((d) => existsSync(join(d, 'index.html')));
 
 /** The workspace: workspace.yaml, or a lone channel repo (then the platform is this package). */
-const loadWs = (): {dir: string; ws: Workspace} => {
+const loadWs = (): {dir: string; ws: Workspace; lone: boolean} => {
   const w = loadWorkspace(DIR);
-  if (w) return {dir: DIR, ws: w};
-  if (isChannel(DIR)) return {dir: dirname(DIR), ws: {version: 1, channels: [basename(DIR)], extensions: []}};
-  throw new Error(`no workspace.yaml or channel.yaml in ${DIR}. Run vp workspace init, or start vp studio inside a channel repo.`);
+  if (w) return {dir: DIR, ws: w, lone: false};
+  if (isChannel(DIR)) return {dir: dirname(DIR), ws: {version: 1, channels: [basename(DIR)], extensions: []}, lone: true};
+  // An empty folder: the studio opens on Setup + New channel, and writes workspace.yaml with the first channel.
+  return {dir: DIR, ws: {version: 1, channels: [], extensions: []}, lone: false};
 };
-const {dir: WS_DIR, ws: WS} = loadWs();
+const loaded = loadWs();
+const WS_DIR = loaded.dir;
+let WS = loaded.ws;
 const PLATFORM = WS.platform ? abs(WS_DIR, WS.platform) : PKG;
 const DESIGN = WS.design ? abs(WS_DIR, WS.design) : undefined;
 const channels = () => WS.channels.map((c) => ({id: basename(abs(WS_DIR, c)), root: abs(WS_DIR, c)})).filter((c) => existsSync(c.root));
@@ -78,6 +87,7 @@ const panelView = async (ctx: PanelContext, ext: string, panel: string) => {
   return x.view(panel, ctx);
 };
 const runner = new Runner({platform: PLATFORM, design: DESIGN, workspace: WS_DIR});
+const installer = new Installer();
 
 class HttpError extends Error { constructor(public code: number, msg: string) { super(msg); } }
 const send = (res: ServerResponse, code: number, body: unknown, type = 'application/json') => {
@@ -152,9 +162,65 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
     });
   }
 
+  // /api/setup: is this computer ready (Claude signed in, Node, git, ffmpeg, packages token)? ?fresh=1 re-checks Claude.
+  if (parts[1] === 'setup' && req.method === 'GET') {
+    const claude = url.searchParams.get('fresh') ? runner.recheck() : runner.claudeStatus();
+    return send(res, 200, {checks: machineChecks(claude), workspace: WS_DIR, platformVersion: platformPins(PLATFORM).vp_version, channelsDir: WS_DIR});
+  }
+  // /api/skills?channel=<id>: platform skills (read-only) and the channel playbook file that adjusts each.
+  if (parts[1] === 'skills' && req.method === 'GET') {
+    const id = url.searchParams.get('channel');
+    return send(res, 200, {skills: listSkills(PLATFORM, id ? channelById(id).root : undefined)});
+  }
+  // POST /api/channels: new channel repo from the platform template, added to workspace.yaml.
+  if (parts[1] === 'channels' && !parts[2] && req.method === 'POST') {
+    const b = (await readBody(req)) as NewChannel;
+    const a = ChannelAnswers.safeParse(Object.fromEntries(Object.entries({...b, folder: undefined, country: b.country?.toUpperCase()}).filter(([, v]) => v !== undefined && v !== '')));
+    if (!a.success) throw new HttpError(400, a.error.issues.map((i) => `${i.path.join('.') || 'answers'}: ${i.message}`).join('; '));
+    const folder = (b.folder?.trim() || suggestedDir(a.data)).replace(/[^\w.-]/g, '-');
+    if (!/^[\w][\w.-]*$/.test(folder)) throw new HttpError(400, 'folder: letters, digits, dot, dash');
+    const dir = join(WS_DIR, folder);
+    if (channels().some((c) => c.root === dir)) throw new HttpError(409, `${folder} is already a channel here`);
+    try { writeChannel(dir, renderChannel(a.data, PLATFORM)); } catch (e) { throw new HttpError(409, (e as Error).message); }
+    const g = (...x: string[]) => spawnSync('git', x, {cwd: dir, stdio: 'ignore'}).status === 0;
+    const git = g('init', '-q') && g('add', '-A') && g('commit', '-q', '-m', `New channel: ${a.data.name} (video-platform ${platformPins(PLATFORM).vp_version})`);
+    WS = {...WS, channels: [...WS.channels, folder]};
+    if (!loaded.lone) writeFileSync(join(WS_DIR, WORKSPACE_FILE), workspaceYaml(WS));
+    return send(res, 200, {ok: true, id: basename(dir), dir, git});
+  }
+
   // /api/channels/:ch/...
   if (parts[1] === 'channels' && parts[2]) {
     const {root, ch} = channelById(parts[2]);
+    // Channel profile screen: editable channel.yaml fields, key status (never values), rule files, install state.
+    if (parts[3] === 'settings' && req.method === 'GET') {
+      const profile = readProfile(root);
+      return send(res, 200, {id: parts[2], root, profile, keys: keyStatus(root, profile), installed: existsSync(join(root, 'node_modules')),
+        git: existsSync(join(root, '.git')), rules: ruleFiles(root), install: installer.get(root)});
+    }
+    if (parts[3] === 'profile' && req.method === 'PUT') {
+      const problems = writeProfile(root, (await readBody(req)) as ChannelProfile);
+      if (problems.length) throw new HttpError(400, problems.join('; '));
+      return send(res, 200, {ok: true, profile: readProfile(root)});
+    }
+    if (parts[3] === 'keys' && parts[4] && req.method === 'PUT') {
+      if (!KEY_CATALOGUE.some((k) => k.name === parts[4])) throw new HttpError(400, `unknown key ${parts[4]}`);
+      const b = await readBody(req);
+      setChannelKey(root, parts[4], String(b.value ?? '').slice(0, 500));
+      return send(res, 200, {ok: true, keys: keyStatus(root, readProfile(root))});
+    }
+    if (parts[3] === 'install' && req.method === 'POST') return send(res, 200, installer.start(root));
+    if (parts[3] === 'install' && req.method === 'GET') return send(res, 200, installer.get(root) ?? null);
+    if (parts[3] === 'rules' && req.method === 'PUT') {
+      const path = url.searchParams.get('path') ?? '';
+      if (!RULE_FILE.test(path)) throw new HttpError(403, 'only CLAUDE.md, playbook/*.md and lessons/*.md can be edited here');
+      const b = await readBody(req);
+      const text = String(b.text ?? '');
+      if (text.length > 200_000) throw new HttpError(413, 'file too large');
+      mkdirSync(dirname(join(root, path)), {recursive: true});
+      writeFileSync(join(root, path), text.endsWith('\n') ? text : text + '\n');
+      return send(res, 200, {ok: true});
+    }
     if (parts[3] === 'file' && req.method === 'GET') {
       const f = safePath(root, url.searchParams.get('path') ?? '');
       if (!f) throw new HttpError(403, 'path outside the channel or hidden');
@@ -271,9 +337,20 @@ const server = createServer(async (req, res) => {
     if (!res.headersSent) send(res, code, {error: (e as Error).message});
   }
 });
-server.listen(PORT, HOST, () => {
-  console.log(`vp studio: http://localhost:${PORT}`);
+/** Busy port (another studio, e.g. one per workspace): take the next free one unless --port was given. */
+server.on('listening', () => {
+  const port = (server.address() as {port: number}).port;
+  console.log(`vp studio: http://localhost:${port}`);
   console.log(`  workspace ${WS_DIR}`);
   for (const c of channels()) console.log(`  channel   ${c.id}`);
+  if (!channels().length) console.log('  no channel yet: open the link to set one up');
   if (!UI) console.log('  (UI not built: npm run studio:build in video-platform)');
 });
+const listen = (port: number, tries: number) => {
+  server.once('error', (e: NodeJS.ErrnoException) => {
+    if (e.code === 'EADDRINUSE' && tries > 0) { console.log(`port ${port} is busy, trying ${port + 1}`); listen(port + 1, tries - 1); return; }
+    console.error(e.message); process.exit(1);
+  });
+  server.listen(port, HOST);
+};
+listen(PORT, flag('port') ? 0 : 10);
