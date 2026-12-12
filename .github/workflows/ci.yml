@@ -13,6 +13,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - name: Module lists and README table are generated from src/<id>/module.ts
+        run: npm run modules -- --check
       - run: npm test
       - run: node cli/vp.mjs --channel examples/minimal channel
       - run: node cli/vp.mjs --channel examples/minimal validate hello

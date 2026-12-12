@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {
   QueueStore, learnRates, newQueueId, planJobs, runQueue, summarizeQueue, timeLeft, estimateSeconds, DEFAULT_RATES,
   type Executor, type JobSpec, type QueueSpec,
+  slotFor,
 } from '../src/queue';
 import {resolvePricing} from '../src/ledger';
 
@@ -216,4 +217,35 @@ test('CLI: vp queue add --all --run, status --json, list; paid and missing video
     assert.equal(bad.status, 1);
     assert.match(bad.stdout, /STOP  nope: no videos\/nope\/storyboard.json/);
   } finally { rmSync(dir, {recursive: true, force: true}); }
+});
+
+test('slots hold across runners: two queues in one channel never render at once; job meta is kept', async () => {
+  const root = tmp();
+  const store = new QueueStore(root);
+  store.create(spec([{id: 'a.render', slug: 'a', step: 'render', args: ['render', 'a'], after: [], slot: 'render'}], 'qa1'));
+  store.create(spec([{id: 'b.render', slug: 'b', step: 'render', args: ['render', 'b'], after: [], slot: 'render'}, {id: 'b.check', slug: 'b', step: 'check', args: ['check', 'b'], after: [], slot: 'light'}], 'qb1'));
+  let now = 0, peak = 0;
+  const order: string[] = [];
+  const exec: Executor = (job) => {
+    now += job.slot === 'render' ? 1 : 0; peak = Math.max(peak, now); order.push(job.id);
+    return {done: new Promise((res) => setTimeout(() => { if (job.slot === 'render') now--; res({code: 0, meta: {session: `s-${job.id}`}}); }, 120)), kill: () => {}};
+  };
+  const [x, y] = await Promise.all([runQueue(store, 'qa1', {exec, pollMs: 20}), runQueue(store, 'qb1', {exec, pollMs: 20})]);
+  assert.equal(peak, 1, 'one render at a time across both queues');
+  assert.equal(x.counts.done + y.counts.done, 3);
+  assert.ok(order.indexOf('b.check') < 2, 'light work does not wait behind the other queue\'s render');
+  assert.equal(store.read('qa1').states['a.render'].meta?.session, 's-a.render');
+  assert.equal(store.leaseSlot('render', 1) !== null, true, 'leases are released at the end');
+  rmSync(root, {recursive: true});
+});
+
+test('slotFor: one vp command to its slot', () => {
+  assert.equal(slotFor(['render', 'x', '--draft']), 'render');
+  assert.equal(slotFor(['qa', 'x']), 'render');
+  assert.equal(slotFor(['stills', 'x']), 'stills');
+  assert.equal(slotFor(['shorts', 'x', '--render']), 'render');
+  assert.equal(slotFor(['voice', 'x']), 'light');
+  assert.equal(slotFor(['voice', 'x', '--final']), 'paid');
+  assert.equal(slotFor(['queue', 'add', 'x', '--run']), 'light');
+  assert.equal(slotFor(['check', 'x']), 'light');
 });

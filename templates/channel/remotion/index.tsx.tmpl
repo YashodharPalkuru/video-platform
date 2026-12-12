@@ -1,0 +1,26 @@
+// Remotion entry: one composition per language, built by the platform from the channel's registry.
+import React from 'react';
+import {AbsoluteFill, interpolate, registerRoot, useCurrentFrame} from 'remotion';
+import {createVideoRoot} from '@studio/video-platform/render';
+import {registry} from './registry';
+import sample from '../videos/hello/storyboard.json';
+
+/** Transitions named in channel.yaml `transitions`. Replace with your kit's when you have one. */
+const Transition: React.FC<{enter?: string; exit?: string; durationInFrames: number; children: React.ReactNode}> = ({enter, exit, durationInFrames, children}) => {
+  const f = useCurrentFrame();
+  const k = 10;
+  const inP = enter === 'fade' ? interpolate(f, [0, k], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}) : 1;
+  const outP = exit === 'fade' ? interpolate(f, [durationInFrames - k, durationInFrames], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}) : 1;
+  return <AbsoluteFill style={{opacity: inP * outP}}>{children}</AbsoluteFill>;
+};
+
+registerRoot(
+  createVideoRoot({
+    registry,
+    languages: {{languages_json}},
+    sample: sample as never,
+    background: (t) => (t === 'dark' ? '#111111' : '#F2F2F2'),
+    sounds: {tick: {file: 'sounds/tick.wav', gain: -16}, bed: 'sounds/bed.wav'},
+    Transition,
+  }),
+);

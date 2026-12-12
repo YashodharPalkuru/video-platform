@@ -1,8 +1,8 @@
 /** QA panel: the latest `vp qa` report per language, findings in video order, stills of text problems. */
 import {existsSync, readFileSync, statSync} from 'node:fs';
 import {join} from 'node:path';
-import type {QaReport} from '../../qa/report';
-import {defineExtension, type Section} from '../extension';
+import type {QaReport} from './report';
+import {defineExtension, type Section} from '../studio/extension';
 
 const SEV = {error: 'Error', warn: 'Warning', info: 'Info'} as const;
 const clock = (t?: number) => (t == null ? '' : `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`);
@@ -18,12 +18,14 @@ const reports = (root: string, out: string, slug: string, langs: string[]) =>
 export const qa = defineExtension({
   id: 'qa',
   description: 'Automatic checks on a render: upload spec, blank and frozen frames, sound, captions, text overflow',
-  panels: [{id: 'qa', title: 'QA', icon: 'check', scope: 'video', order: 60}],
+  panels: [{id: 'qa', title: 'QA', icon: 'check', scope: 'video', order: 50}],
   view: (_panel, {root, channel, slug}) => {
     const found = reports(root, channel.paths.out, slug!, channel.languages);
+    // Lead with the render that exists: a draft-only video should not get "Check final render" as its main button.
+    const hasFinal = channel.languages.some((l) => existsSync(join(root, channel.paths.out, slug!, l, `${slug}-${l}.mp4`)));
     const actions: Section = {kind: 'actions', items: [
-      {id: 'qa', label: 'Check final render', vp: ['qa', '{slug}'], primary: true},
-      {id: 'qa-draft', label: 'Check draft render', vp: ['qa', '{slug}', '--draft']},
+      {id: 'qa', label: 'Check final render', vp: ['qa', '{slug}'], primary: hasFinal, disabled: hasFinal ? undefined : 'No final render yet'},
+      {id: 'qa-draft', label: 'Check draft render', vp: ['qa', '{slug}', '--draft'], primary: !hasFinal},
     ]};
     if (!found.length) return {sections: [{kind: 'alert', text: 'No QA report yet. Render the video, then run a check.', variant: 'info'}, actions]};
     const sections: Section[] = [actions];

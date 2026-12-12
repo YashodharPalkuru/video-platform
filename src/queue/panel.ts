@@ -1,8 +1,8 @@
 /** Studio panel: the channel's batch queues (vp queue). Data from src/queue; buttons run vp queue commands. */
 import {join} from 'node:path';
-import {defineExtension, type PanelContext, type Section} from '../extension';
-import {QueueStore, fmtDuration, summarizeQueue} from '../../queue';
-import {readCostLedger, resolvePricing, fmtMoney} from '../../ledger';
+import {defineExtension, type PanelContext, type Section} from '../studio/extension';
+import {QueueStore, fmtDuration, summarizeQueue} from './index';
+import {readCostLedger, resolvePricing, fmtMoney} from '../ledger';
 
 const LABEL: Record<string, string> = {pending: 'Waiting', running: 'Running', done: 'Done', failed: 'Failed', blocked: 'Blocked', held: 'Needs confirm'};
 const storeFor = ({root, channel}: PanelContext) => new QueueStore(join(root, channel.paths.out, 'queue'));
@@ -11,7 +11,8 @@ export const queueView = (ctx: PanelContext, slug?: string): Section[] => {
   const store = storeFor(ctx);
   const pricing = resolvePricing(ctx.channel.costs);
   const ledger = readCostLedger(join(ctx.root, ctx.channel.paths.ledger));
-  const ids = store.ids().reverse();
+  // Batch queues only: the studio's own one-job runs (origin.by = studio) are shown in its runs bar.
+  const ids = store.ids().reverse().filter((id) => !store.spec(id).origin);
   const forVideo = (id: string) => !slug || store.spec(id).jobs.some((j) => j.slug === slug);
   const latest = ids.find(forVideo);
   const draftAll = slug ? ['queue', 'add', slug, '--steps', 'validate,voice,stills', '--run'] : ['queue', 'add', '--all', '--steps', 'validate,voice,stills', '--run'];
@@ -21,8 +22,8 @@ export const queueView = (ctx: PanelContext, slug?: string): Section[] => {
     ...(latest ? [
       {id: 'resume', label: 'Resume latest queue', vp: ['queue', 'run', latest], primary: true},
       {id: 'retry', label: 'Retry failed', vp: ['queue', 'run', latest, '--retry-failed']},
-      // No Stop button: the studio runs one command at a time, so a Stop would wait behind the run it should stop.
-      // Cancelling the running `vp queue run` in the studio pauses the queue the same way (SIGTERM: jobs go back to pending).
+      // Stop is a light job, so it starts at once even while the queue's render holds the render slot.
+      ...(store.runner(latest)?.alive ? [{id: 'stop', label: 'Pause queue', vp: ['queue', 'stop', latest]}] : []),
     ] : []),
   ]};
   if (!latest) return [{kind: 'alert', variant: 'info', text: slug ? 'No queue has run for this video yet.' : 'No queues yet. A queue runs many videos and languages in one go, and picks up where it stopped.'}, actions];

@@ -1,0 +1,166 @@
+/**
+ * The studio's runs go through the platform job queue (src/queue), like `vp queue`: each run is a one-job queue in
+ * <channel>/<out>/queue/<id>/ (queue.json with origin.by = studio, job state, log file). Slots are leased
+ * channel-wide, so a studio render waits for a `vp queue` render and the other way round (render 1, stills 1,
+ * claude 1, light 4). History is the queue folder: `vp queue list` shows studio runs too, and nothing is kept only in memory.
+ */
+import {execFileSync, spawnSync} from 'node:child_process';
+import {existsSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+import type {RunState, ClaudeInfo} from '../src/studio/api-types';
+import {stepById} from '../src/studio/steps';
+import {loadChannelAt} from '../src/studio/state';
+import {readApprovals, readComments} from '../src/studio/review';
+import {claudeArgs, claudeEnv, claudePrompt} from '../src/studio/claude';
+import {QueueStore, newQueueId, runQueue, slotFor, type JobSpec, type QueueOrigin, type QueueSpec, type QueueView} from '../src/queue';
+import {createExecutor} from './queue-exec';
+
+export type RunnerOpts = {platform: string; design?: string; workspace: string};
+const MAX_LOG = 200;
+const NOISE = /Memory reported|docker run|lower amount|differing memory|^=== /;
+
+export class Runner {
+  private claude: ClaudeInfo | undefined;
+  private promptsFlag = false;
+  /** Queue id -> channel root, for runs started or seen by this server (the API addresses a run by id only). */
+  private roots = new Map<string, string>();
+  private exec = createExecutor({vpCommand: (root, args) => this.vp(root, args).cmd});
+  constructor(readonly opts: RunnerOpts) {}
+
+  /** Is Claude Code installed and signed in? Checked once (a few hundred ms). */
+  claudeInfo(): ClaudeInfo {
+    if (this.claude !== undefined) return this.claude;
+    try {
+      const version = execFileSync('claude', ['--version'], {encoding: 'utf8', timeout: 10000}).trim();
+      this.promptsFlag = execFileSync('claude', ['--help'], {encoding: 'utf8', timeout: 10000}).includes('--permission-prompts');
+      const st = spawnSync('claude', ['auth', 'status', '--text'], {encoding: 'utf8', timeout: 10000, env: claudeEnv(process.env)});
+      const text = `${st.stdout ?? ''}${st.stderr ?? ''}`;
+      const auth = /not (logged|signed) in/i.test(text) ? 'not signed in: run claude, then /login' : /subscription|claude\.ai|pro|max/i.test(text) ? 'signed in (subscription)' : text.split('\n').find((l) => l.trim())?.trim().slice(0, 80);
+      const note = process.env.ANTHROPIC_API_KEY && process.env.STUDIO_CLAUDE_API_KEY !== '1' ? 'ANTHROPIC_API_KEY is set in this shell; studio runs ignore it and use your login' : undefined;
+      this.claude = {available: true, version, auth, note};
+    } catch {
+      this.claude = {available: false, note: 'claude not found on PATH: install Claude Code and sign in'};
+    }
+    return this.claude;
+  }
+
+  private store = (root: string) => new QueueStore(join(root, loadChannelAt(root).paths.out, 'queue'));
+
+  /** A studio run, read back from its queue folder. */
+  private toRun(store: QueueStore, v: QueueView): RunState {
+    const o = v.origin!;
+    const job = v.jobs[0];
+    const st = v.states[job.id];
+    const alive = !!v.runner?.alive;
+    const status: RunState['status'] = st.status === 'done' ? 'done' : st.status === 'failed' || st.status === 'blocked' ? 'failed'
+      : st.status === 'running' ? (alive ? 'running' : 'stopped') : alive && !v.runner?.stopRequested ? 'queued' : 'stopped';
+    const logFile = store.logFile(v.id, job.id);
+    const log = existsSync(logFile) ? readFileSync(logFile, 'utf8').split(/\r?\n/).filter((l) => l.trim() && !NOISE.test(l)).slice(-MAX_LOG) : [];
+    if (status === 'done') log.push(`✓ ${o.label} finished`); else if (status === 'failed') log.push(`✗ ${o.label} failed (exit ${st.exitCode ?? '?'})`); else if (status === 'stopped') log.push('■ stopped');
+    return {id: v.id, channel: o.channel, slug: o.slug, step: o.step, runner: o.runner, label: o.label, command: o.command, status,
+      queuedAt: v.createdAt, startedAt: st.startedAt, endedAt: st.endedAt, code: st.exitCode, log,
+      ...(st.meta?.session ? {session: st.meta.session} : {}), ...(st.meta?.result !== undefined ? {result: st.meta.result} : {}), ...(st.meta?.costUsd !== undefined ? {costUsd: st.meta.costUsd} : {})};
+  }
+  /** Studio runs of one video, newest first (last 20). */
+  private studioQueues(root: string, channel: string, slug?: string) {
+    const store = this.store(root);
+    const out: {store: QueueStore; v: QueueView}[] = [];
+    for (const id of store.ids().reverse()) {
+      if (out.length >= 20) break;
+      let v: QueueView;
+      try { v = store.read(id); } catch { continue; }
+      if (v.origin?.by !== 'studio' || v.origin.channel !== channel || (slug && v.origin.slug !== slug)) continue;
+      this.roots.set(id, root);
+      out.push({store, v});
+    }
+    return out;
+  }
+  runsFor(channel: string, slug: string, root?: string): RunState[] {
+    return root ? this.studioQueues(root, channel, slug).map(({store, v}) => this.toRun(store, v)) : [];
+  }
+  get(id: string) {
+    const root = this.roots.get(id);
+    if (!root) return null;
+    const store = this.store(root);
+    try { return this.toRun(store, store.read(id)); } catch { return null; }
+  }
+
+  /** vp for this channel: its own pinned copy (node_modules/.bin/vp) when installed, else the workspace's platform repo. */
+  private vp(root: string, args: string[]) {
+    const own = join(root, 'node_modules', '@studio', 'video-platform', 'cli', 'vp.mjs');
+    const scoped = existsSync(join(root, 'node_modules')) ? readdirSync(join(root, 'node_modules')).filter((d) => d.startsWith('@')).map((d) => join(root, 'node_modules', d, 'video-platform', 'cli', 'vp.mjs')).find(existsSync) : undefined;
+    const bin = [own, scoped].find((f) => f && existsSync(f)) ?? join(this.opts.platform, 'cli', 'vp.mjs');
+    return {cmd: [process.execPath, bin, '--channel', root, ...args], shown: `vp ${args.join(' ')}`};
+  }
+
+  /** Queue a step (vp or Claude) or an extension action: one job in a new queue, run in this process. */
+  start(o: {channel: string; root: string; slug: string; step?: string; langs?: string[]; extra?: {instruction?: string; fresh?: boolean; final?: boolean}; reviewer: string; action?: {label: string; vp: string[]}}): RunState {
+    const ch = loadChannelAt(o.root);
+    const mine = this.studioQueues(o.root, o.channel, o.slug).map(({store, v}) => ({v, r: this.toRun(store, v)}));
+    const stepKey = o.step ?? o.action?.label;
+    const busy = mine.find(({r}) => r.step === stepKey && (r.status === 'queued' || r.status === 'running'));
+    if (busy) throw new Error(`${busy.r.label} is already ${busy.r.status}`);
+    const id = newQueueId();
+    const langs = (o.langs ?? []).filter((l) => /^[a-z]{2,3}(-[A-Z]{2})?$/.test(l));
+    let job: Omit<JobSpec, 'id' | 'slot'> & {slot?: string};
+    let origin: QueueOrigin;
+    let prompt: string | undefined;
+    if (o.action) {
+      const args = o.action.vp.map((a) => a.replace('{slug}', o.slug));
+      job = {slug: o.slug, step: o.action.label, args, after: []};
+      origin = {by: 'studio', channel: o.channel, slug: o.slug, step: o.action.label, runner: 'action', label: o.action.label, command: `vp ${args.join(' ')}`};
+    } else {
+      const step = stepById(o.step ?? '');
+      if (!step) throw new Error(`unknown step ${o.step}`);
+      if (step.runner === 'vp') {
+        const args = step.vp!.map((a) => a.replace('{slug}', o.slug));
+        if (langs.length && step.id !== 'claims' && step.id !== 'check') args.push('--lang', langs.join(','));
+        if (step.id === 'render' && o.extra?.final) args.splice(args.indexOf('--draft'), 1);
+        job = {slug: o.slug, step: step.id, args, after: []};
+        origin = {by: 'studio', channel: o.channel, slug: o.slug, step: step.id, runner: 'vp', label: step.name, command: `vp ${args.join(' ')}`};
+      } else {
+        const info = this.claudeInfo();
+        if (!info?.available) throw new Error(info?.note ?? 'Claude Code is not available');
+        const vdir = join(o.root, ch.paths.videos, o.slug);
+        const sb = existsSync(join(vdir, 'storyboard.json')) ? JSON.parse(readFileSync(join(vdir, 'storyboard.json'), 'utf8')) : null;
+        prompt = claudePrompt({
+          step, slug: o.slug, videosDir: ch.paths.videos, runId: id, langs: sb?.meta?.langs ?? ch.languages,
+          comments: readComments(join(vdir, 'comments.json')).comments,
+          changesNote: (() => { const d = readApprovals(join(vdir, 'approvals.json')).steps[step.id]; return d?.status === 'changes' ? d.note : undefined; })(),
+          instruction: o.extra?.instruction?.slice(0, 4000),
+        });
+        // Same step again: continue the last Claude session, so it remembers the previous round (unless "fresh").
+        const last = mine.find(({r}) => r.step === step.id && r.runner === 'claude' && r.session && r.status === 'done')?.r;
+        const addDirs = [this.opts.platform, this.opts.design].filter((d): d is string => !!d && existsSync(d));
+        const args = claudeArgs({prompt, addDirs, pluginDir: existsSync(join(this.opts.platform, '.claude-plugin')) ? this.opts.platform : undefined, resume: o.extra?.fresh ? undefined : last?.session, promptsFlag: this.promptsFlag, model: process.env.STUDIO_CLAUDE_MODEL});
+        job = {slug: o.slug, step: step.id, kind: 'claude', args, after: [], slot: 'claude'};
+        origin = {by: 'studio', channel: o.channel, slug: o.slug, step: step.id, runner: 'claude', label: `${step.name} (Claude)`, command: `claude -p "<${step.skill} prompt>"${last?.session && !o.extra?.fresh ? ` --resume ${last.session.slice(0, 8)}` : ''}`};
+      }
+    }
+    const jobId = `${o.slug}.${String(origin.step).toLowerCase().replace(/[^\w.-]+/g, '-')}`;
+    const spec: QueueSpec = {version: 1, id, createdAt: new Date().toISOString(), title: `studio · ${o.slug} · ${origin.label}`, channelRoot: o.root,
+      options: {steps: [job.step]}, jobs: [{...job, id: jobId, slot: job.slot ?? slotFor(job.args)}], origin};
+    const store = this.store(o.root);
+    store.create(spec);
+    if (prompt) writeFileSync(store.logFile(id, jobId), `prompt:\n${prompt}\n`);
+    this.roots.set(id, o.root);
+    // Runs in this process; the queue files are the record. A crash leaves the job pending: `vp queue run <id>` resumes it.
+    runQueue(store, id, {exec: this.exec, concurrency: 1, pollMs: 500}).catch((e) => {
+      writeFileSync(store.logFile(id, jobId), `could not run: ${(e as Error).message}\n`, {flag: 'a'});
+    });
+    return this.toRun(store, store.read(id));
+  }
+
+  stop(id: string) {
+    const root = this.roots.get(id);
+    return root ? this.store(root).requestStop(id) : false;
+  }
+
+  /** Record vp's own credit-gate approval (storyboard.json `approved`). Quick, so it runs directly, not queued. */
+  async vpApprove(_channel: string, root: string, slug: string, stage: 'script' | 'draft') {
+    const {cmd, shown} = this.vp(root, ['approve', slug, stage]);
+    const r = spawnSync(cmd[0], cmd.slice(1), {cwd: root, encoding: 'utf8', timeout: 60000});
+    const out = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').filter((l) => l.trim());
+    return {ok: r.status === 0, message: r.status === 0 ? `${shown}: ${out.at(-1) ?? 'ok'}` : `${shown} refused: ${out.at(-1) ?? `exit ${r.status}`}`};
+  }
+}

@@ -1,0 +1,59 @@
+/**
+ * How a queue job runs (the Executor for src/queue/runner.ts), shared by `vp queue` and `vp studio`:
+ *   kind vp      node <vp> <args>   in the channel root (the caller picks which vp: its own or the channel's pinned copy)
+ *   kind claude  claude <args>      in the channel root; stream-json output turned into readable log lines, and
+ *                                   the session, final message and API-price estimate returned as job meta
+ * Output goes to the job's log file (<out>/queue/<id>/logs/<job>.log), which the CLI and the studio both read.
+ */
+import {spawn} from 'node:child_process';
+import {createWriteStream} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import type {Executor, JobMeta} from '../src/queue';
+import {claudeEnv, readStreamLine} from '../src/studio/claude';
+
+/** The vp launcher a job runs: set by cli/vp.mjs; falls back to the one next to this file in a source checkout. */
+export const defaultVpBin = () => process.env.VP_BIN ?? fileURLToPath(new URL('./vp.mjs', import.meta.url));
+
+/** The useful end of a failed command's output: stack frames and Node's version banner dropped, last 8 lines. */
+export const failureReason = (out: string) =>
+  out.split('\n').map((l) => l.trimEnd()).filter((l) => l.trim() && !/^\s+at\s/.test(l) && !/^Node\.js v\d/.test(l) && !/^\s*\^+\s*$/.test(l)).slice(-8).join('\n');
+
+export type ExecutorOptions = {
+  /** Command line for `vp <args>` in a channel root. Default: this platform's own vp. */
+  vpCommand?: (root: string, args: string[]) => string[];
+  /** Claude Code binary. Default `claude` on PATH. */
+  claudeBin?: string;
+};
+
+export const createExecutor = (o: ExecutorOptions = {}): Executor => (job, {root, log, env, confirmPaid}) => {
+  const out = createWriteStream(log, {flags: 'a'});
+  const claude = job.kind === 'claude';
+  const args = [...job.args, ...(job.paid && confirmPaid ? ['--confirm'] : [])];
+  const cmd = claude ? [o.claudeBin ?? 'claude', ...args] : (o.vpCommand?.(root, args) ?? [process.execPath, defaultVpBin(), ...args]);
+  out.write(`\n=== ${new Date().toISOString()} ${claude ? 'claude -p' : `vp ${args.join(' ')}`}\n`);
+  const childEnv = {...process.env, ...env, FORCE_COLOR: '0'};
+  const child = spawn(cmd[0], cmd.slice(1), {cwd: root, env: claude ? claudeEnv(childEnv) : childEnv, stdio: ['ignore', 'pipe', 'pipe']});
+  let tail = '';
+  const keep = (s: string) => { out.write(s); tail = (tail + s).slice(-4000); };
+  const meta: JobMeta = {};
+  let buf = '';
+  child.stdout.on('data', (b: Buffer) => {
+    if (!claude) return keep(b.toString());
+    buf += b.toString();
+    const lines = buf.split('\n');
+    buf = lines.pop() ?? '';
+    for (const line of lines) {
+      const e = readStreamLine(line);
+      if (e.session) meta.session = e.session;
+      if (e.result !== undefined) meta.result = e.result;
+      if (e.costUsd !== undefined) meta.costUsd = e.costUsd;
+      if (e.log) keep(`${e.log}\n`);
+    }
+  });
+  child.stderr.on('data', (b: Buffer) => keep(b.toString()));
+  const done = new Promise<{code: number | null; tail?: string; meta?: JobMeta}>((res) => {
+    child.on('error', (e) => { out.end(`\n${e.message}\n`); res({code: -1, tail: e.message}); });
+    child.on('close', (code) => { out.end(`=== exit ${code}\n`); res({code, tail: failureReason(tail), ...(claude ? {meta} : {})}); });
+  });
+  return {pid: child.pid, done, kill: () => child.kill(claude ? 'SIGINT' : 'SIGTERM')};
+};

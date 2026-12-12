@@ -6,9 +6,9 @@
  * with the design-system components it already has (stats, tables, files, markdown, actions). Actions run vp
  * commands through the studio's run queue, so they get live logs, one-at-a-time scheduling and run history for free.
  *
- * Add one: write src/studio/extensions/<id>.ts exporting a StudioExtension, then add it to BUILTIN in
- * src/studio/extensions/index.ts. A workspace can also load its own: workspace.yaml `extensions: [path/to/ext.mjs]`
- * (default export a StudioExtension).
+ * Add one: write the panel next to its module (src/<id>/panel.ts) and set `studio` in src/<id>/module.ts; nothing
+ * else changes (see src/platform-module.ts). A workspace can also load its own: workspace.yaml
+ * `extensions: [path/to/ext.mjs]` (default export a StudioExtension; checked with isStudioExtension).
  */
 import type {Channel} from '../schema/channel';
 
@@ -59,7 +59,22 @@ export type StudioExtension = {
   description: string;
   panels: StudioPanel[];
   view: (panelId: string, ctx: PanelContext) => PanelView | Promise<PanelView>;
+  /** Extension API it was written for (EXTENSION_API_VERSION). Optional for built-ins. */
+  apiVersion?: number;
 };
 
 /** Narrow helper so extension files get type checking without importing types separately. */
 export const defineExtension = (e: StudioExtension) => e;
+
+/** Extension API version. Bump on a breaking change to the types above; workspace extensions may declare `apiVersion`. */
+export const EXTENSION_API_VERSION = 1;
+/** Shape check for extensions loaded from a workspace (plain JS, no type checking). Returns what is wrong, or null. */
+export const extensionProblem = (x: unknown): string | null => {
+  const e = x as Partial<StudioExtension> & {apiVersion?: number};
+  if (!e || typeof e !== 'object') return 'no default export';
+  if (typeof e.id !== 'string' || !e.id) return 'id missing';
+  if (!Array.isArray(e.panels) || e.panels.some((p) => !p || typeof p.id !== 'string' || typeof p.title !== 'string' || (p.scope !== 'video' && p.scope !== 'channel'))) return 'panels must be [{id, title, scope: video|channel}]';
+  if (typeof e.view !== 'function') return 'view(panelId, ctx) missing';
+  if (e.apiVersion !== undefined && e.apiVersion !== EXTENSION_API_VERSION) return `built for extension API ${e.apiVersion}; this platform has ${EXTENSION_API_VERSION}`;
+  return null;
+};

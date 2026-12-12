@@ -11,12 +11,11 @@
  * gates (approvals, credit + money caps). Files: <out>/queue/<id>/ (see src/queue/types.ts).
  * Library use (the studio): planChannelQueue, queueStore, startQueue, channelQueueSummary.
  */
-import {spawn} from 'node:child_process';
-import {createWriteStream, existsSync, readdirSync, readFileSync} from 'node:fs';
+import {existsSync, readdirSync, readFileSync} from 'node:fs';
 import {hostname} from 'node:os';
 import {join, resolve} from 'node:path';
-import {fileURLToPath} from 'node:url';
 import {OUT, PUBLIC, loadChannel, storyboardPath} from './channel';
+import {createExecutor, failureReason} from './queue-exec';
 import {channelPricing, readLedger} from './ledger';
 import {Storyboard} from '../src/schema/storyboard';
 import type {VoiceManifest} from '../src/engine/voice-types';
@@ -145,29 +144,9 @@ export const planChannelQueue = async (req: PlanRequest): Promise<Preflight> => 
   return {spec, problems, notes};
 };
 
-/** The vp launcher a job runs: set by cli/vp.mjs; falls back to the one next to this file in a source checkout. */
-const vpBin = () => process.env.VP_BIN ?? fileURLToPath(new URL('./vp.mjs', import.meta.url));
-
-/** The useful end of a failed command's output: stack frames and Node's version banner dropped, last 8 lines. */
-export const failureReason = (out: string) =>
-  out.split('\n').map((l) => l.trimEnd()).filter((l) => l.trim() && !/^\s+at\s/.test(l) && !/^Node\.js v\d/.test(l) && !/^\s*\^+\s*$/.test(l)).slice(-8).join('\n');
-
-/** Default executor: `node vp.mjs <args>` in the channel root, output to the job log. */
-export const spawnExecutor: Executor = (job, {root, log, env, confirmPaid}) => {
-  const out = createWriteStream(log, {flags: 'a'});
-  const args = [...job.args, ...(job.paid && confirmPaid ? ['--confirm'] : [])];
-  out.write(`\n=== ${new Date().toISOString()} vp ${args.join(' ')}\n`);
-  const child = spawn(process.execPath, [vpBin(), ...args], {cwd: root, env: {...process.env, ...env, FORCE_COLOR: '0'}, stdio: ['ignore', 'pipe', 'pipe']});
-  let tail = '';
-  const keep = (b: Buffer) => { out.write(b); tail = (tail + b.toString()).slice(-4000); };
-  child.stdout.on('data', keep);
-  child.stderr.on('data', keep);
-  const done = new Promise<{code: number | null; tail?: string}>((res) => {
-    child.on('error', (e) => { out.end(`\n${e.message}\n`); res({code: -1, tail: e.message}); });
-    child.on('close', (code) => { out.end(`=== exit ${code}\n`); res({code, tail: failureReason(tail)}); });
-  });
-  return {pid: child.pid, done, kill: () => child.kill('SIGTERM')};
-};
+/** Default executor: `node vp.mjs <args>` (or `claude` for Claude jobs) in the channel root, output to the job log. */
+export const spawnExecutor: Executor = createExecutor();
+export {failureReason};
 
 export type StartOptions = {concurrency?: number; limits?: Record<string, number>; confirm?: boolean; retryFailed?: boolean; retries?: number; onEvent?: (e: RunEvent) => void};
 export const startQueue = (id: string, o: StartOptions = {}) =>

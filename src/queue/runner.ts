@@ -5,7 +5,7 @@
 import type {QueueStore} from './store';
 import {DEFAULT_LIMITS, type JobSpec, type JobState, type QueueView} from './types';
 
-export type ExecResult = {code: number | null; tail?: string};
+export type ExecResult = {code: number | null; tail?: string; meta?: JobState['meta']};
 export type Running = {pid?: number; done: Promise<ExecResult>; kill: () => void};
 /** Start one job. `log` is the job's log file; `env` must reach the command (VP_QUEUE_JOB for the ledger). */
 export type Executor = (job: JobSpec, ctx: {root: string; log: string; env: Record<string, string>; confirmPaid: boolean}) => Running;
@@ -61,6 +61,8 @@ export const runQueue = async (store: QueueStore, id: string, o: RunOptions): Pr
   }
 
   const active = new Map<string, Running>();
+  const leases = new Map<string, () => void>();
+  const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
   let stopped = false;
   const stop = (reason: string) => {
     if (stopped) return;
@@ -93,13 +95,17 @@ export const runQueue = async (store: QueueStore, id: string, o: RunOptions): Pr
           }
         }
       }
-      // start ready jobs, in plan order
+      // start ready jobs, in plan order; a job also needs a free place in its slot channel-wide (other runners count)
+      let waiting = false;
       if (!stopped) {
         for (const j of view.jobs) {
           if (active.size >= max) break;
           if (st[j.id].status !== 'pending' || !j.after.every((d) => st[d]?.status === 'done')) continue;
           const inSlot = [...active.keys()].filter((k) => byId.get(k)!.slot === j.slot).length;
           if (inSlot >= (limits[j.slot] ?? max)) continue;
+          const lease = store.leaseSlot(j.slot, limits[j.slot] ?? max);
+          if (!lease) { waiting = true; continue; }
+          leases.set(j.id, lease);
           const startedAt = now();
           let r: Running;
           try {
@@ -112,22 +118,25 @@ export const runQueue = async (store: QueueStore, id: string, o: RunOptions): Pr
           emit({type: 'start', job: j.id});
           const pr: Promise<void> = r.done.then((res) => {
             active.delete(j.id);
+            leases.get(j.id)?.(); leases.delete(j.id);
             const endedAt = now();
             const seconds = Math.round((endedAt.getTime() - startedAt.getTime()) / 100) / 10;
             const prev = st[j.id];
             if (stopped && res.code !== 0) { save({id: j.id, status: 'pending', attempts: prev.attempts - 1, reason: 'stopped; runs again on resume'}); return; }
             const ok = res.code === 0;
             const retry = !ok && prev.attempts <= (o.retries ?? 0);
-            save({...prev, status: ok ? 'done' : retry ? 'pending' : 'failed', endedAt: endedAt.toISOString(), seconds, exitCode: res.code, pid: undefined, reason: ok ? undefined : res.tail});
+            save({...prev, status: ok ? 'done' : retry ? 'pending' : 'failed', endedAt: endedAt.toISOString(), seconds, exitCode: res.code, pid: undefined, reason: ok ? undefined : res.tail, ...(res.meta ? {meta: res.meta} : {})});
             emit({type: 'end', job: j.id, status: st[j.id].status, seconds});
           }).finally(() => inflight.delete(pr));
           inflight.add(pr);
         }
       }
-      if (active.size === 0) break;
-      await Promise.race(inflight);
+      if (active.size === 0 && !(waiting && !stopped)) break;
+      // waiting on another runner's slot: look again every poll interval
+      await Promise.race(waiting ? [...inflight, sleep(o.pollMs ?? 1000)] : [...inflight]);
     }
   } finally {
+    for (const release of leases.values()) release();
     clearInterval(poll);
     process.off('SIGINT', onSignal);
     process.off('SIGTERM', onSignal);

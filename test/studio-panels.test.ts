@@ -4,8 +4,8 @@ import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {Channel} from '../src/schema/channel';
-import {costs} from '../src/studio/extensions/costs';
-import {queue} from '../src/studio/extensions/queue';
+import {costs} from '../src/ledger/panel';
+import {queue} from '../src/queue/panel';
 import {QueueStore, planJobs} from '../src/queue';
 import {appendCostEntry} from '../src/ledger';
 

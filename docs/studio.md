@@ -1,0 +1,110 @@
+# vp studio: the review app
+
+A local web app that walks one video from topic to publish pack. Each step is made by a Claude skill or a `vp`
+command; you review what it made, approve it or ask for changes, and the next run reads your comments.
+
+```
+vp workspace init ~/Projects     # finds video-platform, design-studio and channel repos side by side → workspace.yaml + CLAUDE.md
+vp studio --workspace ~/Projects # http://localhost:4318
+```
+
+Inside a channel repo, `npx vp studio` works without a workspace (one channel, this package as the platform).
+
+## How it fits together
+
+```
+browser (studio-ui/, React + the design system)
+   │  JSON over http://127.0.0.1:4318  (writes need header x-vp-studio: 1; other Host names refused)
+   ▼
+cli/studio.ts  ── reads ──▶ channel repo files (src/studio/state.ts)
+   │           ── writes ─▶ videos/<slug>/approvals.json, comments.json   (src/studio/review.ts)
+   │
+   └─ runs (cli/studio-run.ts) = the platform job queue (src/queue), one-job queue per run in <out>/queue/<id>/
+        │    slots shared with `vp queue` runs: render 1, stills 1, claude 1, light 4 (channel-wide leases)
+        ├─ vp steps:  <channel>/node_modules/.../vp.mjs (the channel's pinned version) or the workspace platform
+        ├─ extension actions: vp args declared by the extension's panel
+        └─ Claude steps: claude -p … (src/studio/claude.ts), cwd = channel repo, --add-dir platform + design,
+                         --plugin-dir platform (the video-* skills), --resume the step's last session
+```
+
+Nothing is hidden in a database: delete `approvals.json` and `comments.json` and the video is unreviewed again.
+Runs live in the job queue's folder, `<out>/queue/<id>/` (`queue.json` with `origin.by: studio`, the job's state and
+log), git-ignored with the rest of `out/`. `vp queue list` shows them next to batch queues; a run the studio left
+unfinished (crash, restart) resumes with `vp queue run <id>`.
+
+## The workflow
+
+`src/studio/steps.ts` lists the steps, what makes each one, the files it leaves and what you check:
+
+| Step | Made by | Files |
+|---|---|---|
+| Topic | video-topics | brief.md |
+| Research | video-research | research.md, claims.json |
+| Script | video-script | script.md, beats.md |
+| Claims | `vp check` | claims.json |
+| Visuals | video-visuals | visuals/visual-plan.md, visuals/frames/*.png, storyboard.json |
+| Localize | video-localize | localize/review.md (only for more than one language) |
+| Voice | `vp voice` (free draft) | public voice manifests |
+| Stills | `vp stills` | contact sheets, per-scene stills |
+| Render | `vp render --draft` (final as an option) | mp4 + srt |
+| Check | `vp check --stage voice` | render scores |
+| Thumbnail | video-thumbnail | thumbnails/*.png |
+| Publish pack | video-publish | publish/pack.md |
+
+A step's status comes from its files and your decision: *not started*, *ready for review*, *approved*,
+*changes asked*, or *changed since approval* (the files changed after you approved: the decision stores a
+fingerprint of them). Approving **Visuals** also runs `vp approve <slug> script` and approving **Voice** runs
+`vp approve <slug> draft`, so the paid-voice gate stays where it was. Paid voice itself is never started from the app.
+
+## The review contract (for skills)
+
+- `videos/<slug>/approvals.json`: `{version, steps: {<step>: Decision}, scenes: {<sceneId>: Decision}}`, Decision =
+  `{status: approved|changes, at, by, fingerprint, note?}`. Only the app writes it.
+- `videos/<slug>/comments.json`: `{version, comments: [{id, at, by, step?, scene?, lang?, time?, file?, text, status, reply?, addressedAt?, run?}]}`.
+  A skill addresses every `open` comment for its step, then sets `status: addressed`, a one-line `reply`,
+  `addressedAt` and `run`. Only the owner sets `resolved`.
+
+## Claude and billing
+
+The app runs Claude Code headless (`claude -p`) on your machine, signed in with your Claude subscription.
+`--bare` is never used (bare mode needs an API key), and `ANTHROPIC_API_KEY` / `ANTHROPIC_AUTH_TOKEN` are removed from
+the child's environment, because in `-p` mode a key in the environment wins over the login
+(code.claude.com/docs/en/authentication, "Authentication precedence"). Runs count against your plan's usage
+limits; the dollar figure a run shows is Claude Code's API-price estimate, not a charge. To bill an API key
+instead, start the studio with `STUDIO_CLAUDE_API_KEY=1`. `STUDIO_CLAUDE_MODEL` picks a model.
+
+Claude may read, edit and write inside the channel, platform and design repos, run `vp`, `python3`, `node` and
+read-only git, and search the web. It may not commit, push, run paid voice (`--final`, `--confirm`) or `curl`.
+
+## Extensions
+
+Platform modules (queue, cost ledger, QA, Shorts, assets, YouTube) add panels without touching the UI. A panel is
+data: the server calls `view()` and the app draws stats, tables, files, markdown, alerts and action buttons with the
+design system. An action is a list of `vp` arguments; it runs through the job queue, so it gets live logs, history
+and slot limits for free. Types: `src/studio/extension.ts`; small reference: `src/studio/files-panel.ts`.
+
+A built-in panel lives next to its module and is registered in that module's manifest; nothing else changes
+([contributing.md](contributing.md)):
+
+```ts
+// src/hello/panel.ts
+export const hello = defineExtension({
+  id: 'hello', description: 'Example',
+  panels: [{id: 'hello', title: 'Hello', icon: 'star', scope: 'video'}],
+  view: (_panel, {slug}) => ({sections: [{kind: 'actions', items: [{id: 'check', label: 'Run checks', vp: ['check', '{slug}']}]}]}),
+});
+// src/hello/module.ts: export default defineModule({id: 'hello', ..., studio: hello});  then npm run modules
+```
+
+A workspace can load its own without changing the platform: `workspace.yaml` → `extensions: [tools/my-ext.mjs]`
+(default export a StudioExtension). The server checks its shape and its `apiVersion` (EXTENSION_API_VERSION, now 1)
+and skips it with a warning if either is wrong.
+
+## The UI
+
+`studio-ui/` is a Vite + React app on the design system (`@studio/monodot-react` from GitHub Packages). The built
+bundle `studio-ui/dist/` is committed and shipped in the package, because CI cannot fetch the private design-system
+package. After changing the UI: `GITHUB_PACKAGES_TOKEN=… npm run studio:build` and commit `studio-ui/dist`.
+`npm run studio:dev` serves the UI with hot reload against a running `vp studio`.
+
+Keys: in a scene, `A` approves, `C` asks for changes, `←` `→` move, `Esc` goes back to the grid.

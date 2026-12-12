@@ -20,7 +20,7 @@ import {existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync}
 import {join, relative} from 'node:path';
 import {renderStill} from '@remotion/renderer';
 import {Storyboard, type Lang} from '../src/schema/storyboard';
-import {Shorts} from '../src/schema/channel';
+import {Shorts} from '../src/shorts/config';
 import {buildPlan} from '../src/engine/plan';
 import type {VoiceManifest} from '../src/engine/voice-types';
 import {validateStoryboard} from '../src/engine/validate';

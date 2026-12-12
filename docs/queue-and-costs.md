@@ -28,7 +28,9 @@ vp make --all [--approve]                                     # = queue add --al
 
 **How it runs.** Each job is one `vp` command, run as its own process in the channel folder, so a crash in one job cannot take the queue down. Per video: `validate` once, then per language `voice`, then `stills` and `render` (both wait for that language's voice; render does not wait for stills). A failed job blocks only the jobs that need it; everything else carries on.
 
-**Limits.** At most `-j` jobs at once (default 2), and per kind of work: `render` 1, `stills` 1 (Chrome-heavy; Remotion already uses several workers inside one job), `paid` 1, `light` (validate, draft voice) 4.
+**Limits.** At most `-j` jobs at once (default 2), and per kind of work (slot): `render` 1, `stills` 1 (Chrome-heavy; Remotion already uses several workers inside one job), `paid` 1, `claude` 1, `light` (validate, draft voice) 4. Slot limits hold channel-wide, across every runner: before a job starts, its runner leases a place in `<out>/queue/.slots/` (released when the job ends, freed if the process died). So two `vp queue run`s, or a batch queue and the studio, never render at the same time.
+
+**The studio uses this queue.** Every studio run (a vp step, a panel action, a Claude step) is a one-job queue with `origin.by: studio`; `vp queue list` shows it, the studio's runs bar reads it back. Claude jobs are `kind: claude` (Claude Code arguments instead of vp arguments); the shared executor is `cli/queue-exec.ts`.
 
 **Files.** `<out>/queue/<id>/`: `queue.json` (the plan), `jobs/<job>.json` (one status file per job, rewritten atomically on every change), `logs/<job>.log` (the command's output), `run.lock` (the runner's pid while it runs). Readers (CLI, studio) never need the runner. A lock left by a dead runner is taken over on the next `run`; jobs it left `running` start again.
 
@@ -95,4 +97,4 @@ const ledger = readCostLedger(join(root, channel.paths.ledger));
 const s = summarizeQueue(view, ledger, resolvePricing(channel.costs));   // counts, time left, spend per job
 ```
 
-`runQueue(store, id, {exec})` takes the way a job runs as a function, so other runners (a cloud renderer, a test fake) plug in without changes. The studio panels are `src/studio/extensions/queue.ts` and `costs.ts`.
+`runQueue(store, id, {exec})` takes the way a job runs as a function, so other runners (a cloud renderer, a test fake) plug in without changes. The studio panels are `src/queue/panel.ts` and `src/ledger/panel.ts`.

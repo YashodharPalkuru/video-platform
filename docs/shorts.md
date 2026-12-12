@@ -98,7 +98,7 @@ Renderer side: pass `Caption` to `createVideoRoot` (`captionsInSeconds(Captions)
 
 ## Review
 
-`vp studio` shows a Shorts tab per video (`src/studio/extensions/shorts.ts`): picks with reasons, players, first
+`vp studio` shows a Shorts tab per video (`src/shorts/panel.ts`): picks with reasons, players, first
 frames, contact sheets, next-best runs, and buttons for the commands above.
 
 ## Limits

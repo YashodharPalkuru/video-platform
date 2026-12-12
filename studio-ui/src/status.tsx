@@ -1,0 +1,43 @@
+/** Status words + icons. Monodot rule: no traffic-light colours; status is an icon plus text, red only where you are needed. */
+import {Badge, Icon} from '@studio/monodot-react';
+import type {DecisionState, StepStatus} from '../../src/studio/api-types';
+
+type Look = {label: string; icon: string; variant: 'neutral' | 'outline' | 'accent' | 'inverse'};
+const LOOK: Record<StepStatus | DecisionState | 'running' | 'queued', Look> = {
+  review: {label: 'Ready for review', icon: 'eye', variant: 'neutral'},
+  approved: {label: 'Approved', icon: 'circle-check', variant: 'outline'},
+  changes: {label: 'Changes asked', icon: 'pencil', variant: 'neutral'},
+  stale: {label: 'Changed since approval', icon: 'triangle-alert', variant: 'accent'},
+  todo: {label: 'Not started', icon: 'clock', variant: 'outline'},
+  skip: {label: 'Not needed', icon: 'minus', variant: 'outline'},
+  none: {label: 'Not reviewed', icon: 'eye', variant: 'outline'},
+  running: {label: 'Running', icon: 'refresh-cw', variant: 'inverse'},
+  queued: {label: 'Queued', icon: 'clock', variant: 'neutral'},
+};
+export const statusLabel = (s: keyof typeof LOOK) => LOOK[s].label;
+export function Status({value, compact}: {value: keyof typeof LOOK; compact?: boolean}) {
+  const l = LOOK[value];
+  return (
+    <Badge variant={l.variant} className="st-status" title={compact ? l.label : undefined}>
+      <Icon name={l.icon as any} size="sm" />
+      {compact ? <span className="st-sr">{l.label}</span> : l.label}
+    </Badge>
+  );
+}
+/** Small status glyph for dense lists (with a text alternative). */
+export function StatusIcon({value}: {value: keyof typeof LOOK}) {
+  const l = LOOK[value];
+  return <span className={`st-glyph st-glyph-${value}`} title={l.label}><Icon name={l.icon as any} size="sm" label={l.label} /></span>;
+}
+
+/** Run states are not review states: a failed run is not "changed since approval". */
+const RUN: Record<'running' | 'queued' | 'done' | 'failed' | 'stopped', Look> = {
+  running: LOOK.running, queued: LOOK.queued,
+  done: {label: 'Finished', icon: 'circle-check', variant: 'outline'},
+  failed: {label: 'Failed', icon: 'circle-x', variant: 'accent'},
+  stopped: {label: 'Stopped', icon: 'minus', variant: 'outline'},
+};
+export function RunStatus({value}: {value: keyof typeof RUN}) {
+  const l = RUN[value];
+  return <Badge variant={l.variant} className="st-status"><Icon name={l.icon as any} size="sm" />{l.label}</Badge>;
+}

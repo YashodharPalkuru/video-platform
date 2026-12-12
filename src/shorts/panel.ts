@@ -1,8 +1,8 @@
 /** Shorts panel for vp studio (paths in shorts.json are relative to the channel root, as the app expects): the vertical cuts of a video (videos/<slug>/shorts/shorts.json), why each was picked, players. */
 import {existsSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {defineExtension, type FileRef, type Section} from '../extension';
-import type {ShortsManifest} from '../../shorts/manifest';
+import {defineExtension, type FileRef, type Section} from '../studio/extension';
+import type {ShortsManifest} from './manifest';
 
 const manifestPath = (root: string, videos: string, slug: string) => join(root, videos, slug, 'shorts', 'shorts.json');
 const fmt = (s: Record<string, number>) => Object.entries(s).map(([l, v]) => `${l} ${v.toFixed(0)} s`).join(' · ');
@@ -10,7 +10,7 @@ const fmt = (s: Record<string, number>) => Object.entries(s).map(([l, v]) => `${
 export const shorts = defineExtension({
   id: 'shorts',
   description: 'Vertical Shorts cut from a long video: candidates, scores, stills and renders',
-  panels: [{id: 'shorts', title: 'Shorts', icon: 'smartphone', scope: 'video', order: 60}],
+  panels: [{id: 'shorts', title: 'Shorts', icon: 'smartphone', scope: 'video', order: 55}],
   view: (_panel, {root, channel, slug}) => {
     const run = (label: string, extra: string[], primary = false, confirm?: string) => ({id: [label, ...extra].join('-').toLowerCase().replace(/\W+/g, '-'), label, vp: ['shorts', '{slug}', ...extra], primary, ...(confirm ? {confirm} : {})});
     const actions: Section = {kind: 'actions', items: [
@@ -36,6 +36,8 @@ export const shorts = defineExtension({
       {kind: 'table', title: 'Picked', caption: 'Shorts cut from this video, best first', columns: [{key: 'n', label: '#', numeric: true}, {key: 'scenes', label: 'Scenes'}, {key: 'length', label: 'Length'}, {key: 'score', label: 'Score', numeric: true}, {key: 'why', label: 'Why'}],
         rows: m.shorts.map((s) => ({n: s.n, scenes: `${s.scenes[0]} → ${s.scenes.at(-1)} (${s.scenes.length})`, length: fmt(s.seconds), score: s.score, why: (s.picked ? ['picked in the storyboard'] : []).concat(s.reasons.filter((r) => r.points > 0).sort((a, b) => b.points - a.points).slice(0, 3).map((r) => r.why)).join('; ')}))},
     ];
+    if (!m.shorts.length) sections.push({kind: 'alert', variant: 'info', title: 'No run of scenes fits',
+      text: `No run of scenes is ${channel.shorts.minSeconds}-${m.settings.maxSeconds} s long in every language. Name the scenes in the storyboard (shorts.picks) or change channel.yaml shorts, then cut again.`});
     const warn = m.shorts.flatMap((s) => s.warnings.map((w) => `Short ${s.n}: ${w}`));
     if (warn.length) sections.push({kind: 'alert', variant: 'error', title: 'Needs a fix', text: warn.join('\n')});
     for (const s of m.shorts) {

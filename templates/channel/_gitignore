@@ -1,0 +1,9 @@
+node_modules/
+out/
+public/voice/
+ledger/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
