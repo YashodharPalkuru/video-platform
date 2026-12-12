@@ -6,9 +6,10 @@ import type {VideoCtx} from './VideoPage';
 import {Status, StatusIcon, statusLabel} from '../status';
 import {FileView} from '../parts/FileView';
 import {Decide} from '../parts/Decide';
+import {ImageViewer} from '../parts/ImageViewer';
 import {StandardNote, standardBlock} from '../parts/StandardNote';
 import {CommentBox, CommentList} from '../parts/Comments';
-import {ago, bytes, langName} from '../format';
+import {ago, bytes, langName, useDraft} from '../format';
 import {api} from '../api';
 import {appendSpoken, MicButton} from '../parts/Dictation';
 
@@ -62,7 +63,8 @@ function StepDetail({ctx, step}: {ctx: VideoCtx; step: StepState}) {
   const comments = video.comments.filter((c) => c.step === step.id && !c.scene);
   const run = video.runs.find((r) => r.step === step.id && (r.status === 'running' || r.status === 'queued'));
   const groups = groupOutputs(step.outputs, ctx.lang);
-  const [instruction, setInstruction] = useState('');
+  const [instruction, setInstruction] = useDraft(`run:${ctx.channel}/${ctx.slug}/${step.id}`);
+  const [runOpen, setRunOpen] = useState(false);
   const [fresh, setFresh] = useState(false);
   const [allLangs, setAllLangs] = useState(false);
   const [final, setFinal] = useState(false);
@@ -70,7 +72,7 @@ function StepDetail({ctx, step}: {ctx: VideoCtx; step: StepState}) {
     try {
       await api.run(ctx.channel, ctx.slug, {step: step.id, langs: step.runner === 'vp' && video.langs.length > 1 && !allLangs ? [ctx.lang] : undefined,
         extra: {instruction: instruction.trim() || undefined, fresh, final}});
-      setInstruction('');
+      setInstruction(''); setRunOpen(false);
       await ctx.refresh();
     } catch (e) { toast((e as Error).message, {variant: 'error'}); }
   };
@@ -88,14 +90,9 @@ function StepDetail({ctx, step}: {ctx: VideoCtx; step: StepState}) {
             {step.updated ? ` · changed ${ago(step.updated)}` : ''}
           </Text>
         </div>
-        {step.status !== 'skip' && (
-          <Button variant={step.status === 'todo' ? 'primary' : 'secondary'} icon={step.runner === 'claude' ? 'zap' : 'play'} loading={!!run} onClick={start}>
-            {run ? 'Running' : step.status === 'todo' ? `Run ${step.name.toLowerCase()}` : step.runner === 'claude' && comments.some((c) => c.status === 'open') ? 'Revise with comments' : 'Run again'}
-          </Button>
-        )}
       </header>
 
-      <div className="st-gate"><Icon name="eye" size="sm" /><Text variant="body-s"><strong>Check:</strong> {step.gate}</Text></div>
+      <div className="st-gate"><Icon name="eye" size="sm" /><Text variant="body-s"><strong>Before you approve, check:</strong> {step.gate}</Text></div>
 
 
       {step.status === 'stale' && step.decision && (
@@ -107,24 +104,6 @@ function StepDetail({ctx, step}: {ctx: VideoCtx; step: StepState}) {
       {(step.id === 'visuals' || step.id === 'voice') && video.gates && <GateNote ctx={ctx} />}
 
       <StandardNote standard={step.standard} />
-      {step.status !== 'skip' && step.outputs.length > 0 && <div className="st-decide-bar"><Decide ctx={ctx} kind="step" id={step.id} state={step.status} blocked={standardBlock(step.standard)} /></div>}
-
-      {step.status !== 'skip' && (
-        <details className="st-runopts">
-          <summary><Text variant="body-s" tone="secondary">Run options</Text></summary>
-          <div className="st-stack">
-            {step.runner === 'claude' && <>
-              <Textarea label="Instruction for this run" hint="Optional. Open comments for this step are always included." rows={2} value={instruction} onChange={(e) => setInstruction(e.target.value)} />
-              <MicButton what="the instruction" onText={(w) => setInstruction((t) => appendSpoken(t, w))} />
-              {hasClaudeSession && <Checkbox label="Start a fresh Claude session" description="By default the run continues the last session for this step, so Claude remembers the previous round." checked={fresh} onCheckedChange={setFresh} />}
-            </>}
-            {step.runner === 'vp' && video.langs.length > 1 && step.id !== 'claims' && step.id !== 'check' &&
-              <Checkbox label={`All languages (${video.langs.join(', ')})`} description={`Off: only ${langName(ctx.lang)}, the language picked above.`} checked={allLangs} onCheckedChange={setAllLangs} />}
-            {step.id === 'render' && <Checkbox label="Final render (1080p)" description="Off: a 720p draft, much faster. Final renders must pass the visual standard." checked={final} onCheckedChange={setFinal} />}
-          </div>
-        </details>
-      )}
-
       {groups.map((g) => (
         <section key={g.key} className="st-output">
           <div className="st-row">
@@ -133,7 +112,7 @@ function StepDetail({ctx, step}: {ctx: VideoCtx; step: StepState}) {
             <Text variant="caption" tone="secondary">{g.files.length > 1 ? `${g.files.length} files` : `${g.files[0].path} · ${bytes(g.files[0].size)}`}</Text>
           </div>
           {g.files[0].kind === 'image'
-            ? <div className="st-imagegrid">{g.files.map((f) => <figure key={f.path}><FileView channel={ctx.channel} path={f.path} kind="image" version={f.mtime} /><figcaption>{f.path.split('/').pop()}</figcaption></figure>)}</div>
+            ? <ImageGrid ctx={ctx} files={g.files} />
             : g.files.map((f) => <div key={f.path} className={`st-output-body st-output-${f.kind}`} tabIndex={f.kind === 'video' || f.kind === 'audio' ? undefined : 0} aria-label={f.path}><FileView channel={ctx.channel} path={f.path} kind={f.kind === 'claims' || f.kind === 'storyboard' ? 'json' : f.kind} version={f.mtime} /></div>)}
           {g.files[0].kind === 'claims' && <Button size="sm" variant="ghost" icon="arrow-right" onClick={() => ctx.open('claims')}>Open the claims table</Button>}
           {g.files[0].kind === 'storyboard' && <Button size="sm" variant="ghost" icon="arrow-right" onClick={() => ctx.open('scenes')}>Review scene by scene</Button>}
@@ -152,6 +131,38 @@ function StepDetail({ctx, step}: {ctx: VideoCtx; step: StepState}) {
         <CommentList channel={ctx.channel} slug={ctx.slug} comments={comments} onChange={ctx.upsertComment} />
         <CommentBox channel={ctx.channel} slug={ctx.slug} target={{step: step.id}} onDone={ctx.upsertComment} />
       </section>
+
+      {step.status !== 'skip' && (
+        <div className="st-decide-bar">
+          {runOpen && (
+            <div className="st-runpanel" aria-label="Run this step">
+              {step.runner === 'claude' && <>
+                <Textarea label="Instruction for this run" hint="Optional. Open comments for this step are always included." rows={2} value={instruction} onChange={(e) => setInstruction(e.target.value)} />
+                <MicButton what="the instruction" onText={(w) => setInstruction((t) => appendSpoken(t, w))} />
+                {hasClaudeSession && <Checkbox label="Start a fresh Claude session" description="By default the run continues the last session for this step, so Claude remembers the previous round." checked={fresh} onCheckedChange={setFresh} />}
+              </>}
+              {step.runner === 'vp' && video.langs.length > 1 && step.id !== 'claims' && step.id !== 'check' &&
+                <Checkbox label={`All languages (${video.langs.join(', ')})`} description={`Off: only ${langName(ctx.lang)}, the language picked above.`} checked={allLangs} onCheckedChange={setAllLangs} />}
+              {step.id === 'render' && <Checkbox label="Final render (1080p)" description="Off: a 720p draft, much faster. Final renders must pass the visual standard." checked={final} onCheckedChange={setFinal} />}
+              <div className="st-row">
+                <Button variant="primary" size="sm" icon={step.runner === 'claude' ? 'zap' : 'play'} onClick={start}>Start run</Button>
+                <Button variant="ghost" size="sm" onClick={() => setRunOpen(false)}>Cancel</Button>
+              </div>
+            </div>
+          )}
+          {run ? (
+            <div className="st-row st-wrap st-decide"><Button icon="refresh-cw" loading disabled>{run.status === 'queued' ? 'Queued' : 'Running'}</Button><Text variant="body-s" tone="secondary">Follow it in the Claude pane.</Text></div>
+          ) : step.outputs.length > 0 ? (
+            <Decide ctx={ctx} kind="step" id={step.id} state={step.status} blocked={standardBlock(step.standard)}
+              extra={!runOpen && <Button icon={step.runner === 'claude' ? 'zap' : 'play'} variant="ghost" onClick={() => setRunOpen(true)}>{step.runner === 'claude' && comments.some((c) => c.status === 'open') ? 'Revise with comments' : 'Run again'}</Button>} />
+          ) : (
+            <div className="st-row st-wrap st-decide">
+              <Button variant="primary" icon={step.runner === 'claude' ? 'zap' : 'play'} onClick={start}>Run {step.name.toLowerCase()}</Button>
+              {!runOpen && <Button variant="ghost" onClick={() => setRunOpen(true)}>Run options</Button>}
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }
@@ -181,3 +192,20 @@ const groupOutputs = (outs: OutputFile[], lang: string) => {
   }
   return [...m.values()];
 };
+
+/** A group of images (stills, thumbnails): a grid; a click opens the viewer and ← → walk the whole group. */
+function ImageGrid({ctx, files}: {ctx: VideoCtx; files: OutputFile[]}) {
+  const [view, setView] = useState<number | null>(null);
+  const items = files.map((f) => ({src: api.file(ctx.channel, f.path, f.mtime), title: f.path}));
+  return (
+    <div className="st-imagegrid">
+      {files.map((f, i) => (
+        <figure key={f.path}>
+          <button className="st-file-image" onClick={() => setView(i)} aria-label={`Open ${f.path.split('/').pop()} in the viewer`}><img src={items[i].src} alt={f.path} loading="lazy" /></button>
+          <figcaption>{f.path.split('/').pop()}</figcaption>
+        </figure>
+      ))}
+      {view !== null && <ImageViewer items={items} index={view} onIndex={setView} onClose={() => setView(null)} />}
+    </div>
+  );
+}

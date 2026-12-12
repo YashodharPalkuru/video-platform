@@ -12,7 +12,7 @@ import {api} from '../api';
 import {appendSpoken, useDictation} from '../parts/Dictation';
 import {RunsBar} from './RunsBar';
 import {pickStep} from './StepsView';
-import {langName, useMedia} from '../format';
+import {langName, useDraft, useMedia} from '../format';
 
 export type PaneTarget = {label: string; target: CommentTarget; runStep?: string};
 
@@ -30,7 +30,7 @@ export function paneTarget(ctx: VideoCtx, tab: string, item?: string): PaneTarge
 export function ClaudePane({ctx, about, onClose, inSheet}: {ctx: VideoCtx; about: PaneTarget; onClose?: () => void; inSheet?: boolean}) {
   const touch = useMedia('(pointer: coarse)');
   const toast = useToast();
-  const [text, setText] = useState('');
+  const [text, setText] = useDraft(`pane:${ctx.channel}/${ctx.slug}/${JSON.stringify(about.target)}`);
   const [busy, setBusy] = useState<'comment' | 'run' | null>(null);
   const d = useDictation((w) => setText((t) => appendSpoken(t, w)));
   const live = ctx.video.runs.filter((r) => r.status === 'running' || r.status === 'queued');

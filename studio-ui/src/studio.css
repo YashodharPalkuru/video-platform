@@ -290,8 +290,6 @@ code { font-family: var(--fontStack-monospace); font-size: 0.92em; }
   .st-steps-pick { display: block; }
   .st-page { padding: var(--base-size-16); }
   /* Approve / Ask for changes stay in reach while you read a long output. */
-  .st-decide-bar:has(> .st-decide) { position: fixed; inset-inline: 0; bottom: 0; z-index: 20; padding: var(--base-size-12) var(--base-size-16) calc(var(--base-size-12) + env(safe-area-inset-bottom)); background: var(--bgColor-default); border-block-start: 1px solid var(--borderColor-default); }
-  .st-detail:has(.st-decide-bar > .st-decide) { padding-block-end: 168px; }
   .st-decide-bar .st-decide { gap: var(--base-size-8); }
   .st-head { align-items: flex-start; }
 }
@@ -405,3 +403,33 @@ a.st-homecard:focus-visible { outline: 2px solid var(--focus-outlineColor); }
   .st-video .st-head h1.st-t-headline-m { font-size: var(--text-title-size-medium); line-height: 1.3; }
   .st-video.is-focus .st-head-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } /* visually hidden (the h1 stays for screen readers): the title is in the top bar, the scene comes first */
 }
+
+/* Image viewer: over the whole app, image left, details right (below on phones) */
+.st-file-image, .st-still-open { all: unset; cursor: zoom-in; display: block; }
+.st-file-image:focus-visible, .st-still-open:focus-visible { outline: 2px solid var(--focus-outlineColor); outline-offset: 2px; }
+.st-file-image img { display: block; width: 100%; height: auto; border-radius: var(--borderRadius-small); border: 1px solid var(--borderColor-default); }
+.st-viewer { position: fixed; inset: 0; z-index: 150; display: grid; grid-template-rows: auto 1fr auto; background: var(--bgColor-default); }
+.st-viewer-bar { display: flex; align-items: center; gap: var(--base-size-8); padding: var(--base-size-8) var(--base-size-16); border-bottom: 1px solid var(--borderColor-default); min-width: 0; }
+.st-viewer-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.st-viewer-count { color: var(--fgColor-muted); white-space: nowrap; }
+.st-viewer-link { font-size: var(--text-body-size-small); color: var(--fgColor-accent); white-space: nowrap; }
+.st-viewer-body { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
+.st-viewer-body.has-side { grid-template-columns: minmax(0, 1fr) 360px; }
+.st-viewer-stage { all: unset; cursor: zoom-in; display: grid; place-items: center; min-height: 0; overflow: auto; background: var(--bgColor-inset); padding: var(--base-size-16); }
+.st-viewer-stage img { max-width: 100%; max-height: calc(100vh - 140px); object-fit: contain; box-shadow: var(--shadow-floating-small); }
+.st-viewer-stage.is-zoom { cursor: zoom-out; place-items: start; }
+.st-viewer-stage.is-zoom img { max-width: none; max-height: none; }
+.st-viewer-stage:focus-visible { outline: 2px solid var(--focus-outlineColor); outline-offset: -2px; }
+.st-viewer-side { overflow: auto; padding: var(--base-size-16); border-left: 1px solid var(--borderColor-default); }
+.st-viewer-keys { padding: var(--base-size-4) var(--base-size-16); color: var(--fgColor-muted); border-top: 1px solid var(--borderColor-muted); }
+@media (max-width: 767px) {
+  .st-viewer-body.has-side { grid-template-columns: 1fr; grid-template-rows: auto 1fr; overflow: auto; }
+  .st-viewer-side { border-left: 0; border-top: 1px solid var(--borderColor-default); overflow: visible; }
+  .st-viewer-stage { overflow: visible; } .st-viewer-stage img { max-height: 50vh; }
+  .st-viewer-keys, .st-viewer-link, .st-viewer-count { display: none; }
+}
+
+/* Step page: one action bar at the end of the step, stuck to the bottom of the screen while you read */
+.st-decide-bar { position: sticky; bottom: 0; z-index: 10; display: grid; gap: var(--base-size-12); padding: var(--base-size-12) 0; background: var(--bgColor-default); border-top: 1px solid var(--borderColor-default); }
+.st-runpanel { display: grid; gap: var(--base-size-12); max-width: 640px; padding: var(--base-size-12) var(--base-size-16); border: 1px solid var(--borderColor-default); border-radius: var(--borderRadius-medium); background: var(--bgColor-muted); }
+.st-gate { border-style: solid; border-color: var(--borderColor-muted); background: var(--bgColor-muted); }

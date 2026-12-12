@@ -25,7 +25,9 @@ export type VideoCtx = {
 export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelInfo; slug: string; route: Route; onChanged: () => void}) {
   const [video, setVideo] = useState<VideoState | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [lang, setLang] = useState<string | null>(null);
+  const langKey = `vp-studio-lang:${channel.id}/${slug}`;
+  const [lang, setLangState] = useState<string | null>(() => { try { return localStorage.getItem(langKey); } catch { return null; } });
+  const setLang = (l: string) => { setLangState(l); try { localStorage.setItem(langKey, l); } catch { /* private mode */ } };
   /** The Claude pane sits beside the page from 1280 px (remembered per browser); narrower, it opens as a sheet. */
   const wide = useMedia('(min-width: 1280px)');
   const [paneOpen, setPaneOpenState] = useState(() => { try { return localStorage.getItem('vp-studio-pane') !== 'closed'; } catch { return true; } });

@@ -3,13 +3,13 @@ import {useState} from 'react';
 import {Button, Icon, Text, Textarea, useToast} from '../ui';
 import type {Comment} from '../../../src/studio/api-types';
 import {api} from '../api';
-import {ago, secs} from '../format';
+import {ago, secs, useDraft} from '../format';
 import {appendSpoken, MicButton} from './Dictation';
 
 export type CommentTarget = {step?: string; scene?: string; lang?: string; time?: number; file?: string};
 
 export function CommentBox({channel, slug, target, onDone, placeholder, autoFocus}: {channel: string; slug: string; target: CommentTarget; onDone: (c: Comment) => void; placeholder?: string; autoFocus?: boolean}) {
-  const [text, setText] = useState('');
+  const [text, setText] = useDraft(`comment:${channel}/${slug}/${target.step ?? ''}/${target.scene ?? ''}/${target.lang ?? ''}/${target.file ?? ''}`);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const submit = async () => {
