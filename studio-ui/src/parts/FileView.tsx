@@ -1,6 +1,6 @@
 /** Shows one output file by kind: markdown, image, video, audio, JSON, claims or plain text. */
 import {useEffect, useState} from 'react';
-import {Alert, Skeleton} from '@studio/monodot-react';
+import {Alert, Skeleton} from '../ui';
 import {api} from '../api';
 import {Markdown} from './Markdown';
 import type {OutputKind} from '../../../src/studio/api-types';

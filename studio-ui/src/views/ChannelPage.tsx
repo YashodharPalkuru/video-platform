@@ -1,9 +1,9 @@
 /** Channel overview: every video with its current step, plus the channel's extension panels (ledger, analytics...). */
-import {Badge, Button, Card, Dialog, EmptyState, Input, Progress, Table, Tabs, Text, Textarea, useToast} from '@studio/monodot-react';
+import {Badge, Button, Dialog, EmptyState, Icon, Input, Table, Tabs, Text, Textarea, useToast} from '../ui';
 import {api} from '../api';
-import type {ChannelInfo, WorkspaceInfo} from '../../../src/studio/api-types';
-import {go} from '../route';
-import {Status} from '../status';
+import type {ChannelInfo, VideoSummary, WorkspaceInfo} from '../../../src/studio/api-types';
+import {go, href} from '../route';
+import {ProgressDots, Status, statusLabel} from '../status';
 import {ago, langName} from '../format';
 import {ExtensionPanel} from './ExtensionPanel';
 import {useState} from 'react';
@@ -12,19 +12,14 @@ export function ChannelPage({channel, ws, onCreated}: {channel: ChannelInfo; ws:
   const [tab, setTab] = useState('videos');
   const [creating, setCreating] = useState(false);
   if (channel.error) return <EmptyState title={`${channel.name}: channel.yaml has a problem`} body={channel.error} />;
-  const waiting = channel.videos.filter((v) => v.current && (v.current.status === 'review' || v.current.status === 'stale')).length;
-  const videos = (
+    const videos = (
     <div className="st-stack">
-      <div className="st-stats">
-        <Card label="Videos" value={channel.videos.length} />
-        <Card label="Waiting for you" value={waiting} />
-        <Card label="Open comments" value={channel.videos.reduce((a, v) => a + v.openComments, 0)} />
-      </div>
+      <NeedsYouHome channel={channel} onNew={() => setCreating(true)} />
       {channel.videos.length ? (
         <Table caption="Videos" rowKey="slug" rows={channel.videos.map((v) => ({...v, key: v.slug}))} columns={[
           {key: 'title', label: 'Video', render: (v) => <a href={`#/${channel.id}/${v.slug}`} className="st-link-strong">{v.title}</a>},
           {key: 'current', label: 'Next', render: (v) => v.current ? <span className="st-row"><Text variant="body-s">{v.current.name}</Text><Status value={v.current.status} /></span> : <Text variant="body-s">Done</Text>},
-          {key: 'progress', label: 'Approved', render: (v) => <span className="st-row"><Progress label={`${v.progress.done} of ${v.progress.total} steps approved`} value={v.progress.done} max={v.progress.total} variant="dots" segments={v.progress.total} /></span>},
+          {key: 'progress', label: 'Approved', render: (v) => <span className="st-row"><ProgressDots video={v} /><Text variant="body-s" tone="secondary">{v.progress.done}/{v.progress.total}</Text></span>},
           {key: 'langs', label: 'Languages', render: (v) => v.langs.map(langName).join(', ')},
           {key: 'updated', label: 'Changed', render: (v) => ago(v.updated)},
         ]} />
@@ -42,7 +37,7 @@ export function ChannelPage({channel, ws, onCreated}: {channel: ChannelInfo; ws:
         </div>
         <div className="st-row st-wrap">
           {(channel.languages ?? []).map((l) => <Badge key={l} variant="outline">{langName(l)}</Badge>)}
-          <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>New video</Button>
+          <Button icon="plus" onClick={() => setCreating(true)}>New video</Button>
         </div>
       </header>
       <NewVideo channel={channel.id} open={creating} onClose={() => setCreating(false)} onCreated={onCreated} />
@@ -76,5 +71,44 @@ function NewVideo({channel, open, onClose, onCreated}: {channel: string; open: b
         <Textarea label="Idea" optional rows={3} value={idea} onChange={(e) => setIdea(e.target.value)} hint="A line or two for the Topic step: the angle, who it is for." />
       </div>
     </Dialog>
+  );
+}
+
+/**
+ * The home card: one number (how many things wait for you), one main button (the next one), and the list.
+ * A video waits for you when its current step is ready for review or changed since approval, or Claude replied to a comment.
+ */
+function NeedsYouHome({channel, onNew}: {channel: ChannelInfo; onNew: () => void}) {
+  const waits = (v: VideoSummary) => !!v.current && (v.current.status === 'review' || v.current.status === 'stale');
+  const waiting = channel.videos.filter(waits).sort((a, b) => b.updated - a.updated);
+  const comments = channel.videos.reduce((a, v) => a + v.openComments, 0);
+  const next = waiting[0];
+  return (
+    <section className={`st-home${waiting.length ? '' : ' is-clear'}`} aria-labelledby="home-title">
+      <div className="st-home-count">
+        <span className="st-home-n">{waiting.length}</span>
+        <div>
+          <Text as="h2" variant="title" id="home-title">{waiting.length === 1 ? 'video needs you' : 'videos need you'}</Text>
+          <Text variant="body-s" tone="secondary">{channel.videos.length} video{channel.videos.length === 1 ? '' : 's'} · {comments} open comment{comments === 1 ? '' : 's'}</Text>
+        </div>
+      </div>
+      <div className="st-home-next">
+        {next
+          ? <Button variant="primary" size="lg" labelWrap trailingIcon="arrow-right" onClick={() => go({channel: channel.id, slug: next.slug, tab: 'steps', item: next.current!.id})}>Review {next.current!.name.toLowerCase()}: {next.title}</Button>
+          : <Button variant="primary" size="lg" icon="plus" onClick={onNew}>New video</Button>}
+        {!next && <Text variant="body-s" tone="secondary">Nothing waits for you. Start a video, or open one and run its next step.</Text>}
+      </div>
+      {waiting.length > 1 && (
+        <ul className="st-home-list">
+          {waiting.slice(1, 6).map((v) => (
+            <li key={v.slug}>
+              <a href={href({channel: channel.id, slug: v.slug, tab: 'steps', item: v.current!.id})}>
+                <Icon name="eye" /><span className="st-grow">{v.title}</span><Text variant="caption" tone="secondary">{v.current!.name} · {statusLabel(v.current!.status).toLowerCase()}</Text>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

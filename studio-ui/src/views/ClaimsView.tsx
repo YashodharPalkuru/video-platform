@@ -1,6 +1,6 @@
 /** The claims sheet as a table: every number, its source and status. Verifying stays a person's job. */
 import {useState} from 'react';
-import {Chip, Table, Text} from '@studio/monodot-react';
+import {Chip, Table, Text} from '../ui';
 import type {Claim} from '../../../src/studio/api-types';
 import type {VideoCtx} from './VideoPage';
 

@@ -2,23 +2,26 @@
  * Top-right channel profile menu: which YouTube channel this tab works on, switch or create one, open its profile,
  * skills and setup, and the theme. Each browser tab keeps its own channel (it is in the URL).
  */
-import {Avatar, Icon, Popover, SegmentedControl, Text, useTheme} from '@studio/monodot-react';
+import {useState} from 'react';
+import {Avatar, Icon, Popover, SegmentedControl, Select, Text, useTheme} from '../ui';
+import {DICTATION_LANGS, getDictationLang, setDictationLang, speechSupported} from '../parts/Dictation';
 import type {ChannelInfo, WorkspaceInfo} from '../../../src/studio/api-types';
 import {go, href, PAGE} from '../route';
 
 export function ProfileMenu({ws, channel}: {ws: WorkspaceInfo; channel?: ChannelInfo}) {
-  const {preference, setTheme} = useTheme({fallback: 'dark'});
+  const {preference, setTheme} = useTheme();
   const claude = ws.claude;
+  const [dictation, setDictation] = useState(getDictationLang);
   const claudeOk = !!claude?.available && !/not signed in/.test(claude.auth ?? '');
   return (
     <Popover className="st-profile" align="end" label="Channel profile and settings"
       trigger={<span className="st-profile-trigger">
         <Avatar name={channel?.name ?? 'No channel'} size="sm" />
+        <span className="st-sr">Channel and settings: </span>
         <span className="st-profile-name">
           <span className="st-profile-title">{channel?.name ?? 'No channel yet'}</span>
           {channel?.handle && <span className="st-profile-handle">{channel.handle}</span>}
         </span>
-        <Icon name="chevron-down" size="sm" />
       </span>}>
       <div className="st-menu">
         {ws.channels.length > 0 && (
@@ -49,6 +52,12 @@ export function ProfileMenu({ws, channel}: {ws: WorkspaceInfo; channel?: Channel
         <div className="st-menu-group">
           <SegmentedControl label="Theme" fill value={preference} onChange={(v) => setTheme(v as 'light' | 'dark' | 'system')}
             options={[{value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}, {value: 'system', label: 'Auto', description: 'Follow the system setting'}]} />
+        </div>
+        <div className="st-menu-group">
+          {speechSupported()
+            ? <Select label="Dictation language" hint="For the mic buttons and hold V to talk." value={dictation} options={DICTATION_LANGS}
+                onChange={(e) => { setDictationLang(e.target.value); setDictation(e.target.value); }} />
+            : <Text variant="caption" tone="secondary">This browser has no speech input. Use Chrome or Safari, or macOS dictation (press Fn twice) in any box.</Text>}
         </div>
       </div>
     </Popover>

@@ -1,3 +1,5 @@
+import {useEffect, useState} from 'react';
+
 export const ago = (ms?: number | string) => {
   if (!ms) return '';
   const t = typeof ms === 'string' ? Date.parse(ms) : ms;
@@ -13,3 +15,10 @@ export const LANG_NAMES: Record<string, string> = {en: 'English', hi: 'Hindi', t
 export const langName = (l: string) => LANG_NAMES[l] ?? l.toUpperCase();
 /** 0:07, 1:23, 12:05: fixed-width clock for timelines. */
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+/** True while a media query matches (window width, pointer...). */
+export function useMedia(query: string) {
+  const [m, setM] = useState(() => matchMedia(query).matches);
+  useEffect(() => { const q = matchMedia(query); const on = () => setM(q.matches); on(); q.addEventListener('change', on); return () => q.removeEventListener('change', on); }, [query]);
+  return m;
+}

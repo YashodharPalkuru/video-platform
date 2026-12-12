@@ -1,6 +1,6 @@
 /** Promise-style confirm on the design-system Dialog (no browser confirm()). */
 import {createContext, useCallback, useContext, useRef, useState, type ReactNode} from 'react';
-import {Button, Dialog, Text} from '@studio/monodot-react';
+import {Button, Dialog, Text} from '../ui';
 
 type Ask = (o: {title: string; body?: ReactNode; ok?: string}) => Promise<boolean>;
 const Ctx = createContext<Ask>(async () => false);

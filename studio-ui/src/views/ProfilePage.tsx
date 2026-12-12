@@ -3,7 +3,7 @@
  * kept in the channel's .env), Rules (CLAUDE.md + playbook/, what Claude follows for this channel). Edit any time.
  */
 import {useCallback, useEffect, useState} from 'react';
-import {Alert, Button, Icon, Input, RadioGroup, Select, Skeleton, Tabs, Text, Textarea, useToast} from '@studio/monodot-react';
+import {Alert, Button, Icon, Input, RadioGroup, Select, Skeleton, Tabs, Text, Textarea, useToast} from '../ui';
 import type {ChannelInfo, ChannelProfile, ChannelSettings, KeyStatus} from '../../../src/studio/api-types';
 import {api} from '../api';
 import {go, PAGE} from '../route';

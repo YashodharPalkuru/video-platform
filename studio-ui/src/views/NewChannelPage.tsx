@@ -4,7 +4,7 @@
  * profile on "Finish setup" (packages, voice keys, rules).
  */
 import {useState} from 'react';
-import {Alert, Button, Input, RadioGroup, Text, Textarea, useToast} from '@studio/monodot-react';
+import {Alert, Button, Input, RadioGroup, Text, Textarea, useToast} from '../ui';
 import {api} from '../api';
 import {SetupChecks} from './SetupPage';
 

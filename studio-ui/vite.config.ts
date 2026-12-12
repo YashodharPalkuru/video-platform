@@ -5,6 +5,6 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   plugins: [react()],
   base: './',
-  build: {outDir: 'dist', emptyOutDir: true, chunkSizeWarningLimit: 900},
+  build: {outDir: 'dist', emptyOutDir: true, chunkSizeWarningLimit: 1100},
   server: {proxy: {'/api': {target: `http://127.0.0.1:${process.env.STUDIO_PORT ?? 4318}`, headers: {host: 'localhost'}}}},
 });

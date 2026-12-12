@@ -1,6 +1,6 @@
 /** Draws an extension's panel (src/studio/extension.ts): data sections, no extension code runs in the browser. */
 import {useEffect, useState} from 'react';
-import {Alert, Button, Card, Skeleton, Table, Text, useToast} from '@studio/monodot-react';
+import {Alert, Button, Card, Skeleton, Table, Text, useToast} from '../ui';
 import type {PanelRef} from '../../../src/studio/api-types';
 import type {PanelView, Section} from '../../../src/studio/extension';
 import {api} from '../api';

@@ -1,6 +1,6 @@
 /** Skills and rules: the platform skills every Claude run loads (read-only), and the channel file that adjusts each. */
 import {useEffect, useState} from 'react';
-import {Alert, Skeleton, Table, Text} from '@studio/monodot-react';
+import {Alert, Skeleton, Table, Text} from '../ui';
 import type {ChannelInfo, SkillInfo} from '../../../src/studio/api-types';
 import {api} from '../api';
 import {href, PAGE} from '../route';

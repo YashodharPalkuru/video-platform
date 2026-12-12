@@ -1,6 +1,6 @@
 /** Every comment on the video, newest first: what is open, what a run addressed (check it), what is resolved. */
 import {useState} from 'react';
-import {Chip, EmptyState} from '@studio/monodot-react';
+import {Chip, EmptyState} from '../ui';
 import type {Comment} from '../../../src/studio/api-types';
 import type {VideoCtx} from './VideoPage';
 import {CommentBox, CommentList} from '../parts/Comments';
