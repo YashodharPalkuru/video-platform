@@ -1,6 +1,6 @@
 /** Shell: channel + video list on the left, the selected video on the right. Data: /api/workspace, then /api/.../videos/<slug>. */
 import {useCallback, useEffect, useState} from 'react';
-import {Alert, EmptyState, IconButton, Select, Sidebar, Skeleton, Text, useTheme} from '@studio/monodot-react';
+import {Alert, EmptyState, SegmentedControl, Select, Sidebar, Skeleton, Text, useTheme} from '@studio/monodot-react';
 import type {WorkspaceInfo} from '../../src/studio/api-types';
 import {api} from './api';
 import {go, useRoute} from './route';
@@ -44,7 +44,7 @@ export function App() {
 }
 
 function SideFoot({ws}: {ws: WorkspaceInfo}) {
-  const {theme, setTheme} = useTheme({fallback: 'dark'});
+  const {preference, setTheme} = useTheme({fallback: 'dark'});
   return (
     <div className="st-side-foot">
       <ul className="st-repos" aria-label="Workspace repos">
@@ -54,8 +54,8 @@ function SideFoot({ws}: {ws: WorkspaceInfo}) {
           </li>
         ))}
       </ul>
-      <IconButton icon={theme === 'dark' ? 'sun' : 'moon'} label={theme === 'dark' ? 'Light theme' : 'Dark theme'} size="sm"
-        onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />
+      <SegmentedControl label="Theme" fill value={preference} onChange={(v) => setTheme(v as 'light' | 'dark' | 'system')}
+        options={[{value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}, {value: 'system', label: 'Auto', description: 'Follow the system setting'}]} />
     </div>
   );
 }

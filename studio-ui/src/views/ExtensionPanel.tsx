@@ -54,5 +54,5 @@ function SectionView({s, channel, slug, panel, onRun}: {s: Section; channel: str
         </div>);
     }
   })();
-  return <section className="st-section">{s.kind !== 'alert' && s.title && <Text as="h3" variant="title">{s.title}</Text>}{body}</section>;
+  return <section className="st-section">{s.kind !== 'alert' && s.title && <Text as="h2" variant="title">{s.title}</Text>}{body}</section>;
 }

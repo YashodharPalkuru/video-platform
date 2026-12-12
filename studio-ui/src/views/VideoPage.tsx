@@ -44,7 +44,12 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
   if (err) return <Alert variant="error" title={`Could not load ${slug}`}>{err}</Alert>;
   if (!video || !ctx) return <div className="st-page"><Skeleton width="40%" height={32} /><Skeleton height={240} /></div>;
 
-  const tab = route.tab ?? 'steps';
+  // Review tabs come first; every tool panel (QA, Shorts, YouTube, queue, costs, files...) sits under one Tools tab.
+  // Old links (#/ch/slug/x-<ext>-<panel>) still open the right tool.
+  const tools = video.panels.map((p) => ({id: `x-${p.ext}-${p.id}`, label: p.title, content: <ExtensionPanel channel={channel.id} slug={slug} panel={p} refreshKey={video.runs.length} onRun={refresh} />}));
+  const asTool = route.tab?.startsWith('x-') ? route.tab : route.tab === 'tools' ? route.item : undefined;
+  const tool = tools.find((t) => t.id === asTool)?.id ?? tools[0]?.id;
+  const tab = asTool ? 'tools' : route.tab ?? 'steps';
   const open = video.comments.filter((c) => c.status !== 'resolved').length;
   const tabs = [
     {id: 'steps', label: 'Steps', content: <StepsView ctx={ctx} item={route.item} />},
@@ -52,7 +57,12 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
     {id: 'watch', label: 'Watch', content: <WatchView ctx={ctx} />},
     {id: 'claims', label: `Claims${video.claims ? ` · ${video.claims.length}` : ''}`, content: <ClaimsView ctx={ctx} />, disabled: !video.claims},
     {id: 'comments', label: `Comments${open ? ` · ${open}` : ''}`, content: <CommentsView ctx={ctx} />},
-    ...video.panels.map((p) => ({id: `x-${p.ext}-${p.id}`, label: p.title, content: <ExtensionPanel channel={channel.id} slug={slug} panel={p} refreshKey={video.runs.length} onRun={refresh} />})),
+    ...(tools.length ? [{id: 'tools', label: `Tools · ${tools.length}`, content: (
+      <div className="st-tools">
+        <Tabs label="Tools" value={tool} onChange={(id) => go({channel: channel.id, slug, tab: 'tools', item: id})}
+          tabs={tools.map((t) => ({...t, content: t.id === tool ? t.content : null}))} />
+      </div>
+    )}] : []),
   ];
   return (
     <div className="st-page">
@@ -63,7 +73,7 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
           <div className="st-row">
             <Progress label={`${video.progress.done} of ${video.progress.total} steps approved`} value={video.progress.done} max={video.progress.total} variant="dots" segments={video.progress.total} />
             <Text variant="caption" tone="secondary">{video.progress.done} of {video.progress.total} approved</Text>
-            {video.theme && <Badge variant="outline">{video.theme} theme</Badge>}
+            {video.theme && <Badge variant="outline">{video.theme} video theme</Badge>}
           </div>
         </div>
         {video.langs.length > 1 && (
