@@ -13,18 +13,18 @@ import type {RunState} from '../src/studio/api-types';
 const step = {id: 'script', name: 'Script', gate: 'facts sourced, hook in 10 s', skill: 'script'};
 
 test('brief prompt: role, notes, why it runs, notes JSON at the end', () => {
-  const p = briefPrompt({slug: 'gps', videosDir: 'videos', step, langs: ['en', 'te'], notes: 'Owner: no jargon in the hook.', started: true, instruction: 'Fix the 184 wpm pace', why: 'Changes were asked for', tries: 1});
-  assert.match(p, /video lead for the video "gps"/);
+  const p = briefPrompt({slug: 'tides', videosDir: 'videos', step, langs: ['en', 'te'], notes: 'Owner: no jargon in the hook.', started: true, instruction: 'Fix the 184 wpm pace', why: 'Changes were asked for', tries: 1});
+  assert.match(p, /video lead for the video "tides"/);
   assert.match(p, /Your notes so far[\s\S]*no jargon/);
   assert.match(p, /run 2 of this step/);
   assert.match(p, /Fix the 184 wpm pace/);
   assert.match(p, /"notes"/);
   // A new session after a handover is told it is taking over.
-  assert.match(briefPrompt({slug: 'gps', videosDir: 'videos', step, langs: ['en'], notes: 'x', started: false, tries: 0}), /taking over as lead/);
+  assert.match(briefPrompt({slug: 'tides', videosDir: 'videos', step, langs: ['en'], notes: 'x', started: false, tries: 0}), /taking over as lead/);
 });
 
 test('lead review: worker report inside, same verdict line Autopilot parses, plus notes', () => {
-  const p = leadReviewPrompt({slug: 'gps', videosDir: 'videos', step, langs: ['en'], notes: '', started: false, files: ['videos/gps/script.md'], report: 'Wrote script.md, 812 words'});
+  const p = leadReviewPrompt({slug: 'tides', videosDir: 'videos', step, langs: ['en'], notes: '', started: false, files: ['videos/tides/script.md'], report: 'Wrote script.md, 812 words'});
   assert.match(p, /worker's report:\nWrote script.md/);
   assert.match(p, /"approve": true or false/);
   const answer = 'Hook is fine.\n{"approve": false, "reason": "Claim C3 has no source", "fix": "Source C3 {#c3}", "notes": "Hook approved. C3 needs a source."}';
@@ -33,24 +33,24 @@ test('lead review: worker report inside, same verdict line Autopilot parses, plu
 });
 
 test('brief: text before the JSON line is the brief, the JSON carries notes', () => {
-  const r = parseBrief('Write for a 12-year-old. Keep {#gps1} markers.\n\n{"notes": "Decided: 6 min, US angle."}');
-  assert.equal(r.brief, 'Write for a 12-year-old. Keep {#gps1} markers.');
+  const r = parseBrief('Write for a 12-year-old. Keep {#tides1} markers.\n\n{"notes": "Decided: 6 min, US angle."}');
+  assert.equal(r.brief, 'Write for a 12-year-old. Keep {#tides1} markers.');
   assert.equal(r.notes, 'Decided: 6 min, US angle.');
   assert.deepEqual(parseBrief('Just a brief'), {brief: 'Just a brief', notes: undefined});
 });
 
 test('worker prompt carries the brief (Autopilot) or the notes (owner run), and reports back', () => {
-  const base = {step, slug: 'gps', videosDir: 'videos', runId: 'q1', comments: [], langs: ['en']};
+  const base = {step, slug: 'tides', videosDir: 'videos', runId: 'q1', comments: [], langs: ['en']};
   assert.match(claudePrompt({...base, lead: {brief: 'Respect the 6 min target'}}), /Brief from the video lead[\s\S]*6 min target/);
   assert.match(claudePrompt({...base, lead: {notes: 'No jargon'}}), /lead's notes on this video[\s\S]*No jargon/);
   assert.match(claudePrompt({...base, lead: {}}), /report for the video lead/);
   assert.doesNotMatch(claudePrompt(base), /video lead/);
 });
 
-const run = (o: Partial<RunState>): RunState => ({id: 'r', channel: 'c', slug: 'gps', step: 'lead:script', runner: 'claude', label: 'Lead briefs Script', status: 'done', queuedAt: '2026-12-12T16:00:00Z', command: '', log: [], ...o});
+const run = (o: Partial<RunState>): RunState => ({id: 'r', channel: 'c', slug: 'tides', step: 'lead:script', runner: 'claude', label: 'Lead briefs Script', status: 'done', queuedAt: '2026-12-12T16:00:00Z', command: '', log: [], ...o});
 
 test('sync: newest finished lead run sets the notes; past the context limit the lead hands over to a new session', () => {
-  const s = {...newLead('gps', '2026-12-12T15:00:00Z')};
+  const s = {...newLead('tides', '2026-12-12T15:00:00Z')};
   const runs = [
     run({id: 'a', endedAt: '2026-12-12T16:01:00Z', result: 'brief\n{"notes": "old"}'}),
     run({id: 'b', step: 'review:script', label: 'Lead checks Script', endedAt: '2026-12-12T16:05:00Z', result: '{"approve": true, "reason": "ok", "notes": "Script approved; 6 min."}', contextTokens: 40_000}),
@@ -75,7 +75,7 @@ test('session flags: --session-id first, --resume once the marker exists', () =>
   assert.deepEqual(resolveLeadArgs(args, () => false).args, ['-p', 'x', '--session-id', 'uuid-1']);
   assert.deepEqual(resolveLeadArgs(args, () => true).args, ['-p', 'x', '--resume', 'uuid-1']);
   assert.deepEqual(resolveLeadArgs(['-p', 'y'], () => true), {args: ['-p', 'y']});
-  assert.equal(leadSlot('how-gps-works'), 'lead-how-gps-works');
+  assert.equal(leadSlot('how-tides-work'), 'lead-how-tides-work');
 });
 
 test('executor: the first lead run creates the session, the next resumes it; context size is kept', async () => {
@@ -86,9 +86,9 @@ test('executor: the first lead run creates the session, the next resumes it; con
   writeFileSync(bin, `#!/bin/sh\necho "$@" >> '${join(dir, 'args.txt')}'\ncat '${join(dir, 'stream.jsonl')}'\n`);
   chmodSync(bin, 0o755);
   const store = new LeadStore(join(dir, 'lead'));
-  const lead = store.ensure('gps');
+  const lead = store.ensure('tides');
   const exec = createExecutor({claudeBin: bin});
-  const job = {id: 'j', slug: 'gps', step: 'lead:script', kind: 'claude' as const, args: ['-p', 'brief', LEAD_SESSION_ARG, lead.session, store.marker(lead)], after: [], slot: leadSlot('gps')};
+  const job = {id: 'j', slug: 'tides', step: 'lead:script', kind: 'claude' as const, args: ['-p', 'brief', LEAD_SESSION_ARG, lead.session, store.marker(lead)], after: [], slot: leadSlot('tides')};
   const r1 = await exec(job, {root: dir, log: join(dir, 'l1.log'), env: {}, confirmPaid: false} as never).done;
   assert.equal(r1.code, 0);
   assert.equal(r1.meta?.contextTokens, 5100);
