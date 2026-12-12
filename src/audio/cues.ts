@@ -28,7 +28,7 @@ export const TRANSITION_SOUND: Record<string, SoundRole | null> = {
 /** Component name -> role for its entry (at the scene's first beat). Names from @studio/video-core; channels can add their own. */
 export const COMPONENT_SOUND: Record<string, SoundRole> = {
   Annotate: 'draw', LineChart: 'draw', Pictogram: 'tick', Counter: 'tick', BigReveal: 'focus', BigNumber: 'focus', Puppet: 'paper', Cutout: 'paper',
-  CardRow: 'paper', PinBoard: 'pop', Callouts: 'pop', Chips: 'pop', FullBleed: 'shutter', Photo: 'shutter', Compare: 'slide', MapZoom: 'whoosh', Parallax: 'whoosh',
+  CardRow: 'paper', PinBoard: 'pop', Callouts: 'pop', Chips: 'pop', FullBleed: 'shutter', Photo: 'shutter', Compare: 'slide', MapZoom: 'whoosh', Parallax: 'whoosh', Character: 'pop', Object3D: 'whoosh',
 };
 
 type CueScene = {id: string; component: string; motion?: {transition?: string}; sfx?: {sound: string; at?: string | number}[]; props?: unknown};

@@ -35,6 +35,8 @@ export const LIBRARY: LibraryItem[] = [
   {name: 'MapZoom', kind: 'layout', use: 'one zoom from country or city to the street, with pins (where it happened); @studio/video-geo'},
   {name: 'LineChart', kind: 'layout', use: 'a trend over time with one highlighted point'},
   {name: 'Pictogram', kind: 'layout', use: '"7 in 10" as icons the viewer can count'},
+  {name: 'Object3D', kind: 'layout', use: 'a real 3D object on a turntable, drawn as a technical illustration (a mechanism a photo cannot show); @studio/video-geo'},
+  {name: 'Character', kind: 'detail', use: 'the presenter, about 1 scene in 10: think (asks), point (look here), surprised (twist), facepalm (the mistake); costume per topic'},
   {name: 'Headline', kind: 'detail', use: 'section titles and theses: words arrive one by one, *starred* words in the accent serif italic'},
   {name: 'Annotate', kind: 'detail', use: 'marker circle, underline, arrow, box, cross or tick drawn over an image at the word that names it'},
   {name: 'HandLabel', kind: 'detail', use: 'a short handwritten-style note beside an Annotate arrow (3-6 words)'},
