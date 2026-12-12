@@ -150,6 +150,8 @@ test('server: reads a workspace, refuses writes without its header, records deci
     const q = JSON.parse(readFileSync(join(ws, 'chan/out/queue', claims.id, 'queue.json'), 'utf8'));
     assert.equal(q.origin.by, 'studio');
     assert.equal(q.jobs[0].slot, 'light');
+    assert.equal(q.jobs[0].args[0], '@studio-vp', "the fact check runs with the studio's own vp, not the channel's pin");
+    assert.ok(st.log.some((l: string) => /script fact check|no script/.test(l)), `script mode ran: ${st.log.slice(-3).join(' | ')}`);
     assert.ok(st.log.length > 0, 'log read from the queue job log');
     assert.equal((await (await fetch(vurl)).json()).runs[0].id, claims.id, 'run history comes from the queue folder');
     // A render below the visual standard can't be approved (the UI disables the button; the server refuses too).

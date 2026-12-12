@@ -29,7 +29,8 @@ export const createExecutor = (o: ExecutorOptions = {}): Executor => (job, {root
   const out = createWriteStream(log, {flags: 'a'});
   const claude = job.kind === 'claude';
   const args = [...job.args, ...(job.paid && confirmPaid ? ['--confirm'] : [])];
-  const cmd = claude ? [o.claudeBin ?? 'claude', ...args] : (o.vpCommand?.(root, args) ?? [process.execPath, defaultVpBin(), ...args]);
+  // '@studio-vp' (a studio step that runs with the studio's own vp): without the studio, this process's vp is that vp.
+  const cmd = claude ? [o.claudeBin ?? 'claude', ...args] : (o.vpCommand?.(root, args) ?? [process.execPath, defaultVpBin(), ...(args[0] === '@studio-vp' ? args.slice(1) : args)]);
   out.write(`\n=== ${new Date().toISOString()} ${claude ? 'claude -p' : `vp ${args.join(' ')}`}\n`);
   // No __pycache__ in the platform's skill folders when a run calls their Python helpers.
   const childEnv = {...process.env, ...env, FORCE_COLOR: '0', PYTHONDONTWRITEBYTECODE: '1'};

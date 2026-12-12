@@ -18,6 +18,8 @@ import {claudeBin, claudeStatus, type ClaudeStatus} from '../src/studio/setup';
 
 export type RunnerOpts = {platform: string; design?: string; workspace: string};
 const MAX_LOG = 200;
+/** First arg of a job that runs with the studio's own vp (src/studio/steps.ts platformVp). */
+const PLATFORM_VP = '@studio-vp';
 const NOISE = /Memory reported|docker run|lower amount|differing memory|^=== /;
 
 export class Runner {
@@ -91,6 +93,11 @@ export class Runner {
 
   /** vp for this channel: its own pinned copy (node_modules/.bin/vp) when installed, else the workspace's platform repo. */
   private vp(root: string, args: string[]) {
+    // PLATFORM_VP first arg (set by start() for platformVp steps; kept in queue.json so a resumed job does the same).
+    if (args[0] === PLATFORM_VP) {
+      const rest = args.slice(1);
+      return {cmd: [process.execPath, join(this.opts.platform, 'cli', 'vp.mjs'), '--channel', root, ...rest], shown: `vp ${rest.join(' ')} (studio's vp)`};
+    }
     const own = join(root, 'node_modules', '@studio', 'video-platform', 'cli', 'vp.mjs');
     const scoped = existsSync(join(root, 'node_modules')) ? readdirSync(join(root, 'node_modules')).filter((d) => d.startsWith('@')).map((d) => join(root, 'node_modules', d, 'video-platform', 'cli', 'vp.mjs')).find(existsSync) : undefined;
     const bin = [own, scoped].find((f) => f && existsSync(f)) ?? join(this.opts.platform, 'cli', 'vp.mjs');
@@ -131,7 +138,7 @@ export class Runner {
         const args = step.vp!.map((a) => a.replace('{slug}', o.slug));
         if (langs.length && step.id !== 'claims' && step.id !== 'check') args.push('--lang', langs.join(','));
         if (step.id === 'render' && o.extra?.final) args.splice(args.indexOf('--draft'), 1);
-        job = {slug: o.slug, step: step.id, args, after: []};
+        job = {slug: o.slug, step: step.id, args: step.platformVp ? [PLATFORM_VP, ...args] : args, after: []};
         origin = {by: 'studio', channel: o.channel, slug: o.slug, step: step.id, runner: 'vp', label: step.name, command: `vp ${args.join(' ')}`};
       } else {
         const info = this.claudeInfo();
@@ -154,7 +161,7 @@ export class Runner {
     }
     const jobId = `${o.slug}.${String(origin.step).toLowerCase().replace(/[^\w.-]+/g, '-')}`;
     const spec: QueueSpec = {version: 1, id, createdAt: new Date().toISOString(), title: `studio · ${o.slug} · ${origin.label}`, channelRoot: o.root,
-      options: {steps: [job.step]}, jobs: [{...job, id: jobId, slot: job.slot ?? slotFor(job.args)}], origin};
+      options: {steps: [job.step]}, jobs: [{...job, id: jobId, slot: job.slot ?? slotFor(job.args[0] === PLATFORM_VP ? job.args.slice(1) : job.args)}], origin};
     const store = this.store(o.root);
     store.create(spec);
     if (prompt) writeFileSync(store.logFile(id, jobId), `prompt:\n${prompt}\n`);

@@ -28,6 +28,11 @@ export type StepDef = {
   skill?: string;
   /** vp arguments (runner vp); {slug} is replaced. The app adds --lang when one language is picked. */
   vp?: string[];
+  /**
+   * Runs with the studio's own vp, not the channel's pinned copy: the step relies on flags or files that come with
+   * this studio version (a check or gate, not something that renders the video). Other vp steps keep the pin.
+   */
+  platformVp?: boolean;
   outputs: OutputSpec[];
   /** What the owner checks before approving. */
   gate: string;
@@ -51,7 +56,7 @@ export const STEPS: StepDef[] = [
     outputs: [{label: 'Research notes', path: '{videos}/{slug}/research.md', kind: 'md'}, {label: 'Claims sheet', path: '{videos}/{slug}/claims.json', kind: 'claims'}]},
   {id: 'script', stage: 'write', needs: ['research'], name: 'Script', runner: 'claude', skill: 'video-script', gate: 'Read it aloud; add your own view',
     outputs: [{label: 'Script', path: '{videos}/{slug}/script.md', kind: 'md'}, {label: 'Beat sheet', path: '{videos}/{slug}/beats.md', kind: 'md'}]},
-  {id: 'claims', stage: 'write', needs: ['script'], name: 'Fact check', runner: 'vp', vp: ['check', '{slug}', '--script', '--report'], gate: 'Every number in the script traces to a sourced claim; tick verified',
+  {id: 'claims', stage: 'write', needs: ['script'], name: 'Fact check', runner: 'vp', vp: ['check', '{slug}', '--script', '--report'], platformVp: true, gate: 'Every number in the script traces to a sourced claim; tick verified',
     outputs: [{label: 'Claims sheet', path: '{videos}/{slug}/claims.json', kind: 'claims'}, {label: 'Fact check', path: '{out}/{slug}/facts-script.json', kind: 'json'}]},
   {id: 'visuals', stage: 'picture', needs: ['script'], name: 'Visuals', runner: 'claude', skill: 'video-visuals', gate: 'Approve the style frames and the storyboard', vpApprove: 'script',
     outputs: [
@@ -65,12 +70,12 @@ export const STEPS: StepDef[] = [
     outputs: [{label: 'Translation review', path: '{videos}/{slug}/localize/review.md', kind: 'md'}]},
   {id: 'voice', stage: 'produce', needs: ['visuals'], lane: true, laneNeeds: 'localize', name: 'Voice', runner: 'vp', vp: ['voice', '{slug}'], gate: 'Listen to the free draft voice, scene by scene', vpApprove: 'draft',
     outputs: [{label: 'Voice manifest', path: '{public}/voice/{slug}/{lang}/manifest.json', kind: 'json', perLang: true}]},
-  {id: 'stills', stage: 'produce', needs: ['voice'], lane: true, laneNeeds: 'localize', name: 'Stills', runner: 'vp', vp: ['stills', '{slug}'], gate: 'Every scene reads at a glance',
+  {id: 'stills', stage: 'produce', needs: ['voice'], lane: true, laneNeeds: 'localize', name: 'Stills', runner: 'vp', vp: ['stills', '{slug}'], platformVp: true, gate: 'Every scene reads at a glance',
     outputs: [{label: 'Contact sheet', path: '{out}/{slug}/{lang}/contact-sheet.png', kind: 'image', perLang: true}]},
   {id: 'render', stage: 'produce', needs: ['voice'], lane: true, laneNeeds: 'localize', name: 'Render', runner: 'vp', vp: ['render', '{slug}', '--draft'], gate: 'Watch it end to end',
     outputs: [{label: 'Video', path: ['{out}/{slug}/{lang}/{slug}-{lang}.mp4', '{out}/{slug}/{lang}/{slug}-{lang}-draft.mp4'], kind: 'video', perLang: true},
       {label: 'Captions', path: '{out}/{slug}/{lang}/{slug}-{lang}.srt', kind: 'text', perLang: true}]},
-  {id: 'check', stage: 'produce', needs: ['render'], lane: true, name: 'Check', runner: 'vp', vp: ['check', '{slug}', '--stage', 'voice'], gate: 'Pacing, standard and fact checks pass',
+  {id: 'check', stage: 'produce', needs: ['render'], lane: true, name: 'Check', runner: 'vp', vp: ['check', '{slug}', '--stage', 'voice'], platformVp: true, gate: 'Pacing, standard and fact checks pass',
     outputs: [{label: 'Standard scores', path: ['{out}/{slug}/{lang}/render.json', '{out}/{slug}/{lang}/render-draft.json'], kind: 'json', perLang: true}]},
   {id: 'publish', stage: 'produce', needs: ['voice'], name: 'Publish pack', runner: 'claude', skill: 'video-publish', gate: 'Copy into YouTube Studio yourself',
     outputs: [{label: 'Publish pack', path: ['{videos}/{slug}/publish/pack.md', '{videos}/{slug}/pack.md'], kind: 'md'}]},
