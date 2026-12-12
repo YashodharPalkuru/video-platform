@@ -7,7 +7,7 @@
  * actions below, the same way the owner's buttons do them. Paid voice, the final render, upload and Publish are not
  * actions: they stay the owner's.
  */
-import type {AutopilotState, RunState, VideoState} from './api-types';
+import type {AutopilotState, LeadState, RunState, VideoState} from './api-types';
 
 export type {ChatAction, ChatActionResult, ChatMessage, ChatState} from './api-types';
 import type {ChatAction} from './api-types';
@@ -70,6 +70,7 @@ export const ACTIONS_HELP = [
   '- {"do":"sendBack","step":"<id>","reason":"…"}: take back an approval without running anything.',
   '- {"do":"autopilot","cmd":"start|pause|resume|stop"}',
   '- {"do":"comment","text":"…","step":"<id>"}: leave a note the next run of that step reads.',
+  '- {"do":"report","summary":"what looks broken in the platform","step":"<id>"}: when the cause is the platform (a vp command, the studio, Autopilot, a gate that misjudges), not the video: bundle the step, error, logs and commits into a report the owner pastes into Claude Code. You never fix platform code.',
 ].join('\n');
 
 export const assistantPrompt = (i: {contextFile: string; question: string; about?: string; slug: string; first: boolean}) => [
@@ -85,6 +86,7 @@ export const assistantPrompt = (i: {contextFile: string; question: string; about
     '- Plain, short sentences. Explain why things happened from the decisions and logs, with times. Say when you are unsure.',
     '- Propose actions when they would fix or move things on; the owner approves each one. Say what each will do and why. Never claim you did something: it happens only after approval.',
     '- You cannot edit files yourself here: changes go through the actions (a run with an instruction does the edit).',
+    '- If the cause is in the platform rather than the video, say "platform issue" plainly and propose a report action instead of working around it.',
     '- If you propose actions, end your answer with one fenced block: ```actions\\n[ ...JSON actions... ]\\n``` and nothing after it.',
   ].join('\n'),
 ].filter(Boolean).join('\n\n');
@@ -95,7 +97,7 @@ export const parseAnswer = (text: string): {text: string; actions: ChatAction[]}
   if (!m) return {text: text.trim(), actions: []};
   let raw: unknown;
   try { raw = JSON.parse(m[1]); } catch { return {text: text.slice(0, m.index).trim(), actions: []}; }
-  const list = (Array.isArray(raw) ? raw : [raw]).filter((a): a is ChatAction => validAction(a)).slice(0, 6);
+  const list = (Array.isArray(raw) ? raw : [raw]).filter((a): a is ChatAction => validAction(a) && validVideo(a)).slice(0, 6);
   return {text: text.slice(0, m.index).trim(), actions: list};
 };
 const str = (x: unknown, n = 4000) => typeof x === 'string' && x.trim().length > 0 && x.length <= n;
@@ -107,9 +109,11 @@ const validAction = (a: any): boolean => {
     case 'approve': case 'sendBack': return str(a.step, 40) && str(a.reason, 1000);
     case 'autopilot': return ['start', 'pause', 'resume', 'stop'].includes(a.cmd);
     case 'comment': return str(a.text) && (a.step === undefined || str(a.step, 40)) && (a.scene === undefined || str(a.scene, 40));
+    case 'report': return str(a.summary, 2000) && (a.step === undefined || str(a.step, 40)) && (a.run === undefined || str(a.run, 80));
     default: return false;
   }
 };
+const validVideo = (a: any) => a?.video === undefined || (typeof a.video === 'string' && /^[\w.-]+\/[a-z0-9][a-z0-9-]*$/.test(a.video));
 
 /** What the owner reads for an action, before and after it ran. */
 export const describeAction = (a: ChatAction, name: (id: string) => string) => {
@@ -120,5 +124,58 @@ export const describeAction = (a: ChatAction, name: (id: string) => string) => {
     case 'sendBack': return `Take back ${name(a.step)}`;
     case 'autopilot': return `${a.cmd[0].toUpperCase()}${a.cmd.slice(1)} Autopilot`;
     case 'comment': return `Note on ${a.step ? name(a.step) : a.scene ? `scene ${a.scene}` : 'the video'}`;
+    case 'report': return `Make a platform-issue report${a.step ? ` (${name(a.step)})` : ''}: ${clip(a.summary, 100)}`;
   }
 };
+
+/** One video as the studio-wide chat sees it. */
+export type StudioVideo = {channel: string; channelName: string; v: VideoState; lead?: LeadState | null};
+
+/**
+ * The studio-wide brief (the orchestrator): every video of every channel in a few lines each, so "what's happening"
+ * has one answer. Points at each video's files and lead notes for detail.
+ */
+export const studioContext = (videos: StudioVideo[], now = new Date().toISOString(), timeZone?: string) => {
+  TZ = timeZone;
+  const live = (r: RunState) => r.status === 'running' || r.status === 'queued';
+  const L: string[] = [];
+  const going = videos.filter(({v}) => v.runs.some(live) || v.autopilot?.status === 'running');
+  const blocked = videos.filter(({v}) => v.autopilot?.status === 'blocked' || v.autopilot?.status === 'paused');
+  L.push(`# Studio: ${videos.length} videos, ${going.length} with work going, ${blocked.length} waiting for the owner. Now ${time(now)} (owner's time, ${zone()}; say times this way)`);
+  for (const {channel, channelName, v, lead} of videos) {
+    L.push('', `## ${v.title} (video "${channel}/${v.slug}", channel ${channelName})`);
+    const cur = v.steps.find((s) => s.status !== 'approved' && s.status !== 'skip');
+    L.push(`- ${v.progress.done}/${v.progress.total} steps approved${cur ? `; next: ${cur.name} (${cur.status})` : '; all steps approved'}. Folder ${v.dir}/`);
+    const need = v.steps.filter((s) => s.status === 'review' || s.status === 'changes' || s.status === 'stale');
+    if (need.length) L.push(`- Waiting for review: ${need.map((s) => `${s.name} (${s.status})`).join(', ')}`);
+    const p = v.autopilot;
+    if (p) {
+      L.push(`- Autopilot ${p.status}${p.message ? `: ${clip(p.message, 200)}` : ''} (since ${time(p.startedAt)})`);
+      for (const d of p.decisions.slice(-4)) L.push(`    ${time(d.at)} ${d.step || '-'} ${d.verdict}: ${clip(d.reason.replace(/\s+/g, ' '), 180)}`);
+    } else L.push('- Autopilot: never started');
+    const runs = v.runs.filter(live);
+    if (runs.length) L.push(`- Running: ${runs.map((r) => `${r.label}${r.startedAt ? ` since ${time(r.startedAt)}` : ' (queued)'}`).join(' · ')}`);
+    for (const r of v.runs.filter((x) => x.status === 'failed').slice(0, 2)) L.push(`- Failed ${time(r.endedAt ?? r.queuedAt)}: ${r.label} [run ${r.id}]: ${clip((r.log.filter((l) => !/^[✓✗■]/.test(l)).at(-1) ?? '').replace(/\s+/g, ' '), 200)}`);
+    const open = v.comments.filter((c) => c.status === 'open').length;
+    if (open) L.push(`- ${open} open comments from the owner`);
+    if (lead) L.push(`- Video lead (session ${lead.session.slice(0, 8)}, ${lead.turns ?? 0} turns${lead.contextTokens ? `, ${Math.round(lead.contextTokens / 1000)}k context` : ''}): ${lead.notes ? clip(lead.notes.replace(/\s+/g, ' '), 400) : 'no notes yet'}`);
+  }
+  return L.join('\n');
+};
+
+export const studioPrompt = (i: {contextFile: string; question: string; first: boolean}) => [
+  i.first
+    ? 'You are Claude inside "vp studio", the owner\'s app for making videos: the studio orchestrator. You watch every video of every channel. Each video has a video lead (a Claude session that keeps its decisions; notes in <out>/studio/lead/<slug>.json of its channel) and step workers (fresh Claude runs). Autopilot moves each video to its draft. You are in the workspace folder: the channel repos and the platform are here; read files for detail (video folders, out/queue/<id>/logs, out/queue/autopilot/<slug>.json).'
+    : 'The owner sent another message in the studio chat.',
+  `Read ${i.contextFile} first: every video right now (steps, Autopilot, runs, failures, lead notes).`,
+  `The owner says: ${i.question}`,
+  ACTIONS_HELP,
+  [
+    'How to answer:',
+    '- Lead with what matters: what needs the owner, what is stuck and why, what is moving. One line per video unless asked for detail. Plain, short sentences, with times.',
+    '- Every action must name its video: add "video": "<channel>/<slug>" to it.',
+    '- If a failure comes from the platform rather than a video, say "platform issue" plainly and propose a report action; you never fix platform code.',
+    '- Never claim you did something: it happens only after the owner approves.',
+    '- If you propose actions, end your answer with one fenced block: ```actions\\n[ ...JSON actions... ]\\n``` and nothing after it.',
+  ].join('\n'),
+].filter(Boolean).join('\n\n');

@@ -17,16 +17,18 @@ import {keyStatus, readProfile, setChannelKey, writeProfile, KEY_CATALOGUE} from
 import {listSkills, RULE_FILE, ruleFiles} from '../src/studio/rules';
 import {Installer} from './studio-install';
 import {ChannelAnswers, platformPins, renderChannel, suggestedDir, writeChannel} from '../src/scaffold/channel';
-import type {ChannelProfile, NewChannel, RunState, VideoState} from '../src/studio/api-types';
+import type {ChannelProfile, IssueReport, NewChannel, RunState, VideoState} from '../src/studio/api-types';
 import {syncLead} from '../src/studio/lead';
 import {approvalBlock, listVideos, loadChannelAt, safePath, videoState, videoSummary, type StepState} from '../src/studio/state';
 import {Comment, newCommentId, readApprovals, readComments, syncSignoffs, writeJson} from '../src/studio/review';
 import {stepById} from '../src/studio/steps';
 import {Runner} from './studio-run';
 import {AutopilotDriver} from './studio-autopilot';
-import {StudioChat} from './studio-chat';
+import {StudioChat, type ActResult, type ChatScope} from './studio-chat';
+import {issueReport, reportRun, type RepoFacts} from '../src/studio/report';
+import {release as osRelease} from 'node:os';
 import {dependents} from '../src/studio/flow';
-import type {ChatAction} from '../src/studio/assistant';
+import {describeAction, studioContext, studioPrompt, type ChatAction} from '../src/studio/assistant';
 import {AUTOPILOT, stageRuns} from '../src/studio/flow';
 import {STAGES, type StageId} from '../src/studio/steps';
 import {MODULES} from '../src/modules.gen';
@@ -147,7 +149,7 @@ const syncLeadOf = (root: string, ch: ReturnType<typeof loadChannelAt>, slug: st
 };
 const fullVideo = (channel: string, root: string, ch: ReturnType<typeof loadChannelAt>, slug: string): VideoState => {
   const runs = runner.runsFor(channel, slug, root);
-  return {...videoState(root, ch, slug), runs, lead: runner.leadOn(ch) ? syncLeadOf(root, ch, slug, runs) : null, panels: panelsFor({root, channel: ch, channelId: channel, slug, platform: PLATFORM}, 'video'), autopilot: autopilot.get(root, ch, slug), chat: chat.view({channel, root, ch, slug})};
+  return {...videoState(root, ch, slug), root, runs, lead: runner.leadOn(ch) ? syncLeadOf(root, ch, slug, runs) : null, panels: panelsFor({root, channel: ch, channelId: channel, slug, platform: PLATFORM}, 'video'), autopilot: autopilot.get(root, ch, slug), chat: chat.view({channel, root, ch, slug})};
 };
 
 /**
@@ -195,7 +197,25 @@ const autopilot = new AutopilotDriver({
 });
 
 /** The chat's actions, done the way the owner's buttons do them. Approvals are Autopilot-style (no sign-off, no credit gate). */
-const chatAct = async (c: {channel: string; root: string; ch: ReturnType<typeof loadChannelAt>; slug: string}, a: ChatAction): Promise<string> => {
+/** A platform-issue report (src/studio/report.ts) with this computer's facts; also saved under <out>/studio/reports/. */
+const makeReport = (channel: string, root: string, ch: ReturnType<typeof loadChannelAt>, slug: string, o: {step?: string; run?: string; summary?: string}): IssueReport => {
+  const v = fullVideo(channel, root, ch, slug);
+  const repo = (name: string, path: string, version?: string): RepoFacts => ({name, path, branch: git(path, 'branch', '--show-current') || undefined, commit: git(path, 'rev-parse', '--short', 'HEAD') || undefined,
+    dirty: git(path, 'status', '--porcelain').split('\n').filter(Boolean).length, ...(version ? {version} : {})});
+  const run = o.run ? v.runs.find((r) => r.id === o.run) : undefined;
+  const which = reportRun({run, runs: v.runs, step: o.step});
+  const r = issueReport({video: {...v, channel}, step: o.step, run: which, runs: v.runs, pilot: v.autopilot, lead: v.lead, summary: o.summary,
+    repos: [repo('video-platform', PLATFORM, platformPins(PLATFORM).vp_version), ...(DESIGN ? [repo('design-studio', DESIGN)] : []), repo(`channel ${channel}`, root)],
+    env: {node: process.version, os: `${process.platform} ${osRelease()} ${process.arch}`, claude: runner.claudeInfo()?.version, studio: `127.0.0.1:${PORT}`},
+    files: [which && runner.logPath(which.id), join(root, ch.paths.out, 'queue', 'autopilot', `${slug}.json`)].filter((f): f is string => !!f && existsSync(f))});
+  const dir = join(root, ch.paths.out, 'studio', 'reports');
+  mkdirSync(dir, {recursive: true});
+  const file = join(dir, `${slug}-${new Date().toISOString().replace(/[:.]/g, '-')}.md`);
+  writeFileSync(file, r.text);
+  return {...r, file};
+};
+
+const chatAct = async (c: {channel: string; root: string; ch: ReturnType<typeof loadChannelAt>; slug: string}, a: ChatAction): Promise<ActResult> => {
   const v = videoState(c.root, c.ch, c.slug);
   const step = 'step' in a && a.step ? v.steps.find((s) => s.id === a.step) : undefined;
   if ('step' in a && a.step && !step) throw new Error(`no step ${a.step}`);
@@ -213,6 +233,10 @@ const chatAct = async (c: {channel: string; root: string; ch: ReturnType<typeof 
     case 'autopilot':
       if (a.cmd === 'start' && !runner.claudeInfo()?.available) throw new Error('Autopilot needs Claude Code signed in');
       autopilot.command(a.cmd, c.channel, c.root, c.ch, c.slug); return `Autopilot: ${a.cmd}`;
+    case 'report': {
+      const r = makeReport(c.channel, c.root, c.ch, c.slug, {step: a.step, run: a.run, summary: a.summary});
+      return {message: `Report ready: ${r.title}. Copy it into Claude Code in the platform repo.`, report: r.text};
+    }
     case 'comment': {
       const file = join(videoDir(c.root, c.ch, c.slug), 'comments.json');
       const cm = readComments(file);
@@ -227,6 +251,36 @@ const chat: StudioChat = new StudioChat({
   claude: () => runner.claudeCli(),
   platform: PLATFORM,
   act: chatAct,
+});
+
+/**
+ * The studio-wide chat (the orchestrator): every video of every channel, in the workspace folder. Its actions name
+ * their video and run through the same chatAct, only after the owner's Approve.
+ */
+const videoRef = (ref?: string) => {
+  const m = /^([\w.-]+)\/([a-z0-9][a-z0-9-]*)$/.exec(ref ?? '');
+  if (!m) throw new Error('the action names no video ("<channel>/<slug>")');
+  const {root, ch} = channelById(m[1]);
+  if (!listVideos(root, ch).includes(m[2])) throw new Error(`no video ${ref}`);
+  return {channel: m[1], root, ch, slug: m[2]};
+};
+const allVideos = () => channels().flatMap((c) => {
+  try {
+    const ch = loadChannelAt(c.root);
+    return listVideos(c.root, ch).map((slug) => { const v = fullVideo(c.id, c.root, ch, slug); return {channel: c.id, channelName: ch.name, v, lead: v.lead}; });
+  } catch { return []; }
+});
+const studioScope = (): ChatScope => ({
+  key: '_studio', dir: join(WS_DIR, '.vp-studio', 'chat'), name: '_studio', cwd: WS_DIR,
+  addDirs: [PLATFORM, ...channels().map((c) => c.root)].filter((d) => existsSync(d) && !d.startsWith(WS_DIR + '/')),
+  context: (now) => studioContext(allVideos(), now),
+  prompt: (i) => studioPrompt(i),
+  label: (a) => {
+    let name = (id: string) => id;
+    try { const r = videoRef(a.video); const v = videoState(r.root, r.ch, r.slug); name = (id) => v.steps.find((x) => x.id === id)?.name ?? id; } catch { /* shown as is */ }
+    return `${a.video ?? '?'}: ${describeAction(a, name)}`;
+  },
+  act: (a) => chatAct(videoRef(a.video), a),
 });
 
 const route = async (req: IncomingMessage, res: ServerResponse) => {
@@ -260,6 +314,24 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
       claude: runner.claudeInfo(),
       extensions: EXTENSIONS.map((x) => ({id: x.id, description: x.description})),
     });
+  }
+
+  // /api/studio/chat: the studio-wide chat (orchestrator) over every video. Same contract as a video's chat.
+  if (parts[1] === 'studio' && parts[2] === 'chat') {
+    const sc = studioScope();
+    if (!parts[3] && req.method === 'GET') return send(res, 200, chat.viewIn(sc));
+    if (parts[3] === 'stop' && req.method === 'POST') return send(res, 200, {ok: chat.stopIn(sc)});
+    if (parts[3] === 'act' && req.method === 'POST') {
+      const b = await readBody(req);
+      try { return send(res, 200, await chat.decideIn(sc, String(b.message), Number(b.index), b.approve === true)); }
+      catch (e) { throw new HttpError(409, (e as Error).message); }
+    }
+    if (!parts[3] && req.method === 'POST') {
+      const b = await readBody(req);
+      const text = String(b.text ?? '').trim();
+      if (!text) throw new HttpError(400, 'text is required');
+      try { return send(res, 200, chat.askIn(sc, text)); } catch (e) { throw new HttpError(409, (e as Error).message); }
+    }
   }
 
   // /api/setup: is this computer ready (Claude signed in, Node, git, ffmpeg, packages token)? ?fresh=1 re-checks Claude.
@@ -404,6 +476,8 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
         autopilot.command(cmd as 'start', parts[2], root, ch, slug);
         return send(res, 200, {ok: true, video: fullVideo(parts[2], root, ch, slug)});
       }
+      // Platform-issue report: GET ?step=&run= -> {title, text, file} (also saved under <out>/studio/reports/).
+      if (parts[5] === 'report' && req.method === 'GET') return send(res, 200, makeReport(parts[2], root, ch, slug, {step: url.searchParams.get('step') ?? undefined, run: url.searchParams.get('run') ?? undefined}));
       // Claude chat: GET the conversation, POST {text, about} to ask. The answer lands in the same file; the page polls.
       if (parts[5] === 'chat' && req.method === 'GET') return send(res, 200, chat.view({channel: parts[2], root, ch, slug}));
       if (parts[5] === 'chat' && parts[6] === 'stop' && req.method === 'POST') return send(res, 200, {ok: chat.stop({channel: parts[2], root, ch, slug})});

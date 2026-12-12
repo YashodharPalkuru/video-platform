@@ -215,6 +215,14 @@ export class Runner {
     return this.toRun(store, store.read(id));
   }
 
+  /** The full log file of a studio run, for reports. */
+  logPath(id: string) {
+    const root = this.roots.get(id);
+    if (!root) return undefined;
+    const store = this.store(root);
+    try { return store.logFile(id, store.read(id).jobs[0].id); } catch { return undefined; }
+  }
+
   stop(id: string) {
     const root = this.roots.get(id);
     return root ? this.store(root).requestStop(id) : false;
