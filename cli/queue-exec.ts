@@ -65,6 +65,7 @@ export const createExecutor = (o: ExecutorOptions = {}): Executor => (job, {root
     for (const line of lines) {
       const e = readStreamLine(line);
       if (e.session) meta.session = e.session;
+      if (e.model) meta.model = e.model;
       if (e.result !== undefined) meta.result = e.result;
       if (e.costUsd !== undefined) meta.costUsd = e.costUsd;
       if (e.tokens) { meta.tokens = e.tokens; meta.models = e.models; }

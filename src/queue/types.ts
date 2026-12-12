@@ -70,7 +70,9 @@ export type JobState = {
   meta?: JobMeta;
 };
 /** costUsd/tokens: this run's own share (a resumed session's totals minus what earlier runs already logged). */
-export type JobMeta = {session?: string; result?: string; costUsd?: number; tokens?: {input: number; output: number; cacheRead: number; cacheWrite: number}; models?: string[]; contextTokens?: number};
+export type JobMeta = {session?: string; result?: string; costUsd?: number; tokens?: {input: number; output: number; cacheRead: number; cacheWrite: number}; models?: string[]; contextTokens?: number;
+  /** Claude runs: the model that actually ran (from the run's first stream line), e.g. claude-opus-5-5. */
+  model?: string};
 
 export type QueueOptions = {
   /** What was asked, for the record (and the studio). */

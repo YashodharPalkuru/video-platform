@@ -27,7 +27,7 @@ export type StepState = {
   outdatedBy?: string;
 };
 export type StageId = 'plan' | 'write' | 'picture' | 'produce';
-export type GateCheck = {at: 'script' | 'visuals' | 'localize' | 'voice' | 'stills'; ok: boolean; fails: string[]; estimated: boolean; fix: {step: string; instruction: string} | null; advice?: string; summary?: string; lang?: string};
+export type GateCheck = {at: 'script' | 'visuals' | 'localize' | 'voice' | 'stills'; ok: boolean; fails: string[]; estimated: boolean; fix: {step: string; instruction: string} | null; advice?: string; summary?: string; lang?: string; scenes?: string[]};
 export type SceneState = {
   id: string; section?: string; component: string; note?: string;
   narration: Record<string, string>; text: Record<string, Record<string, string>>;
@@ -46,6 +46,8 @@ export type RunState = {
   command: string; log: string[];
   /** Claude runs: session to resume for the next feedback round, and what it reported. */
   session?: string; result?: string; costUsd?: number;
+  /** Claude runs: the model that actually ran, as Claude Code reported it. */
+  model?: string;
   /** Claude runs: this run's tokens (input, output, cache read, cache write). costUsd is its API-equivalent estimate. */
   tokens?: {input: number; output: number; cacheRead: number; cacheWrite: number};
   /** Claude runs: context size of its last model call (tokens), for the video lead's handover. */
@@ -110,6 +112,22 @@ export type AutopilotState = {
   resumedAt?: string;
   /** Claude steps waiting for their brief from the video lead (src/studio/lead.ts): the brief run and the run to start after it. */
   briefing?: Record<string, {run: string; at: string; action: {step: string; langs?: string[]; instruction?: string; why?: string; fresh?: boolean | string[]}}>;
+  /**
+   * Scoped fixes (src/studio/scope.ts): a rerun that may only edit the named scenes of storyboard.json. `before` is the
+   * storyboard as it was when the run started (hash per scene, and of its narration), checked when the run ends.
+   */
+  scoped?: Record<string, {run: string; scenes: string[]; by: 'gate' | 'review'; before: Record<string, {all: string; narration: string}>;
+    /** Set when the run ended: what the code check found. */
+    verified?: {kept: boolean; narrationKept: boolean; changed: string[]; outside: string[]}}>;
+  /** Steps whose current outputs passed Claude's review once: a later scoped gate fix that code can verify needs no second review. */
+  passed?: Record<string, boolean>;
+  /**
+   * step -> its fingerprint (with its inputs') when a scoped fix upstream was verified to change no words (narration, on-screen text):
+   * the step (Localize) is still right, so it is approved again as it is instead of being made again.
+   */
+  kept?: Record<string, string>;
+  /** step -> fingerprint of outputs that a verified scoped fix left: approved by the gates alone. */
+  scopedOk?: Record<string, string>;
 };
 /** The video lead: one persistent Claude session per video that briefs and checks each Claude step (src/studio/lead.ts). */
 export type LeadState = {
@@ -148,7 +166,13 @@ export type ChannelProfile = {
   budget: {perRun: number; perMonth: number; spend?: {currency: 'USD' | 'INR'; perMonth?: number; perVideo?: number}};
   youtube: {channelId?: string; privacy: 'private' | 'unlisted'; category?: string; madeForKids?: boolean; containsSyntheticMedia?: boolean};
   banned: string[];
+  /**
+   * Claude model per kind of run (channel.yaml `models:` laid over the platform defaults, src/models/config.ts).
+   * `values` is what runs; `platform` is what runs when the channel says nothing. Saving writes only the differences.
+   */
+  models?: {values: ModelMap; platform: ModelMap};
 };
+export type ModelMap = {default: string; steps: Record<string, string>; review: string; lead: string; fix: string};
 /** A secret the channel can keep in its .env. The value never leaves the server: only whether it is set. */
 export type KeyStatus = {name: string; label: string; provider: string; set: boolean; from?: 'channel' | 'shell'; needed: boolean};
 export type ChannelSettings = {id: string; root: string; profile: ChannelProfile; keys: KeyStatus[]; installed: boolean; git: boolean;

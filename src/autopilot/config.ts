@@ -17,8 +17,9 @@ export const Autopilot = z.object({
   /**
    * A video lead: one Claude session per video that briefs each Claude step and checks its result, remembering the
    * video's decisions (src/studio/lead.ts). Off: every step and check is a fresh Claude run that reads only the files.
+   * A list of steps (e.g. [script, visuals]) turns it on for those only. A scoped fix never waits for a brief.
    */
-  lead: z.boolean().default(true),
+  lead: z.union([z.boolean(), z.array(z.enum(['topic', 'research', 'script', 'visuals', 'thumbnail', 'localize']))]).default(true),
 });
 export type AutopilotConfig = z.infer<typeof Autopilot>;
 

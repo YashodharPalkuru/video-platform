@@ -25,6 +25,8 @@ export type GateCheck = {
   /** A report shown on the step whether or not the gate passes (e.g. library usage at Visuals). */
   summary?: string;
   lang?: string;
+  /** Scene ids the failures name. Set: the fix is scoped to these scenes (the rerun edits them, not the whole storyboard). */
+  scenes?: string[];
 };
 
 const TIME_KEY = /^(at|.+At)$/;
@@ -72,6 +74,7 @@ export const paceGate = (plan: Plan, std: Standard, o: {estimated: boolean; at: 
     // script's: it warns. Beat gaps stay estimates (components can animate on their own) and go back to Visuals.
     estimated: !(fastWpm && !o.freeVoice),
     fix: long.length ? {step: 'visuals', instruction} : null,
+    ...(long.length ? {scenes: long.map((g) => g.id)} : {}),
     ...(fastWpm ? {advice: o.freeVoice
       ? `The free draft voice speaks faster than the standard (a warning only: the paid voice is what counts). To hear it slower, lower DRAFT_RATE_${(o.lang ?? 'en').toUpperCase().replace('-', '_')} (or ESPEAK_SPEED on Linux) and run Voice again with --force.`
       : 'Slow the voice down (channel.yaml voices: speed) or trim the narration, then run Voice again.'} : {}),
@@ -95,7 +98,9 @@ export const framingGate = (s: StillsScores, std: Standard, lang?: string): Gate
     off.length && focalBand ? `Scenes off centre (${pct(focalBand[0])}-${pct(focalBand[1])} across): ${list(off, 20)}. Centre the main subject.` : '',
     'Do not change the narration.',
   ].filter(Boolean).join(' ');
-  return {at: 'stills', lang, ok: fails.length === 0, fails, estimated: false, fix: fails.length ? {step: 'visuals', instruction} : null};
+  // A median that is off with no single scene to blame is a whole-video problem: not scoped.
+  const named = [...new Set([...worst, ...off].map((x) => x.split(' ')[0]))];
+  return {at: 'stills', lang, ok: fails.length === 0, fails, estimated: false, fix: fails.length ? {step: 'visuals', instruction} : null, ...(fails.length && named.length ? {scenes: named} : {})};
 };
 
 /** Median of numbers (empty -> NaN). */
@@ -122,7 +127,8 @@ export const paceProbeGate = (r: PaceRuns, std: Standard, plan: {fps: number; sc
     gaps.length ? `No new visual beat for over ${maxBeatGapS}s in: ${list(gaps, 20)}. Add beats tied to narration markers ({#name} + *At props) so a new element, label or change appears at least every ${maxBeatGapS}s, or split the scene.` : '',
     'Times are from the start of the video in this language. Do not change the narration.',
   ].filter(Boolean).join(' ');
-  return {at: 'stills', lang, ok: fails.length === 0, fails, estimated: false, fix: fails.length ? {step: 'visuals', instruction} : null};
+  const named = [...new Set([...r.frozen, ...r.gaps].map(([t]) => sceneAt(t)).filter((x) => x !== '?'))];
+  return {at: 'stills', lang, ok: fails.length === 0, fails, estimated: false, fix: fails.length ? {step: 'visuals', instruction} : null, ...(fails.length && named.length ? {scenes: named} : {})};
 };
 
 /**

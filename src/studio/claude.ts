@@ -9,6 +9,7 @@
  */
 import {resultTokens, type Tokens} from '../ledger/claude';
 import type {Comment} from './api-types';
+import {SCOPED_STEPS, scopedReviewNote} from './scope';
 
 /** Tools a step may use without asking. Edits stay inside the folders Claude is given (cwd + --add-dir). */
 export const CLAUDE_TOOLS = [
@@ -56,12 +57,27 @@ export const claudePrompt = (i: ClaudeStepInput) => {
       i.vp ? `- Run vp as: ${i.vp} <command> (for example ${i.vp} validate ${i.slug}). Other spellings may be blocked.` : '',
       i.later?.length ? `- Do only this step. These come later and are not yours to do or wait for: ${i.later.join(', ')}.` : '',
       i.step.id === 'visuals' ? `- Shared kit code (remotion/kit/*, components, registry) renders EVERY video of the channel, and other videos may be in production. Put motion specific to this video in its own file (e.g. remotion/kit/${i.slug}.tsx) or behind new props/components; never change how an existing shared component looks or moves by default. If a shared default must change, describe it in your final message as a proposal for the owner.` : '- Do not edit code (remotion/, src/, kit components). If code needs a fix, describe it in your final message as a proposal for the owner.',
+      STEP_READS[i.step.id] ? `- Inputs of this step: ${STEP_READS[i.step.id]} (in ${dir}/), plus what the skill's "Channel context" names. Do not read other videos' folders, ${'out/'} renders or logs, or node_modules: they are not inputs and cost context.` : '',
       '- Files you write that keep notes from earlier rounds (review.md and the like): rewrite them to the current state; drop resolved or stale notes.',
       '- If something needs the owner (a choice, a fact you cannot verify), write it as a question in your final message instead of guessing.',
       `- End with a short report${i.lead ? ' for the video lead' : ''}: files changed, decisions you made and why, comments addressed, questions for the owner.`,
     ].filter(Boolean).join('\n'),
   ];
   return lines.filter(Boolean).join('\n\n');
+};
+
+/** Steps whose work is storyboard scenes: a failed review names the scenes, so the fix edits only those. */
+export const SCENES_FIELD = (step: string) => (SCOPED_STEPS.includes(step) ? ', "scenes": ["if not approved and the problem is in particular scenes of storyboard.json: their ids, all of them; leave out when it is the whole video"]' : '');
+
+/** What each step is made from: the worker is told to read these and not to wander (input tokens on every run). */
+export const STEP_READS: Record<string, string> = {
+  topic: 'channel.yaml, playbook/, lessons/, and this video\'s folder',
+  research: 'brief.md',
+  script: 'brief.md, research.md, claims.json',
+  visuals: 'script.md, beats.md, claims.json, and the component list / kit docs the skill names',
+  thumbnail: 'script.md (title, hook), brief.md',
+  localize: 'storyboard.json, script.md',
+  publish: 'script.md, storyboard.json, claims.json',
 };
 
 /** Read-only tools for Autopilot's review pass: it judges, it never edits. */
@@ -72,16 +88,17 @@ export const REVIEW_DENIED = ['Edit', 'Write', 'NotebookEdit', 'Bash(git *)', ..
  * Autopilot's check of a Claude step: a second, read-only pass that judges the outputs against the step's gate and
  * ends with one JSON line {"approve": true|false, "reason": "...", "fix": "..."} (parsed by flow.ts parseReview).
  */
-export const reviewPrompt = (i: {step: {id: string; name: string; gate: string; skill?: string}; slug: string; videosDir: string; files: string[]; langs: string[]; later?: string[]}) => [
+export const reviewPrompt = (i: {step: {id: string; name: string; gate: string; skill?: string}; slug: string; videosDir: string; files: string[]; langs: string[]; later?: string[]; scenes?: string[]}) => [
   `You are reviewing the "${i.step.name}" step of the video "${i.slug}" before it moves on, standing in for the owner. You are in its channel repo; the video folder is ${i.videosDir}/${i.slug}/.`,
   `What the owner checks at this step: ${i.step.gate}.`,
   i.step.skill ? `The ${i.step.skill} skill made it; its quality checklist and the channel's playbook/ and lessons/ are the bar.` : '',
-  `Files to read: ${i.files.join(', ') || '(none listed: look in the video folder)'}. Languages: ${i.langs.join(', ')}.`,
+  `Files to read: ${i.files.join(', ') || '(none listed: look in the video folder)'}. Languages: ${i.langs.join(', ')}. Read these and the playbook/lessons pages that apply; nothing else (no other videos, no out/ folder).`,
+  i.scenes?.length ? scopedReviewNote(i.scenes) : '',
   'Be strict about facts, clarity and the channel rules; do not ask for taste changes. Approve when an owner would reasonably approve.',
   i.later?.length ? `Judge only this step's own work. Never require what later steps do (${i.later.join(', ')}): for example a voice or render check is not this step's job.` : '',
   'A note in the files that only asks the owner a question is fine: do not fail the step for it.',
   'Do not edit any file. Do not ask questions.',
-  'End your answer with exactly one line of JSON and nothing after it: {"approve": true or false, "reason": "one sentence the owner reads", "fix": "if not approved: the concrete changes to make, as an instruction to the step"}',
+  'End your answer with exactly one line of JSON and nothing after it: {"approve": true or false, "reason": "one sentence the owner reads", "fix": "if not approved: the concrete changes to make, as an instruction to the step"' + SCENES_FIELD(i.step.id) + '}',
 ].filter(Boolean).join('\n\n');
 
 export type ClaudeArgsInput = {prompt: string; addDirs: string[]; pluginDir?: string; resume?: string; model?: string; promptsFlag: boolean; readOnly?: boolean};
@@ -106,11 +123,11 @@ export const claudeEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => {
 };
 
 /** One line of `--output-format stream-json` -> what the run log shows, plus session/result facts. */
-export type StreamEvent = {log?: string; session?: string; result?: string; costUsd?: number; tokens?: Tokens; models?: string[]; error?: boolean; contextTokens?: number};
+export type StreamEvent = {log?: string; model?: string; session?: string; result?: string; costUsd?: number; tokens?: Tokens; models?: string[]; error?: boolean; contextTokens?: number};
 export const readStreamLine = (line: string): StreamEvent => {
   let m: any;
   try { m = JSON.parse(line); } catch { return line.trim() ? {log: line} : {}; }
-  if (m.type === 'system' && m.subtype === 'init') return {session: m.session_id, log: `claude ${m.model ?? ''} · session ${String(m.session_id).slice(0, 8)}${m.plugins?.length ? ` · plugins ${m.plugins.map((p: any) => p.name).join(', ')}` : ''}`};
+  if (m.type === 'system' && m.subtype === 'init') return {session: m.session_id, ...(m.model ? {model: String(m.model)} : {}), log: `claude ${m.model ?? ''} · session ${String(m.session_id).slice(0, 8)}${m.plugins?.length ? ` · plugins ${m.plugins.map((p: any) => p.name).join(', ')}` : ''}`};
   if (m.type === 'system' && m.subtype === 'api_retry') return {log: `retrying (${m.error ?? m.error_status}) attempt ${m.attempt}`};
   if (m.type === 'assistant' && m.parent_tool_use_id == null) {
     const out: string[] = [];

@@ -8,18 +8,19 @@ import {existsSync, mkdirSync, readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import type {Channel} from '../src/schema/channel';
 import type {RunState, VideoState} from '../src/studio/api-types';
-import {autopilotTick, newPilot, type Action, type PilotState} from '../src/studio/flow';
+import {autopilotTick, dependents, keptKey, newPilot, type Action, type PilotState} from '../src/studio/flow';
 import {parseBrief} from '../src/studio/lead';
 import {writeJson} from '../src/studio/review';
+import {sceneHashes, verifyScope} from '../src/studio/scope';
 import {loadChannelAt} from '../src/studio/state';
 
 type Deps = {
   video: (root: string, ch: Channel, slug: string) => Omit<VideoState, 'runs' | 'panels'>;
   runs: (channel: string, root: string, slug: string) => RunState[];
-  start: (o: {channel: string; root: string; slug: string; step: string; langs?: string[]; extra?: {instruction?: string}; review?: {files: string[]};
+  start: (o: {channel: string; root: string; slug: string; step: string; langs?: string[]; extra?: {instruction?: string; fresh?: boolean}; review?: {files: string[]; scenes?: string[]}; scope?: {scenes: string[]};
     brief?: {instruction?: string; why?: string; tries: number}; leadBrief?: string}) => RunState;
   /** The video lead (src/studio/lead.ts): is it on for this channel, and bring its notes up to date with finished runs. */
-  lead?: {on: (ch: Channel) => boolean; sync: (root: string, ch: Channel, slug: string, runs: RunState[]) => void};
+  lead?: {on: (ch: Channel, step?: string) => boolean; sync: (root: string, ch: Channel, slug: string, runs: RunState[]) => void};
   stop: (id: string) => boolean;
   decide: (o: {channel: string; root: string; ch: Channel; slug: string; id: string; status: 'approved' | null; note?: string}) => Promise<unknown>;
   channels: () => {id: string; root: string}[];
@@ -134,6 +135,7 @@ export class AutopilotDriver {
     this.d.lead?.sync(root, ch, slug, runs);
     const v = {...this.d.video(root, ch, slug), runs, panels: []} as VideoState;
     const cfg = (ch as Channel & {autopilot?: {pauseAfter: string[]; maxFixes: number}}).autopilot ?? {pauseAfter: [], maxFixes: 2};
+    this.checkScoped(p, runs, v, root, ch);
     let acts: Action[];
     try { acts = autopilotTick(v, runs, p, cfg); } catch (e) { acts = [{kind: 'block', step: '', message: `Autopilot error: ${(e as Error).message}`}]; }
     // A step whose brief is being written is as good as running: nothing else may start or check it meanwhile.
@@ -154,6 +156,35 @@ export class AutopilotDriver {
     }
     this.save(root, ch, p);
     if (p.status !== 'running') this.active.delete(`${root}|${slug}`);
+  }
+
+  private storyboard = (root: string, ch: Channel, slug: string) => { try { return JSON.parse(readFileSync(join(root, ch.paths.videos, slug, 'storyboard.json'), 'utf8')); } catch { return null; } };
+
+  /**
+   * A scoped fix that ended: compare storyboard.json with what it was when the run started. Scenes outside the scope
+   * must be identical. A gate's fix of outputs Claude already passed, with all narration untouched, needs no second
+   * review (flow.ts approves on scopedOk once the gates pass); anything else gets a review of the named scenes.
+   */
+  private checkScoped(p: PilotState, runs: RunState[], v: VideoState, root: string, ch: Channel) {
+    for (const [id, sc] of Object.entries(p.scoped ?? {})) {
+      if (sc.verified) continue;
+      const r = runs.find((x) => x.id === sc.run);
+      if (r && (r.status === 'queued' || r.status === 'running')) continue;
+      if (!r || r.status !== 'done') { delete p.scoped![id]; continue; }
+      const res = verifyScope(sc.before, sceneHashes(this.storyboard(root, ch, p.slug)), sc.scenes);
+      sc.verified = {kept: res.kept, narrationKept: !res.narration.length, changed: res.changed, outside: res.outside};
+      const name = v.steps.find((s) => s.id === id)?.name ?? id;
+      const at = new Date().toISOString();
+      if (!res.kept) p.decisions.push({step: id, at, verdict: 'warning', reason: `${name}'s scoped fix also changed ${res.outside.length} scene${res.outside.length > 1 ? 's' : ''} it was not asked to (${res.outside.slice(0, 6).join(', ')}): the whole step is checked again`, run: sc.run});
+      else if (!res.changed.length) p.decisions.push({step: id, at, verdict: 'warning', reason: `${name}'s scoped fix changed nothing in storyboard.json`, run: sc.run});
+      const fp = v.steps.find((s) => s.id === id)?.fingerprint;
+      const wordsKept = res.kept && !res.narration.length && res.changed.length > 0;
+      if (id === 'visuals' && sc.by === 'gate' && wordsKept && p.passed?.[id] && fp) p.scopedOk = {...p.scopedOk, [id]: fp};
+      // Localize translates the words: none changed, so its work stands (flow.ts approves it again as it is).
+      const loc = v.steps.find((s) => s.id === 'localize');
+      if (id === 'visuals' && wordsKept && loc && loc.status !== 'skip' && loc.outputs.length && p.passed?.localize) p.kept = {...p.kept, localize: keptKey(v, loc)};
+      else if (id === 'visuals' && p.kept) delete p.kept.localize;
+    }
   }
 
   /** Start the workers whose brief run has ended (with the brief; without it if the lead failed). True when any started. */
@@ -195,8 +226,23 @@ export class AutopilotDriver {
       case 'run': {
         // Already queued or running (a rerun asked for twice): not a block, the next tick sees its result.
         if (this.d.runs(c.channel, c.root, c.slug).some((x) => (x.step === a.step || x.step === `lead:${a.step}`) && (x.status === 'queued' || x.status === 'running')) || p.briefing?.[a.step]) return;
+        // A scoped fix: no brief (the failures are the brief), a fresh small session, and a record of the storyboard as
+        // it is now, so the result can be checked in code.
+        if (a.scope && step(a.step)?.runner === 'claude') {
+          const before = sceneHashes(this.storyboard(c.root, c.ch, c.slug));
+          const r = this.d.start({channel: c.channel, root: c.root, slug: c.slug, step: a.step, langs: a.langs, extra: {instruction: a.instruction, fresh: true}, scope: {scenes: a.scope.scenes}});
+          p.runs.push(r.id);
+          countTry(p, a);
+          delete p.instruction[a.step];
+          if (p.scopedOk) delete p.scopedOk[a.step];
+          p.scoped = {...p.scoped, [a.step]: {run: r.id, scenes: a.scope.scenes, by: a.scope.by ?? 'gate', before}};
+          p.decisions.push({step: a.step, at: now, verdict: 'started', reason: a.why ?? 'Scoped fix', run: r.id});
+          return;
+        }
+        // A full run of the step: what a scoped fix or an earlier review settled no longer holds.
+        if (step(a.step)?.runner === 'claude') { if (p.scoped) delete p.scoped[a.step]; if (p.passed) delete p.passed[a.step]; if (p.scopedOk) delete p.scopedOk[a.step]; if (p.kept) { delete p.kept[a.step]; for (const d of dependents(a.step)) delete p.kept[d]; } }
         // With a video lead, a Claude step first gets its brief; the worker starts when the brief is ready (startBriefed).
-        if (this.d.lead?.on(c.ch) && step(a.step)?.runner === 'claude') {
+        if (this.d.lead?.on(c.ch, a.step) && step(a.step)?.runner === 'claude') {
           const r = this.d.start({channel: c.channel, root: c.root, slug: c.slug, step: a.step, langs: a.langs, brief: {instruction: a.instruction, why: a.why, tries: p.tries[a.step] ?? 0}});
           p.runs.push(r.id);
           p.briefing = {...p.briefing, [a.step]: {run: r.id, at: now, action: {step: a.step, ...(a.langs ? {langs: a.langs} : {}), ...(a.instruction ? {instruction: a.instruction} : {}), ...(a.why ? {why: a.why} : {}), ...(a.fresh ? {fresh: a.fresh} : {})}}};
@@ -212,7 +258,7 @@ export class AutopilotDriver {
       }
       case 'review': {
         const s = step(a.step);
-        const r = this.d.start({channel: c.channel, root: c.root, slug: c.slug, step: a.step, review: {files: (s?.outputs ?? []).map((o) => o.path).slice(0, 40)}});
+        const r = this.d.start({channel: c.channel, root: c.root, slug: c.slug, step: a.step, review: {files: (s?.outputs ?? []).map((o) => o.path).slice(0, 40), ...(a.scenes?.length ? {scenes: a.scenes} : {})}});
         p.runs.push(r.id);
         p.reviewing[a.step] = a.fingerprint;
         p.tries[`review:${a.step}`] = (p.tries[`review:${a.step}`] ?? 0) + 1;
@@ -222,6 +268,8 @@ export class AutopilotDriver {
       case 'approve':
         await this.d.decide({channel: c.channel, root: c.root, ch: c.ch, slug: c.slug, id: a.step, status: 'approved', note: `Autopilot: ${a.reason}`});
         p.decisions.push({step: a.step, at: now, verdict: 'approved', reason: a.reason});
+        // Claude's review (or a verified fix on top of it) passed these outputs: a later scoped gate fix can build on that.
+        if (step(a.step)?.runner === 'claude') p.passed = {...p.passed, [a.step]: true};
         return;
       case 'reset': {
         const owner = a.budget ?? a.steps[0];

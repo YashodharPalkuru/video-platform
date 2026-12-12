@@ -17,6 +17,8 @@ import {BRIEF_PREFIX, LEAD_SESSION_ARG, LeadStore, briefPrompt, leadReviewPrompt
 import type {Channel} from '../src/schema/channel';
 import {QueueStore, newQueueId, runQueue, slotFor, type JobSpec, type QueueOrigin, type QueueSpec, type QueueView} from '../src/queue';
 import {createExecutor} from './queue-exec';
+import {modelFor, type ModelsConfig, type ModelRole} from '../src/models/config';
+import {scopedPrompt} from '../src/studio/scope';
 import {claudeBin, claudeStatus, type ClaudeStatus} from '../src/studio/setup';
 
 export type RunnerOpts = {platform: string; design?: string; workspace: string};
@@ -59,7 +61,13 @@ export class Runner {
   /** The video leads of a channel (src/studio/lead.ts). */
   leads = (root: string, ch: Channel = loadChannelAt(root)) => new LeadStore(join(root, ch.paths.out, 'studio', 'lead'));
   /** Does this channel use a video lead? channel.yaml autopilot.lead (default on). */
-  leadOn = (ch: Channel) => (ch as Channel & {autopilot?: {lead?: boolean}}).autopilot?.lead !== false;
+  /** `lead: [script, visuals]` turns it on for those steps only (the others run and are checked fresh). */
+  leadOn = (ch: Channel, step?: string) => {
+    const l = (ch as Channel & {autopilot?: {lead?: boolean | string[]}}).autopilot?.lead;
+    return Array.isArray(l) ? (step ? (l as string[]).includes(step) : l.length > 0) : l !== false;
+  };
+  /** channel.yaml `models:` for this kind of run (src/models/config.ts); undefined = the account default. */
+  private model = (ch: Channel, role: ModelRole) => modelFor((ch as Channel & {models?: ModelsConfig}).models, role, process.env);
 
   /** A studio run, read back from its queue folder. */
   private toRun(store: QueueStore, v: QueueView): RunState {
@@ -74,7 +82,7 @@ export class Runner {
     if (status === 'done') log.push(`✓ ${o.label} finished`); else if (status === 'failed') log.push(`✗ ${o.label} failed (exit ${st.exitCode ?? '?'})`); else if (status === 'stopped') log.push('■ stopped');
     return {id: v.id, channel: o.channel, slug: o.slug, step: o.step, runner: o.runner, label: o.label, command: o.command, status,
       queuedAt: v.createdAt, startedAt: st.startedAt, endedAt: st.endedAt, code: st.exitCode, log,
-      ...(st.meta?.contextTokens ? {contextTokens: st.meta.contextTokens} : {}), ...(st.meta?.session ? {session: st.meta.session} : {}), ...(st.meta?.result !== undefined ? {result: st.meta.result} : {}), ...(st.meta?.costUsd !== undefined ? {costUsd: st.meta.costUsd} : {}), ...(st.meta?.tokens ? {tokens: st.meta.tokens} : {})};
+      ...(st.meta?.contextTokens ? {contextTokens: st.meta.contextTokens} : {}), ...(st.meta?.session ? {session: st.meta.session} : {}), ...(st.meta?.result !== undefined ? {result: st.meta.result} : {}), ...(st.meta?.costUsd !== undefined ? {costUsd: st.meta.costUsd} : {}), ...(st.meta?.tokens ? {tokens: st.meta.tokens} : {}), ...(st.meta?.model ? {model: st.meta.model} : {})};
   }
   /** Studio runs of one video, newest first (last 20). */
   private studioQueues(root: string, channel: string, slug?: string) {
@@ -119,7 +127,9 @@ export class Runner {
   /** Queue a step (vp or Claude) or an extension action: one job in a new queue, run in this process. */
   start(o: {channel: string; root: string; slug: string; step?: string; langs?: string[]; extra?: {instruction?: string; fresh?: boolean; final?: boolean}; reviewer: string; action?: {label: string; vp: string[]};
     /** Autopilot's read-only review of a Claude step's outputs (run key "review:<step>"). */
-    review?: {files: string[]}; by?: 'autopilot';
+    review?: {files: string[]; scenes?: string[]}; by?: 'autopilot';
+    /** A scoped fix: the worker edits only these scenes of storyboard.json (src/studio/scope.ts). */
+    scope?: {scenes: string[]};
     /** Ask the video lead for the brief of this Claude step (run key "lead:<step>"); Autopilot starts the worker after it. */
     brief?: {instruction?: string; why?: string; tries: number};
     /** A worker started with the lead's brief. */
@@ -139,18 +149,18 @@ export class Runner {
       if (!step) throw new Error(`unknown step ${o.step}`);
       const info = this.claudeInfo();
       if (!info?.available) throw new Error(info?.note ?? 'Claude Code is not available');
-      if (this.leadOn(ch)) {
+      if (this.leadOn(ch, step.id)) {
         // The video lead checks the worker's result with what it remembers of this video (same verdict line).
         const leads = this.leads(o.root, ch);
         const lead = leads.ensure(o.slug);
         const report = mine.find(({r}) => r.step === step.id && r.runner === 'claude' && r.status === 'done')?.r.result;
-        prompt = leadReviewPrompt({step, slug: o.slug, videosDir: ch.paths.videos, files: o.review.files, langs: ch.languages, later: laterNames(step.id), notes: lead.notes, started: leads.started(lead), report});
-        const args = [...claudeArgs({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: process.env.STUDIO_CLAUDE_MODEL, readOnly: true}), LEAD_SESSION_ARG, lead.session, leads.marker(lead)];
+        prompt = leadReviewPrompt({step, slug: o.slug, videosDir: ch.paths.videos, files: o.review.files, langs: ch.languages, later: laterNames(step.id), notes: lead.notes, started: leads.started(lead), report, scenes: o.review.scenes});
+        const args = [...claudeArgs({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: this.model(ch, {kind: 'lead'}), readOnly: true}), LEAD_SESSION_ARG, lead.session, leads.marker(lead)];
         job = {slug: o.slug, step: `review:${step.id}`, kind: 'claude', args, after: [], slot: leadSlot(o.slug)};
         origin = {by: 'studio', channel: o.channel, slug: o.slug, step: `review:${step.id}`, runner: 'claude', label: `Lead checks ${step.name}`, command: `claude -p "<lead check ${step.id}>" --resume ${lead.session.slice(0, 8)} (read-only)`};
       } else {
-        prompt = reviewPrompt({step, slug: o.slug, videosDir: ch.paths.videos, files: o.review.files, langs: ch.languages, later: laterNames(step.id)});
-        const args = claudeArgs({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: process.env.STUDIO_CLAUDE_MODEL, readOnly: true});
+        prompt = reviewPrompt({step, slug: o.slug, videosDir: ch.paths.videos, files: o.review.files, langs: ch.languages, later: laterNames(step.id), scenes: o.review.scenes});
+        const args = claudeArgs({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: this.model(ch, {kind: 'review'}), readOnly: true});
         job = {slug: o.slug, step: `review:${step.id}`, kind: 'claude', args, after: [], slot: 'claude'};
         origin = {by: 'studio', channel: o.channel, slug: o.slug, step: `review:${step.id}`, runner: 'claude', label: `Check ${step.name} (Autopilot)`, command: `claude -p "<review ${step.id}>" (read-only)`};
       }
@@ -162,7 +172,7 @@ export class Runner {
       const leads = this.leads(o.root, ch);
       const lead = leads.ensure(o.slug);
       prompt = briefPrompt({step, slug: o.slug, videosDir: ch.paths.videos, langs: o.langs?.length ? o.langs : ch.languages, notes: lead.notes, started: leads.started(lead), later: laterNames(step.id), instruction: o.brief.instruction, why: o.brief.why, tries: o.brief.tries});
-      const args = [...claudeArgs({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: process.env.STUDIO_CLAUDE_MODEL, readOnly: true}), LEAD_SESSION_ARG, lead.session, leads.marker(lead)];
+      const args = [...claudeArgs({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: this.model(ch, {kind: 'lead'}), readOnly: true}), LEAD_SESSION_ARG, lead.session, leads.marker(lead)];
       job = {slug: o.slug, step: `${BRIEF_PREFIX}${step.id}`, kind: 'claude', args, after: [], slot: leadSlot(o.slug)};
       origin = {by: 'studio', channel: o.channel, slug: o.slug, step: `${BRIEF_PREFIX}${step.id}`, runner: 'claude', label: `Lead briefs ${step.name}`, command: `claude -p "<lead brief ${step.id}>" --resume ${lead.session.slice(0, 8)} (read-only)`};
     } else if (o.action) {
@@ -183,22 +193,27 @@ export class Runner {
         if (!info?.available) throw new Error(info?.note ?? 'Claude Code is not available');
         const vdir = join(o.root, ch.paths.videos, o.slug);
         const sb = existsSync(join(vdir, 'storyboard.json')) ? JSON.parse(readFileSync(join(vdir, 'storyboard.json'), 'utf8')) : null;
-        prompt = claudePrompt({
+        const scoped = o.scope?.scenes.length ? o.scope.scenes : undefined;
+        const leadOn = this.leadOn(ch, step.id);
+        prompt = scoped ? scopedPrompt({step, slug: o.slug, videosDir: ch.paths.videos, scenes: scoped, instruction: (o.extra?.instruction ?? '').slice(0, 6000), langs: (sb?.meta?.langs ?? ch.languages).filter((l: string) => l !== (sb?.meta?.base ?? ch.baseLanguage)), vp: this.vpForClaude(), runId: id}) : claudePrompt({
           step, slug: o.slug, videosDir: ch.paths.videos, runId: id, langs: sb?.meta?.langs ?? ch.languages,
           comments: readComments(join(vdir, 'comments.json')).comments,
           changesNote: (() => { const d = readApprovals(join(vdir, 'approvals.json')).steps[step.id]; return d?.status === 'changes' ? d.note : undefined; })(),
           instruction: o.extra?.instruction?.slice(0, 4000),
           vp: this.vpForClaude(), later: laterNames(step.id),
           // A worker gets the lead's brief (Autopilot) or, when the owner starts it, the lead's notes.
-          ...(this.leadOn(ch) ? {lead: o.leadBrief ? {brief: o.leadBrief} : {notes: this.leads(o.root, ch).get(o.slug)?.notes || undefined}} : {}),
+          ...(leadOn ? {lead: o.leadBrief ? {brief: o.leadBrief} : {notes: this.leads(o.root, ch).get(o.slug)?.notes || undefined}} : {}),
         });
         // Same step again: continue the last Claude session, so it remembers the previous round (unless "fresh").
         // With a video lead, workers start fresh: the lead's brief carries what they need to know.
-        const last = this.leadOn(ch) ? undefined : mine.find(({r}) => r.step === step.id && r.runner === 'claude' && r.session && r.status === 'done')?.r;
-        const addDirs = [this.opts.platform, this.opts.design].filter((d): d is string => !!d && existsSync(d));
-        const args = claudeArgs({prompt, addDirs, pluginDir: existsSync(join(this.opts.platform, '.claude-plugin')) ? this.opts.platform : undefined, resume: o.extra?.fresh ? undefined : last?.session, promptsFlag: this.promptsFlag, model: process.env.STUDIO_CLAUDE_MODEL});
+        // A scoped fix is always a fresh, small session: resuming carries every earlier round's context into the fix.
+        const last = leadOn || scoped ? undefined : mine.find(({r}) => r.step === step.id && r.runner === 'claude' && r.session && r.status === 'done')?.r;
+        // The design repo (component sources) is only an input of the steps that draw.
+        const addDirs = [this.opts.platform, ['visuals', 'thumbnail'].includes(step.id) ? this.opts.design : undefined].filter((d): d is string => !!d && existsSync(d));
+        const model = this.model(ch, {kind: 'step', step: step.id, scoped: !!scoped});
+        const args = claudeArgs({prompt, addDirs, pluginDir: !scoped && existsSync(join(this.opts.platform, '.claude-plugin')) ? this.opts.platform : undefined, resume: o.extra?.fresh ? undefined : last?.session, promptsFlag: this.promptsFlag, model});
         job = {slug: o.slug, step: step.id, kind: 'claude', args, after: [], slot: 'claude'};
-        origin = {by: 'studio', channel: o.channel, slug: o.slug, step: step.id, runner: 'claude', label: `${step.name} (Claude)`, command: `claude -p "<${step.skill} prompt>"${last?.session && !o.extra?.fresh ? ` --resume ${last.session.slice(0, 8)}` : ''}`};
+        origin = {by: 'studio', channel: o.channel, slug: o.slug, step: step.id, runner: 'claude', label: scoped ? `${step.name}: fix ${scoped.length} scene${scoped.length > 1 ? 's' : ''}` : `${step.name} (Claude)`, command: `claude -p "<${scoped ? `scoped fix: ${scoped.slice(0, 4).join(', ')}` : `${step.skill} prompt`}>"${model ? ` --model ${model}` : ''}${last?.session && !o.extra?.fresh ? ` --resume ${last.session.slice(0, 8)}` : ''}`};
       }
     }
     const jobId = `${o.slug}.${String(origin.step).toLowerCase().replace(/[^\w.-]+/g, '-')}`;

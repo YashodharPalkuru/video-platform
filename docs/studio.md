@@ -127,6 +127,49 @@ you** lists every approval with its reason (each can be undone; undo pauses Auto
   by `autopilot`, which is never a sign-off in claims.json and never passes a credit gate.
 - channel.yaml `autopilot.pauseAfter: [script]` adds checkpoints (none by default).
 
+#### Spending fewer Claude runs
+
+Autopilot is built so that code does what code can, and Claude only what is left:
+
+| Rule | What happens | Where |
+|---|---|---|
+| Free checks first | Claude reviews a step only after its code gates pass. Script: the fact check (`vp check --script`) runs before the review, so a script with an unsourced number goes back without a review spent | `flow.ts` `PRE_REVIEW` |
+| Scoped fixes | A gate (or review) that names scenes sends the step back for **those scenes only**: a short prompt, a fresh session, no skill run, no lead brief. Applies to Visuals and Localize, when at most half the scenes are named | `src/studio/scope.ts` |
+| Verified in code | After a scoped fix, the storyboard is compared scene by scene with what it was. Other scenes changed: warned, reviewed in full. Only the named scenes changed: the review reads those scenes only | `verifyScope` |
+| No second review | A gate fix of a storyboard Claude already passed, with every other scene and all words (narration, on-screen text) unchanged, is approved by the gates alone | `scopedOk` |
+| Localize kept | The same fix changed no words, so the translation still stands: Localize is approved as it is, not made again | `kept` |
+
+**Models.** The studio starts every Claude run as its own process with a fixed `--model`, so the model is set by
+code, not suggested in a prompt. Platform defaults (`src/models/config.ts` `DEFAULT_MODELS`), used when channel.yaml
+says nothing:
+
+| Run | Model | Why |
+|---|---|---|
+| Topic, Script, Visuals | opus | They decide what the video says and shows |
+| Research, Thumbnail, Localize, Publish pack | sonnet | |
+| Scene fixes, video lead | sonnet | Small or bookkeeping work |
+| Review where the lead is off | haiku | Reads a few files, answers one line |
+
+Measured for Script on 12 Dec 2026 (same brief, 2 topics, 3 blind judges, score of 10): Sonnet 5.8, Opus 8.3,
+Fable 8.0. A channel changes single entries in **Profile → Claude models** or in channel.yaml; everything it does
+not name keeps following the platform:
+
+```yaml
+models:
+  steps: {visuals: fable}    # topic, research, script, visuals, thumbnail, localize, publish
+  review: haiku
+  lead: sonnet
+  fix: sonnet
+  default: sonnet            # every run without its own entry
+autopilot:
+  lead: [script, visuals]    # true (default), false, or the steps that get a lead
+```
+
+Values are Claude Code `--model` aliases (`haiku`, `sonnet`, `opus`, `fable`) or full ids; `account` means no flag
+(your Claude account's own default). Each run records the model that actually ran and shows it in the runs bar.
+
+`STUDIO_CLAUDE_MODEL` in the environment still overrides all of it.
+
 State per video: `<out>/queue/autopilot/<slug>.json`, so a reload or a restarted studio picks it up. Logic:
 `src/studio/flow.ts` (pure, tested); driver: `cli/studio-autopilot.ts`.
 
@@ -145,7 +188,8 @@ The app runs Claude Code headless (`claude -p`) on your machine, signed in with 
 the child's environment, because in `-p` mode a key in the environment wins over the login
 (code.claude.com/docs/en/authentication, "Authentication precedence"). Runs count against your plan's usage
 limits; the dollar figure a run shows is Claude Code's API-price estimate, not a charge. To bill an API key
-instead, start the studio with `STUDIO_CLAUDE_API_KEY=1`. `STUDIO_CLAUDE_MODEL` picks a model.
+instead, start the studio with `STUDIO_CLAUDE_API_KEY=1`. channel.yaml `models:` picks a model per kind of run
+(see Autopilot); `STUDIO_CLAUDE_MODEL` forces one for all.
 
 Claude may read, edit and write inside the channel, platform and design repos, run `vp`, `python3`, `node` and
 read-only git, and search the web. It may not commit, push, run paid voice (`--final`, `--confirm`) or `curl`.
