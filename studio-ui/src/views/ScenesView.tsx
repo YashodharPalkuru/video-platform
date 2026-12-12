@@ -41,9 +41,9 @@ export function ScenesView({ctx, item}: {ctx: VideoCtx; item?: string}) {
         <Button size="sm" variant="secondary" icon="play" onClick={() => ctx.open('scenes', (scenes.find(FILTERS[1].test) ?? scenes[0]).id)}>Review one by one</Button>
       </div>
       {shown.length ? (
-        <ul className="st-scenegrid">
-          {shown.map((s) => <li key={s.id}><SceneCard ctx={ctx} s={s} /></li>)}
-        </ul>
+        <ol className="tl-rows" aria-label="Scenes">
+          {shown.map((s) => <li key={s.id}><SceneRow ctx={ctx} s={s} n={scenes.indexOf(s) + 1} /></li>)}
+        </ol>
       ) : <EmptyState title="Nothing here" body="No scene matches this filter." />}
     </div>
   );
@@ -59,6 +59,27 @@ function Still({ctx, s, big}: {ctx: VideoCtx; s: SceneState; big?: boolean}) {
       <img src={api.file(ctx.channel, stills[k])} alt="" loading="lazy" />
       {stills.length > 1 && <span className="st-still-tag">{k === 0 ? 'mid' : 'end'}</span>}
     </button>
+  );
+}
+
+const SIG: Record<string, string> = {approved: 'success', stale: 'warning', changes: 'info', none: 'warning'};
+const WORD: Record<string, string> = {approved: 'Approved', stale: 'Changed', changes: 'Changes asked', none: 'To review'};
+/** Tools look: one dense row per scene (number, still, id, time, narration, status, quick actions). */
+function SceneRow({ctx, s, n}: {ctx: VideoCtx; s: SceneState; n: number}) {
+  const t = s.timing[ctx.lang];
+  const still = (s.stills[ctx.lang] ?? [])[0];
+  const open = ctx.video.comments.filter((c) => c.scene === s.id && c.status !== 'resolved').length;
+  return (
+    <div className="tl-row" role="group" aria-labelledby={`sr-${s.id}`}>
+      <span className="tl-n">{String(n).padStart(2, '0')}</span>
+      <span className="tl-thumb">{still ? <img src={api.file(ctx.channel, still)} alt="" loading="lazy" /> : null}</span>
+      <button id={`sr-${s.id}`} className="tl-id" onClick={() => ctx.open('scenes', s.id)}>{s.id}</button>
+      <span className="tl-dur">{t ? secs(t.seconds) : ''}</span>
+      <span className="tl-narr" lang={ctx.lang}>{clean(s.narration[ctx.lang] ?? s.narration[ctx.video.base]) || 'Silent beat'}</span>
+      <span className="tl-com">{open ? `${open} comment${open > 1 ? 's' : ''}` : ''}</span>
+      <span className={`tl-state st-sig-${SIG[s.status]}`}><span className="st-sig-dot" aria-hidden />{WORD[s.status]}</span>
+      <span className="tl-acts"><Decide ctx={ctx} kind="scene" id={s.id} state={s.status} lang={ctx.lang} size="sm" quiet /></span>
+    </div>
   );
 }
 

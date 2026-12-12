@@ -34,14 +34,14 @@ export function Decide({ctx, kind, id, state, lang, size = 'md', step, quiet, ex
         <MicButton what="the change request" onText={(w) => setText((t) => appendSpoken(t, w))} />
         <span className="st-grow" />
         <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>Cancel</Button>
-        <Button size="sm" variant="inverse" icon="send" disabled={!text.trim()} loading={busy === 'changes'} onClick={() => decide('changes')}>Ask for changes</Button>
+        <Button size="sm" variant="inverse" icon="send" disabled={!text.trim()} loading={busy === 'changes'} onClick={() => decide('changes')}>Send<kbd className="tl-kbd">⌘↵</kbd></Button>
       </div>
     </div>
   );
   return (
     <div className="st-row st-wrap st-decide">
-      {state !== 'approved' && <Button size={size} variant={quiet ? 'secondary' : 'inverse'} icon="check" loading={busy === 'approved'} onClick={() => decide('approved')}>{state === 'stale' ? 'Approve again' : 'Approve'}</Button>}
-      <Button size={size} variant={quiet ? 'ghost' : 'secondary'} icon="pencil" onClick={() => setAsking(true)}>{quiet ? 'Changes' : 'Ask for changes'}</Button>
+      {state !== 'approved' && <Button size={size} variant={quiet ? 'secondary' : 'inverse'} icon="check" loading={busy === 'approved'} onClick={() => decide('approved')}>{state === 'stale' ? 'Approve again' : 'Approve'}{!quiet && <kbd className="tl-kbd">A</kbd>}</Button>}
+      <Button size={size} variant={quiet ? 'ghost' : 'secondary'} icon="pencil" onClick={() => setAsking(true)}>{quiet ? 'Changes' : 'Ask for changes'}{!quiet && <kbd className="tl-kbd">C</kbd>}</Button>
       {(state === 'approved' || state === 'changes' || state === 'stale') && <Button size={size} variant="ghost" loading={busy === 'clear'} onClick={() => decide(null)}>{quiet ? 'Undo' : 'Clear decision'}</Button>}
       {extra}
     </div>

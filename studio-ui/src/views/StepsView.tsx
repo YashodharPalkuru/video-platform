@@ -53,6 +53,16 @@ function StepDetail({ctx, step}: {ctx: VideoCtx; step: StepState}) {
     }
     setWas({id: step.id, status: step.status});
   }, [step.id, step.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Keys on a step (as on a scene): A approves, C asks for changes.
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return;
+      const btns = [...document.querySelectorAll('.st-detail .st-decide-bar .st-decide button')] as HTMLButtonElement[];
+      if (e.key.toLowerCase() === 'a') btns.find((b) => /Approve/.test(b.textContent ?? ''))?.click();
+      if (e.key.toLowerCase() === 'c') { e.preventDefault(); btns.find((b) => /changes/.test(b.textContent ?? ''))?.click(); }
+    };
+    addEventListener('keydown', on); return () => removeEventListener('keydown', on);
+  }, []);
   const toast = useToast();
   const comments = video.comments.filter((c) => c.step === step.id && !c.scene);
   const run = video.runs.find((r) => r.step === step.id && (r.status === 'running' || r.status === 'queued'));

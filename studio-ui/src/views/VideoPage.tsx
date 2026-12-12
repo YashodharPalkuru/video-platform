@@ -111,7 +111,7 @@ function NeedsYou({ctx}: {ctx: VideoCtx}) {
   );
   return (
     <nav className="st-needs" aria-label="Needs you">
-      <Text variant="body-s" className="st-needs-title"><strong>Needs you</strong></Text>
+      <Text variant="body-s" className="st-needs-title"><span className="st-sig-dot" aria-hidden /><strong>Needs you · {items.length}</strong></Text>
       <ul>
         {items.map((i) => (
           <li key={i.key}><button className={`st-need st-need-${i.tone}`} onClick={i.go}><span className="st-sig-dot" aria-hidden />{i.text}<Icon name="arrow-right" size="sm" /></button></li>
