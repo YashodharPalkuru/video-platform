@@ -66,6 +66,7 @@ function SceneCard({ctx, s}: {ctx: VideoCtx; s: SceneState}) {
   const audio = s.audio[ctx.lang];
   const t = s.timing[ctx.lang];
   const comments = ctx.video.comments.filter((c) => c.scene === s.id);
+  const openCount = comments.filter((c) => c.status !== 'resolved').length;
   return (
     <article className={`st-scene st-scene-${s.status}`} aria-labelledby={`sc-${s.id}`}>
       <Still ctx={ctx} s={s} />
@@ -79,7 +80,7 @@ function SceneCard({ctx, s}: {ctx: VideoCtx; s: SceneState}) {
         <Text as="p" variant="body-s" className="st-narr" lang={ctx.lang}>{clean(s.narration[ctx.lang] ?? s.narration[ctx.video.base]) || <em>Silent beat</em>}</Text>
         {audio && <audio className="st-audio" src={api.file(ctx.channel, audio.path)} controls preload="none" />}
         <Decide ctx={ctx} kind="scene" id={s.id} state={s.status} lang={ctx.lang} size="sm" quiet
-          extra={<Button size="sm" variant="ghost" icon="message-circle" aria-expanded={open} aria-label="Comments" onClick={() => setOpen(!open)}>{comments.filter((c) => c.status !== 'resolved').length || ''}</Button>} />
+          extra={<Button size="sm" variant="ghost" icon="message-circle" aria-expanded={open} aria-label={openCount ? `${openCount} comments` : 'Comments'} onClick={() => setOpen(!open)}>{openCount || ''}</Button>} />
         {open && <>
           <CommentList channel={ctx.channel} slug={ctx.slug} comments={comments} onChange={ctx.upsertComment} />
           <CommentBox channel={ctx.channel} slug={ctx.slug} target={{scene: s.id, lang: ctx.lang, step: 'visuals'}} onDone={ctx.upsertComment} autoFocus />
