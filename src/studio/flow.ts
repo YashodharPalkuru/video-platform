@@ -167,6 +167,13 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
     const src0 = outdatedBy(v, s);
     const src = src0 && runs.some((x) => x.step === id && x.status === 'done' && Date.parse(x.endedAt ?? x.queuedAt) > (src0.updated ?? 0)) ? null : src0;
     if (s.status === 'approved') {
+      // Approved, but the Localize gate finds a language missing from storyboard.json (Voice would read English): redo it.
+      const lost = (s.checks ?? []).find((c) => c.at === 'localize' && !c.ok);
+      if (lost) {
+        acts.push({kind: 'unapprove', step: id});
+        acts.push({kind: 'note', decision: {step: id, at: now, verdict: 'warning', reason: `${lost.fails.slice(0, 2).join('; ')}: running ${s.name} again`}});
+        continue;
+      }
       // Something it was made from changed (e.g. the script was edited): take the approval back so it runs again.
       if (src && settled(src) && !runs.some((r) => live(r) && r.step === src.id)) {
         acts.push({kind: 'unapprove', step: id});

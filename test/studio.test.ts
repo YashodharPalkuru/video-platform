@@ -245,3 +245,16 @@ test('Localize gate: a language missing from storyboard.json fails and sends Loc
   assert.equal(g.fix?.step, 'localize');
   rmSync(ws, {recursive: true});
 });
+
+test('fingerprint of storyboard.json ignores other languages (Localize writing hi/te must not make Visuals look changed)', () => {
+  const d = mkdtempSync(join(tmpdir(), 'fp-'));
+  const f = join(d, 'storyboard.json');
+  const sb = {meta: {slug: 'x', base: 'en', langs: ['en'], title: {en: 'T'}}, scenes: [{id: 'a', narration: {en: 'Hi'}, text: {k: {en: 'K'}}}]};
+  writeFileSync(f, JSON.stringify(sb));
+  const one = fingerprint([f]);
+  writeFileSync(f, JSON.stringify({meta: {...sb.meta, langs: ['en', 'hi'], title: {en: 'T', hi: 'टी'}}, scenes: [{id: 'a', narration: {en: 'Hi', hi: 'नमस्ते'}, text: {k: {en: 'K', hi: 'के'}}}]}));
+  assert.equal(fingerprint([f]), one);
+  writeFileSync(f, JSON.stringify({...sb, scenes: [{id: 'a', narration: {en: 'Hello'}, text: {k: {en: 'K'}}}]}));
+  assert.notEqual(fingerprint([f]), one);
+  rmSync(d, {recursive: true});
+});
