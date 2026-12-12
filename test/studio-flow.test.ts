@@ -80,7 +80,7 @@ test('autopilot: stops at the draft render for the owner; pauses where the chann
   const v2 = video({topic: approved(), research: approved(), script: {status: 'review', outputs: [out('script.md')], updated: T0}});
   const p = newPilot('c', 'v');
   p.reviewing.script = 'fp-script';
-  const acts = autopilotTick(v2, [run('review:script', 'done', {result: '{"approve": true, "reason": "ok"}'})], p, {pauseAfter: ['script'], maxFixes: 2});
+  const acts = autopilotTick(v2, [run('review:script', 'done', {result: '{"approve": true, "reason": "ok"}'}), run('claims', 'done', {runner: 'vp'})], p, {pauseAfter: ['script'], maxFixes: 2});
   assert.deepEqual(acts.map((a) => a.kind), ['approve', 'pause']);
 });
 

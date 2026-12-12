@@ -115,7 +115,7 @@ export const earlyChecks = (root: string, ch: Channel, slug: string, langs: stri
         .filter((i) => i.level === 'error' && ['NUMBER_UNSOURCED', 'DATA_UNSOURCED', 'CLAIM_UNKNOWN_SCENE'].includes(i.code));
       const fails = bad.map((i) => `${i.scene ?? i.claim ?? ''}: ${i.message}`);
       (out.visuals ??= []).push({at: 'visuals', ok: !bad.length, fails, estimated: false,
-        fix: bad.length ? {step: 'visuals', instruction: `Numbers in the storyboard must each have a claim for their scene. In claims.json add the scene id to the claim's "scenes", or fix the number to match the claim. Numbers of a worked example (toy arithmetic like 7^x mod 15) are not facts: list them in claims.json "exempt" as {"scene": "<id>", "value": <n>, "reason": "worked example"}.\n${fails.map((f) => `- ${f}`).join('\n')}`} : null});
+        fix: bad.length ? {step: 'visuals', instruction: `Numbers in the storyboard must each have a claim for their scene. In claims.json add the scene id to the claim's "scenes", or fix the number to match the claim. Numbers of a worked example (toy arithmetic like 7^x mod 15) are not facts: list them in claims.json "exempt" as {"scene": "<id>", "value": <n>, "reason": "worked example"}.\n${fails.map((f) => `- ${f}`).join('\n')}`} : null, ...(bad.length && bad.every((x) => x.scene) ? {scenes: [...new Set(bad.map((x) => x.scene!))]} : {})});
     } catch { /* a storyboard the checker can't read: vp check reports it */ }
   }
   const std = standardFor(ch.standard, {width: sb.meta.width, height: sb.meta.height});
@@ -138,7 +138,7 @@ export const earlyChecks = (root: string, ch: Channel, slug: string, langs: stri
   const missing = langs.filter((l) => l !== base).map((l) => ({l, ids: sb.scenes.filter((s) => s.narration?.[base] && !s.narration?.[l]).map((s) => s.id)})).filter((x) => x.ids.length);
   if (langs.some((l) => l !== base)) out.localize = [{at: 'localize', ok: !missing.length, estimated: false,
     fails: missing.map((m) => `${m.l}: no narration in storyboard.json for ${m.ids.length} of ${sb.scenes.length} scenes (${m.ids.slice(0, 5).join(', ')}${m.ids.length > 5 ? ', …' : ''})`),
-    fix: missing.length ? {step: 'localize', instruction: `storyboard.json is missing the ${missing.map((m) => m.l).join('/')} narration and text (Voice would read English). Re-draft the scenes that changed and run merge.py: it writes the translations into storyboard.json itself. Check every scene has narration.<lang> before you finish.`} : null}];
+    fix: missing.length ? {step: 'localize', instruction: `storyboard.json is missing the ${missing.map((m) => m.l).join('/')} narration and text (Voice would read English). Re-draft the scenes that changed and run merge.py: it writes the translations into storyboard.json itself. Check every scene has narration.<lang> before you finish.`} : null, ...(missing.length ? {scenes: [...new Set(missing.flatMap((m) => m.ids))]} : {})}];
   for (const lang of langs) {
     const man = readJsonSafe(join(root, ch.remotion.publicDir, 'voice', slug, lang, 'manifest.json'));
     if (man?.scenes && lang !== base && NON_LATIN.has(lang.split('-')[0])) {

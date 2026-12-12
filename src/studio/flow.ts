@@ -11,6 +11,7 @@
  */
 import type {AutopilotDecision, AutopilotState, RunState, StepState, VideoState} from './api-types';
 import {STEPS, type StageId} from './steps';
+import {knownScenes, scopeFor, type Scope} from './scope';
 
 export const AUTOPILOT = 'autopilot';
 /** Steps Autopilot runs. Check (sign-offs) and Publish pack wait for the owner. */
@@ -23,8 +24,10 @@ export type PilotState = AutopilotState;
 
 export type Action =
   /** fresh: its inputs changed, so earlier tries don't count (tries restart at 1). Lane runs count tries per language. */
-  | {kind: 'run'; step: string; langs?: string[]; instruction?: string; why?: string; fresh?: boolean | string[]}
-  | {kind: 'review'; step: string; fingerprint: string; why?: string}
+  /** scope: a fix that may only edit the named scenes (src/studio/scope.ts). */
+  | {kind: 'run'; step: string; langs?: string[]; instruction?: string; why?: string; fresh?: boolean | string[]; scope?: Scope}
+  /** scenes: a re-check after a scoped fix judges only these scenes. */
+  | {kind: 'review'; step: string; fingerprint: string; why?: string; scenes?: string[]}
   | {kind: 'approve'; step: string; reason: string}
   | {kind: 'reset'; steps: string[]; budget?: string}
   | {kind: 'unapprove'; step: string}
@@ -57,6 +60,9 @@ export const laneTodo = (v: VideoState, s: StepState): string[] => {
     return from > mine + 1000;
   });
 };
+
+/** A step's outputs together with what they were made from: p.kept holds this, so any later edit of either ends it. */
+export const keptKey = (v: VideoState, s: StepState) => [s.fingerprint, ...s.needs.map((n) => v.steps.find((x) => x.id === n)?.fingerprint ?? '')].join('|');
 
 /** Seconds an upstream change must be quiet before dependent steps rerun (the owner may still be editing). */
 export const SETTLE_S = 60;
@@ -107,7 +113,7 @@ export const stageRuns = (v: VideoState, runs: RunState[], stage: StageId): Acti
 };
 
 /** The JSON verdict a review run ends with: {"approve": bool, "reason": "...", "fix": "..."}. */
-export const parseReview = (text?: string): {approve: boolean; reason: string; fix?: string} | null => {
+export const parseReview = (text?: string): {approve: boolean; reason: string; fix?: string; scenes?: string[]} | null => {
   if (!text) return null;
   // Scan back for the last balanced JSON object with "approve". Braces inside strings (script markers like {#ibm3})
   // are fine: JSON.parse decides, not a brace-free pattern.
@@ -117,7 +123,7 @@ export const parseReview = (text?: string): {approve: boolean; reason: string; f
       if (!chunk.includes('"approve"')) continue;
       try {
         const j = JSON.parse(chunk);
-        if (j && typeof j.approve === 'boolean') return {approve: j.approve, reason: String(j.reason ?? '').slice(0, 300), fix: j.fix ? String(j.fix).slice(0, 2000) : undefined};
+        if (j && typeof j.approve === 'boolean') return {approve: j.approve, reason: String(j.reason ?? '').slice(0, 300), fix: j.fix ? String(j.fix).slice(0, 2000) : undefined, ...(Array.isArray(j.scenes) && j.scenes.length ? {scenes: j.scenes.map(String).slice(0, 60)} : {})};
       } catch { /* not this span: widen */ }
     }
   }
@@ -127,6 +133,13 @@ export const parseReview = (text?: string): {approve: boolean; reason: string; f
 /** The end of a failed run's log, for the next try and the owner. */
 const failureText = (r: RunState) => r.log.filter((l) => !/^[✓✗■]/.test(l)).slice(-8).join('\n').slice(-1500);
 const lastLine = (r: RunState) => r.log.filter((l) => !/^[✓✗■]/.test(l)).at(-1)?.slice(0, 200) ?? `exit ${r.code ?? '?'}`;
+
+/**
+ * Free code checks that must pass on a step's outputs BEFORE Claude reviews them: step -> the vp step that checks it.
+ * Script: the script fact check (`vp check --script`, no Claude) runs first, so a script with an unsourced number
+ * goes back without a review being spent on it, and is reviewed once instead of twice.
+ */
+export const PRE_REVIEW: Record<string, string> = {script: 'claims'};
 
 /**
  * Autopilot's next actions. Called every few seconds while it runs; returns nothing while runs are going and nothing
@@ -142,7 +155,10 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
     if (cfg.pauseAfter.includes(id)) acts.push({kind: 'pause', message: `Paused after ${by(id)?.name ?? id}, as this channel asks: check it, then Continue`});
   };
   const by = (id: string) => v.steps.find((x) => x.id === id);
-  const sendBack = (owner: string, instruction: string, reason: string, from: string, budget = owner): boolean => {
+  const sendBack = (owner: string, instruction: string, reason: string, from: string, budget = owner, scenes?: string[], byReview = false): boolean => {
+    // Failures that name scenes: the rerun edits those scenes only (fewer tokens, nothing else to re-check).
+    const sc = scopeFor(owner, scenes, v.scenes?.length ?? 0);
+    const scope: Scope | undefined = sc ? {...sc, by: byReview ? 'review' : 'gate'} : undefined;
     // Already on its way (the lead is writing its brief, or it is queued/running): don't count another fix every tick.
     if (p.briefing?.[owner] || runs.some((r) => live(r) && (r.step === owner || r.step === `lead:${owner}`))) return true;
     if ((p.fixes[budget] ?? 0) >= MAX) return false;
@@ -152,11 +168,15 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
       acts.push({kind: 'reset', steps: [], budget});
       acts.push({kind: 'note', decision: {step: from, at: now, verdict: 'sent back', reason: `${reason} → added to ${by(owner)?.name ?? owner}'s rerun`}});
       queued.instruction = `${queued.instruction ?? ''}\n\nAlso: ${instruction}`.trim();
+      // Both scoped: the union of their scenes (if still a minority of the video). One is not: the whole step runs.
+      const both = queued.scope && scope ? scopeFor(owner, [...queued.scope.scenes, ...scope.scenes], v.scenes?.length ?? 0) : undefined;
+      queued.scope = both ? {...both, by: queued.scope!.by === 'review' || byReview ? 'review' : 'gate'} : undefined;
+      if (!queued.scope) delete queued.scope;
       return true;
     }
     acts.push({kind: 'reset', steps: [owner, ...dependents(owner)].filter((x) => AUTOPILOT_SCOPE.includes(x)), budget});
     acts.push({kind: 'note', decision: {step: from, at: now, verdict: 'sent back', reason: owner === from ? reason : `${reason} → ${by(owner)?.name ?? owner} again`}});
-    acts.push({kind: 'run', step: owner, instruction, why: `With the fix: ${instruction.slice(0, 200)}`});
+    acts.push({kind: 'run', step: owner, instruction, why: scope ? `Fixing ${scope.scenes.length} scene${scope.scenes.length > 1 ? 's' : ''} only (${scope.scenes.slice(0, 6).join(', ')}${scope.scenes.length > 6 ? ', …' : ''})` : `With the fix: ${instruction.slice(0, 200)}`, ...(scope ? {scope} : {})});
     return true;
   };
   const nowMs = Date.parse(now);
@@ -177,7 +197,8 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
         continue;
       }
       // Something it was made from changed (e.g. the script was edited): take the approval back so it runs again.
-      if (src && settled(src) && !runs.some((r) => live(r) && r.step === src.id)) {
+      // (Not after a scoped fix upstream that code verified changed no words: p.kept.)
+      if (src && settled(src) && p.kept?.[id] !== keptKey(v, s) && !runs.some((r) => live(r) && r.step === src.id)) {
         acts.push({kind: 'unapprove', step: id});
         acts.push({kind: 'note', decision: {step: id, at: now, verdict: 'warning', reason: `${src.name} changed after ${s.name} was made: running it again`}});
       }
@@ -188,6 +209,13 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
     if (s.status === 'stale' && runs.some((x) => live(x) && dependents(id).includes(x.step))) continue;
     const r = readiness(v, s, runs);
     if (!r.ready) continue;
+    // Sent back only because a step it is made from had a scoped fix, and that fix changed no narration or on-screen
+    // text: these outputs are still right. Approve them as they are instead of making and reviewing them again.
+    if (p.kept?.[id] && p.kept[id] === keptKey(v, s) && s.outputs.length && !(s.checks ?? []).some((c) => !c.ok)) {
+      approve(id, 'The scoped fix before it changed no narration or on-screen text: nothing to redo.');
+      if (acts.at(-1)?.kind === 'pause') return acts;
+      continue;
+    }
     const mine = runs.filter((x) => x.step === id);
     const last = mine[0];
     const tries = p.tries[id] ?? 0;
@@ -246,7 +274,7 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
     const fixable = failing.find((c) => c.fix && (p.fixes[c.estimated ? c.fix.step : `${c.fix.step}:${c.at}`] ?? 0) < MAX);
     if (fixable) {
       const budget = fixable.estimated ? fixable.fix!.step : `${fixable.fix!.step}:${fixable.at}`;
-      sendBack(fixable.fix!.step, fixable.fix!.instruction, `${fixable.estimated ? 'Likely below' : 'Below'} the standard${fixable.lang ? ` (${fixable.lang})` : ''}: ${fixable.fails.slice(0, 3).join('; ')}`, id, budget);
+      sendBack(fixable.fix!.step, fixable.fix!.instruction, `${fixable.estimated ? 'Likely below' : 'Below'} the standard${fixable.lang ? ` (${fixable.lang})` : ''}: ${fixable.fails.slice(0, 3).join('; ')}`, id, budget, fixable.scenes);
       continue;
     }
     if (hard.length) {
@@ -262,18 +290,46 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
     }
     const warn = failing.length ? ` Warning: ${failing.flatMap((c) => c.fails).slice(0, 2).join('; ')}.` : '';
     if (s.runner === 'vp') { approve(id, `${last ? `${last.command} finished` : 'Output present'}; checks pass.${warn}`); if (acts.at(-1)?.kind === 'pause') return acts; continue; }
+    // Free checks before Claude's: the code check of this step's outputs must have run on this version and pass.
+    const pre = PRE_REVIEW[id] ? by(PRE_REVIEW[id]) : undefined;
+    if (pre && pre.status !== 'skip') {
+      const preRuns = runs.filter((x) => x.step === pre.id);
+      if (preRuns.some(live)) continue;
+      const newer = (x: RunState) => Date.parse(x.endedAt ?? x.queuedAt) >= (s.updated ?? 0);
+      const ran = preRuns.find((x) => x.status === 'done' && newer(x));
+      if (!ran) {
+        if (preRuns[0]?.status === 'failed' && newer(preRuns[0])) { acts.push({kind: 'block', step: id, message: `${pre.name} could not run on the ${s.name.toLowerCase()}: ${lastLine(preRuns[0])}`}); return acts; }
+        acts.push({kind: 'run', step: pre.id, fresh: true, why: `Free check before Claude reviews ${s.name}`});
+        continue;
+      }
+      const bad = (pre.checks ?? []).filter((c) => !c.ok);
+      if (bad.length) {
+        const c = bad.find((x) => x.fix);
+        const what = bad.flatMap((x) => x.fails).slice(0, 3).join('; ');
+        if (c && sendBack(c.fix!.step, c.fix!.instruction, `${pre.name} failed before review: ${what}`, id, `${c.fix!.step}:${c.at}`)) continue;
+        acts.push({kind: 'block', step: id, message: `${s.name}: ${pre.name} still fails${c ? ` after ${MAX} fixes` : ''}: ${what}`});
+        return acts;
+      }
+    }
+    // A scoped gate fix of outputs Claude already passed, verified in code (other scenes and all narration unchanged,
+    // gates above pass): no second review.
+    if (p.scopedOk?.[id] === s.fingerprint) { approve(id, `Scoped fix verified in code: only the named scenes changed, narration untouched, gates pass.${warn}`); if (acts.at(-1)?.kind === 'pause') return acts; continue; }
     // Claude step: a read-only review against the gate, once per version of the outputs.
     const review = runs.find((x) => x.step === `review:${id}`);
-    if (p.reviewing[id] !== s.fingerprint) { acts.push({kind: 'review', step: id, fingerprint: s.fingerprint, why: p.reviewing[id] ? 'Its files changed since the last check' : `Checking against: ${s.gate}`}); continue; }
+    // After a scoped fix that kept to its scenes, the check reads those scenes only: the rest passed before (or, for a
+    // review's own send-back, the reviewer read it all and named every scene with a problem).
+    const sc = p.scoped?.[id];
+    const fixed = sc?.verified?.kept && (p.passed?.[id] || sc.by === 'review') ? sc.scenes : undefined;
+    if (p.reviewing[id] !== s.fingerprint) { acts.push({kind: 'review', step: id, fingerprint: s.fingerprint, why: fixed ? `Checking the ${fixed.length} fixed scene${fixed.length > 1 ? 's' : ''} only` : p.reviewing[id] ? 'Its files changed since the last check' : `Checking against: ${s.gate}`, ...(fixed ? {scenes: fixed} : {})}); continue; }
     if (!review || live(review)) continue;
     const verdict = review.status === 'done' ? parseReview(review.result) : null;
     if (!verdict) {
       if ((p.tries[`review:${id}`] ?? 0) >= 2) { acts.push({kind: 'block', step: id, message: `Could not get a review of ${s.name}: ${lastLine(review)}`}); return acts; }
-      acts.push({kind: 'review', step: id, fingerprint: s.fingerprint, why: `The last check gave no verdict: ${lastLine(review)}`});
+      acts.push({kind: 'review', step: id, fingerprint: s.fingerprint, why: `The last check gave no verdict: ${lastLine(review)}`, ...(fixed ? {scenes: fixed} : {})});
       continue;
     }
     if (verdict.approve) { approve(id, verdict.reason + warn); if (acts.at(-1)?.kind === 'pause') return acts; continue; }
-    if (!sendBack(id, verdict.fix ?? verdict.reason, verdict.reason, id)) {
+    if (!sendBack(id, verdict.fix ?? verdict.reason, verdict.reason, id, id, knownScenes(verdict.scenes, (v.scenes ?? []).map((x) => x.id)), true)) {
       acts.push({kind: 'block', step: id, message: `${s.name} still doesn't pass review after ${MAX} fixes: ${verdict.reason}`});
       return acts;
     }

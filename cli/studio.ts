@@ -194,7 +194,7 @@ const autopilot = new AutopilotDriver({
   stop: (id) => runner.stop(id),
   decide: (o) => decide({...o, kind: 'step', by: AUTOPILOT}),
   channels: () => channels().map((c) => ({id: c.id, root: c.root})),
-  lead: {on: (ch) => runner.leadOn(ch), sync: (root, ch, slug, runs) => { syncLeadOf(root, ch, slug, runs); }},
+  lead: {on: (ch, step) => runner.leadOn(ch, step), sync: (root, ch, slug, runs) => { syncLeadOf(root, ch, slug, runs); }},
 });
 
 /** The chat's actions, done the way the owner's buttons do them. Approvals are Autopilot-style (no sign-off, no credit gate). */
