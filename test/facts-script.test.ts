@@ -15,6 +15,11 @@ test('numbers in prose need a claim; headings, tables, small counts are skipped'
   assert.deepEqual(bad.filter((i) => i.level === 'error').map((i) => i.code), ['NUMBER_UNSOURCED']);
 });
 
+test('beat sheet may name a claim by its ref', () => {
+  const issues = checkScript(script, '| Scene | Narration | Claim |\n|---|---|---|\n| cold-01 | x | C17 |\n', sheet([claim({ref: 'C17'})]), {today: '2026-12-12'});
+  assert.deepEqual(issues.filter((i) => i.level === 'error'), []);
+});
+
 test('claim problems and unknown claim ids in the beat sheet; which step fixes what', () => {
   const issues = checkScript(script, '| Scene | Narration | Claim |\n|---|---|---|\n| cold-01 | x | ibm, nope |\n', sheet([claim({sources: [], status: 'WRONG'})]), {today: '2026-12-12'});
   const codes = issues.filter((i) => i.level === 'error').map((i) => i.code).sort();

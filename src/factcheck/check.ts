@@ -277,7 +277,8 @@ export function checkScript(script: string, beats: string, sheet: ClaimsSheetT |
     if (!covered) add({level: 'error', code: 'NUMBER_UNSOURCED', message: `"${tok.raw}" in the script matches no claim (add it to claims.json with a source, or cut it)`});
   }
   // Claim ids in the beat sheet's Claim column exist.
-  const ids = new Set(claims.map((c) => c.id));
+  // Beat sheets name a claim by its id or its short ref (C17, C4a).
+  const ids = new Set(claims.flatMap((c) => [c.id, (c as {ref?: string}).ref].filter((x): x is string => !!x)));
   for (const row of beats.split('\n').filter((l) => /^\s*\|/.test(l))) {
     const cells = row.split('|').map((c) => c.trim());
     const last = cells[cells.length - 2] ?? '';
