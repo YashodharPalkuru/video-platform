@@ -1,0 +1,15 @@
+export const ago = (ms?: number | string) => {
+  if (!ms) return '';
+  const t = typeof ms === 'string' ? Date.parse(ms) : ms;
+  const s = Math.round((Date.now() - t) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return new Date(t).toLocaleDateString(undefined, {day: 'numeric', month: 'short'});
+};
+export const secs = (s?: number) => (s === undefined ? '' : s >= 60 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : `${s.toFixed(1)} s`);
+export const bytes = (b: number) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
+export const LANG_NAMES: Record<string, string> = {en: 'English', hi: 'Hindi', te: 'Telugu', es: 'Spanish', ta: 'Tamil', kn: 'Kannada', ml: 'Malayalam', bn: 'Bengali', mr: 'Marathi', gu: 'Gujarati', fr: 'French', de: 'German', pt: 'Portuguese', ja: 'Japanese'};
+export const langName = (l: string) => LANG_NAMES[l] ?? l.toUpperCase();
+/** 0:07, 1:23, 12:05: fixed-width clock for timelines. */
+export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;

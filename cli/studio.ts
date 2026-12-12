@@ -16,6 +16,9 @@ import {listVideos, loadChannelAt, safePath, videoState, videoSummary} from '../
 import {Comment, newCommentId, readApprovals, readComments, writeJson} from '../src/studio/review';
 import {stepById} from '../src/studio/steps';
 import {Runner} from './studio-run';
+import {BUILTIN} from '../src/studio/extensions/index';
+import type {PanelContext, StudioExtension} from '../src/studio/extension';
+import {pathToFileURL} from 'node:url';
 
 const args = process.argv.slice(2);
 const flag = (n: string) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : undefined; };
@@ -45,6 +48,19 @@ const channelById = (id: string) => {
   return {...c, ch: loadChannelAt(c.root)};
 };
 const REVIEWER = WS.reviewer ?? (git(WS_DIR, 'config', 'user.name') || 'owner');
+/** Built-in extensions plus the workspace's own (workspace.yaml extensions). */
+const EXTENSIONS: StudioExtension[] = [...BUILTIN];
+for (const e of WS.extensions ?? []) {
+  try { EXTENSIONS.push((await import(pathToFileURL(abs(WS_DIR, e)).href)).default); } catch (err) { console.warn(`extension ${e} not loaded: ${(err as Error).message}`); }
+}
+const panelsFor = (ctx: PanelContext, scope: 'video' | 'channel') =>
+  EXTENSIONS.flatMap((x) => x.panels.filter((p) => p.scope === scope && (!p.when || p.when(ctx))).map((p) => ({ext: x.id, id: p.id, title: p.title, icon: p.icon, order: p.order ?? 100})))
+    .sort((a, b) => a.order - b.order);
+const panelView = async (ctx: PanelContext, ext: string, panel: string) => {
+  const x = EXTENSIONS.find((e) => e.id === ext);
+  if (!x || !x.panels.some((p) => p.id === panel)) throw new HttpError(404, `no panel ${ext}/${panel}`);
+  return x.view(panel, ctx);
+};
 const runner = new Runner({platform: PLATFORM, design: DESIGN, workspace: WS_DIR});
 
 class HttpError extends Error { constructor(public code: number, msg: string) { super(msg); } }
@@ -111,10 +127,12 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
       channels: channels().map((c) => {
         try {
           const ch = loadChannelAt(c.root);
-          return {id: c.id, name: ch.name, handle: ch.handle, languages: ch.languages, baseLanguage: ch.baseLanguage, videos: listVideos(c.root, ch).map((v) => videoSummary(c.root, ch, v))};
+          return {id: c.id, name: ch.name, handle: ch.handle, languages: ch.languages, baseLanguage: ch.baseLanguage, videos: listVideos(c.root, ch).map((v) => videoSummary(c.root, ch, v)),
+            panels: panelsFor({root: c.root, channel: ch, channelId: c.id, platform: PLATFORM}, 'channel')};
         } catch (e) { return {id: c.id, name: c.id, error: (e as Error).message, videos: []}; }
       }),
       claude: runner.claudeInfo(),
+      extensions: EXTENSIONS.map((x) => ({id: x.id, description: x.description})),
     });
   }
 
@@ -126,12 +144,19 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
       if (!f) throw new HttpError(403, 'path outside the channel or hidden');
       return serveFile(req, res, f);
     }
+    if (parts[3] === 'panels' && parts[4] && parts[5] && req.method === 'GET') {
+      return send(res, 200, await panelView({root, channel: ch, channelId: parts[2], platform: PLATFORM}, parts[4], parts[5]));
+    }
     if (parts[3] === 'videos' && parts[4]) {
       const slug = parts[4];
       const vdir = videoDir(root, ch, slug);
       if (!parts[5] && req.method === 'GET') {
         if (!existsSync(vdir)) throw new HttpError(404, `no video ${slug}`);
-        return send(res, 200, {...videoState(root, ch, slug), runs: runner.runsFor(parts[2], slug)});
+        const ctx: PanelContext = {root, channel: ch, channelId: parts[2], slug, platform: PLATFORM};
+        return send(res, 200, {...videoState(root, ch, slug), runs: runner.runsFor(parts[2], slug, root), panels: panelsFor(ctx, 'video')});
+      }
+      if (parts[5] === 'panels' && parts[6] && parts[7] && req.method === 'GET') {
+        return send(res, 200, await panelView({root, channel: ch, channelId: parts[2], slug, platform: PLATFORM}, parts[6], parts[7]));
       }
       if (parts[5] === 'decision' && req.method === 'POST') {
         const b = await readBody(req);
@@ -150,7 +175,7 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
         // Approving a step with a credit gate also records vp's own approval in storyboard.json.
         const step = b.kind === 'step' ? stepById(b.id) : undefined;
         const gate = step?.vpApprove && b.status === 'approved' ? await runner.vpApprove(parts[2], root, slug, step.vpApprove) : undefined;
-        return send(res, 200, {ok: true, gate, video: {...videoState(root, ch, slug), runs: runner.runsFor(parts[2], slug)}});
+        return send(res, 200, {ok: true, gate, video: {...videoState(root, ch, slug), runs: runner.runsFor(parts[2], slug, root), panels: panelsFor({root, channel: ch, channelId: parts[2], slug, platform: PLATFORM}, 'video')}});
       }
       if (parts[5] === 'comments' && req.method === 'POST' && !parts[6]) {
         const b = await readBody(req);
@@ -179,16 +204,27 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
       }
       if (parts[5] === 'runs' && req.method === 'POST') {
         const b = await readBody(req);
-        const run = runner.start({channel: parts[2], root, slug, step: String(b.step), langs: Array.isArray(b.langs) ? b.langs.map(String) : undefined, extra: b.extra, reviewer: REVIEWER});
-        return send(res, 200, {ok: true, run});
+        // An extension action runs only the vp args its own panel declares (looked up here, never taken from the request).
+        let action: {label: string; vp: string[]} | undefined;
+        if (b.action) {
+          const view = await panelView({root, channel: ch, channelId: parts[2], slug, platform: PLATFORM}, String(b.action.ext), String(b.action.panel));
+          const a = view.sections.flatMap((s) => (s.kind === 'actions' ? s.items : [])).find((x) => x.id === b.action.id);
+          if (!a) throw new HttpError(404, 'no such action');
+          if (a.disabled) throw new HttpError(409, a.disabled);
+          action = {label: a.label, vp: a.vp};
+        }
+        try {
+          const run = runner.start({channel: parts[2], root, slug, step: b.step ? String(b.step) : undefined, action, langs: Array.isArray(b.langs) ? b.langs.map(String) : undefined,
+            extra: {instruction: typeof b.extra?.instruction === 'string' ? b.extra.instruction : undefined, fresh: !!b.extra?.fresh, final: !!b.extra?.final}, reviewer: REVIEWER});
+          return send(res, 200, {ok: true, run});
+        } catch (e) { throw new HttpError(409, (e as Error).message); }
       }
     }
   }
 
-  // /api/runs/:id (status + log), /api/runs/:id/events (live log, Server-Sent Events), /api/runs/:id/stop
+  // /api/runs/:id (status + log; the app polls while a run is live), /api/runs/:id/stop
   if (parts[1] === 'runs' && parts[2]) {
-    if (!parts[3] && req.method === 'GET') return send(res, 200, runner.get(parts[2]) ?? {error: 'not found'});
-    if (parts[3] === 'events' && req.method === 'GET') return runner.stream(parts[2], req, res);
+    if (!parts[3] && req.method === 'GET') { const r = runner.get(parts[2]); if (!r) throw new HttpError(404, 'no such run'); return send(res, 200, r); }
     if (parts[3] === 'stop' && req.method === 'POST') return send(res, 200, {ok: runner.stop(parts[2])});
   }
   throw new HttpError(404, 'not found');

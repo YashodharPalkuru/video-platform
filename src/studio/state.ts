@@ -9,6 +9,9 @@ import {Channel} from '../schema/channel';
 import {STEPS, StepDef, fillPath, OutputKind} from './steps';
 import {Approvals, Comment, decisionState, DecisionState, fingerprint, readApprovals, readComments, sceneFingerprint} from './review';
 import {paidGate, narrationHash} from '../engine/gates';
+import {configureQuantities, expandNarration, expandText} from '../engine/quantities';
+import {stripMarkers} from '../schema/storyboard';
+import type * as Api from './api-types';
 
 export const loadChannelAt = (dir: string): Channel => {
   const file = ['channel.yaml', 'channel.yml'].map((f) => join(dir, f)).find(existsSync);
@@ -77,6 +80,7 @@ export const stepState = (root: string, ch: Channel, slug: string, langs: string
 
 export type SceneState = {
   id: string; section?: string; component: string; note?: string;
+  /** As spoken / shown: quantities expanded, markers removed. */
   narration: Record<string, string>; text: Record<string, Record<string, string>>;
   stills: Record<string, string[]>; audio: Record<string, {path: string; durationSec?: number}>;
   timing: Record<string, {from: number; seconds: number}>;
@@ -98,6 +102,11 @@ export const videoState = (root: string, ch: Channel, slug: string) => {
     plans[l] = readJsonSafe(join(root, ch.paths.out, slug, l, 'plan.json'));
     manifests[l] = readJsonSafe(join(root, ch.remotion.publicDir, 'voice', slug, l, 'manifest.json'));
   }
+  // Show what the viewer hears and reads: quantities expanded ({q:key} -> "20,200 km"), markers removed.
+  configureQuantities({units: ch.units, locales: ch.locales, country: ch.audience.country});
+  const qs = sb?.quantities ?? {};
+  const said = (t: string, l: string) => { try { return stripMarkers(expandNarration(t, l, qs)); } catch { return t; } };
+  const shown = (t: string, l: string) => { try { return expandText(t, l, qs); } catch { return t; } };
   const scenes: SceneState[] = (sb?.scenes ?? []).map((s: any) => {
     const stills: SceneState['stills'] = {};
     const audio: SceneState['audio'] = {};
@@ -113,7 +122,9 @@ export const videoState = (root: string, ch: Channel, slug: string) => {
     const decision = approvals.scenes[s.id];
     return {
       id: s.id, section: s.section, component: s.component, note: s.note,
-      narration: s.narration ?? {}, text: s.text ?? {}, stills, audio, timing,
+      narration: Object.fromEntries(Object.entries(s.narration ?? {}).map(([l, t]) => [l, said(String(t), l)])),
+      text: Object.fromEntries(Object.entries(s.text ?? {}).map(([k, v]) => [k, Object.fromEntries(Object.entries(v as Record<string, string>).map(([l, t]) => [l, shown(String(t), l)]))])),
+      stills, audio, timing,
       fingerprint: print, decision, status: decisionState(decision, print),
       comments: comments.filter((c) => c.scene === s.id && c.status !== 'resolved').length,
     };
@@ -139,6 +150,10 @@ export const videoState = (root: string, ch: Channel, slug: string) => {
   };
 };
 export type VideoState = ReturnType<typeof videoState>;
+// The browser app reads these shapes from api-types.ts: keep them in step (compile-time check).
+type Assert<T extends U, U> = T;
+export type _CheckVideo = Assert<VideoState, Omit<Api.VideoState, 'runs' | 'panels'>>;
+export type _CheckSummary = Assert<ReturnType<typeof videoSummary>, Api.VideoSummary>;
 
 export const videoSummary = (root: string, ch: Channel, slug: string) => {
   const v = videoState(root, ch, slug);

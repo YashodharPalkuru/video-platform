@@ -5,6 +5,7 @@ How a video gets made, for any channel. Channel-agnostic.
 | Part | What it does |
 |---|---|
 | `vp` CLI (`cli/`) | validate, voice, stills, render, make, approve, audition, panel, schema, channel |
+| Studio app (`vp studio`, `vp workspace`, `src/studio/`, `studio-ui/`) | local review app: walk a video topic → publish pack, review steps and scenes (stills, voice, render, claims), approve or comment; runs vp steps and Claude skills from a run queue; extension panels. See [docs/studio.md](docs/studio.md) |
 | Engine (`src/engine/`) | storyboard validation, markers (`{#m}`, `"@m"`), quantities (`$q.*`), plan, credit gates + ledger, voice library |
 | Schema (`src/schema/`) | storyboard zod schema, `channel.yaml` schema |
 | Voice (`cli/voice/`, `cli/align/`) | ElevenLabs, Google, Azure, Sarvam, espeak, draft providers; aligners |

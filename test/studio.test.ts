@@ -1,0 +1,130 @@
+// Studio app: review contract (approvals/comments), step state from files, workspace discovery, Claude command, server.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {decisionState, fingerprint, readComments} from '../src/studio/review';
+import {STEPS, fillPath} from '../src/studio/steps';
+import {expand, loadChannelAt, safePath, videoState} from '../src/studio/state';
+import {discover} from '../src/studio/workspace';
+import {claudeArgs, claudeEnv, claudePrompt, readStreamLine} from '../src/studio/claude';
+
+const repo = fileURLToPath(new URL('../', import.meta.url));
+const scratch = () => {
+  const ws = mkdtempSync(join(tmpdir(), 'studio-ws-'));
+  cpSync(join(repo, 'examples/minimal'), join(ws, 'chan'), {recursive: true});
+  writeFileSync(join(ws, 'chan/package.json'), '{"type":"module"}');
+  return ws;
+};
+
+test('decision goes stale when the thing changes', () => {
+  assert.equal(decisionState(undefined, 'a'), 'none');
+  assert.equal(decisionState({status: 'approved', at: '', by: 'o', fingerprint: 'a'}, 'a'), 'approved');
+  assert.equal(decisionState({status: 'approved', at: '', by: 'o', fingerprint: 'a'}, 'b'), 'stale');
+  assert.equal(decisionState({status: 'changes', at: '', by: 'o'}, 'b'), 'changes');
+});
+
+test('fingerprint follows file content', () => {
+  const d = mkdtempSync(join(tmpdir(), 'fp-'));
+  writeFileSync(join(d, 'a.md'), 'one');
+  const one = fingerprint([join(d, 'a.md')]);
+  writeFileSync(join(d, 'a.md'), 'two');
+  assert.notEqual(fingerprint([join(d, 'a.md')]), one);
+  rmSync(d, {recursive: true});
+});
+
+test('step paths: templates, globs, safe paths', () => {
+  assert.equal(fillPath('{out}/{slug}/{lang}/x.png', {videos: 'v', out: 'o', public: 'p', slug: 's', lang: 'en'}), 'o/s/en/x.png');
+  assert.throws(() => fillPath('{lang}', {videos: 'v', out: 'o', public: 'p', slug: 's'}));
+  assert.deepEqual(STEPS.map((s) => s.id), ['topic', 'research', 'script', 'claims', 'visuals', 'localize', 'voice', 'stills', 'render', 'check', 'thumbnail', 'publish']);
+  for (const s of STEPS) assert.ok(s.runner === 'claude' ? s.skill && existsSync(join(repo, 'skills', s.skill, 'SKILL.md')) : s.vp?.length, `${s.id}: skill or vp command`);
+  const ws = scratch();
+  assert.deepEqual(expand(join(ws, 'chan'), 'videos/hello/*.json'), ['videos/hello/claims.json', 'videos/hello/storyboard.json']);
+  assert.equal(safePath(ws, '../etc/passwd'), null);
+  assert.equal(safePath(ws, 'chan/.env'), null);
+  assert.ok(safePath(ws, 'chan/videos/hello/storyboard.json'));
+  rmSync(ws, {recursive: true});
+});
+
+test('video state reads steps and scenes from the channel files', () => {
+  const ws = scratch();
+  const root = join(ws, 'chan');
+  const v = videoState(root, loadChannelAt(root), 'hello');
+  assert.equal(v.hasStoryboard, true);
+  assert.deepEqual(v.langs, ['en', 'es']);
+  assert.equal(v.steps.find((s) => s.id === 'visuals')!.status, 'review');
+  assert.equal(v.steps.find((s) => s.id === 'topic')!.status, 'todo');
+  assert.ok(v.scenes.length > 0);
+  assert.ok(!Object.values(v.scenes[0].narration).some((t) => /\{#|\{q:/.test(t)), 'narration shown without markers or quantity tokens');
+  rmSync(ws, {recursive: true});
+});
+
+test('workspace discovery finds platform and channel side by side', () => {
+  const ws = scratch();
+  symlinkSync(repo, join(ws, 'video-platform'));
+  const w = discover(ws);
+  assert.equal(w.platform, 'video-platform');
+  assert.deepEqual(w.channels, ['chan']);
+  rmSync(ws, {recursive: true});
+});
+
+test('Claude run: prompt carries open comments and the rules; env drops API keys; stream lines parse', () => {
+  const p = claudePrompt({step: {id: 'script', name: 'Script', skill: 'video-script', gate: 'g'}, slug: 'hello', videosDir: 'videos', runId: 'r1', langs: ['en'],
+    comments: [{id: 'c1', at: '', by: 'o', step: 'script', text: 'Shorter hook', status: 'open'}, {id: 'c2', at: '', by: 'o', step: 'voice', text: 'not mine', status: 'open'}]});
+  assert.match(p, /video-script skill/);
+  assert.match(p, /\[c1\]: Shorter hook/);
+  assert.doesNotMatch(p, /not mine/);
+  assert.match(p, /Never set "resolved"/);
+  const args = claudeArgs({prompt: p, addDirs: ['/a'], pluginDir: '/a', resume: 's1', promptsFlag: true});
+  assert.ok(!args.includes('--bare'), 'bare mode would need an API key');
+  assert.deepEqual(args.slice(args.indexOf('--resume'), args.indexOf('--resume') + 2), ['--resume', 's1']);
+  assert.ok(args.includes('--permission-prompts'));
+  const env = claudeEnv({ANTHROPIC_API_KEY: 'k', ANTHROPIC_AUTH_TOKEN: 't', PATH: '/bin'});
+  assert.deepEqual(Object.keys(env), ['PATH']);
+  assert.equal(claudeEnv({ANTHROPIC_API_KEY: 'k', STUDIO_CLAUDE_API_KEY: '1'}).ANTHROPIC_API_KEY, 'k');
+  assert.equal(readStreamLine('{"type":"system","subtype":"init","session_id":"abc"}').session, 'abc');
+  assert.deepEqual(readStreamLine('{"type":"result","result":"ok","total_cost_usd":0.1,"session_id":"abc","is_error":false}'), {result: 'ok', costUsd: 0.1, session: 'abc', error: false, log: undefined});
+});
+
+test('server: reads a workspace, refuses writes without its header, records decisions and comments', async () => {
+  const ws = scratch();
+  writeFileSync(join(ws, 'workspace.yaml'), 'version: 1\nchannels: [chan]\n');
+  const port = 4400 + Math.floor(Math.random() * 500);
+  const srv = spawn(process.execPath, [join(repo, 'cli/vp.mjs'), 'studio', '--workspace', ws, '--port', String(port)], {env: {...process.env, PATH: '/nonexistent'}, stdio: ['ignore', 'pipe', 'pipe']});
+  try {
+    await new Promise<void>((res, rej) => {
+      const t = setTimeout(() => rej(new Error('server did not start')), 20000);
+      srv.stdout.on('data', (b) => { if (String(b).includes('vp studio:')) { clearTimeout(t); res(); } });
+      srv.on('exit', (c) => { clearTimeout(t); rej(new Error(`server exited ${c}`)); });
+    });
+    const base = `http://127.0.0.1:${port}/api`;
+    const w = await (await fetch(`${base}/workspace`)).json();
+    assert.equal(w.channels[0].id, 'chan');
+    assert.equal(w.channels[0].videos[0].slug, 'hello');
+    const vurl = `${base}/channels/chan/videos/hello`;
+    assert.equal((await fetch(`${vurl}/comments`, {method: 'POST', body: '{"text":"x"}'})).status, 403);
+    const h = {'x-vp-studio': '1', 'content-type': 'application/json'};
+    assert.equal((await fetch(`${vurl}/comments`, {method: 'POST', headers: h, body: JSON.stringify({text: 'Hook is slow', step: 'script'})})).status, 200);
+    assert.equal(readComments(join(ws, 'chan/videos/hello/comments.json')).comments[0].text, 'Hook is slow');
+    const r = await (await fetch(`${vurl}/decision`, {method: 'POST', headers: h, body: JSON.stringify({kind: 'scene', id: (await (await fetch(vurl)).json()).scenes[0].id, status: 'approved'})})).json();
+    assert.equal(r.video.scenes[0].status, 'approved');
+    assert.ok(JSON.parse(readFileSync(join(ws, 'chan/videos/hello/approvals.json'), 'utf8')).scenes);
+    assert.equal((await fetch(`${base}/channels/chan/file?path=.env`)).status, 403);
+    // DNS rebinding guard: another Host name is refused (fetch can't set Host, so use http.get).
+    const {get} = await import('node:http');
+    const code = await new Promise<number>((res) => get({host: '127.0.0.1', port, path: '/api/workspace', headers: {host: 'evil.example'}}, (r) => { r.resume(); res(r.statusCode!); }));
+    assert.equal(code, 403);
+    const run = await fetch(`${vurl}/runs`, {method: 'POST', headers: h, body: JSON.stringify({step: 'script'})});
+    assert.equal(run.status, 409, 'no claude on PATH: refused with a reason');
+    const panels = (await (await fetch(vurl)).json()).panels;
+    assert.ok(panels.some((p: any) => p.ext === 'files'));
+    const view = await (await fetch(`${vurl}/panels/files/files`)).json();
+    assert.equal(view.sections[0].kind, 'stats');
+  } finally {
+    srv.kill();
+    rmSync(ws, {recursive: true});
+  }
+});
