@@ -128,6 +128,8 @@ export const earlyChecks = (root: string, ch: Channel, slug: string, langs: stri
     }
     const st = readJsonSafe(join(root, ch.paths.out, slug, lang, 'stills-standard.json'));
     if (st && typeof st.ok === 'boolean' && Array.isArray(st.fails)) (out.stills ??= []).push({at: 'stills', lang, ok: st.ok, fails: st.fails.map(String), estimated: false, fix: st.fix ?? null});
+    const pace = readJsonSafe(join(root, ch.paths.out, slug, lang, 'stills-pace.json'));
+    if (pace && typeof pace.ok === 'boolean' && Array.isArray(pace.fails)) (out.stills ??= []).push({at: 'stills', lang, ok: pace.ok, fails: pace.fails.map(String), estimated: false, fix: pace.fix ?? null});
   }
   return out;
 };
