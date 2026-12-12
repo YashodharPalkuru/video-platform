@@ -1,0 +1,71 @@
+{
+  "lang": "es",
+  "provider": "espeak",
+  "voice": "es",
+  "createdAt": "2026-12-11T23:58:39.698Z",
+  "scenes": {
+    "open": {
+      "file": "voice/hello/es/open.wav",
+      "durationSec": 2.368,
+      "words": [
+        {
+          "text": "Una",
+          "start": 0,
+          "end": 0.296
+        },
+        {
+          "text": "plataforma,",
+          "start": 0.296,
+          "end": 0.889
+        },
+        {
+          "text": "cualquier",
+          "start": 1.086,
+          "end": 1.568
+        },
+        {
+          "text": "canal.",
+          "start": 1.568,
+          "end": 2.05
+        }
+      ],
+      "markers": {
+        "name": 0.296
+      },
+      "timing": "anchored",
+      "hash": "a677e88c9dea"
+    },
+    "bars": {
+      "file": "voice/hello/es/bars.wav",
+      "durationSec": 1.816,
+      "words": [
+        {
+          "text": "Tres",
+          "start": 0,
+          "end": 0.195
+        },
+        {
+          "text": "canales,",
+          "start": 0.195,
+          "end": 0.781
+        },
+        {
+          "text": "un",
+          "start": 0.938,
+          "end": 1.125
+        },
+        {
+          "text": "motor.",
+          "start": 1.125,
+          "end": 1.501
+        }
+      ],
+      "markers": {
+        "a": 0.195,
+        "b": 0.938
+      },
+      "timing": "anchored",
+      "hash": "cb1210457f51"
+    }
+  }
+}
