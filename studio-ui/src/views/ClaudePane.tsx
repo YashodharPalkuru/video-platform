@@ -12,7 +12,7 @@ import {api} from '../api';
 import {appendSpoken, useDictation} from '../parts/Dictation';
 import {RunsBar} from './RunsBar';
 import {pickStep} from './StepsView';
-import {langName} from '../format';
+import {langName, useMedia} from '../format';
 
 export type PaneTarget = {label: string; target: CommentTarget; runStep?: string};
 
@@ -26,7 +26,9 @@ export function paneTarget(ctx: VideoCtx, tab: string, item?: string): PaneTarge
   return {label: `Step: ${step.name}`, target: {step: step.id}, runStep: step.runner === 'claude' && step.status !== 'skip' ? step.id : undefined};
 }
 
-export function ClaudePane({ctx, about, onClose}: {ctx: VideoCtx; about: PaneTarget; onClose?: () => void}) {
+/** inSheet: the sheet already shows the "Claude" title and a close button, so the pane shows only its status line. */
+export function ClaudePane({ctx, about, onClose, inSheet}: {ctx: VideoCtx; about: PaneTarget; onClose?: () => void; inSheet?: boolean}) {
+  const touch = useMedia('(pointer: coarse)');
   const toast = useToast();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState<'comment' | 'run' | null>(null);
@@ -48,10 +50,9 @@ export function ClaudePane({ctx, about, onClose}: {ctx: VideoCtx; about: PaneTar
     finally { setBusy(null); }
   };
   return (
-    <section className="st-pane" aria-labelledby="pane-title">
-      <header className="st-pane-head">
-        <Icon name="claude" size="md" />
-        <Text as="h2" variant="title" id="pane-title">Claude</Text>
+    <section className="st-pane" aria-labelledby={inSheet ? undefined : 'pane-title'} aria-label={inSheet ? 'Claude' : undefined}>
+      <header className={`st-pane-head${inSheet ? ' is-sheet' : ''}`}>
+        {!inSheet && <><Icon name="claude" size="md" /><Text as="h2" variant="title" id="pane-title">Claude</Text></>}
         <Text variant="caption" tone="secondary" className="st-grow">{live.length ? `${live[0].label}: ${live[0].status === 'queued' ? 'queued' : 'working'}` : 'Idle'}</Text>
         {onClose && <IconButton icon="pane-close" size="sm" label="Hide the Claude pane" onClick={onClose} />}
       </header>
@@ -65,10 +66,10 @@ export function ClaudePane({ctx, about, onClose}: {ctx: VideoCtx; about: PaneTar
           </button>
         )}
         <p className="st-pane-live" aria-live="polite">{d.listening ? d.interim : d.error ?? ''}</p>
-        <Textarea label="Your words" hideLabel rows={4} value={text} placeholder={d.supported ? 'Or type here. ⌘↵ saves as a comment.' : 'Type here (or macOS dictation: Fn twice). ⌘↵ saves as a comment.'}
+        <Textarea label="Your words" hideLabel rows={4} value={text} placeholder={(d.supported ? 'Or type here.' : 'Type here (or macOS dictation: Fn twice).') + (touch ? '' : ' ⌘↵ saves as a comment.')}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send('comment'); }} />
         <div className="st-row st-wrap">
-          {about.runStep && <Button variant="primary" size="sm" icon="zap" disabled={!text.trim() || live.some((r) => r.step === about.runStep)} loading={busy === 'run'} onClick={() => send('run')}>Run with this</Button>}
+          {about.runStep && <Button variant={text.trim() ? 'primary' : 'secondary'} size="sm" icon="zap" disabled={!text.trim() || live.some((r) => r.step === about.runStep)} loading={busy === 'run'} onClick={() => send('run')}>Run with this</Button>}
           <Button size="sm" icon="message-circle" disabled={!text.trim()} loading={busy === 'comment'} onClick={() => send('comment')}>Save as comment</Button>
         </div>
         <Text variant="caption" tone="secondary">{about.runStep ? 'Run with this: Claude redoes the step now, reading your words and the open comments.' : 'Comments are read by the next run of the step.'}</Text>

@@ -26,7 +26,7 @@ export function CommentBox({channel, slug, target, onDone, placeholder, autoFocu
       <div className="st-row st-end">
         <MicButton what="the comment" onText={(w) => setText((t) => appendSpoken(t, w))} />
         <span className="st-grow" />
-        <Text variant="caption" tone="secondary">⌘↵ to send</Text>
+        <Text variant="caption" tone="secondary" className="st-kbd-hint">⌘↵ to send</Text>
         <Button size="sm" variant="secondary" icon="send" loading={busy} disabled={!text.trim()} onClick={submit}>Add comment</Button>
       </div>
     </div>

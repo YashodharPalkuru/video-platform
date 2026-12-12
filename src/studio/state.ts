@@ -165,7 +165,7 @@ export const videoState = (root: string, ch: Channel, slug: string) => {
   const done = steps.filter((s) => s.status === 'approved' || s.status === 'skip').length;
   return {
     slug, dir: vdir,
-    title: sb?.meta?.title?.[base] ?? titleFromBrief(root, vdir) ?? slug,
+    title: sb?.meta?.title?.[base] ?? titleFromBrief(root, vdir) ?? titleFromSlug(slug),
     langs, base, theme: sb?.meta?.theme, fps: sb?.meta?.fps ?? 30,
     hasStoryboard: !!sb,
     steps, scenes, claims, gates, comments, docs,
@@ -208,3 +208,6 @@ export const safePath = (root: string, rel: string) => {
   if (r.startsWith('..') || r.split(/[\\/]/).some((p) => p.startsWith('.')) || resolve(root) === abs) return null;
   return abs;
 };
+
+/** A video with no title yet: "nuclear-sub-reactor" -> "Nuclear sub reactor" (the folder name, readable). */
+export const titleFromSlug = (slug: string) => { const t = slug.replace(/[-_]+/g, ' ').trim(); return t.charAt(0).toUpperCase() + t.slice(1); };

@@ -73,9 +73,9 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
   const about = paneTarget(ctx, tab, route.item);
   const next = pickStep(video);
   const live = video.runs.filter((r) => r.status === 'running' || r.status === 'queued').length;
-  const pane = <ClaudePane ctx={ctx} about={about} onClose={wide ? () => setPaneOpen(false) : () => setSheet(false)} />;
+  const pane = <ClaudePane ctx={ctx} about={about} onClose={wide ? () => setPaneOpen(false) : undefined} inSheet={!wide} />;
   return (
-    <div className={`st-video${wide && paneOpen ? ' has-pane' : ''}`}>
+    <div className={`st-video${wide && paneOpen ? ' has-pane' : ''}${(tab === 'scenes' && route.item) || tab === 'watch' ? ' is-focus' : ''}`}>
       <div className="st-page">
         <header className="st-head">
           <div className="st-head-title">
@@ -83,8 +83,8 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
             <div className="st-row st-wrap">
               <ProgressDots video={{progress: video.progress, current: next && {id: next.id, name: next.name, status: next.status}}} />
               <Text variant="body-s" tone="secondary">{video.progress.done} of {video.progress.total} steps approved</Text>
-              {video.theme && <Badge variant="outline">{video.theme} video theme</Badge>}
-              <Text variant="caption" tone="secondary" className="st-mono">{video.dir}</Text>
+              {video.theme && <span className="st-head-extra"><Badge variant="outline">{video.theme} video theme</Badge></span>}
+              <Text variant="caption" tone="secondary" className="st-mono st-head-extra">{video.dir}</Text>
             </div>
           </div>
           <div className="st-row st-wrap">

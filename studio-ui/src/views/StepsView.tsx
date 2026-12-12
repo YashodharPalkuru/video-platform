@@ -21,7 +21,7 @@ export function StepsView({ctx, item}: {ctx: VideoCtx; item?: string}) {
   const current = pickStep(video, item);
   const running = (id: string) => video.runs.find((r) => r.step === id && (r.status === 'running' || r.status === 'queued'));
   return (
-    <div className="st-split">
+    <div className="st-split is-row">
       {/* Phones and narrow windows: one picker instead of a 12-row list above the work. */}
       <div className="st-steps-pick">
         <Select label={`Step ${video.steps.indexOf(current) + 1} of ${video.steps.length}`} value={current.id} onChange={(e) => ctx.open('steps', e.target.value)}
@@ -31,7 +31,7 @@ export function StepsView({ctx, item}: {ctx: VideoCtx; item?: string}) {
         <ol>
           {video.steps.map((s, i) => (
             <li key={s.id}>
-              <button className={`st-step${s.id === current.id ? ' is-current' : ''}${s.status === 'skip' ? ' is-skip' : ''}`} aria-current={s.id === current.id ? 'step' : undefined} onClick={() => ctx.open('steps', s.id)}>
+              <button className={`st-step is-${running(s.id) ? 'running' : s.status}${s.id === current.id ? ' is-current' : ''}${s.status === 'skip' ? ' is-skip' : ''}`} aria-current={s.id === current.id ? 'step' : undefined} onClick={() => ctx.open('steps', s.id)}>
                 <span className="st-step-n">{String(i + 1).padStart(2, '0')}</span>
                 <span className="st-step-name">{s.name}</span>
                 {s.openComments > 0 && <span className="st-count" title={`${s.openComments} open comments`}>{s.openComments}</span>}

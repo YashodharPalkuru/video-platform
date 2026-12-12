@@ -354,3 +354,54 @@ details > summary:focus-visible { outline: 2px solid var(--focus-outlineColor); 
 @media (pointer: coarse) { .st-header-warn, .st-crumbs a, .st-crumbs span, .st-logo { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; } }
 /* Primer overlays (dialogs, sheets, menus) render in a portal: keep them above the sticky header and the phone Approve bar. */
 #__primerPortalRoot__ { position: relative; z-index: 100; }
+
+/* Phones: the work comes first. Compact video header; on a scene or Watch, the Needs-you box steps aside. */
+.st-vlist h2 { margin: 0 0 var(--base-size-8); }
+.st-vlist ul { list-style: none; margin: 0; padding: 0; border: 1px solid var(--borderColor-default); border-radius: var(--borderRadius-medium); }
+.st-vlist li + li { border-top: 1px solid var(--borderColor-muted); }
+.st-vlist a { display: grid; gap: var(--base-size-4); padding: var(--base-size-12) var(--base-size-16); color: var(--fgColor-default); text-decoration: none; }
+.st-vlist a:focus-visible { outline: 2px solid var(--focus-outlineColor); outline-offset: -2px; }
+.st-vlist-title { font-weight: 600; color: var(--fgColor-accent); }
+.st-pane-head.is-sheet { justify-content: flex-start; }
+@media (pointer: coarse) { .st-kbd-hint { display: none; } }
+@media (max-width: 767px) {
+  .st-page { gap: var(--base-size-16); }
+  .st-video .st-head { gap: var(--base-size-12); }
+  .st-video .st-head h1 { font-size: var(--text-title-size-medium); }
+  .st-head-extra { display: none; }
+  .st-video.is-focus .st-needs { display: none; }
+  .st-needs { flex-wrap: nowrap; overflow-x: auto; padding: var(--base-size-8) var(--base-size-12); }
+  .st-needs ul { flex-wrap: nowrap; }
+  .st-need { white-space: nowrap; }
+}
+
+/* Steps as a row of pills across the top (phones keep the one-line picker). Colour = status, outline = where you are. */
+.st-split.is-row { grid-template-columns: minmax(0, 1fr); gap: var(--base-size-24); }
+.st-split.is-row .st-steps { position: static; }
+.st-split.is-row .st-steps ol { display: flex; flex-wrap: wrap; gap: var(--base-size-8); }
+.st-split.is-row .st-step { width: auto; gap: var(--base-size-8); padding: var(--base-size-4) var(--base-size-12); min-height: 32px; border: 1px solid var(--borderColor-default); border-radius: var(--borderRadius-full); color: var(--fgColor-default); }
+.st-split.is-row .st-step-name { flex: none; }
+.st-split.is-row .st-step.is-approved { border-color: var(--borderColor-success-emphasis); background: var(--bgColor-success-muted); }
+.st-split.is-row .st-step.is-review, .st-split.is-row .st-step.is-stale { border-color: var(--borderColor-attention-emphasis); background: var(--bgColor-attention-muted); }
+.st-split.is-row .st-step.is-changes, .st-split.is-row .st-step.is-running { border-color: var(--borderColor-accent-emphasis); background: var(--bgColor-accent-muted); }
+.st-split.is-row .st-step.is-current { outline: 2px solid var(--fgColor-default); outline-offset: 1px; }
+.st-split.is-row .st-step:focus-visible { outline: 2px solid var(--focus-outlineColor); outline-offset: 2px; }
+
+/* Home: three small status cards under the Needs-you card */
+.st-homecards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--base-size-12); }
+.st-homecard { display: grid; gap: 2px; padding: var(--base-size-12) var(--base-size-16); border: 1px solid var(--borderColor-default); border-radius: var(--borderRadius-medium); color: var(--fgColor-default); text-decoration: none; }
+a.st-homecard:hover { background: var(--bgColor-muted); }
+a.st-homecard:focus-visible { outline: 2px solid var(--focus-outlineColor); }
+.st-homecard-value { display: inline-flex; align-items: center; gap: var(--base-size-8); font-size: var(--text-title-size-small); font-weight: 600; }
+.st-homecard-ok { color: var(--fgColor-success); }
+.st-homecard-warn { color: var(--fgColor-attention); }
+
+/* Breadcrumbs cut at the end; on phones only the last one shows */
+.st-crumbs li { min-width: 0; flex: 0 1 auto; }
+.st-crumbs a, .st-crumbs span { display: block; min-width: 0; direction: ltr; }
+@media (max-width: 543px) { .st-crumbs li:not(:last-child) { display: none; } .st-crumbs a, .st-crumbs span { max-width: none; } }
+.st-homecards { list-style: none; margin: 0; padding: 0; }
+@media (max-width: 767px) {
+  .st-video .st-head h1.st-t-headline-m { font-size: var(--text-title-size-medium); line-height: 1.3; }
+  .st-video.is-focus .st-head-title { display: none; } /* the title is in the top bar; the scene comes first */
+}
