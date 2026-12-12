@@ -14,3 +14,4 @@ __pycache__/
 studio-ui/node_modules/
 examples/*/public/voice/
 examples/*/ledger/
+**/.last-search.json
