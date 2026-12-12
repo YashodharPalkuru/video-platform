@@ -66,8 +66,8 @@ They read as **four stages**, each ending at one checkpoint (the left column of 
 | Stage | Steps (→ waits, ∥ alongside) | Checkpoint |
 |---|---|---|
 | Plan | Topic → Research | Topic and key facts |
-| Write | Script | The script |
-| Picture | Visuals → Claims ∥ Thumbnail | Storyboard, its claims, a thumbnail |
+| Write | Script → Fact check | The script and its facts |
+| Picture | Visuals ∥ Thumbnail | Storyboard and a thumbnail |
 | Produce | Localize, then per language: Voice → Stills ∥ Render → Check; Publish pack | Watch each language |
 
 | Step | Made by | Files | Needs |
@@ -75,8 +75,8 @@ They read as **four stages**, each ending at one checkpoint (the left column of 
 | Topic | video-topics | brief.md | |
 | Research | video-research | research.md, claims.json | Topic |
 | Script | video-script | script.md, beats.md | Research |
-| Visuals | video-visuals | visuals/visual-plan.md, visuals/frames/*.png, storyboard.json | Script |
-| Claims | `vp check` (reads the storyboard) | claims.json | Visuals |
+| Fact check | `vp check --script --report`: claims sheet + every number in script.md, no storyboard needed (failures send Research or Script back) | claims.json, out/<slug>/facts-script.json | Script |
+| Visuals | video-visuals; gate: every number in the storyboard has a claim for its scene | visuals/visual-plan.md, visuals/frames/*.png, storyboard.json | Script |
 | Thumbnail | video-thumbnail | thumbnails/*.png | Script |
 | Localize | video-localize | localize/review.md (only for more than one language) | Visuals |
 | Voice | `vp voice` (free draft), per language | public voice manifests | Visuals; other languages also Localize |

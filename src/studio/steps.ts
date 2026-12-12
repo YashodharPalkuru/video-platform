@@ -16,8 +16,8 @@ export type StepRunner = 'claude' | 'vp';
 export type StageId = 'plan' | 'write' | 'picture' | 'produce';
 export const STAGES: {id: StageId; name: string; checkpoint: string}[] = [
   {id: 'plan', name: 'Plan', checkpoint: 'Approve the topic and the key facts'},
-  {id: 'write', name: 'Write', checkpoint: 'Approve the script'},
-  {id: 'picture', name: 'Picture', checkpoint: 'Approve the storyboard, its claims and a thumbnail'},
+  {id: 'write', name: 'Write', checkpoint: 'Approve the script and its facts'},
+  {id: 'picture', name: 'Picture', checkpoint: 'Approve the storyboard and a thumbnail'},
   {id: 'produce', name: 'Produce', checkpoint: 'Watch each language'},
 ];
 export type StepDef = {
@@ -51,14 +51,14 @@ export const STEPS: StepDef[] = [
     outputs: [{label: 'Research notes', path: '{videos}/{slug}/research.md', kind: 'md'}, {label: 'Claims sheet', path: '{videos}/{slug}/claims.json', kind: 'claims'}]},
   {id: 'script', stage: 'write', needs: ['research'], name: 'Script', runner: 'claude', skill: 'video-script', gate: 'Read it aloud; add your own view',
     outputs: [{label: 'Script', path: '{videos}/{slug}/script.md', kind: 'md'}, {label: 'Beat sheet', path: '{videos}/{slug}/beats.md', kind: 'md'}]},
+  {id: 'claims', stage: 'write', needs: ['script'], name: 'Fact check', runner: 'vp', vp: ['check', '{slug}', '--script', '--report'], gate: 'Every number in the script traces to a sourced claim; tick verified',
+    outputs: [{label: 'Claims sheet', path: '{videos}/{slug}/claims.json', kind: 'claims'}, {label: 'Fact check', path: '{out}/{slug}/facts-script.json', kind: 'json'}]},
   {id: 'visuals', stage: 'picture', needs: ['script'], name: 'Visuals', runner: 'claude', skill: 'video-visuals', gate: 'Approve the style frames and the storyboard', vpApprove: 'script',
     outputs: [
       {label: 'Visual plan', path: '{videos}/{slug}/visuals/visual-plan.md', kind: 'md'},
       {label: 'Style frames', path: '{videos}/{slug}/visuals/frames/*.png', kind: 'image'},
       {label: 'Storyboard', path: '{videos}/{slug}/storyboard.json', kind: 'storyboard'},
     ]},
-  {id: 'claims', stage: 'picture', needs: ['visuals'], name: 'Claims', runner: 'vp', vp: ['check', '{slug}'], gate: 'Every number traces to a source you trust; tick verified',
-    outputs: [{label: 'Claims sheet', path: '{videos}/{slug}/claims.json', kind: 'claims'}]},
   {id: 'thumbnail', stage: 'picture', needs: ['script'], name: 'Thumbnail', runner: 'claude', skill: 'video-thumbnail', gate: 'Pick one title + thumbnail',
     outputs: [{label: 'Thumbnails', path: '{videos}/{slug}/thumbnails/*.png', kind: 'image'}]},
   {id: 'localize', stage: 'produce', needs: ['visuals'], name: 'Localize', runner: 'claude', skill: 'video-localize', gate: 'Native-speaker read of every language', multiLangOnly: true,

@@ -2,7 +2,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -39,7 +39,7 @@ test('fingerprint follows file content', () => {
 test('step paths: templates, globs, safe paths', () => {
   assert.equal(fillPath('{out}/{slug}/{lang}/x.png', {videos: 'v', out: 'o', public: 'p', slug: 's', lang: 'en'}), 'o/s/en/x.png');
   assert.throws(() => fillPath('{lang}', {videos: 'v', out: 'o', public: 'p', slug: 's'}));
-  assert.deepEqual(STEPS.map((s) => s.id), ['topic', 'research', 'script', 'visuals', 'claims', 'thumbnail', 'localize', 'voice', 'stills', 'render', 'check', 'publish']);
+  assert.deepEqual(STEPS.map((s) => s.id), ['topic', 'research', 'script', 'claims', 'visuals', 'thumbnail', 'localize', 'voice', 'stills', 'render', 'check', 'publish']);
   for (const s of STEPS) assert.ok(s.runner === 'claude' ? s.skill && existsSync(join(repo, 'skills', s.skill, 'SKILL.md')) : s.vp?.length, `${s.id}: skill or vp command`);
   const ws = scratch();
   assert.deepEqual(expand(join(ws, 'chan'), 'videos/hello/*.json'), ['videos/hello/claims.json', 'videos/hello/storyboard.json']);
@@ -146,7 +146,7 @@ test('server: reads a workspace, refuses writes without its header, records deci
     let st = claims;
     for (let i = 0; i < 100 && (st.status === 'queued' || st.status === 'running'); i++) { await new Promise((r) => setTimeout(r, 200)); st = await (await fetch(`${base}/runs/${claims.id}`)).json(); }
     assert.ok(['done', 'failed'].includes(st.status), `run finished (${st.status})`);
-    assert.equal(st.command, 'vp check hello');
+    assert.equal(st.command, 'vp check hello --script --report');
     const q = JSON.parse(readFileSync(join(ws, 'chan/out/queue', claims.id, 'queue.json'), 'utf8'));
     assert.equal(q.origin.by, 'studio');
     assert.equal(q.jobs[0].slot, 'light');
@@ -204,4 +204,25 @@ test('claims scene links (written by Visuals) do not change the fingerprint', ()
   writeFileSync(f, JSON.stringify({claims: [{id: 'c1', text: 'y', status: 'verified'}]}));
   assert.notEqual(fingerprint([f]), before);
   rmSync(d, {recursive: true});
+});
+
+test('a step changes when its content changes, not when a later step touches its file (no Research -> Script cascade)', () => {
+  const ws = scratch();
+  const root = join(ws, 'chan');
+  const ch = loadChannelAt(root);
+  const slug = 'hello';
+  const vdir = join(root, ch.paths.videos, slug);
+  writeFileSync(join(vdir, 'research.md'), '# notes');
+  writeFileSync(join(vdir, 'claims.json'), JSON.stringify({story: slug, claims: [{id: 'c1', text: 'x', scenes: []}]}));
+  const t0 = videoState(root, ch, slug).steps.find((s) => s.id === 'research')!.updated!;
+  // Visuals adds scene links a little later: same content as far as Research goes.
+  const later = new Date(Date.now() + 5000);
+  writeFileSync(join(vdir, 'claims.json'), JSON.stringify({story: slug, claims: [{id: 'c1', text: 'x', scenes: ['s1']}]}));
+  utimesSync(join(vdir, 'claims.json'), later, later);
+  assert.equal(videoState(root, ch, slug).steps.find((s) => s.id === 'research')!.updated, t0);
+  // A real edit moves it.
+  writeFileSync(join(vdir, 'claims.json'), JSON.stringify({story: slug, claims: [{id: 'c1', text: 'changed', scenes: ['s1']}]}));
+  utimesSync(join(vdir, 'claims.json'), later, later);
+  assert.ok(videoState(root, ch, slug).steps.find((s) => s.id === 'research')!.updated! > t0);
+  rmSync(ws, {recursive: true});
 });

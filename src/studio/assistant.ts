@@ -15,13 +15,15 @@ import type {ChatAction} from './api-types';
 /** Steps the chat may not start: they spend money, leave the machine or are the owner's sign-off. */
 export const CHAT_NEVER_RUN = ['publish', 'check'];
 
-const time = (iso?: string) => (iso ? iso.slice(11, 19) : '');
+/** Times in the owner's local time zone (the studio runs on their computer), the same as the page shows. */
+const time = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString('en-GB', {hour12: false}) : '');
+const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
 
 /** The app state as a brief Claude reads first. Short enough for every message; points at files for detail. */
 export const assistantContext = (v: VideoState, pilot: AutopilotState | null | undefined, runs: RunState[], videosDir: string, now = new Date().toISOString()) => {
   const L: string[] = [];
-  L.push(`# Studio state: video "${v.title}" (${v.slug}), now ${now} UTC`);
+  L.push(`# Studio state: video "${v.title}" (${v.slug}), now ${time(now)} (all times are the owner's local time, ${zone()}; say times this way)`);
   L.push(`Folder ${videosDir}/${v.slug}/ · languages ${v.langs.join(', ')} (base ${v.base}) · ${v.progress.done}/${v.progress.total} steps approved`);
   L.push('', '## Steps (in order; needs = made from)');
   for (const s of v.steps) {

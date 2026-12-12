@@ -11,7 +11,7 @@ import type {Plan, PlannedScene} from '../engine/plan';
 import type {Standard} from '../schema/channel';
 import {speechWpm} from './index';
 
-export type GateAt = 'visuals' | 'voice' | 'stills';
+export type GateAt = 'script' | 'visuals' | 'voice' | 'stills';
 export type GateCheck = {
   at: GateAt; ok: boolean;
   /** Plain-language failures, one per problem. */

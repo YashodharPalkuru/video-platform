@@ -2,12 +2,12 @@
  * What the studio app shows for a channel and its videos, read from the channel repo. Node only.
  * Everything is derived from files on disk, so a skill, a vp command or a hand edit all show up the same way.
  */
-import {existsSync, readdirSync, readFileSync, statSync} from 'node:fs';
+import {existsSync, mkdirSync, readdirSync, readFileSync, statSync} from 'node:fs';
 import {basename, dirname, join, relative, resolve} from 'node:path';
 import {parse} from 'yaml';
 import {Channel} from '../schema/channel';
 import {STEPS, StepDef, fillPath, OutputKind} from './steps';
-import {Approvals, Comment, decisionState, DecisionState, fingerprint, readApprovals, readComments, sceneFingerprint} from './review';
+import {Approvals, Comment, decisionState, DecisionState, fingerprint, readApprovals, readComments, sceneFingerprint, writeJson} from './review';
 import {paidGate, narrationHash} from '../engine/gates';
 import {configureQuantities, expandNarration, expandText} from '../engine/quantities';
 import {stripMarkers, Storyboard} from '../schema/storyboard';
@@ -15,6 +15,8 @@ import {buildPlan} from '../engine/plan';
 import {FREE_PROVIDERS} from '../engine/gates';
 import {paceGate, type GateCheck} from '../standard/early';
 import {standardFor} from '../standard';
+import {check as factCheck} from '../factcheck/check';
+import {ClaimsSheet} from '../factcheck/claims';
 import {outdatedBy} from './flow';
 import type * as Api from './api-types';
 
@@ -89,9 +91,23 @@ export const approvalBlock = (s: {id: string; standard?: Api.StepStandard; check
  */
 export const earlyChecks = (root: string, ch: Channel, slug: string, langs: string[], rawSb: any): Record<string, GateCheck[]> => {
   const out: Record<string, GateCheck[]> = {};
+  // Write stage: `vp check --script --report` (the Fact check step) leaves its result for the studio.
+  const fs = readJsonSafe(join(root, ch.paths.out, slug, 'facts-script.json'));
+  if (fs && typeof fs.ok === 'boolean' && Array.isArray(fs.fails)) out.claims = [{at: 'script', ok: fs.ok, fails: fs.fails.map(String), estimated: false, fix: fs.fix ?? null}];
   const parsed = rawSb ? Storyboard.safeParse(rawSb) : null;
   if (!parsed?.success) return out;
   const sb = parsed.data;
+  // Picture stage: every number spoken or shown in a scene has a claim for that scene (the storyboard half of the fact check).
+  const sheet = ClaimsSheet.safeParse(readJsonSafe(join(root, ch.paths.videos, slug, 'claims.json')));
+  if (sheet.success) {
+    try {
+      const bad = factCheck(sb, sheet.data, {stage: 'draft', langs: [sb.meta.base ?? ch.baseLanguage], rules: ch.factcheck})
+        .filter((i) => i.level === 'error' && ['NUMBER_UNSOURCED', 'DATA_UNSOURCED', 'CLAIM_UNKNOWN_SCENE'].includes(i.code));
+      const fails = bad.map((i) => `${i.scene ?? i.claim ?? ''}: ${i.message}`);
+      (out.visuals ??= []).push({at: 'visuals', ok: !bad.length, fails, estimated: false,
+        fix: bad.length ? {step: 'visuals', instruction: `Numbers in the storyboard must each have a claim for their scene. In claims.json add the scene id to the claim's "scenes" (or fix the number to match the claim):\n${fails.map((f) => `- ${f}`).join('\n')}`} : null});
+    } catch { /* a storyboard the checker can't read: vp check reports it */ }
+  }
   const std = standardFor(ch.standard, {width: sb.meta.width, height: sb.meta.height});
   const base = sb.meta.base ?? ch.baseLanguage;
   try { out.visuals = [paceGate(buildPlan(sb, base, null), std, {estimated: true, at: 'visuals'})]; } catch { /* storyboard the plan can't read: vp validate reports it */ }
@@ -151,6 +167,25 @@ export type SceneState = {
   fingerprint: string; decision?: Approvals['scenes'][string]; status: DecisionState; comments: number;
 };
 
+/**
+ * When a step's work last really changed: the time its fingerprint changed, not the newest file time. A later step
+ * that touches a shared file without changing what counts (Visuals adds scene links to claims.json, which the
+ * fingerprint ignores) then no longer makes everything after Research look out of date. Kept in
+ * <out>/<slug>/studio/changed.json; lane steps keep per-language file times.
+ */
+const contentTimes = (root: string, ch: Channel, slug: string, steps: StepState[]) => {
+  const file = join(root, ch.paths.out, slug, 'studio', 'changed.json');
+  const rec: Record<string, {fp: string; at: number}> = readJsonSafe(file) ?? {};
+  let dirty = false;
+  for (const s of steps) {
+    if (s.lane || s.updated === undefined) continue;
+    const r = rec[s.id];
+    if (r && r.fp === s.fingerprint) s.updated = r.at;
+    else { rec[s.id] = {fp: s.fingerprint, at: s.updated}; dirty = true; }
+  }
+  if (dirty) { try { mkdirSync(dirname(file), {recursive: true}); writeJson(file, rec); } catch { /* read-only checkout: file times it is */ } }
+};
+
 export const videoState = (root: string, ch: Channel, slug: string) => {
   const vdir = join(ch.paths.videos, slug);
   const sb = readJsonSafe(join(root, vdir, 'storyboard.json'));
@@ -160,6 +195,7 @@ export const videoState = (root: string, ch: Channel, slug: string) => {
   const comments = readComments(join(root, vdir, 'comments.json')).comments;
   const early = earlyChecks(root, ch, slug, langs, sb);
   const steps = STEPS.map((s) => stepState(root, ch, slug, langs, s, approvals, comments, early[s.id]));
+  contentTimes(root, ch, slug, steps);
 
   const plans: Record<string, any> = {};
   const manifests: Record<string, any> = {};

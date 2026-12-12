@@ -251,3 +251,54 @@ export function readAloud(sb: Storyboard, lang = sb.meta.base ?? 'en') {
   lines.push(`— ${words} words, about ${Math.round(t)} s (estimate)`);
   return lines.join('\n');
 }
+
+/**
+ * Fact check at the Write stage, before any storyboard exists: the claims sheet itself (sourced, https, fresh, not
+ * WRONG/UNVERIFIED) and every number in the script traced to a claim (by value or phrase). Claim ids named in the
+ * beat sheet must exist. The storyboard-level check (numbers per scene, on-screen data) runs later on Visuals.
+ */
+export function checkScript(script: string, beats: string, sheet: ClaimsSheetT | null, opts: {today?: string; rules?: Partial<FactCheckRules>; slug?: string} = {}): Issue[] {
+  const R: FactCheckRules = {...DEFAULT_RULES, ...opts.rules};
+  const today = opts.today ?? new Date().toISOString().slice(0, 10);
+  const out: Issue[] = []; const add = (i: Issue) => out.push(i);
+  if (!sheet) { add({level: 'error', code: 'NO_CLAIMS_SHEET', message: `no claims sheet${opts.slug ? ` for "${opts.slug}"` : ''}: the Research step writes claims.json`}); return out; }
+  const claims = sheet.claims;
+  const names = sheet.names ?? [];
+  // Prose only: skip headings, tables, quotes, fenced blocks; drop list numbering ("1. ").
+  let fenced = false;
+  const prose = script.split('\n').filter((l) => { if (/^\s*```/.test(l)) { fenced = !fenced; return false; } return !fenced && !/^\s*(#|\||>)/.test(l); })
+    .map((l) => l.replace(/^\s*(\d+[.)]|[-*])\s+/, '')).join('\n');
+  for (const tok of numbers(prose, 'en', names)) {
+    if (tok.kind !== 'digits' && tok.kind !== 'magnitude') continue;
+    if (tok.value < 10 && tok.kind === 'digits') continue; // counts and ordinals ("two problems", "step 3")
+    const covered = claims.some((c) => (c.values ?? []).some((v) => (tok.kind === 'magnitude' ? inMagnitude(tok.value, v) : sameValue(tok.value, v)))
+      || (c.phrases ?? []).some((p) => prose.toLowerCase().includes(p.toLowerCase())))
+      || (sheet.exempt ?? []).some((e) => e.value != null && sameValue(tok.value, e.value));
+    if (!covered) add({level: 'error', code: 'NUMBER_UNSOURCED', message: `"${tok.raw}" in the script matches no claim (add it to claims.json with a source, or cut it)`});
+  }
+  // Claim ids in the beat sheet's Claim column exist.
+  const ids = new Set(claims.map((c) => c.id));
+  for (const row of beats.split('\n').filter((l) => /^\s*\|/.test(l))) {
+    const cells = row.split('|').map((c) => c.trim());
+    const last = cells[cells.length - 2] ?? '';
+    for (const id of last.split(/[,\s]+/).filter((x) => /^[a-z][\w-]*$/i.test(x) && !/^(claim|none|n\/a|-)$/i.test(x))) if (!ids.has(id)) add({level: 'error', code: 'CLAIM_ID_UNKNOWN', claim: id, message: `beat sheet names claim "${id}", which is not in claims.json`});
+  }
+  for (const c of claims) {
+    const at = {claim: c.id};
+    if (!c.sources.length) add({...at, level: 'error', code: 'CLAIM_NO_SOURCE', message: 'claim has no source'});
+    for (const s of c.sources) if (!s.url.startsWith('https://')) add({...at, level: 'error', code: 'SOURCE_NOT_HTTPS', message: `source is not https: ${s.url}`});
+    const age = (Date.parse(today) - Date.parse(c.checked)) / 864e5;
+    if (age < 0) add({...at, level: 'error', code: 'CHECKED_IN_FUTURE', message: `checked date ${c.checked} is after ${today}`});
+    else if (age > R.maxSourceAgeDays) add({...at, level: 'warn', code: 'CHECK_STALE', message: `sources last checked ${c.checked}`});
+    if (c.status === 'WRONG' || c.status === 'UNVERIFIED') add({...at, level: 'error', code: `STATUS_${c.status}`, message: c.status === 'WRONG' ? 'the source contradicts this claim; use the rewrite' : 'no acceptable source found; cut it'});
+    if (c.confidence === 'low') add({...at, level: 'warn', code: 'LOW_CONFIDENCE', message: 'confidence is low'});
+    if (c.sources.length && c.sources.every((s) => s.type === 'tertiary')) add({...at, level: 'warn', code: 'TERTIARY_ONLY', message: 'only tertiary sources'});
+    if (MARKER.test(c.text)) add({...at, level: 'warn', code: 'MARKER_LEFT', message: 'claim text still has a placeholder'});
+  }
+  const low = speakable(prose).toLowerCase();
+  for (const b of R.banned) if (low.includes(b.toLowerCase())) add({level: 'error', code: 'BANNED_WORD', message: `banned in the script: "${b}"`});
+  return out;
+}
+
+/** Codes that mean the claims sheet (Research) needs work, not the script's wording. */
+export const RESEARCH_CODES = new Set(['NO_CLAIMS_SHEET', 'CLAIM_NO_SOURCE', 'SOURCE_NOT_HTTPS', 'CHECKED_IN_FUTURE']);

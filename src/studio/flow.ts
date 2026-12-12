@@ -14,7 +14,7 @@ import {STEPS, type StageId} from './steps';
 
 export const AUTOPILOT = 'autopilot';
 /** Steps Autopilot runs. Check (sign-offs) and Publish pack wait for the owner. */
-export const AUTOPILOT_SCOPE = ['topic', 'research', 'script', 'visuals', 'claims', 'thumbnail', 'localize', 'voice', 'stills', 'render'];
+export const AUTOPILOT_SCOPE = ['topic', 'research', 'script', 'claims', 'visuals', 'thumbnail', 'localize', 'voice', 'stills', 'render'];
 export const MAX_FIXES = 2;
 export const MAX_TRIES = 3;
 

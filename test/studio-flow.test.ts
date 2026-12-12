@@ -28,13 +28,14 @@ const run = (step: string, status: RunState['status'], extra: Partial<RunState> 
 test('stages: every step belongs to one; needs point backwards', () => {
   const seen = new Set<string>();
   for (const s of STEPS) { for (const n of s.needs) assert.ok(seen.has(n), `${s.id} needs ${n} which comes later`); seen.add(s.id); }
-  assert.deepEqual(dependents('visuals').sort(), ['check', 'claims', 'localize', 'publish', 'render', 'stills', 'voice'].sort());
+  assert.deepEqual(dependents('visuals').sort(), ['check', 'localize', 'publish', 'render', 'stills', 'voice'].sort());
+  assert.deepEqual(dependents('claims'), [], 'Fact check runs beside Visuals; a failure sends Script back, which re-runs Visuals');
 });
 
 test('Run stage starts Visuals and Thumbnail together once the script is approved', () => {
-  const v = video({topic: approved(), research: approved(), script: approved()});
+  const v = video({topic: approved(), research: approved(), script: approved(), claims: approved()});
   assert.deepEqual(stageRuns(v, [], 'picture').map((a) => a.kind === 'run' && a.step), ['visuals', 'thumbnail']);
-  assert.equal(readiness(v, v.steps.find((s) => s.id === 'claims')!, []).why, 'waits for Visuals');
+  assert.equal(readiness(v, v.steps.find((s) => s.id === 'claims')!, []).ready, true, 'the fact check needs only the script');
 });
 
 test('lanes: English voice starts while Hindi waits for its translation', () => {
@@ -64,7 +65,8 @@ test('autopilot: a failed early gate sends the owning step back, then stops afte
   const p = newPilot('c', 'v');
   const acts = autopilotTick(v, [], p);
   assert.equal(acts[0].kind, 'reset');
-  assert.deepEqual((acts[0] as any).steps.slice(0, 2), ['visuals', 'claims']);
+    assert.equal((acts[0] as any).steps[0], 'visuals');
+  assert.ok(!(acts[0] as any).steps.includes('claims'), 'the fact check comes before Visuals, so it is not reset');
   assert.equal((acts[2] as any).step, 'visuals');
   p.fixes.visuals = 2;
   const stop = autopilotTick(v, [], p);
