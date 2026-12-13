@@ -212,4 +212,6 @@ export type SkillInfo = {name: string; description: string; path: string; channe
 
 /** One shot of the Media step: what the scene needs, the picked file and its record, and who uses it. */
 export type ShotView = {scene: string; need: string; kind: string; note?: string; file?: string; candidates: string[];
-  title?: string; provider?: string; sourceUrl?: string; licence?: string; status?: string; credit?: string; usedBy: string[]};
+  title?: string; provider?: string; sourceUrl?: string; licence?: string; status?: string; credit?: string; usedBy: string[];
+  /** Every option with its vision-check score (0-10) and why; `pick` marks the one in use. Paths include the public dir. */
+  options?: {file: string; path: string; score?: number; why?: string; pick: boolean}[]; fit?: string};

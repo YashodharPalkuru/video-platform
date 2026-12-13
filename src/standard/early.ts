@@ -185,3 +185,10 @@ export const shotsGate = (r: {ok: boolean; fails: string[]} | null): GateCheck =
   ? {at: 'media', ok: r.ok, fails: r.fails, estimated: false,
     fix: r.ok ? null : {step: 'media', instruction: `The shot list misses the Media step's gate:\n${r.fails.map((f) => `- ${f}`).join('\n')}\nFind more with \`vp media search\` + \`vp media get\`, screens with \`vp media capture\`, cutouts with \`vp media cutout\`, then run \`vp media shots <video>\` until it passes and \`vp media sheet <video>\`.`}}
   : {at: 'media', ok: false, fails: ['no media/shots.json yet'], estimated: false, fix: {step: 'media', instruction: 'Write videos/<slug>/media/shots.json (see the video-media skill), then run vp media shots <video>.'}};
+
+/** Visuals: every image the storyboard shows was checked against its own scene (src/media/shots.ts checkFit). */
+export const fitGate = (r: {ok: boolean; fails: string[]; scenes: string[]}): GateCheck => ({
+  at: 'visuals', ok: r.ok, fails: r.fails, estimated: false,
+  fix: r.ok ? null : {step: 'visuals', instruction: `The fit pass is not done for these scenes:\n${r.fails.map((f) => `- ${f}`).join('\n')}\nFor each: open the image next to the scene's line and layout. If it plainly shows what the line says, record it in media/shots.json under that scene's shot as checks: [{file, score 0-10, why}]. If not (score under 6), search for that scene (\`vp media search\`, \`vp media capture\`, \`vp media cutout\`), check 2-3 candidates, place the best, or drop the image and draw the scene.`},
+  ...(r.scenes.length ? {scenes: r.scenes} : {}),
+});
