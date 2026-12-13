@@ -90,6 +90,11 @@ export const DEFAULT_STANDARD = {
     characterPerSection: true as boolean | null,
     /** Components that draw the presenter (a scene also counts when its props have a `character`). */
     characterComponents: ['Character', 'Avatar'] as string[],
+    /** Canvas components (meaning-driven motion): one running example drawn across scenes. They are not layouts, so the
+     *  layout share and run limits skip them; their own limits keep the example from taking over the video. */
+    stageComponents: ['Stage'] as string[],
+    maxStageShare: 0.5 as number | null,
+    maxStageRun: 4 as number | null,
     /** Motion vocabulary (motion.beats): every scene declares its beats; no type above this share of beats. */
     maxMotionShare: 0.3 as number | null,
     /** Different motion types in the video. */
@@ -164,6 +169,9 @@ export const Standard = z.object({
     maxMediaReuse: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.maxMediaReuse),
     characterPerSection: z.boolean().nullable().default(DEFAULT_STANDARD.variety.characterPerSection),
     characterComponents: z.array(z.string()).default(DEFAULT_STANDARD.variety.characterComponents),
+    stageComponents: z.array(z.string()).default(DEFAULT_STANDARD.variety.stageComponents),
+    maxStageShare: z.number().positive().max(1).nullable().default(DEFAULT_STANDARD.variety.maxStageShare),
+    maxStageRun: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.maxStageRun),
     maxMotionShare: z.number().positive().max(1).nullable().default(DEFAULT_STANDARD.variety.maxMotionShare),
     minMotionTypes: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.minMotionTypes),
     maxCameraPerScene: z.number().int().min(0).nullable().default(DEFAULT_STANDARD.variety.maxCameraPerScene),

@@ -179,3 +179,15 @@ test('variety v1.5: an ending that only repeats earlier layouts and photos fails
   const fresh = pboard([...locks.scenes.slice(0, -1) as P[], {id: 'close-02', component: 'QLock', props: {media: {src: 'media/new-photo.jpg'}}}]);
   assert.equal(checkVariety(fresh, {...v15, endingNew: true}).ok, true);
 });
+
+test('variety v1.5: the running example (Stage) skips layout limits but has its own share and run limits', () => {
+  const only = {...rules, maxGroundRun: null, minGrounds: null, sectionChangesGround: null, transitionAtSections: null, minMediaShare: null, maxNoMediaRun: null};
+  const comp = (i: number) => (i % 4 === 3 ? ['Photo', 'Chart', 'Character', 'Quote'][Math.floor(i / 4)] : 'Stage');
+  const ok = board(Array.from({length: 16}, (_, i) => ({id: `${['cold', 'primer', 'mech', 'close'][Math.floor(i / 4)]}-0${i % 4 + 1}`, component: i % 2 ? comp(i) : ['Photo', 'Chart', 'Character', 'Quote', 'Map', 'Card', 'Bars', 'List'][i / 2]})));
+  assert.deepEqual(checkVariety(ok, only).fails, []);
+  const all = board(Array.from({length: 10}, (_, i) => ({id: `mech-0${i}`, component: i === 9 ? 'Photo' : 'Stage'})));
+  const f = checkVariety(all, only).fails.join('\n');
+  assert.match(f, /running example \(Stage\) in 9 of 10 scenes \(max 50%\)/);
+  assert.match(f, /running example 9 scenes in a row from mech-00 \(max 4\)/);
+  assert.doesNotMatch(f, /Stage in 9 of 10|Stage 9 times in a row/);
+});
