@@ -17,6 +17,7 @@ import {hostname} from 'node:os';
 import {join, resolve} from 'node:path';
 import {OUT, PUBLIC, loadChannel, storyboardPath} from './channel';
 import {createExecutor, failureReason} from './queue-exec';
+import {routedExecutor} from './run-exec';
 import {channelPricing, readLedger} from './ledger';
 import {Storyboard} from '../src/schema/storyboard';
 import type {VoiceManifest} from '../src/engine/voice-types';
@@ -146,7 +147,8 @@ export const planChannelQueue = async (req: PlanRequest): Promise<Preflight> => 
 };
 
 /** Default executor: `node vp.mjs <args>` (or `claude` for Claude jobs) in the channel root, output to the job log. */
-export const spawnExecutor: Executor = createExecutor();
+// Each job runs where channel.yaml `run:` says (this computer unless it names a target): cli/run-exec.ts.
+export const spawnExecutor: Executor = routedExecutor(createExecutor());
 export {failureReason};
 
 export type StartOptions = {concurrency?: number; limits?: Record<string, number>; confirm?: boolean; retryFailed?: boolean; retries?: number; onEvent?: (e: RunEvent) => void};

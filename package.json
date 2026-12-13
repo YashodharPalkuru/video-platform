@@ -55,7 +55,8 @@
     "skills",
     ".claude-plugin",
     "README.md",
-    "studio-ui/dist"
+    "studio-ui/dist",
+    "worker"
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
