@@ -16,6 +16,7 @@ import {appendSpoken, MicButton} from '../parts/Dictation';
 import {LangBar, STAGES} from './Stages';
 import {ScenesView} from './ScenesView';
 import {ClaimsView} from './ClaimsView';
+import {ShotsView} from './ShotsView';
 import {ExtensionPanel} from './ExtensionPanel';
 import {go} from '../route';
 import {AutopilotResults, pilotOwns} from './AutopilotResults';
@@ -53,12 +54,14 @@ export function StepsView({ctx, item, sub, scene}: {ctx: VideoCtx; item?: string
   const tabs = [
     {id: 'output', label: 'Output'},
     ...(current.id === 'visuals' && video.hasStoryboard ? [{id: 'scenes', label: `Scenes · ${video.scenes.length}${unreviewed ? ` (${unreviewed} to review)` : ''}`}] : []),
+    ...(current.id === 'media' && video.shots?.length ? [{id: 'shots', label: `Shots · ${video.shots.length}`}] : []),
     ...(current.id === 'claims' && video.claims?.length ? [{id: 'claims', label: `Claims · ${video.claims.length}`}] : []),
     ...video.panels.filter((p) => p.at === current.id).map((p) => ({id: `x-${p.ext}-${p.id}`, label: p.title})),
   ];
   const tab = tabs.some((t) => t.id === sub) ? sub! : scene && tabs.some((t) => t.id === 'scenes') ? 'scenes' : 'output';
   const content = tab === 'scenes' ? <ScenesView ctx={ctx} item={scene} />
     : tab === 'claims' ? <ClaimsView ctx={ctx} />
+    : tab === 'shots' ? <ShotsView ctx={ctx} />
     : tab.startsWith('x-') ? <ExtensionPanel channel={ctx.channel} slug={ctx.slug} panel={video.panels.find((p) => `x-${p.ext}-${p.id}` === tab)!} refreshKey={video.runs.length} onRun={ctx.refresh} />
     : <StepDetail ctx={ctx} step={current} noHead={tabs.length > 1} />;
   return (

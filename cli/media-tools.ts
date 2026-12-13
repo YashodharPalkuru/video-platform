@@ -62,13 +62,17 @@ export const capture = (url: string, output: string, o: {width?: number; height?
   return output;
 };
 
-/** A contact sheet: 4 columns of 480x300 tiles on paper, each labelled "scene · file". */
+/** Does this ffmpeg have drawtext (built with freetype)? Homebrew's default build may not. */
+let hasDrawtext: boolean | undefined;
+const drawtextOk = () => (hasDrawtext ??= (() => { try { return /\bdrawtext\b/.test(execFileSync('ffmpeg', ['-hide_banner', '-filters'], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']})); } catch { return false; } })());
+
+/** A contact sheet: 4 columns of 480x300 tiles on paper, each labelled "scene · file" (unlabelled when ffmpeg has no drawtext; the studio's Shots view has the labels). */
 export const sheet = (tiles: {file: string; label: string}[], output: string) => {
   if (!tiles.length) throw new Error('no media to show');
   const cols = 4, w = 480, h = 300;
   const inputs = tiles.flatMap((t) => ['-i', t.file]);
   const esc = (s: string) => s.replace(/[\\':,%]/g, (c) => `\\${c}`);
-  const parts = tiles.map((t, i) => `[${i}:v]scale=${w}:${h - 40}:force_original_aspect_ratio=decrease,pad=${w}:${h - 40}:(ow-iw)/2:(oh-ih)/2:color=0xEFEBE3,pad=${w}:${h}:0:0:color=0xEFEBE3,drawtext=text='${esc(t.label)}':x=12:y=${h - 30}:fontsize=18:fontcolor=0x111111[t${i}]`);
+  const parts = tiles.map((t, i) => `[${i}:v]scale=${w}:${h - 40}:force_original_aspect_ratio=decrease,pad=${w}:${h - 40}:(ow-iw)/2:(oh-ih)/2:color=0xEFEBE3,pad=${w}:${h}:0:0:color=0xEFEBE3${drawtextOk() ? `,drawtext=text='${esc(t.label)}':x=12:y=${h - 30}:fontsize=18:fontcolor=0x111111` : ''}[t${i}]`);
   const rows = Math.ceil(tiles.length / cols);
   const pad = rows * cols - tiles.length;
   const blanks = Array.from({length: pad}, (_, i) => `color=c=0xEFEBE3:s=${w}x${h}:d=1[b${i}]`);

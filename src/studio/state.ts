@@ -295,6 +295,18 @@ export const videoState = (root: string, ch: Channel, slug: string) => {
     };
   });
 
+  // The Media step's shots for the studio's Shots view: file, licence record, and the scenes whose props name it.
+  const shotList = ShotList.safeParse(readJsonSafe(join(root, vdir, 'media', 'shots.json')));
+  const uses = sb ? mediaRefs(sb as never) : [];
+  const shots: Api.ShotView[] | null = shotList.success ? shotList.data.shots.map((x) => {
+    const file = x.pick ?? x.candidates[0];
+    const rec = file ? MediaRecord.safeParse(readJsonSafe(join(root, ch.remotion.publicDir, dirname(file), basename(file).replace(/\.[^.]+$/, '') + '.json'))) : null;
+    const r = rec?.success ? rec.data : undefined;
+    return {scene: x.scene, need: x.need, kind: x.kind, ...(x.note ? {note: x.note} : {}), ...(file ? {file: join(ch.remotion.publicDir, file)} : {}), candidates: x.candidates,
+      ...(r ? {title: r.title, provider: r.source.provider, sourceUrl: r.source.url, licence: r.licence, status: classify(r).status, credit: r.credit} : file ? {status: existsSync(join(root, ch.remotion.publicDir, file)) ? 'unrecorded' : 'missing'} : {}),
+      usedBy: file ? [...new Set(uses.filter((u) => u.path === file || u.path.endsWith('/' + basename(file))).map((u) => u.scene))] : []};
+  }) : null;
+
   const claimsFile = join(root, vdir, 'claims.json');
   const claims = readJsonSafe(claimsFile)?.claims ?? null;
   const gates = sb ? {
@@ -317,7 +329,7 @@ export const videoState = (root: string, ch: Channel, slug: string) => {
     staleDraft,
     // Earlier renders per language, newest first (vp render keeps them in out/<slug>/<lang>/drafts/).
     drafts: Object.fromEntries(langs.map((l) => [l, listDrafts(join(root, ch.paths.out, slug, l)).map((d) => ({...d, path: relative(root, d.path), scores: d.scores && relative(root, d.scores)}))])),
-    steps, scenes, claims, gates, comments, docs,
+    steps, scenes, claims, shots, gates, comments, docs,
     progress: {done, total: steps.length},
   };
 };
