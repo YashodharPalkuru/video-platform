@@ -165,7 +165,10 @@ export const paceProbeGate = (r: PaceRuns, std: Standard, plan: {fps: number; sc
     'A quick render of the video (measured like the draft) misses the visual standard\'s pace.',
     frozen.length ? `The picture holds completely still for over ${maxFrozenS}s in: ${list(frozen, 20)}. Give it real content that moves: a build, a counter that counts, an object that travels. Never a pulse or a camera zoom just to move.` : '',
     gaps.length ? `No new visual beat for over ${maxBeatGapS}s in: ${list(gaps, 20)}. Add beats tied to narration markers ({#name} + *At props) so a new element, label or change appears at least every ${maxBeatGapS}s, or split the scene.` : '',
+    'A move that changes under about 1% of the frame (a small sign on a small object) reads as still: make the key object big (25-40% of the frame) so its moves show.',
     'Times are from the start of the video in this language. Do not change the narration.',
+    // 13 Dec reel loop: fixes to the named scenes left other scenes still, and Stills failed again three times running.
+    `Before you finish, run \`vp stills <video>\` yourself (the same quick render this gate measures) and repeat until it reports no pace failure anywhere in the video, not only in the scenes named here.`,
   ].filter(Boolean).join(' ');
   const named = [...new Set([...r.frozen, ...r.gaps].map(([t]) => sceneAt(t)).filter((x) => x !== '?'))];
   return {at: 'stills', lang, ok: fails.length === 0, fails, estimated: false, fix: fails.length ? {step: 'visuals', instruction} : null, ...(fails.length && named.length ? {scenes: named} : {})};
