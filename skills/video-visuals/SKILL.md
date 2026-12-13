@@ -18,7 +18,7 @@ Output in `videos/<slug>/visuals/`:
 
 Find the channel root (folder with `channel.yaml`, here or above; none → ask which channel). Read `channel.yaml` (audience, languages, units, `content`, `factcheck`), then `playbook/visuals.md` if present (channel rules; they override defaults below), then `lessons/script.md` (`confirmed` = rule, `candidate` = note). "Owner" = `content.owner` or the user. See the platform `skills/README.md` for the layout.
 
-The playbook holds the channel's **design frame**: theme, fonts and roles, accent rule, treatment of real images, any motion standard. Components come from the channel registry (`channel.yaml remotion.registry`), usually built on design-studio `video-core` / `video-math`.
+The playbook holds the channel's **design frame**: grounds, fonts and roles, accent rule, treatment of real images, any motion standard. Components come from the channel registry (`channel.yaml remotion.registry`), usually built on design-studio `video-core` / `video-math`.
 
 ## 1. Visual plan
 
@@ -41,7 +41,7 @@ Shot rules:
 
 ### Grounds
 
-A ground is the scene's background (`scene.ground`; unset = `meta.theme`). Names come from `channel.yaml grounds` (the kit's list); a channel playbook may rename or restrict them. The @studio/video-core set and when to use each:
+A ground is the scene's background (`scene.ground`; unset = `meta.ground`, default `light`). Videos have no light/dark mode: never set `meta.theme`. Names come from `channel.yaml grounds` (the kit's list); a channel playbook may rename or restrict them. The @studio/video-core set and when to use each:
 
 | Ground | Use when |
 |---|---|
@@ -53,7 +53,7 @@ A ground is the scene's background (`scene.ground`; unset = `meta.theme`). Names
 | `photo` | The scene fills the frame with treated media (photo, b-roll, map) |
 | `light` | Calm explanation on a cool off-white (flatter than paper) |
 
-`dark` is an old name for `ink`: same look, so the variety gate counts them as one ground.
+`dark` is an old name for `ink`: do not write it (`vp validate` warns); the variety gate counts them as one ground.
 
 A typical rotation: cold open `ink` or `photo` → primer `paper` → mechanism `blueprint` or `deep` → history `paper` with treated archival images → twist `accent` beat then `ink` → close `paper`. Break long sections every 2–3 scenes (`paper` ↔ `ink`, or a `photo` beat).
 
@@ -128,7 +128,7 @@ Redoing an existing storyboard: edit it in place and keep every other language's
 ```json
 {
   "version": 1,
-  "meta": {"slug": "how-x-works", "title": {"en": "..."}, "theme": "dark", "langs": ["en"]},
+  "meta": {"slug": "how-x-works", "title": {"en": "..."}, "ground": "paper", "langs": ["en"]},
   "scenes": [
     {"id": "cold-01", "section": "cold_open", "component": "Title",
      "narration": {"en": "The {#peak}summit stands {q:height} above the sea."},
@@ -140,11 +140,11 @@ Redoing an existing storyboard: edit it in place and keep every other language's
 }
 ```
 
-- Scene ids, sections, markers and quantities come from the beat sheet. `meta.theme` (dark or light) is required: pick it per video in the visual plan with a one-line reason; the owner approves it at the style frames.
+- Scene ids, sections, markers and quantities come from the beat sheet. `meta.ground` (optional) is the ground of scenes without their own; pick grounds per section in the visual plan, the owner approves them at the style frames.
 - Props named `at` or ending in `At` take `"@marker"`, `"@marker+0.4"`, seconds or `"end-0.5"`. Scene length follows the voice; `duration: {padAfter: 1}` for a beat, `{fixed: n}` for a silent scene.
 - Every on-screen word goes in `text` as `"$text.key"`, never typed into props; units via `{q:key}`.
 - `sfx`, `music`, `motion.transition` as needed. Leave other languages to video-localize. Voices come from `channel.yaml voices`.
-- `ground` on every scene that leaves the video's theme; `motion.transition` on the last scene of each section.
+- `ground` on every scene that leaves `meta.ground`; `motion.transition` on the last scene of each section.
 - Then `vp validate`, `vp variety` (must pass), `vp media check` (must pass), `vp library` (report), `vp check`, `vp stills`, and check the contact sheet against the plan; fix overlaps before handing over.
 
 ## Checklist (pass/fail)

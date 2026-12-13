@@ -56,7 +56,7 @@ export type RunState = {
 export type PanelRef = {ext: string; id: string; title: string; icon?: string; order: number};
 
 export type VideoState = {
-  slug: string; dir: string; title: string; langs: string[]; base: string; theme?: string; fps: number; hasStoryboard: boolean;
+  slug: string; dir: string; title: string; langs: string[]; base: string; fps: number; hasStoryboard: boolean;
   steps: StepState[]; scenes: SceneState[]; claims: Claim[] | null; gates: Gates; comments: Comment[]; docs: string[];
   progress: {done: number; total: number};
   runs: RunState[]; panels: PanelRef[];

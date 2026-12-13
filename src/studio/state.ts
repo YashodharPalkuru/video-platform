@@ -287,7 +287,7 @@ export const videoState = (root: string, ch: Channel, slug: string) => {
   return {
     slug, dir: vdir,
     title: sb?.meta?.title?.[base] ?? titleFromBrief(root, vdir) ?? titleFromSlug(slug),
-    langs, base, theme: sb?.meta?.theme, fps: sb?.meta?.fps ?? 30,
+    langs, base, fps: sb?.meta?.fps ?? 30,
     hasStoryboard: !!sb,
     steps, scenes, claims, gates, comments, docs,
     progress: {done, total: steps.length},

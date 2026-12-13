@@ -1,6 +1,6 @@
 {
  "version": 1,
- "meta": {"slug": "microwave", "title": {"en": "How a microwave heats food", "es": "Cómo calienta la comida un microondas"}, "theme": "light", "langs": ["en", "es"]},
+ "meta": {"slug": "microwave", "title": {"en": "How a microwave heats food", "es": "Cómo calienta la comida un microondas"}, "ground": "light", "langs": ["en", "es"]},
  "scenes": [
   {"id": "open-01", "section": "cold_open", "component": "Title",
    "narration": {"en": "Why does your microwave heat soup but leave the plate {#cold}cold?", "es": "¿Por qué tu microondas calienta la sopa pero deja el plato {#cold}frío?"},

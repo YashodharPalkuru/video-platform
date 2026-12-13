@@ -13,7 +13,7 @@ export type LibraryItem = {name: string; kind: 'ground' | 'media' | 'layout' | '
 
 export const LIBRARY: LibraryItem[] = [
   {name: 'paper', kind: 'ground', use: 'main teaching ground: words, cards, diagrams, treated photos, cutouts'},
-  {name: 'ink', kind: 'ground', use: 'hooks, tension, space and night, big numbers (dark is the same ground)'},
+  {name: 'ink', kind: 'ground', use: 'hooks, tension, space and night, big numbers (old name: dark)'},
   {name: 'blueprint', kind: 'ground', use: 'navy grid: mechanisms, cutaways, measurements'},
   {name: 'deep', kind: 'ground', use: 'dark red with circuit traces: electronics, computing, data'},
   {name: 'accent', kind: 'ground', use: 'full red field, 1-2 beats a video: thesis, twist, section title (white cards)'},
@@ -75,7 +75,7 @@ export type LibraryUsage = {
   coverage: number;
 };
 
-type Board = {meta: {theme: string}; scenes: Array<{id: string; component: string; ground?: string; section?: string; motion?: {transition?: string}; props?: unknown}>};
+type Board = {meta: {ground?: string; theme?: string}; scenes: Array<{id: string; component: string; ground?: string; section?: string; motion?: {transition?: string}; props?: unknown}>};
 
 export function libraryUsage(sb: Board, ch?: Narrow): LibraryUsage {
   const items = available(ch);

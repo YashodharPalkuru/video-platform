@@ -18,7 +18,7 @@ const scene = (id: string, section: string, narration: string, component = 'Titl
 });
 const n = (s: string) => `${s.replace('{#m}', '')} {#m}one two three four five six seven eight nine ten eleven twelve.`;
 const long = () => Storyboard.parse({
-  version: 1, meta: {slug: 'demo', title: {en: 'Demo video', es: 'Vídeo demo'}, theme: 'light', langs: ['en', 'es']},
+  version: 1, meta: {slug: 'demo', title: {en: 'Demo video', es: 'Vídeo demo'}, ground: 'light', langs: ['en', 'es']},
   quantities: {speed: {value: 3, unit: 'km', source: 'x'}},
   scenes: [
     scene('a1', 'open', n('Why does your plate stay cold?')),

@@ -93,7 +93,7 @@ export const Scene = z.object({
   duration: Duration.default({min: 1.5, padBefore: 0.35, padAfter: 0.6}),
   /**
    * The ground this scene sits on (e.g. paper, ink, accent, blueprint, deep, photo; channel.yaml grounds). Unset = the
-   * video's theme (meta.theme). Change it at section changes and every few scenes (vp variety).
+   * video's default ground (meta.ground). Change it at section changes and every few scenes (vp variety).
    */
   ground: z.string().regex(/^[a-z][a-z0-9-]*$/, 'ground name like "paper"').optional(),
   /** Script section this scene belongs to (e.g. cold_open, mechanism, close). Checked against channel.yaml factcheck.sections. */
@@ -123,8 +123,13 @@ export const Storyboard = z.object({
     fps: z.number().int().default(30),
     width: z.number().int().default(1920),
     height: z.number().int().default(1080),
-    /** Picked per video (no channel default): proposed in the visual plan, approved at style frames. */
-    theme: z.enum(['light', 'dark']),
+    /**
+     * Ground for scenes without their own `ground` (default `light`). Videos have no light/dark mode: colour comes
+     * from each scene's ground.
+     */
+    ground: z.string().regex(/^[a-z][a-z0-9-]*$/, 'ground name like "paper"').optional(),
+    /** Deprecated: the old video light/dark mode. Read as meta.ground (light -> light, dark -> ink). Use meta.ground. */
+    theme: z.enum(['light', 'dark']).optional(),
     /** Burn word-by-word captions into the video. Off by default: upload the .srt instead. */
     burnCaptions: z.boolean().default(false),
     /** Caption style name passed to the channel's Caption component (e.g. karaoke, build, standard). Kit default when unset. */
@@ -178,6 +183,9 @@ export type Storyboard = z.infer<typeof Storyboard>;
 /** The base language of a storyboard (meta.base, default en). */
 export const baseOf = (sb: {meta: {base?: string}}) => sb.meta.base ?? 'en';
 export type StoryboardInput = z.input<typeof Storyboard>;
+
+/** Ground of scenes without their own: meta.ground, else the deprecated meta.theme (dark -> ink), else light. */
+export const defaultGround = (meta: {ground?: string; theme?: string}): string => meta.ground ?? (meta.theme === 'dark' ? 'ink' : 'light');
 
 /** Narration with markers removed, as sent to TTS. */
 export const MARKER_RE = /\{#([a-z0-9_-]+)\}/gi;

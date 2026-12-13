@@ -17,7 +17,7 @@ test('channel.yaml: minimal profile gets defaults; English is required', () => {
 });
 
 const sb = (langs: string[], narration: Record<string, string>) => ({
-  version: 1, meta: {slug: 'x', title: {en: 'X'}, theme: 'light', langs},
+  version: 1, meta: {slug: 'x', title: {en: 'X'}, ground: 'light', langs},
   scenes: [{id: 's1', component: 'Title', narration, props: {title: '$text.t'}, text: {t: {en: 'Hello', es: 'Hola'}}}],
 });
 

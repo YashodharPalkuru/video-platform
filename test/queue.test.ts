@@ -199,7 +199,7 @@ test('CLI: vp queue add --all --run, status --json, list; paid and missing video
     writeFileSync(join(dir, 'channel.yaml'), `version: 1\nname: Test\nlanguages: [en]\nremotion:\n  registry: ${join(FIX, 'registry.ts')}\n`);
     for (const slug of ['one', 'two']) {
       mkdirSync(join(dir, 'videos', slug), {recursive: true});
-      writeFileSync(join(dir, 'videos', slug, 'storyboard.json'), JSON.stringify({version: 1, meta: {slug, title: {en: 'T'}, theme: 'dark', langs: ['en']}, scenes: [{id: 's1', component: 'Title', narration: {en: 'Hello there.'}, props: {title: 'Hi'}}]}));
+      writeFileSync(join(dir, 'videos', slug, 'storyboard.json'), JSON.stringify({version: 1, meta: {slug, title: {en: 'T'}, ground: 'ink', langs: ['en']}, scenes: [{id: 's1', component: 'Title', narration: {en: 'Hello there.'}, props: {title: 'Hi'}}]}));
     }
     const vp = (...a: string[]) => spawnSync(process.execPath, [VP, ...a], {cwd: dir, encoding: 'utf8', env: {...process.env, VP_BIN: VP}});
     const add = vp('queue', 'add', '--all', '--steps', 'validate', '--run');

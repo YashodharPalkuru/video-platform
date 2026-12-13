@@ -1,15 +1,15 @@
 /**
  * The storyboard renderer, channel-agnostic. A channel's Remotion entry builds its root from its own registry and kit:
  *
- *   registerRoot(createVideoRoot({registry, languages: ['en', 'hi'], sample, background: (t) => color[t].bg,
- *     SceneProvider: ({scene, theme, lang, children}) => <VideoProvider mode={theme} lang={lang}>{children}</VideoProvider>,
+ *   registerRoot(createVideoRoot({registry, languages: ['en', 'hi'], sample, background: (_t, ground) => resolveGround(ground).colors.bg,
+ *     SceneProvider: ({scene, ground, lang, children}) => <VideoProvider ground={ground} lang={lang}>{children}</VideoProvider>,
  *     Caption}));
  *
  * One composition per language (id `Video-<lang>`); `vp stills/render` pass any storyboard via inputProps.
  */
 import React from 'react';
 import {AbsoluteFill, Audio, CalculateMetadataFunction, Composition, interpolate, Sequence, staticFile, useCurrentFrame} from 'remotion';
-import {Lang, Storyboard, StoryboardInput} from '../schema/storyboard';
+import {Lang, Storyboard, StoryboardInput, defaultGround} from '../schema/storyboard';
 import {buildPlan, Plan, PlannedScene} from '../engine/plan';
 import {configureQuantities, type System} from '../engine/quantities';
 import type {VoiceManifest} from '../engine/voice-types';
@@ -20,7 +20,10 @@ import {QaProbe, QA_ROOT_ATTR} from './qa-probe';
 export type VideoProps = {storyboard: StoryboardInput; lang: Lang; manifest?: VoiceManifest | null; plan?: Plan; sounds?: SoundMap; /** vp qa only: measure on-screen text and log it (qa-probe.tsx). */ qa?: boolean};
 type Theme = 'light' | 'dark';
 
-/** theme = the scene's light/dark (from its ground); ground = the scene's ground name (scene.ground or meta.theme). */
+/**
+ * ground = the scene's ground name (scene.ground, else meta.ground). Videos have no light/dark mode: theme is only the
+ * light or dark base of that ground, for kits that need it (shadows, blend modes).
+ */
 export type SceneContext = {scene: PlannedScene; theme: Theme; ground: string; lang: Lang; pace: number; drift: boolean; durationInFrames: number};
 
 /** light/dark of the platform's ground names (@studio/video-core grounds). Channels with other grounds pass VideoConfig.groundTheme. */
@@ -33,9 +36,9 @@ export type VideoConfig = {
   languages: Lang[];
   /** Storyboard shown in Studio before any is passed in. */
   sample: StoryboardInput;
-  /** Page colour behind every scene. */
-  background: (theme: Theme) => string;
-  /** light/dark for a ground name; default GROUND_THEME, then the video's theme for unknown names. */
+  /** Page colour behind every scene: gets the video's default ground (meta.ground) and its light/dark base. */
+  background: (theme: Theme, ground: string) => string;
+  /** light/dark base of a ground name; default GROUND_THEME, then light for unknown names. */
   groundTheme?: (ground: string) => Theme | undefined;
   /** Wraps each scene: the channel's kit provider (theme, ground, language, timing). Pass `ground` to the kit's VideoProvider. */
   SceneProvider?: React.FC<SceneContext & {children: React.ReactNode}>;
@@ -81,7 +84,8 @@ export const createVideo = (cfg: VideoConfig): React.FC<VideoProps> => {
   const own = new Set(cfg.ownCamera ?? []);
   const Wrap = cfg.SceneProvider ?? (({children}: {children: React.ReactNode}) => <>{children}</>);
 
-  const SceneView: React.FC<{s: PlannedScene; prev?: string; theme: Theme; lang: Lang; captions: boolean; captionStyle?: string; fps: number}> = ({s, prev, theme, lang, captions, captionStyle, fps}) => {
+  const baseOf = (ground: string): Theme => (cfg.groundTheme?.(ground) ?? GROUND_THEME[ground]) ?? 'light';
+  const SceneView: React.FC<{s: PlannedScene; prev?: string; lang: Lang; captions: boolean; captionStyle?: string; fps: number}> = ({s, prev, lang, captions, captionStyle, fps}) => {
     const C = cfg.registry[s.component]?.component;
     const f = useCurrentFrame();
     const T = cfg.Transition;
@@ -99,7 +103,7 @@ export const createVideo = (cfg: VideoConfig): React.FC<VideoProps> => {
       </AbsoluteFill>
     );
     return (
-      <Wrap scene={s} theme={(cfg.groundTheme?.(s.ground) ?? GROUND_THEME[s.ground]) ?? theme} ground={s.ground} lang={lang} pace={s.motion.pace} drift={s.motion.drift} durationInFrames={s.durationInFrames}>
+      <Wrap scene={s} theme={baseOf(s.ground)} ground={s.ground} lang={lang} pace={s.motion.pace} drift={s.motion.drift} durationInFrames={s.durationInFrames}>
         {T ? <T enter={prev ?? (enter === 'cut' ? 'cut' : 'fade')} exit={s.motion.transition} durationInFrames={s.durationInFrames}>{body}</T> : body}
         {s.audio ? <Sequence from={s.audio.startFrame} layout="none"><Audio src={staticFile(s.audio.src)} /></Sequence> : null}
         {captions && cfg.Caption ? <cfg.Caption words={s.words} style={captionStyle} /> : null}
@@ -129,12 +133,12 @@ export const createVideo = (cfg: VideoConfig): React.FC<VideoProps> => {
   const Video: React.FC<VideoProps> = ({storyboard, lang, plan, sounds, qa}) => {
     const sb = React.useMemo(() => Storyboard.parse(storyboard), [storyboard]);
     if (!plan) return null;
-    const theme = sb.meta.theme ?? 'light';
+    const ground = defaultGround(sb.meta);
     return (
-      <AbsoluteFill style={{background: cfg.background(theme)}} {...{[QA_ROOT_ATTR]: ''}}>
+      <AbsoluteFill style={{background: cfg.background(baseOf(ground), ground)}} {...{[QA_ROOT_ATTR]: ''}}>
         {plan.scenes.map((s, i) => (
           <Sequence key={s.id} from={s.from} durationInFrames={s.durationInFrames} name={s.id}>
-            <SceneView s={s} prev={plan.scenes[i - 1]?.motion.transition} theme={theme} lang={lang} captions={!!sb.meta.burnCaptions} captionStyle={sb.meta.captionStyle} fps={plan.fps} />
+            <SceneView s={s} prev={plan.scenes[i - 1]?.motion.transition} lang={lang} captions={!!sb.meta.burnCaptions} captionStyle={sb.meta.captionStyle} fps={plan.fps} />
           </Sequence>
         ))}
         {(sb.music || plan.scenes.some((s) => s.sfx.length)) && <Soundtrack sb={sb} plan={plan} sounds={sounds ?? cfg.sounds ?? {}} />}

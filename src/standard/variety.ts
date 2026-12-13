@@ -3,14 +3,15 @@
  * finish is caught at Visuals (docs/standard.md §Variety). Pure: no fs, no Remotion.
  *
  * Section of a scene = `scene.section`, else the id before the first "-" (cold-01 -> cold).
- * Ground of a scene   = `scene.ground`, else the video's theme (meta.theme: light or dark).
+ * Ground of a scene   = `scene.ground`, else the video's default ground (meta.ground, see defaultGround).
  */
 import type {Standard} from '../schema/channel';
+import {defaultGround} from '../schema/storyboard';
 import {mediaRefs} from '../media/record';
 import {soundStats} from '../audio/cues';
 
 type VarietyScene = {id: string; component: string; ground?: string; section?: string; motion?: {transition?: string}; sfx?: {sound: string; at?: string | number}[]; props?: unknown};
-type VarietyBoard = {meta: {theme: string}; scenes: VarietyScene[]};
+type VarietyBoard = {meta: {ground?: string; theme?: string}; scenes: VarietyScene[]};
 export type VarietyRules = Standard['variety'];
 
 export type VarietyStats = {
@@ -32,8 +33,8 @@ export type VarietyResult = {ok: boolean; skipped: boolean; fails: string[]; sta
 export const sectionOf = (s: {id: string; section?: string}) => s.section ?? s.id.split('-')[0];
 /** Names that draw the same ground (video-core GROUND_ALIASES): `dark` is `ink`, so dark -> ink is not a ground change. */
 export const GROUND_ALIASES: Record<string, string> = {dark: 'ink'};
-export const groundOf = (s: {ground?: string}, sb: {meta: {theme: string}}) => {
-  const g = s.ground ?? sb.meta.theme;
+export const groundOf = (s: {ground?: string}, sb: {meta: {ground?: string; theme?: string}}) => {
+  const g = s.ground ?? defaultGround(sb.meta);
   return GROUND_ALIASES[g] ?? g;
 };
 

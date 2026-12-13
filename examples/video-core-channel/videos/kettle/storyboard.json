@@ -1,6 +1,6 @@
 {
  "version": 1,
- "meta": {"slug": "kettle", "title": {"en": "Why kettles click", "es": "Por qué hace clic el hervidor"}, "theme": "light", "langs": ["en", "es"]},
+ "meta": {"slug": "kettle", "title": {"en": "Why kettles click", "es": "Por qué hace clic el hervidor"}, "ground": "light", "langs": ["en", "es"]},
  "scenes": [
   {"id": "cold-01", "component": "Title", "narration": {"en": "Your kettle {#click}clicks off on its own.", "es": "Tu hervidor se {#click}apaga solo."},
    "props": {"kicker": "$text.k", "text": "$text.t", "at": "@click"}, "text": {"k": {"en": "KITCHEN PHYSICS", "es": "FÍSICA EN LA COCINA"}, "t": {"en": "Why kettles click", "es": "Por qué hace clic"}}},

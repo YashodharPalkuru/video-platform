@@ -1,6 +1,6 @@
 {
  "version": 1,
- "meta": {"slug": "chips", "theme": "light", "title": {"en": "Chips", "hi": "चिप्स", "es": "Chips"}, "langs": ["en", "hi", "es"]},
+ "meta": {"slug": "chips", "ground": "light", "title": {"en": "Chips", "hi": "चिप्स", "es": "Chips"}, "langs": ["en", "hi", "es"]},
  "quantities": {"wafer": {"value": 300, "unit": "m", "source": "wafer-size"}},
  "scenes": [
   {"id": "intro", "section": "cold_open", "component": "Title",

@@ -8,7 +8,7 @@ import {LIBRARY, libraryCatalogue, libraryUsage, describeUsage} from '../src/sta
 
 const rules = Channel.parse({version: 1, name: 'T'}).standard.variety;
 type S = {id: string; component: string; ground?: string; props?: Record<string, unknown>};
-const board = (scenes: S[]) => Storyboard.parse({version: 1, meta: {slug: 'v', title: {en: 'V'}, theme: 'dark'}, scenes});
+const board = (scenes: S[]) => Storyboard.parse({version: 1, meta: {slug: 'v', title: {en: 'V'}, ground: 'ink'}, scenes});
 const same = board(Array.from({length: 16}, (_, i) => ({id: `${['cold', 'primer', 'mech', 'close'][Math.floor(i / 4)]}-0${i % 4 + 1}`, component: i % 2 ? 'Chips' : 'Browser'})));
 
 test('variety gate: a same-looking storyboard blocks and goes back to Visuals with every fail and the catalogue', () => {
