@@ -25,6 +25,7 @@ import {ChannelAnswers, platformPins, renderChannel, suggestedDir, writeChannel}
 import type {ChannelProfile, IssueReport, NewChannel, RunState, VideoState} from '../src/studio/api-types';
 import {syncLead} from '../src/studio/lead';
 import {readVideoConf, videoLanguages, writeVideoLanguages} from '../src/studio/video-langs';
+import {ShotList, swapPick} from '../src/media/shots';
 import {approvalBlock, listVideos, loadChannelAt, safePath, videoState, videoSummary, type StepState} from '../src/studio/state';
 import {Comment, newCommentId, readApprovals, readComments, syncSignoffs, writeJson} from '../src/studio/review';
 import {stepById} from '../src/studio/steps';
@@ -505,6 +506,20 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: Client) 
         const b = await readBody(req);
         const gate = await decide({channel: parts[2], root, ch, slug, kind: b.kind, id: String(b.id), status: b.status, note: b.note, by: REVIEWER});
         return send(res, 200, {ok: true, gate, video: fullVideo(parts[2], root, ch, slug)});
+      }
+      // Shots tab: use another candidate for a scene (shots.json pick + that scene's storyboard props).
+      if (parts[5] === 'shots' && req.method === 'POST') {
+        const b = await readBody(req);
+        const vdir = join(root, ch.paths.videos, slug);
+        const listFile = join(vdir, 'media', 'shots.json'), sbFile = join(vdir, 'storyboard.json');
+        const list = ShotList.safeParse(existsSync(listFile) ? JSON.parse(readFileSync(listFile, 'utf8')) : null);
+        if (!list.success) throw new HttpError(409, 'no readable media/shots.json');
+        const sb = existsSync(sbFile) ? JSON.parse(readFileSync(sbFile, 'utf8')) : null;
+        const r = swapPick(list.data, sb, String(b.scene ?? ''), String(b.file ?? ''));
+        if ('error' in r) throw new HttpError(400, r.error);
+        writeJson(listFile, r.list);
+        if (r.sb && r.replaced) writeJson(sbFile, r.sb);
+        return send(res, 200, {ok: true, replaced: r.replaced, video: fullVideo(parts[2], root, ch, slug)});
       }
       if (parts[5] === 'comments' && req.method === 'POST' && !parts[6]) {
         const b = await readBody(req);

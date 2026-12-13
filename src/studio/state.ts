@@ -13,8 +13,8 @@ import {configureQuantities, expandNarration, expandText} from '../engine/quanti
 import {stripMarkers, Storyboard} from '../schema/storyboard';
 import {buildPlan} from '../engine/plan';
 import {FREE_PROVIDERS} from '../engine/gates';
-import {paceGate, varietyGate, mediaGate, shotsGate, type GateCheck} from '../standard/early';
-import {checkShots, ShotList} from '../media/shots';
+import {paceGate, varietyGate, mediaGate, shotsGate, fitGate, type GateCheck} from '../standard/early';
+import {checkShots, checkFit, ShotList} from '../media/shots';
 import {classify} from '../media/licence';
 import {checkVariety} from '../standard/variety';
 import {checkMedia, mediaRefs, MediaRecord} from '../media/record';
@@ -148,6 +148,9 @@ export const earlyChecks = (root: string, ch: Channel, slug: string, langs: stri
   // Picture stage: the library is actually used (grounds per section, layout spread, real media), and every media file is licensed.
   (out.visuals ??= []).push(varietyGate(checkVariety(sb, std.variety), libraryCatalogue(ch), describeUsage(libraryUsage(sb, ch))));
   const refs = mediaRefs(sb);
+  // Fit pass: every image shown was looked at for its own scene (the Media step's shots.json carries the checks).
+  const fitList = ShotList.safeParse(readJsonSafe(join(root, ch.paths.videos, slug, 'media', 'shots.json')));
+  if (refs.length && sb.scenes.length >= 12) (out.visuals ??= []).push(fitGate(checkFit(fitList.success ? fitList.data : null, refs)));
   if (refs.length) {
     const pub = join(root, ch.remotion.publicDir);
     (out.visuals ??= []).push(mediaGate(checkMedia(refs, (p) => {
@@ -305,7 +308,10 @@ export const videoState = (root: string, ch: Channel, slug: string) => {
     const r = rec?.success ? rec.data : undefined;
     return {scene: x.scene, need: x.need, kind: x.kind, ...(x.note ? {note: x.note} : {}), ...(file ? {file: join(ch.remotion.publicDir, file)} : {}), candidates: x.candidates,
       ...(r ? {title: r.title, provider: r.source.provider, sourceUrl: r.source.url, licence: r.licence, status: classify(r).status, credit: r.credit} : file ? {status: existsSync(join(root, ch.remotion.publicDir, file)) ? 'unrecorded' : 'missing'} : {}),
-      usedBy: file ? [...new Set(uses.filter((u) => u.path === file || u.path.endsWith('/' + basename(file))).map((u) => u.scene))] : []};
+      usedBy: file ? [...new Set(uses.filter((u) => u.path === file || u.path.endsWith('/' + basename(file))).map((u) => u.scene))] : [],
+      options: [...new Set([...x.candidates, ...(x.checks ?? []).map((c) => c.file)])].map((f) => { const c = x.checks?.find((k) => k.file === f); return {file: f, path: join(ch.remotion.publicDir, f), ...(c ? {score: c.score, ...(c.why ? {why: c.why} : {})} : {}), pick: f === file}; })
+        .sort((a, b) => Number(b.pick) - Number(a.pick) || (b.score ?? -1) - (a.score ?? -1)),
+      ...(x.fit ? {fit: x.fit} : {})};
   }) : null;
 
   const claimsFile = join(root, vdir, 'claims.json');

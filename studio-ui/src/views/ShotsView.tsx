@@ -12,6 +12,11 @@ export function ShotsView({ctx}: {ctx: VideoCtx}) {
   const [only, setOnly] = useState<string | null>(null);
   const rows = shots.filter((s) => !only || s.kind === only);
   const found = shots.filter((s) => s.file).length;
+  const [busy, setBusy] = useState<string | null>(null);
+  const use = async (scene: string, file: string) => {
+    setBusy(`${scene}:${file}`);
+    try { await api.swapShot(ctx.channel, ctx.slug, scene, file); ctx.refresh(); } finally { setBusy(null); }
+  };
   return (
     <div className="st-stack">
       <div className="st-row st-wrap">
@@ -35,7 +40,19 @@ export function ShotsView({ctx}: {ctx: VideoCtx}) {
               <Text variant="body-s">{s.need}</Text>
               {(s.title || s.provider) && <Text variant="body-s" tone="secondary">{s.sourceUrl ? <a href={s.sourceUrl} target="_blank" rel="noreferrer" className="st-src">{s.provider}</a> : s.provider}{s.title ? ` · ${s.title}` : ''}</Text>}
               <Text variant="body-s" tone="secondary">{s.usedBy.length ? `In the storyboard: ${s.usedBy.join(', ')}` : 'Not in the storyboard yet'}</Text>
-              {s.candidates.length > 1 && <Text variant="body-s" tone="secondary">{s.candidates.length - 1} more candidate{s.candidates.length > 2 ? 's' : ''}</Text>}
+              {s.fit && <Text variant="body-s" tone="secondary">Fit: {s.fit}</Text>}
+              {(s.options?.length ?? 0) > 1 && (
+                <div className="st-shot-options">
+                  {s.options!.map((o) => (
+                    <div key={o.file} className={`st-shot-option${o.pick ? ' st-shot-option-pick' : ''}`} title={o.why ?? o.file}>
+                      <img src={api.file(ctx.channel, o.path)} alt={o.file} loading="lazy" />
+                      <span className="st-shot-score">{o.score != null ? `${o.score}/10` : 'not checked'}</span>
+                      {o.pick ? <span className="st-shot-score">in use</span>
+                        : <button className="st-linkish" disabled={busy === `${s.scene}:${o.file}`} onClick={() => use(s.scene, o.file)}>Use this</button>}
+                    </div>
+                  ))}
+                </div>
+              )}
             </figcaption>
           </figure>
         ))}
