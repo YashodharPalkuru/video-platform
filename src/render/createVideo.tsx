@@ -17,6 +17,10 @@ import {buildAudioPlan, type SoundMap} from '../audio/mix';
 import {QaProbe, QA_ROOT_ATTR} from './qa-probe';
 
 /** `sounds` = channel.yaml sounds (vp stills/render pass it; Studio falls back to VideoConfig.sounds). */
+/** Music bed volume at a frame. Remotion can ask for a fractional frame (stills, playback rate): round it, or the
+ *  array lookup gives undefined and Remotion throws 'returned NaN' (microwave reel Stills, 13 Dec). */
+export const musicVolumeAt = (v: ArrayLike<number>, f: number) => (v.length ? v[Math.min(v.length - 1, Math.max(0, Math.round(f)))] ?? 0 : 0);
+
 export type VideoProps = {storyboard: StoryboardInput; lang: Lang; manifest?: VoiceManifest | null; plan?: Plan; sounds?: SoundMap; /** vp qa only: measure on-screen text and log it (qa-probe.tsx). */ qa?: boolean};
 type Theme = 'light' | 'dark';
 
@@ -118,7 +122,7 @@ export const createVideo = (cfg: VideoConfig): React.FC<VideoProps> => {
       <>
         {a.music && (
           <Sequence from={0} durationInFrames={plan.durationInFrames} layout="none" name="Music bed">
-            <Audio src={url(a.music.src)} loop volume={(f) => a.music!.volume[Math.min(a.music!.volume.length - 1, Math.max(0, f))]} />
+            <Audio src={url(a.music.src)} loop volume={(f) => musicVolumeAt(a.music!.volume, f)} />
           </Sequence>
         )}
         {a.sfx.map((x, i) => (
