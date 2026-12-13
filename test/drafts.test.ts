@@ -18,7 +18,7 @@ test('drafts: each render keeps the one before it, newest first, pruned to keep'
   const list = listDrafts(dir);
   assert.equal(list.length, 3, 'only the newest 3 are kept');
   assert.equal(readFileSync(list[0].path, 'utf8'), 'render 3');
-  assert.match(list[0].path, /drafts\/20261213T100300Z-draft\.mp4$/);
+  assert.match(list[0].path, /drafts[\\/]20261213T100300Z-draft\.mp4$/);
   assert.equal(readFileSync(list[0].scores!, 'utf8'), '{"n":3}');
   assert.equal(list[0].mode, 'draft');
 });
