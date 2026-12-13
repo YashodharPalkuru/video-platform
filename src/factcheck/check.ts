@@ -6,6 +6,10 @@ import {estimateVoice, pick} from '../engine/plan';
 import {stageGates, type ClaimsSheetT, type ClaimT, type SourceT, type Stage} from './claims';
 import {dataNumbers, inMagnitude, numbers, sameValue, screenSpots, speakable, spots, CITATION_COMPONENTS, type FactsHook, type NumToken} from './extract';
 
+/** Today on this machine's calendar (YYYY-MM-DD). Not UTC: a writer east of UTC is already on tomorrow's date and
+ *  stamps claims with it. CHECKED_IN_FUTURE also allows one day, since the writer and the checker may sit in different zones. */
+export const localToday = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 export type Level = 'error' | 'warn' | 'info';
 export type Issue = {level: Level; code: string; message: string; scene?: string; claim?: string; where?: string; lang?: string};
 
@@ -60,7 +64,7 @@ export function check(sb: Storyboard, sheet: ClaimsSheetT | null, opts: CheckOpt
   const baseNarr = (s: Scene) => s.narration?.[base] ?? '';
   const R: FactCheckRules = {...DEFAULT_RULES, ...opts.rules};
   const stage = opts.stage ?? 'draft'; const strict = stage !== 'draft';
-  const today = opts.today ?? new Date().toISOString().slice(0, 10);
+  const today = opts.today ?? localToday();
   const langs = opts.langs ?? sb.meta.langs;
   const slug = sb.meta.slug;
   const out: Issue[] = []; const add = (i: Issue) => out.push(i);
@@ -114,7 +118,7 @@ export function check(sb: Storyboard, sheet: ClaimsSheetT | null, opts: CheckOpt
     for (const s of c.sources) if (!s.url.startsWith('https://')) add({...at, level: 'error', code: 'SOURCE_NOT_HTTPS', message: `source is not https: ${s.url}`});
     if (c.sources.length && !c.sources.some((s) => s.type === 'primary')) add({...at, level: 'info', code: 'NO_PRIMARY_SOURCE', message: 'no primary source; fine for context, weak for a headline number'});
     const age = (Date.parse(today) - Date.parse(c.checked)) / 864e5;
-    if (age < 0) add({...at, level: 'error', code: 'CHECKED_IN_FUTURE', message: `checked date ${c.checked} is after ${today}`});
+    if (age < -1) add({...at, level: 'error', code: 'CHECKED_IN_FUTURE', message: `checked date ${c.checked} is after ${today}`});
     else if (age > R.maxSourceAgeDays) add({...at, level: 'warn', code: 'CHECK_STALE', message: `sources last checked ${c.checked} (${Math.round(age)} days ago); re-check before voicing`});
     if (c.confidence === 'low') add({...at, level: strict ? 'error' : 'warn', code: 'LOW_CONFIDENCE', message: 'confidence is low: find a better source, soften the wording, or cut it'});
     if (c.status === 'WRONG' || c.status === 'UNVERIFIED') add({...at, level: 'error', code: `STATUS_${c.status}`, message: c.status === 'WRONG' ? 'research found the source contradicts this claim; use the rewrite' : 'no acceptable source found; cut it'});
@@ -259,7 +263,7 @@ export function readAloud(sb: Storyboard, lang = sb.meta.base ?? 'en') {
  */
 export function checkScript(script: string, beats: string, sheet: ClaimsSheetT | null, opts: {today?: string; rules?: Partial<FactCheckRules>; slug?: string} = {}): Issue[] {
   const R: FactCheckRules = {...DEFAULT_RULES, ...opts.rules};
-  const today = opts.today ?? new Date().toISOString().slice(0, 10);
+  const today = opts.today ?? localToday();
   const out: Issue[] = []; const add = (i: Issue) => out.push(i);
   if (!sheet) { add({level: 'error', code: 'NO_CLAIMS_SHEET', message: `no claims sheet${opts.slug ? ` for "${opts.slug}"` : ''}: the Research step writes claims.json`}); return out; }
   const claims = sheet.claims;
@@ -289,7 +293,7 @@ export function checkScript(script: string, beats: string, sheet: ClaimsSheetT |
     if (!c.sources.length) add({...at, level: 'error', code: 'CLAIM_NO_SOURCE', message: 'claim has no source'});
     for (const s of c.sources) if (!s.url.startsWith('https://')) add({...at, level: 'error', code: 'SOURCE_NOT_HTTPS', message: `source is not https: ${s.url}`});
     const age = (Date.parse(today) - Date.parse(c.checked)) / 864e5;
-    if (age < 0) add({...at, level: 'error', code: 'CHECKED_IN_FUTURE', message: `checked date ${c.checked} is after ${today}`});
+    if (age < -1) add({...at, level: 'error', code: 'CHECKED_IN_FUTURE', message: `checked date ${c.checked} is after ${today}`});
     else if (age > R.maxSourceAgeDays) add({...at, level: 'warn', code: 'CHECK_STALE', message: `sources last checked ${c.checked}`});
     if (c.status === 'WRONG' || c.status === 'UNVERIFIED') add({...at, level: 'error', code: `STATUS_${c.status}`, message: c.status === 'WRONG' ? 'the source contradicts this claim; use the rewrite' : 'no acceptable source found; cut it'});
     if (c.confidence === 'low') add({...at, level: 'warn', code: 'LOW_CONFIDENCE', message: 'confidence is low'});

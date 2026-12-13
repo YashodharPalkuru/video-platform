@@ -25,7 +25,7 @@ const flag = (k: string) => argv.includes(`--${k}`);
 const arg = (k: string, d?: string) => { const i = argv.indexOf(`--${k}`); return i > 0 ? argv[i + 1] : d; };
 const target = argv.slice(1).find((a, i, all) => !a.startsWith('--') && !(all[i - 1] ?? '').startsWith('--'));
 const readJson = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
-const today = new Date().toISOString().slice(0, 10);
+const today = C.localToday();
 const fail = (msg: string): never => { console.error(msg); process.exit(1); };
 const zodErrors = (label: string, issues: {path: PropertyKey[]; message: string}[]) => issues.map((i) => `  ${label} ${i.path.join('.') || '(root)'}: ${i.message}`).join('\n');
 
