@@ -1,7 +1,8 @@
 /**
  * Render per language + SRT captions for YouTube upload.
  *   vp render <video> [--lang en,te] [--draft] [--allow-below-standard]
- * Output: out/<slug>/<lang>/<slug>-<lang>.mp4 and .srt (with --draft: <slug>-<lang>-draft.mp4 at 720p)
+ * Output: out/<slug>/<lang>/<slug>-<lang>.mp4 and .srt (with --draft: <slug>-<lang>-draft.mp4 at 720p).
+ * The render it replaces moves to out/<slug>/<lang>/drafts/ (src/engine/drafts.ts).
  */
 import {isMain} from '../src/host/os';
 import {OUT, loadChannel} from './channel';
@@ -14,6 +15,7 @@ import {join} from 'node:path';
 import {renderMedia} from '@remotion/renderer';
 import {Lang} from '../src/schema/storyboard';
 import {toSrt} from '../src/engine/captions';
+import {archiveRender} from '../src/engine/drafts';
 import {arg, browserExecutable, chromiumOptions, fileArg, getBundle, getComposition, loadStoryboard, browserLog, RENDER_TIMEOUT} from './remotion';
 
 /**
@@ -81,11 +83,13 @@ export const runRender = async (file: string, langs?: Lang[], mode: Mode = 'fina
     const out = join(dir, `${sb.meta.slug}-${lang}${q.suffix}.mp4`);
     const t0 = Date.now();
     let last = -1;
+    // Keep the earlier render watchable (drafts/<stamp>-<mode>.mp4); put it back if this one fails.
+    const restore = archiveRender(dir, out, join(dir, `render${q.suffix}.json`), mode);
     await renderMedia({
       composition: comp, serveUrl, inputProps, codec: 'h264', crf: q.crf, scale: q.scale, audioBitrate: '192k', outputLocation: out,
       browserExecutable, chromiumOptions, concurrency: Number(process.env.RENDER_CONCURRENCY ?? Math.min(q.concurrency, availableParallelism())), timeoutInMilliseconds: RENDER_TIMEOUT, onBrowserLog: browserLog,
       onProgress: ({progress}) => { const p = Math.floor(progress * 10); if (p !== last) { last = p; process.stdout.write(`${p * 10}% `); } },
-    });
+    }).catch((e) => { restore(); throw e; });
     writeFileSync(join(dir, `${sb.meta.slug}-${lang}.srt`), toSrt(plan));
     writeFileSync(join(dir, 'plan.json'), JSON.stringify(plan, null, 2));
     console.log(`\n${lang} (${mode}, ${Math.round(sb.meta.height * q.scale)}p): ${(plan.durationInFrames / plan.fps).toFixed(1)}s video in ${((Date.now() - t0) / 1000).toFixed(0)}s -> ${out}`);

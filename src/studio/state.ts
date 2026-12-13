@@ -21,6 +21,7 @@ import {standardFor} from '../standard';
 import {check as factCheck} from '../factcheck/check';
 import {ClaimsSheet} from '../factcheck/claims';
 import {outdatedBy, staleDrafts} from './flow';
+import {listDrafts} from '../engine/drafts';
 import type * as Api from './api-types';
 import {readVideoConf, videoLanguages} from './video-langs';
 
@@ -298,6 +299,8 @@ export const videoState = (root: string, ch: Channel, slug: string) => {
     langs, base, fps: sb?.meta?.fps ?? 30,
     hasStoryboard: !!sb,
     staleDraft,
+    // Earlier renders per language, newest first (vp render keeps them in out/<slug>/<lang>/drafts/).
+    drafts: Object.fromEntries(langs.map((l) => [l, listDrafts(join(root, ch.paths.out, slug, l)).map((d) => ({...d, path: relative(root, d.path), scores: d.scores && relative(root, d.scores)}))])),
     steps, scenes, claims, gates, comments, docs,
     progress: {done, total: steps.length},
   };

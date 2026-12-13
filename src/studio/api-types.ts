@@ -62,6 +62,8 @@ export type VideoState = {
   slug: string; dir: string; title: string; langs: string[]; base: string; fps: number; hasStoryboard: boolean;
   /** Draft renders older than something upstream (Visuals, Localize, Voice...): language -> that step's id. */
   staleDraft?: Record<string, string>;
+  /** Earlier renders per language, newest first (out/<slug>/<lang>/drafts/). */
+  drafts?: Record<string, {path: string; mode: 'draft' | 'final'; at: number; size: number; scores?: string}[]>;
   steps: StepState[]; scenes: SceneState[]; claims: Claim[] | null; gates: Gates; comments: Comment[]; docs: string[];
   progress: {done: number; total: number};
   runs: RunState[]; panels: PanelRef[];
