@@ -1,10 +1,13 @@
 /**
  * The studio app: walk a video from topic to publish pack, review every step and scene, leave comments the skills
- * pick up on their next run. Local only (binds 127.0.0.1). The channel repo files are the contract; this server only
- * reads them and writes videos/<slug>/approvals.json and comments.json.
+ * pick up on their next run. Local only by default (binds 127.0.0.1). The channel repo files are the contract; this
+ * server only reads them and writes videos/<slug>/approvals.json and comments.json.
  *   vp studio                         from a workspace folder (workspace.yaml) or a channel repo
  *   vp studio --workspace <dir>       explicit workspace
  *   vp studio --port 4320             default 4318 (STUDIO_PORT)
+ *   vp studio --remote                phones/tablets over Tailscale (https, your tailnet login): src/host/remote.ts
+ *      [--allow-user <login>]...      tailnet logins allowed besides this computer's owner
+ *   vp studio --lan [--new-pairing]   phones on the same Wi-Fi, paired once by QR code (plain http: trusted network)
  */
 import {execFileSync, spawn, spawnSync} from 'node:child_process';
 import {claudeEnv} from '../src/studio/claude';
@@ -35,12 +38,24 @@ import {STAGES, type StageId} from '../src/studio/steps';
 import {MODULES} from '../src/modules.gen';
 import {extensionProblem, type PanelContext, type StudioExtension} from '../src/studio/extension';
 import {pathToFileURL} from 'node:url';
+import {isInside, shellLine, terminalCommand} from '../src/host/os';
+import {checkAccess, lanAddresses, lanToken, lanTokenFile, pairCookie, pairOk, serveCommand, tailscaleInfo, type RemoteMode, type TailscaleInfo} from '../src/host/remote';
+import {renderSVG, renderUnicodeCompact} from 'uqr';
 
 const args = process.argv.slice(2);
 const flag = (n: string) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : undefined; };
 const DIR = resolve(flag('workspace') ?? '.');
 const PORT = Number(flag('port') ?? process.env.STUDIO_PORT ?? 4318);
-const HOST = '127.0.0.1';
+const has = (n: string) => args.includes(`--${n}`);
+const many = (n: string) => args.flatMap((a, i) => (a === `--${n}` && args[i + 1] ? [args[i + 1]] : []));
+const WANT: 'local' | 'tailscale' | 'lan' = has('lan') ? 'lan' : has('remote') ? 'tailscale' : 'local';
+if (has('lan') && has('remote')) { console.error('vp studio: pick one of --remote (Tailscale) and --lan'); process.exit(2); }
+// --lan listens on every interface (the phone must reach it); the other modes stay on loopback.
+const HOST = WANT === 'lan' ? '0.0.0.0' : '127.0.0.1';
+/** Who may use the server besides this computer (src/host/remote.ts). Set once the port is known. */
+let MODE: RemoteMode = {kind: 'local'};
+let TS: TailscaleInfo | null = null;
+let LISTEN_PORT = PORT;
 
 const git = (cwd: string, ...a: string[]) => { try { return execFileSync('git', a, {cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']}).trim(); } catch { return ''; } };
 /** This package's root (works from cli/ in the repo and dist/cli/ in the published package). */
@@ -113,7 +128,7 @@ const readBody = async (req: IncomingMessage) => {
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2',
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif',
+  '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif',
   '.mp4': 'video/mp4', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4',
   '.md': 'text/plain; charset=utf-8', '.srt': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json', '.log': 'text/plain; charset=utf-8',
 };
@@ -273,7 +288,7 @@ const allVideos = () => channels().flatMap((c) => {
 });
 const studioScope = (): ChatScope => ({
   key: '_studio', dir: join(WS_DIR, '.vp-studio', 'chat'), name: '_studio', cwd: WS_DIR,
-  addDirs: [PLATFORM, ...channels().map((c) => c.root)].filter((d) => existsSync(d) && !d.startsWith(WS_DIR + '/')),
+  addDirs: [PLATFORM, ...channels().map((c) => c.root)].filter((d) => existsSync(d) && !isInside(WS_DIR, d)),
   context: (now, tz) => studioContext(allVideos(), now, tz),
   prompt: (i) => studioPrompt(i),
   label: (a) => {
@@ -286,7 +301,8 @@ const studioScope = (): ChatScope => ({
 
 /** The browser's IANA time zone (the owner's), when it is one this Node knows. */
 const validTz = (tz: unknown) => { if (typeof tz !== 'string' || tz.length > 64) return undefined; try { new Intl.DateTimeFormat('en', {timeZone: tz}); return tz; } catch { return undefined; } };
-const route = async (req: IncomingMessage, res: ServerResponse) => {
+type Client = {remote: boolean; who?: string};
+const route = async (req: IncomingMessage, res: ServerResponse, client: Client) => {
   const url = new URL(req.url ?? '/', 'http://localhost');
   const p = url.pathname;
   const parts = p.split('/').filter(Boolean).map(decodeURIComponent);
@@ -297,7 +313,7 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
   if (parts[0] !== 'api') {
     if (!UI) return send(res, 200, `<!doctype html><meta charset=utf-8><title>vp studio</title><p>The studio UI is not built. In the video-platform repo: <code>npm run studio:build</code>.</p>`, 'text/html; charset=utf-8');
     const f = resolve(UI, '.' + (p === '/' ? '/index.html' : p));
-    if (f.startsWith(UI + '/') && existsSync(f) && statSync(f).isFile()) return serveFile(req, res, f);
+    if (isInside(UI, f) && existsSync(f) && statSync(f).isFile()) return serveFile(req, res, f);
     return serveFile(req, res, join(UI, 'index.html')); // client-side routes
   }
 
@@ -316,6 +332,7 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
       }),
       claude: runner.claudeInfo(),
       extensions: EXTENSIONS.map((x) => ({id: x.id, description: x.description})),
+      client: {remote: !!client.remote, who: client.who, os: process.platform},
     });
   }
 
@@ -339,11 +356,12 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
       return send(res, 200, {ok: true, message: 'Opening in Claude Desktop'});
     }
     if (b.where === 'terminal') {
-      if (process.platform !== 'darwin') throw new HttpError(400, 'Terminal opening works on macOS only: copy the command instead');
-      const cmd = `cd '${cwd.replace(/'/g, `'\\''`)}' && '${cl.bin.replace(/'/g, `'\\''`)}' --resume ${session} --fork-session`;
-      const child = spawn('osascript', ['-e', `tell application "Terminal" to do script ${JSON.stringify(cmd)}`, '-e', 'tell application "Terminal" to activate'], {detached: true, stdio: 'ignore'});
+      // macOS Terminal.app, Windows PowerShell window; Linux: no known terminal, so the command to copy.
+      const t = terminalCommand(cwd, cl.bin, ['--resume', session, '--fork-session']);
+      if (!t) throw new HttpError(400, `Opening a terminal works on macOS and Windows: run this instead: ${shellLine(cwd, cl.bin, ['--resume', session, '--fork-session'])}`);
+      const child = spawn(t[0], t[1], {detached: true, stdio: 'ignore', windowsHide: false});
       child.on('error', () => {}); child.unref();
-      return send(res, 200, {ok: true, message: 'Opening in Terminal (a copy of the session)'});
+      return send(res, 200, {ok: true, message: `Opening a terminal${client.remote ? ' on the studio computer' : ''} (a copy of the session)`});
     }
     throw new HttpError(400, 'where is desktop or terminal');
   }
@@ -365,6 +383,9 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
       try { return send(res, 200, chat.askIn(sc, text, undefined, validTz(b.tz))); } catch (e) { throw new HttpError(409, (e as Error).message); }
     }
   }
+
+  // /api/remote: how phones and tablets reach this studio. The pairing link (a secret) only goes to this computer.
+  if (parts[1] === 'remote' && req.method === 'GET') return send(res, 200, remoteView(client.remote));
 
   // /api/setup: is this computer ready (Claude signed in, Node, git, ffmpeg, packages token)? ?fresh=1 re-checks Claude.
   if (parts[1] === 'setup' && req.method === 'GET') {
@@ -553,12 +574,40 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
   throw new HttpError(404, 'not found');
 };
 
+/** What Setup > Phones and tablets shows. `remote`: asked from a phone, so no pairing secret in the answer. */
+const remoteView = (remote: boolean) => {
+  const qr = (u: string) => renderSVG(u, {border: 2, pixelSize: 6});
+  if (MODE.kind === 'tailscale') {
+    const url = TS?.served ?? `https://${MODE.host}`;
+    return {mode: 'tailscale', url, served: !!TS?.served, command: TS?.served ? undefined : serveCommand(LISTEN_PORT), users: MODE.users, qr: qr(url)};
+  }
+  if (MODE.kind === 'lan') {
+    const urls = lanAddresses().map((a) => `http://${a}:${LISTEN_PORT}`);
+    if (remote) return {mode: 'lan', urls};
+    const pair = urls[0] && `${urls[0]}/pair?code=${MODE.token}`;
+    return {mode: 'lan', urls, pair, qr: pair ? qr(pair) : undefined};
+  }
+  return {mode: 'local', commands: {remote: 'vp studio --remote', lan: 'vp studio --lan'}};
+};
+
 const server = createServer(async (req, res) => {
   try {
-    // Refuse other Host names (DNS rebinding): only localhost and 127.0.0.1 reach this server.
-    const host = (req.headers.host ?? '').replace(/:\d+$/, '');
-    if (!['localhost', '127.0.0.1'].includes(host)) return send(res, 403, {error: 'bad host'});
-    await route(req, res);
+    // Who is asking: this computer (Host localhost/127.0.0.1, which also stops DNS rebinding), a tailnet login via
+    // tailscale serve (--remote), or a paired Wi-Fi device (--lan). See src/host/remote.ts.
+    const tsLogin = req.headers['tailscale-user-login'];
+    const access = checkAccess({host: req.headers.host, remoteAddress: req.socket.remoteAddress, tsLogin: typeof tsLogin === 'string' ? tsLogin : undefined, cookie: req.headers.cookie}, MODE);
+    // Pairing a Wi-Fi device: /pair?code=<secret from the QR code> sets the cookie, then opens the studio.
+    if (!access.ok && MODE.kind === 'lan' && req.method === 'GET' && (req.url ?? '').startsWith('/pair?')) {
+      const code = new URL(req.url ?? '/', 'http://x').searchParams.get('code');
+      if (!pairOk(code, MODE)) return send(res, 403, '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Not paired</title><p>This pairing code is not valid any more. Scan the QR code again on the studio computer (Setup, Phones and tablets).</p>', 'text/html; charset=utf-8');
+      res.writeHead(302, {'set-cookie': pairCookie(MODE.token), location: '/', 'cache-control': 'no-store'});
+      return res.end();
+    }
+    if (!access.ok) {
+      if (access.code === 401 && (req.headers.accept ?? '').includes('text/html')) return send(res, 401, `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Pair this device</title><p>${access.error}.</p>`, 'text/html; charset=utf-8');
+      return send(res, access.code, {error: access.error});
+    }
+    await route(req, res, {remote: access.remote, who: access.remote ? access.who : undefined});
   } catch (e) {
     const code = e instanceof HttpError ? e.code : 500;
     if (!res.headersSent) send(res, code, {error: (e as Error).message});
@@ -567,12 +616,37 @@ const server = createServer(async (req, res) => {
 /** Busy port (another studio, e.g. one per workspace): take the next free one unless --port was given. */
 server.on('listening', () => {
   const port = (server.address() as {port: number}).port;
+  LISTEN_PORT = port;
   console.log(`vp studio: http://localhost:${port}`);
+  setupRemote(port);
   console.log(`  workspace ${WS_DIR}`);
   for (const c of channels()) console.log(`  channel   ${c.id}`);
   if (!channels().length) console.log('  no channel yet: open the link to set one up');
   if (!UI) console.log('  (UI not built: npm run studio:build in video-platform)');
 });
+/** --remote / --lan: decide who else may connect, and print how (with a QR code the phone's camera opens). */
+const setupRemote = (port: number) => {
+  const showQr = (u: string) => console.log(renderUnicodeCompact(u, {border: 1}).split('\n').map((l) => `    ${l}`).join('\n'));
+  if (WANT === 'tailscale') {
+    TS = flag('ts-host') ? {bin: 'tailscale', host: String(flag('ts-host')).toLowerCase(), owner: undefined, online: true} : tailscaleInfo(port);
+    const users = [...many('allow-user'), ...(TS?.owner ? [TS.owner] : [])];
+    if (!TS) { console.log('  --remote: Tailscale not found or not signed in. Install it on this computer and your phone, sign in to both, then restart.'); return; }
+    if (!users.length) { console.log('  --remote: could not read your tailnet login: pass --allow-user <your login>'); return; }
+    MODE = {kind: 'tailscale', host: TS.host, users};
+    const url = TS.served ?? `https://${TS.host}`;
+    console.log(`  phones    ${url}  (tailnet logins: ${users.join(', ')})`);
+    if (!TS.served) console.log(`            not published yet: run once on this computer: ${serveCommand(port)}`);
+    else showQr(url);
+  }
+  if (WANT === 'lan') {
+    MODE = {kind: 'lan', token: lanToken(lanTokenFile(WS_DIR), has('new-pairing'))};
+    const ips = lanAddresses();
+    if (!ips.length) { console.log('  --lan: no Wi-Fi/Ethernet address found'); return; }
+    console.log(`  Wi-Fi     http://${ips[0]}:${port}  (plain http: use on a network you trust; Tailscale (--remote) is safer)`);
+    console.log('            pair a phone: scan this code (or open Setup > Phones and tablets on this computer)');
+    showQr(`http://${ips[0]}:${port}/pair?code=${MODE.token}`);
+  }
+};
 const listen = (port: number, tries: number) => {
   server.once('error', (e: NodeJS.ErrnoException) => {
     if (e.code === 'EADDRINUSE' && tries > 0) { console.log(`port ${port} is busy, trying ${port + 1}`); listen(port + 1, tries - 1); return; }

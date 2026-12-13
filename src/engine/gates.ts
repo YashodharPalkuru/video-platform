@@ -12,7 +12,7 @@ import {createHash} from 'node:crypto';
 import {parseCostLedger} from '../ledger/entry';
 
 /** Providers that cost nothing. Everything else is paid and gated. */
-export const FREE_PROVIDERS = new Set(['draft', 'espeak']);
+export const FREE_PROVIDERS = new Set(['draft', 'sapi', 'espeak']);
 export const isPaid = (provider: string) => !FREE_PROVIDERS.has(provider);
 
 export const DEFAULT_CAPS = {perRun: 8000, perMonth: 25000, auditionChars: 200};

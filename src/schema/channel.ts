@@ -7,7 +7,7 @@ import {Lang} from './storyboard';
 import {MODULE_CONFIG} from './config.gen';
 
 const VoicePick = z.object({
-  provider: z.string().min(1).describe('draft | espeak | elevenlabs | google | azure | sarvam'),
+  provider: z.string().min(1).describe('draft | sapi | espeak | elevenlabs | google | azure | sarvam'),
   voice: z.string().min(1).describe('provider voice id'),
   name: z.string().optional(),
   model: z.string().optional().describe('provider model, e.g. eleven_multilingual_v2'),

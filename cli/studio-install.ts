@@ -16,7 +16,10 @@ export class Installer {
     if (cur?.status === 'running') return cur;
     const st: InstallState = {status: 'running', startedAt: new Date().toISOString(), log: [`$ npm install (${root})`]};
     this.runs.set(root, st);
-    const p = spawn(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['install', '--no-audit', '--no-fund'], {cwd: root, env: process.env, stdio: ['ignore', 'pipe', 'pipe']});
+    // Windows: npm is npm.cmd, which Node only starts through a shell (EINVAL otherwise since Node 20.12). Fixed words, no input.
+    const p = process.platform === 'win32'
+      ? spawn('npm install --no-audit --no-fund', {cwd: root, env: process.env, stdio: ['ignore', 'pipe', 'pipe'], shell: true})
+      : spawn('npm', ['install', '--no-audit', '--no-fund'], {cwd: root, env: process.env, stdio: ['ignore', 'pipe', 'pipe']});
     const add = (b: Buffer) => {
       for (const l of b.toString().split(/\r?\n/)) if (l.trim()) st.log.push(l.replace(/(npm_|ghp_|github_pat_)[\w]+/g, '$1***'));
       if (st.log.length > MAX) st.log.splice(0, st.log.length - MAX);

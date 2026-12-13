@@ -2,13 +2,24 @@
 <html lang="en" data-color-mode="auto" data-light-theme="light" data-dark-theme="dark">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <title>Video studio</title>
+    <!-- Installable app (phones, tablets, Windows/Mac): manifest + icons; iOS reads the apple-* tags. -->
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="./icons/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Studio" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f8fa" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#010409" />
     <!-- Theme before first paint: Light, Dark or Auto (follow the system). Same key as src/ui StudioTheme. -->
     <script>try{var t=localStorage.getItem('vp-studio-theme')||localStorage.getItem('monodot-theme');var m=t==='light'||t==='dark'?t:'auto';document.documentElement.setAttribute('data-color-mode',m)}catch(e){}</script>
-    <script type="module" crossorigin src="./assets/index-Dy_uHRKm.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-eELS7CfC.css">
+    <script type="module" crossorigin src="./assets/index-CtzI-4xV.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BLzvB118.css">
   </head>
   <body>
     <div id="root"></div>

@@ -639,3 +639,22 @@ a.st-homecard:focus-visible { outline: 2px solid var(--focus-outlineColor); }
 .st-report { max-height: 52vh; white-space: pre-wrap; }
 .st-proposal-msg { display: block; margin-top: var(--base-size-4); }
 .st-proposal .st-grow > .st-row { margin-top: var(--base-size-8); }
+
+/* Installed app on a phone or tablet (viewport-fit=cover): keep clear of the notch, rounded corners and home bar.
+   env() is 0 in a normal browser tab, so desktop layout is unchanged. */
+:root { --st-safe-t: env(safe-area-inset-top, 0px); --st-safe-b: env(safe-area-inset-bottom, 0px); --st-safe-l: env(safe-area-inset-left, 0px); --st-safe-r: env(safe-area-inset-right, 0px); }
+.st-header { padding-top: var(--st-safe-t); padding-left: max(var(--base-size-16), var(--st-safe-l)); padding-right: max(var(--base-size-16), var(--st-safe-r)); }
+@media (max-width: 767px) { .st-header { padding-left: max(var(--base-size-8), var(--st-safe-l)); padding-right: max(var(--base-size-8), var(--st-safe-r)); } }
+.st-side, .st-pane-col, .st-stages-col { top: calc(56px + var(--st-safe-t)); height: calc(100vh - 56px - var(--st-safe-t)); }
+.st-decide-bar, .st-sticky-actions { padding-bottom: max(var(--base-size-12), var(--st-safe-b)); }
+.st-toasts { bottom: calc(var(--base-size-16) + var(--st-safe-b)); }
+.st-chat-fab { bottom: calc(var(--base-size-24) + var(--st-safe-b)); right: calc(var(--base-size-24) + var(--st-safe-r)); }
+.st-talk { bottom: calc(var(--base-size-32) + var(--st-safe-b)); }
+.st-viewer { padding: var(--st-safe-t) var(--st-safe-r) var(--st-safe-b) var(--st-safe-l); }
+.st-main { padding-left: var(--st-safe-l); padding-right: var(--st-safe-r); }
+@media (max-width: 767px) { .st-chat { padding-bottom: var(--st-safe-b); } }
+/* Setup > Phones and tablets */
+.st-qr { width: 200px; height: 200px; padding: var(--base-size-8); background: #fff; border-radius: var(--borderRadius-medium); border: 1px solid var(--borderColor-default); }
+.st-qr svg { width: 100%; height: 100%; display: block; }
+.st-devices { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--base-size-16); align-items: start; }
+@media (max-width: 600px) { .st-devices { grid-template-columns: 1fr; } }
