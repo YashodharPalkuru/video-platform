@@ -21,6 +21,7 @@ import {runModel, type ModelsConfig, type ModelRole} from '../src/models/config'
 import {adapter, skillByPath, type AgentId, type ModelRef} from '../src/agents';
 import {agentBin, agentStatus, type AgentStatus} from '../src/agents/setup';
 import type {AgentsConfig} from '../src/agents/config';
+import {routedExecutor} from './run-exec';
 import {scopedPrompt} from '../src/studio/scope';
 import {claudeBin, claudeStatus, type ClaudeStatus} from '../src/studio/setup';
 
@@ -37,9 +38,9 @@ export class Runner {
   private promptsFlag = false;
   /** Queue id -> channel root, for runs started or seen by this server (the API addresses a run by id only). */
   private roots = new Map<string, string>();
-  private makeExec = () => createExecutor({vpCommand: (root, args) => this.vp(root, args).cmd, claudeBin: this.status?.bin ?? claudeBin(this.opts.workspace),
-    agentBin: (id) => agentBin(id, this.opts.workspace), agentPrices: (root) => this.agentsCfg(loadChannelAt(root)).prices});
-  private exec!: ReturnType<typeof createExecutor>;
+  private makeExec = () => routedExecutor(createExecutor({vpCommand: (root, args) => this.vp(root, args).cmd, claudeBin: this.status?.bin ?? claudeBin(this.opts.workspace),
+    agentBin: (id) => agentBin(id, this.opts.workspace), agentPrices: (root) => this.agentsCfg(loadChannelAt(root)).prices}));
+  private exec!: ReturnType<typeof routedExecutor>;
   constructor(readonly opts: RunnerOpts) { this.exec = this.makeExec(); }
 
   /** Is Claude Code installed and signed in? Checked once (a second); recheck() after the owner signs in. */
@@ -144,7 +145,7 @@ export class Runner {
   }
 
   /** Queue a step (vp or Claude) or an extension action: one job in a new queue, run in this process. */
-  start(o: {channel: string; root: string; slug: string; step?: string; langs?: string[]; extra?: {instruction?: string; fresh?: boolean; final?: boolean}; reviewer: string; action?: {label: string; vp: string[]};
+  start(o: {channel: string; root: string; slug: string; step?: string; langs?: string[]; extra?: {instruction?: string; fresh?: boolean; final?: boolean; resume?: string}; reviewer: string; action?: {label: string; vp: string[]};
     /** Autopilot's read-only review of a Claude step's outputs (run key "review:<step>"). */
     review?: {files: string[]; scenes?: string[]}; by?: 'autopilot';
     /** A scoped fix: the worker edits only these scenes of storyboard.json (src/studio/scope.ts). */
@@ -237,7 +238,7 @@ export class Runner {
         // The design repo (component sources) is only an input of the steps that draw.
         const addDirs = [this.opts.platform, ['visuals', 'thumbnail'].includes(step.id) ? this.opts.design : undefined].filter((d): d is string => !!d && existsSync(d));
         const model = on.model;
-        const args = ag.args({prompt, addDirs, pluginDir: !scoped && existsSync(join(this.opts.platform, '.claude-plugin')) ? this.opts.platform : undefined, resume: o.extra?.fresh ? undefined : last?.session, promptsFlag: this.promptsFlag, model,
+        const args = ag.args({prompt, addDirs, pluginDir: !scoped && existsSync(join(this.opts.platform, '.claude-plugin')) ? this.opts.platform : undefined, resume: o.extra?.resume ?? (o.extra?.fresh ? undefined : last?.session), promptsFlag: this.promptsFlag, model,
           isolate: this.agentsCfg(ch).isolate, web: step.id === 'research' || step.id === 'topic'});
         job = {slug: o.slug, step: step.id, kind: 'claude', ...(on.agent !== 'claude' ? {agent: on.agent} : {}), args, after: [], slot: 'claude'};
         const who = on.agent === 'claude' ? 'Claude' : ag.label;

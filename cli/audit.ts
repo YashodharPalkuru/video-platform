@@ -6,6 +6,7 @@
  * Method (channel playbook, e.g. playbook/blind-design-audit.md): give each brief to a fresh agent with no other context,
  * take the median of each score across the panel, fix what at least 2 auditors name. Targets: channel.yaml standard.audit.
  */
+import {isMain} from '../src/host/os';
 import {execFileSync} from 'node:child_process';
 import {existsSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
@@ -58,7 +59,7 @@ export const runAudit = (file: string, lang: string, draft = false) => {
   return files;
 };
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const f = fileArg();
   if (!f) { console.error('usage: vp audit <video> [--lang en] [--draft]'); process.exit(2); }
   for (const lang of (arg('lang') ?? 'en').split(',')) runAudit(f, lang, process.argv.includes('--draft'));

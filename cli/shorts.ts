@@ -15,6 +15,7 @@
  *   public/voice/<slug>-short-<n>/<lang>/manifest.json  the long video's voice, reused (no new TTS)
  *   out/<slug>-short-<n>/<lang>/...                  stills, renders
  */
+import {isMain} from '../src/host/os';
 import {createHash} from 'node:crypto';
 import {existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {join, relative} from 'node:path';
@@ -132,7 +133,7 @@ export const runShorts = async (file: string, o: ShortsOptions = {}): Promise<Sh
   return manifest;
 };
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const a = process.argv[2];
   if (!a || a.startsWith('--')) { console.error('usage: vp shorts <video> [--count 3] [--max 60] [--lang en,es] [--dry] [--stills] [--render [--draft]]'); process.exit(2); }
   const flag = (k: string) => process.argv.includes(`--${k}`);

@@ -4,7 +4,7 @@
  * `vp help` lists them all; `vp <command> --help` shows one.
  */
 import {extname} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {MODULES} from '../src/modules.gen';
 import type {CommandDef} from '../src/platform-module';
 
@@ -34,7 +34,7 @@ const ext = extname(fileURLToPath(import.meta.url)); // .ts from source, .js fro
 const mod = fileURLToPath(new URL(`./${def.file}${ext}`, import.meta.url));
 process.argv = [process.argv[0], mod, ...(def.prepend ?? []), ...rest]; // each command reads its args as if run directly
 // Expected failures (no channel.yaml, bad flags, a refused step) print one line, not a stack trace. VP_DEBUG=1 shows the stack.
-try { await import(mod); } catch (e) {
+try { await import(pathToFileURL(mod).href); } catch (e) { // a file URL: Windows paths (D:\...) are not import specifiers
   if (process.env.VP_DEBUG) throw e;
   console.error(`vp ${cmd}: ${(e as Error)?.message ?? e}`);
   process.exit(1);

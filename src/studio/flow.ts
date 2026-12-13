@@ -25,7 +25,9 @@ export type PilotState = AutopilotState;
 export type Action =
   /** fresh: its inputs changed, so earlier tries don't count (tries restart at 1). Lane runs count tries per language. */
   /** scope: a fix that may only edit the named scenes (src/studio/scope.ts). */
-  | {kind: 'run'; step: string; langs?: string[]; instruction?: string; why?: string; fresh?: boolean | string[]; scope?: Scope}
+  | {kind: 'run'; step: string; langs?: string[]; instruction?: string; why?: string; fresh?: boolean | string[]; scope?: Scope;
+      /** Continue this Claude session (a run a lost connection cut off) instead of starting a new one. No lead brief. */
+      resume?: string}
   /** scenes: a re-check after a scoped fix judges only these scenes. */
   | {kind: 'review'; step: string; fingerprint: string; why?: string; scenes?: string[]}
   | {kind: 'approve'; step: string; reason: string}
@@ -134,6 +136,16 @@ export const parseReview = (text?: string): {approve: boolean; reason: string; f
 const failureText = (r: RunState) => r.log.filter((l) => !/^[✓✗■]/.test(l)).slice(-8).join('\n').slice(-1500);
 const lastLine = (r: RunState) => r.log.filter((l) => !/^[✓✗■]/.test(l)).at(-1)?.slice(0, 200) ?? `exit ${r.code ?? '?'}`;
 
+/**
+ * The computer could not reach Claude's API (no internet, DNS). Nothing in the video is wrong and a retry fails the
+ * same way until the connection is back: Autopilot stops at once, spends no try, and says so. Wording from Claude
+ * Code's own error ("Can't reach the API server — check your internet or DNS (ENOTFOUND)") plus Node's network codes.
+ */
+export const NETWORK_DOWN = /can't reach the api server|check your internet|\b(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH)\b/i;
+export const NETWORK_MESSAGE = "No connection to Claude's API from this computer (internet or DNS). Check the connection, then press Try again.";
+export const CUT_NOTE = 'Your previous run of this step was cut off by a lost connection, not by anything in the work. Check what is already on disk, continue from where you stopped and finish the step.';
+const logTail = (r: RunState) => r.log.slice(-12).join('\n');
+
 /** Start over: told to a Claude step whose files from an earlier round are still there. */
 export const REDO_NOTE = 'The owner asked to start this video over. Make this step again from the beginning: read its inputs afresh and replace this step\'s existing files instead of keeping or lightly editing them.';
 
@@ -234,9 +246,16 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
         acts.push({kind: 'block', step: id, message: `Claude's usage limit is reached${reset ? ` (resets ${reset})` : ''}. Press Try again after the reset.`});
         return acts;
       }
+      if (NETWORK_DOWN.test(tail)) { acts.push({kind: 'block', step: id, message: `${s.name} was cut off: ${NETWORK_MESSAGE}${last.session ? ' It continues where it stopped.' : ''}`}); return acts; }
       if (/not signed in|authentication|log ?in|\/login|credit balance/i.test(tail)) { acts.push({kind: 'block', step: id, message: `${s.name} could not run: ${lastLine(last)}. Sign Claude in (Setup), then Try again.`}); return acts; }
       if (s.runner === 'vp' || tries >= MAX_TRIES) { acts.push({kind: 'block', step: id, message: `${s.name} failed${tries > 1 ? ` ${tries} times` : ''}: ${lastLine(last)}`}); return acts; }
       acts.push({kind: 'run', step: id, instruction: `The previous run of this step failed. What it printed last:\n${why}\nFix the cause and finish the step.${p.instruction[id] ? `\n\n${p.instruction[id]}` : ''}`, why: `Last run failed: ${lastLine(last)}`});
+      continue;
+    }
+    // Try again after a lost connection: the cut-off Claude session picks up where it stopped (its context is intact),
+    // instead of a new worker redoing the whole step.
+    if (last && last.status === 'failed' && last.runner === 'claude' && last.session && !s.lane && NETWORK_DOWN.test(logTail(last)) && Date.parse(last.endedAt ?? last.queuedAt) > (s.updated ?? 0)) {
+      acts.push({kind: 'run', step: id, instruction: CUT_NOTE, resume: last.session, why: 'Continuing the run the lost connection cut off'});
       continue;
     }
     if (s.lane && r.langs?.length) {

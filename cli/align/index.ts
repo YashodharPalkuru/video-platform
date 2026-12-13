@@ -11,19 +11,20 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import type {Token} from '../voice/common';
 import {anchoredAlign} from './anchored';
+import {pythonCmd, venvPython as venvPy} from '../../src/host/os';
 
 export type AlignResult = {times: {t0: number; t1: number}[]; timing: 'aligned' | 'anchored'} | null;
 
 /** mms_align.py ships next to this module (cli/align in a checkout, dist/cli/align in the package). */
 export const MMS_SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'mms_align.py');
 
-const venvPython = () => process.env.ALIGN_PYTHON ?? (existsSync('.venv-align/bin/python') ? '.venv-align/bin/python' : null);
+const venvPython = () => process.env.ALIGN_PYTHON ?? (existsSync(venvPy('.venv-align')) ? venvPy('.venv-align') : null);
 
 export const align = (wav: string, text: string, lang: string, tokens: Token[], total: number, tmpDir: string): AlignResult => {
   const mode = process.env.ALIGNER ?? (venvPython() ? 'mms' : 'anchored');
   if (mode === 'off') return null;
   if (mode === 'mms') {
-    const py = venvPython() ?? 'python3';
+    const py = venvPython() ?? pythonCmd() ?? 'python3';
     const tf = join(tmpDir, 'align.txt'), of = join(tmpDir, 'align.json');
     writeFileSync(tf, text);
     const r = spawnSync(py, [MMS_SCRIPT, '--audio', wav, '--text-file', tf, '--lang', lang.split('-')[0], '--out', of], {encoding: 'utf8', timeout: 600_000});

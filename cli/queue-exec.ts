@@ -15,6 +15,7 @@ import {adapter, priceFor, tokensUsd, type AgentId} from '../src/agents';
 import {fileURLToPath} from 'node:url';
 import type {Executor, JobMeta} from '../src/queue';
 import {resolveLeadArgs} from '../src/studio/lead';
+import {stopTree} from '../src/host/os';
 
 /** The vp launcher a job runs: set by cli/vp.mjs; falls back to the one next to this file in a source checkout. */
 export const defaultVpBin = () => process.env.VP_BIN ?? fileURLToPath(new URL('./vp.mjs', import.meta.url));
@@ -115,5 +116,5 @@ export const createExecutor = (o: ExecutorOptions = {}): Executor => (job, {root
       }
       out.end(`=== exit ${code}\n`); res({code, tail: failureReason(tail), ...(claude ? {meta} : {})}); });
   });
-  return {pid: child.pid, done, kill: () => child.kill(claude ? 'SIGINT' : 'SIGTERM')};
+  return {pid: child.pid, done, kill: () => { stopTree(child, claude ? 'SIGINT' : 'SIGTERM'); }};
 };

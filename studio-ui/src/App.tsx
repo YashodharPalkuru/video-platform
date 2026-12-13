@@ -7,7 +7,7 @@
 import {useCallback, useEffect, useState} from 'react';
 import {Alert, Icon, IconButton, NavList, Sheet, Skeleton, Text} from './ui';
 import type {ChannelInfo, WorkspaceInfo} from '../../src/studio/api-types';
-import {api} from './api';
+import {api, viewer} from './api';
 import {go, href, PAGE, useRoute} from './route';
 import {VideoPage} from './views/VideoPage';
 import {ChannelPage} from './views/ChannelPage';
@@ -28,7 +28,7 @@ export function App() {
   const narrow = useMedia('(max-width: 1011px)');
   const [menu, setMenu] = useState(false);
   useEffect(() => setMenu(false), [location.hash]);
-  const load = useCallback(() => api.workspace().then((w) => { setWs(w); setErr(null); return w; }, (e) => { setErr(e.message); return null; }), []);
+  const load = useCallback(() => api.workspace().then((w) => { viewer.remote = !!w.client?.remote; setWs(w); setErr(null); return w; }, (e) => { setErr(e.message); return null; }), []);
   useEffect(() => { load(); }, [load]);
   // While any video has work going on, refresh the list so Home's running marks stay true.
   const busy = ws?.channels.some((c) => c.videos.some((v) => v.live));

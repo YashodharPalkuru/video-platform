@@ -1,8 +1,10 @@
 /** Typed client for the vp studio server (cli/studio.ts). Every write sends x-vp-studio, which the server requires. */
-import type {ChannelProfile, ChannelSettings, Comment, InstallState, ChatState, IssueReport, KeyStatus, NewChannel, PanelRef, RunState, SetupInfo, SkillInfo, VideoState, WorkspaceInfo} from '../../src/studio/api-types';
+import type {ChannelProfile, ChannelSettings, Comment, RemoteInfo, InstallState, ChatState, IssueReport, KeyStatus, NewChannel, PanelRef, RunState, SetupInfo, SkillInfo, VideoState, WorkspaceInfo} from '../../src/studio/api-types';
 import type {PanelView} from '../../src/studio/extension';
 
 export class ApiError extends Error {}
+/** Who is looking (from /api/workspace): a phone or tablet sees that sessions and terminals open on the studio computer. */
+export const viewer = {remote: false};
 const call = async <T>(method: string, url: string, body?: unknown): Promise<T> => {
   const r = await fetch(url, {method, headers: body === undefined ? {'x-vp-studio': '1'} : {'content-type': 'application/json', 'x-vp-studio': '1'}, body: body === undefined ? undefined : JSON.stringify(body)});
   const j = await r.json().catch(() => ({error: `${r.status} ${r.statusText}`}));
@@ -18,6 +20,7 @@ const c = (ch: string) => `/api/channels/${enc(ch)}`;
 export const api = {
   workspace: () => call<WorkspaceInfo>('GET', '/api/workspace'),
   setup: (fresh?: boolean) => call<SetupInfo>('GET', `/api/setup${fresh ? '?fresh=1' : ''}`),
+  remote: () => call<RemoteInfo>('GET', '/api/remote'),
   skills: (ch?: string) => call<{skills: SkillInfo[]}>('GET', `/api/skills${ch ? `?channel=${enc(ch)}` : ''}`),
   createChannel: (body: NewChannel) => call<{id: string; dir: string; git: boolean}>('POST', '/api/channels', body),
   settings: (ch: string) => call<ChannelSettings>('GET', `${c(ch)}/settings`),

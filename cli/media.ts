@@ -14,7 +14,7 @@
  */
 import {createHash} from 'node:crypto';
 import {copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
-import {basename, extname, join, resolve} from 'node:path';
+import {basename, extname, join, relative, resolve} from 'node:path';
 import {loadChannel, storyboardPath} from './channel';
 import {loadStoryboard} from './remotion';
 import {MediaRecord, checkMedia, creditLine, kindOfFile, mediaRefs, MEDIA_EXT} from '../src/media/record';
@@ -40,7 +40,7 @@ const recordPath = (file: string) => join(dir, basename(file, extname(file)) + '
 const slug = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').slice(0, 60) || 'media';
 const sha = (f: string) => createHash('sha256').update(readFileSync(f)).digest('hex');
 const now = () => new Date().toISOString();
-const relativeTo = (p: string) => p.replace(process.cwd() + '/', '');
+const relativeTo = (p: string) => relative(process.cwd(), p).split('\\').join('/');
 
 function readRecord(file: string): {record?: MediaRecord; error?: string} {
   const p = recordPath(file); if (!existsSync(p)) return {};

@@ -3,6 +3,7 @@
  *   vp render <video> [--lang en,te] [--draft] [--allow-below-standard]
  * Output: out/<slug>/<lang>/<slug>-<lang>.mp4 and .srt (with --draft: <slug>-<lang>-draft.mp4 at 720p)
  */
+import {isMain} from '../src/host/os';
 import {OUT, loadChannel} from './channel';
 import {logLedger} from './ledger';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
@@ -96,7 +97,7 @@ export const runRender = async (file: string, langs?: Lang[], mode: Mode = 'fina
   return outs;
 };
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const f = fileArg();
   if (!f) { console.error('usage: vp render <video> [--lang en,te] [--draft] [--allow-below-standard]'); process.exit(2); }
   await runRender(f, arg('lang')?.split(',') as Lang[] | undefined, process.argv.includes('--draft') ? 'draft' : 'final', process.argv.includes('--allow-below-standard'));

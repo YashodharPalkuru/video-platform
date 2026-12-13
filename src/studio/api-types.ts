@@ -155,7 +155,15 @@ export type WorkspaceInfo = {
   dir: string; reviewer: string;
   repos: {kind: 'platform' | 'design' | 'channel'; path: string; name: string; exists: boolean; branch: string; changed: number}[];
   channels: ChannelInfo[]; claude: ClaudeInfo; extensions: {id: string; description: string}[];
+  /** Who is looking: this computer, or a phone/tablet over Tailscale or Wi-Fi (src/host/remote.ts); the server's OS. */
+  client?: {remote: boolean; who?: string; os: string};
 };
+
+/** Setup > Phones and tablets (GET /api/remote). `pair` and `qr` for Wi-Fi go only to the studio computer itself. */
+export type RemoteInfo =
+  | {mode: 'local'; commands: {remote: string; lan: string}}
+  | {mode: 'tailscale'; url: string; served: boolean; command?: string; users: string[]; qr: string}
+  | {mode: 'lan'; urls: string[]; pair?: string; qr?: string};
 
 /** One readiness check (Setup screen). `fix` is the exact next step when it fails. */
 export type SetupCheck = {id: string; label: string; ok: boolean; required: boolean; detail?: string; fix?: string; /** The command to copy, when the fix is one. */ command?: string};

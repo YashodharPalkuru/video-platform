@@ -2,7 +2,7 @@
 import type {JobEstimate, JobSpec, QueueOptions, Step} from './types';
 
 /** Voice providers that cost nothing (same list as engine/gates FREE_PROVIDERS). */
-const FREE = new Set(['draft', 'espeak']);
+const FREE = new Set(['draft', 'sapi', 'espeak']);
 
 export const STEP_ORDER: Step[] = ['validate', 'voice', 'stills', 'render'];
 

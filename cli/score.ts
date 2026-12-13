@@ -2,10 +2,13 @@
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import type {StandardScores} from '../src/standard';
+import {pythonCmd} from '../src/host/os';
 
 export const motionBench = (file: string, extra: string[] = []) => {
   const py = fileURLToPath(new URL('./motion_bench.py', import.meta.url));
-  const r = spawnSync('python3', [py, file, '--json', ...extra], {encoding: 'utf8', maxBuffer: 1 << 24});
+  const python = pythonCmd();
+  if (!python) throw new Error('motion_bench needs Python 3 (python3, python or py on PATH, or VP_PYTHON)');
+  const r = spawnSync(python, [py, file, '--json', ...extra], {encoding: 'utf8', maxBuffer: 1 << 24});
   if (r.status !== 0) throw new Error(`motion_bench ${extra.join(' ')} failed: ${(r.stderr || '').trim().split('\n').pop()}`);
   return JSON.parse(r.stdout);
 };

@@ -14,7 +14,7 @@ import {SCOPED_STEPS, scopedReviewNote} from './scope';
 /** Tools a step may use without asking. Edits stay inside the folders Claude is given (cwd + --add-dir). */
 export const CLAUDE_TOOLS = [
   'Read', 'Edit', 'Write', 'Glob', 'Grep', 'WebSearch', 'WebFetch', 'Skill', 'TodoWrite',
-  'Bash(npx vp *)', 'Bash(vp *)', 'Bash(node_modules/.bin/vp *)', 'Bash(./node_modules/.bin/vp *)', 'Bash(npm run *)', 'Bash(python3 *)', 'Bash(node *)',
+  'Bash(npx vp *)', 'Bash(vp *)', 'Bash(node_modules/.bin/vp *)', 'Bash(./node_modules/.bin/vp *)', 'Bash(npm run *)', 'Bash(python3 *)', 'Bash(python *)', 'Bash(py *)', 'Bash(node *)',
   'Bash(ls *)', 'Bash(cat *)', 'Bash(git status*)', 'Bash(git diff*)', 'Bash(git log*)', 'Bash(ffprobe *)',
 ];
 /** Never: these spend money or leave the machine. */

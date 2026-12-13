@@ -11,11 +11,13 @@
  * gates (approvals, credit + money caps). Files: <out>/queue/<id>/ (see src/queue/types.ts).
  * Library use (the studio): planChannelQueue, queueStore, startQueue, channelQueueSummary.
  */
+import {isMain} from '../src/host/os';
 import {existsSync, readdirSync, readFileSync} from 'node:fs';
 import {hostname} from 'node:os';
 import {join, resolve} from 'node:path';
 import {OUT, PUBLIC, loadChannel, storyboardPath} from './channel';
 import {createExecutor, failureReason} from './queue-exec';
+import {routedExecutor} from './run-exec';
 import {channelPricing, readLedger} from './ledger';
 import {Storyboard} from '../src/schema/storyboard';
 import type {VoiceManifest} from '../src/engine/voice-types';
@@ -145,7 +147,8 @@ export const planChannelQueue = async (req: PlanRequest): Promise<Preflight> => 
 };
 
 /** Default executor: `node vp.mjs <args>` (or `claude` for Claude jobs) in the channel root, output to the job log. */
-export const spawnExecutor: Executor = createExecutor();
+// Each job runs where channel.yaml `run:` says (this computer unless it names a target): cli/run-exec.ts.
+export const spawnExecutor: Executor = routedExecutor(createExecutor());
 export {failureReason};
 
 export type StartOptions = {concurrency?: number; limits?: Record<string, number>; confirm?: boolean; retryFailed?: boolean; retries?: number; onEvent?: (e: RunEvent) => void};
@@ -261,6 +264,6 @@ export const queueMain = async (argv: string[]): Promise<number> => {
   }
 };
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   try { process.exitCode = await queueMain(process.argv.slice(2)); } catch (e) { console.error((e as Error).message); process.exitCode = 1; }
 }
