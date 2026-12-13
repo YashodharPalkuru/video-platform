@@ -44,11 +44,20 @@ export const Duration = z.object({
  * attention to a named detail (at most once a scene), swap replaces the picture. Nothing pulses, breathes or zooms
  * back and forth only to move: such motion is not a beat.
  */
+/** Meanings of the video-core motion grammar (kept in step with @studio/video-core MEANINGS). */
+export const MEANINGS = ['reveal', 'hide', 'grow', 'shrink', 'count', 'become', 'travel', 'join', 'break', 'hold', 'stall', 'cause', 'point'] as const;
 export const MOTION_TYPES = ['draw', 'reveal', 'enter', 'travel', 'count', 'transform', 'highlight', 'camera', 'swap'] as const;
 export const MotionBeat = z.object({
   /** When: "@marker", "@marker+0.4" or seconds. */
   at: z.union([z.string(), z.number()]).optional(),
   type: z.enum(MOTION_TYPES),
+  /**
+   * What the line DOES, which decides how it moves (video-core meaning grammar, docs/standard.md §13): reveal, hide,
+   * grow, shrink, count, become, travel, join, break, hold, stall, cause, point. Optional while the prototype runs.
+   */
+  means: z.enum(MEANINGS).optional(),
+  /** The cast member it acts on (the same id across scenes keeps the object on screen). */
+  actor: z.string().optional(),
   /** What changes on screen (one short line), e.g. "wire draws from browser to website". */
   what: z.string().optional(),
 });
