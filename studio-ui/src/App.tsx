@@ -60,15 +60,20 @@ export function App() {
 
   const claudeOk = !!ws.claude?.available && !/not signed in/.test(ws.claude.auth ?? '');
   const pageName = route.slug === PAGE.profile || route.slug === PAGE.skills ? 'Settings' : route.slug && route.slug.startsWith('_') && channel ? channelPages(channel).find((p) => p.key === route.slug)?.label : undefined;
-  const side = channel && !video && <ChannelNav channel={channel} route={route} />;
+  // Setup and New channel belong to no channel: keep the last channel's menu and home link so there is a way back.
+  const last = localStorage.getItem('vp-studio-channel');
+  const home = channel ?? ws.channels.find((c) => c.id === last) ?? ws.channels[0];
+  if (channel && last !== channel.id) localStorage.setItem('vp-studio-channel', channel.id);
+  const side = home && !video && <ChannelNav channel={home} route={special ? {...route, slug: '_none'} : route} />;
   return (
     <div className="st-app">
       <a className="st-skip" href="#st-main" onClick={(e) => { e.preventDefault(); document.getElementById('st-main')?.focus(); }}>Skip to content</a>
       <header className="st-header">
         {narrow && side && <IconButton icon="menu" label="Channel menu" onClick={() => setMenu(true)} />}
-        <a className="st-logo" href={href(channel ? {channel: channel.id} : {channel: PAGE.setup})} aria-label="Video studio home"><Icon name="video" size="md" /><span className="st-logo-word">Video studio</span></a>
+        <a className="st-logo" href={href(home ? {channel: home.id} : {channel: PAGE.setup})} aria-label="Video studio home"><Icon name="video" size="md" /><span className="st-logo-word">Video studio</span></a>
         {ws.channels.length > 0 && <span className="st-sep" aria-hidden="true">/</span>}
-        {ws.channels.length > 0 && <ChannelSwitcher ws={ws} channel={channel} />}
+        {ws.channels.length > 0 && <ChannelSwitcher ws={ws} channel={home} />}
+        {special && <nav aria-label="Breadcrumb" className="st-crumbs"><ol><li><span aria-current="page">{route.channel === PAGE.setup ? 'Setup' : 'New channel'}</span></li></ol></nav>}
         {channel && (video || pageName) && <nav aria-label="Breadcrumb" className="st-crumbs">
           <ol>
             {video && <li><a href={href({channel: channel.id, slug: video.slug})} aria-current="page">{video.title}</a></li>}
@@ -77,14 +82,14 @@ export function App() {
         </nav>}
         <span className="st-grow" />
         {!claudeOk && <a className="st-header-warn" href={href({channel: PAGE.setup})} aria-label="Claude needs sign-in: open Setup"><Icon name="triangle-alert" /><span>Claude needs sign-in</span></a>}
-        {channel && <JumpTo ws={ws} channel={channel} route={route} />}
-        <NeedsYouButton channel={channel} />
+        {home && <JumpTo ws={ws} channel={home} route={route} />}
+        <NeedsYouButton channel={home} />
         {ws.channels.length > 0 && <ClaudeButton />}
         <YouMenu key={location.hash} ws={ws} />
       </header>
       {/* Channel pages: the channel nav on the left. A video page shows its five stages there instead. */}
       <div className={`st-body${side && !narrow ? '' : ' is-single'}`}>
-        {side && (narrow ? <Sheet open={menu} onClose={() => setMenu(false)} title={channel!.name}>{side}</Sheet> : <aside className="st-side">{side}</aside>)}
+        {side && (narrow ? <Sheet open={menu} onClose={() => setMenu(false)} title={home!.name}>{side}</Sheet> : <aside className="st-side">{side}</aside>)}
         <main id="st-main" tabIndex={-1} className="st-main">{page}</main>
       </div>
       {/* A video page has its own Claude (that video); everywhere else Claude watches every video (the orchestrator). */}

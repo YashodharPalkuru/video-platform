@@ -828,3 +828,12 @@ a.st-homecard:focus-visible { outline: 2px solid var(--focus-outlineColor); }
   .st-you [data-component="trailingVisual"], .st-switch [data-component="trailingVisual"] { display: none; }
   .st-topbar-actions, .st-header { gap: var(--base-size-4); }
 }
+/* Produce, several languages: one compact row of language chips under the step title (replaces the lane grid). */
+.st-langbar { display: flex; align-items: center; justify-content: space-between; gap: var(--base-size-8); flex-wrap: wrap; margin-top: var(--base-size-8); }
+.st-langbar-langs { display: inline-flex; flex-wrap: wrap; gap: var(--base-size-4); }
+.st-langchip { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: var(--base-size-4); min-height: 32px; padding: 0 var(--base-size-12); border: 1px solid var(--borderColor-default); border-radius: var(--borderRadius-full); font-size: var(--text-body-size-small); color: var(--fgColor-default); }
+.st-langchip:hover { background: var(--bgColor-muted); }
+.st-langchip:focus-visible { outline: 2px solid var(--focus-outlineColor); outline-offset: 2px; }
+.st-langchip[aria-pressed="true"] { border-color: var(--borderColor-accent-emphasis); box-shadow: inset 0 0 0 1px var(--borderColor-accent-emphasis); font-weight: 600; }
+.st-langchip-base { color: var(--fgColor-muted); font-weight: 400; }
+@media (max-width: 767px) { .st-langchip { min-height: 44px; } }
