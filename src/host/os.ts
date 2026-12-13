@@ -6,6 +6,7 @@
 import {spawnSync, type ChildProcess} from 'node:child_process';
 import {existsSync} from 'node:fs';
 import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 
 export type Os = 'darwin' | 'win32' | 'linux';
 export const hostOs = (p: NodeJS.Platform = process.platform): Os => (p === 'darwin' || p === 'win32' ? p : 'linux');
@@ -100,4 +101,17 @@ export const gitBash = (env = process.env): string | null => {
     if (f && existsSync(f)) return f;
   }
   return null; // not `bash` on PATH: on Windows that is often WSL's bash.exe, which Claude Code can't use
+};
+
+/**
+ * Is this module the command being run (`node x.ts`, or `vp <cmd>`, which sets argv[1] to it)? Compares paths, not
+ * `file://${argv[1]}`, which never matched on Windows (file:///D:/...) or with a space in the path (%20).
+ */
+export const isMain = (moduleUrl: string, argv1 = process.argv[1], os: Os = hostOs()) => {
+  if (!argv1) return false;
+  const P = os === 'win32' ? path.win32 : path.posix;
+  let a: string;
+  try { a = fileURLToPath(moduleUrl, {windows: os === 'win32'}); } catch { return false; }
+  const b = P.resolve(argv1);
+  return os === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
 };

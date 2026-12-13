@@ -3,6 +3,7 @@
  *   vp stills <video> [--lang en,te] [--no-pace]
  * Output: out/<slug>/<lang>/stills/*.png, out/<slug>/<lang>/contact-sheet.png, out/<slug>/<lang>/plan.json
  */
+import {isMain} from '../src/host/os';
 import {OUT} from './channel';
 import {execFileSync} from 'node:child_process';
 import {existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync} from 'node:fs';
@@ -111,7 +112,7 @@ const paceProbe = async (dir: string, c: {comp: any; serveUrl: string; inputProp
   finally { rmSync(tmp, {recursive: true, force: true}); }
 };
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const f = fileArg();
   if (!f) { console.error('usage: vp stills <video> [--lang en,te]'); process.exit(2); }
   await runStills(f, arg('lang')?.split(',') as Lang[] | undefined, {pace: !process.argv.includes('--no-pace')});

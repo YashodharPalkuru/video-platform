@@ -11,6 +11,7 @@
  * gates (approvals, credit + money caps). Files: <out>/queue/<id>/ (see src/queue/types.ts).
  * Library use (the studio): planChannelQueue, queueStore, startQueue, channelQueueSummary.
  */
+import {isMain} from '../src/host/os';
 import {existsSync, readdirSync, readFileSync} from 'node:fs';
 import {hostname} from 'node:os';
 import {join, resolve} from 'node:path';
@@ -261,6 +262,6 @@ export const queueMain = async (argv: string[]): Promise<number> => {
   }
 };
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   try { process.exitCode = await queueMain(process.argv.slice(2)); } catch (e) { console.error((e as Error).message); process.exitCode = 1; }
 }

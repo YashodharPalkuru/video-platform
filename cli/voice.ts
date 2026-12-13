@@ -6,6 +6,7 @@
  * Output: public/voice/<slug>/<lang>/<scene>.wav and manifest.json (read by calculateMetadata).
  * Cached by hash of text+provider+voice: re-running only pays for changed lines.
  */
+import {isMain} from '../src/host/os';
 import {PUBLIC, loadChannel, storyboardPath} from './channel';
 import {createHash} from 'node:crypto';
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
@@ -182,7 +183,7 @@ export const runVoice = async (sb: Storyboard, langs: Lang[], opts: VoiceOpts = 
   return {dryRun: false};
 };
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   const file = args[0] && !args[0].startsWith('--') ? storyboardPath(args[0]) : undefined;
   const get = (k: string) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : undefined; };

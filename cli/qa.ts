@@ -5,6 +5,7 @@
  * Reads out/<slug>/<lang>/<slug>-<lang>.master.mp4 if `vp master` made it, else <slug>-<lang>[-draft].mp4 (or --file); writes out/<slug>/<lang>/qa[-draft].json
  * (or <file>.qa.json) and prints findings by scene. Exit 1 when any check finds an error.
  */
+import {isMain} from '../src/host/os';
 import {existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {basename, dirname, extname, join, relative} from 'node:path';
 import {buildPlan, type Plan} from '../src/engine/plan';
@@ -91,7 +92,7 @@ const storyboardTargets = (sbFile: string, langs: string[] | undefined, draft: b
   });
 };
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const sbFile = fileArg();
   const file = arg('file');
   if (!sbFile && !file) { console.error('usage: vp qa <video> [--lang en,te] [--draft] [--short] [--only a,b] [--skip a,b] [--json] [--info]\n       vp qa --file <video.mp4> [--short]'); process.exit(2); }

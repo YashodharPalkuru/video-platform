@@ -6,7 +6,7 @@ import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {isInside, INSTALL, persistEnvLine, shellLine, terminalCommand, venvPython} from '../src/host/os';
+import {isInside, isMain, INSTALL, persistEnvLine, shellLine, terminalCommand, venvPython} from '../src/host/os';
 import {checkAccess, COOKIE, hostName, lanToken, pairCookie, pairOk, parseServe, parseStatus, readCookie, type RemoteMode} from '../src/host/remote';
 import {encodedPs, sapiScript} from '../cli/voice/sapi';
 import {machineChecks} from '../src/studio/setup';
@@ -22,6 +22,14 @@ test('isInside: Windows and POSIX paths, no escapes, not the root itself', () =>
   assert.equal(isInside('/ws/dist', '/ws/dist/a/b.js', 'linux'), true);
   assert.equal(isInside('/ws/dist', '/ws/dist/../secret', 'linux'), false);
   assert.equal(isInside('/ws/dist', '/ws/distx/a', 'darwin'), false);
+});
+
+test('isMain: Windows drive paths and spaces (vp voice/queue/render silently did nothing on Windows)', () => {
+  assert.equal(isMain('file:///D:/a/vp/cli/voice.ts', 'D:\\a\\vp\\cli\\voice.ts', 'win32'), true);
+  assert.equal(isMain('file:///d:/a/vp/cli/voice.ts', 'D:\\a\\vp\\cli\\voice.ts', 'win32'), true);
+  assert.equal(isMain('file:///Users/y/My%20Projects/cli/voice.ts', '/Users/y/My Projects/cli/voice.ts', 'darwin'), true);
+  assert.equal(isMain('file:///x/cli/voice.ts', '/x/cli/queue.ts', 'linux'), false);
+  assert.equal(isMain('file:///x/cli/voice.ts', undefined, 'linux'), false);
 });
 
 test('terminal and shell commands per computer', () => {
