@@ -31,16 +31,27 @@ export type GateCheck = {
 
 const TIME_KEY = /^(at|.+At)$/;
 /** Frames inside a scene where something new happens on screen: resolved time props (at, revealAt...) and sound cues. */
-export const sceneBeats = (s: PlannedScene): number[] => {
-  const out: number[] = [];
-  const walk = (v: unknown, key: string) => {
+export const sceneBeats = (s: PlannedScene): number[] => beatsOf(s).beats;
+
+/**
+ * A time entry that carries nothing but its time (`{at: 96}` in a list) puts nothing on screen: it is a re-flash of
+ * what is already there, not a beat. They are left out of the count and reported (a worker fixing a failing pace
+ * check by adding them passed the check with 109 of them in one video, and the review sent it back).
+ */
+export const beatsOf = (s: PlannedScene): {beats: number[]; bare: number} => {
+  const out: number[] = []; let bare = 0;
+  const walk = (v: unknown, key: string, nested: boolean) => {
     if (typeof v === 'number' && TIME_KEY.test(key)) out.push(v);
-    else if (Array.isArray(v)) v.forEach((x) => walk(x, key));
-    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, k);
+    else if (Array.isArray(v)) v.forEach((x) => walk(x, key, true));
+    else if (v && typeof v === 'object') {
+      const keys = Object.keys(v);
+      if (nested && keys.length && keys.every((k) => TIME_KEY.test(k))) { bare += keys.length; return; }
+      for (const [k, x] of Object.entries(v)) walk(x, k, true);
+    }
   };
-  walk(s.props, '');
+  walk(s.props, '', false);
   for (const x of s.sfx) out.push(x.frame);
-  return out.filter((f) => f > 0 && f < s.durationInFrames).sort((a, b) => a - b);
+  return {beats: out.filter((f) => f > 0 && f < s.durationInFrames).sort((a, b) => a - b), bare};
 };
 
 /** Longest stretch in each scene with no new visual beat (the cut into the scene counts as one), seconds. */
@@ -52,7 +63,7 @@ export const beatGaps = (plan: Plan) => plan.scenes.map((s) => {
 });
 
 /** How the pace check counts, in words a storyboard author can act on (worker prompt, gate instruction, vp pace). */
-export const PACE_RULE = 'A beat is a moment something new appears: the cut into the scene, each time prop (`at`, or a name ending in `At`) whose time falls inside the scene, and each sound cue. The longest stretch between two beats (or a beat and the scene end) is what is measured; before the voice exists a scene\'s length is estimated from its narration.';
+export const PACE_RULE = 'A beat is a moment something new appears: the cut into the scene, each time prop (`at`, or a name ending in `At`) whose time falls inside the scene, and each sound cue. A time entry with nothing else in it (`{"at": "@key+2.5"}`) shows nothing new and does not count: give the beat something to show (a new label, number, figure or build), and tie its time to a narration marker (`@marker`, `@marker+0.4`), not to raw seconds, which drift with the voice. The longest stretch between two beats (or a beat and the scene end) is what is measured; before the voice exists a scene\'s length is estimated from its narration.';
 
 const list = (xs: string[], n = 6) => xs.length > n ? `${xs.slice(0, n).join('; ')}; and ${xs.length - n} more` : xs.join('; ');
 
@@ -65,6 +76,8 @@ export const paceGate = (plan: Plan, std: Standard, o: {estimated: boolean; at: 
   const max = std.pace.maxBeatGapS;
   const long = beatGaps(plan).filter((g) => g.seconds > max);
   const fails = long.map((g) => `${g.id}: ${g.seconds}s with no new visual beat${g.from ? ` from ${g.from}s` : ''} (scene ${g.sceneSeconds}s, limit ${max}s)`);
+  const bare = plan.scenes.map((s) => ({id: s.id, n: beatsOf(s).bare})).filter((x) => x.n);
+  const bareNote = bare.length ? `${bare.reduce((a, x) => a + x.n, 0)} time entr${bare.reduce((a, x) => a + x.n, 0) > 1 ? 'ies' : 'y'} with nothing else in ${bare.length > 1 ? 'them' : 'it'} (${list(bare.map((x) => `${x.id} ×${x.n}`), 8)}) show nothing new and are not counted as beats.` : '';
   const wpm = o.estimated ? undefined : speechWpm(plan);
   const fastWpm = wpm != null && std.pace.maxWpm != null && wpm > std.pace.maxWpm;
   if (fastWpm) fails.unshift(`narration ${wpm} wpm, limit ${std.pace.maxWpm}`);
@@ -72,7 +85,7 @@ export const paceGate = (plan: Plan, std: Standard, o: {estimated: boolean; at: 
   // 20 left the rest failing on the next check).
   const named = long.map((g) => `${g.id} ${g.seconds}s${g.from ? ` from ${g.from}s` : ''} of ${g.sceneSeconds}s`).join('; ');
   const instruction = long.length
-    ? `The visual standard allows at most ${max}s without a new visual beat and ${std.pace.maxFrozenS}s of a frozen frame. ${long.length} scene${long.length > 1 ? 's' : ''} break it${o.estimated ? ' (estimated from the script length)' : ''}, as "scene longest-gap from-when of scene-length": ${named}. ${PACE_RULE} \`vp pace <video>\` runs this same check: run it after your edits until it passes. In storyboard.json give each one more beats (time props such as at / revealAt tied to narration markers, builds, counters, sound cues) or split it into shorter scenes. Keep motion.drift on. Do not change the narration.`
+    ? `The visual standard allows at most ${max}s without a new visual beat and ${std.pace.maxFrozenS}s of a frozen frame. ${long.length} scene${long.length > 1 ? 's' : ''} break it${o.lang ? ` in ${o.lang}` : ''}${o.estimated ? ' (estimated from the script length)' : ''}, as "scene longest-gap from-when of scene-length": ${named}. ${PACE_RULE} \`vp pace <video>\` runs this same check: run it after your edits until it passes. In storyboard.json give each one more beats (time props such as at / revealAt tied to narration markers, builds, counters, sound cues) or split it into shorter scenes. Keep motion.drift on. Do not change the narration.${bareNote ? ` ${bareNote}` : ''}`
     : '';
   return {
     at: o.at, lang: o.lang, ok: fails.length === 0, fails,
@@ -80,6 +93,7 @@ export const paceGate = (plan: Plan, std: Standard, o: {estimated: boolean; at: 
     // script's: it warns. Beat gaps stay estimates (components can animate on their own) and go back to Visuals.
     estimated: !(fastWpm && !o.freeVoice),
     fix: long.length ? {step: 'visuals', instruction} : null,
+    ...(bareNote && !long.length ? {summary: bareNote} : {}),
     ...(long.length ? {scenes: long.map((g) => g.id)} : {}),
     ...(fastWpm ? {advice: o.freeVoice
       ? `The free draft voice speaks faster than the standard (a warning only: the paid voice is what counts). To hear it slower, lower DRAFT_RATE_${(o.lang ?? 'en').toUpperCase().replace('-', '_')} (or ESPEAK_SPEED on Linux) and run Voice again with --force.`

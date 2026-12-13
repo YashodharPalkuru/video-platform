@@ -121,7 +121,11 @@ export const earlyChecks = (root: string, ch: Channel, slug: string, langs: stri
   }
   const std = standardFor(ch.standard, {width: sb.meta.width, height: sb.meta.height});
   const base = sb.meta.base ?? ch.baseLanguage;
-  try { (out.visuals ??= []).push(paceGate(buildPlan(sb, base, null), std, {estimated: true, at: 'visuals'})); } catch { /* storyboard the plan can't read: vp validate reports it */ }
+  // Every language the video ships, not only the base: Hindi and Telugu speak longer than English (estimateVoice rates),
+  // so beats that fit English fail at Voice and send Visuals back for a whole second run.
+  for (const lang of [base, ...langs.filter((l) => l !== base)]) {
+    try { (out.visuals ??= []).push(paceGate(buildPlan(sb, lang, null), std, {estimated: true, at: 'visuals', ...(lang === base && langs.length < 2 ? {} : {lang})})); } catch { /* storyboard the plan can't read: vp validate reports it */ }
+  }
   // Picture stage: the library is actually used (grounds per section, layout spread, real media), and every media file is licensed.
   (out.visuals ??= []).push(varietyGate(checkVariety(sb, std.variety), libraryCatalogue(ch), describeUsage(libraryUsage(sb, ch))));
   const refs = mediaRefs(sb);
