@@ -13,7 +13,7 @@ import {CommentBox, CommentList} from '../parts/Comments';
 import {ago, bytes, langName, useDraft} from '../format';
 import {api} from '../api';
 import {appendSpoken, MicButton} from '../parts/Dictation';
-import {StageBar, STAGES} from './Stages';
+import {LangBar, STAGES} from './Stages';
 import {ScenesView} from './ScenesView';
 import {ClaimsView} from './ClaimsView';
 import {ExtensionPanel} from './ExtensionPanel';
@@ -63,8 +63,6 @@ export function StepsView({ctx, item, sub, scene}: {ctx: VideoCtx; item?: string
     : <StepDetail ctx={ctx} step={current} noHead={tabs.length > 1} />;
   return (
     <div className="st-split is-row">
-      {/* Produce with several languages: one row per language, so each language's state shows at a glance. */}
-      {current.stage === 'produce' && video.langs.length > 1 && <StageBar ctx={ctx} stage="produce" current={current.id} />}
       {tabs.length > 1 ? (
         <section className="st-stepwork" aria-labelledby="step-title">
           <div className="st-step-crumb">
@@ -72,6 +70,7 @@ export function StepsView({ctx, item, sub, scene}: {ctx: VideoCtx; item?: string
             <Text as="h2" id="step-title" variant="headline-m">{current.name}</Text>
             <Status value={video.runs.some((r) => r.step === current.id && (r.status === 'running' || r.status === 'queued')) ? 'running' : current.status} />
           </div>
+          {current.stage === 'produce' && video.langs.length > 1 && <LangBar ctx={ctx} step={current} />}
           <Tabs label={`${current.name} outputs`} value={tab} onChange={(id) => go({channel: ctx.channel, slug: ctx.slug, tab: 'steps', item: current.id, sub: id === 'output' ? undefined : id})}
             tabs={tabs.map((t) => ({...t, content: t.id === tab ? content : null}))} />
         </section>
@@ -122,6 +121,7 @@ export function StepDetail({ctx, step, readOnly, noHead, crumb}: {ctx: VideoCtx;
             {noHead ? null : <Text as="h2" id="step-title" variant="headline-m">{step.name}</Text>}
             {!noHead && <Status value={run ? (run.status === 'queued' ? 'queued' : 'running') : step.status} />}
           </div>
+          {!noHead && step.stage === 'produce' && video.langs.length > 1 && <LangBar ctx={ctx} step={step} />}
           <Text variant="body-s" tone="secondary">
             {step.runner === 'claude' ? <>Claude with skill <code>{step.skill}</code></> : <>Runs <code>vp {step.vp?.join(' ').replace('{slug}', ctx.slug)}</code></>}
             {step.updated ? ` · changed ${ago(step.updated)}` : ''}

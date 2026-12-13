@@ -97,97 +97,43 @@ function StageMark({look}: {look: Look}) {
   return null;
 }
 
-/** Inside a stage: its steps left to right. "→" waits for the step before; "∥" runs alongside it. */
-export function StageBar({ctx, stage, current}: {ctx: VideoCtx; stage: StageId; current: string}) {
-  const {video} = ctx;
-  const steps = stageSteps(video, stage);
-  const info = STAGES.find((s) => s.id === stage)!;
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
-  const runStage = async () => {
-    setBusy(true);
-    try {
-      const r = await api.runStage(ctx.channel, ctx.slug, stage);
-      ctx.setVideo(r.video);
-      toast(r.started ? `Started ${r.started} step${r.started > 1 ? 's' : ''}` : 'Nothing to start: each step is done, running, or waits for an approval', {variant: r.started ? 'success' : 'neutral'});
-    } catch (e) { toast((e as Error).message, {variant: 'error'}); } finally { setBusy(false); }
-  };
-  return (
-    <section className="st-stagebar" aria-label={`${info.name} stage`}>
-      <div className="st-stagebar-head">
-        <div>
-          <Text as="h2" variant="title">{info.name}</Text>
-          <Text variant="body-s" tone="secondary">Checkpoint: {info.checkpoint}</Text>
-        </div>
-        <Button icon="play" loading={busy} onClick={runStage}>Run stage</Button>
-      </div>
-      {stage === 'produce' && video.langs.length > 1 ? <Lanes ctx={ctx} current={current} /> : (
-        <ol className="st-flow">
-          {steps.map((s, i) => {
-            const prev = steps[i - 1];
-            const together = prev && !s.needs.includes(prev.id);
-            return (
-              <li key={s.id} className="st-flow-item">
-                {prev && <span className="st-flow-sep" aria-label={together ? 'runs alongside' : 'then'} title={together ? 'Runs alongside' : 'Then'}>{together ? '∥' : '→'}</span>}
-                <StepPill ctx={ctx} s={s} current={current} />
-              </li>
-            );
-          })}
-        </ol>
-      )}
-    </section>
-  );
-}
-
-function StepPill({ctx, s, current, lang, label}: {ctx: VideoCtx; s: StepState; current: string; lang?: string; label?: string}) {
-  const look = lang ? laneLook(ctx.video, s, lang) : stepLook(ctx.video, s);
-  return (
-    <button className={`st-pill is-${look}${s.id === current && (!lang || lang === ctx.lang) ? ' is-current' : ''}`} aria-current={s.id === current ? 'step' : undefined}
-      onClick={() => ctx.open('steps', s.id)} title={`${s.name}${lang ? ` (${langName(lang)})` : ''}: ${LOOK_WORD[look]}${s.outdatedBy ? `, made before ${ctx.video.steps.find((x) => x.id === s.outdatedBy)?.name} changed` : ''}`}>
-      <StatusIcon value={look === 'skip' ? 'skip' : look} />
-      <span>{label ?? s.name}</span>
-      {s.openComments > 0 && <span className="st-count" title={`${s.openComments} open comments`}>{s.openComments}</span>}
-    </button>
-  );
-}
-
 const laneLook = (video: VideoState, s: StepState, lang: string): Look => {
   const base = stepLook(video, s);
   if (base === 'running' || base === 'approved' || base === 'skip') return base;
   return s.outputs.some((o) => o.lang === lang) ? 'review' : 'todo';
 };
 
-/** Produce with several languages: one row per language (voice → stills ∥ render → check), shared steps above. */
-function Lanes({ctx, current}: {ctx: VideoCtx; current: string}) {
+/**
+ * Produce with several languages: one compact row under the step title. Each language shows this step's state
+ * there; picking one switches the page to it. The whole lane grid stays one click away (Run stage, left nav).
+ */
+export function LangBar({ctx, step}: {ctx: VideoCtx; step: StepState}) {
   const {video} = ctx;
-  const steps = stageSteps(video, 'produce');
-  const lanes = steps.filter((s) => s.lane);
-  const shared = steps.filter((s) => !s.lane && s.id !== 'localize'); // Translate shows in each language's row
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const runStage = async () => {
+    setBusy(true);
+    try {
+      const r = await api.runStage(ctx.channel, ctx.slug, 'produce');
+      ctx.setVideo(r.video);
+      toast(r.started ? `Started ${r.started} step${r.started > 1 ? 's' : ''}` : 'Nothing to start: each step is done, running, or waits for an approval', {variant: r.started ? 'success' : 'neutral'});
+    } catch (e) { toast((e as Error).message, {variant: 'error'}); } finally { setBusy(false); }
+  };
+  const langs = step.id === 'localize' ? video.langs.filter((l) => l !== video.base) : video.langs;
   return (
-    <div className="st-lanes">
-      <div className="st-lane is-shared">
-        <Text variant="label" className="st-lane-lang">All</Text>
-        <ol className="st-flow">{shared.map((s) => <li key={s.id} className="st-flow-item"><StepPill ctx={ctx} s={s} current={current} /></li>)}</ol>
+    <div className="st-langbar">
+      <div className="st-langbar-langs" role="group" aria-label={`${step.name} by language`}>
+        {langs.map((l) => {
+          const look = step.lane || step.id === 'localize' ? laneLook(video, step, l) : stepLook(video, step);
+          return (
+            <button key={l} className={`st-langchip is-${look}`} aria-pressed={l === ctx.lang} onClick={() => ctx.setLang(l)}
+              title={`${step.name} in ${langName(l)}: ${LOOK_WORD[look]}`}>
+              <StatusIcon value={look === 'skip' ? 'skip' : look} />{langName(l)}{l === video.base ? <span className="st-langchip-base">base</span> : null}
+            </button>
+          );
+        })}
       </div>
-      {video.langs.map((l) => (
-        <div key={l} className="st-lane">
-          <Text variant="label" className="st-lane-lang">{langName(l)}{l === video.base ? ' · base' : ''}</Text>
-          <ol className="st-flow">
-            {l !== video.base && steps.find((s) => s.id === 'localize' && s.status !== 'skip') && (
-              <li className="st-flow-item"><StepPill ctx={ctx} s={steps.find((s) => s.id === 'localize')!} current={current} label="Translate" /></li>
-            )}
-            {lanes.map((s, i) => {
-              const together = i > 0 && !s.needs.includes(lanes[i - 1].id);
-              return (
-                <li key={s.id} className="st-flow-item">
-                  {(i > 0 || l !== video.base) && <span className="st-flow-sep" aria-label={together ? 'runs alongside' : 'then'}>{together ? '∥' : '→'}</span>}
-                  <StepPill ctx={ctx} s={s} current={current} lang={l} />
-                </li>
-              );
-            })}
-          </ol>
-        </div>
-      ))}
+      <Button size="sm" variant="ghost" icon="play" loading={busy} onClick={runStage}>Run Produce</Button>
     </div>
   );
 }

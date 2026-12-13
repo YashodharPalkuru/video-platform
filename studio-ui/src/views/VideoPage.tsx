@@ -25,6 +25,8 @@ export type VideoCtx = {
   /** Merge one changed comment into the local state. */
   upsertComment: (c: Comment) => void;
   open: (tab: string, item?: string) => void;
+  /** Show another language (Produce and Publish). */
+  setLang: (lang: string) => void;
 };
 
 export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelInfo; slug: string; route: Route; onChanged: () => void}) {
@@ -55,6 +57,7 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
     refresh: async () => { await refresh(); onChanged(); }, setVideo: (v) => { setVideo(v); onChanged(); },
     upsertComment: (c) => setVideo((v) => v && {...v, comments: v.comments.some((x) => x.id === c.id) ? v.comments.map((x) => (x.id === c.id ? c : x)) : [...v.comments, c]}),
     open: (tab, item) => go({channel: channel.id, slug, tab, item}),
+    setLang,
   }, [video, lang, channel.id, slug, refresh, onChanged]);
 
   if (err) return <Alert variant="error" title={`Could not load ${slug}`}>{err}</Alert>;
@@ -86,7 +89,6 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
   const pane = <ActivityPane ctx={ctx} onClose={wide ? () => setPaneOpen(false) : undefined} />;
   // Watch only a draft made from the current inputs: an older one stays reachable from Render, marked old.
   const hasDraft = video.steps.some((s) => s.id === 'render' && s.outputs.some((o) => o.kind === 'video' && o.lang === ctx.lang)) && !video.staleDraft?.[ctx.lang];
-  const langStage = current === 'produce' || current === 'publish';
   const back = `#/${encodeURIComponent(channel.id)}`;
   const backToSteps = <Button size="sm" variant="ghost" icon="arrow-left" onClick={() => go({channel: channel.id, slug})}>Back to the steps</Button>;
   return (
@@ -102,7 +104,7 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
             <Text as="h1" variant="headline-m">{video.title}</Text>
           </div>
           <div className="st-row st-wrap">
-            {langStage && video.langs.length > 1 && (
+            {current === 'publish' && video.langs.length > 1 && (
               <SegmentedControl label="Language" value={ctx.lang} onChange={setLang} options={video.langs.map((l) => ({value: l, label: langName(l)}))} />
             )}
             {hasDraft && view !== 'watch' && <Button icon="play" onClick={() => go({channel: channel.id, slug, tab: 'watch'})}>{video.steps.find((s) => s.id === 'check')?.status === 'approved' ? 'Watch final' : 'Watch draft'}</Button>}
