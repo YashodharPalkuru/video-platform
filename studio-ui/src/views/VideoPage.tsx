@@ -14,6 +14,7 @@ import {ClaimsView} from './ClaimsView';
 import {CommentsView} from './CommentsView';
 import {ExtensionPanel} from './ExtensionPanel';
 import {AutopilotBar, StageNav} from './Stages';
+import {pilotOwns} from './AutopilotResults';
 
 export type VideoCtx = {
   channel: string; slug: string; video: VideoState; lang: string;
@@ -81,7 +82,7 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
   const live = video.runs.filter((r) => r.status === 'running' || r.status === 'queued').length;
   const pane = <ActivityPane ctx={ctx} onClose={wide ? () => setPaneOpen(false) : undefined} />;
   /** The Autopilot bar already says what is needed while it runs or is stopped, so the Needs-you strip steps aside. */
-  const auto = video.autopilot?.status === 'running' || video.autopilot?.status === 'blocked';
+  const auto = pilotOwns(video);
   return (
     <div className={`st-video${wide && paneOpen ? ' has-pane' : ''}${roomy ? ' has-stages' : ''}${(tab === 'scenes' && route.item) || tab === 'watch' ? ' is-focus' : ''}`}>
       {roomy && (
@@ -107,7 +108,7 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
             {(!wide || !paneOpen) && <Button icon="refresh-cw" count={live || undefined} onClick={() => (wide ? setPaneOpen(true) : setSheet(true))} aria-expanded={wide ? paneOpen : sheet}>Activity</Button>}
           </div>
         </header>
-        <AutopilotBar ctx={ctx} />
+        <AutopilotBar ctx={ctx} onSteps={tab === 'steps'} />
         {!auto && <NeedsYou ctx={ctx} />}
         <Tabs label="Video" value={tabs.some((t) => t.id === tab && !t.disabled) ? tab : 'steps'} onChange={(id) => go({channel: channel.id, slug, tab: id})}
           tabs={tabs.map((t) => ({...t, content: t.id === tab || (!tabs.some((x) => x.id === tab) && t.id === 'steps') ? t.content : null}))} />

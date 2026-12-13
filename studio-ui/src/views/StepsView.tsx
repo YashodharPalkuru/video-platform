@@ -12,7 +12,8 @@ import {CommentBox, CommentList} from '../parts/Comments';
 import {ago, bytes, langName, useDraft} from '../format';
 import {api} from '../api';
 import {appendSpoken, MicButton} from '../parts/Dictation';
-import {AutopilotView, StageBar} from './Stages';
+import {StageBar} from './Stages';
+import {AutopilotResults, pilotOwns} from './AutopilotResults';
 
 /** The step a page opens on: the one in the URL, else the first that waits for you, else the next to run. */
 export const pickStep = (video: VideoState, item?: string) =>
@@ -22,11 +23,11 @@ export function StepsView({ctx, item}: {ctx: VideoCtx; item?: string}) {
   const {video} = ctx;
   const current = pickStep(video, item);
   const running = (id: string) => video.runs.find((r) => r.step === id && (r.status === 'running' || r.status === 'queued'));
-  // Autopilot at work: its view only. Opening a step shows what it made, read-only, under it.
-  if (video.autopilot?.status === 'running') return (
+  // Two workflows. While Autopilot owns the video (running, paused, stopped on a step, or done) this tab shows its
+  // results; the manual workspace (Run, Approve per step) is a separate mode the owner enters with "Take over manually".
+  if (pilotOwns(video)) return (
     <div className="st-split is-row">
-      <AutopilotView ctx={ctx} onPick={(id) => ctx.open('steps', id)} />
-      {item && <StepDetail ctx={ctx} step={current} readOnly />}
+      <AutopilotResults ctx={ctx} item={item} />
     </div>
   );
   return (
@@ -42,7 +43,7 @@ export function StepsView({ctx, item}: {ctx: VideoCtx; item?: string}) {
   );
 }
 
-function StepDetail({ctx, step, readOnly}: {ctx: VideoCtx; step: StepState; readOnly?: boolean}) {
+export function StepDetail({ctx, step, readOnly}: {ctx: VideoCtx; step: StepState; readOnly?: boolean}) {
   const {video} = ctx;
   // After an approval, move on to the next step that is waiting for review (the rhythm: read, approve, next).
   const [was, setWas] = useState({id: step.id, status: step.status});
