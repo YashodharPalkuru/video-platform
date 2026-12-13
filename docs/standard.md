@@ -1,4 +1,4 @@
-# Video standard: v1.3 (2026-12-12)
+# Video standard: v1.5 (2026-12-14)
 
 The platform's default rules for how a faceless explainer looks and moves. Every channel gets them. A channel changes
 only what it must:
@@ -272,6 +272,33 @@ The panel ranked meaning-driven motion above today's in both pairs, caught the l
 within 1 point, and named the same faults (late "sends both", a meaningless move on "don't replace"), which the
 second round fixed. Limits: one model family, 5 clips; changes under about 0.5 point are noise.
 
+## 14. Film measures against a reference (v1.5, `vp film`)
+
+The pace gates (§1) passed on a draft that still read as nervous and silent. `vp film` measures what they missed, on
+the whole render, the same way a reference video is measured in a browser (one frame a second at 32×18, mean absolute
+RGB difference; audio in 100 ms windows). A channel names its reference in `channel.yaml standard.film` (numbers plus a
+markdown description for critics); the defaults below sit around the first channel's reference.
+
+| Measure | Default | Why |
+|---|---|---|
+| New pictures a minute (frame difference > 25) | 7–16 | a new idea gets a new picture; more is a slideshow |
+| Calm between changes (p90 / p50 motion) | ≥ 3 | the frame rests, then one clear move lands on the word |
+| Typical motion (p50) | ≤ 9 | ambient pulse, camera cycles and label swaps hide the real changes |
+| Longest dead air (below −45 dBFS) | ≤ 1.2 s | silence reads as broken |
+| Bed under the voice (median − quiet 10%) | ≤ 18 dB | a music bed fills the pauses (−120 dB floor = digital silence) |
+| Loudness range | 3–12 LU | flat is lifeless; too wide is hard on phones |
+| Text lines under 3% of frame height (macOS Vision) | ≤ 10% | unreadable on a phone |
+
+Earlier gates added with it:
+
+- `pace.maxVoiceGapS` (2 s): measured voice only; the longest pause between two spoken words anywhere. Goes back to Visuals.
+- `variety.requireMusic`: the storyboard sets `music.bed` (it ducks under the voice, §6 sound).
+- `variety.minScenes` 12 → 8, so short reels are checked too.
+
+`vp film <video> --brief` also writes one critic brief per blind reviewer: frames every 2 s, the narration, the
+measures table and the reference's description; each scores the areas in `FILM_AREAS` (hook, picture variety, motion
+that means something, real media, text, sound, presenter or running example, ending, overall) from 0 to 10.
+
 ## How it is measured (`cli/motion_bench.py`)
 
 - **Pace:** 96×54, one frame every 0.2 s. A pixel changed if mean |ΔRGB| > 20; `frac` = share changed.
@@ -297,6 +324,9 @@ second round fixed. Limits: one model family, 5 clips; changes under about 0.5 p
 - Sizes, type and "no text over the hero" are checked by eye on the contact sheet (`vp stills`) and by the blind audit (§9).
 
 ## Changelog
+
+- **v1.5 (2026-12-14)**: §14 film measures (`vp film`, `standard.film` reference); dead-air gate
+  (`pace.maxVoiceGapS` 2 s); music bed required (`variety.requireMusic`); variety checked from 8 scenes.
 
 - **v1.4 (2026-12-13)**: §11 motion vocabulary gate; §10 rules 6-8 (media reuse, presenter per section, sound on by
   default); real media share 30%; §12 Media step (`vp media shots/capture/cutout/sheet`); Voice fits narration speed;
