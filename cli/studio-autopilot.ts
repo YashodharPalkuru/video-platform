@@ -8,7 +8,7 @@ import {existsSync, mkdirSync, readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import type {Channel} from '../src/schema/channel';
 import type {RunState, VideoState} from '../src/studio/api-types';
-import {AUTOPILOT_SCOPE, autopilotTick, dependents, keptKey, newPilot, type Action, type PilotState} from '../src/studio/flow';
+import {AUTOPILOT_SCOPE, NETWORK_DOWN, NETWORK_MESSAGE, autopilotTick, dependents, keptKey, newPilot, type Action, type PilotState} from '../src/studio/flow';
 import {parseBrief} from '../src/studio/lead';
 import {writeJson} from '../src/studio/review';
 import {sceneHashes, verifyScope} from '../src/studio/scope';
@@ -17,7 +17,7 @@ import {loadChannelAt} from '../src/studio/state';
 type Deps = {
   video: (root: string, ch: Channel, slug: string) => Omit<VideoState, 'runs' | 'panels'>;
   runs: (channel: string, root: string, slug: string) => RunState[];
-  start: (o: {channel: string; root: string; slug: string; step: string; langs?: string[]; extra?: {instruction?: string; fresh?: boolean}; review?: {files: string[]; scenes?: string[]}; scope?: {scenes: string[]};
+  start: (o: {channel: string; root: string; slug: string; step: string; langs?: string[]; extra?: {instruction?: string; fresh?: boolean; resume?: string}; review?: {files: string[]; scenes?: string[]}; scope?: {scenes: string[]};
     brief?: {instruction?: string; why?: string; tries: number}; leadBrief?: string}) => RunState;
   /** The video lead (src/studio/lead.ts): is it on for this channel, and bring its notes up to date with finished runs. */
   lead?: {on: (ch: Channel, step?: string) => boolean; sync: (root: string, ch: Channel, slug: string, runs: RunState[]) => void};
@@ -229,7 +229,8 @@ export class AutopilotDriver {
       if (br?.status === 'failed' || !br) {
         const why = br ? br.log.filter((l) => !/^[✓■]/.test(l) && l.trim()).at(-1)?.replace(/^✗ /, '').slice(0, 200) ?? `exit ${br.code ?? '?'}` : 'its run is gone';
         p.status = 'blocked';
-        p.message = `The video lead could not write the brief for ${id}: ${why}`;
+        // A lost connection is nobody's fault and the same for every run: say that, not "exit 1".
+        p.message = br && NETWORK_DOWN.test(br.log.slice(-12).join('\n')) ? `The video lead's brief for ${id} was cut off: ${NETWORK_MESSAGE}` : `The video lead could not write the brief for ${id}: ${why}`;
         p.decisions.push({step: id, at: now, verdict: 'stopped', reason: p.message, ...(br ? {run: br.id} : {})});
         return started;
       }
@@ -272,14 +273,14 @@ export class AutopilotDriver {
         // A full run of the step: what a scoped fix or an earlier review settled no longer holds.
         if (step(a.step)?.runner === 'claude') { if (p.scoped) delete p.scoped[a.step]; if (p.passed) delete p.passed[a.step]; if (p.scopedOk) delete p.scopedOk[a.step]; if (p.kept) { delete p.kept[a.step]; for (const d of dependents(a.step)) delete p.kept[d]; } }
         // With a video lead, a Claude step first gets its brief; the worker starts when the brief is ready (startBriefed).
-        if (this.d.lead?.on(c.ch, a.step) && step(a.step)?.runner === 'claude') {
+        if (this.d.lead?.on(c.ch, a.step) && step(a.step)?.runner === 'claude' && !a.resume) {
           const r = this.d.start({channel: c.channel, root: c.root, slug: c.slug, step: a.step, langs: a.langs, brief: {instruction: a.instruction, why: a.why, tries: p.tries[a.step] ?? 0}});
           p.runs.push(r.id);
           p.briefing = {...p.briefing, [a.step]: {run: r.id, at: now, action: {step: a.step, ...(a.langs ? {langs: a.langs} : {}), ...(a.instruction ? {instruction: a.instruction} : {}), ...(a.why ? {why: a.why} : {}), ...(a.fresh ? {fresh: a.fresh} : {})}}};
           p.decisions.push({step: a.step, at: now, verdict: 'started', reason: `Video lead is writing the brief. ${a.why ?? ''}`.trim(), run: r.id});
           return;
         }
-        const r = this.d.start({channel: c.channel, root: c.root, slug: c.slug, step: a.step, langs: a.langs, extra: {instruction: a.instruction, ...(p.redo?.[a.step] ? {fresh: true} : {})}});
+        const r = this.d.start({channel: c.channel, root: c.root, slug: c.slug, step: a.step, langs: a.langs, extra: {instruction: a.instruction, ...(a.resume ? {resume: a.resume} : p.redo?.[a.step] ? {fresh: true} : {})}});
         p.runs.push(r.id);
         countTry(p, a);
         if (p.redo) delete p.redo[a.step];

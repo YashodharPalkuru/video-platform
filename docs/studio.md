@@ -125,6 +125,8 @@ you** lists every approval with its reason (each can be undone; undo pauses Auto
 - When an upstream output changes, the steps made from it are unapproved and run again, after 60 s of quiet.
 - Always stops for you: paid voice, the final render, Check (sign-offs), Publish pack, any upload. Its approvals are
   by `autopilot`, which is never a sign-off in claims.json and never passes a credit gate.
+- A lost connection to Claude's API (no internet, DNS) stops Autopilot at once with that message and spends no
+  try. **Try again** continues the cut-off Claude session where it stopped, without a new lead brief.
 - channel.yaml `autopilot.pauseAfter: [script]` adds checkpoints (none by default).
 - After a Stop there are two ways on: **Continue Autopilot** carries on from the first step that is not approved or
   is out of date (approved steps are kept). **Start over from Topic** takes back every approval up to the draft,
