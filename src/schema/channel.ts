@@ -40,7 +40,7 @@ const Range = z.tuple([z.number(), z.number()]);
  * channel.yaml `standard` only lists what it changes; every key it leaves out takes these values.
  */
 export const DEFAULT_STANDARD = {
-  version: '1.3',
+  version: '1.4',
   pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8, maxWpm: 160},
   framing: {solid: [0.08, 0.15] as [number, number], focalBand: [0.45, 0.55] as [number, number]},
   /**
@@ -69,13 +69,25 @@ export const DEFAULT_STANDARD = {
     /** A transition at every section change (docs/standard.md: cut by default, transitions at section changes). */
     transitionAtSections: true,
     /** Share of scenes that show real media (a photo, footage, GIF or cutout file). */
-    minMediaShare: 0.2,
+    minMediaShare: 0.3,
     /** Most scenes in a row with no real media. */
     maxNoMediaRun: 6,
-    /** Share of scenes with at least one sound cue (sfx). Off by default: a channel turns it on once it has its sounds. */
-    minSfxShare: null as number | null,
-    /** Every sounded transition (not cut/fade) has a cue at the scene's end. Off by default, as above. */
-    sfxAtTransitions: null as boolean | null,
+    /** Share of scenes with at least one sound cue (sfx). Sound follows the picture: vp sfx <video> --write proposes the cues. */
+    minSfxShare: 0.5 as number | null,
+    /** Every sounded transition (not cut/fade) has a cue at the scene's end. */
+    sfxAtTransitions: true as boolean | null,
+    /** Most scenes one media file may appear in (a photo in six scenes reads as a placeholder). */
+    maxMediaReuse: 2 as number | null,
+    /** Every section has at least one scene with the presenter character (a component in characterComponents). */
+    characterPerSection: true as boolean | null,
+    /** Components that draw the presenter (a scene also counts when its props have a `character`). */
+    characterComponents: ['Character', 'Avatar'] as string[],
+    /** Motion vocabulary (motion.beats): every scene declares its beats; no type above this share of beats. */
+    maxMotionShare: 0.3 as number | null,
+    /** Different motion types in the video. */
+    minMotionTypes: 5 as number | null,
+    /** Camera beats in one scene (always to a named detail; never a cycle). */
+    maxCameraPerScene: 1 as number | null,
   },
 } as const;
 /** Measurable visual standard checked on every render (scores from cli/motion_bench.py). */
@@ -120,6 +132,12 @@ export const Standard = z.object({
     maxNoMediaRun: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.maxNoMediaRun),
     minSfxShare: z.number().min(0).max(1).nullable().default(DEFAULT_STANDARD.variety.minSfxShare),
     sfxAtTransitions: z.boolean().nullable().default(DEFAULT_STANDARD.variety.sfxAtTransitions),
+    maxMediaReuse: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.maxMediaReuse),
+    characterPerSection: z.boolean().nullable().default(DEFAULT_STANDARD.variety.characterPerSection),
+    characterComponents: z.array(z.string()).default(DEFAULT_STANDARD.variety.characterComponents),
+    maxMotionShare: z.number().positive().max(1).nullable().default(DEFAULT_STANDARD.variety.maxMotionShare),
+    minMotionTypes: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.minMotionTypes),
+    maxCameraPerScene: z.number().int().min(0).nullable().default(DEFAULT_STANDARD.variety.maxCameraPerScene),
   }).prefault({}),
   /** Blind design audit (`vp audit`): auditors per panel and the median scores a draft must reach (0-10). */
   audit: z.object({

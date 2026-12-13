@@ -17,7 +17,10 @@ const video = (over: Record<string, Partial<StepState>> = {}, langs = ['en']): V
   progress: {done: 0, total: STEPS.length}, runs: [], panels: [],
   steps: STEPS.map((d) => ({
     id: d.id, name: d.name, runner: d.runner, gate: d.gate, status: d.multiLangOnly && langs.length < 2 ? 'skip' : 'todo', fingerprint: `fp-${d.id}`,
-    outputs: [], missing: [], openComments: 0, stage: d.stage, needs: d.needs, ...(d.lane ? {lane: true} : {}), ...over[d.id],
+    outputs: [], missing: [], openComments: 0, stage: d.stage, needs: d.needs, ...(d.lane ? {lane: true} : {}),
+    // Media (v1.4) is approved in fixtures that predate it, unless a test sets it.
+    ...(d.id === 'media' && !('media' in over) ? {status: 'approved', outputs: [{label: 'x', kind: 'json', path: 'shots.json', mtime: T0 - 10, size: 1}], updated: T0 - 10} : {}),
+    ...over[d.id],
   } as StepState)),
 });
 const out = (path: string, mtime = T0, lang?: string) => ({label: 'x', kind: 'md' as const, path, mtime, size: 1, ...(lang ? {lang} : {})});
@@ -32,7 +35,10 @@ test('stages: every step belongs to one; needs point backwards', () => {
   assert.deepEqual(dependents('claims'), [], 'Fact check runs beside Visuals; a failure sends Script back, which re-runs Visuals');
 });
 
-test('Run stage starts Visuals and Thumbnail together once the script is approved', () => {
+test('Run stage starts Media and Thumbnail once the script is approved; Visuals waits for Media', () => {
+  const m = video({topic: approved(), research: approved(), script: approved(), claims: approved(), media: {status: 'todo'}});
+  assert.deepEqual(stageRuns(m, [], 'picture').map((a) => a.kind === 'run' && a.step), ['media', 'thumbnail']);
+  assert.match(readiness(m, m.steps.find((s) => s.id === 'visuals')!, []).why ?? '', /waits for Media/);
   const v = video({topic: approved(), research: approved(), script: approved(), claims: approved()});
   assert.deepEqual(stageRuns(v, [], 'picture').map((a) => a.kind === 'run' && a.step), ['visuals', 'thumbnail']);
   assert.equal(readiness(v, v.steps.find((s) => s.id === 'claims')!, []).ready, true, 'the fact check needs only the script');
@@ -160,7 +166,7 @@ test('autopilot: an edited script reruns what was made from it, after the edit s
   const soon = autopilotTick(v, [], p, undefined, new Date(T0 + 10_000).toISOString());
   assert.ok(!soon.some((a) => a.kind === 'unapprove'), 'waits while the owner may still be editing');
   const later = autopilotTick(v, [], p, undefined, new Date(T0 + 120_000).toISOString());
-  assert.deepEqual(later.filter((a) => a.kind === 'unapprove').map((a) => (a as any).step), ['visuals', 'thumbnail']);
+  assert.deepEqual(later.filter((a) => a.kind === 'unapprove').map((a) => (a as any).step), ['media', 'visuals', 'thumbnail']);
 });
 
 test('autopilot: a failed run retries with what went wrong, never blind; sign-in errors stop at once', () => {
@@ -252,7 +258,7 @@ test('autopilot: a measured Stills framing fail sends Visuals back on visuals:st
   assert.equal(autopilotTick(v, [], p).at(-1)!.kind, 'block');
 });
 
-test('autopilot: two gates sending Visuals back in one tick make one rerun with both notes', () => {
+test('autopilot: a Stills fail sends Visuals back before Render is looked at (Render waits for Stills)', () => {
   const all = Object.fromEntries(['topic', 'research', 'script', 'visuals', 'claims', 'thumbnail', 'localize', 'voice'].map((id) => [id, approved(T0, id === 'voice' ? 'en' : undefined)]));
   const check = {at: 'stills' as const, lang: 'en', ok: false, estimated: false, fails: ['content covers 4%'], fix: {step: 'visuals', instruction: 'STILLS-NOTE'}};
   const bad = {ok: false, results: [{lang: 'en', ok: false, fails: ['still 9.8s > 1.5s: mech-03 at 2:14 (9.8s)'], version: '1.1', mode: 'draft', path: 'x'}]};
@@ -261,8 +267,8 @@ test('autopilot: two gates sending Visuals back in one tick make one rerun with 
   const acts = autopilotTick(v, [], newPilot('c', 'v'));
   const runs = acts.filter((a) => a.kind === 'run' && a.step === 'visuals');
   assert.equal(runs.length, 1, JSON.stringify(acts));
-  assert.match((runs[0] as any).instruction, /STILLS-NOTE[\s\S]*mech-03/);
-  assert.deepEqual(acts.filter((a) => a.kind === 'reset').map((a: any) => a.budget), ['visuals:stills', 'visuals:render']);
+  assert.match((runs[0] as any).instruction, /STILLS-NOTE/);
+  assert.deepEqual(acts.filter((a) => a.kind === 'reset').map((a: any) => a.budget), ['visuals:stills']);
 });
 
 test('autopilot: an approved Localize whose languages are missing from storyboard.json is taken back', () => {
@@ -279,7 +285,7 @@ test('pace probe gate (before render): names the scenes and sends Visuals back',
   const plan = {fps: 30, scenes: [{id: 'cold-01', from: 0, durationInFrames: 300}, {id: 'mech-09', from: 300, durationInFrames: 600}]};
   const g = paceProbeGate({longestFrozenS: 1.2, longestGapS: 6.2, frozen: [], gaps: [[12.4, 6.2], [2, 3]]}, std, plan, 'en');
   assert.equal(g.ok, false);
-  assert.equal(g.fails[0], 'gap 6.2s > 2.8s: mech-09 at 0:12 (6.2s), cold-01 at 0:02 (3s)');
+  assert.equal(g.fails[0], 'gap 6.2s > 2.4s (Stills margin under 2.8s): mech-09 at 0:12 (6.2s), cold-01 at 0:02 (3s)');
   assert.equal(g.fix?.step, 'visuals');
   assert.match(g.fix!.instruction, /mech-09 at 0:12/);
   assert.equal(paceProbeGate({longestFrozenS: 1, longestGapS: 2, frozen: [], gaps: []}, std, plan).ok, true);

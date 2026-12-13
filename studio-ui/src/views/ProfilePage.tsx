@@ -183,7 +183,7 @@ function ModelsSection({m, onChange}: {m: Models; onChange: (v: Models['values']
   const groups: {title: string; rows: ModelRow[]}[] = [
     {title: 'Steps', rows: [
       step('topic', 'Topic', 'Picks the angle and writes the brief.'), step('research', 'Research', 'Finds and checks the sources.'),
-      step('script', 'Script', 'Writes the hook and the narration.'), step('visuals', 'Visuals', 'Plans every scene of the storyboard.'),
+      step('script', 'Script', 'Writes the hook and the narration.'), step('media', 'Media', 'Finds real images, screenshots and cutouts.'), step('visuals', 'Visuals', 'Plans every scene of the storyboard.'),
       step('thumbnail', 'Thumbnail', 'Titles and thumbnail variants.'), step('localize', 'Localize', 'Adapts the narration to your other languages.'),
       step('publish', 'Publish pack', 'Description, chapters, tags.'),
     ]},

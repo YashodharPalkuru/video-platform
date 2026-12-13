@@ -17,7 +17,10 @@ const video = (over: Record<string, Partial<StepState>> = {}, langs = ['en'], nS
   progress: {done: 0, total: STEPS.length}, runs: [], panels: [],
   steps: STEPS.map((d) => ({
     id: d.id, name: d.name, runner: d.runner, gate: d.gate, status: d.multiLangOnly && langs.length < 2 ? 'skip' : 'todo', fingerprint: `fp-${d.id}`,
-    outputs: [], missing: [], openComments: 0, stage: d.stage, needs: d.needs, ...(d.lane ? {lane: true} : {}), ...over[d.id],
+    outputs: [], missing: [], openComments: 0, stage: d.stage, needs: d.needs, ...(d.lane ? {lane: true} : {}),
+    // Media (v1.4) is approved in fixtures that predate it, unless a test sets it.
+    ...(d.id === 'media' && !('media' in over) ? {status: 'approved', outputs: [{label: 'x', kind: 'json', path: 'shots.json', mtime: T0 - 10, size: 1}], updated: T0 - 10} : {}),
+    ...over[d.id],
   } as StepState)),
 });
 const out = (path: string, mtime = T0, lang?: string) => ({label: 'x', kind: 'md' as const, path, mtime, size: 1, ...(lang ? {lang} : {})});
@@ -167,7 +170,7 @@ test('models: platform defaults, channel entries laid over them, the environment
   const none = Models.parse({});
   assert.deepEqual(resolveModels(none), resolveModels(undefined));
   assert.deepEqual(resolveModels(none), {default: 'sonnet', review: 'haiku', lead: 'sonnet', fix: 'sonnet',
-    steps: {topic: 'opus', research: 'sonnet', script: 'opus', visuals: 'opus', thumbnail: 'sonnet', localize: 'sonnet', publish: 'sonnet'}});
+    steps: {topic: 'opus', research: 'sonnet', script: 'opus', media: 'sonnet', visuals: 'opus', thumbnail: 'sonnet', localize: 'sonnet', publish: 'sonnet'}});
   assert.equal(modelFor(none, {kind: 'step', step: 'script'}), 'opus');
   assert.equal(modelFor(none, {kind: 'step', step: 'visuals', scoped: true}), 'sonnet', 'a scene fix is small work');
   assert.equal(modelFor(none, {kind: 'review'}), 'haiku');

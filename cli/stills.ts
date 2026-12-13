@@ -39,6 +39,9 @@ export const runStills = async (file: string, langs?: Lang[], o: {pace?: boolean
       shots.push({frame: mid, name: `${s.id}-a`, label: `${s.id}  ${(mid / plan.fps).toFixed(1)}s  ${s.timing}`});
       shots.push({frame: end, name: `${s.id}-b`, label: `${s.id}  ${(end / plan.fps).toFixed(1)}s  end`});
     }
+    // Stills of scenes the storyboard no longer has would sit beside the new ones and mislead a review: remove them.
+    const keep = new Set(shots.map((sh) => `${sh.name}.png`));
+    for (const f of readdirSync(join(dir, 'stills'))) if (f.endsWith('.png') && !keep.has(f)) rmSync(join(dir, 'stills', f));
     const files: string[] = [];
     for (const sh of shots) {
       const out = join(dir, 'stills', `${sh.name}.png`);
@@ -103,7 +106,7 @@ const paceProbe = async (dir: string, c: {comp: any; serveUrl: string; inputProp
     execFileSync('ffmpeg', ['-y', '-v', 'error', '-framerate', String(c.plan.fps / nth), '-start_number', '1', '-i', join(tmp, 'p%06d.jpg'), '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-pix_fmt', 'yuv420p', '-crf', '12', video]);
     const std = standardFor(loadChannel().standard, {width: c.comp.width, height: c.comp.height});
     const m = motionBench(video);
-    const runs = motionRuns(video, std.pace.maxFrozenS, std.pace.maxBeatGapS);
+    const runs = motionRuns(video, std.pace.maxFrozenS, +(std.pace.maxBeatGapS - 0.4).toFixed(1)); // same margin as paceProbeGate
     const scores = {longestFrozenS: m.longest_frozen_s, longestGapS: Math.max(0, ...m.longest_gaps.map(([, g]: [number, number]) => g)), frozen: runs.frozen, gaps: runs.gaps};
     const gate = paceProbeGate(scores, std, c.plan, lang);
     writeFileSync(join(dir, 'stills-pace.json'), JSON.stringify({standard: std.version, checkedAt: new Date().toISOString(), seconds: +((Date.now() - t0) / 1000).toFixed(1), ...gate, scores}, null, 2));

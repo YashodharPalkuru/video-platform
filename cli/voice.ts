@@ -9,7 +9,8 @@
 import {isMain} from '../src/host/os';
 import {PUBLIC, loadChannel, storyboardPath} from './channel';
 import {createHash} from 'node:crypto';
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {Storyboard, Lang, MARKER_RE} from '../src/schema/storyboard';
@@ -122,6 +123,36 @@ export const paidPlans = (sb: Storyboard, jobs: Job[]): PaidPlan[] =>
     return {provider: prov, gate: paidGate(sb), estimate: est, used, caps, money, over: [...capCheck(est.credits, used, caps), ...money.why]};
   });
 
+/** Narration speed of a manifest: words / speaking time (first to last word of each scene), as the render measures it. */
+export const manifestWpm = (m: VoiceManifest) => {
+  let words = 0, secs = 0;
+  for (const v of Object.values(m.scenes)) if (v.words.length) { words += v.words.length; secs += v.words[v.words.length - 1].end - v.words[0].start; }
+  return secs > 0 ? words / (secs / 60) : undefined;
+};
+
+/**
+ * The speed gate lives here, not at Render: if the voice speaks faster than the standard's maxWpm, every scene is slowed
+ * with ffmpeg atempo (pitch kept) to 3 wpm under the limit, and its word times, markers and duration are scaled to match.
+ * Idempotent: a manifest already under the limit is left alone.
+ */
+export const fitSpeed = (m: VoiceManifest, maxWpm: number | null | undefined) => {
+  const wpm = manifestWpm(m);
+  if (!maxWpm || !wpm || wpm <= maxWpm) return;
+  const tempo = (maxWpm - 3) / wpm; // < 1: slower
+  const k = 1 / tempo;
+  for (const [id, v] of Object.entries(m.scenes)) {
+    const wav = join(PUBLIC(), v.file), tmp = `${wav}.slow.wav`;
+    execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', wav, '-af', `atempo=${tempo.toFixed(4)}`, tmp]);
+    renameSync(tmp, wav);
+    const sc = (t: number) => +(t * k).toFixed(3);
+    v.words = v.words.map((w) => ({...w, start: sc(w.start), end: sc(w.end)}));
+    v.markers = Object.fromEntries(Object.entries(v.markers ?? {}).map(([n, t]) => [n, sc(t as number)]));
+    v.durationSec = +probeDuration(wav).toFixed(3);
+    console.log(`  ${m.lang} ${id}: slowed to ${Math.round(tempo * 100)}%`);
+  }
+  console.log(`${m.lang}: narration was ${Math.round(wpm)} wpm, over the standard's ${maxWpm}; slowed every scene to about ${maxWpm - 3} wpm`);
+};
+
 /**
  * Default is the FREE draft voice. --final uses the storyboard's voice, else the channel's pick (voices.default or its library).
  * Any paid provider must pass the gates in src/engine/gates.ts: script + draft approved for this exact narration,
@@ -177,6 +208,7 @@ export const runVoice = async (sb: Storyboard, langs: Lang[], opts: VoiceOpts = 
       }
       writeFileSync(mfPath, JSON.stringify(manifest, null, 2)); // keep progress if a later line fails
     }
+    fitSpeed(manifest, loadChannel().standard.pace.maxWpm);
     writeFileSync(mfPath, JSON.stringify(manifest, null, 2));
     console.log(`${lang}: ${providerName}/${voice} -> ${mfPath}`);
   }
