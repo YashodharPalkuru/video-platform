@@ -65,10 +65,17 @@ export const runRender = async (file: string, langs?: Lang[], mode: Mode = 'fina
   const q = QUALITY[mode];
   const failed: string[] = [];
   const sb = loadStoryboard(file);
+  // Names the stage a render was in if Node finds nothing left to wait for (exit 13, "unsettled top-level await"):
+  // seen once in CI with stills and render running at once, not reproduced. The message says where it stopped.
+  let stage = 'bundle', finished = false;
+  const stuck = () => { if (!finished) console.error(`render stopped in "${stage}": a Remotion promise never settled and nothing was left to wait for`); };
+  process.once('beforeExit', stuck);
   const serveUrl = await getBundle();
   const outs: string[] = [];
   for (const lang of langs ?? sb.meta.langs) {
+    stage = `composition ${lang}`;
     const {comp, inputProps, plan} = await getComposition(serveUrl, sb, lang);
+    stage = `renderMedia ${lang}`;
     const dir = join(OUT(), sb.meta.slug, lang);
     mkdirSync(dir, {recursive: true});
     const out = join(dir, `${sb.meta.slug}-${lang}${q.suffix}.mp4`);
@@ -93,6 +100,8 @@ export const runRender = async (file: string, langs?: Lang[], mode: Mode = 'fina
     }
     outs.push(out);
   }
+  finished = true;
+  process.off('beforeExit', stuck);
   if (failed.length) throw new Error(`final render below the visual standard${loadChannel().standard.doc ? ` (${loadChannel().standard.doc})` : ''}:\n  ${failed.join('\n  ')}\nFix the video, or re-run with --allow-below-standard.`);
   return outs;
 };
