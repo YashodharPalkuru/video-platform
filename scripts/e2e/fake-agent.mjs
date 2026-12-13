@@ -39,6 +39,7 @@ else if (vdir && step) {
     Topic: () => put('brief.md', `# Hello platform\n\nAngle: one engine runs many channels.\nAudience: platform smoke test.\nHook: "One platform, any channel."\n`),
     Research: () => { put('research.md', '# Research\n\nNo factual numbers: the two bar values are illustrative.\n'); json('claims.json', (o) => { o.story = slug; }); },
     Script: () => { put('script.md', '# Hello platform\n\n## open\nOne platform, any channel.\n\n## bars\nThree channels, one engine.\n'); put('beats.md', '# Beats\n\n- open: title card\n- bars: channels vs engines\n'); },
+    Media: () => { put('media/shots.json', JSON.stringify({video: slug, shots: []}, null, 1) + '\n'); frame('media/sheet.png'); },
     Visuals: () => { put('visuals/visual-plan.md', '# Visual plan\n\nTitle card, then a two-bar chart.\n'); frame('visuals/frames/open.png'); json('storyboard.json', (o) => { o.meta.slug = slug; delete o.approved; }); },
     Thumbnail: () => frame('thumbnails/a.png'),
     Localize: () => put('localize/review.md', '# Translation review\n\nes: checked against en, same meaning.\n'),
