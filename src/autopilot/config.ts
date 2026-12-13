@@ -9,7 +9,7 @@ export const Autopilot = z.object({
   /** How far it goes. Only "draft" today: every free step up to the draft render. */
   target: z.enum(['draft']).default('draft'),
   /** Steps after which it always pauses for the owner, even when its own review passes (e.g. [script]). */
-  pauseAfter: z.array(z.enum(['topic', 'research', 'script', 'visuals', 'claims', 'thumbnail', 'localize', 'voice', 'stills'])).default([]),
+  pauseAfter: z.array(z.enum(['topic', 'research', 'script', 'visuals', 'claims', 'thumbnail', 'localize', 'voice', 'stills', 'watch'])).default([]),
   /** Start Autopilot when a video is created in the studio (it then carries the video to the draft on its own). */
   startOnNewVideo: z.boolean().default(true),
   /** Times it may send a step back with a gate's failures before it stops for the owner. */

@@ -853,3 +853,5 @@ a.st-homecard:focus-visible { outline: 2px solid var(--focus-outlineColor); }
 .st-shot-option img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 4px; border: 2px solid transparent; }
 .st-shot-option-pick img { border-color: var(--fgColor-accent); }
 .st-shot-score { color: var(--fgColor-muted); }
+.st-watch { display: flex; flex-direction: column; gap: 8px; }
+.st-watch-faults { margin: 0; padding-left: 16px; font-size: 12px; }

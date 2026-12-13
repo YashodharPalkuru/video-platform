@@ -41,3 +41,51 @@ test('brief lists every sheet, every cue with its time and every rubric key', ()
   for (const k of WATCH_KEYS) assert.match(b, new RegExp(`"${k}":0`));
   assert.match(b, /sheet-02\.png/); assert.match(b, /0:03\.2-0:04\.1 {2}a wall\./); assert.match(b, /JSON only/);
 });
+
+test('watch gate clips: one per section, long sections cut at about 40 s, short ones joined to the next', async () => {
+  const {watchClips} = await import('../src/standard/watch');
+  const sc = (id: string, from: number, sec: number) => ({id, from: from * 30, durationInFrames: sec * 30});
+  const plan = {fps: 30, scenes: [sc('a1', 0, 12), sc('a2', 12, 12), sc('b1', 24, 5), sc('c1', 29, 20), sc('c2', 49, 20), sc('c3', 69, 20), sc('d1', 89, 60)]};
+  const sections = {a1: 'open', a2: 'open', b1: 'bridge', c1: 'mech', c2: 'mech', c3: 'mech', d1: 'close'};
+  const clips = watchClips(plan, sections);
+  assert.deepEqual(clips.map((c) => c.scenes), [['a1', 'a2'], ['b1', 'c1'], ['c2', 'c3'], ['d1']]);
+  assert.deepEqual([clips[0].from, clips[0].to, clips[3].from, clips[3].to], [0, 24, 89, 149]);
+  // No sections: chunks of whole scenes up to 40 s.
+  assert.deepEqual(watchClips(plan).map((c) => c.scenes), [['a1', 'a2', 'b1'], ['c1', 'c2'], ['c3'], ['d1']]);
+});
+
+test('watch gate: section result, named faults, and the GateCheck that scopes the Visuals fix', async () => {
+  const {watchSection, watchFaults} = await import('../src/standard/watch');
+  const {watchGate} = await import('../src/standard/early');
+  const v = (e: number, worst: string[], acts = true) => ({scores: {explains: e, sync: 6, focus: 7, continuity: 7, calm: 6}, worst, lines: [{t: '0:02.0', says: 'it breaks', screen: 'a label swaps', acts_out: acts}]});
+  const vs = [v(5, ['0:02 label swap on "breaks"']), v(6, ['0:02 label swap on "breaks"', '0:09 pulse'], false), v(4, [])];
+  assert.deepEqual(watchFaults(vs), ['0:02 label swap on "breaks"', '0:09 pulse', '0:02.0 "it breaks": a label swaps (not acted out)']);
+  const s = watchSection({id: 'mech-01', scenes: ['mech-01', 'mech-02'], from: 30, to: 61}, vs, {explains: 7, overall: 7});
+  assert.equal(s.pass, false); assert.equal(s.scores.explains, 5); assert.equal(s.reviewers, 3);
+  const g = watchGate({ok: false, lang: 'en', checkedAt: '', target: {panel: 3, explains: 7, overall: 7}, sections: [s]});
+  assert.equal(g.at, 'watch'); assert.equal(g.estimated, false); assert.equal(g.fix?.step, 'visuals');
+  assert.deepEqual(g.scenes, ['mech-01', 'mech-02']);
+  assert.match(g.fails[0], /^mech-01, mech-02: explains 5, overall /);
+  assert.match(g.fix!.instruction, /0:30-1:01/);
+  assert.match(g.fix!.instruction, /0:09 pulse/);
+  assert.match(g.fix!.instruction, /Do not change the narration/);
+});
+
+test('watch gate model: models.steps.watch, else the review model; all and STUDIO_CLAUDE_MODEL win', async () => {
+  const {watchModel} = await import('../src/models/config');
+  assert.deepEqual(watchModel(undefined), {agent: 'claude', model: 'opus'});
+  assert.deepEqual(watchModel({steps: {}, review: 'sonnet'}), {agent: 'claude', model: 'opus'});
+  assert.deepEqual(watchModel({steps: {watch: 'opus'}, review: 'sonnet'}), {agent: 'claude', model: 'opus'});
+  assert.deepEqual(watchModel({steps: {watch: 'codex:gpt-6.2-sol'}}), {agent: 'codex', model: 'gpt-6.2-sol'});
+  assert.deepEqual(watchModel({steps: {watch: 'opus'}, all: 'fable'}), {agent: 'claude', model: 'fable'});
+  assert.deepEqual(watchModel({steps: {watch: 'opus'}}, {STUDIO_CLAUDE_MODEL: 'x'}), {agent: 'claude', model: 'x'});
+});
+
+test('fake agent answers a watch brief with a verdict parseVerdict reads', async () => {
+  const {execFileSync} = await import('node:child_process');
+  const brief = watchBrief({seconds: 10, sheets: ['/x/sheet-01.png'], fps: 4, perSheet: 4, cues: [{start: 0, end: 1, text: 'hi.'}]});
+  const lines = execFileSync(process.execPath, ['scripts/e2e/fake-agent.mjs', '-p', brief], {encoding: 'utf8', env: {...process.env, E2E_WATCH_EXPLAINS: '5', E2E_AGENT_LOG: ''}}).trim().split('\n').map((l) => JSON.parse(l));
+  const v = parseVerdict(lines.at(-1).result);
+  assert.equal(v.scores.explains, 5);
+  assert.ok(v.worst?.length);
+});

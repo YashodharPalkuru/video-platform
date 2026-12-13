@@ -153,6 +153,10 @@ Redoing an existing storyboard: edit it in place and keep every other language's
 - `ground` on every scene that leaves `meta.ground`; `motion.transition` on the last scene of each section.
 - Then `vp validate`, `vp variety` (must pass), `vp media check` (must pass), `vp library` (report), `vp check`, `vp stills`, and check the contact sheet against the plan; fix overlaps before handing over.
 
+## Meaning-driven motion (cast and acts)
+
+For mechanism and explanation scenes (the picture has to act out the line: a lock breaks, a key grows, a packet travels), use the channel's stage component with `acts` instead of label pills that swap on a timer. Cast the story's objects once in `storyboard.cast` (real images from `media/shots.json` picks as `photo`/`cutout`), then give each scene `acts` tied to a spoken word or `{#marker}`: one focus at a time, objects that persist and change state across scenes (`place`, `exit`), at most one short hand note per moment, and a plain-words `what` on every act. Read `meaning.md` in this skill folder for the meanings, actor kinds, cue syntax, a worked example and the self-check.
+
 ## Checklist (pass/fail)
 
 1. Every sentence is covered.
