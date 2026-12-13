@@ -18,6 +18,9 @@ import {cuesFromWords, panelScore, parseSrt, parseVerdict, watchBrief, watchPass
 
 const probe = (f: string) => Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], {encoding: 'utf8'}));
 
+let drawtext: boolean | undefined;
+const hasDrawtext = () => (drawtext ??= (() => { try { return /\bdrawtext\b/.test(execFileSync('ffmpeg', ['-hide_banner', '-filters'], {encoding: 'utf8'})); } catch { return false; } })());
+
 /** Contact sheets: `fps` frames a second, `per` seconds a sheet, each tile stamped with its time from `from`. */
 export function sheets(video: string, dir: string, from: number, to: number, fps = 4, per = 4): string[] {
   const out: string[] = [];
@@ -27,7 +30,9 @@ export function sheets(video: string, dir: string, from: number, to: number, fps
     const rows = Math.ceil((len * fps) / cols);
     // Time stamps are drawn by ffmpeg (drawtext needs a font file only on some builds; boxes keep them readable).
     const stamp = `drawtext=text='%{eif\\:t+${(s - from).toFixed(3)}\\:d}.%{eif\\:mod((t+${(s - from).toFixed(3)})*10\\,10)\\:d}s':x=10:y=10:fontsize=30:fontcolor=white:box=1:boxcolor=black@0.7:boxborderw=6`;
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', s.toFixed(3), '-t', len.toFixed(3), '-i', video, '-vf', `fps=${fps},scale=480:270,setpts=PTS-STARTPTS,${stamp},tile=${cols}x${rows}:padding=6:color=white`, '-frames:v', '1', f]);
+    // ffmpeg builds without freetype (Homebrew's default ffmpeg) have no drawtext: tiles then go unstamped, read in order
+    // (left to right, top to bottom, 1/fps s apart from the sheet start).
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', s.toFixed(3), '-t', len.toFixed(3), '-i', video, '-vf', `fps=${fps},scale=480:270,setpts=PTS-STARTPTS,${hasDrawtext() ? `${stamp},` : ''}tile=${cols}x${rows}:padding=6:color=white`, '-frames:v', '1', f]);
     out.push(f);
   }
   return out;
