@@ -118,7 +118,7 @@ test('ledger: agent runs are API-equivalent like Claude, grouped by provider, ne
   assert.equal(spendSoFar([e, claude], 'v', pricing, new Date('2026-12-13')).monthUsd, 0);
 });
 
-test('executor: a Codex run uses its binary, logs readable lines, writes a priced agent line', async () => {
+test('executor: a Codex run uses its binary, logs readable lines, writes a priced agent line', {skip: process.platform === 'win32' ? 'the fake codex is a POSIX shell script' : false}, async () => {
   const {mkdtempSync, writeFileSync, chmodSync} = await import('node:fs');
   const {tmpdir} = await import('node:os');
   const {join} = await import('node:path');
