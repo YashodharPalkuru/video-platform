@@ -106,7 +106,7 @@ for (const e of WS.extensions ?? []) {
   } catch (err) { console.warn(`extension ${e} not loaded: ${(err as Error).message}`); }
 }
 const panelsFor = (ctx: PanelContext, scope: 'video' | 'channel') =>
-  EXTENSIONS.flatMap((x) => x.panels.filter((p) => p.scope === scope && (!p.when || p.when(ctx))).map((p) => ({ext: x.id, id: p.id, title: p.title, icon: p.icon, order: p.order ?? 100})))
+  EXTENSIONS.flatMap((x) => x.panels.filter((p) => p.scope === scope && (!p.when || p.when(ctx))).map((p) => ({ext: x.id, id: p.id, title: p.title, icon: p.icon, order: p.order ?? 100, ...(p.at ? {at: p.at} : {})})))
     .sort((a, b) => a.order - b.order);
 const panelView = async (ctx: PanelContext, ext: string, panel: string) => {
   const x = EXTENSIONS.find((e) => e.id === ext);
@@ -201,6 +201,12 @@ const liveWork = (channel: string, root: string, ch: ReturnType<typeof loadChann
   const runs = runner.runsFor(channel, slug, root).filter((r) => r.status === 'running' || r.status === 'queued');
   if (p?.status === 'running') return {label: `Autopilot: ${runs.map((r) => r.label).join(' · ') || p.message}`, autopilot: true};
   return runs.length ? {label: runs.map((r) => r.label).join(' · '), autopilot: false} : null;
+};
+
+/** Who drives a video, for Home: Autopilot's status, and its message when it waits for the owner or is done. */
+const pilotOf = (root: string, ch: ReturnType<typeof loadChannelAt>, slug: string) => {
+  const p = autopilot.get(root, ch, slug);
+  return {pilot: p?.status ?? null, ...(p && (p.status === 'blocked' || p.status === 'done') ? {pilotNote: p.message} : {})};
 };
 
 const autopilot = new AutopilotDriver({
@@ -327,7 +333,7 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: Client) 
       channels: channels().map((c) => {
         try {
           const ch = loadChannelAt(c.root);
-          return {id: c.id, name: ch.name, handle: ch.handle, languages: ch.languages, baseLanguage: ch.baseLanguage, videos: listVideos(c.root, ch).map((v) => ({...videoSummary(c.root, ch, v), live: liveWork(c.id, c.root, ch, v)})),
+          return {id: c.id, name: ch.name, handle: ch.handle, languages: ch.languages, baseLanguage: ch.baseLanguage, videos: listVideos(c.root, ch).map((v) => ({...videoSummary(c.root, ch, v), live: liveWork(c.id, c.root, ch, v), ...pilotOf(c.root, ch, v)})),
             panels: panelsFor({root: c.root, channel: ch, channelId: c.id, platform: PLATFORM}, 'channel')};
         } catch (e) { return {id: c.id, name: c.id, error: (e as Error).message, videos: []}; }
       }),

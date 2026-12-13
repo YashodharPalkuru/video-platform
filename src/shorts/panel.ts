@@ -10,7 +10,7 @@ const fmt = (s: Record<string, number>) => Object.entries(s).map(([l, v]) => `${
 export const shorts = defineExtension({
   id: 'shorts',
   description: 'Vertical Shorts cut from a long video: candidates, scores, stills and renders',
-  panels: [{id: 'shorts', title: 'Shorts', icon: 'smartphone', scope: 'video', order: 55}],
+  panels: [{id: 'shorts', title: 'Shorts', icon: 'smartphone', scope: 'video', order: 65, at: 'publish'}],
   view: (_panel, {root, channel, slug}) => {
     const run = (label: string, extra: string[], primary = false, confirm?: string) => ({id: [label, ...extra].join('-').toLowerCase().replace(/\W+/g, '-'), label, vp: ['shorts', '{slug}', ...extra], primary, ...(confirm ? {confirm} : {})});
     const actions: Section = {kind: 'actions', items: [

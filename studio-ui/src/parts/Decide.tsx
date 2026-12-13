@@ -10,7 +10,8 @@ import {useDraft} from '../format';
 /** quiet: secondary buttons, for grids where a filled button on every card would shout. extra: more buttons in the same row. */
 /** blocked: why Approve is off (e.g. the render fails the visual standard); the server refuses it too. */
 /** onDecided: after a decision is saved (Autopilot's stop card continues Autopilot from there). labels: other button words. */
-export function Decide({ctx, kind, id, state, lang, size = 'md', step, quiet, extra, blocked, onDecided, approveLabel}: {ctx: VideoCtx; kind: 'step' | 'scene'; id: string; state: DecisionState | string; lang?: string; size?: 'md' | 'sm'; step?: string; quiet?: boolean; extra?: ReactNode; blocked?: string; onDecided?: (status: 'approved' | 'changes' | null) => void | Promise<void>; approveLabel?: string}) {
+/** changesFirst: Ask for changes is the main button (a step that failed its check). lead: a main button before Approve (Approve turns secondary). */
+export function Decide({ctx, kind, id, state, lang, size = 'md', step, quiet, extra, blocked, onDecided, approveLabel, changesFirst, lead}: {ctx: VideoCtx; kind: 'step' | 'scene'; id: string; state: DecisionState | string; lang?: string; size?: 'md' | 'sm'; step?: string; quiet?: boolean; extra?: ReactNode; blocked?: string; onDecided?: (status: 'approved' | 'changes' | null) => void | Promise<void>; approveLabel?: string; changesFirst?: boolean; lead?: ReactNode}) {
   const toast = useToast();
   const [asking, setAsking] = useState(false);
   const [text, setText] = useDraft(`changes:${ctx.channel}/${ctx.slug}/${kind}/${id}/${lang ?? ''}`);
@@ -44,8 +45,10 @@ export function Decide({ctx, kind, id, state, lang, size = 'md', step, quiet, ex
   );
   return (
     <div className="st-row st-wrap st-decide">
-      {state !== 'approved' && <Button size={size} variant={quiet ? 'secondary' : 'primary'} className={quiet ? 'st-approve-quiet' : undefined} icon="check" loading={busy === 'approved'} disabled={!!blocked} title={blocked} onClick={() => decide('approved')}>{approveLabel ?? (state === 'stale' ? 'Approve again' : 'Approve')}</Button>}
-      <Button size={size} variant={quiet ? 'ghost' : 'secondary'} icon="pencil" onClick={() => setAsking(true)}>{quiet ? 'Changes' : 'Ask for changes'}</Button>
+      {lead}
+      {changesFirst && <Button size={size} variant="primary" icon="pencil" onClick={() => setAsking(true)}>Ask for changes</Button>}
+      {state !== 'approved' && <Button size={size} variant={quiet || changesFirst || lead ? 'secondary' : 'primary'} className={quiet ? 'st-approve-quiet' : undefined} icon="check" loading={busy === 'approved'} disabled={!!blocked} title={blocked} onClick={() => decide('approved')}>{approveLabel ?? (state === 'stale' ? 'Approve again' : 'Approve')}</Button>}
+      {!changesFirst && <Button size={size} variant={quiet ? 'ghost' : 'secondary'} icon="pencil" onClick={() => setAsking(true)}>{quiet ? 'Changes' : 'Ask for changes'}</Button>}
       {(state === 'approved' || state === 'changes' || state === 'stale') && <Button size={size} variant="ghost" loading={busy === 'clear'} onClick={() => decide(null)}>{quiet ? 'Undo' : 'Clear decision'}</Button>}
       {extra}
     </div>

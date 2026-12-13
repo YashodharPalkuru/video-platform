@@ -115,7 +115,7 @@ function ResultRow({ctx, stepId, selected}: {ctx: VideoCtx; stepId: string; sele
       toast('Approval taken back. Autopilot is paused so it does not approve it again: Continue when ready.', {variant: 'neutral'});
     } catch (e) { toast((e as Error).message, {variant: 'error'}); }
   };
-  const tries = [ran ? `ran ${ran}×` : '', checked ? `checked ${checked}×` : ''].filter(Boolean).join(' · ');
+  const tries = look === 'approved' ? (ran > 1 ? `${ran} tries` : ran === 1 ? 'first try' : '') : ran ? `${ran} ${ran === 1 ? 'try' : 'tries'} so far` : '';
   return (
     <li className={`st-result-row is-${look}${selected ? ' is-selected' : ''}`}>
       <StatusIcon value={look} />
@@ -129,7 +129,7 @@ function ResultRow({ctx, stepId, selected}: {ctx: VideoCtx; stepId: string; sele
         </div>
         {outcome?.reason && <Text variant="caption" tone="secondary" className="st-result-reason">{outcome.reason}</Text>}
       </div>
-      {look === 'approved' && by === 'autopilot' && <Button size="sm" variant="ghost" icon="undo" onClick={undo}>Undo</Button>}
+      {look === 'approved' && by === 'autopilot' && <Button size="sm" variant="secondary" onClick={undo} title="Take back Autopilot's approval and make this step again">Reopen</Button>}
     </li>
   );
 }
@@ -140,6 +140,8 @@ function StopCard({ctx, stepId, reason, onTakeOver}: {ctx: VideoCtx; stepId: str
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const s = video.steps.find((x) => x.id === stepId)!;
+  const inScope = video.steps.filter((x) => !['check', 'publish'].includes(x.id) && x.status !== 'skip');
+  const scope = inScope.length, done = inScope.filter((x) => x.status === 'approved').length;
   const carryOn = async (status: 'approved' | 'changes' | null) => {
     if (!status) return;
     setBusy(true);
@@ -154,12 +156,14 @@ function StopCard({ctx, stepId, reason, onTakeOver}: {ctx: VideoCtx; stepId: str
       <div className="st-stopcard-head">
         <Icon name="triangle-alert" />
         <div className="st-grow">
-          <Text variant="body-s"><strong>Your call: {s.name}</strong></Text>
+          <Text variant="caption" className="st-stopcard-kicker"><strong>Autopilot stopped</strong> · {done} of {scope} steps to the draft</Text>
+          <Text as="h2" variant="title">Your call: {s.name}</Text>
           <Text variant="caption" tone="secondary">{reason}</Text>
         </div>
       </div>
-      <Decide ctx={ctx} kind="step" id={s.id} state={s.status} approveLabel="Approve anyway" onDecided={carryOn}
-        extra={<Button variant="ghost" icon="pencil" disabled={busy} onClick={onTakeOver}>Take over manually</Button>} />
+      <Decide ctx={ctx} kind="step" id={s.id} state={s.status} approveLabel="Approve anyway" changesFirst onDecided={carryOn}
+        extra={<Button variant="ghost" disabled={busy} onClick={onTakeOver}>Take over manually</Button>} />
+      <Text variant="caption" tone="secondary">Either way Autopilot carries on by itself. Start over is in the ⋯ menu.</Text>
       <StepDetail ctx={ctx} step={s} readOnly />
     </div>
   );

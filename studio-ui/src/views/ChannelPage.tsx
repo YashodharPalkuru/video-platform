@@ -1,54 +1,190 @@
-/** Channel overview: every video with its current step, plus the channel's extension panels (ledger, analytics...). */
-import {Badge, Button, Dialog, EmptyState, Icon, Input, Table, Tabs, Text, Textarea, useToast} from '../ui';
+/**
+ * Channel pages (13 Dec workflow redesign).
+ * Home: what needs you (oldest first, one main button), then the pipeline board (columns are stages; a tag on each
+ * card says who has the video now: Autopilot, Needs you, Manual), then what runs now.
+ * Videos: every video in a table. Publish: videos at the Publish stage. Library and Insights: the channel's extension
+ * panels placed there (`at`), e.g. Assets in Library, Costs, Queue and YouTube analytics in Insights.
+ */
+import {useState} from 'react';
+import {Button, Dialog, EmptyState, Icon, Input, Table, Tabs, Text, Textarea, useToast} from '../ui';
 import {api} from '../api';
 import type {ChannelInfo, VideoSummary, WorkspaceInfo} from '../../../src/studio/api-types';
 import {go, href, PAGE} from '../route';
-import {ProgressDots, Status, statusLabel, LiveMark} from '../status';
+import {ProgressDots, Status, LiveMark} from '../status';
 import {ago, langName, useMedia} from '../format';
 import {ExtensionPanel} from './ExtensionPanel';
-import {useEffect, useState} from 'react';
+import {HOLDER_WORD, holderOf, needsOf, type Holder} from '../needs';
 
 export function ChannelPage({channel, ws, onCreated}: {channel: ChannelInfo; ws: WorkspaceInfo; onCreated: (slug: string) => void}) {
-  const [tab, setTab] = useState('videos');
   const [creating, setCreating] = useState(false);
-  const phone = useMedia('(max-width: 767px)');
-  useEffect(() => { const on = (e: Event) => setTab((e as CustomEvent<string>).detail); addEventListener('st-channel-tab', on); return () => removeEventListener('st-channel-tab', on); }, []);
   if (channel.error) return <EmptyState title={`${channel.name}: channel.yaml has a problem`} body={channel.error} />;
-    const videos = (
-    <div className="st-stack">
-      <NeedsYouHome channel={channel} onNew={() => setCreating(true)} />
-      <HomeCards channel={channel} ws={ws} />
-      {channel.videos.length ? (phone ? <VideoList channel={channel} /> : (
-        <Table caption="Videos" rowKey="slug" rows={channel.videos.map((v) => ({...v, key: v.slug}))} columns={[
-          {key: 'title', label: 'Video', render: (v) => <span className="st-vtitle"><a href={`#/${channel.id}/${v.slug}`} className="st-link-strong">{v.title}</a><LiveMark live={v.live} /></span>},
+  return (
+    <div className="st-page">
+      <header className="st-head">
+        <div>
+          <Text variant="body-s" tone="secondary">{[channel.handle, ...(channel.languages ?? []).map(langName)].filter(Boolean).join(' · ')}</Text>
+          <Text as="h1" variant="headline-m">{channel.name}</Text>
+        </div>
+        <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>New video</Button>
+      </header>
+      <NewVideo channel={channel.id} open={creating} onClose={() => setCreating(false)} onCreated={onCreated} />
+      <Inbox channel={channel} />
+      {channel.videos.length ? <Board channel={channel} /> : <EmptyState title="No videos yet" body="Start one with New video: give a working title and the idea. Autopilot can take it from there." />}
+      <NowCards channel={channel} ws={ws} />
+    </div>
+  );
+}
+
+/** Needs you: one row per video waiting on the owner, oldest first. The oldest gets the one main button. */
+function Inbox({channel}: {channel: ChannelInfo}) {
+  const needs = needsOf(channel);
+  if (!needs.length) return (
+    <section className="st-inbox is-clear" aria-label="Needs you"><Icon name="circle-check" /><Text variant="body-s">Nothing needs you right now. Autopilot and your runs carry on; new calls show up here.</Text></section>
+  );
+  return (
+    <section className="st-inbox" aria-labelledby="inbox-title">
+      <div className="st-inbox-head"><span className="st-inbox-n">{needs.length}</span><Text as="h2" variant="title" id="inbox-title">{needs.length === 1 ? 'needs you' : 'need you'}</Text><Text variant="body-s" tone="secondary">oldest first</Text></div>
+      <ul>
+        {needs.map((n, i) => (
+          <li key={n.video.slug} className="st-inbox-row">
+            <div className="st-grow">
+              <a className="st-link-strong" href={href({channel: channel.id, slug: n.video.slug})}>{n.video.title}</a>
+              <Text variant="body-s" tone="secondary" className="st-inbox-why">{n.why}</Text>
+            </div>
+            {n.video.updated > 0 && <Text variant="caption" tone="secondary" className="st-nowrap">{ago(n.video.updated)}</Text>}
+            <Button size="sm" variant={i === 0 ? 'primary' : 'secondary'} onClick={() => go(n.action === 'Watch the draft' ? {channel: channel.id, slug: n.video.slug, tab: 'watch'} : {channel: channel.id, slug: n.video.slug, ...(n.step ? {tab: 'steps', item: n.step} : {})})}>{n.action}</Button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const COLUMNS: {id: string; name: string; hint: string; has: (v: VideoSummary) => boolean}[] = [
+  {id: 'ideas', name: 'Ideas', hint: 'Topic not picked yet', has: (v) => v.stage === 'plan' && v.progress.done === 0 && !v.live && v.pilot !== 'running'},
+  {id: 'write', name: 'Plan and write', hint: 'Topic, research, script', has: (v) => v.stage === 'plan' || v.stage === 'write'},
+  {id: 'picture', name: 'Picture', hint: 'Visuals, thumbnail', has: (v) => v.stage === 'picture'},
+  {id: 'produce', name: 'Produce and publish', hint: 'Voice, render, check, upload', has: (v) => v.stage === 'produce' || v.stage === 'publish'},
+  {id: 'done', name: 'Done', hint: 'Every step approved', has: (v) => v.stage === 'done'},
+];
+const HOLDER_ICON: Record<Holder, 'refresh-cw' | 'triangle-alert' | 'pencil' | 'clock' | 'circle-check'> = {auto: 'refresh-cw', need: 'triangle-alert', manual: 'pencil', idle: 'clock', done: 'circle-check'};
+
+/** The pipeline: columns are stages, so a video sits in exactly one; the tag says who has it. */
+function Board({channel}: {channel: ChannelInfo}) {
+  const phone = useMedia('(max-width: 767px)');
+  const placed = new Set<string>();
+  const cols = COLUMNS.map((c) => {
+    const videos = channel.videos.filter((v) => !placed.has(v.slug) && c.has(v));
+    videos.forEach((v) => placed.add(v.slug));
+    return {...c, videos};
+  }).filter((c) => !phone || c.videos.length);
+  return (
+    <section className="st-board-wrap" aria-labelledby="board-title">
+      <div className="st-row st-wrap"><Text as="h2" variant="title" id="board-title">Pipeline</Text><Text variant="body-s" tone="secondary">columns are stages · the tag says who has the video now</Text></div>
+      <ol className="st-board">
+        {cols.map((c) => (
+          <li key={c.id} className="st-board-col" aria-label={`${c.name}: ${c.videos.length}`}>
+            <div className="st-board-head"><Text variant="label">{c.name}</Text><Text variant="body-s" tone="secondary">{c.videos.length}</Text></div>
+            <Text variant="caption" tone="secondary">{c.hint}</Text>
+            <ul>
+              {c.videos.map((v) => {
+                const h = holderOf(v);
+                return (
+                  <li key={v.slug}>
+                    <a className="st-card-video" href={href({channel: channel.id, slug: v.slug})}>
+                      <span className="st-card-title">{v.title}</span>
+                      <Text variant="caption" tone="secondary">{v.current ? `${v.current.name} · ` : ''}{v.progress.done} of {v.progress.total}</Text>
+                      <span className={`st-holder is-${h}`}><Icon name={HOLDER_ICON[h]} size="sm" />{h === 'auto' && v.pilot === 'paused' ? 'Autopilot paused' : HOLDER_WORD[h]}</span>
+                      <span className={`st-card-bar is-${h}`} aria-hidden="true"><span style={{width: `${(v.progress.done / Math.max(1, v.progress.total)) * 100}%`}} /></span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function NowCards({channel, ws}: {channel: ChannelInfo; ws: WorkspaceInfo}) {
+  const live = channel.videos.filter((v) => v.live);
+  const claudeOk = !!ws.claude?.available && !/not signed in/.test(ws.claude.auth ?? '');
+  const comments = channel.videos.reduce((a, v) => a + v.openComments, 0);
+  return (
+    <ul className="st-homecards" aria-label="Right now">
+      <li><div className="st-homecard">
+        <Text variant="caption" tone="secondary">Running now</Text>
+        {live.length ? live.slice(0, 2).map((v) => <a key={v.slug} className="st-link-strong" href={href({channel: channel.id, slug: v.slug})}>{v.title}</a>) : <span className="st-homecard-value">Nothing</span>}
+        {live[0]?.live && <Text variant="caption" tone="secondary">{live[0].live.label}</Text>}
+      </div></li>
+      <li><a className="st-homecard" href={href({channel: PAGE.setup})}>
+        <Text variant="caption" tone="secondary">Claude</Text>
+        <span className={`st-homecard-value ${claudeOk ? 'st-homecard-ok' : 'st-homecard-warn'}`}><Icon name={claudeOk ? 'circle-check' : 'triangle-alert'} />{claudeOk ? 'Signed in' : 'Needs sign-in'}</span>
+      </a></li>
+      <li><a className="st-homecard" href={href({channel: channel.id, slug: PAGE.insights})}>
+        <Text variant="caption" tone="secondary">Open comments · spend</Text>
+        <span className="st-homecard-value">{comments} open<Icon name="arrow-right" /></span>
+      </a></li>
+    </ul>
+  );
+}
+
+/** Videos: the full list, newest change first. */
+export function VideosPage({channel}: {channel: ChannelInfo}) {
+  const phone = useMedia('(max-width: 767px)');
+  const videos = [...channel.videos].sort((a, b) => b.updated - a.updated);
+  return (
+    <div className="st-page">
+      <header className="st-head"><Text as="h1" variant="headline-m">Videos</Text></header>
+      {!videos.length ? <EmptyState title="No videos yet" body="Start one from Home with New video." /> : phone ? <VideoList channel={channel} videos={videos} /> : (
+        <Table caption="Videos" rowKey="slug" rows={videos.map((v) => ({...v, key: v.slug}))} columns={[
+          {key: 'title', label: 'Video', render: (v) => <span className="st-vtitle"><a href={href({channel: channel.id, slug: v.slug})} className="st-link-strong">{v.title}</a><LiveMark live={v.live} /></span>},
+          {key: 'holder', label: 'Who has it', render: (v) => { const h = holderOf(v); return <span className={`st-holder is-${h}`}><Icon name={HOLDER_ICON[h]} size="sm" />{HOLDER_WORD[h]}</span>; }},
           {key: 'current', label: 'Next', render: (v) => v.current ? <span className="st-row"><Text variant="body-s">{v.current.name}</Text><Status value={v.current.status} /></span> : <Text variant="body-s">Done</Text>},
           {key: 'progress', label: 'Approved', render: (v) => <span className="st-row"><ProgressDots video={v} /><Text variant="body-s" tone="secondary">{v.progress.done}/{v.progress.total}</Text></span>},
           {key: 'langs', label: 'Languages', render: (v) => v.langs.map(langName).join(', ')},
           {key: 'updated', label: 'Changed', render: (v) => ago(v.updated)},
         ]} />
-      )) : <EmptyState title="No videos yet" body="Start one with New video: give a working title and the idea, then run the Topic step." />}
+      )}
     </div>
   );
-  const panels = channel.panels ?? [];
+}
+
+/** Publish: the videos whose next step is in the Publish stage. Upload, Shorts and the pack live on each video. */
+export function PublishPage({channel}: {channel: ChannelInfo}) {
+  const ready = channel.videos.filter((v) => v.stage === 'publish');
+  const done = channel.videos.filter((v) => v.stage === 'done');
   return (
     <div className="st-page">
-      <header className="st-head">
-        <div>
-          <Text variant="caption" tone="secondary">{channel.handle ?? channel.id}</Text>
-          <Text as="h1" variant="headline-m">{channel.name}</Text>
-        </div>
-        <div className="st-row st-wrap">
-          {(channel.languages ?? []).map((l) => <Badge key={l} variant="outline">{langName(l)}</Badge>)}
-          <Button icon="plus" onClick={() => setCreating(true)}>New video</Button>
-        </div>
-      </header>
-      <NewVideo channel={channel.id} open={creating} onClose={() => setCreating(false)} onCreated={onCreated} />
-      {panels.length ? (
-        <Tabs label="Channel" value={tab} onChange={setTab} tabs={[
-          {id: 'videos', label: 'Videos', content: tab === 'videos' ? videos : null},
-          ...panels.map((p) => ({id: `${p.ext}:${p.id}`, label: p.title, content: tab === `${p.ext}:${p.id}` ? <ExtensionPanel channel={channel.id} panel={p} /> : null})),
-        ]} />
-      ) : videos}
+      <header className="st-head"><div><Text as="h1" variant="headline-m">Publish</Text><Text variant="body-s" tone="secondary">Uploads are always private: you press Publish in YouTube Studio.</Text></div></header>
+      <section className="st-stack" aria-labelledby="pub-ready">
+        <Text as="h2" variant="title" id="pub-ready">Ready to publish · {ready.length}</Text>
+        {ready.length ? <ul className="st-publist">{ready.map((v) => (
+          <li key={v.slug}><a className="st-link-strong" href={href({channel: channel.id, slug: v.slug, tab: 'steps', item: 'stage:publish'})}>{v.title}</a><Text variant="body-s" tone="secondary">{v.current?.name} · {v.langs.map(langName).join(', ')}</Text></li>
+        ))}</ul> : <Text variant="body-s" tone="secondary">No video has reached Publish yet.</Text>}
+      </section>
+      {done.length > 0 && (
+        <section className="st-stack" aria-labelledby="pub-done">
+          <Text as="h2" variant="title" id="pub-done">Done · {done.length}</Text>
+          <ul className="st-publist">{done.map((v) => <li key={v.slug}><a href={href({channel: channel.id, slug: v.slug})}>{v.title}</a><Text variant="body-s" tone="secondary">{ago(v.updated)}</Text></li>)}</ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** Library or Insights: the channel panels placed there (Insights also takes panels with no place). */
+export function PanelsPage({channel, at, title}: {channel: ChannelInfo; at: 'library' | 'insights'; title: string}) {
+  const panels = (channel.panels ?? []).filter((p) => (p.at ?? 'insights') === at).sort((a, b) => a.order - b.order);
+  const [tab, setTab] = useState(panels[0] ? `${panels[0].ext}:${panels[0].id}` : '');
+  return (
+    <div className="st-page">
+      <header className="st-head"><Text as="h1" variant="headline-m">{title}</Text></header>
+      {!panels.length ? <EmptyState title={`Nothing in ${title} yet`} body="Extensions add panels here (costs, queue, analytics, assets)." />
+        : panels.length === 1 ? <ExtensionPanel channel={channel.id} panel={panels[0]} />
+        : <Tabs label={title} value={tab} onChange={setTab} tabs={panels.map((p) => ({id: `${p.ext}:${p.id}`, label: p.title, content: tab === `${p.ext}:${p.id}` ? <ExtensionPanel channel={channel.id} panel={p} /> : null}))} />}
     </div>
   );
 }
@@ -76,86 +212,23 @@ function NewVideo({channel, open, onClose, onCreated}: {channel: string; open: b
   );
 }
 
-/**
- * The home card: one number (how many things wait for you), one main button (the next one), and the list.
- * A video waits for you when its current step is ready for review or changed since approval, or Claude replied to a comment.
- */
-function NeedsYouHome({channel, onNew}: {channel: ChannelInfo; onNew: () => void}) {
-  const waits = (v: VideoSummary) => !!v.current && (v.current.status === 'review' || v.current.status === 'stale');
-  const waiting = channel.videos.filter(waits).sort((a, b) => b.updated - a.updated);
-  const comments = channel.videos.reduce((a, v) => a + v.openComments, 0);
-  const next = waiting[0];
+/** Phones: one row per video instead of a six-column table. */
+function VideoList({channel, videos}: {channel: ChannelInfo; videos: VideoSummary[]}) {
   return (
-    <section className={`st-home${waiting.length ? '' : ' is-clear'}`} aria-labelledby="home-title">
-      <div className="st-home-count">
-        <span className="st-home-n">{waiting.length}</span>
-        <div>
-          <Text as="h2" variant="title" id="home-title">{waiting.length === 1 ? 'video needs you' : 'videos need you'}</Text>
-          <Text variant="body-s" tone="secondary">{channel.videos.length} video{channel.videos.length === 1 ? '' : 's'} · {comments} open comment{comments === 1 ? '' : 's'}</Text>
-        </div>
-      </div>
-      <div className="st-home-next">
-        {next
-          ? <Button variant="primary" size="lg" labelWrap trailingIcon="arrow-right" onClick={() => go({channel: channel.id, slug: next.slug, tab: 'steps', item: next.current!.id})}>Review {next.current!.name.toLowerCase()}: {next.title}</Button>
-          : <Button variant="primary" size="lg" icon="plus" onClick={onNew}>New video</Button>}
-        {!next && <Text variant="body-s" tone="secondary">Nothing waits for you. Start a video, or open one and run its next step.</Text>}
-      </div>
-      {waiting.length > 1 && (
-        <ul className="st-home-list">
-          {waiting.slice(1, 6).map((v) => (
-            <li key={v.slug}>
-              <a href={href({channel: channel.id, slug: v.slug, tab: 'steps', item: v.current!.id})}>
-                <Icon name="eye" /><span className="st-grow">{v.title}</span><Text variant="caption" tone="secondary">{v.current!.name} · {statusLabel(v.current!.status).toLowerCase()}</Text>
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-/** Phones: one row per video (title, next step, dots) instead of a five-column table. */
-function VideoList({channel}: {channel: ChannelInfo}) {
-  return (
-    <section aria-labelledby="vlist-title" className="st-vlist">
-      <Text as="h2" variant="title" id="vlist-title">Videos</Text>
-      <ul>
-        {channel.videos.map((v) => (
+    <ul className="st-vlist">
+      {videos.map((v) => {
+        const h = holderOf(v);
+        return (
           <li key={v.slug}>
             <a href={href({channel: channel.id, slug: v.slug})}>
               <span className="st-vlist-title">{v.title}</span>
-              <LiveMark live={v.live} />
-              <span className="st-row st-wrap">{v.current ? <><Text variant="body-s">{v.current.name}</Text><Status value={v.current.status} /></> : <Text variant="body-s">Done</Text>}</span>
+              <span className={`st-holder is-${h}`}><Icon name={HOLDER_ICON[h]} size="sm" />{HOLDER_WORD[h]}</span>
               <span className="st-row"><ProgressDots video={v} /><Text variant="caption" tone="secondary">{v.progress.done}/{v.progress.total} · {ago(v.updated)}</Text></span>
             </a>
           </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** Claude ready?, open comments, and the spend tab: the three things to glance at before starting. */
-function HomeCards({channel, ws}: {channel: ChannelInfo; ws: WorkspaceInfo}) {
-  const claudeOk = !!ws.claude?.available && !/not signed in/.test(ws.claude.auth ?? '');
-  const comments = channel.videos.reduce((a, v) => a + v.openComments, 0);
-  const costs = (channel.panels ?? []).find((p) => p.id === 'costs' || p.ext === 'costs');
-  return (
-    <ul className="st-homecards" aria-label="Status">
-      <li><a className="st-homecard" href={href({channel: PAGE.setup})}>
-        <Text variant="caption" tone="secondary">Claude</Text>
-        <span className={`st-homecard-value ${claudeOk ? 'st-homecard-ok' : 'st-homecard-warn'}`}><Icon name={claudeOk ? 'circle-check' : 'triangle-alert'} />{claudeOk ? 'Signed in' : 'Needs sign-in'}</span>
-      </a></li>
-      <li><div className="st-homecard">
-        <Text variant="caption" tone="secondary">Open comments</Text>
-        <span className="st-homecard-value">{comments}</span>
-      </div></li>
-      <li>{costs
-        ? <a className="st-homecard" href="#" onClick={(e) => { e.preventDefault(); window.dispatchEvent(new CustomEvent('st-channel-tab', {detail: `${costs.ext}:${costs.id}`})); }}>
-            <Text variant="caption" tone="secondary">Voice and spend</Text><span className="st-homecard-value">See costs<Icon name="arrow-right" /></span></a>
-        : <div className="st-homecard"><Text variant="caption" tone="secondary">Videos in progress</Text><span className="st-homecard-value">{channel.videos.filter((v) => v.progress.done < v.progress.total).length}</span></div>}
-      </li>
+        );
+      })}
     </ul>
   );
 }
+

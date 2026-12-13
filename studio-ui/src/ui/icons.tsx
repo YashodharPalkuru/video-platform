@@ -3,7 +3,7 @@ import {
   AlertIcon, ArrowLeftIcon, ArrowRightIcon, CheckCircleIcon, CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon,
   CommentIcon, AgentIcon, CopyIcon, DashIcon, DotFillIcon, EyeIcon, FileIcon, FileMediaIcon, GearIcon, InfoIcon, LockIcon, PaperAirplaneIcon,
   PencilIcon, PersonIcon, PlayIcon, PlusIcon, ReplyIcon, SquareFillIcon, SyncIcon, ThreeBarsIcon, VideoIcon, XCircleIcon, XIcon, ZapIcon, MegaphoneIcon,
-  SidebarExpandIcon, SidebarCollapseIcon, RocketIcon, UndoIcon, type Icon as Octicon,
+  SidebarExpandIcon, SidebarCollapseIcon, RocketIcon, UndoIcon, SearchIcon, HomeIcon, KebabHorizontalIcon, UploadIcon, BookIcon, GraphIcon, InboxIcon, ListUnorderedIcon, type Icon as Octicon,
 } from '@primer/octicons-react';
 
 export const ICONS = {
@@ -13,6 +13,7 @@ export const ICONS = {
   pencil: PencilIcon, play: PlayIcon, plus: PlusIcon, 'refresh-cw': SyncIcon, send: PaperAirplaneIcon, settings: GearIcon, 'triangle-alert': AlertIcon,
   user: PersonIcon, x: XIcon, zap: ZapIcon, lock: LockIcon, copy: CopyIcon, stop: SquareFillIcon, video: VideoIcon, claude: AgentIcon, dot: DotFillIcon,
   talk: MegaphoneIcon, 'pane-open': SidebarExpandIcon, 'pane-close': SidebarCollapseIcon, rocket: RocketIcon, undo: UndoIcon,
+  search: SearchIcon, home: HomeIcon, kebab: KebabHorizontalIcon, upload: UploadIcon, book: BookIcon, graph: GraphIcon, inbox: InboxIcon, list: ListUnorderedIcon,
 } satisfies Record<string, Octicon>;
 export type IconName = keyof typeof ICONS | 'mic';
 

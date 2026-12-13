@@ -5,15 +5,15 @@ import type {ChannelInfo, SkillInfo} from '../../../src/studio/api-types';
 import {api} from '../api';
 import {href, PAGE} from '../route';
 
-export function SkillsPage({channel}: {channel: ChannelInfo}) {
+export function SkillsPage({channel, inTab}: {channel: ChannelInfo; inTab?: boolean}) {
   const [skills, setSkills] = useState<SkillInfo[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => { api.skills(channel.id).then((r) => setSkills(r.skills), (e) => setErr(e.message)); }, [channel.id]);
   return (
-    <div className="st-page">
+    <div className={inTab ? 'st-stack' : 'st-page'}>
       <header className="st-head-title">
-        <Text variant="caption" tone="secondary">{channel.name}</Text>
-        <Text as="h1" variant="headline-m">Skills and rules</Text>
+        {!inTab && <Text variant="caption" tone="secondary">{channel.name}</Text>}
+        {!inTab && <Text as="h1" variant="headline-m">Skills and rules</Text>}
         <Text variant="body" tone="secondary">The video skills come from the platform and are the same for every channel; Claude loads them on every studio run. To make a skill behave differently for this channel, edit its playbook file, not the skill.</Text>
       </header>
       <Alert variant="info" title="Three layers, strongest first">
