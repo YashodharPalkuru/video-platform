@@ -37,7 +37,25 @@ export const Duration = z.object({
   padAfter: z.number().min(0).default(0.6),
 });
 
+/**
+ * The motion vocabulary (docs/standard.md §11). Every visual beat names how it moves, chosen from what the narration
+ * does: draw builds a shape or connection, reveal uncovers, enter brings in an object, travel moves a thing from A to
+ * B, count changes a number, transform turns one thing into another, highlight points at a part, camera moves
+ * attention to a named detail (at most once a scene), swap replaces the picture. Nothing pulses, breathes or zooms
+ * back and forth only to move: such motion is not a beat.
+ */
+export const MOTION_TYPES = ['draw', 'reveal', 'enter', 'travel', 'count', 'transform', 'highlight', 'camera', 'swap'] as const;
+export const MotionBeat = z.object({
+  /** When: "@marker", "@marker+0.4" or seconds. */
+  at: z.union([z.string(), z.number()]).optional(),
+  type: z.enum(MOTION_TYPES),
+  /** What changes on screen (one short line), e.g. "wire draws from browser to website". */
+  what: z.string().optional(),
+});
+
 export const Motion = z.object({
+  /** The scene's visual beats and how each moves (MOTION_TYPES). Checked by vp variety: no type over 30%, 5+ types. */
+  beats: z.array(MotionBeat).optional(),
   /** How the scene enters. Hard cuts are the default (reference style). */
   enter: z.enum(['cut', 'fade', 'slide']).default('cut'),
   /** Multiplies component animation durations. 1 = kit default. */

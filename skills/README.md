@@ -1,13 +1,14 @@
 # Video skills (channel-agnostic)
 
-Nine Claude skills that take a video from topic to report. They hold the **method**. Everything about one channel (audience, voice, reference channels, design frame, banned words, lessons) lives in that channel's repo and is read at run time.
+Ten Claude skills that take a video from topic to report. They hold the **method**. Everything about one channel (audience, voice, reference channels, design frame, banned words, lessons) lives in that channel's repo and is read at run time.
 
 | Order | Skill | In | Out (in the channel repo) |
 |---|---|---|---|
 | 1 | video-topics | niche, seeds | `topics/log.md`, `videos/<slug>/brief.md` |
 | 2 | video-research | brief or script | `videos/<slug>/research.md`, `claims.json` |
 | 3 | video-script | brief + research | `videos/<slug>/script.md`, `beats.md` (beat sheet) |
-| 4 | video-visuals | script | `videos/<slug>/visuals/`, final `storyboard.json` |
+| 3b | video-media | script + beat sheet | media files with licence records, `videos/<slug>/media/shots.json`, `media/sheet.png` |
+| 4 | video-visuals | script + shot list | `videos/<slug>/visuals/`, final `storyboard.json` |
 | 4b | video-assets | icon/diagram names from the gap check | `assets/icons/`, `assets/diagrams/`, `assets/index.json`, `assets/sheet.svg` |
 | 5 | video-localize | approved English storyboard | other languages filled, `localize/review.md` |
 | 6 | video-thumbnail | script or topic | `videos/<slug>/thumbnails/` |

@@ -31,7 +31,7 @@ await build({
 });
 
 // Runtime assets the CLI reads next to its own file.
-for (const f of walk(join(root, 'cli')).filter((f) => /\.(html|py|txt)$/.test(f) && !/\/test_[^/]*\.py$/.test(f))) cpSync(f, join(out, relative(root, f)));
+for (const f of walk(join(root, 'cli')).filter((f) => /\.(html|py|txt|swift)$/.test(f) && !/\/test_[^/]*\.py$/.test(f))) cpSync(f, join(out, relative(root, f)));
 
 // Types for the library entries (consumers typecheck against these).
 const tsc = spawnSync(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '-p', join(root, 'tsconfig.build.json')], {stdio: 'inherit'});

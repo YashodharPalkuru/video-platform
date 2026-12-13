@@ -11,7 +11,7 @@ import {parseModelRef, SESSION_AGENTS, type ModelRef} from '../agents/types';
  */
 /** `agent:model` runs another coding agent (src/agents): codex:gpt-6.2-sol, agy:gemini-4-carbon, gemini:flash. */
 const Model = z.string().min(1).regex(/^((claude|codex|agy|gemini):)?[\w.\-[\]]+$/, 'a model alias or id, e.g. sonnet, claude-opus-5-5 or codex:gpt-6.2-sol');
-const STEP = z.enum(['topic', 'research', 'script', 'visuals', 'thumbnail', 'localize', 'publish']);
+const STEP = z.enum(['topic', 'research', 'script', 'media', 'visuals', 'thumbnail', 'localize', 'publish']);
 /**
  * Platform defaults: what a channel gets when its channel.yaml says nothing. Chosen from measurement (12 Dec 2026):
  * the same Script brief on three models, two topics, three blind judges. Overall Sonnet 5.8, Opus 8.3, Fable 8.0
@@ -27,7 +27,7 @@ export const DEFAULT_MODELS = {
 /** "account": no --model flag, so the signed-in Claude account's own default model runs. */
 export const ACCOUNT_DEFAULT = 'account';
 
-export const MODEL_STEPS = ['topic', 'research', 'script', 'visuals', 'thumbnail', 'localize', 'publish'] as const;
+export const MODEL_STEPS = ['topic', 'research', 'script', 'media', 'visuals', 'thumbnail', 'localize', 'publish'] as const;
 export const Models = z.object({
   /** One model for every Claude run of this channel (steps, scene fixes, lead, review). The entries below are kept but not used while this is set. */
   all: Model.optional(),

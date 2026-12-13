@@ -13,7 +13,9 @@ import {configureQuantities, expandNarration, expandText} from '../engine/quanti
 import {stripMarkers, Storyboard} from '../schema/storyboard';
 import {buildPlan} from '../engine/plan';
 import {FREE_PROVIDERS} from '../engine/gates';
-import {paceGate, varietyGate, mediaGate, type GateCheck} from '../standard/early';
+import {paceGate, varietyGate, mediaGate, shotsGate, type GateCheck} from '../standard/early';
+import {checkShots, ShotList} from '../media/shots';
+import {classify} from '../media/licence';
 import {checkVariety} from '../standard/variety';
 import {checkMedia, mediaRefs, MediaRecord} from '../media/record';
 import {describeUsage, libraryCatalogue, libraryUsage} from '../standard/library';
@@ -102,11 +104,25 @@ export const approvalBlock = (s: {id: string; standard?: Api.StepStandard; check
  */
 /** Languages written in a non-Latin script: their voice must not speak mostly Latin words. */
 const NON_LATIN = new Set(['hi', 'te', 'ta', 'kn', 'ml', 'bn', 'mr', 'gu', 'pa', 'or', 'ur', 'ar', 'fa', 'he', 'ru', 'uk', 'el', 'th', 'ja', 'zh', 'ko']);
+const readTextSafe = (p: string) => { try { return readFileSync(p, 'utf8'); } catch { return undefined; } };
 export const earlyChecks = (root: string, ch: Channel, slug: string, langs: string[], rawSb: any): Record<string, GateCheck[]> => {
   const out: Record<string, GateCheck[]> = {};
   // Write stage: `vp check --script --report` (the Fact check step) leaves its result for the studio.
   const fs = readJsonSafe(join(root, ch.paths.out, slug, 'facts-script.json'));
   if (fs && typeof fs.ok === 'boolean' && Array.isArray(fs.fails)) out.claims = [{at: 'script', ok: fs.ok, fails: fs.fails.map(String), estimated: false, fix: fs.fix ?? null}];
+  // Media step: the shot list covers the video and every pick is present and cleared (vp media shots, same rules).
+  const shotsFile = join(root, ch.paths.videos, slug, 'media', 'shots.json');
+  if (existsSync(shotsFile)) {
+    const list = ShotList.safeParse(readJsonSafe(shotsFile));
+    const pub = join(root, ch.remotion.publicDir);
+    const ids = ((rawSb?.scenes ?? []) as {id: string}[]).map((x) => x.id);
+    const scenes = ids.length ? ids : [...new Set([...(readTextSafe(join(root, ch.paths.videos, slug, 'beats.md')) ?? '').matchAll(/\b([a-z]+-\d{2})\b/g)].map((m) => m[1]))];
+    out.media = [shotsGate(list.success ? checkShots(list.data, scenes, (f) => {
+      if (!existsSync(join(pub, f))) return {exists: false, status: 'missing'};
+      const rec = MediaRecord.safeParse(readJsonSafe(join(pub, dirname(f), basename(f).replace(/\.[^.]+$/, '') + '.json')));
+      return {exists: true, status: rec.success ? classify(rec.data).status : 'unrecorded'};
+    }) : {ok: false, fails: [`media/shots.json does not parse: ${list.error.issues[0]?.message}`]})];
+  } else out.media = [shotsGate(null)];
   const parsed = rawSb ? Storyboard.safeParse(rawSb) : null;
   if (!parsed?.success) return out;
   const sb = parsed.data;

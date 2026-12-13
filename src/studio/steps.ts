@@ -59,7 +59,12 @@ export const STEPS: StepDef[] = [
     outputs: [{label: 'Script', path: '{videos}/{slug}/script.md', kind: 'md'}, {label: 'Beat sheet', path: '{videos}/{slug}/beats.md', kind: 'md'}]},
   {id: 'claims', stage: 'write', needs: ['script'], name: 'Fact check', runner: 'vp', vp: ['check', '{slug}', '--script', '--report'], platformVp: true, gate: 'Every number in the script traces to a sourced claim; tick verified',
     outputs: [{label: 'Claims sheet', path: '{videos}/{slug}/claims.json', kind: 'claims'}, {label: 'Fact check', path: '{out}/{slug}/facts-script.json', kind: 'json'}]},
-  {id: 'visuals', stage: 'picture', needs: ['script'], name: 'Visuals', runner: 'claude', skill: 'video-visuals', gate: 'Approve the style frames and the storyboard', vpApprove: 'script',
+  {id: 'media', stage: 'picture', needs: ['script'], name: 'Media', runner: 'claude', skill: 'video-media', gate: 'The real images, screenshots and cutouts fit the story and are cleared to use',
+    outputs: [
+      {label: 'Shot list', path: '{videos}/{slug}/media/shots.json', kind: 'json'},
+      {label: 'Media sheet', path: '{videos}/{slug}/media/sheet.png', kind: 'image'},
+    ]},
+  {id: 'visuals', stage: 'picture', needs: ['script', 'media'], name: 'Visuals', runner: 'claude', skill: 'video-visuals', gate: 'Approve the style frames and the storyboard', vpApprove: 'script',
     outputs: [
       {label: 'Visual plan', path: '{videos}/{slug}/visuals/visual-plan.md', kind: 'md'},
       {label: 'Style frames', path: '{videos}/{slug}/visuals/frames/*.png', kind: 'image'},
@@ -73,7 +78,7 @@ export const STEPS: StepDef[] = [
     outputs: [{label: 'Voice manifest', path: '{public}/voice/{slug}/{lang}/manifest.json', kind: 'json', perLang: true}]},
   {id: 'stills', stage: 'produce', needs: ['voice'], lane: true, laneNeeds: 'localize', name: 'Stills', runner: 'vp', vp: ['stills', '{slug}'], platformVp: true, gate: 'Every scene reads at a glance',
     outputs: [{label: 'Contact sheet', path: '{out}/{slug}/{lang}/contact-sheet.png', kind: 'image', perLang: true}]},
-  {id: 'render', stage: 'produce', needs: ['voice'], lane: true, laneNeeds: 'localize', name: 'Render', runner: 'vp', vp: ['render', '{slug}', '--draft'], platformVp: true, gate: 'Watch it end to end',
+  {id: 'render', stage: 'produce', needs: ['voice', 'stills'], lane: true, laneNeeds: 'localize', name: 'Render', runner: 'vp', vp: ['render', '{slug}', '--draft'], platformVp: true, gate: 'Watch it end to end',
     outputs: [{label: 'Video', path: ['{out}/{slug}/{lang}/{slug}-{lang}.mp4', '{out}/{slug}/{lang}/{slug}-{lang}-draft.mp4'], kind: 'video', perLang: true},
       {label: 'Captions', path: '{out}/{slug}/{lang}/{slug}-{lang}.srt', kind: 'text', perLang: true}]},
   {id: 'check', stage: 'produce', needs: ['render'], lane: true, name: 'Check', runner: 'vp', vp: ['check', '{slug}', '--stage', 'voice'], platformVp: true, gate: 'Pacing, standard and fact checks pass',

@@ -7,7 +7,9 @@ import {validateStoryboard} from '../src/engine/validate';
 import {buildPlan} from '../src/engine/plan';
 import {z} from 'zod';
 
-const rules = Channel.parse({version: 1, name: 'T'}).standard.variety;
+const defaults = Channel.parse({version: 1, name: 'T'}).standard.variety;
+// The v1.2/1.3 rules alone; the v1.4 rules (sound, presenter, motion, media reuse) have their own tests below.
+const rules = {...defaults, minSfxShare: null, sfxAtTransitions: null, characterPerSection: null, maxMotionShare: null, minMotionTypes: null, maxCameraPerScene: null, maxMediaReuse: null};
 type S = {id: string; component: string; ground?: string; transition?: string; src?: string};
 const board = (scenes: S[], ground = 'ink') => Storyboard.parse({
   version: 1, meta: {slug: 'v', title: {en: 'V'}, ground},
@@ -83,7 +85,26 @@ test('old storyboards: deprecated meta.theme reads as the default ground (dark -
 
 test('variety: drafts with no real media fail with the fix named', () => {
   const r = checkVariety(same, rules);
-  assert.match(r.fails.join('\n'), /real media in 0 of 16 scenes \(0%, need 20%\+\)/);
+  assert.match(r.fails.join('\n'), /real media in 0 of 16 scenes \(0%, need 30%\+\)/);
   assert.match(r.fails.join('\n'), /16 scenes in a row without real media from cold-01 \(max 6\)/);
   assert.equal(varietyStats(same).mediaScenes, 0);
+});
+
+test('variety v1.4: one motion everywhere, a reused photo and no presenter fail with the fix named', () => {
+  const ids = ['cold-01', 'cold-02', 'cold-03', 'mech-01', 'mech-02', 'mech-03', 'twist-01', 'twist-02', 'twist-03', 'close-01', 'close-02', 'close-03'];
+  const mk = (types: string[][], comp = (i: number) => (i % 3 === 0 ? 'Character' : `C${i}`), src = (i: number) => `media/p${i % 2 ? 1 : i}.jpg`) => Storyboard.parse({
+    version: 1, meta: {slug: 'v', title: {en: 'V'}},
+    scenes: ids.map((id, i) => ({id, component: comp(i), props: {media: {src: src(i)}}, motion: {beats: types[i].map((type) => ({type}))}})),
+  });
+  const only = {...defaults, maxGroundRun: null, minGrounds: null, sectionChangesGround: null, transitionAtSections: null, maxComponentShare: null, maxComponentRun: null, minSfxShare: null, sfxAtTransitions: null, maxNoMediaRun: null};
+  const bad = checkVariety(mk(ids.map(() => ['camera', 'camera']), () => 'Diagram'), only);
+  const f = bad.fails.join('\n');
+  assert.match(f, /media\/p1\.jpg in 6 scenes/);
+  assert.match(f, /no presenter scene in sections cold, mech, twist, close/);
+  assert.match(f, /motion "camera" in 24 of 24 beats/);
+  assert.match(f, /1 motion types/);
+  assert.match(f, /more than 1 camera beat in cold-01/);
+  const kinds = ['draw', 'reveal', 'enter', 'travel', 'count', 'transform', 'highlight', 'camera', 'swap'];
+  const good = checkVariety(mk(ids.map((_, i) => [kinds[i % 9], kinds[(i + 4) % 9]]), undefined, (i) => `media/p${i}.jpg`), only);
+  assert.deepEqual(good.fails, []);
 });

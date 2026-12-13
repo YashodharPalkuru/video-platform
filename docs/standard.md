@@ -55,11 +55,13 @@ standard:
 ## 1. Pace
 
 1. **Nothing frozen for more than 1.5 s.** Hard limit.
-2. **A big change at least every 2.8 s** (aim for 1.6–2.8 s). Small motion (ticking numbers, pulses, a drifting
-   background) fills the time between so rule 1 holds.
+2. **A big change at least every 2.8 s** (aim for 1.6–2.8 s). Small content motion (a number ticking, a line
+   drawing, an object travelling) fills the time between so rule 1 holds. Never a zoom in and out, a pulse or a
+   colour flip that repeats only to move (§11).
 3. **One big beat per clause**, landing on the word it is about (script: a `{#marker}` per clause, about one every
    1.5–2 s of speech).
-4. **Big, not busy.** A beat changes at least 1% of the screen (a word, a card, a shape, a camera move). Thin lines and
+4. **Big, not busy.** A beat changes at least 1% of the screen and shows something new (a word, a card, a shape, an
+   object, a photo). Thin lines and
    small dots decorate; they never carry a beat alone.
 5. **The background is never dead:** a slow drift, grid or texture keeps a held shot alive.
 6. **Pull back to the whole picture** at least once per section, after a close-up resolves.
@@ -197,8 +199,48 @@ and media the video uses out of what is available.
    never more than 6 scenes in a row without one (`maxNoMediaRun`). A scene counts when any prop names a media file
    (`media/<file>.jpg`, `.png`, `.gif`, `.mp4`...); `vp media check` then gates its licence ([media.md](media.md)).
 
+6. **Each image once or twice.** No media file in more than 2 scenes (`maxMediaReuse`): a photo in six scenes reads as
+   a placeholder. A photo is the subject or one side of a split; never wallpaper under a diagram or chart.
+7. **The presenter in every section** (`characterPerSection`), when the channel has a character component
+   (`characterComponents`, default Character and Avatar).
+8. **Sound follows the picture.** Sound cues in at least half the scenes (`minSfxShare` 0.5) and one after every
+   sounded transition (`sfxAtTransitions`); `vp sfx <video> --write` proposes them.
+
 Section = `scene.section`, else the scene id before the first `-` (`mech-03` → `mech`). Ground = `scene.ground`, else
 `meta.ground` (default `light`).
+
+## 11. Motion vocabulary (v1.4)
+
+Every visual beat names how it moves (`scene.motion.beats`: `{at, type, what}`), chosen from what the narration does.
+One motion everywhere (the same reframe on every beat) was the biggest complaint about the first rich drafts.
+
+| Type | When the narration... |
+|---|---|
+| draw | builds a shape, path or connection |
+| reveal | uncovers something hidden |
+| enter | brings in a new object or photo |
+| travel | moves a thing from A to B |
+| count | changes a number |
+| transform | turns one thing into another |
+| highlight | points at a part |
+| camera | moves attention to a named detail (at most once a scene) |
+| swap | replaces the whole picture |
+
+Gate (`vp variety`): every scene declares its beats, no type in more than 30% of beats (`maxMotionShare`), at least 5
+types per video (`minMotionTypes`), at most one camera beat per scene (`maxCameraPerScene`). Nothing zooms back and
+forth, pulses, breathes or flips colour on a cycle: that is filler, not a beat.
+
+## 12. Media step and gates before render (v1.4)
+
+Real media is found before the storyboard is planned: the Media step (skill video-media) writes
+`videos/<slug>/media/shots.json` from the script, fetches licensed photos (`vp media search/get`), takes real
+screenshots (`vp media capture`) and cutouts (`vp media cutout`, macOS Vision). Gate `vp media shots`: real media for
+35%+ of scenes, every section, 2+ cutouts, no pick in more than 2 scenes, every file present with an ok licence.
+
+Render never finds a new failure. Each render check has an earlier gate: narration speed at Voice (the voice is
+slowed to 3 wpm under `maxWpm` before anything else reads it), pace at Visuals (storyboard) and Stills (a quick render,
+held 0.4 s under `maxBeatGapS` because the draft measured up to 0.8 s longer), framing at Stills. Render waits for Stills
+to pass.
 
 ## How it is measured (`cli/motion_bench.py`)
 
@@ -225,6 +267,10 @@ Section = `scene.section`, else the scene id before the first `-` (`mech-03` →
 - Sizes, type and "no text over the hero" are checked by eye on the contact sheet (`vp stills`) and by the blind audit (§9).
 
 ## Changelog
+
+- **v1.4 (2026-12-13)**: §11 motion vocabulary gate; §10 rules 6-8 (media reuse, presenter per section, sound on by
+  default); real media share 30%; §12 Media step (`vp media shots/capture/cutout/sheet`); Voice fits narration speed;
+  Stills pace margin 0.4 s; Render waits for Stills.
 
 - **v1.3 addition (2026-12-13)**: no video light/dark mode. `meta.theme` is deprecated (read as `meta.ground`:
   dark → ink); scenes pick grounds. Thumbnails pick light or dark on their own (§4, §7).

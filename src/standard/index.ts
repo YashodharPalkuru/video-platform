@@ -74,7 +74,7 @@ export const standardOverrides = (std: Standard): string[] => {
   for (const k of ['maxFrozenS', 'maxBeatGapS', 'maxWpm'] as const) if (std.pace[k] !== d.pace[k]) out.push(`pace.${k}`);
   for (const k of ['solid', 'focalBand'] as const) if (!same(std.framing[k], d.framing[k])) out.push(`framing.${k}`);
   if (std.maxEmptyPanel !== d.maxEmptyPanel) out.push('maxEmptyPanel');
-  for (const k of Object.keys(d.variety) as (keyof typeof d.variety)[]) if (std.variety[k] !== d.variety[k]) out.push(`variety.${k}`);
+  for (const k of Object.keys(d.variety) as (keyof typeof d.variety)[]) if (!same(std.variety[k], d.variety[k])) out.push(`variety.${k}`);
   for (const k of ['solid', 'focalBand'] as const) if (!same(std.vertical.framing[k], d.vertical.framing[k])) out.push(`vertical.framing.${k}`);
   return out;
 };

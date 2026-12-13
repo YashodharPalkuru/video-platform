@@ -10,11 +10,15 @@
  *   vp media list [--json]
  *   vp media inbox --licence paid --service S [--plan P]   record every unrecorded file dropped in <media.dir>/inbox/
  *   vp media ai-brief "<subject>" [--style engraving|sticker|flat|blueprint]   prompt for a non-realistic AI prop
+ *   vp media cutout <file> [--as name]       subject cut out (macOS Vision) to a transparent PNG; licence carried from the parent
+ *   vp media capture <url> --as name [--width 1600 --height 1000]   real screenshot of a page (headless Chrome), licence "screenshot"
+ *   vp media shots <video> [--json]          gate for the Media step: the shot list covers the video and every pick is cleared
+ *   vp media sheet <video>                   contact sheet of the picks -> videos/<slug>/media/sheet.png
  * Files live in <remotion.publicDir>/<media.dir>/ (default public/media); storyboards refer to them as "media/<file>".
  */
 import {createHash} from 'node:crypto';
 import {copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
-import {basename, extname, join, relative, resolve} from 'node:path';
+import {basename, dirname, extname, join, relative, resolve} from 'node:path';
 import {loadChannel, storyboardPath} from './channel';
 import {loadStoryboard} from './remotion';
 import {MediaRecord, checkMedia, creditLine, kindOfFile, mediaRefs, MEDIA_EXT} from '../src/media/record';
@@ -22,6 +26,8 @@ import {LICENCES, Licence, classify} from '../src/media/licence';
 import {PROVIDERS, PROVIDER_IDS, search, type Hit, type ProviderId} from '../src/media/providers';
 import {AI_STYLES, aiPrompt, checkAiPrompt, type AiStyle} from '../src/media/ai';
 import {renameSync} from 'node:fs';
+import {capture, cutout, sheet} from './media-tools';
+import {checkShots, ShotList} from '../src/media/shots';
 
 const [cmd, ...args] = process.argv.slice(2);
 const VALUED = new Set(['--style', '--provider', '--kind', '--limit', '--as', '--licence', '--source', '--author', '--title', '--service', '--plan', '--ai', '--by', '--note', '--from']);
@@ -52,6 +58,18 @@ function writeRecord(rec: MediaRecord) {
   writeFileSync(recordPath(rec.file), JSON.stringify(MediaRecord.parse(rec), null, 2) + '\n');
 }
 const showVerdict = (rec: MediaRecord) => { const v = classify(rec); return `${v.status.toUpperCase()}${v.reasons.length ? ': ' + v.reasons.join('; ') : ''}`; };
+
+/** Scene ids of a video: the storyboard's when it exists, else beats.md (one scene per line, id first), else script.md. */
+function sceneIdsOf(videoDir: string): string[] {
+  const sb = join(videoDir, 'storyboard.json');
+  if (existsSync(sb)) { try { return (JSON.parse(readFileSync(sb, 'utf8')).scenes ?? []).map((s: {id: string}) => s.id); } catch { /* fall through */ } }
+  for (const f of ['beats.md', 'script.md']) {
+    const p = join(videoDir, f); if (!existsSync(p)) continue;
+    const ids = [...new Set([...readFileSync(p, 'utf8').matchAll(/\b([a-z]+-\d{2})\b/g)].map((m) => m[1]))];
+    if (ids.length) return ids;
+  }
+  return [];
+}
 
 async function main() {
   switch (cmd) {
@@ -89,6 +107,59 @@ async function main() {
       writeRecord(rec);
       console.log(`saved ${cfg.dir}/${file}  ${showVerdict(rec)}\nuse it as src="${cfg.dir}/${file}" (Photo, Broll, Gif, Cutout)`);
       break;
+    }
+
+    case 'cutout': {
+      const src = positional[0] ?? fail('usage: vp media cutout <file> [--as name]');
+      const from = existsSync(src) ? src : join(dir, basename(src));
+      if (!existsSync(from)) fail(`no file ${src}`);
+      const parent = readRecord(from).record ?? fail(`${basename(from)} has no licence record: get it with vp media get, or vp media add first`);
+      const file = `${slug(opt('as') ?? `${basename(from, extname(from))}-cut`)}.png`;
+      const target = join(dir, file);
+      console.log(cutout(from, target));
+      const rec: MediaRecord = {...parent, file, kind: 'cutout', derivedFrom: parent.file, fetchedAt: now(), sha256: sha(target)};
+      writeRecord(rec);
+      console.log(`saved ${cfg.dir}/${file}  ${showVerdict(rec)}\nuse it as a Cutout (sticker border) or on any ground`);
+      break;
+    }
+
+    case 'capture': {
+      const url = positional[0] ?? fail('usage: vp media capture <url> --as name [--width 1600 --height 1000]');
+      const name = opt('as') ?? fail('--as <name> is required');
+      const file = `${slug(name)}.png`;
+      const target = join(dir, file);
+      mkdirSync(dir, {recursive: true});
+      capture(url, target, {width: Number(opt('width') ?? 1600), height: Number(opt('height') ?? 1000)});
+      const host = new URL(url).hostname.replace(/^www\./, '');
+      const rec: MediaRecord = {file, kind: 'photo', title: `${host} (screenshot)`, source: {provider: 'capture', url}, author: host, licence: 'screenshot',
+        credit: `Screenshot: ${host}`, people: flag('people') || undefined, logos: flag('logos') || undefined, fetchedAt: now(), sha256: sha(target)};
+      writeRecord(rec);
+      console.log(`saved ${cfg.dir}/${file}  ${showVerdict(rec)}\nshow it inside the kit's Browser frame (shot: "${cfg.dir}/${file}")`);
+      break;
+    }
+
+    case 'shots':
+    case 'sheet': {
+      const v = positional[0] ?? fail(`usage: vp media ${cmd} <video>`);
+      const sbFile = storyboardPath(v);
+      const videoDir = dirname(sbFile);
+      const shotsFile = join(videoDir, 'media', 'shots.json');
+      if (!existsSync(shotsFile)) fail(`no shot list: ${relativeTo(shotsFile)} (the Media step writes it)`, 1);
+      const list = ShotList.parse(JSON.parse(readFileSync(shotsFile, 'utf8')));
+      const scenes = sceneIdsOf(videoDir);
+      const look = (f: string) => { const p = join(publicDir, f); const r = existsSync(p) ? readRecord(p) : {}; return {exists: existsSync(p), record: r.record, error: r.error}; };
+      if (cmd === 'sheet') {
+        const tiles = list.shots.flatMap((s) => (s.pick ? [s.pick] : s.candidates.slice(0, 1)).filter((f) => look(f).exists).map((f) => ({file: join(publicDir, f), label: `${s.scene} · ${basename(f)}`})));
+        const out = join(videoDir, 'media', 'sheet.png');
+        sheet(tiles, out);
+        console.log(`${tiles.length} picks -> ${relativeTo(out)}`);
+        break;
+      }
+      const r = checkShots(list, scenes, (f) => { const l = look(f); return {exists: l.exists, status: l.record ? classify(l.record).status : l.error ? 'invalid' : 'unrecorded'}; });
+      if (json) { console.log(JSON.stringify(r, null, 2)); process.exit(r.ok ? 0 : 1); }
+      console.log(`shots: ${r.stats.shots} for ${r.stats.scenesCovered} of ${r.stats.scenes} scenes (${Math.round(r.stats.coverage * 100)}%), ${r.stats.files} files, sections ${r.stats.sectionsCovered}/${r.stats.sections}  ${r.ok ? 'PASS' : 'FAIL'}`);
+      for (const f of r.fails) console.log(`  - ${f}`);
+      process.exit(r.ok ? 0 : 1);
     }
 
     case 'add': {

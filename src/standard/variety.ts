@@ -10,7 +10,7 @@ import {defaultGround} from '../schema/storyboard';
 import {mediaRefs} from '../media/record';
 import {soundStats} from '../audio/cues';
 
-type VarietyScene = {id: string; component: string; ground?: string; section?: string; motion?: {transition?: string}; sfx?: {sound: string; at?: string | number}[]; props?: unknown};
+type VarietyScene = {id: string; component: string; ground?: string; section?: string; motion?: {transition?: string; beats?: {type: string; at?: string | number}[]}; sfx?: {sound: string; at?: string | number}[]; props?: unknown};
 type VarietyBoard = {meta: {ground?: string; theme?: string}; scenes: VarietyScene[]};
 export type VarietyRules = Standard['variety'];
 
@@ -27,6 +27,11 @@ export type VarietyStats = {
   /** Scenes that show a real media file (vp media), and the longest run without one: [length, first scene id]. */
   mediaScenes: number;
   longestNoMediaRun: [number, string];
+  /** Scenes each media file appears in. */
+  mediaUse: Record<string, string[]>;
+  /** Motion beats by type, and scenes that declare none. */
+  motions: Record<string, number>;
+  noMotion: string[];
 };
 export type VarietyResult = {ok: boolean; skipped: boolean; fails: string[]; stats: VarietyStats};
 
@@ -77,6 +82,9 @@ export const varietyStats = (sb: VarietyBoard): VarietyStats => {
     scenes: sb.scenes.length, grounds: count(gs), longestGroundRun: longestRun(gs, ids), components: count(cs),
     longestComponentRun: longestRun(cs, ids), sections: [...new Set(secs)], sectionChanges,
     mediaScenes: ms.filter((m) => m === 'y').length, longestNoMediaRun: longestRunOf(ms, ids, 'n'),
+    mediaUse: sb.scenes.reduce<Record<string, string[]>>((m, s) => { for (const f of new Set(mediaRefs({scenes: [s]}).map((r) => r.path))) (m[f] ??= []).push(s.id); return m; }, {}),
+    motions: count(sb.scenes.flatMap((s) => (s.motion?.beats ?? []).map((b) => b.type))),
+    noMotion: sb.scenes.filter((s) => !s.motion?.beats?.length).map((s) => s.id),
   };
 };
 
@@ -108,6 +116,23 @@ export const checkVariety = (sb: VarietyBoard, rules: VarietyRules): VarietyResu
     const snd = soundStats(sb);
     if (rules.minSfxShare != null && snd.scenesWithSfx / stats.scenes < rules.minSfxShare) fails.push(`sound cues in ${snd.scenesWithSfx} of ${stats.scenes} scenes (${Math.round((snd.scenesWithSfx / stats.scenes) * 100)}%, need ${Math.round(rules.minSfxShare * 100)}%+): run vp sfx <video> --write, then adjust`);
     if (rules.sfxAtTransitions && snd.silentTransitions.length) fails.push(`transition with no sound after: ${snd.silentTransitions.join(', ')} (vp sfx <video> --write)`);
+  }
+  if (rules.maxMediaReuse != null) for (const [f, at] of Object.entries(stats.mediaUse)) if (at.length > rules.maxMediaReuse) fails.push(`${f} in ${at.length} scenes (${at.join(', ')}; max ${rules.maxMediaReuse}): find a different image for the others (vp media search)`);
+  if (rules.characterPerSection) {
+    const isChar = (s: VarietyScene) => rules.characterComponents.includes(s.component) || !!(s.props && typeof s.props === 'object' && 'character' in (s.props as object));
+    const without = stats.sections.filter((sec) => !sb.scenes.some((s) => sectionOf(s) === sec && isChar(s)));
+    if (without.length) fails.push(`no presenter scene in section${without.length > 1 ? 's' : ''} ${without.join(', ')}: add one ${rules.characterComponents[0]} scene each (a question, a reaction, pointing at the key object)`);
+  }
+  if (rules.maxMotionShare != null || rules.minMotionTypes != null || rules.maxCameraPerScene != null) {
+    if (stats.noMotion.length) fails.push(`scenes with no motion.beats: ${stats.noMotion.slice(0, 12).join(', ')}${stats.noMotion.length > 12 ? '...' : ''} (name each beat's motion: draw, reveal, enter, travel, count, transform, highlight, camera, swap)`);
+    const total = Object.values(stats.motions).reduce((a, b) => a + b, 0);
+    if (total && rules.maxMotionShare != null) for (const [t, n] of Object.entries(stats.motions)) if (n / total > rules.maxMotionShare) fails.push(`motion "${t}" in ${n} of ${total} beats (${Math.round((n / total) * 100)}%, max ${Math.round(rules.maxMotionShare * 100)}%): move some beats another way`);
+    const kinds = Object.keys(stats.motions).length;
+    if (total && rules.minMotionTypes != null && kinds < rules.minMotionTypes) fails.push(`${kinds} motion types (${Object.keys(stats.motions).join(', ')}), need ${rules.minMotionTypes}+`);
+    if (rules.maxCameraPerScene != null) {
+      const many = sb.scenes.filter((s) => (s.motion?.beats ?? []).filter((b) => b.type === 'camera').length > rules.maxCameraPerScene!).map((s) => s.id);
+      if (many.length) fails.push(`more than ${rules.maxCameraPerScene} camera beat in ${many.join(', ')}: one move to a named detail per scene`);
+    }
   }
   const [c, cn, cAt] = stats.longestComponentRun;
   if (rules.maxComponentRun != null && cn > rules.maxComponentRun) fails.push(`${c} ${cn} times in a row from ${cAt} (max ${rules.maxComponentRun})`);

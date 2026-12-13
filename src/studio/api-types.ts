@@ -27,7 +27,7 @@ export type StepState = {
   outdatedBy?: string;
 };
 export type StageId = 'plan' | 'write' | 'picture' | 'produce' | 'publish';
-export type GateCheck = {at: 'script' | 'visuals' | 'localize' | 'voice' | 'stills'; ok: boolean; fails: string[]; estimated: boolean; fix: {step: string; instruction: string} | null; advice?: string; summary?: string; lang?: string; scenes?: string[]};
+export type GateCheck = {at: 'script' | 'media' | 'visuals' | 'localize' | 'voice' | 'stills'; ok: boolean; fails: string[]; estimated: boolean; fix: {step: string; instruction: string} | null; advice?: string; summary?: string; lang?: string; scenes?: string[]};
 export type SceneState = {
   id: string; section?: string; component: string; note?: string;
   narration: Record<string, string>; text: Record<string, Record<string, string>>;

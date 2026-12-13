@@ -11,7 +11,7 @@ import type {Plan, PlannedScene} from '../engine/plan';
 import type {Standard} from '../schema/channel';
 import {speechWpm} from './index';
 
-export type GateAt = 'script' | 'visuals' | 'localize' | 'voice' | 'stills';
+export type GateAt = 'script' | 'media' | 'visuals' | 'localize' | 'voice' | 'stills';
 export type GateCheck = {
   at: GateAt; ok: boolean;
   /** Plain-language failures, one per problem. */
@@ -85,7 +85,7 @@ export const paceGate = (plan: Plan, std: Standard, o: {estimated: boolean; at: 
   // 20 left the rest failing on the next check).
   const named = long.map((g) => `${g.id} ${g.seconds}s${g.from ? ` from ${g.from}s` : ''} of ${g.sceneSeconds}s`).join('; ');
   const instruction = long.length
-    ? `The visual standard allows at most ${max}s without a new visual beat and ${std.pace.maxFrozenS}s of a frozen frame. ${long.length} scene${long.length > 1 ? 's' : ''} break it${o.lang ? ` in ${o.lang}` : ''}${o.estimated ? ' (estimated from the script length)' : ''}, as "scene longest-gap from-when of scene-length": ${named}. ${PACE_RULE} \`vp pace <video>\` runs this same check: run it after your edits until it passes. In storyboard.json give each one more beats (time props such as at / revealAt tied to narration markers, builds, counters, sound cues) or split it into shorter scenes. Keep motion.drift on. Do not change the narration.${bareNote ? ` ${bareNote}` : ''}`
+    ? `The visual standard allows at most ${max}s without a new visual beat and ${std.pace.maxFrozenS}s of a frozen frame. ${long.length} scene${long.length > 1 ? 's' : ''} break it${o.lang ? ` in ${o.lang}` : ''}${o.estimated ? ' (estimated from the script length)' : ''}, as "scene longest-gap from-when of scene-length": ${named}. ${PACE_RULE} \`vp pace <video>\` runs this same check: run it after your edits until it passes. In storyboard.json give each one more beats (time props such as at / revealAt tied to narration markers, builds, counters, sound cues) or split it into shorter scenes. Each new beat must show new content (a new object, label, number, build or photo) and name its motion in motion.beats; never add camera zooms, pulses or restyles just to move. Do not change the narration.${bareNote ? ` ${bareNote}` : ''}`
     : '';
   return {
     at: o.at, lang: o.lang, ok: fails.length === 0, fails,
@@ -140,10 +140,13 @@ export const paceProbeGate = (r: PaceRuns, std: Standard, plan: {fps: number; sc
   const fails: string[] = [];
   const frozen = where(r.frozen), gaps = where(r.gaps);
   if (r.longestFrozenS > maxFrozenS) fails.push(`still ${r.longestFrozenS}s > ${maxFrozenS}s${frozen.length ? `: ${frozen.slice(0, 3).join(', ')}` : ''}`);
-  if (r.longestGapS > maxBeatGapS) fails.push(`gap ${r.longestGapS}s > ${maxBeatGapS}s${gaps.length ? `: ${gaps.slice(0, 3).join(', ')}` : ''}`);
+  // Stills samples a quick render; the draft has measured up to 0.8 s longer on the same storyboard, so Stills holds a
+  // margin: a storyboard that passes here passes at Render (a render failure means this gate was too loose).
+  const probeGap = +(maxBeatGapS - 0.4).toFixed(1);
+  if (r.longestGapS > probeGap) fails.push(`gap ${r.longestGapS}s > ${probeGap}s (Stills margin under ${maxBeatGapS}s)${gaps.length ? `: ${gaps.slice(0, 3).join(', ')}` : ''}`);
   const instruction = [
     'A quick render of the video (measured like the draft) misses the visual standard\'s pace.',
-    frozen.length ? `The picture holds completely still for over ${maxFrozenS}s in: ${list(frozen, 20)}. Keep something moving there (a slow push, a counter, a pulsing marker).` : '',
+    frozen.length ? `The picture holds completely still for over ${maxFrozenS}s in: ${list(frozen, 20)}. Give it real content that moves: a build, a counter that counts, an object that travels. Never a pulse or a camera zoom just to move.` : '',
     gaps.length ? `No new visual beat for over ${maxBeatGapS}s in: ${list(gaps, 20)}. Add beats tied to narration markers ({#name} + *At props) so a new element, label or change appears at least every ${maxBeatGapS}s, or split the scene.` : '',
     'Times are from the start of the video in this language. Do not change the narration.',
   ].filter(Boolean).join(' ');
@@ -176,3 +179,9 @@ export const mediaGate = (r: {ok: boolean; needsPerson: boolean; items: {path: s
     advice: pause.length ? `Check ${pause.map((i) => i.path).join(', ')}, then \`vp media clear <file> --by <name>\`` : undefined,
   };
 };
+
+/** Media: the shot list covers the video (vp media shots). Fails back to the Media step with every gap named. */
+export const shotsGate = (r: {ok: boolean; fails: string[]} | null): GateCheck => r
+  ? {at: 'media', ok: r.ok, fails: r.fails, estimated: false,
+    fix: r.ok ? null : {step: 'media', instruction: `The shot list misses the Media step's gate:\n${r.fails.map((f) => `- ${f}`).join('\n')}\nFind more with \`vp media search\` + \`vp media get\`, screens with \`vp media capture\`, cutouts with \`vp media cutout\`, then run \`vp media shots <video>\` until it passes and \`vp media sheet <video>\`.`}}
+  : {at: 'media', ok: false, fails: ['no media/shots.json yet'], estimated: false, fix: {step: 'media', instruction: 'Write videos/<slug>/media/shots.json (see the video-media skill), then run vp media shots <video>.'}};

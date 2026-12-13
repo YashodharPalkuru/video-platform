@@ -12,7 +12,7 @@
  */
 import {z} from 'zod';
 
-export const LICENCES = ['PD', 'CC0', 'CC-BY', 'CC-BY-SA', 'CC-BY-NC', 'CC-BY-ND', 'NASA', 'Pexels', 'Pixabay', 'Unsplash', 'paid', 'own', 'AI', 'rights-check', 'editorial', 'unknown'] as const;
+export const LICENCES = ['PD', 'CC0', 'CC-BY', 'CC-BY-SA', 'CC-BY-NC', 'CC-BY-ND', 'NASA', 'Pexels', 'Pixabay', 'Unsplash', 'paid', 'own', 'AI', 'screenshot', 'rights-check', 'editorial', 'unknown'] as const;
 export const Licence = z.enum(LICENCES);
 export type Licence = z.infer<typeof Licence>;
 
@@ -47,6 +47,9 @@ const BASE: Record<Licence, {status: Verdict['status']; credit: boolean; why: st
   'paid': {status: 'ok', credit: false, why: ''},
   'own': {status: 'ok', credit: false, why: ''},
   'AI': {status: 'ok', credit: false, why: ''},
+  // Our own screenshot of a public web page (vp media capture), shown as the page itself in a browser frame: credited
+  // to the site. A page with a person or a product shot on it still sets people/logos and pauses.
+  'screenshot': {status: 'ok', credit: true, why: ''},
   'rights-check': {status: 'pause', credit: true, why: 'rights vary per item (e.g. Library of Congress): read the rights statement and set the real licence'},
   'editorial': {status: 'block', credit: true, why: 'editorial-only licence: not for a commercial channel'},
   'unknown': {status: 'block', credit: false, why: 'no licence recorded: find it (vp media add --licence) or drop the file'},
