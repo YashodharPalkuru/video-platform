@@ -350,3 +350,39 @@ test('vp pace: the same check from the command line, exit 1 when a scene is too 
   assert.equal(j.ok, false);
   assert.ok(j.failing.includes(first.id));
 });
+
+test('video languages: the owner picks them per video; base always in; no choice keeps what the video had', async () => {
+  const {chosenLanguages, videoLanguages, writeVideoLanguages, readVideoConf} = await import('../src/studio/video-langs');
+  const {mkdtempSync} = await import('node:fs');
+  const {tmpdir} = await import('node:os');
+  const {join} = await import('node:path');
+  const ch = {languages: ['en', 'hi', 'te'], baseLanguage: 'en'};
+  assert.deepEqual(chosenLanguages(ch, []), ['en']);
+  assert.deepEqual(chosenLanguages(ch, ['te', 'xx', 'hi']), ['en', 'hi', 'te']);
+  assert.deepEqual(videoLanguages(ch, {}, ['en', 'hi']), ['en', 'hi'], 'no video.json: storyboard meta.langs');
+  assert.deepEqual(videoLanguages(ch, {}, undefined), ['en', 'hi', 'te'], 'no video.json, no storyboard: the channel list');
+  assert.deepEqual(videoLanguages(ch, {languages: ['en']}, ['en', 'hi', 'te']), ['en'], 'the owner choice wins over the storyboard');
+  const d = join(mkdtempSync(join(tmpdir(), 'vlang-')), 'v');
+  assert.deepEqual(writeVideoLanguages(d, ch, ['hi']), ['en', 'hi']);
+  assert.deepEqual(readVideoConf(d), {languages: ['en', 'hi']});
+});
+
+test('video languages: one chosen language skips Localize and the voice lanes of the others', async () => {
+  const {videoState} = await import('../src/studio/state');
+  const {mkdtempSync, mkdirSync, cpSync, writeFileSync, readFileSync} = await import('node:fs');
+  const {tmpdir} = await import('node:os');
+  const {join} = await import('node:path');
+  const {fileURLToPath} = await import('node:url');
+  const {loadChannelAt} = await import('../src/studio/state');
+  const root = join(mkdtempSync(join(tmpdir(), 'vlang2-')), 'chan');
+  cpSync(fileURLToPath(new URL('../examples/minimal', import.meta.url)), root, {recursive: true});
+  const ch = loadChannelAt(root);
+  const multi = {...ch, languages: ['en', 'es'], baseLanguage: 'en'} as typeof ch;
+  const before = videoState(root, multi, 'hello');
+  assert.deepEqual(before.langs, ['en', 'es']);
+  writeFileSync(join(root, multi.paths.videos, 'hello', 'video.json'), JSON.stringify({languages: ['en']}));
+  const one = videoState(root, multi, 'hello');
+  assert.deepEqual(one.langs, ['en']);
+  assert.equal(one.steps.find((s) => s.id === 'localize')!.status, 'skip');
+  assert.ok(!one.steps.some((s) => s.outputs.some((o) => o.lang === 'es')));
+});

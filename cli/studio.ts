@@ -24,6 +24,7 @@ import {Installer} from './studio-install';
 import {ChannelAnswers, platformPins, renderChannel, suggestedDir, writeChannel} from '../src/scaffold/channel';
 import type {ChannelProfile, IssueReport, NewChannel, RunState, VideoState} from '../src/studio/api-types';
 import {syncLead} from '../src/studio/lead';
+import {readVideoConf, videoLanguages, writeVideoLanguages} from '../src/studio/video-langs';
 import {approvalBlock, listVideos, loadChannelAt, safePath, videoState, videoSummary, type StepState} from '../src/studio/state';
 import {Comment, newCommentId, readApprovals, readComments, syncSignoffs, writeJson} from '../src/studio/review';
 import {stepById} from '../src/studio/steps';
@@ -90,7 +91,7 @@ const syncClaimsSignoff = (root: string, ch: ReturnType<typeof loadChannelAt>, v
   const sheet = JSON.parse(readFileSync(f, 'utf8'));
   // Autopilot's approvals are not human sign-offs: `vp check --stage voice|upload` still asks the owner.
   const approved = videoState(root, ch, slug).steps.filter((s) => s.status === 'approved' && s.decision && s.decision.by !== AUTOPILOT).map((s) => ({step: s.id, by: s.decision!.by, at: s.decision!.at}));
-  const next = syncSignoffs(sheet.signoff, approved, ch.languages, ch.baseLanguage);
+  const next = syncSignoffs(sheet.signoff, approved, videoLanguages(ch, readVideoConf(vdir), undefined), ch.baseLanguage);
   if (JSON.stringify(next) === JSON.stringify(sheet.signoff ?? {})) return;
   if (Object.keys(next).length) sheet.signoff = next; else delete sheet.signoff;
   writeJson(f, sheet);
@@ -466,6 +467,8 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: Client) 
       if (existsSync(vdir)) throw new HttpError(409, `videos/${slug} already exists`);
       mkdirSync(vdir, {recursive: true});
       const idea = String(b.idea ?? '').trim().slice(0, 4000);
+      // Languages this video is made in: the base language alone unless the owner picks more (they can add later). A one-language channel needs no choice.
+      if (ch.languages.length > 1) writeVideoLanguages(vdir, ch, Array.isArray(b.languages) ? b.languages.map(String) : []);
       writeFileSync(join(vdir, 'brief.md'), `# ${title}\n\n${idea ? `Idea from the owner: ${idea}\n\n` : ''}_Starter brief written by vp studio. Run the Topic step to turn it into a full brief._\n`);
       // Autopilot is the default way a video moves: it starts now unless the channel turned that off or Claude is missing.
       const auto = b.autopilot !== false && ch.autopilot.startOnNewVideo && runner.claudeInfo()?.available;
@@ -481,6 +484,16 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: Client) 
       }
       if (parts[5] === 'panels' && parts[6] && parts[7] && req.method === 'GET') {
         return send(res, 200, await panelView({root, channel: ch, channelId: parts[2], slug, platform: PLATFORM}, parts[6], parts[7]));
+      }
+      // Languages of this video: the owner adds (or drops) them any time; Autopilot then makes what is missing.
+      if (parts[5] === 'languages' && req.method === 'POST') {
+        if (!existsSync(vdir)) throw new HttpError(404, `no video ${slug}`);
+        const b = await readBody(req);
+        if (!Array.isArray(b.languages)) throw new HttpError(400, 'send {languages: ["en", ...]}');
+        const bad = b.languages.map(String).filter((l: string) => !ch.languages.includes(l));
+        if (bad.length) throw new HttpError(400, `${bad.join(', ')} not in this channel's languages (${ch.languages.join(', ')})`);
+        const languages = writeVideoLanguages(vdir, ch, b.languages.map(String));
+        return send(res, 200, {ok: true, languages, video: fullVideo(parts[2], root, ch, slug)});
       }
       if (parts[5] === 'decision' && req.method === 'POST') {
         const b = await readBody(req);

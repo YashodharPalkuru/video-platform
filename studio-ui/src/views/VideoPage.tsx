@@ -1,6 +1,6 @@
 /** One video: header with progress, Needs you, tabs (steps, scenes, watch, claims, comments, tools), and the Claude pane. */
 import {useCallback, useEffect, useMemo, useState} from 'react';
-import {Alert, Button, Icon, SegmentedControl, Sheet, Skeleton, Tabs, Text} from '../ui';
+import {Alert, Button, Checkbox, Dialog, Icon, SegmentedControl, Sheet, Skeleton, Tabs, Text, useToast} from '../ui';
 import type {ChannelInfo, Comment, VideoState} from '../../../src/studio/api-types';
 import {api} from '../api';
 import {go, Route} from '../route';
@@ -103,6 +103,7 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
             {video.langs.length > 1 && (
               <SegmentedControl label="Language" value={ctx.lang} onChange={setLang} options={video.langs.map((l) => ({value: l, label: langName(l)}))} />
             )}
+            <LanguagesButton ctx={ctx} languages={channel.languages ?? []} base={channel.baseLanguage ?? video.base} />
             {(!wide || !paneOpen) && <Button icon="refresh-cw" count={live || undefined} onClick={() => (wide ? setPaneOpen(true) : setSheet(true))} aria-expanded={wide ? paneOpen : sheet}>Activity</Button>}
           </div>
         </header>
@@ -115,6 +116,35 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
       {!wide && <Sheet open={sheet} onClose={() => setSheet(false)} title="Activity" side="right">{pane}</Sheet>}
       <ClaudeChat ctx={ctx} about={about} />
     </div>
+  );
+}
+
+/** Which languages this video is made in. Continue Autopilot after adding one: it makes what is missing (Localize, Voice, Stills). */
+function LanguagesButton({ctx, languages, base}: {ctx: VideoCtx; languages: string[]; base: string}) {
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  if (languages.length < 2) return null;
+  const others = languages.filter((l) => l !== base);
+  const save = async () => {
+    setBusy(true);
+    try { const r = await api.setLanguages(ctx.channel, ctx.slug, [base, ...picked]); ctx.setVideo(r.video); setOpen(false); toast('Languages saved', {variant: 'success'}); }
+    catch (e) { toast((e as Error).message, {variant: 'error'}); }
+    finally { setBusy(false); }
+  };
+  return (
+    <>
+      <Button icon="settings" onClick={() => { setPicked(ctx.video.langs.filter((l) => l !== base)); setOpen(true); }}>Languages</Button>
+      <Dialog open={open} onClose={() => setOpen(false)} title="Languages of this video"
+        actions={<><Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button><Button variant="primary" loading={busy} onClick={save}>Save</Button></>}>
+        <div className="st-stack" role="group" aria-label="Languages">
+          <Checkbox label={`${langName(base)} (the original)`} checked onCheckedChange={() => undefined} />
+          {others.map((l) => <Checkbox key={l} label={`Also ${langName(l)}`} checked={picked.includes(l)} onCheckedChange={(v) => setPicked(v ? [...picked, l] : picked.filter((x) => x !== l))} />)}
+          <Text variant="body-s" tone="secondary">After adding a language press Continue Autopilot: it translates and voices it, which uses Claude. Taking one away stops work on it; files already made stay.</Text>
+        </div>
+      </Dialog>
+    </>
   );
 }
 

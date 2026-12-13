@@ -24,6 +24,7 @@ import type {AgentsConfig} from '../src/agents/config';
 import {routedExecutor} from './run-exec';
 import {standardFor} from '../src/standard';
 import {scopedPrompt} from '../src/studio/scope';
+import {readVideoConf, videoLanguages} from '../src/studio/video-langs';
 import {claudeBin, claudeStatus, type ClaudeStatus} from '../src/studio/setup';
 
 export type RunnerOpts = {platform: string; design?: string; workspace: string};
@@ -146,6 +147,14 @@ export class Runner {
   }
 
   /** Queue a step (vp or Claude) or an extension action: one job in a new queue, run in this process. */
+  /** Languages this video is made in (its video.json choice, else its storyboard, else the channel's list). */
+  videoLangs(root: string, ch: Channel, slug: string): string[] {
+    const vdir = join(root, ch.paths.videos, slug);
+    let sbLangs: string[] | undefined;
+    try { sbLangs = JSON.parse(readFileSync(join(vdir, 'storyboard.json'), 'utf8'))?.meta?.langs; } catch { /* no storyboard yet */ }
+    return videoLanguages(ch, readVideoConf(vdir), sbLangs);
+  }
+
   start(o: {channel: string; root: string; slug: string; step?: string; langs?: string[]; extra?: {instruction?: string; fresh?: boolean; final?: boolean; resume?: string}; reviewer: string; action?: {label: string; vp: string[]};
     /** Autopilot's read-only review of a Claude step's outputs (run key "review:<step>"). */
     review?: {files: string[]; scenes?: string[]}; by?: 'autopilot';
@@ -175,7 +184,7 @@ export class Runner {
         const leads = this.leads(o.root, ch);
         const lead = leads.ensure(o.slug);
         const report = mine.find(({r}) => r.step === step.id && r.runner === 'claude' && r.status === 'done')?.r.result;
-        prompt = leadReviewPrompt({step, slug: o.slug, videosDir: ch.paths.videos, files: o.review.files, langs: ch.languages, later: laterNames(step.id), notes: lead.notes, started: leads.started(lead), report, scenes: o.review.scenes});
+        prompt = leadReviewPrompt({step, slug: o.slug, videosDir: ch.paths.videos, files: o.review.files, langs: this.videoLangs(o.root, ch, o.slug), later: laterNames(step.id), notes: lead.notes, started: leads.started(lead), report, scenes: o.review.scenes});
         const args = [...adapter('claude').args({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: this.runOn(ch, {kind: 'lead'}).model, readOnly: true, isolate: this.agentsCfg(ch).isolate}), LEAD_SESSION_ARG, lead.session, leads.marker(lead)];
         job = {slug: o.slug, step: `review:${step.id}`, kind: 'claude', args, after: [], slot: leadSlot(o.slug)};
         origin = {by: 'studio', channel: o.channel, slug: o.slug, step: `review:${step.id}`, runner: 'claude', label: `Lead checks ${step.name}`, command: `claude -p "<lead check ${step.id}>" --resume ${lead.session.slice(0, 8)} (read-only)`};
@@ -183,7 +192,7 @@ export class Runner {
         const on = this.runOn(ch, {kind: 'review'});
         this.needAgent(on.agent);
         const ag = adapter(on.agent);
-        prompt = reviewPrompt({step, slug: o.slug, videosDir: ch.paths.videos, files: o.review.files, langs: ch.languages, later: laterNames(step.id), scenes: o.review.scenes,
+        prompt = reviewPrompt({step, slug: o.slug, videosDir: ch.paths.videos, files: o.review.files, langs: this.videoLangs(o.root, ch, o.slug), later: laterNames(step.id), scenes: o.review.scenes,
           ...(ag.skills === 'path' && step.skill ? {skillFile: `${this.opts.platform}/skills/${step.skill}/SKILL.md`} : {})});
         const args = ag.args({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: on.model, readOnly: true, isolate: this.agentsCfg(ch).isolate});
         job = {slug: o.slug, step: `review:${step.id}`, kind: 'claude', ...(on.agent !== 'claude' ? {agent: on.agent} : {}), args, after: [], slot: 'claude'};
@@ -196,7 +205,7 @@ export class Runner {
       if (!info?.available) throw new Error(info?.note ?? 'Claude Code is not available');
       const leads = this.leads(o.root, ch);
       const lead = leads.ensure(o.slug);
-      prompt = briefPrompt({step, slug: o.slug, videosDir: ch.paths.videos, langs: o.langs?.length ? o.langs : ch.languages, notes: lead.notes, started: leads.started(lead), later: laterNames(step.id), instruction: o.brief.instruction, why: o.brief.why, tries: o.brief.tries});
+      prompt = briefPrompt({step, slug: o.slug, videosDir: ch.paths.videos, langs: o.langs?.length ? o.langs : this.videoLangs(o.root, ch, o.slug), notes: lead.notes, started: leads.started(lead), later: laterNames(step.id), instruction: o.brief.instruction, why: o.brief.why, tries: o.brief.tries});
       const args = [...adapter('claude').args({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: this.runOn(ch, {kind: 'lead'}).model, readOnly: true, isolate: this.agentsCfg(ch).isolate}), LEAD_SESSION_ARG, lead.session, leads.marker(lead)];
       job = {slug: o.slug, step: `${BRIEF_PREFIX}${step.id}`, kind: 'claude', args, after: [], slot: leadSlot(o.slug)};
       origin = {by: 'studio', channel: o.channel, slug: o.slug, step: `${BRIEF_PREFIX}${step.id}`, runner: 'claude', label: `Lead briefs ${step.name}`, command: `claude -p "<lead brief ${step.id}>" --resume ${lead.session.slice(0, 8)} (read-only)`};
@@ -221,8 +230,8 @@ export class Runner {
         const sb = existsSync(join(vdir, 'storyboard.json')) ? JSON.parse(readFileSync(join(vdir, 'storyboard.json'), 'utf8')) : null;
         const scoped = o.scope?.scenes.length ? o.scope.scenes : undefined;
         const leadOn = this.leadOn(ch, step.id);
-        prompt = scoped ? scopedPrompt({step, slug: o.slug, videosDir: ch.paths.videos, scenes: scoped, instruction: (o.extra?.instruction ?? '').slice(0, 6000), langs: (sb?.meta?.langs ?? ch.languages).filter((l: string) => l !== (sb?.meta?.base ?? ch.baseLanguage)), vp: this.vpForClaude(), runId: id}) : claudePrompt({
-          step, slug: o.slug, videosDir: ch.paths.videos, runId: id, langs: sb?.meta?.langs ?? ch.languages,
+        prompt = scoped ? scopedPrompt({step, slug: o.slug, videosDir: ch.paths.videos, scenes: scoped, instruction: (o.extra?.instruction ?? '').slice(0, 6000), langs: this.videoLangs(o.root, ch, o.slug).filter((l: string) => l !== (sb?.meta?.base ?? ch.baseLanguage)), vp: this.vpForClaude(), runId: id}) : claudePrompt({
+          step, slug: o.slug, videosDir: ch.paths.videos, runId: id, langs: this.videoLangs(o.root, ch, o.slug),
           comments: readComments(join(vdir, 'comments.json')).comments,
           changesNote: (() => { const d = readApprovals(join(vdir, 'approvals.json')).steps[step.id]; return d?.status === 'changes' ? d.note : undefined; })(),
           instruction: o.extra?.instruction?.slice(0, 4000),
