@@ -156,6 +156,12 @@ export const Storyboard = z.object({
     derivedFrom: z.object({slug: z.string(), kind: z.string(), scenes: z.array(z.string()), hash: z.string().optional()}).optional(),
     /** Languages this storyboard must render in. */
     langs: z.array(Lang).default(['en']),
+    /**
+     * On-screen text in other languages: 'own' = each language's `text` (translated), 'base' = the base language's
+     * text everywhere, so every language shows the same picture and only the voice and captions change. Unset = the
+     * channel's `screenText` (channel.yaml), else 'own'.
+     */
+    screenText: z.enum(['own', 'base']).optional(),
     /** Language the script is written in; every other language is a translation of it. Default "en" (channel.yaml baseLanguage). */
     base: Lang.default('en'),
   }),
