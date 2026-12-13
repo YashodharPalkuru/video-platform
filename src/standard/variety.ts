@@ -160,7 +160,7 @@ export const checkVariety = (sb: VarietyBoard, rules: VarietyRules, timing?: Sce
   }
   if (rules.maxComponentShare != null) {
     const limit = Math.max(1, Math.floor(rules.maxComponentShare * stats.scenes));
-    for (const [c, n] of Object.entries(stats.components)) if (n > limit) fails.push(`${c} in ${n} of ${stats.scenes} scenes (max ${limit}, ${Math.round(rules.maxComponentShare * 100)}%): use another layout for some`);
+    for (const [c, n] of Object.entries(stats.components)) if (n > limit && !(rules.stageComponents ?? []).includes(c)) fails.push(`${c} in ${n} of ${stats.scenes} scenes (max ${limit}, ${Math.round(rules.maxComponentShare * 100)}%): use another layout for some`);
   }
   if (rules.minMediaShare != null && stats.mediaScenes / stats.scenes < rules.minMediaShare) fails.push(`real media in ${stats.mediaScenes} of ${stats.scenes} scenes (${Math.round((stats.mediaScenes / stats.scenes) * 100)}%, need ${Math.round(rules.minMediaShare * 100)}%+): add photos, footage or cutouts (vp media search, MediaSplit, FullBleed, CardRow...)`);
   const [nm, nmAt] = stats.longestNoMediaRun;
@@ -189,8 +189,15 @@ export const checkVariety = (sb: VarietyBoard, rules: VarietyRules, timing?: Sce
     }
   }
   if (rules.requireMusic && !sb.music?.bed) fails.push('no music bed: set storyboard music.bed to one of the channel\'s beds (channel.yaml sounds, e.g. focus, curious, build); it ducks under the voice and fills the pauses. Use scene music "open" for a held picture with no voice');
-  const [c, cn, cAt] = stats.longestComponentRun;
+  // Canvas scenes (Stage) are one running example, not a repeated layout: they get their own share and run limits.
+  const stageSet = new Set(rules.stageComponents ?? []);
+  const isStage = sb.scenes.map((s) => stageSet.has(s.component));
+  const [c, cn, cAt] = longestRun(sb.scenes.map((s, i) => (isStage[i] ? `\u0000${i}` : s.component)), sb.scenes.map((s) => s.id));
   if (rules.maxComponentRun != null && cn > rules.maxComponentRun) fails.push(`${c} ${cn} times in a row from ${cAt} (max ${rules.maxComponentRun})`);
+  const stageN = isStage.filter(Boolean).length;
+  if (rules.maxStageShare != null && stageN > Math.max(1, Math.floor(rules.maxStageShare * stats.scenes))) fails.push(`the running example (${[...stageSet].join('/')}) in ${stageN} of ${stats.scenes} scenes (max ${Math.round(rules.maxStageShare * 100)}%): carry the example through the key sections and show the real thing in between (photos, footage, a presenter, a chart)`);
+  const [sn, sAt] = longestRunOf(isStage.map((x) => (x ? 'y' : 'n')), sb.scenes.map((s) => s.id), 'y');
+  if (rules.maxStageRun != null && sn > rules.maxStageRun) fails.push(`the running example ${sn} scenes in a row from ${sAt} (max ${rules.maxStageRun}): break it with a real picture or the presenter`);
   if (rules.maxIconShare != null) {
     const icons = sceneIcons(sb, rules.iconComponents ?? {});
     const use: Record<string, string[]> = {};
