@@ -144,3 +144,10 @@ test('executor: a Codex run uses its binary, logs readable lines, writes a price
   await new Promise((res) => setTimeout(res, 100)); // the log stream flushes after exit
   assert.match(readFileSync(join(dir, 'log'), 'utf8'), /→ Edit videos\/demo\/research\.md/);
 });
+
+test('review: Visuals is never sent back only for a scene with no rendered frame (Stills renders after it)', async () => {
+  const {reviewPrompt} = await import('../src/studio/claude');
+  const p = reviewPrompt({step: {id: 'visuals', name: 'Visuals', gate: 'g'}, slug: 'v', videosDir: 'videos', files: [], langs: ['en']});
+  assert.match(p, /never send Visuals back only because a scene has no rendered frame/);
+  assert.doesNotMatch(reviewPrompt({step: {id: 'script', name: 'Script', gate: 'g'}, slug: 'v', videosDir: 'videos', files: [], langs: ['en']}), /rendered frame/);
+});

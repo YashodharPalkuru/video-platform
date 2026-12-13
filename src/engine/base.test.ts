@@ -47,3 +47,13 @@ test('base: fact-check reads the base language', () => {
   const issues = check(sb, null, {langs: ['es', 'en']});
   assert.ok(issues.some((i) => i.code === 'UNSOURCED' || i.code === 'NO_CLAIMS' || i.level === 'error'), JSON.stringify(issues.map((i) => i.code)));
 });
+
+test("meta.screenText 'base': other languages show the base language's on-screen text; narration stays translated", () => {
+  const sb = Storyboard.parse({version: 1, meta: {slug: 'v', title: {en: 'V'}, langs: ['en', 'hi'], screenText: 'base'},
+    scenes: [{id: 's1', component: 'Title', narration: {en: 'A big {#peak}bridge.', hi: 'एक बड़ा {#peak}पुल।'}, props: {title: '$text.t', at: '@peak'}, text: {t: {en: 'Bridge', hi: 'पुल'}}}]});
+  const hi = buildPlan(sb, 'hi', null);
+  assert.equal((hi.scenes[0].props as {title: string}).title, 'Bridge');
+  assert.ok(hi.warnings.every((w) => !/no hi for text/.test(w)));
+  const own = buildPlan(Storyboard.parse({...sb, meta: {...sb.meta, screenText: 'own'}}), 'hi', null);
+  assert.equal((own.scenes[0].props as {title: string}).title, 'पुल');
+});

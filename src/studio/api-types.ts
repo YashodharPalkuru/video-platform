@@ -64,7 +64,9 @@ export type VideoState = {
   staleDraft?: Record<string, string>;
   /** Earlier renders per language, newest first (out/<slug>/<lang>/drafts/). */
   drafts?: Record<string, {path: string; mode: 'draft' | 'final'; at: number; size: number; scores?: string}[]>;
-  steps: StepState[]; scenes: SceneState[]; claims: Claim[] | null; gates: Gates; comments: Comment[]; docs: string[];
+  steps: StepState[]; scenes: SceneState[]; claims: Claim[] | null;
+  /** The Media step's shot list with each file's licence record and the scenes that use it (null: no shots.json). */
+  shots?: ShotView[] | null; gates: Gates; comments: Comment[]; docs: string[];
   progress: {done: number; total: number};
   runs: RunState[]; panels: PanelRef[];
   /** Autopilot state of this video (null: never started). */
@@ -207,3 +209,9 @@ export type InstallState = {status: 'running' | 'done' | 'failed'; startedAt: st
 export type NewChannel = {name: string; handle?: string; country?: string; niche?: string; level?: string; languages?: string[]; baseLanguage?: string;
   owner?: string; madeForKids?: boolean; containsSyntheticMedia?: boolean; folder?: string};
 export type SkillInfo = {name: string; description: string; path: string; channelFiles: string[]};
+
+/** One shot of the Media step: what the scene needs, the picked file and its record, and who uses it. */
+export type ShotView = {scene: string; need: string; kind: string; note?: string; file?: string; candidates: string[];
+  title?: string; provider?: string; sourceUrl?: string; licence?: string; status?: string; credit?: string; usedBy: string[];
+  /** Every option with its vision-check score (0-10) and why; `pick` marks the one in use. Paths include the public dir. */
+  options?: {file: string; path: string; score?: number; why?: string; pick: boolean}[]; fit?: string};

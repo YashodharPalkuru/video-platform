@@ -31,15 +31,17 @@ const run = (step: string, status: RunState['status'], extra: Partial<RunState> 
 test('stages: every step belongs to one; needs point backwards', () => {
   const seen = new Set<string>();
   for (const s of STEPS) { for (const n of s.needs) assert.ok(seen.has(n), `${s.id} needs ${n} which comes later`); seen.add(s.id); }
-  assert.deepEqual(dependents('visuals').sort(), ['check', 'localize', 'publish', 'render', 'stills', 'voice'].sort());
+  assert.deepEqual(dependents('visuals').sort(), ['check', 'localize', 'render', 'stills', 'voice'].sort(), 'voice first: a new picture re-voices other languages only');
+  assert.ok(dependents('voice').includes('visuals'), 'Visuals plans on the voice');
   assert.deepEqual(dependents('claims'), [], 'Fact check runs beside Visuals; a failure sends Script back, which re-runs Visuals');
 });
 
-test('Run stage starts Media and Thumbnail once the script is approved; Visuals waits for Media', () => {
+test('Run stage starts Media, the draft Voice and Thumbnail once the script is approved; Visuals waits for Media', () => {
   const m = video({topic: approved(), research: approved(), script: approved(), claims: approved(), media: {status: 'todo'}});
-  assert.deepEqual(stageRuns(m, [], 'picture').map((a) => a.kind === 'run' && a.step), ['media', 'thumbnail']);
+  assert.deepEqual(stageRuns(m, [], 'picture').map((a) => a.kind === 'run' && a.step), ['media', 'voice', 'thumbnail']);
   assert.match(readiness(m, m.steps.find((s) => s.id === 'visuals')!, []).why ?? '', /waits for Media/);
-  const v = video({topic: approved(), research: approved(), script: approved(), claims: approved()});
+  assert.match(readiness(video({topic: approved(), research: approved(), script: approved(), claims: approved()}), m.steps.find((s) => s.id === 'visuals')!, []).why ?? '', /waits for Voice/, 'voice first');
+  const v = video({topic: approved(), research: approved(), script: approved(), claims: approved(), voice: approved()});
   assert.deepEqual(stageRuns(v, [], 'picture').map((a) => a.kind === 'run' && a.step), ['visuals', 'thumbnail']);
   assert.equal(readiness(v, v.steps.find((s) => s.id === 'claims')!, []).ready, true, 'the fact check needs only the script');
 });
@@ -48,8 +50,8 @@ test('lanes: English voice starts while Hindi waits for its translation', () => 
   const v = video({topic: approved(), research: approved(), script: approved(), visuals: approved()}, ['en', 'hi']);
   const voice = v.steps.find((s) => s.id === 'voice')!;
   assert.deepEqual(readiness(v, voice, []).langs, ['en']);
-  const runs = stageRuns(v, [], 'produce');
-  assert.deepEqual(runs.map((a) => a.kind === 'run' && [a.step, a.langs?.join()]), [['localize', undefined], ['voice', 'en'], ]);
+  assert.deepEqual(stageRuns(v, [], 'picture').map((a) => a.kind === 'run' && [a.step, a.langs?.join()]).filter((x) => x && x[0] === 'voice'), [['voice', 'en']]);
+  assert.deepEqual(stageRuns(v, [], 'produce').map((a) => a.kind === 'run' && [a.step, a.langs?.join()]), [['localize', undefined]]);
 });
 
 test('autopilot: reviews a Claude step, approves on a passing verdict, sends back on a failing one', () => {

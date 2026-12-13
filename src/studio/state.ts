@@ -13,8 +13,8 @@ import {configureQuantities, expandNarration, expandText} from '../engine/quanti
 import {stripMarkers, Storyboard} from '../schema/storyboard';
 import {buildPlan} from '../engine/plan';
 import {FREE_PROVIDERS} from '../engine/gates';
-import {paceGate, varietyGate, mediaGate, shotsGate, type GateCheck} from '../standard/early';
-import {checkShots, ShotList} from '../media/shots';
+import {paceGate, varietyGate, mediaGate, shotsGate, fitGate, type GateCheck} from '../standard/early';
+import {checkShots, checkFit, ShotList} from '../media/shots';
 import {classify} from '../media/licence';
 import {checkVariety} from '../standard/variety';
 import {checkMedia, mediaRefs, MediaRecord} from '../media/record';
@@ -126,6 +126,7 @@ export const earlyChecks = (root: string, ch: Channel, slug: string, langs: stri
   const parsed = rawSb ? Storyboard.safeParse(rawSb) : null;
   if (!parsed?.success) return out;
   const sb = parsed.data;
+  if (!sb.meta.screenText && ch.screenText === 'base') sb.meta.screenText = 'base';
   // Picture stage: every number spoken or shown in a scene has a claim for that scene (the storyboard half of the fact check).
   const sheet = ClaimsSheet.safeParse(readJsonSafe(join(root, ch.paths.videos, slug, 'claims.json')));
   if (sheet.success) {
@@ -147,6 +148,9 @@ export const earlyChecks = (root: string, ch: Channel, slug: string, langs: stri
   // Picture stage: the library is actually used (grounds per section, layout spread, real media), and every media file is licensed.
   (out.visuals ??= []).push(varietyGate(checkVariety(sb, std.variety), libraryCatalogue(ch), describeUsage(libraryUsage(sb, ch))));
   const refs = mediaRefs(sb);
+  // Fit pass: every image shown was looked at for its own scene (the Media step's shots.json carries the checks).
+  const fitList = ShotList.safeParse(readJsonSafe(join(root, ch.paths.videos, slug, 'media', 'shots.json')));
+  if (refs.length && sb.scenes.length >= 12) (out.visuals ??= []).push(fitGate(checkFit(fitList.success ? fitList.data : null, refs)));
   if (refs.length) {
     const pub = join(root, ch.remotion.publicDir);
     (out.visuals ??= []).push(mediaGate(checkMedia(refs, (p) => {
@@ -174,7 +178,9 @@ export const earlyChecks = (root: string, ch: Channel, slug: string, langs: stri
         fix: share > 0.5 ? {step: 'voice', instruction: `Re-voice ${lang} from storyboard.json narration.${lang}.`} : null});
     }
     if (man?.scenes) {
-      try { (out.voice ??= []).push(paceGate(buildPlan(sb, lang, man), std, {estimated: false, at: 'voice', lang, freeVoice: FREE_PROVIDERS.has(String(man.provider))})); } catch { /* idem */ }
+      // Voice first: before Visuals the storyboard is the beat sheet's seed (Draft scenes), so only the speech is checked here.
+      const seeded = sb.scenes.some((x) => x.component === 'Draft');
+      try { (out.voice ??= []).push(paceGate(buildPlan(sb, lang, man), std, {estimated: false, at: 'voice', lang, freeVoice: FREE_PROVIDERS.has(String(man.provider)), speechOnly: seeded})); } catch { /* idem */ }
     }
     const st = readJsonSafe(join(root, ch.paths.out, slug, lang, 'stills-standard.json'));
     if (st && typeof st.ok === 'boolean' && Array.isArray(st.fails)) (out.stills ??= []).push({at: 'stills', lang, ok: st.ok, fails: st.fails.map(String), estimated: false, fix: st.fix ?? null});
@@ -209,7 +215,9 @@ export const stepState = (root: string, ch: Channel, slug: string, langs: string
   const d: DecisionState = decisionState(decision, print);
   // The studio's starter brief (New video) is a placeholder, not the Topic step's work.
   const starter = step.id === 'topic' && outputs.length === 1 && readFileSync(join(root, outputs[0].path), 'utf8').includes(STARTER_MARK);
-  const status: StepStatus = skip ? 'skip' : d !== 'none' ? d : outputs.length && !starter ? 'review' : 'todo';
+  // Voice first: a storyboard with Draft scenes is the beat sheet's seed (Voice wrote it), not Visuals' work.
+  const seeded = step.id === 'visuals' && outputs.some((o) => o.path.endsWith('storyboard.json') && /"component":\s*"Draft"/.test(readFileSync(join(root, o.path), 'utf8')));
+  const status: StepStatus = skip ? 'skip' : d !== 'none' ? d : outputs.length && !starter && !seeded ? 'review' : 'todo';
   return {
     id: step.id, name: step.name, runner: step.runner, skill: step.skill, vp: step.vp, gate: step.gate,
     status, decision, fingerprint: print, outputs, missing,
@@ -295,6 +303,21 @@ export const videoState = (root: string, ch: Channel, slug: string) => {
     };
   });
 
+  // The Media step's shots for the studio's Shots view: file, licence record, and the scenes whose props name it.
+  const shotList = ShotList.safeParse(readJsonSafe(join(root, vdir, 'media', 'shots.json')));
+  const uses = sb ? mediaRefs(sb as never) : [];
+  const shots: Api.ShotView[] | null = shotList.success ? shotList.data.shots.map((x) => {
+    const file = x.pick ?? x.candidates[0];
+    const rec = file ? MediaRecord.safeParse(readJsonSafe(join(root, ch.remotion.publicDir, dirname(file), basename(file).replace(/\.[^.]+$/, '') + '.json'))) : null;
+    const r = rec?.success ? rec.data : undefined;
+    return {scene: x.scene, need: x.need, kind: x.kind, ...(x.note ? {note: x.note} : {}), ...(file ? {file: join(ch.remotion.publicDir, file)} : {}), candidates: x.candidates,
+      ...(r ? {title: r.title, provider: r.source.provider, sourceUrl: r.source.url, licence: r.licence, status: classify(r).status, credit: r.credit} : file ? {status: existsSync(join(root, ch.remotion.publicDir, file)) ? 'unrecorded' : 'missing'} : {}),
+      usedBy: file ? [...new Set(uses.filter((u) => u.path === file || u.path.endsWith('/' + basename(file))).map((u) => u.scene))] : [],
+      options: [...new Set([...x.candidates, ...(x.checks ?? []).map((c) => c.file)])].map((f) => { const c = x.checks?.find((k) => k.file === f); return {file: f, path: join(ch.remotion.publicDir, f), ...(c ? {score: c.score, ...(c.why ? {why: c.why} : {})} : {}), pick: f === file}; })
+        .sort((a, b) => Number(b.pick) - Number(a.pick) || (b.score ?? -1) - (a.score ?? -1)),
+      ...(x.fit ? {fit: x.fit} : {})};
+  }) : null;
+
   const claimsFile = join(root, vdir, 'claims.json');
   const claims = readJsonSafe(claimsFile)?.claims ?? null;
   const gates = sb ? {
@@ -317,7 +340,7 @@ export const videoState = (root: string, ch: Channel, slug: string) => {
     staleDraft,
     // Earlier renders per language, newest first (vp render keeps them in out/<slug>/<lang>/drafts/).
     drafts: Object.fromEntries(langs.map((l) => [l, listDrafts(join(root, ch.paths.out, slug, l)).map((d) => ({...d, path: relative(root, d.path), scores: d.scores && relative(root, d.scores)}))])),
-    steps, scenes, claims, gates, comments, docs,
+    steps, scenes, claims, shots, gates, comments, docs,
     progress: {done, total: steps.length},
   };
 };

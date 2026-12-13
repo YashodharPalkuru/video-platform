@@ -45,7 +45,13 @@ const live = (r: RunState) => r.status === 'queued' || r.status === 'running';
 /** Steps that need `id`, directly or through others (what a redo of `id` makes out of date). */
 export const dependents = (id: string): string[] => {
   const out = new Set<string>();
-  const add = (x: string) => { for (const s of STEPS) if ((s.needs.includes(x) || s.laneNeeds === x) && !out.has(s.id)) { out.add(s.id); add(s.id); } };
+  // Through laneNeeds only the other languages go out of date (Localize → hi voice), and whole-video steps such as
+  // Visuals read only the base language's voice (voice first): so from there only lane steps follow.
+  const add = (x: string, otherLangs = false) => { for (const s of STEPS) {
+    if (s.id === id || out.has(s.id)) continue;
+    if (s.needs.includes(x) && (!otherLangs || s.lane)) { out.add(s.id); add(s.id, otherLangs); }
+    else if (s.laneNeeds === x) { out.add(s.id); add(s.id, true); }
+  } };
   add(id);
   return [...out];
 };
@@ -84,7 +90,7 @@ export const outdatedBy = (v: VideoState, s: StepState): StepState | null => {
     }
     return null;
   }
-  return s.needs.map(by).find((n) => n && n.status !== 'skip' && (n.updated ?? 0) > (s.updated ?? 0) + 1000) ?? null;
+  return s.needs.map(by).find((n) => n && n.status !== 'skip' && (n.lane ? newest(n, v.base) : (n.updated ?? 0)) > (s.updated ?? 0) + 1000) ?? null;
 };
 
 /**
@@ -112,7 +118,10 @@ export const staleDrafts = (v: VideoState): Record<string, string> => {
 export const readiness = (v: VideoState, s: StepState, runs: RunState[]): {ready: boolean; langs?: string[]; why?: string} => {
   if (s.status === 'skip') return {ready: false, why: 'not needed'};
   const by = (id: string) => v.steps.find((x) => x.id === id);
-  const missing = s.needs.filter((n) => !ok(by(n)));
+  // A per-language step (Voice) is enough for a whole-video step once its base language is made: Visuals plans on the
+  // base voice while other languages wait for Localize, which waits for Visuals (voice first).
+  const baseMade = (n?: StepState) => !!n?.lane && !s.lane && n.status !== 'changes' && n.outputs.some((o) => o.lang === v.base) && !laneTodo(v, n).includes(v.base);
+  const missing = s.needs.filter((n) => !ok(by(n)) && !baseMade(by(n)));
   if (missing.length) return {ready: false, why: `waits for ${missing.map((n) => by(n)?.name ?? n).join(', ')}`};
   if (runs.some((r) => live(r) && (r.step === s.id || r.step === `review:${s.id}`))) return {ready: false, why: 'running'};
   if (!s.lane) return {ready: true};

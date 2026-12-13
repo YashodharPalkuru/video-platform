@@ -34,6 +34,7 @@ export const api = {
   setLanguages: (ch: string, slug: string, languages: string[]) => call<{languages: string[]; video: VideoState}>('POST', `${v(ch, slug)}/languages`, {languages}),
   decide: (ch: string, slug: string, kind: 'step' | 'scene', id: string, status: 'approved' | 'changes' | null, note?: string) =>
     call<{video: VideoState; gate?: {ok: boolean; message: string}}>('POST', `${v(ch, slug)}/decision`, {kind, id, status, note}),
+  swapShot: (ch: string, slug: string, scene: string, file: string) => call<{ok: boolean; replaced: number}>('POST', `${v(ch, slug)}/shots`, {scene, file}),
   comment: (ch: string, slug: string, c: Partial<Comment> & {text: string}) => call<{comment: Comment}>('POST', `${v(ch, slug)}/comments`, c),
   setComment: (ch: string, slug: string, id: string, status: Comment['status']) => call<{comment: Comment}>('PATCH', `${v(ch, slug)}/comments/${enc(id)}`, {status}),
   run: (ch: string, slug: string, body: {step?: string; langs?: string[]; action?: {ext: string; panel: string; id: string}; extra?: Record<string, unknown>}) =>

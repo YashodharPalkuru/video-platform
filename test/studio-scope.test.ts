@@ -80,7 +80,7 @@ test('a gate that names scenes sends Visuals back scoped to them', () => {
 
 test('a review that names scenes sends the step back scoped; the re-check reads those scenes only', () => {
   assert.deepEqual(parseReview('{"approve": false, "reason": "r", "fix": "f", "scenes": ["s2"]}')!.scenes, ['s2']);
-  const v = video({topic: approved(), research: approved(), script: approved(), claims: approved(), visuals: {status: 'review', outputs: [out('storyboard.json')], updated: T0}});
+  const v = video({topic: approved(), research: approved(), script: approved(), claims: approved(), voice: approved(), visuals: {status: 'review', outputs: [out('storyboard.json')], updated: T0}});
   const p = newPilot('c', 'v');
   p.reviewing.visuals = 'fp-visuals';
   const acts = autopilotTick(v, [run('review:visuals', 'done', {result: '{"approve": false, "reason": "s2 unreadable", "fix": "bigger label", "scenes": ["s2", "ghost"]}'})], p);
@@ -96,7 +96,7 @@ test('a review that names scenes sends the step back scoped; the re-check reads 
 });
 
 test('a verified gate fix of reviewed outputs is approved without a second review; Localize is kept', () => {
-  const v = video({topic: approved(), research: approved(), script: approved(), claims: approved(), thumbnail: approved(),
+  const v = video({topic: approved(), research: approved(), script: approved(), claims: approved(), voice: approved(), thumbnail: approved(),
     visuals: {status: 'review', outputs: [out('storyboard.json', T0 + 50)], updated: T0 + 50},
     localize: {status: 'review', outputs: [out('review.md')], updated: T0}}, ['en', 'hi']);
   const p = newPilot('c', 'v');
@@ -258,7 +258,7 @@ test('driver: a scoped gate fix skips the brief, is verified against the storybo
   const state = {fixed: false, visualsFp: 'fp-a'};
   const base = () => ({topic: approved(), research: approved(), script: approved(), claims: approved(), thumbnail: approved()});
   const v = () => (state.fixed
-    ? video({...base(), visuals: {status: 'review', outputs: [out('storyboard.json', T0 + 9000)], updated: T0 + 9000, fingerprint: state.visualsFp}})
+    ? video({...base(), voice: approved(T0, 'en'), visuals: {status: 'review', outputs: [out('storyboard.json', T0 + 9000)], updated: T0 + 9000, fingerprint: state.visualsFp}})
     : video({...base(), visuals: approved(), voice: approved(T0, 'en'), stills: {status: 'review', outputs: [out('sheet.png', T0 + 10, 'en')], updated: T0 + 10, checks: [failing]}}));
   const runs: RunState[] = [];
   const starts: Record<string, any>[] = [];
@@ -417,7 +417,7 @@ test('driver: Continue keeps approved steps; Start over takes the approvals back
 
 test('lost connection: Autopilot stops at once with a plain message; Try again continues the cut-off session', () => {
   const cut = "retrying (unknown) attempt 10\n✗ API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)".split('\n');
-  const v = video({topic: approved(), research: approved(), script: approved(), claims: approved(), thumbnail: approved(), visuals: {status: 'todo', outputs: []}});
+  const v = video({topic: approved(), research: approved(), script: approved(), claims: approved(), voice: approved(), thumbnail: approved(), visuals: {status: 'todo', outputs: []}});
   const failed = run('visuals', 'failed', {id: 'q1', session: 'sess-1', log: cut});
   const p = newPilot('c', 'v');
   p.tries.visuals = 1;

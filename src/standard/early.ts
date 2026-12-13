@@ -72,11 +72,12 @@ const list = (xs: string[], n = 6) => xs.length > n ? `${xs.slice(0, n).join('; 
  * wpm is measured from word timings. Beats are what the storyboard declares; components that animate on their own
  * may move more, so the beat-gap part stays a warning even with a real voice.
  */
-export const paceGate = (plan: Plan, std: Standard, o: {estimated: boolean; at: GateAt; lang?: string; freeVoice?: boolean}): GateCheck => {
+export const paceGate = (plan: Plan, std: Standard, o: {estimated: boolean; at: GateAt; lang?: string; freeVoice?: boolean; speechOnly?: boolean}): GateCheck => {
   const max = std.pace.maxBeatGapS;
-  const long = beatGaps(plan).filter((g) => g.seconds > max);
+  // speechOnly: the storyboard is still the beat sheet's seed (voice first), so there are no visual beats to judge yet.
+  const long = o.speechOnly ? [] : beatGaps(plan).filter((g) => g.seconds > max);
   const fails = long.map((g) => `${g.id}: ${g.seconds}s with no new visual beat${g.from ? ` from ${g.from}s` : ''} (scene ${g.sceneSeconds}s, limit ${max}s)`);
-  const bare = plan.scenes.map((s) => ({id: s.id, n: beatsOf(s).bare})).filter((x) => x.n);
+  const bare = o.speechOnly ? [] : plan.scenes.map((s) => ({id: s.id, n: beatsOf(s).bare})).filter((x) => x.n);
   const bareNote = bare.length ? `${bare.reduce((a, x) => a + x.n, 0)} time entr${bare.reduce((a, x) => a + x.n, 0) > 1 ? 'ies' : 'y'} with nothing else in ${bare.length > 1 ? 'them' : 'it'} (${list(bare.map((x) => `${x.id} ×${x.n}`), 8)}) show nothing new and are not counted as beats.` : '';
   const wpm = o.estimated ? undefined : speechWpm(plan);
   const fastWpm = wpm != null && std.pace.maxWpm != null && wpm > std.pace.maxWpm;
@@ -185,3 +186,10 @@ export const shotsGate = (r: {ok: boolean; fails: string[]} | null): GateCheck =
   ? {at: 'media', ok: r.ok, fails: r.fails, estimated: false,
     fix: r.ok ? null : {step: 'media', instruction: `The shot list misses the Media step's gate:\n${r.fails.map((f) => `- ${f}`).join('\n')}\nFind more with \`vp media search\` + \`vp media get\`, screens with \`vp media capture\`, cutouts with \`vp media cutout\`, then run \`vp media shots <video>\` until it passes and \`vp media sheet <video>\`.`}}
   : {at: 'media', ok: false, fails: ['no media/shots.json yet'], estimated: false, fix: {step: 'media', instruction: 'Write videos/<slug>/media/shots.json (see the video-media skill), then run vp media shots <video>.'}};
+
+/** Visuals: every image the storyboard shows was checked against its own scene (src/media/shots.ts checkFit). */
+export const fitGate = (r: {ok: boolean; fails: string[]; scenes: string[]}): GateCheck => ({
+  at: 'visuals', ok: r.ok, fails: r.fails, estimated: false,
+  fix: r.ok ? null : {step: 'visuals', instruction: `The fit pass is not done for these scenes:\n${r.fails.map((f) => `- ${f}`).join('\n')}\nFor each: open the image next to the scene's line and layout. If it plainly shows what the line says, record it in media/shots.json under that scene's shot as checks: [{file, score 0-10, why}]. If not (score under 6), search for that scene (\`vp media search\`, \`vp media capture\`, \`vp media cutout\`), check 2-3 candidates, place the best, or drop the image and draw the scene.`},
+  ...(r.scenes.length ? {scenes: r.scenes} : {}),
+});

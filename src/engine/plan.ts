@@ -86,6 +86,7 @@ export const pick = (l: Record<string, string | undefined> | undefined, lang: La
 export const buildPlan = (sb: Storyboard, lang: Lang, manifest: VoiceManifest | null): Plan => {
   const fps = sb.meta.fps;
   const base = sb.meta.base ?? 'en';
+  const sameText = sb.meta.screenText === 'base' && lang !== base;
   const warnings: string[] = [];
   let cursor = 0;
   const qs = sb.quantities ?? {};
@@ -117,6 +118,8 @@ export const buildPlan = (sb: Storyboard, lang: Lang, manifest: VoiceManifest | 
           warnings.push(`${s.id}: $text.${k} is not defined`);
           return `?${k}`;
         }
+        // Same picture in every language (meta.screenText 'base'): the base words, with quantities in the base system.
+        if (sameText) return expandText(pick(t, base, base), base, qs, missingQ);
         if (lang !== base && !t[lang]) warnings.push(`${s.id}: no ${lang} for text.${k}, using ${base}`);
         return expandText(pick(t, lang, base), lang, qs, missingQ);
       },

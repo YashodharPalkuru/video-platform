@@ -24,7 +24,7 @@ Read the script line by line (one line = one scene, ids from `beats.md`). For ev
 ]}
 ```
 
-Kinds: `photo` (object, place, document), `screenshot` (a real page or screen), `cutout` (an object or portrait as a sticker), `footage` (a few seconds of b-roll), `artwork` (a painting or engraving), `map`. Aim for 40-60% of scenes, at least one per section, and at least two cutouts. Several scenes about one thing still get different pictures: the outside of the machine, its chip, the lab, the person who built it.
+Kinds: `photo` (object, place, document), `screenshot` (a real page or screen), `cutout` (an object or portrait as a sticker), `footage` (a few seconds of b-roll), `artwork` (a painting or engraving), `map`. Aim for 50-70% of scenes, at least one per section, and at least two cutouts. Write the `need` from the line itself ("the NIST page announcing the three standards", not "NIST"). Several scenes about one thing still get different pictures: the outside of the machine, its chip, the lab, the person who built it, the page that announced it. Quality matters more than run cost: search properly for every shot.
 
 ## 2. Find
 
@@ -35,15 +35,23 @@ For each shot, best source first:
 3. Screens: `npx vp media capture <https url> --as <name>` takes a real screenshot of the page with headless Chrome (licence `screenshot`, credited to the site). Use the page the narration is about (the standards page, the company's announcement, a site with HTTPS). The video shows it inside the kit's Browser frame with our own address bar and padlock.
 4. Cutouts: `npx vp media cutout <file> --as <name>` cuts the subject out (macOS Vision) and carries the parent's licence. Cut out objects, machines and portraits; keep scenes and places as photos.
 
-Keep up to three candidates per shot, best first, in `candidates` (paths like `media/<file>`), and set `pick` when one is clearly right. No candidate after three searches: leave `candidates` empty and say why in `note`; Visuals draws that one.
+Search each shot on its own (its own queries, two or three phrasings, more than one provider). Keep 2-3 candidates per shot, best first, in `candidates` (paths like `media/<file>`).
+
+**Vision check (gate).** Open every candidate (Read the image) next to the scene's line and score it 0-10: 10 = shows exactly what the line says, 6 = clearly the thing, under 6 = related but not it (a generic lock for a line about Chrome's padlock), or unreadable, watermarked, or cluttered. Record `checks: [{file, score, why}]` on the shot and set `pick` to the best. A pick under 6 is not used: search again with better words, try a screenshot of the real page, or drop the shot (`candidates: []`, `note` says why) and let Visuals draw it. Never force a photo onto a scene.
+
+No candidate after three searches: leave `candidates` empty and say why in `note`; Visuals draws that one.
 
 Never: NC, ND, editorial or unknown licences; AI images of real people, places or events; one image for more than two scenes.
 
 ## 3. Check and show
 
-1. `npx vp media shots <slug>` is the gate: coverage, every section, distinct picks, two or more cutouts, every file present with an ok licence. Fix every failure it prints and run it again until it passes.
+1. `npx vp media shots <slug>` is the gate: coverage (50%+), every section, distinct picks, two or more cutouts, every pick vision-checked at 6+, 2-3 candidates for most shots, every file present with an ok licence. Fix every failure it prints and run it again until it passes.
 2. `npx vp media sheet <slug>` writes `videos/<slug>/media/sheet.png`. Look at it: is each pick the real thing the line names, sharp enough for 1080p, and free of watermarks and text that fights ours? Replace weak picks.
 3. Tell the owner in a few lines: how many scenes have real media, the strongest three picks, and any file that needs them (people, logos, share-alike).
+
+## Fit pass (Visuals runs it; for reference)
+
+After the storyboard exists, every image it shows must be checked for its own scene in its final layout (gate at Visuals): the scene's shot in shots.json carries a `checks` entry for that file at 6+. A scene that now needs a picture the Media step didn't find gets a new shot, searched and checked the same way. The owner can swap any pick for another candidate in the studio's Shots tab.
 
 ## How Visuals uses them (for reference)
 

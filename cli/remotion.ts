@@ -34,7 +34,12 @@ export const getBundle = async () => {
   return (cached ??= await bundle({entryPoint: resolve(ch.remotion.entry), publicDir: resolve(ch.remotion.publicDir), webpackOverride: makeWebpackOverride(ch.remotion.shared)}));
 };
 
-export const loadStoryboard = (file: string) => Storyboard.parse(JSON.parse(readFileSync(file, 'utf8')));
+/** The storyboard, with the channel's defaults it leaves unset (meta.screenText from channel.yaml screenText). */
+export const loadStoryboard = (file: string) => {
+  const sb = Storyboard.parse(JSON.parse(readFileSync(file, 'utf8')));
+  if (!sb.meta.screenText) { try { const c = loadChannel(); if (c.screenText === 'base') sb.meta.screenText = 'base'; } catch { /* no channel.yaml: storyboard alone */ } }
+  return sb;
+};
 
 /** `extra` props reach the composition (e.g. {qa: true}); render calls must use the returned comp, which carries them. */
 export const getComposition = async (serveUrl: string, storyboard: unknown, lang: Lang, extra: Partial<VideoProps> = {}) => {

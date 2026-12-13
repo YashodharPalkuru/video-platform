@@ -173,6 +173,11 @@ export const Channel = z.object({
   languages: z.array(Lang).min(1).default(['en']),
   /** Language scripts are written in; the others are translations. Storyboards default to it (meta.base). Default en. */
   baseLanguage: Lang.default('en'),
+  /**
+   * On-screen text in other languages: 'own' (translated, default) or 'base' (the base language's words on screen in
+   * every language; only narration, voice and captions are translated). A storyboard's meta.screenText wins.
+   */
+  screenText: z.enum(['own', 'base']).default('own'),
   /** Spoken and first-written unit system per language (quantities). Default: en = us when audience.country is US (or unset), otherwise metric; other languages metric. */
   units: z.record(z.string(), z.enum(['us', 'metric'])).default({}),
   /** Intl number-format locale per language, e.g. {hi: en-IN}. */
