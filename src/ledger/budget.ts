@@ -3,6 +3,7 @@
  * Credits cap one provider's plan; money caps all paid work together, per month and per video.
  */
 import type {CostEntry} from './entry';
+import {isAgentRun} from './claude';
 import {costOf, fmtMoney, toCurrency, toUsd, type Currency, type Pricing} from './prices';
 
 export type SpendCaps = {currency: Currency; perMonth?: number; perVideo?: number};
@@ -12,7 +13,7 @@ export const spendSoFar = (entries: CostEntry[], slug: string, pricing: Pricing,
   const month = now.toISOString().slice(0, 7);
   let monthUsd = 0, videoUsd = 0;
   for (const e of entries) {
-    if (e.kind === 'claude') continue; // API-equivalent on a plan, not money
+    if (isAgentRun(e)) continue; // API-equivalent on a plan, not money
     const {usd} = costOf(e, pricing.prices);
     if (e.at.slice(0, 7) === month) monthUsd += usd;
     if (e.slug === slug) videoUsd += usd;

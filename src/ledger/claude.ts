@@ -46,3 +46,16 @@ export const claudeEntry = (o: {at: string; slug: string; step: string; lang?: s
   return {at: o.at, provider: 'claude', kind: 'claude', slug: o.slug, scene: o.step, ...(o.lang ? {lang: o.lang} : {}), ...(o.models?.length ? {model: o.models.join(',')} : {}),
     apiEquivalentUsd: +own.usd.toFixed(6), tokens: own.tokens, ...(o.session ? {session: o.session, sessionUsd: o.totalUsd, sessionTokens: o.total} : {}), ...(o.job ? {job: o.job} : {})};
 };
+
+/**
+ * The ledger line for a run of another coding agent (Codex, Antigravity, Gemini CLI): kind `agent`, provider = the
+ * agent id. These CLIs report tokens per run (not a session total), so no subtraction; the API-equivalent price comes
+ * from src/agents/prices.ts (undefined model price: tokens only). Like Claude runs, never counted as money.
+ */
+export const agentEntry = (o: {at: string; agent: string; slug: string; step: string; lang?: string; session?: string; model?: string; tokens: Tokens; usd?: number; job?: string}): CostEntry => ({
+  at: o.at, provider: o.agent, kind: 'agent', slug: o.slug, scene: o.step, ...(o.lang ? {lang: o.lang} : {}), ...(o.model ? {model: o.model} : {}),
+  tokens: o.tokens, ...(o.usd !== undefined ? {apiEquivalentUsd: o.usd} : {}), ...(o.session ? {session: o.session} : {}), ...(o.job ? {job: o.job} : {}),
+});
+
+/** Runs of coding agents (Claude or another): API-equivalent, shown apart from spend, never against budget caps. */
+export const isAgentRun = (e: {kind?: string}) => e.kind === 'claude' || e.kind === 'agent';

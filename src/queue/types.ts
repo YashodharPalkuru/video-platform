@@ -35,6 +35,8 @@ export type JobSpec = {
   step: Step;
   /** What runs: `vp` (default) with `args` as vp arguments, or `claude` with `args` as Claude Code CLI arguments. */
   kind?: 'vp' | 'claude';
+  /** kind claude: which coding agent runs it (src/agents): claude (default), codex, agy, gemini. `args` are that CLI's. */
+  agent?: 'claude' | 'codex' | 'agy' | 'gemini';
   /** vp arguments, e.g. ["render", "demo", "--lang", "te"] (or claude arguments for kind claude). */
   args: string[];
   /** Job ids that must finish (done) first. */
@@ -72,7 +74,9 @@ export type JobState = {
 /** costUsd/tokens: this run's own share (a resumed session's totals minus what earlier runs already logged). */
 export type JobMeta = {session?: string; result?: string; costUsd?: number; tokens?: {input: number; output: number; cacheRead: number; cacheWrite: number}; models?: string[]; contextTokens?: number;
   /** Claude runs: the model that actually ran (from the run's first stream line), e.g. claude-opus-5-5. */
-  model?: string};
+  model?: string;
+  /** Agent runs other than Claude: which agent ran it (codex, agy, gemini). */
+  agent?: string};
 
 export type QueueOptions = {
   /** What was asked, for the record (and the studio). */

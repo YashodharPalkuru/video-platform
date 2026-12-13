@@ -1,5 +1,6 @@
 /** channel.yaml `models:` (registered through the generated config list). Browser-safe: zod only. */
 import {z} from 'zod';
+import {parseModelRef, SESSION_AGENTS, type ModelRef} from '../agents/types';
 
 /**
  * Which Claude model each kind of studio run uses. A value is a Claude Code `--model` value: an alias (`haiku`,
@@ -8,7 +9,8 @@ import {z} from 'zod';
  * a channel.yaml written today does not pin an old model. A mistyped name fails at the run's first request.
  * `STUDIO_CLAUDE_MODEL` in the environment overrides everything here (one model for every run).
  */
-const Model = z.string().min(1).regex(/^[\w.\-[\]]+$/, 'a model alias or id, e.g. sonnet or claude-opus-5-5');
+/** `agent:model` runs another coding agent (src/agents): codex:gpt-6.2-sol, agy:gemini-4-carbon, gemini:flash. */
+const Model = z.string().min(1).regex(/^((claude|codex|agy|gemini):)?[\w.\-[\]]+$/, 'a model alias or id, e.g. sonnet, claude-opus-5-5 or codex:gpt-6.2-sol');
 const STEP = z.enum(['topic', 'research', 'script', 'visuals', 'thumbnail', 'localize', 'publish']);
 /**
  * Platform defaults: what a channel gets when its channel.yaml says nothing. Chosen from measurement (12 Dec 2026):
@@ -35,8 +37,8 @@ export const Models = z.object({
   steps: z.partialRecord(STEP, Model).default({}),
   /** Autopilot's read-only check of a step (lead off). Platform default: haiku. */
   review: Model.optional(),
-  /** The video lead's session (briefs, and its checks when the lead is on). One model: switching inside a session loses the prompt cache. */
-  lead: Model.optional(),
+  /** The video lead's session (briefs, and its checks when the lead is on). One model: switching inside a session loses the prompt cache. Claude only. */
+  lead: Model.refine((v) => !v.includes(':') || v.startsWith('claude:'), 'the video lead runs on Claude (it keeps a Claude Code session): a Claude model').optional(),
   /** Scoped fixes (a rerun that edits only named scenes). Unset: the `default` model, not the step's (a fix is small work). */
   fix: Model.optional(),
 });
@@ -65,6 +67,15 @@ export const modelFor = (m: ModelsConfig | undefined, role: ModelRole, env: {STU
   const r = resolveModels(m);
   const v = r.all ?? (role.kind === 'review' ? r.review : role.kind === 'lead' ? r.lead : role.scoped ? r.fix : r.steps[role.step] ?? r.default);
   return v === ACCOUNT_DEFAULT ? undefined : v;
+};
+
+/**
+ * Agent + model for a run (src/agents): `codex:gpt-6.2-sol` -> Codex. The video lead and the chat keep Claude
+ * sessions, so a lead run whose value names another agent (e.g. through `all`) uses the Claude account default.
+ */
+export const runModel = (m: ModelsConfig | undefined, role: ModelRole, env: {STUDIO_CLAUDE_MODEL?: string} = {}): ModelRef => {
+  const r = parseModelRef(modelFor(m, role, env));
+  return role.kind === 'lead' && !SESSION_AGENTS.includes(r.agent) ? {agent: 'claude'} : r;
 };
 
 /** The channel.yaml section this module owns: key = module id. */
