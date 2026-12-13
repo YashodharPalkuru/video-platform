@@ -6,7 +6,7 @@
  * panels placed there (`at`), e.g. Assets in Library, Costs, Queue and YouTube analytics in Insights.
  */
 import {useState} from 'react';
-import {Button, Dialog, EmptyState, Icon, Input, Table, Tabs, Text, Textarea, useToast} from '../ui';
+import {Button, Checkbox, Dialog, EmptyState, Icon, Input, Table, Tabs, Text, Textarea, useToast} from '../ui';
 import {api} from '../api';
 import type {ChannelInfo, VideoSummary, WorkspaceInfo} from '../../../src/studio/api-types';
 import {go, href, PAGE} from '../route';
@@ -27,7 +27,7 @@ export function ChannelPage({channel, ws, onCreated}: {channel: ChannelInfo; ws:
         </div>
         <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>New video</Button>
       </header>
-      <NewVideo channel={channel.id} open={creating} onClose={() => setCreating(false)} onCreated={onCreated} />
+      <NewVideo channel={channel.id} languages={channel.languages ?? []} base={channel.baseLanguage} open={creating} onClose={() => setCreating(false)} onCreated={onCreated} />
       <Inbox channel={channel} />
       {channel.videos.length ? <Board channel={channel} /> : <EmptyState title="No videos yet" body="Start one with New video: give a working title and the idea. Autopilot can take it from there." />}
       <NowCards channel={channel} ws={ws} />
@@ -189,15 +189,17 @@ export function PanelsPage({channel, at, title}: {channel: ChannelInfo; at: 'lib
   );
 }
 
-function NewVideo({channel, open, onClose, onCreated}: {channel: string; open: boolean; onClose: () => void; onCreated: (slug: string) => void}) {
+function NewVideo({channel, languages, base, open, onClose, onCreated}: {channel: string; languages: string[]; base?: string; open: boolean; onClose: () => void; onCreated: (slug: string) => void}) {
   const [title, setTitle] = useState('');
   const [idea, setIdea] = useState('');
   const [busy, setBusy] = useState(false);
+  const [more, setMore] = useState<string[]>([]);
   const toast = useToast();
+  const others = languages.filter((l) => l !== (base ?? languages[0]));
   const slug = title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
   const create = async () => {
     setBusy(true);
-    try { const r = await api.newVideo(channel, {title, idea}); setTitle(''); setIdea(''); onClose(); onCreated(r.slug); }
+    try { const r = await api.newVideo(channel, {title, idea, languages: [base ?? languages[0], ...more].filter(Boolean)}); setTitle(''); setIdea(''); setMore([]); onClose(); onCreated(r.slug); }
     catch (e) { toast((e as Error).message, {variant: 'error'}); }
     finally { setBusy(false); }
   };
@@ -207,6 +209,14 @@ function NewVideo({channel, open, onClose, onCreated}: {channel: string; open: b
       <div className="st-stack">
         <Input label="Working title" value={title} onChange={(e) => setTitle(e.target.value)} hint={slug ? `Folder: videos/${slug}/` : 'You can change it later'} autoFocus />
         <Textarea label="Idea" optional rows={3} value={idea} onChange={(e) => setIdea(e.target.value)} hint="A line or two for the Topic step: the angle, who it is for." />
+        {others.length ? (
+          <div className="st-stack" role="group" aria-label="Languages">
+            <Text as="div" variant="label">Languages</Text>
+            <Checkbox label={`${langName(base ?? languages[0])} (the original)`} checked onCheckedChange={() => undefined} />
+            {others.map((l) => <Checkbox key={l} label={`Also ${langName(l)}`} checked={more.includes(l)} onCheckedChange={(v) => setMore(v ? [...more, l] : more.filter((x) => x !== l))} />)}
+            <Text as="p" variant="body-s" tone="secondary">Start with one language to test cheaply. Add the others later from the video's ⋯ menu.</Text>
+          </div>
+        ) : null}
       </div>
     </Dialog>
   );

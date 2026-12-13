@@ -8,6 +8,8 @@
  *   --json      machine-readable result
  */
 import {readFileSync} from 'node:fs';
+import {dirname} from 'node:path';
+import {readVideoConf, videoLanguages} from '../src/studio/video-langs';
 import {buildPlan} from '../src/engine/plan';
 import {Storyboard} from '../src/schema/storyboard';
 import {standardFor} from '../src/standard';
@@ -23,7 +25,8 @@ if (!parsed.success) { console.error(`${file}: not a valid storyboard (run vp va
 const sb = parsed.data;
 const base = sb.meta.base ?? ch.baseLanguage;
 // Every language the video ships unless --lang names one: Hindi and Telugu speak longer than English, and the studio's gate checks each.
-const langs = arg('lang') ? [arg('lang')!] : [base, ...(sb.meta.langs ?? ch.languages).filter((l: string) => l !== base)];
+const vdir = dirname(file);
+const langs = arg('lang') ? [arg('lang')!] : [base, ...videoLanguages(ch, readVideoConf(vdir), sb.meta.langs).filter((l: string) => l !== base)];
 const std = standardFor(ch.standard, {width: sb.meta.width, height: sb.meta.height});
 const max = std.pace.maxBeatGapS;
 let allOk = true;

@@ -29,8 +29,9 @@ export const api = {
   install: (ch: string) => call<InstallState>('POST', `${c(ch)}/install`, {}),
   installState: (ch: string) => call<InstallState | null>('GET', `${c(ch)}/install`),
   saveRule: (ch: string, path: string, text: string) => call<{ok: boolean}>('PUT', `${c(ch)}/rules?path=${enc(path)}`, {text}),
-  newVideo: (ch: string, body: {title: string; slug?: string; idea?: string}) => call<{slug: string}>('POST', `/api/channels/${enc(ch)}/videos`, body),
+  newVideo: (ch: string, body: {title: string; slug?: string; idea?: string; languages?: string[]}) => call<{slug: string}>('POST', `/api/channels/${enc(ch)}/videos`, body),
   video: (ch: string, slug: string) => call<VideoState>('GET', v(ch, slug)),
+  setLanguages: (ch: string, slug: string, languages: string[]) => call<{languages: string[]; video: VideoState}>('POST', `${v(ch, slug)}/languages`, {languages}),
   decide: (ch: string, slug: string, kind: 'step' | 'scene', id: string, status: 'approved' | 'changes' | null, note?: string) =>
     call<{video: VideoState; gate?: {ok: boolean; message: string}}>('POST', `${v(ch, slug)}/decision`, {kind, id, status, note}),
   comment: (ch: string, slug: string, c: Partial<Comment> & {text: string}) => call<{comment: Comment}>('POST', `${v(ch, slug)}/comments`, c),

@@ -4,7 +4,8 @@
  * comments, files and Start over are in ⋯.
  */
 import {useCallback, useEffect, useMemo, useState} from 'react';
-import {Alert, Button, Icon, Popover, SegmentedControl, Sheet, Skeleton, Text} from '../ui';
+import {Alert, Button, Checkbox, Dialog, Icon, Popover, SegmentedControl, Sheet, Skeleton, Text, useToast} from '../ui';
+
 import type {ChannelInfo, Comment, StageId, VideoState} from '../../../src/studio/api-types';
 import {api} from '../api';
 import {go, Route} from '../route';
@@ -105,7 +106,7 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
             )}
             {hasDraft && view !== 'watch' && <Button icon="play" onClick={() => go({channel: channel.id, slug, tab: 'watch'})}>{video.steps.find((s) => s.id === 'check')?.status === 'approved' ? 'Watch final' : 'Watch draft'}</Button>}
             {(!wide || !paneOpen) && <Button icon="refresh-cw" count={live || undefined} onClick={() => (wide ? setPaneOpen(true) : setSheet(true))} aria-expanded={wide ? paneOpen : sheet}>Activity</Button>}
-            <MoreMenu ctx={ctx} />
+            <MoreMenu ctx={ctx} languages={channel.languages ?? []} base={channel.baseLanguage ?? video.base} />
           </div>
         </header>
         {!roomy && <StagePills ctx={ctx} current={current} />}
@@ -125,12 +126,14 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
 }
 
 /** ⋯ on a video: things you need now and then. Start over, comments, files and any tool not placed on a step. */
-function MoreMenu({ctx}: {ctx: VideoCtx}) {
+function MoreMenu({ctx, languages, base}: {ctx: VideoCtx; languages: string[]; base: string}) {
   const {video} = ctx;
+  const [langOpen, setLangOpen] = useState(false);
   const startOver = useStartOver(ctx);
   const loose = video.panels.filter((p) => !p.at);
   const open = video.comments.filter((c) => c.status !== 'resolved').length;
   return (
+    <>
     <Popover className="st-more" align="end" label="More for this video" trigger={<span className="st-more-trigger"><Icon name="kebab" /><span className="st-sr">More: start over, comments, files, report an issue</span></span>}>
       <div className="st-menu">
         <div className="st-menu-group">
@@ -139,11 +142,38 @@ function MoreMenu({ctx}: {ctx: VideoCtx}) {
           <Text variant="caption" tone="secondary" className="st-mono st-menu-note">{video.dir}</Text>
         </div>
         <div className="st-menu-group">
+          {languages.length > 1 && <button className="st-menu-item" onClick={() => setLangOpen(true)}><Icon name="settings" size="sm" />Languages…</button>}
           <ReportButton ctx={ctx} variant="ghost" />
           {(video.autopilot || video.progress.done > 0) && <button className="st-menu-item" onClick={startOver}><Icon name="refresh-cw" size="sm" />Start over from Topic…</button>}
         </div>
       </div>
     </Popover>
+    {languages.length > 1 && <LanguagesDialog ctx={ctx} languages={languages} base={base} open={langOpen} onClose={() => setLangOpen(false)} />}
+    </>
+  );
+}
+
+/** Which languages this video is made in. Continue Autopilot after adding one: it makes what is missing (Localize, Voice, Stills). */
+function LanguagesDialog({ctx, languages, base, open, onClose}: {ctx: VideoCtx; languages: string[]; base: string; open: boolean; onClose: () => void}) {
+  const [picked, setPicked] = useState<string[]>(() => ctx.video.langs.filter((l) => l !== base));
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const others = languages.filter((l) => l !== base);
+  const save = async () => {
+    setBusy(true);
+    try { const r = await api.setLanguages(ctx.channel, ctx.slug, [base, ...picked]); ctx.setVideo(r.video); onClose(); toast('Languages saved', {variant: 'success'}); }
+    catch (e) { toast((e as Error).message, {variant: 'error'}); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Dialog open={open} onClose={onClose} title="Languages of this video"
+      actions={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} onClick={save}>Save</Button></>}>
+      <div className="st-stack" role="group" aria-label="Languages">
+        <Checkbox label={`${langName(base)} (the original)`} checked onCheckedChange={() => undefined} />
+        {others.map((l) => <Checkbox key={l} label={`Also ${langName(l)}`} checked={picked.includes(l)} onCheckedChange={(x) => setPicked(x ? [...picked, l] : picked.filter((y) => y !== l))} />)}
+        <Text variant="body-s" tone="secondary">After adding a language press Continue Autopilot: it translates and voices it, which uses Claude. Taking one away stops work on it; files already made stay.</Text>
+      </div>
+    </Dialog>
   );
 }
 

@@ -22,6 +22,7 @@ import {check as factCheck} from '../factcheck/check';
 import {ClaimsSheet} from '../factcheck/claims';
 import {outdatedBy} from './flow';
 import type * as Api from './api-types';
+import {readVideoConf, videoLanguages} from './video-langs';
 
 export const loadChannelAt = (dir: string): Channel => {
   const file = ['channel.yaml', 'channel.yml'].map((f) => join(dir, f)).find(existsSync);
@@ -173,7 +174,7 @@ const fp = (root: string, files: string[]) =>
   fingerprint(files.filter((f) => statSync(join(root, f)).size <= 5e6).map((f) => join(root, f)),
     files.filter((f) => statSync(join(root, f)).size > 5e6).map((f) => { const s = statSync(join(root, f)); return `${f}:${s.size}:${s.mtimeMs}`; }));
 
-export const stepState = (root: string, ch: Channel, slug: string, langs: string[], step: StepDef, approvals: Approvals, comments: Comment[], checks?: GateCheck[]): StepState => {
+export const stepState = (root: string, ch: Channel, slug: string, langs: string[], step: StepDef, approvals: Approvals, comments: Comment[], checks?: GateCheck[], langsChosen = false): StepState => {
   const outputs: OutputFile[] = [];
   const missing: string[] = [];
   for (const o of step.outputs) {
@@ -186,7 +187,8 @@ export const stepState = (root: string, ch: Channel, slug: string, langs: string
   }
   const print = fp(root, outputs.map((o) => o.path));
   const decision = approvals.steps[step.id];
-  const skip = step.multiLangOnly && ch.languages.length < 2 && langs.length < 2;
+  // One language chosen for this video (video.json) skips Localize even on a multi-language channel.
+  const skip = step.multiLangOnly && (ch.languages.length < 2 || langsChosen) && langs.length < 2;
   const d: DecisionState = decisionState(decision, print);
   // The studio's starter brief (New video) is a placeholder, not the Topic step's work.
   const starter = step.id === 'topic' && outputs.length === 1 && readFileSync(join(root, outputs[0].path), 'utf8').includes(STARTER_MARK);
@@ -233,12 +235,13 @@ const contentTimes = (root: string, ch: Channel, slug: string, steps: StepState[
 export const videoState = (root: string, ch: Channel, slug: string) => {
   const vdir = join(ch.paths.videos, slug);
   const sb = readJsonSafe(join(root, vdir, 'storyboard.json'));
-  const langs: string[] = sb?.meta?.langs ?? ch.languages;
+  const conf = readVideoConf(join(root, vdir));
+  const langs: string[] = videoLanguages(ch, conf, sb?.meta?.langs);
   const base: string = sb?.meta?.base ?? ch.baseLanguage;
   const approvals = readApprovals(join(root, vdir, 'approvals.json'));
   const comments = readComments(join(root, vdir, 'comments.json')).comments;
   const early = earlyChecks(root, ch, slug, langs, sb);
-  const steps = STEPS.map((s) => stepState(root, ch, slug, langs, s, approvals, comments, early[s.id]));
+  const steps = STEPS.map((s) => stepState(root, ch, slug, langs, s, approvals, comments, early[s.id], !!conf.languages));
   contentTimes(root, ch, slug, steps);
 
   const plans: Record<string, any> = {};
