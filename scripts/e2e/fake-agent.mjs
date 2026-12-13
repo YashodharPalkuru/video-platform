@@ -32,7 +32,12 @@ const frame = (rel) => { const f = join(vdir, rel); mkdirSync(dirname(f), {recur
 const verdict = '{"approve": true, "reason": "Matches the gate (fake agent).", "fix": ""}';
 let answer = 'Done.';
 const step = /Run the "([^"]+)" step/.exec(prompt)?.[1];
-if (/^You are reviewing|Check it before the video moves on/m.test(prompt)) answer = `Looks right.\n${verdict}`;
+// The Watch gate's reviewers (vp watch-gate): a watch verdict. E2E_WATCH_EXPLAINS sets the explains score (default 8, passes).
+if (/^You are reviewing the MOTION/m.test(prompt)) {
+  const e = Number(process.env.E2E_WATCH_EXPLAINS ?? 8);
+  answer = JSON.stringify({lines: [{t: '0:00.5', says: 'first line', screen: 'the title builds', acts_out: e >= 7}], scores: {explains: e, sync: 8, focus: 8, continuity: 8, calm: 8},
+    worst: e >= 7 ? [] : ['0:01.0 the label swaps while nothing acts out the line (fake agent)'], verdict: 'fake agent verdict'});
+} else if (/^You are reviewing|Check it before the video moves on/m.test(prompt)) answer = `Looks right.\n${verdict}`;
 else if (/^Next: the "/m.test(prompt)) answer = 'Brief: follow the skill; keep the hello structure; two scenes.';
 else if (vdir && step) {
   ({

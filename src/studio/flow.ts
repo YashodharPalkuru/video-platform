@@ -15,7 +15,7 @@ import {knownScenes, scopeFor, type Scope} from './scope';
 
 export const AUTOPILOT = 'autopilot';
 /** Steps Autopilot runs. Check (sign-offs) and Publish pack wait for the owner. */
-export const AUTOPILOT_SCOPE = ['topic', 'research', 'script', 'claims', 'media', 'visuals', 'thumbnail', 'localize', 'voice', 'stills', 'render'];
+export const AUTOPILOT_SCOPE = ['topic', 'research', 'script', 'claims', 'media', 'visuals', 'thumbnail', 'localize', 'voice', 'stills', 'watch', 'render'];
 export const MAX_FIXES = 2;
 export const MAX_TRIES = 3;
 

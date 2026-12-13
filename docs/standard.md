@@ -272,6 +272,34 @@ The panel ranked meaning-driven motion above today's in both pairs, caught the l
 within 1 point, and named the same faults (late "sends both", a meaningless move on "don't replace"), which the
 second round fixed. Limits: one model family, 5 clips; changes under about 0.5 point are noise.
 
+### The Watch gate (studio step "Watch", Autopilot)
+
+The watched review runs on every video as a Produce step between Stills and Render (`vp watch-gate <video>`;
+Render needs it). What it does:
+
+1. **Quick render.** Every ~0.25 s of the base language at quarter size, no audio (the reviewers cannot hear;
+   the narration comes as cues with times). About a seventh of a draft render's frames.
+2. **Clips.** One per script section (`scene.section`); a section longer than `standard.watch.clipS[1]` (40 s) is cut
+   between scenes, a section shorter than `clipS[0]` (20 s) joins the next; without sections, ~20-40 s of whole
+   scenes. Each clip gets a pack as `vp watch` makes it: 4 fps timestamped contact sheets, cues, one brief per reviewer
+   (`out/<slug>/<lang>/watch/<first-scene>/`).
+3. **Panel.** `standard.watch.panel` (3) fresh agent runs per clip, blind (each sees only its brief), read-only tools,
+   through the same executor as Autopilot's review runs (same arguments, stream parsing, cost ledger, step `watch`).
+   Model: `models.steps.watch`, else `models.review` (default haiku); `models.all` and `STUDIO_CLAUDE_MODEL` win. A
+   reviewer whose answer has no valid verdict is asked once more; a clip with no verdict at all fails the step.
+4. **Score.** Median per score (`panelScore`); a section passes at median `explains` ≥ `standard.watch.explains` and
+   overall ≥ `standard.watch.overall`. Result: `out/<slug>/<lang>/watch.json` (`{ok, target, sections: [{scenes,
+   from, to, scores, overall, spread, pass, faults}]}`); the studio shows it as a table on the Watch step.
+5. **Gate.** A failing section is a measured gate (`watchGate` in `src/standard/early.ts`): Autopilot sends Visuals
+   back with the section's scenes, scores and the faults the reviewers named (their worst moments and the lines they
+   saw not acted out), scoped to those scenes when they are at most half the video. Its own budget
+   (`visuals:watch`, `autopilot.maxFixes`, default 2); after that Autopilot stops for the owner.
+
+Other languages get a `watch.json` marked skipped (the motion is the same; timing differences are Stills' pace
+probe's job). `standard.watch.gate: false` turns the step into a pass without watching.
+Cost: panel × sections reviewer runs per watch, e.g. 3 × 15 = 45 for a 10-minute video in 40 s sections, each
+reading 3-10 small sheets; again after each Visuals fix that changes the picture.
+
 ## How it is measured (`cli/motion_bench.py`)
 
 - **Pace:** 96×54, one frame every 0.2 s. A pixel changed if mean |ΔRGB| > 20; `frac` = share changed.

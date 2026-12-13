@@ -91,10 +91,13 @@ const byAgent = runs.reduce((m, c) => ({...m, [c.agent]: (m[c.agent] ?? 0) + 1})
 // prompt), the lead's first run fixes its session id and later ones resume it.
 const workers = runs.filter((c) => /^Run the "/.test(c.first));
 const leadRuns = runs.filter((c) => /video lead/.test(c.first));
+// The Watch gate (vp watch-gate) runs its blind reviewers itself, read-only, one per clip and panel seat.
+const watchRuns = runs.filter((c) => /^You are reviewing the MOTION/.test(c.first));
 const wiring = [
   ['workers ran', workers.length >= 6],
   ['Claude workers load the platform plugin', workers.filter((c) => c.agent === 'claude').every((c) => c.args.includes('--plugin-dir'))],
   ['other agents run sandboxed', workers.filter((c) => c.agent !== 'claude').every((c) => c.args.includes('-s'))],
+  ['Watch gate: blind reviewers ran, read-only', strict || (watchRuns.length >= 1 && watchRuns.every((c) => c.agent !== 'claude' || c.args[c.args.indexOf('--permission-mode') + 1] === 'default'))],
   ['lead: first run sets its session, later runs resume', argv.includes('--no-lead') || (leadRuns[0]?.args.includes('--session-id') && leadRuns.slice(1).every((c) => c.args.includes('--resume')))],
 ];
 for (const [what, good] of wiring) console.log(`${good ? '✓' : '✗'} ${what}`);

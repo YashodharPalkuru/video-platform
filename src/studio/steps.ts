@@ -5,7 +5,7 @@
  *   {videos} {out} {public} channel.yaml paths · {slug} the video · {lang} each language the video ships
  * The last path segment may contain one "*" (e.g. frames/*.png). A list of paths means "first that exists".
  */
-export type OutputKind = 'md' | 'json' | 'claims' | 'storyboard' | 'image' | 'audio' | 'video' | 'text';
+export type OutputKind = 'md' | 'json' | 'claims' | 'storyboard' | 'image' | 'audio' | 'video' | 'text' | 'watch';
 export type OutputSpec = {label: string; path: string | string[]; kind: OutputKind; perLang?: boolean};
 export type StepRunner = 'claude' | 'vp';
 /**
@@ -78,7 +78,10 @@ export const STEPS: StepDef[] = [
     outputs: [{label: 'Translation review', path: '{videos}/{slug}/localize/review.md', kind: 'md'}]},
   {id: 'stills', stage: 'produce', needs: ['voice', 'visuals'], lane: true, laneNeeds: 'localize', name: 'Stills', runner: 'vp', vp: ['stills', '{slug}'], platformVp: true, gate: 'Every scene reads at a glance',
     outputs: [{label: 'Contact sheet', path: '{out}/{slug}/{lang}/contact-sheet.png', kind: 'image', perLang: true}]},
-  {id: 'render', stage: 'produce', needs: ['voice', 'stills'], lane: true, laneNeeds: 'localize', name: 'Render', runner: 'vp', vp: ['render', '{slug}', '--draft'], platformVp: true, gate: 'Watch it end to end',
+  // A blind panel of Claude reviewers watches each section (vp watch-gate, docs/standard.md §13); failing sections go back to Visuals.
+  {id: 'watch', stage: 'produce', needs: ['stills'], lane: true, laneNeeds: 'localize', name: 'Watch', runner: 'vp', vp: ['watch-gate', '{slug}'], platformVp: true, gate: 'Each section explains itself when watched',
+    outputs: [{label: 'Watched review', path: '{out}/{slug}/{lang}/watch.json', kind: 'watch', perLang: true}]},
+  {id: 'render', stage: 'produce', needs: ['voice', 'watch'], lane: true, laneNeeds: 'localize', name: 'Render', runner: 'vp', vp: ['render', '{slug}', '--draft'], platformVp: true, gate: 'Watch it end to end',
     outputs: [{label: 'Video', path: ['{out}/{slug}/{lang}/{slug}-{lang}.mp4', '{out}/{slug}/{lang}/{slug}-{lang}-draft.mp4'], kind: 'video', perLang: true},
       {label: 'Captions', path: '{out}/{slug}/{lang}/{slug}-{lang}.srt', kind: 'text', perLang: true}]},
   {id: 'check', stage: 'produce', needs: ['render'], lane: true, name: 'Check', runner: 'vp', vp: ['check', '{slug}', '--stage', 'voice'], platformVp: true, gate: 'Pacing, standard and fact checks pass',
