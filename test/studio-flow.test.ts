@@ -58,6 +58,24 @@ test('autopilot: reviews a Claude step, approves on a passing verdict, sends bac
   assert.equal((no[2] as any).instruction, 'Narrow to one question');
 });
 
+test('autopilot: a Claude step running past maxRunMinutes pauses once and is left running', () => {
+  const v = video({topic: approved(), research: approved(), script: approved(), visuals: {status: 'todo', outputs: []}});
+  const now = new Date(Date.parse('2026-12-13T10:00:00Z')).toISOString();
+  const long = run('visuals', 'running', {startedAt: '2026-12-13T09:00:00Z'});
+  const cfg = {pauseAfter: [], maxFixes: 2, maxRunMinutes: 45};
+  const p = newPilot('c', 'v');
+  const acts = autopilotTick(v, [long], p, cfg, now);
+  assert.deepEqual(acts.map((a) => a.kind), ['note', 'pause']);
+  assert.equal((acts[1] as any).long, long.id);
+  assert.match((acts[1] as any).message, /running 60 min.*45 min.*Continue lets it finish/);
+  // asked once: after Continue the same run does not pause Autopilot again
+  p.long = [long.id];
+  assert.ok(!autopilotTick(v, [long], p, cfg, now).some((a) => a.kind === 'pause'));
+  // under the limit, or the limit off: no pause
+  assert.ok(!autopilotTick(v, [run('visuals', 'running', {startedAt: '2026-12-13T09:30:00Z'})], newPilot('c', 'v'), cfg, now).some((a) => a.kind === 'pause'));
+  assert.ok(!autopilotTick(v, [long], newPilot('c', 'v'), {...cfg, maxRunMinutes: 0}, now).some((a) => a.kind === 'pause'));
+});
+
 test('autopilot: a failed early gate sends the owning step back, then stops after the limit', () => {
   const failing = {at: 'stills' as const, ok: false, fails: ['content covers 3%'], estimated: false, fix: {step: 'visuals', instruction: 'bigger'}};
   const base = {topic: approved(), research: approved(), script: approved(), visuals: approved(), claims: approved(), thumbnail: approved(), voice: approved(T0, 'en')};

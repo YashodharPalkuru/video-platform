@@ -162,7 +162,7 @@ export class AutopilotDriver {
     if (await this.startBriefed(p, runs, {channel, root, ch, slug}, now0)) runs = this.d.runs(channel, root, slug);
     this.d.lead?.sync(root, ch, slug, runs);
     const v = {...this.d.video(root, ch, slug), runs, panels: []} as VideoState;
-    const cfg = (ch as Channel & {autopilot?: {pauseAfter: string[]; maxFixes: number}}).autopilot ?? {pauseAfter: [], maxFixes: 2};
+    const cfg = (ch as Channel & {autopilot?: {pauseAfter: string[]; maxFixes: number; maxRunMinutes?: number}}).autopilot ?? {pauseAfter: [], maxFixes: 2, maxRunMinutes: 45};
     this.checkScoped(p, runs, v, root, ch);
     let acts: Action[];
     try { acts = autopilotTick(v, runs, p, cfg); } catch (e) { acts = [{kind: 'block', step: '', message: `Autopilot error: ${(e as Error).message}`}]; }
@@ -317,7 +317,7 @@ export class AutopilotDriver {
         await this.d.decide({channel: c.channel, root: c.root, ch: c.ch, slug: c.slug, id: a.step, status: null});
         return;
       case 'note': p.decisions.push(a.decision); return;
-      case 'pause': p.status = 'paused'; p.message = a.message; return;
+      case 'pause': p.status = 'paused'; p.message = a.message; if (a.long) p.long = [...(p.long ?? []), a.long].slice(-20); return;
       case 'block':
         p.status = 'blocked'; p.message = a.message;
         p.decisions.push({step: a.step, at: now, verdict: 'stopped', reason: a.message});

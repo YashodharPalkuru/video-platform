@@ -15,6 +15,11 @@ export const Autopilot = z.object({
   /** Times it may send a step back with a gate's failures before it stops for the owner. */
   maxFixes: z.number().int().min(0).max(5).default(2),
   /**
+   * Minutes one Claude step may run before Autopilot pauses and asks the owner. The run is not stopped: it finishes
+   * in the background, and Continue carries on from its result (Stop ends it). 0 = never pause for time.
+   */
+  maxRunMinutes: z.number().int().min(0).max(600).default(45),
+  /**
    * A video lead: one Claude session per video that briefs each Claude step and checks its result, remembering the
    * video's decisions (src/studio/lead.ts). Off: every step and check is a fresh Claude run that reads only the files.
    * A list of steps (e.g. [script, visuals]) turns it on for those only. A scoped fix never waits for a brief.
