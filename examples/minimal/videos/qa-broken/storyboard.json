@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "meta": {"slug": "qa-broken", "title": {"en": "Broken on purpose (vp qa demo)", "es": "Roto a propósito (demo de vp qa)"}, "langs": ["en", "es"], "theme": "light"},
+  "meta": {"slug": "qa-broken", "title": {"en": "Broken on purpose (vp qa demo)", "es": "Roto a propósito (demo de vp qa)"}, "langs": ["en", "es"], "ground": "light"},
   "scenes": [
     {
       "id": "late-title",

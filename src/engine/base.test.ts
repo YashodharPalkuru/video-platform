@@ -10,7 +10,7 @@ import {registry} from '../../test/fixtures/registry';
 
 const es = (scene: Record<string, unknown> = {}, meta: Record<string, unknown> = {}) => ({
   version: 1,
-  meta: {slug: 't', title: {es: 'Hola'}, theme: 'light', langs: ['es', 'en'], base: 'es', ...meta},
+  meta: {slug: 't', title: {es: 'Hola'}, ground: 'light', langs: ['es', 'en'], base: 'es', ...meta},
   scenes: [{id: 's1', component: 'Title', narration: {es: 'Un puente {#peak}enorme.'}, props: {title: '$text.t', at: '@peak'}, text: {t: {es: 'Puente'}}, ...scene}],
 });
 

@@ -111,7 +111,7 @@ test('hand-typed units are found, quantity tokens are not', () => {
 
 const board = (scene: Record<string, unknown>, quantities: Quantities = qs) => ({
   version: 1,
-  meta: {slug: 't', title: {en: 'T'}, theme: 'light', langs: ['en', 'hi']},
+  meta: {slug: 't', title: {en: 'T'}, ground: 'light', langs: ['en', 'hi']},
   quantities,
   scenes: [{id: 's1', component: 'Title', ...scene}],
 });
@@ -171,11 +171,11 @@ test('voice defaults: channel.yaml first, then the library\'s first voice per la
   assert.deepEqual(libraryDefault('en', {en: {provider: 'google', voice: 'en-US-Neural2-D'}}, lib), {provider: 'google', voice: 'en-US-Neural2-D', name: 'en-US-Neural2-D'});
 });
 
-test('storyboard: meta.theme is required (picked per video)', () => {
+test('storyboard: no light/dark mode; meta.ground is optional', () => {
   const {meta, ...rest} = board({props: {title: 'x'}});
-  const {theme: _theme, ...noTheme} = meta;
-  assert.equal(validateStoryboard({...rest, meta: noTheme}).ok, false);
-  assert.equal(validateStoryboard({...rest, meta: {...meta, theme: 'dark'}}).ok, true);
+  const {ground: _g, ...noGround} = meta as typeof meta & {ground?: string};
+  assert.equal(validateStoryboard({...rest, meta: noGround}).ok, true);
+  assert.equal(validateStoryboard({...rest, meta: {...meta, ground: 'paper'}}).ok, true);
 });
 
 test('units: audience.country sets the English default, explicit units win', async () => {

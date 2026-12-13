@@ -10,7 +10,7 @@
    "en",
    "es"
   ],
-  "theme": "light"
+  "ground": "light"
  },
  "quantities": {
   "run": {

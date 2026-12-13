@@ -9,8 +9,8 @@ import {z} from 'zod';
 
 const rules = Channel.parse({version: 1, name: 'T'}).standard.variety;
 type S = {id: string; component: string; ground?: string; transition?: string; src?: string};
-const board = (scenes: S[], theme: 'light' | 'dark' = 'dark') => Storyboard.parse({
-  version: 1, meta: {slug: 'v', title: {en: 'V'}, theme},
+const board = (scenes: S[], ground = 'ink') => Storyboard.parse({
+  version: 1, meta: {slug: 'v', title: {en: 'V'}, ground},
   scenes: scenes.map((s) => ({id: s.id, component: s.component, ...(s.ground ? {ground: s.ground} : {}), ...(s.transition ? {motion: {transition: s.transition}} : {}), ...(s.src ? {props: {media: {src: s.src}}} : {})})),
 });
 // Today's drafts: one ground, no transitions, a few components over and over (quantum EN: 45 scenes, ChipsXL 9, Browser 8).
@@ -51,21 +51,34 @@ test('variety: short storyboards (Shorts, demos) are skipped; null switches a ru
   assert.equal(sectionOf({id: 'x-1', section: 'mechanism'}), 'mechanism');
 });
 
-test('ground: planned per scene (default = theme), unknown grounds rejected by validate', () => {
+test('ground: planned per scene (default = meta.ground, else light), unknown grounds rejected by validate', () => {
   const sb = board([{id: 'a-01', component: 'Title', ground: 'paper'}, {id: 'a-02', component: 'Title'}]);
   const p = buildPlan(sb, 'en', null);
-  assert.deepEqual(p.scenes.map((s) => s.ground), ['paper', 'dark']);
+  assert.deepEqual(p.scenes.map((s) => s.ground), ['paper', 'ink']);
+  const noDefault = Storyboard.parse({version: 1, meta: {slug: 'v', title: {en: 'V'}}, scenes: [{id: 'a-01', component: 'Title'}]});
+  assert.deepEqual(buildPlan(noDefault, 'en', null).scenes.map((s) => s.ground), ['light']);
   const reg = {Title: {props: z.object({}).passthrough()}};
-  const raw = {version: 1, meta: {slug: 'v', title: {en: 'V'}, theme: 'light'}, scenes: [{id: 'a-01', component: 'Title', ground: 'neon'}, {id: 'a-02', component: 'Title', ground: 'paper'}]};
+  const raw = {version: 1, meta: {slug: 'v', title: {en: 'V'}}, scenes: [{id: 'a-01', component: 'Title', ground: 'neon'}, {id: 'a-02', component: 'Title', ground: 'paper'}]};
   const r = validateStoryboard(raw, reg as never, undefined, undefined, undefined, ['paper', 'ink']);
-  assert.deepEqual(r.issues.filter((i) => i.level === 'error').map((i) => i.msg), ['ground "neon" is not one of the channel\'s: light, dark, paper, ink']);
+  assert.deepEqual(r.issues.filter((i) => i.level === 'error').map((i) => i.msg), ['ground "neon" is not one of the channel\'s: light, paper, ink']);
   assert.equal(validateStoryboard(raw, reg as never).ok, true, 'no channel list = any name');
 });
 
 test('variety: dark and ink are one ground (alias), so switching between them is not a change', () => {
-  assert.equal(groundOf({ground: 'dark'}, {meta: {theme: 'light'}}), 'ink');
+  assert.equal(groundOf({ground: 'dark'}, {meta: {ground: 'light'}}), 'ink');
+  assert.equal(groundOf({}, {meta: {ground: 'paper'}}), 'paper');
+  assert.equal(groundOf({}, {meta: {}}), 'light');
+});
+
+test('old storyboards: deprecated meta.theme reads as the default ground (dark -> ink) and warns', () => {
   assert.equal(groundOf({}, {meta: {theme: 'dark'}}), 'ink');
+  assert.equal(groundOf({}, {meta: {theme: 'light'}}), 'light');
   assert.equal(groundOf({ground: 'paper'}, {meta: {theme: 'dark'}}), 'paper');
+  const reg = {Title: {props: z.object({}).passthrough()}};
+  const r = validateStoryboard({version: 1, meta: {slug: 'v', title: {en: 'V'}, theme: 'dark'}, scenes: [{id: 'a-01', component: 'Title', ground: 'dark'}]}, reg as never);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.issues.map((i) => i.where), ['scene a-01', 'meta.theme']);
+  assert.match(r.issues[1].msg, /"ground": "ink"/);
 });
 
 test('variety: drafts with no real media fail with the fix named', () => {

@@ -6,7 +6,7 @@ import {applySfx, soundStats, suggestSfx, timeProps, SOUND_ROLES, TRANSITION_SOU
 import {checkVariety} from '../src/standard/variety';
 import {LIBRARY, libraryUsage, libraryCatalogue} from '../src/standard/library';
 
-const sb = () => Storyboard.parse({version: 1, meta: {slug: 'v', title: {en: 'V'}, theme: 'dark'}, scenes: [
+const sb = () => Storyboard.parse({version: 1, meta: {slug: 'v', title: {en: 'V'}, ground: 'ink'}, scenes: [
   {id: 'cold-01', component: 'FullBleed', props: {media: {src: 'media/a.jpg'}, titleAt: '@hook'}, motion: {transition: 'tear'}},
   {id: 'mech-01', component: 'Pictogram', props: {at: 0.4}, motion: {transition: 'cut'}},
   {id: 'mech-02', component: 'Title', sfx: [{sound: 'pop', at: 0}], motion: {transition: 'whip'}},
@@ -41,7 +41,7 @@ test('sound rules are off by default and fail with the fix when a channel turns 
 });
 
 test('library: details and transitions are in the catalogue and counted in usage', () => {
-  const b = Storyboard.parse({version: 1, meta: {slug: 'v', title: {en: 'V'}, theme: 'dark'}, scenes: [
+  const b = Storyboard.parse({version: 1, meta: {slug: 'v', title: {en: 'V'}, ground: 'ink'}, scenes: [
     {id: 'a-01', component: 'Scene', props: {marks: [{component: 'Annotate', kind: 'circle'}], headline: {text: 'x'}}, motion: {transition: 'tear'}},
     {id: 'a-02', component: 'Parallax'},
   ]});

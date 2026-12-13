@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {Lang, Storyboard, MARKER_RE, stripMarkers} from '../schema/storyboard';
+import {Lang, Storyboard, MARKER_RE, stripMarkers, defaultGround} from '../schema/storyboard';
 import {expandText, handTypedUnits, quantityRefs, Quantities} from './quantities';
 
 /** Channel component registry: name -> the React component and the zod schema of its props. */
@@ -113,8 +113,12 @@ export const validateStoryboard = (raw: unknown, registry: Registry, channelLang
     if (t && transitions && !transitions.includes(t)) issues.push({level: 'error', where: `scene ${s.id}`, msg: `transition "${t}" is not one of the channel's: ${transitions.join(', ') || '(none)'}`});
     if (t && i === sb.scenes.length - 1) issues.push({level: 'warn', where: `scene ${s.id}`, msg: 'transition on the last scene has no next scene'});
     const g = s.ground;
-    if (g && grounds && !['light', 'dark', ...grounds].includes(g)) issues.push({level: 'error', where: `scene ${s.id}`, msg: `ground "${g}" is not one of the channel's: ${['light', 'dark', ...grounds].join(', ')}`});
+    if (g && grounds && !['light', 'dark', ...grounds].includes(g)) issues.push({level: 'error', where: `scene ${s.id}`, msg: `ground "${g}" is not one of the channel's: ${['light', ...grounds].join(', ')}`});
+    if (g === 'dark') issues.push({level: 'warn', where: `scene ${s.id}`, msg: 'ground "dark" is the old name of "ink": use ink'});
   });
+  const mg = sb.meta.ground;
+  if (mg && grounds && !['light', 'dark', ...grounds].includes(mg)) issues.push({level: 'error', where: 'meta.ground', msg: `ground "${mg}" is not one of the channel's: ${['light', ...grounds].join(', ')}`});
+  if (sb.meta.theme) issues.push({level: 'warn', where: 'meta.theme', msg: `videos have no light/dark mode any more: replace "theme": "${sb.meta.theme}" with "ground": "${defaultGround({theme: sb.meta.theme})}" (or set ground per scene)`});
   for (const k of Object.keys(qs)) if (!usedQ.has(k)) issues.push({level: 'warn', where: `quantities.${k}`, msg: 'defined but never used'});
   return {ok: !issues.some((i) => i.level === 'error'), issues, storyboard: sb};
 };

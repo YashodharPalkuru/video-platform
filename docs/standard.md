@@ -103,13 +103,13 @@ floor, which is the intent: a short needs a picture, not only words. Re-measure 
 | Lines | ≥ 0.55%; lines that carry meaning 0.75–1.1% | ≥ 6 px; 8–12 px |
 | Fills | solid fills and cards; overlaps read as solid shapes, never 10% tints | |
 
-## 4. Colour and theme
+## 4. Colour and grounds
 
 - **One accent colour, one accent idea at a time.** The accent word or number and the accent focal point mean the
   same thing.
-- **Theme per video** (dark or light) when the channel has both: the visuals plan proposes it with a one-line reason,
-  the owner approves it at the style frames, the storyboard stores it as `meta.theme` (required). It is the default
-  ground; scenes change ground with `scene.ground` (§10).
+- **No light/dark mode per video.** Colour comes from each scene's ground (`scene.ground`, §10). `meta.ground`
+  (optional, default `light`) is the ground of scenes without their own. Old storyboards with `meta.theme` still render
+  (`light` → `light`, `dark` → `ink`) and `vp validate` warns.
 - **Grounds** come from the channel's kit (`channel.yaml grounds`; @studio/video-core ships `paper`, `ink`, `accent`,
   `blueprint`, `deep`, `photo`, each with a "use when" line). A ground changes the background only, never the brand's
   accent, ink or fonts.
@@ -135,8 +135,8 @@ floor, which is the intent: a short needs a picture, not only words. Re-measure 
 
 - Same fonts, accent and background as the videos, same safe area (5% sides, 7% top and bottom: 64 / 50 px at
   1280×720), and keep the bottom-right timestamp zone empty.
-- One focal point; the hero object big and solid (no thin outlines or faint tints). Theme follows the video's
-  `meta.theme`.
+- One focal point; the hero object big and solid (no thin outlines or faint tints). Light or dark background is a
+  choice per thumbnail (the channel's thumbnail palettes), not tied to the video.
 
 ## 8. Layout grammar (v1.1)
 
@@ -198,7 +198,7 @@ and media the video uses out of what is available.
    (`media/<file>.jpg`, `.png`, `.gif`, `.mp4`...); `vp media check` then gates its licence ([media.md](media.md)).
 
 Section = `scene.section`, else the scene id before the first `-` (`mech-03` → `mech`). Ground = `scene.ground`, else
-`meta.theme`.
+`meta.ground` (default `light`).
 
 ## How it is measured (`cli/motion_bench.py`)
 
@@ -226,6 +226,8 @@ Section = `scene.section`, else the scene id before the first `-` (`mech-03` →
 
 ## Changelog
 
+- **v1.3 addition (2026-12-13)**: no video light/dark mode. `meta.theme` is deprecated (read as `meta.ground`:
+  dark → ink); scenes pick grounds. Thumbnails pick light or dark on their own (§4, §7).
 - **v1.3 addition (2026-12-13)**: optional sound rules, off by default: `variety.minSfxShare` (share of scenes with a sound cue) and `variety.sfxAtTransitions` (every sounded transition has a cue at the scene's end). Turn them on in `channel.yaml standard.variety` once the channel has its sounds; `vp sfx <video> --write` places the cues.
 - **v1.3 (2026-12-12)**: §10 rule 5, real media share on the storyboard (`minMediaShare` 20%, `maxNoMediaRun` 6);
   ground rotation measured on renders (`--richness`, report only).

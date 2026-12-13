@@ -1,4 +1,4 @@
-import {MARKER_RE, Scene, Storyboard, TimeRef, Lang, stripMarkers} from '../schema/storyboard';
+import {MARKER_RE, Scene, Storyboard, TimeRef, Lang, stripMarkers, defaultGround} from '../schema/storyboard';
 import type {SceneVoice, VoiceManifest} from './voice-types';
 import {expandNarration, expandText, Q_PROP_RE} from './quantities';
 
@@ -18,7 +18,7 @@ export type PlannedScene = {
   sfx: {sound: string; frame: number; gain?: number}[];
   /** Music bed mode for this scene. */
   music: 'on' | 'open' | 'off';
-  /** The scene's ground (scene.ground, else meta.theme). */
+  /** The scene's ground (scene.ground, else meta.ground, see defaultGround). */
   ground: string;
 };
 
@@ -136,7 +136,7 @@ export const buildPlan = (sb: Storyboard, lang: Lang, manifest: VoiceManifest | 
       timing: d.fixed ? 'fixed' : voice ? voice.timing : 'no-voice',
       sfx: (s.sfx ?? []).map((x) => ({sound: x.sound, frame: Math.min(total - 1, resolveTime(x.at, ctx)), ...(x.gain != null ? {gain: x.gain} : {})})),
       music: s.music ?? 'on',
-      ground: s.ground ?? sb.meta.theme,
+      ground: s.ground ?? defaultGround(sb.meta),
     };
     cursor += total;
     return planned;

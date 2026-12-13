@@ -1,6 +1,6 @@
 /** One video: header with progress, Needs you, tabs (steps, scenes, watch, claims, comments, tools), and the Claude pane. */
 import {useCallback, useEffect, useMemo, useState} from 'react';
-import {Alert, Badge, Button, Icon, SegmentedControl, Sheet, Skeleton, Tabs, Text} from '../ui';
+import {Alert, Button, Icon, SegmentedControl, Sheet, Skeleton, Tabs, Text} from '../ui';
 import type {ChannelInfo, Comment, VideoState} from '../../../src/studio/api-types';
 import {api} from '../api';
 import {go, Route} from '../route';
@@ -96,7 +96,6 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
             <div className="st-row st-wrap">
               <ProgressDots video={{progress: video.progress, current: next && {id: next.id, name: next.name, status: next.status}}} />
               <Text variant="body-s" tone="secondary">{video.progress.done} of {video.progress.total} steps approved</Text>
-              {video.theme && <span className="st-head-extra"><Badge variant="outline">{video.theme} video theme</Badge></span>}
               <Text variant="caption" tone="secondary" className="st-mono st-head-extra">{video.dir}</Text>
             </div>
           </div>

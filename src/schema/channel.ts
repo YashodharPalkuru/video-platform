@@ -208,7 +208,7 @@ export const Channel = z.object({
   transitions: z.array(z.string()).optional(),
   /**
    * Grounds the channel's kit draws (scene `ground`, e.g. paper, ink, accent, blueprint, deep, photo from
-   * @studio/video-core grounds). vp validate rejects others. Unset = any name; light and dark are always allowed.
+   * @studio/video-core grounds). vp validate rejects others. Unset = any name; light (and `dark`, the old name of ink) are always allowed.
    */
   grounds: z.array(z.string()).optional(),
   /** Rules for `vp check` (numbers need claims, pacing, banned words). Omitted keys use the platform defaults. */
