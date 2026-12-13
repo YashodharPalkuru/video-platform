@@ -80,7 +80,7 @@ They read as **four stages**, each ending at one checkpoint (the left column of 
 | Thumbnail | video-thumbnail | thumbnails/*.png | Script |
 | Localize | video-localize | localize/review.md (only for more than one language) | Visuals |
 | Voice | `vp voice` (free draft), per language | public voice manifests | Visuals; other languages also Localize |
-| Stills | `vp stills`, per language | contact sheets, per-scene stills, stills-standard.json, stills-pace.json | Voice |
+| Stills | `vp stills`, per language | contact sheets, per-scene stills, stills-standard.json, stills-pace.json, stills-text.json | Voice |
 | Render | `vp render --draft` (final as an option), per language, with the studio's vp so the standard names scenes | mp4 + srt | Voice |
 | Check | `vp check --stage voice`, per language | render scores | Render |
 | Publish pack | video-publish | publish/pack.md | Voice (chapter times) |
@@ -106,6 +106,7 @@ problem. Each rule is now checked at the earliest step that can check it (`src/s
 | Narration ≤ 160 wpm | Voice | Word timings | Voice setting (speed), or trim narration |
 | Solid 8–15 %, centre 45–55 % | Stills | `motion_bench --framing` on each settled still | Visuals |
 | Beat gap, still (measured) | Stills | Quick render of every 0.2 s at 1/5 size (`stills-pace.json`), measured like the draft, scenes named | Visuals |
+| Small text, text layers, overlapping text (measured) | Stills | macOS Vision reads each scene's settled middle still (`stills-text.json`); the same checks as `vp film`, scenes named | Visuals |
 | All of them | Render | The video itself: final confirmation | Visuals |
 
 Estimates warn; measured results block approval. A failing gate shows the failures and **Fix with Claude**, which

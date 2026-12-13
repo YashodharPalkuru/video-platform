@@ -13,7 +13,10 @@ import {browserLog, RENDER_TIMEOUT} from './remotion';
 import {Lang} from '../src/schema/storyboard';
 import {motionBench, motionRuns} from './score';
 import {loadChannel} from './channel';
-import {framingGate, median, paceProbeGate} from '../src/standard/early';
+import {framingGate, median, paceProbeGate, stillsTextGate} from '../src/standard/early';
+import {FILM_DEFAULTS, textChecks, textStats, type FilmLimits} from '../src/standard/film';
+import {frameText, type TextFrame, type TextLine} from '../src/standard/frames';
+import {swiftTool} from './media-tools';
 import {standardFor} from '../src/standard';
 import {arg, browserExecutable, chromiumOptions, fileArg, getBundle, getComposition, loadStoryboard} from './remotion';
 
@@ -63,6 +66,7 @@ export const runStills = async (file: string, langs?: Lang[], o: {pace?: boolean
     for (const w of plan.warnings) console.log(`  warn ${w}`);
     sheets.push(sheet);
     stillsStandard(dir, plan.scenes.map((s) => s.id), {width: comp.width, height: comp.height}, lang);
+    stillsText(dir, plan.scenes.map((s) => ({id: s.id, t: (s.from + Math.floor(s.durationInFrames * 0.45)) / plan.fps})), lang);
     if (o.pace !== false) await paceProbe(dir, {comp, serveUrl, inputProps, plan}, lang);
   }
   return sheets;
@@ -84,6 +88,25 @@ const stillsStandard = (dir: string, ids: string[], size: {width: number; height
     writeFileSync(join(dir, 'stills-standard.json'), JSON.stringify({standard: std.version, checkedAt: new Date().toISOString(), ...gate, scores}, null, 2));
     console.log(`  framing ${gate.ok ? 'ok' : `below the standard: ${gate.fails.join('; ')}`}`);
   } catch (e) { console.log(`  warn framing check did not run (${(e as Error).message})`); }
+};
+
+/**
+ * Text gate on the stills: each scene's settled middle still (the -a shot; the end shot can sit in the outgoing
+ * transition, where two scenes' text overlap) read by macOS Vision -> small text, layers and collisions, the film
+ * checks -> out/<slug>/<lang>/stills-text.json. Skipped off macOS.
+ */
+const stillsText = (dir: string, shots: {id: string; t: number}[], lang: string) => {
+  if (process.platform !== 'darwin') return;
+  try {
+    const lim = {...FILM_DEFAULTS, ...(loadChannel().standard.film?.limits ?? {})} as FilmLimits;
+    const files = shots.map((s) => join(dir, 'stills', `${s.id}-a.png`));
+    const out = execFileSync(swiftTool('textread'), files, {encoding: 'utf8', maxBuffer: 1 << 26});
+    const frames: TextFrame[] = out.trim().split('\n').filter(Boolean).map((l, i) => ({t: shots[i].t, lines: (JSON.parse(l).lines ?? []) as TextLine[]}));
+    const text = {...textStats(frames, lim.smallText), ...frameText(frames, lim.maxTextLayers ?? Infinity)};
+    const gate = stillsTextGate(textChecks(text, lim), shots, lang);
+    writeFileSync(join(dir, 'stills-text.json'), JSON.stringify({checkedAt: new Date().toISOString(), ...gate, text: {smallShare: text.smallShare, layers: text.layers?.share, collisions: text.collisions?.length}}, null, 2));
+    console.log(`  text ${gate.ok ? 'ok' : `below the standard: ${gate.fails.join('; ')}`}`);
+  } catch (e) { console.log(`  warn text check did not run (${(e as Error).message})`); }
 };
 
 /**
