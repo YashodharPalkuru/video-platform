@@ -68,12 +68,12 @@ test('film: 3-4 text layers in most frames, a collision and a 2.5 s empty run fa
 
 test('film: a heading plus labels, no overlaps and short dips pass; null switches a frame check off', () => {
   const ok: TextFrame[] = Array.from({length: 10}, (_, i) => ({t: i * 2, lines: i === 3 ? draft10 : calm}));
-  const std = Array.from({length: 80}, (_, k) => (k >= 40 && k < 44 ? 1 : 25));
+  const std = Array.from({length: 80}, (_, k) => (k >= 40 && k < 43 ? 1 : 25));
   const r = judgeFilm({...m({flat: {fps: 4, std}}), text: text(ok)});
   assert.deepEqual(r.checks.filter((c) => ['textLayers', 'textCollisions', 'emptyRunS'].includes(c.key)).map((c) => [c.key, c.ok]), [['textLayers', true], ['textCollisions', true], ['emptyRunS', true]]);
   const off = judgeFilm({...m({flat: {fps: 4, std: Array(80).fill(0)}}), text: text(ok)}, {...FILM_DEFAULTS, maxTextLayers: null, maxCollisions: null, maxEmptyRunS: null});
   assert.deepEqual(off.checks.map((c) => c.key).filter((k) => ['textLayers', 'textCollisions', 'emptyRunS'].includes(k)), []);
-  assert.deepEqual([FILM_DEFAULTS.maxTextLayers, FILM_DEFAULTS.maxLayerFrameShare, FILM_DEFAULTS.maxCollisions, FILM_DEFAULTS.maxEmptyRunS], [2, 0.2, 0, 2]);
+  assert.deepEqual([FILM_DEFAULTS.maxTextLayers, FILM_DEFAULTS.maxLayerFrameShare, FILM_DEFAULTS.maxCollisions, FILM_DEFAULTS.maxEmptyRunS], [2, 0.2, 0, 1]);
   const ch = Channel.parse({version: 1, name: 'T', standard: {film: {limits: {maxTextLayers: 3, maxEmptyRunS: null}}}});
   assert.deepEqual(ch.standard.film.limits, {maxTextLayers: 3, maxEmptyRunS: null});
 });

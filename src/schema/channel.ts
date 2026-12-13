@@ -56,12 +56,20 @@ export const DEFAULT_STANDARD = {
    */
   variety: {
     minScenes: 8,
-    /** Most scenes in a row on one ground. */
-    maxGroundRun: 3,
+    /**
+     * Grounds (v1.5): one home world, like the reference (warm paper with charcoal and burgundy fields). v1.2 asked for
+     * 4+ grounds and a new ground at every section; in the 13 Dec reel all three blind critics read that as a template
+     * carousel. Variety now comes from the pictures (vp film: new pictures a minute), not from the background.
+     */
+    maxGroundRun: null as number | null,
     /** Different grounds in the video. */
-    minGrounds: 4,
-    /** Every section opens on a different ground from the scene before it. */
-    sectionChangesGround: true,
+    minGrounds: 2 as number | null,
+    /** Most grounds in the video: the home ground plus fields. */
+    maxGrounds: 3 as number | null,
+    /** Share of scenes on the most used (home) ground. */
+    minHomeShare: 0.5 as number | null,
+    /** Every section opens on a different ground from the scene before it (v1.2; off from v1.5). */
+    sectionChangesGround: false as boolean | null,
     /** No component in more than this share of scenes. */
     maxComponentShare: 0.2,
     /** Most scenes in a row with the same component. */
@@ -143,6 +151,8 @@ export const Standard = z.object({
     minScenes: z.number().int().min(0).default(DEFAULT_STANDARD.variety.minScenes),
     maxGroundRun: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.maxGroundRun),
     minGrounds: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.minGrounds),
+    maxGrounds: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.maxGrounds),
+    minHomeShare: z.number().min(0).max(1).nullable().default(DEFAULT_STANDARD.variety.minHomeShare),
     sectionChangesGround: z.boolean().nullable().default(DEFAULT_STANDARD.variety.sectionChangesGround),
     maxComponentShare: z.number().positive().max(1).nullable().default(DEFAULT_STANDARD.variety.maxComponentShare),
     maxComponentRun: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.maxComponentRun),

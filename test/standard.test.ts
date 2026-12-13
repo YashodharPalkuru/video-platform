@@ -9,7 +9,7 @@ test('standard: a channel with no `standard` gets the platform default v1.4', ()
   const std = Channel.parse(base).standard;
   assert.deepEqual({version: std.version, pace: std.pace, framing: std.framing, vertical: std.vertical, maxEmptyPanel: std.maxEmptyPanel, variety: std.variety}, DEFAULT_STANDARD);
   assert.deepEqual(DEFAULT_STANDARD, {version: '1.5', pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8, maxWpm: 160, maxVoiceGapS: 2}, framing: {solid: [0.08, 0.15], focalBand: [0.45, 0.55]}, vertical: {framing: {solid: [0.04, 0.15], focalBand: [0.4, 0.52]}},
-    maxEmptyPanel: 0.12, variety: {minScenes: 8, maxGroundRun: 3, minGrounds: 4, sectionChangesGround: true, maxComponentShare: 0.2, maxComponentRun: 2, transitionAtSections: true, minMediaShare: 0.3, maxNoMediaRun: 6, minSfxShare: 0.5, sfxAtTransitions: true,
+    maxEmptyPanel: 0.12, variety: {minScenes: 8, maxGroundRun: null, minGrounds: 2, maxGrounds: 3, minHomeShare: 0.5, sectionChangesGround: false, maxComponentShare: 0.2, maxComponentRun: 2, transitionAtSections: true, minMediaShare: 0.3, maxNoMediaRun: 6, minSfxShare: 0.5, sfxAtTransitions: true,
     maxMediaReuse: 2, characterPerSection: true, characterComponents: ['Character', 'Avatar'], maxMotionShare: 0.3, minMotionTypes: 5, maxCameraPerScene: 1, requireMusic: true,
     maxIconShare: 0.25, iconComponents: {}, hookMediaS: 10, endingNew: true}});
   assert.deepEqual(standardOverrides(std), []);

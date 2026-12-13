@@ -34,7 +34,8 @@ export const textStats = (frames: {t: number; lines: {text: string; h: number}[]
   const all = frames.flatMap((f) => f.lines.map((l) => ({...l, t: f.t})));
   const q = (p: number) => (counts.length ? counts[Math.min(counts.length - 1, Math.floor(counts.length * p))] : 0);
   return {frames: frames.length, framesWithText: withText.length, medianLines: q(0.5), p90Lines: q(0.9), lines: all.length,
-    smallShare: all.length ? Math.round((all.filter((l) => l.h < small).length / all.length) * 100) / 100 : 0,
+    // Lines under half the limit are screenshot body text (texture inside a browser frame), not captions: not counted.
+    smallShare: all.length ? Math.round((all.filter((l) => l.h < small && l.h >= small / 2).length / all.length) * 100) / 100 : 0,
     smallest: all.sort((a, b) => a.h - b.h).slice(0, 5).map((l) => ({h: Math.round(l.h * 1000) / 1000, text: l.text, t: l.t}))};
 };
 
@@ -74,7 +75,7 @@ export const FILM_DEFAULTS: FilmLimits = {
   maxSilenceS: 1.2, maxFloorGapDb: 18,
   minLoudnessRangeLu: 3, maxLoudnessRangeLu: 12,
   smallText: 0.03, maxSmallTextShare: 0.1,
-  maxTextLayers: 2, maxLayerFrameShare: 0.2, maxCollisions: 0, maxEmptyRunS: 2, flatStd: FLAT_STD,
+  maxTextLayers: 2, maxLayerFrameShare: 0.2, maxCollisions: 0, maxEmptyRunS: 1, flatStd: FLAT_STD,
 };
 
 export type FilmCheck = {key: string; label: string; value: number | null; want: string; ref?: string; ok: boolean; fix: string};

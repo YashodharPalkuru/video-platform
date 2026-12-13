@@ -324,6 +324,9 @@ Earlier gates added with it:
 - `pace.maxVoiceGapS` (2 s): measured voice only; the longest pause between two spoken words anywhere. Goes back to Visuals.
 - `variety.requireMusic`: the storyboard sets `music.bed` (it ducks under the voice, §6 sound).
 - `variety.minScenes` 12 → 8, so short reels are checked too.
+- Grounds: one home world. `minHomeShare` 0.5 (the most used ground on half the scenes), `maxGrounds` 3, `minGrounds` 2;
+  the v1.2 rules `maxGroundRun`, `minGrounds` 4 and `sectionChangesGround` are off by default. In the 13 Dec reel all
+  three blind critics read a ground per section as a template carousel; the reference stays on one paper ground.
 
 `vp film <video> --brief` also writes one critic brief per blind reviewer: frames every 2 s, the narration, the
 measures table and the reference's description; each scores the areas in `FILM_AREAS` (hook, picture variety, motion

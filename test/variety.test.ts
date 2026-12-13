@@ -9,7 +9,9 @@ import {z} from 'zod';
 
 const defaults = Channel.parse({version: 1, name: 'T'}).standard.variety;
 // The v1.2/1.3 rules alone; the v1.4/1.5 rules (sound, presenter, motion, media reuse, icons, hook, ending) have their own tests below.
-const rules = {...defaults, minSfxShare: null, sfxAtTransitions: null, characterPerSection: null, maxMotionShare: null, minMotionTypes: null, maxCameraPerScene: null, maxMediaReuse: null, requireMusic: null, maxIconShare: null, hookMediaS: null, endingNew: null};
+const rules = {...defaults, minSfxShare: null, sfxAtTransitions: null, characterPerSection: null, maxMotionShare: null, minMotionTypes: null, maxCameraPerScene: null, maxMediaReuse: null, requireMusic: null, maxIconShare: null, hookMediaS: null, endingNew: null,
+  // The v1.2 ground rules (off by default from v1.5) keep their tests.
+  maxGroundRun: 3, minGrounds: 4, sectionChangesGround: true, maxGrounds: null, minHomeShare: null};
 type S = {id: string; component: string; ground?: string; transition?: string; src?: string};
 const board = (scenes: S[], ground = 'ink') => Storyboard.parse({
   version: 1, meta: {slug: 'v', title: {en: 'V'}, ground},
@@ -58,6 +60,16 @@ test('variety v1.5: a storyboard with no music bed fails with the fix named; a b
   const only = {...rules, maxGroundRun: null, minGrounds: null, sectionChangesGround: null, transitionAtSections: null, maxComponentShare: null, maxComponentRun: null, minMediaShare: null, maxNoMediaRun: null, requireMusic: true};
   assert.match(checkVariety(b, only).fails.join('\n'), /no music bed/);
   assert.equal(checkVariety({...b, music: {bed: 'focus'}}, only).ok, true);
+});
+
+test('variety v1.5: one home ground with at most two fields; a carousel of grounds fails with the fix named', () => {
+  const only = {...rules, maxGroundRun: null, minGrounds: 2, sectionChangesGround: null, transitionAtSections: null, maxComponentShare: null, maxComponentRun: null, minMediaShare: null, maxNoMediaRun: null, maxGrounds: 3, minHomeShare: 0.5};
+  const ids = same.scenes.map((s) => s.id);
+  const carousel = board(ids.map((id, i) => ({id, component: 'Title', ground: ['ink', 'paper', 'blueprint', 'deep', 'light'][i % 5]})));
+  const r = checkVariety(carousel, only);
+  assert.match(r.fails.join('\n'), /5 grounds .* max 3/); assert.match(r.fails.join('\n'), /home ground .* need 50%/);
+  const home = board(ids.map((id, i) => ({id, component: 'Title', ground: i % 4 === 3 ? 'ink' : 'paper'})));
+  assert.deepEqual(checkVariety(home, only).fails, []);
 });
 
 test('ground: planned per scene (default = meta.ground, else light), unknown grounds rejected by validate', () => {

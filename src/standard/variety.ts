@@ -145,6 +145,11 @@ export const checkVariety = (sb: VarietyBoard, rules: VarietyRules, timing?: Sce
   if (rules.maxGroundRun != null && gn > rules.maxGroundRun) fails.push(`${gn} scenes in a row on "${g}" from ${gAt} (max ${rules.maxGroundRun}): change the ground (scene.ground)`);
   const nGrounds = Object.keys(stats.grounds).length;
   if (rules.minGrounds != null && nGrounds < rules.minGrounds) fails.push(`${nGrounds} ground${nGrounds === 1 ? '' : 's'} (${Object.keys(stats.grounds).join(', ')}), need ${rules.minGrounds}+`);
+  if (rules.maxGrounds != null && nGrounds > rules.maxGrounds) fails.push(`${nGrounds} grounds (${Object.keys(stats.grounds).join(', ')}), max ${rules.maxGrounds}: keep one home ground and at most ${rules.maxGrounds - 1} field${rules.maxGrounds === 2 ? '' : 's'}; change the picture, not the background`);
+  if (rules.minHomeShare != null && sb.scenes.length) {
+    const [home, n] = Object.entries(stats.grounds).sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+    if (n / sb.scenes.length < rules.minHomeShare) fails.push(`home ground "${home}" in ${n} of ${sb.scenes.length} scenes, need ${Math.round(rules.minHomeShare * 100)}%+: put most scenes on one ground (meta.ground) and use the others as fields for a section's key moment`);
+  }
   if (rules.sectionChangesGround) {
     const same = stats.sectionChanges.filter((c) => !c.ground).map((c) => c.at);
     if (same.length) fails.push(`section opens on the same ground as the scene before: ${same.join(', ')}`);
