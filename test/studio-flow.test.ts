@@ -402,3 +402,15 @@ test('staleDrafts: a Visuals edit after the render makes the draft old, even bef
   assert.deepEqual(staleDrafts(old), {en: 'visuals'}, 'Voice is older than the render, but Visuals changed after it');
   assert.deepEqual(staleDrafts(video({...base, visuals: approved()})), {}, 'no render yet: nothing to call old');
 });
+
+test('autopilot: a gate fix for Visuals waits while Media is not approved, and keeps its note for the next run', () => {
+  const all = Object.fromEntries(['topic', 'research', 'script', 'visuals', 'claims', 'thumbnail', 'localize', 'voice'].map((id) => [id, approved(T0, id === 'voice' ? 'en' : undefined)]));
+  const check = {at: 'stills' as const, lang: 'en', ok: false, estimated: false, fails: ['gap 4.2s'], fix: {step: 'visuals', instruction: 'PACE-NOTE'}};
+  const v = video({...all, media: {status: 'todo'}, stills: {status: 'review', outputs: [out('s.png', T0 + 50, 'en')], updated: T0 + 50, checks: [check]}});
+  const acts = autopilotTick(v, [], newPilot('c', 'v'));
+  assert.ok(!acts.some((a) => a.kind === 'run' && a.step === 'visuals'), JSON.stringify(acts));
+  const reset = acts.find((a) => a.kind === 'reset') as any;
+  assert.deepEqual(reset.instruction, {step: 'visuals', text: 'PACE-NOTE'});
+  assert.match(JSON.stringify(acts), /again after Media/);
+  assert.ok(acts.some((a) => a.kind === 'run' && a.step === 'media'));
+});
