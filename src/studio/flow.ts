@@ -31,7 +31,8 @@ export type Action =
   /** scenes: a re-check after a scoped fix judges only these scenes. */
   | {kind: 'review'; step: string; fingerprint: string; why?: string; scenes?: string[]}
   | {kind: 'approve'; step: string; reason: string}
-  | {kind: 'reset'; steps: string[]; budget?: string}
+  /** instruction: kept for the owner's next run (a fix that waits for an earlier step, e.g. Visuals waiting for Media). */
+  | {kind: 'reset'; steps: string[]; budget?: string; instruction?: {step: string; text: string}}
   | {kind: 'unapprove'; step: string}
   | {kind: 'note'; decision: PilotDecision}
   | {kind: 'block'; step: string; message: string}
@@ -208,6 +209,14 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
       const both = queued.scope && scope ? scopeFor(owner, [...queued.scope.scenes, ...scope.scenes], v.scenes?.length ?? 0) : undefined;
       queued.scope = both ? {...both, by: queued.scope!.by === 'review' || byReview ? 'review' : 'gate'} : undefined;
       if (!queued.scope) delete queued.scope;
+      return true;
+    }
+    // The owner reads a step that is not approved yet (Media added before Visuals, or sent back itself): the fix waits
+    // and rides on the owner's next run, once its inputs are ready. Running it now would plan without them.
+    const waiting = (by(owner)?.needs ?? []).filter((n) => AUTOPILOT_SCOPE.includes(n) && by(n) && !['approved', 'skip'].includes(by(n)!.status));
+    if (waiting.length) {
+      acts.push({kind: 'reset', steps: [owner, ...dependents(owner)].filter((x) => AUTOPILOT_SCOPE.includes(x)), budget, instruction: {step: owner, text: instruction}});
+      acts.push({kind: 'note', decision: {step: from, at: now, verdict: 'sent back', reason: `${reason} → ${by(owner)?.name ?? owner} again after ${waiting.map((n) => by(n)?.name ?? n).join(', ')}`}});
       return true;
     }
     acts.push({kind: 'reset', steps: [owner, ...dependents(owner)].filter((x) => AUTOPILOT_SCOPE.includes(x)), budget});

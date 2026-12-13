@@ -306,6 +306,7 @@ export class AutopilotDriver {
       case 'reset': {
         const owner = a.budget ?? a.steps[0];
         p.fixes[owner] = (p.fixes[owner] ?? 0) + 1;
+        if (a.instruction) p.instruction[a.instruction.step] = [p.instruction[a.instruction.step], a.instruction.text].filter(Boolean).join('\n\nAlso: ');
         for (const id of a.steps) {
           delete p.reviewing[id];
           if (step(id)?.decision) await this.d.decide({channel: c.channel, root: c.root, ch: c.ch, slug: c.slug, id, status: null});
