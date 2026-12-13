@@ -52,7 +52,7 @@ export function WatchView({ctx}: {ctx: VideoCtx}) {
         <div className="st-row">
           <Text variant="body-s" tone="secondary">{file.path}</Text>
           <span className="st-grow" />
-          <Status value={render.status} />
+          {!old && <Status value={render.status} />}
         </div>
         {!old && <>
         <TalkPill d={talk} target={`comment at ${secs(pin.current.time)}${pin.current.scene ? ` (${pin.current.scene})` : ''}`} />
