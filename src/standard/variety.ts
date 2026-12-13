@@ -172,7 +172,9 @@ export const checkVariety = (sb: VarietyBoard, rules: VarietyRules, timing?: Sce
   }
   if (rules.maxMediaReuse != null) for (const [f, at] of Object.entries(stats.mediaUse)) if (at.length > rules.maxMediaReuse) fails.push(`${f} in ${at.length} scenes (${at.join(', ')}; max ${rules.maxMediaReuse}): find a different image for the others (vp media search)`);
   if (rules.characterPerSection) {
-    const without = stats.sections.filter((sec) => !sb.scenes.some((s) => sectionOf(s) === sec && isPresenter(s, rules)));
+    // Sections of 3+ scenes only: in a short reel a presenter in every 1- or 2-scene section takes over the picture (13 Dec).
+    const size = (sec: string) => sb.scenes.filter((s) => sectionOf(s) === sec).length;
+    const without = stats.sections.filter((sec) => size(sec) >= 3 && !sb.scenes.some((s) => sectionOf(s) === sec && isPresenter(s, rules)));
     if (without.length) fails.push(`no presenter scene in section${without.length > 1 ? 's' : ''} ${without.join(', ')}: add one ${rules.characterComponents[0]} scene each (a question, a reaction, pointing at the key object)`);
   }
   if (rules.maxMotionShare != null || rules.minMotionTypes != null || rules.maxCameraPerScene != null) {

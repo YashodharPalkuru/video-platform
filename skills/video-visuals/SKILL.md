@@ -43,7 +43,8 @@ Shot rules:
   - **A running example carries a section:** pick one object or sentence per section and keep it on screen while each line adds one step to it (a numbered step badge plus one keyword), instead of a new picture per line. Cut to a new picture when the idea changes (aim: 7 to 16 new pictures a minute).
   - **Two text layers at most per frame:** one heading or keyword, plus labels that belong to the object. No source lines, dates in small print or monospace captions on screen (sources go in the description and the Sources card). Every word readable on a phone: at least 4% of frame height.
   - **One metaphor, used sparingly:** the same icon (a padlock, a chip) in at most a quarter of the scenes; elsewhere show the real thing or the next idea.
-  - **Hook and ending:** real media or the presenter within the first 10 s; the last 20 s show something new, not only a callback.
+  - **Hook and ending (gates `hookMediaS`, `endingNew`):** real media or the presenter within the first 10 s; the last 20 s show something new, not only a callback, and the last picture shows what the last line says. Never a teaser for another video ("Next: ...") or a label the voice does not say.
+  - **Screenshots are read, not glanced at:** crop a browser screenshot to the one line or figure the narration quotes and show it large (that line at 4%+ of frame height); a page thumbnail nobody can read is decoration.
 - **No decoration that frames nothing:** no moving grey panels or discs behind content to keep the picture "alive". Motion comes from the content (the next beat, a build, a counter). Rendered frames fail on empty tonal panels (`maxEmptyPanel`).
 - Give every clause its beat and the word it lands on.
 - One accent per scene, in the playbook's design frame.
