@@ -272,6 +272,14 @@ The panel ranked meaning-driven motion above today's in both pairs, caught the l
 within 1 point, and named the same faults (late "sends both", a meaningless move on "don't replace"), which the
 second round fixed. Limits: one model family, 5 clips; changes under about 0.5 point are noise.
 
+In the storyboard schema: `cast` (storyboard level) lists the objects once by id (`kind`: padlock, steps, dot, bar,
+note, link, wire, counter, window, server, photo, cutout; starting `props`; `media` for photo/cutout from the Media
+step's picks). A scene's `acts` (`{at, means, actor, to?, toBy?, effect?, ambient?, what?}`) say what each member does
+and on which cue (`@marker`, `~word`, `~word#2`, `±s`; seconds only in silent scenes); `place` and `exit` keep the
+cast continuous across cuts. Consecutive scenes with acts form one run and receive `props.stage`. `checkActs`
+(`src/engine/stage.ts`) checks the cast, the cues against the voice and one focus at a time. How to write them: the
+video-visuals skill's `meaning.md`.
+
 ## How it is measured (`cli/motion_bench.py`)
 
 - **Pace:** 96×54, one frame every 0.2 s. A pixel changed if mean |ΔRGB| > 20; `frac` = share changed.
