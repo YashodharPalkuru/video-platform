@@ -30,6 +30,7 @@ Every command: `vp help`. Tools built on the core register themselves (`src/<id>
 | Where work runs (`src/run`, `cli/run-exec.ts`, `worker/`, `vp where`) | channel.yaml `run:` sends each kind of job to this computer (default), a Google Cloud Run job (`worker/`), or your own command; `vp where` shows the plan See [docs/where-work-runs.md](docs/where-work-runs.md) |
 | YouTube (`src/youtube/`, `vp publish`, `vp analytics`, `vp youtube`) | upload a finished video **as private** with thumbnail, captions, playlist (dry run by default; resumable; `youtube.json` record), pull Analytics into `performance/`. Your own OAuth client, tokens outside the repo. [docs/youtube.md](docs/youtube.md) |
 | New channel (`vp create-channel`, `templates/channel`) | asks a few questions (or flags), writes a channel repo pinned to this platform version: channel.yaml, Remotion entry + registry, sample video, playbook/lessons/performance skeletons |
+| Coding agents (`src/agents`, `vp agents`) | studio steps on Claude Code, OpenAI Codex, Antigravity (Gemini) or Gemini CLI: choose per step in channel.yaml `models` (`codex:gpt-6.2-sol`); tokens priced per agent in the ledger; `agents.isolate` loads only the platform See [docs/agents.md](docs/agents.md) |
 <!-- modules:end -->
 
 ## Install the skills (any Claude Code account)

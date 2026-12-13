@@ -1,0 +1,38 @@
+/** Is another coding agent installed and signed in on this computer? Node only (runs the CLI). Nothing is changed. */
+import {spawnSync} from 'node:child_process';
+import {existsSync} from 'node:fs';
+import {join} from 'node:path';
+import {adapter, type AgentId} from './index';
+
+/** STUDIO_CODEX_BIN / STUDIO_AGY_BIN / STUDIO_GEMINI_BIN, else <workspace>/.bin/<name>, else the name on PATH. */
+export const agentBin = (id: AgentId, workspace?: string, env = process.env) => {
+  const a = adapter(id);
+  const own = env[`STUDIO_${id.toUpperCase()}_BIN`];
+  if (own) return own;
+  const local = workspace && join(workspace, '.bin', a.bin);
+  return local && existsSync(local) ? local : a.bin;
+};
+
+export type AgentStatus = {id: AgentId; label: string; available: boolean; bin: string; version?: string; signedIn?: boolean; note?: string; login: string};
+
+export const agentStatus = (id: AgentId, workspace?: string, env = process.env): AgentStatus => {
+  const a = adapter(id);
+  const bin = agentBin(id, workspace, env);
+  const run = (args: string[]) => { const r = spawnSync(bin, args, {encoding: 'utf8', timeout: 10000, env: a.env(env), stdio: ['ignore', 'pipe', 'pipe']}); return {ok: r.status === 0 && !r.error, out: `${r.stdout ?? ''}${r.stderr ?? ''}`.trim()}; };
+  const v = run(['--version']);
+  if (!v.ok) return {id, label: a.label, available: false, bin, login: a.login, note: `${a.label} not found`};
+  let signedIn: boolean | undefined;
+  if (a.authStatus) { const s = run(a.authStatus.args); signedIn = s.ok && !a.authStatus.signedOut.test(s.out); }
+  if (id === 'gemini') signedIn = !!(env.GEMINI_API_KEY || env.GOOGLE_API_KEY);
+  return {id, label: a.label, available: true, bin, version: v.out.split('\n')[0], login: a.login, ...(signedIn !== undefined ? {signedIn} : {}),
+    ...(id === 'agy' ? {note: 'Headless Antigravity runs skip commands that need approval: allow vp/node in ~/.gemini/antigravity-cli/settings.json (vp agents shows the lines).'} : {})};
+};
+
+/** Optional Setup rows for the other agents: installed? signed in? (A channel only needs the ones its models name.) */
+export const agentChecks = (list: AgentStatus[]) => list.map((s) => ({
+  id: `agent-${s.id}`, label: `${s.label} (optional: channel.yaml models "${s.id}:<model>")`, required: false,
+  ok: s.available && s.signedIn !== false,
+  detail: !s.available ? 'not installed' : `${s.version} (${s.bin})${s.signedIn === false ? ', not signed in' : ''}${s.note ? `. ${s.note}` : ''}`,
+  fix: !s.available ? `Install it, or link a copy: ln -s <path> <workspace>/.bin/${adapter(s.id).bin}` : s.signedIn === false ? 'Sign in once in a terminal:' : undefined,
+  command: s.available && s.signedIn === false ? s.login : undefined,
+}));

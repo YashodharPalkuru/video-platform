@@ -1,9 +1,10 @@
 /** Ledger reports: group entries, add up usage and money. Pure: the CLI and the studio panel both use it. */
 import type {CostEntry} from './entry';
 import {costOf, type Pricing} from './prices';
+import {isAgentRun} from './claude';
 
 export type GroupKey = 'month' | 'slug' | 'provider' | 'kind' | 'lang' | 'scene';
-/** usd/inr = money. claudeTokens/claudeUsd/claudeInr = Claude runs at API prices (API-equivalent, not money on a plan). */
+/** usd/inr = money. claudeTokens/claudeUsd/claudeInr = coding-agent runs (Claude, Codex, Gemini...) at API prices (API-equivalent, not money on a plan). */
 export type Totals = {entries: number; credits: number; chars: number; renderSeconds: number; videoSeconds: number; usd: number; inr: number; unpriced: number; claudeRuns: number; claudeTokens: number; claudeUsd: number; claudeInr: number};
 export type ReportRow = Totals & {key: Partial<Record<GroupKey, string>>};
 export type Report = {rows: ReportRow[]; total: Totals; from?: string; to?: string; fx: Pricing['fx']};
@@ -14,7 +15,7 @@ const zero = (): Totals => ({entries: 0, credits: 0, chars: 0, renderSeconds: 0,
 
 export const addEntry = <T extends Totals>(t: T, e: CostEntry, pricing: Pricing): T => {
   t.entries++;
-  if (e.kind === 'claude') {
+  if (isAgentRun(e)) {
     t.claudeRuns++;
     t.claudeTokens += e.tokens ? e.tokens.input + e.tokens.output + e.tokens.cacheRead + e.tokens.cacheWrite : 0;
     t.claudeUsd += e.apiEquivalentUsd ?? 0;
@@ -31,10 +32,11 @@ export const addEntry = <T extends Totals>(t: T, e: CostEntry, pricing: Pricing)
   return t;
 };
 
+/** kind 'agents' = every coding-agent run (kinds claude and agent). */
 export type ReportFilter = {month?: string; slug?: string; provider?: string; kind?: string; since?: string; job?: string};
 export const filterEntries = (entries: CostEntry[], f: ReportFilter = {}) =>
   entries.filter((e) => (!f.month || monthOf(e.at) === f.month) && (!f.slug || e.slug === f.slug) && (!f.provider || e.provider === f.provider)
-    && (!f.kind || e.kind === f.kind) && (!f.since || e.at >= f.since) && (!f.job || e.job === f.job));
+    && (!f.kind || e.kind === f.kind || (f.kind === 'agents' && isAgentRun(e))) && (!f.since || e.at >= f.since) && (!f.job || e.job === f.job));
 
 /** Group by the given keys (e.g. ['slug', 'provider']); rows sorted by money then usage, largest first. */
 export const summarize = (entries: CostEntry[], pricing: Pricing, by: GroupKey[] = ['slug'], filter: ReportFilter = {}): Report => {

@@ -161,7 +161,13 @@ function ProfileForm({s, channel, onSaved}: {s: ChannelSettings; channel: Channe
 const MODEL_OPTIONS = [
   {value: 'haiku', label: 'Haiku', note: 'fastest, cheapest'}, {value: 'sonnet', label: 'Sonnet', note: ''}, {value: 'opus', label: 'Opus', note: '2× Sonnet'},
   {value: 'fable', label: 'Fable', note: 'most capable, 2× Opus'}, {value: 'account', label: 'Account default', note: 'what your Claude sign-in uses'},
+  // Other coding agents (src/agents): need their CLI installed and signed in (Setup). Not for the video lead.
+  {value: 'codex:gpt-6.3-astra', label: 'OpenAI GPT-6.3 Astra (Codex)', note: 'API $8/$40 per 1M'}, {value: 'codex:gpt-6.2-sol', label: 'OpenAI GPT-6.2 Sol (Codex)', note: 'API $2/$10 per 1M'},
+  {value: 'codex:default', label: 'OpenAI Codex default', note: 'what your ChatGPT sign-in uses'},
+  {value: 'agy:default', label: 'Gemini via Antigravity', note: 'your Google AI plan default'},
+  {value: 'gemini:gemini-3.8-flash', label: 'Gemini 3.8 Flash (Gemini CLI, API key)', note: 'API $0.75/$3.75 per 1M'},
 ];
+const CLAUDE_ONLY = (v: string) => !v.includes(':') || v.startsWith('claude:');
 const modelName = (v: string) => MODEL_OPTIONS.find((o) => o.value === v)?.label ?? v;
 type Models = NonNullable<ChannelProfile['models']>;
 type ModelRow = {id: string; label: string; hint: string; value: string; platform: string; set: (x: string) => Models['values']};
@@ -186,16 +192,16 @@ function ModelsSection({m, onChange}: {m: Models; onChange: (v: Models['values']
     ]},
   ];
   const changed = groups.flatMap((g) => g.rows).filter((r) => r.value !== r.platform).length;
-  const options = (cur: string, def?: string) => [
-    ...MODEL_OPTIONS.map((o) => ({value: o.value, label: `${o.label}${o.value === def ? ' · platform default' : o.note ? ` · ${o.note}` : ''}`})),
+  const options = (cur: string, def?: string, claudeOnly = false) => [
+    ...MODEL_OPTIONS.filter((o) => !claudeOnly || CLAUDE_ONLY(o.value)).map((o) => ({value: o.value, label: `${o.label}${o.value === def ? ' · platform default' : o.note ? ` · ${o.note}` : ''}`})),
     ...(MODEL_OPTIONS.some((o) => o.value === cur) || !cur ? [] : [{value: cur, label: cur}]),
   ];
   return (
     <section className="st-stack st-models">
       <div className="st-models-head">
         <div className="st-check-body">
-          <Text as="h2" variant="title">Claude models</Text>
-          <Text variant="body-s" tone="secondary">The studio starts every Claude run on the model set here. Rows you leave alone follow the platform, also when its defaults change.</Text>
+          <Text as="h2" variant="title">Models and agents</Text>
+          <Text variant="body-s" tone="secondary">The studio starts every run on the model set here: Claude, or OpenAI and Gemini models through their own coding agents (install and sign in: Setup). The video lead stays on Claude. Rows you leave alone follow the platform, also when its defaults change.</Text>
         </div>
         {(changed > 0 || all) && <Button variant="secondary" size="sm" icon="refresh-cw" onClick={() => onChange({...pf, all: undefined})}>Reset to platform</Button>}
       </div>
@@ -217,7 +223,7 @@ function ModelsSection({m, onChange}: {m: Models; onChange: (v: Models['values']
                   <span className="st-row st-wrap"><Text variant="label">{r.label}</Text>{r.value !== r.platform && <Badge variant="info" title={`Platform default: ${modelName(r.platform)}`}>Changed</Badge>}</span>
                   <Text variant="caption" tone="secondary">{r.hint}</Text>
                 </div>
-                <Select hideLabel label={`Model for ${r.label}`} className="st-model-pick" disabled={!!all} value={r.value} options={options(r.value, r.platform)} onChange={(e) => onChange(r.set(e.target.value))} />
+                <Select hideLabel label={`Model for ${r.label}`} className="st-model-pick" disabled={!!all} value={r.value} options={options(r.value, r.platform, r.id === 'lead')} onChange={(e) => onChange(r.set(e.target.value))} />
               </li>
             ))}
           </ul>

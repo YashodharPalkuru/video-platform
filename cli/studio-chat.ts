@@ -9,7 +9,7 @@ import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import type {Channel} from '../src/schema/channel';
 import {assistantContext, assistantPrompt, describeAction, parseAnswer, type ChatAction, type ChatMessage, type ChatState} from '../src/studio/assistant';
-import {claudeArgs, claudeEnv, readStreamLine} from '../src/studio/claude';
+import {adapter} from '../src/agents';
 import type {VideoState} from '../src/studio/api-types';
 import {writeJson} from '../src/studio/review';
 import {stopTree} from '../src/host/os';
@@ -100,12 +100,16 @@ export class StudioChat {
     this.save(sc, s);
 
     let child: ReturnType<typeof spawn>;
+    let readLine: (line: string) => ReturnType<ReturnType<ReturnType<typeof adapter>['parser']>> = () => ({});
     try {
       const ctxFile = join(sc.dir, `${sc.name}.context.md`);
       writeFileSync(ctxFile, sc.context(now, timeZone));
       const prompt = sc.prompt({contextFile: ctxFile, question: text, about, first: !session});
-      const args = claudeArgs({prompt, addDirs: sc.addDirs, promptsFlag: cl.promptsFlag, readOnly: true, resume: session, model: process.env.STUDIO_CLAUDE_MODEL});
-      child = spawn(cl.bin, args, {cwd: sc.cwd, env: claudeEnv(process.env), stdio: ['ignore', 'pipe', 'pipe']});
+      // The chat resumes its own session and proposes actions: Claude Code (an agent in SESSION_AGENTS could take it).
+      const ag = adapter('claude');
+      const args = ag.args({prompt, addDirs: sc.addDirs, promptsFlag: cl.promptsFlag, readOnly: true, resume: session, model: process.env.STUDIO_CLAUDE_MODEL || undefined});
+      child = spawn(cl.bin, args, {cwd: sc.cwd, env: ag.env(process.env), stdio: ['ignore', 'pipe', 'pipe']});
+      readLine = ag.parser();
     } catch (e) {
       this.busy.delete(key);
       this.update(sc, reply.id, (m) => { m.status = 'failed'; m.text = `Could not start Claude: ${(e as Error).message}`; delete m.progress; });
@@ -118,7 +122,7 @@ export class StudioChat {
       const lines = buf.split('\n');
       buf = lines.pop() ?? '';
       for (const line of lines) {
-        const e = readStreamLine(line);
+        const e = readLine(line);
         if (e.session) sid = e.session;
         if (e.result !== undefined) { result = e.result; failed = !!e.error; }
         const step = e.log?.split('\n').find((l) => l.startsWith('→ '));
