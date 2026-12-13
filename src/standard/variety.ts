@@ -11,7 +11,7 @@ import {mediaRefs} from '../media/record';
 import {soundStats} from '../audio/cues';
 
 type VarietyScene = {id: string; component: string; ground?: string; section?: string; motion?: {transition?: string; beats?: {type: string; at?: string | number}[]}; sfx?: {sound: string; at?: string | number}[]; props?: unknown};
-type VarietyBoard = {meta: {ground?: string; theme?: string}; scenes: VarietyScene[]};
+type VarietyBoard = {meta: {ground?: string; theme?: string}; scenes: VarietyScene[]; music?: {bed?: string}};
 export type VarietyRules = Standard['variety'];
 
 export type VarietyStats = {
@@ -34,6 +34,8 @@ export type VarietyStats = {
   noMotion: string[];
 };
 export type VarietyResult = {ok: boolean; skipped: boolean; fails: string[]; stats: VarietyStats};
+/** Scene start and end in seconds (from the render plan), when known. */
+export type SceneTiming = {id: string; from: number; to: number};
 
 export const sectionOf = (s: {id: string; section?: string}) => s.section ?? s.id.split('-')[0];
 /** Names that draw the same ground (video-core GROUND_ALIASES): `dark` is `ink`, so dark -> ink is not a ground change. */
@@ -88,8 +90,54 @@ export const varietyStats = (sb: VarietyBoard): VarietyStats => {
   };
 };
 
-/** Pass/fail against the channel's variety rules. Each failure says what to change. */
-export const checkVariety = (sb: VarietyBoard, rules: VarietyRules): VarietyResult => {
+/** Props keys whose string value names an icon or glyph. */
+export const ICON_KEYS = ['icon', 'glyph', 'symbol', 'emoji', 'pictogram'];
+/** A derived file (cutout, halftone...) is the same subject as the photo it came from: media/qbe-padlock-cut.png = media/qbe-padlock. */
+export const mediaSubject = (f: string) => f.replace(/\.[a-z0-9]+$/i, '').replace(/[-_](cut|cutout|halftone|small|crop|bw|duo)$/i, '');
+const camelWords = (c: string) => (c.match(/[A-Z][a-z]+/g) ?? []).map((w) => w.toLowerCase()).filter((w) => w.length >= 3);
+/** Props keys (any depth) with a truthy value -> whether one of them is literally `true` (a flag). */
+const truthyKeys = (v: unknown, out = new Map<string, boolean>()): Map<string, boolean> => {
+  if (Array.isArray(v)) v.forEach((x) => truthyKeys(x, out));
+  else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) {
+    if (x !== false && x != null && x !== 0 && x !== '') out.set(k, !!out.get(k) || x === true);
+    truthyKeys(x, out);
+  }
+  return out;
+};
+
+/**
+ * What each scene shows again and again: media subjects (`media:<subject>`) and icons (`icon:<name>`). Icons: an
+ * icon/glyph/symbol/emoji prop value; `iconComponents` (channel); and a flag prop named after a drawn object that a
+ * component is also named for (`lock: true` and QLock both draw the lock).
+ */
+export const sceneIcons = (sb: VarietyBoard, iconComponents: Record<string, string> = {}): Record<string, Set<string>> => {
+  const props = sb.scenes.map((s) => truthyKeys(s.props));
+  const flagWords = new Set(props.flatMap((m) => [...m].filter(([, flag]) => flag).map(([k]) => k.toLowerCase())));
+  const compWords = new Set(sb.scenes.flatMap((s) => camelWords(s.component)));
+  const out: Record<string, Set<string>> = {};
+  sb.scenes.forEach((s, i) => {
+    const set = (out[s.id] = new Set<string>());
+    for (const r of mediaRefs({scenes: [s]})) set.add(`media:${mediaSubject(r.path)}`);
+    const walk = (v: unknown) => {
+      if (Array.isArray(v)) v.forEach(walk);
+      else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (ICON_KEYS.includes(k) && typeof x === 'string' && x && !/^[$@]/.test(x)) set.add(`icon:${x.toLowerCase()}`); walk(x); }
+    };
+    walk(s.props);
+    for (const [k, flag] of props[i]) if (flag && compWords.has(k.toLowerCase())) set.add(`icon:${k.toLowerCase()}`);
+    for (const w of camelWords(s.component)) if (flagWords.has(w)) set.add(`icon:${w}`);
+    for (const [key, name] of Object.entries(iconComponents)) {
+      const [comp, prop] = key.includes('.') ? key.split('.', 2) : [key, undefined];
+      if ((comp === '*' || comp === s.component) && (prop == null || props[i].has(prop))) set.add(`icon:${name.toLowerCase()}`);
+    }
+  });
+  return out;
+};
+
+const isPresenter = (s: VarietyScene, rules: VarietyRules) => rules.characterComponents.includes(s.component) || !!(s.props && typeof s.props === 'object' && 'character' in (s.props as object));
+const secs = (t: number) => `${Math.round(t * 10) / 10} s`;
+
+/** Pass/fail against the channel's variety rules. Each failure says what to change. `timing` = scene times from the render plan, when there is one. */
+export const checkVariety = (sb: VarietyBoard, rules: VarietyRules, timing?: SceneTiming[]): VarietyResult => {
   const stats = varietyStats(sb);
   if (stats.scenes < rules.minScenes) return {ok: true, skipped: true, fails: [], stats};
   const fails: string[] = [];
@@ -97,6 +145,11 @@ export const checkVariety = (sb: VarietyBoard, rules: VarietyRules): VarietyResu
   if (rules.maxGroundRun != null && gn > rules.maxGroundRun) fails.push(`${gn} scenes in a row on "${g}" from ${gAt} (max ${rules.maxGroundRun}): change the ground (scene.ground)`);
   const nGrounds = Object.keys(stats.grounds).length;
   if (rules.minGrounds != null && nGrounds < rules.minGrounds) fails.push(`${nGrounds} ground${nGrounds === 1 ? '' : 's'} (${Object.keys(stats.grounds).join(', ')}), need ${rules.minGrounds}+`);
+  if (rules.maxGrounds != null && nGrounds > rules.maxGrounds) fails.push(`${nGrounds} grounds (${Object.keys(stats.grounds).join(', ')}), max ${rules.maxGrounds}: keep one home ground and at most ${rules.maxGrounds - 1} field${rules.maxGrounds === 2 ? '' : 's'}; change the picture, not the background`);
+  if (rules.minHomeShare != null && sb.scenes.length) {
+    const [home, n] = Object.entries(stats.grounds).sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+    if (n / sb.scenes.length < rules.minHomeShare) fails.push(`home ground "${home}" in ${n} of ${sb.scenes.length} scenes, need ${Math.round(rules.minHomeShare * 100)}%+: put most scenes on one ground (meta.ground) and use the others as fields for a section's key moment`);
+  }
   if (rules.sectionChangesGround) {
     const same = stats.sectionChanges.filter((c) => !c.ground).map((c) => c.at);
     if (same.length) fails.push(`section opens on the same ground as the scene before: ${same.join(', ')}`);
@@ -119,8 +172,9 @@ export const checkVariety = (sb: VarietyBoard, rules: VarietyRules): VarietyResu
   }
   if (rules.maxMediaReuse != null) for (const [f, at] of Object.entries(stats.mediaUse)) if (at.length > rules.maxMediaReuse) fails.push(`${f} in ${at.length} scenes (${at.join(', ')}; max ${rules.maxMediaReuse}): find a different image for the others (vp media search)`);
   if (rules.characterPerSection) {
-    const isChar = (s: VarietyScene) => rules.characterComponents.includes(s.component) || !!(s.props && typeof s.props === 'object' && 'character' in (s.props as object));
-    const without = stats.sections.filter((sec) => !sb.scenes.some((s) => sectionOf(s) === sec && isChar(s)));
+    // Sections of 3+ scenes only: in a short reel a presenter in every 1- or 2-scene section takes over the picture (13 Dec).
+    const size = (sec: string) => sb.scenes.filter((s) => sectionOf(s) === sec).length;
+    const without = stats.sections.filter((sec) => size(sec) >= 3 && !sb.scenes.some((s) => sectionOf(s) === sec && isPresenter(s, rules)));
     if (without.length) fails.push(`no presenter scene in section${without.length > 1 ? 's' : ''} ${without.join(', ')}: add one ${rules.characterComponents[0]} scene each (a question, a reaction, pointing at the key object)`);
   }
   if (rules.maxMotionShare != null || rules.minMotionTypes != null || rules.maxCameraPerScene != null) {
@@ -134,8 +188,39 @@ export const checkVariety = (sb: VarietyBoard, rules: VarietyRules): VarietyResu
       if (many.length) fails.push(`more than ${rules.maxCameraPerScene} camera beat in ${many.join(', ')}: one move to a named detail per scene`);
     }
   }
+  if (rules.requireMusic && !sb.music?.bed) fails.push('no music bed: set storyboard music.bed to one of the channel\'s beds (channel.yaml sounds, e.g. focus, curious, build); it ducks under the voice and fills the pauses. Use scene music "open" for a held picture with no voice');
   const [c, cn, cAt] = stats.longestComponentRun;
   if (rules.maxComponentRun != null && cn > rules.maxComponentRun) fails.push(`${c} ${cn} times in a row from ${cAt} (max ${rules.maxComponentRun})`);
+  if (rules.maxIconShare != null) {
+    const icons = sceneIcons(sb, rules.iconComponents ?? {});
+    const use: Record<string, string[]> = {};
+    for (const [id, set] of Object.entries(icons)) for (const k of set) (use[k] ??= []).push(id);
+    const limit = Math.max(1, Math.floor(rules.maxIconShare * stats.scenes));
+    for (const [k, at] of Object.entries(use).sort((a, b) => b[1].length - a[1].length)) {
+      if (at.length <= limit) continue;
+      const [kind, name] = k.split(/:(.*)/s);
+      fails.push(`${kind === 'media' ? `the ${name} photo (and its cutouts)` : `the ${name} icon`} in ${at.length} of ${stats.scenes} scenes (${at.slice(0, 10).join(', ')}${at.length > 10 ? '...' : ''}; max ${limit}, ${Math.round(rules.maxIconShare * 100)}%): a running image wears out; show the idea another way in some (a real object, a number, a person)`);
+    }
+  }
+  const time = timing?.length ? new Map(timing.map((t) => [t.id, t])) : undefined;
+  if (rules.hookMediaS != null && sb.scenes.length) {
+    const hook = time ? sb.scenes.filter((s) => (time.get(s.id)?.from ?? Infinity) < rules.hookMediaS!) : sb.scenes.slice(0, 2);
+    const bare = hook.filter((s) => !mediaRefs({scenes: [s]}).length && !isPresenter(s, rules));
+    if (bare.length) fails.push(`hook without real media: ${bare.map((s) => (time ? `${s.id} (from ${secs(time.get(s.id)!.from)})` : s.id)).join(', ')} ${time ? `start${bare.length > 1 ? '' : 's'} in the first ${rules.hookMediaS} s` : `(no timings yet, so the first 2 scenes were checked)`} with no photo, footage, cutout or screenshot and no presenter: open on a real thing (props media src; MediaSplit, FullBleed) or the ${rules.characterComponents[0] ?? 'presenter'}`);
+  }
+  if (rules.endingNew && sb.scenes.length > 1) {
+    const last = sb.scenes[sb.scenes.length - 1];
+    const end = time?.get(last.id) ? Math.max(...timing!.map((t) => t.to)) : undefined;
+    let first = sb.scenes.length - 1;
+    if (end != null) while (first > 1 && (time!.get(sb.scenes[first - 1].id)?.from ?? -1) >= end - 20) first--;
+    const ending = sb.scenes.slice(first), before = sb.scenes.slice(0, first);
+    const used = new Set(before.flatMap((s) => [s.component, ...mediaRefs({scenes: [s]}).map((r) => r.path)]));
+    const fresh = ending.flatMap((s) => [s.component, ...mediaRefs({scenes: [s]}).map((r) => r.path)]).filter((x) => !used.has(x));
+    if (!fresh.length) {
+      const shown = [...new Set(ending.flatMap((s) => [s.component, ...mediaRefs({scenes: [s]}).map((r) => r.path)]))];
+      fails.push(`the ending (${ending.map((s) => s.id).join(', ')}${end != null ? ', the last 20 s' : ''}) only repeats earlier pictures (${shown.join(', ')} all used before): end on something new, a layout or a photo not shown yet (the payoff, the real thing, the viewer's own screen)`);
+    }
+  }
   return {ok: fails.length === 0, skipped: false, fails, stats};
 };
 

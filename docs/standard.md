@@ -1,4 +1,4 @@
-# Video standard: v1.3 (2026-12-12)
+# Video standard: v1.5 (2026-12-14)
 
 The platform's default rules for how a faceless explainer looks and moves. Every channel gets them. A channel changes
 only what it must:
@@ -205,6 +205,19 @@ and media the video uses out of what is available.
    (`characterComponents`, default Character and Avatar).
 8. **Sound follows the picture.** Sound cues in at least half the scenes (`minSfxShare` 0.5) and one after every
    sounded transition (`sfxAtTransitions`); `vp sfx <video> --write` proposes them.
+9. **No running icon everywhere (v1.5).** No one media subject or icon in more than 25% of scenes (`maxIconShare`). A
+   media subject is a file with its derived cutouts (`qbe-padlock.jpg` and `qbe-padlock-cut.png` are one); an icon is an
+   `icon`/`glyph`/`symbol`/`emoji`/`pictogram` prop value, a flag prop named after a drawn object that a component is
+   also named for (`lock: true` and `QLock`), or what the channel lists in `iconComponents`
+   (`{QLock: padlock, "QCards": padlock, "*.lock": padlock}`: key `Component`, `Component.prop` or `*.prop`). The
+   13 Dec draft showed its padlock in about half its frames.
+10. **A real hook (v1.5).** Every scene that starts in the first 10 s (`hookMediaS`) shows real media (a photo,
+    footage, cutout or screenshot in its props) or the presenter. `vp variety` takes scene times from the last render
+    plan (`out/<slug>/<lang>/plan.json`, `--lang`) when its scenes match the storyboard; without one it checks the
+    first 2 scenes and says so.
+11. **A new picture at the end (v1.5).** The ending (the last scene, or with times every scene starting in the last
+    20 s) brings a component or media file not used earlier (`endingNew`). An ending that only repeats earlier
+    pictures reads as a recap, not a payoff.
 
 Section = `scene.section`, else the scene id before the first `-` (`mech-03` → `mech`). Ground = `scene.ground`, else
 `meta.ground` (default `light`).
@@ -308,6 +321,53 @@ probe's job). `standard.watch.gate: false` turns the step into a pass without wa
 Cost: panel × sections reviewer runs per watch, e.g. 3 × 15 = 45 for a 10-minute video in 40 s sections, each
 reading 3-10 small sheets; again after each Visuals fix that changes the picture.
 
+## 14. Film measures against a reference (v1.5, `vp film`)
+
+The pace gates (§1) passed on a draft that still read as nervous and silent. `vp film` measures what they missed, on
+the whole render, the same way a reference video is measured in a browser (one frame a second at 32×18, mean absolute
+RGB difference; audio in 100 ms windows). A channel names its reference in `channel.yaml standard.film` (numbers plus a
+markdown description for critics); the defaults below sit around the first channel's reference.
+
+| Measure | Default | Why |
+|---|---|---|
+| New pictures a minute (frame difference > 25) | 7–16 | a new idea gets a new picture; more is a slideshow |
+| Calm between changes (p90 / p50 motion) | ≥ 3 | the frame rests, then one clear move lands on the word |
+| Typical motion (p50) | ≤ 9 | ambient pulse, camera cycles and label swaps hide the real changes |
+| Longest dead air (below −45 dBFS) | ≤ 1.2 s | silence reads as broken |
+| Bed under the voice (median − quiet 10%) | ≤ 18 dB | a music bed fills the pauses (−120 dB floor = digital silence) |
+| Loudness range | 3–12 LU | flat is lifeless; too wide is hard on phones |
+| Text lines under 3% of frame height (macOS Vision) | ≤ 10% | unreadable on a phone |
+| Frames with more than 2 text layers (`maxTextLayers` 2, `maxLayerFrameShare` 0.2) | ≤ 20% of frames with text | a heading plus the labels on the object; a source line and a monospace caption on top read as a slide |
+| Text lines that overlap (`maxCollisions` 0) | 0 | text running into a counter or another label |
+| Longest run of empty frames (`maxEmptyRunS` 2) | < 2 s | a plain ground with nothing on it reads as a broken render |
+
+Frame checks (src/standard/frames.ts), on the Vision lines read every 2 s and the picture:
+
+- **Text layers:** a frame's lines grouped by size class (sorted by height; a line more than 1.25× the smallest of the
+  current layer starts a new one). Lines with fewer than 2 letters or digits are Vision misreads and ignored. The fix
+  names the worst times and their lines, largest layer first.
+- **Collisions:** two lines whose boxes overlap by more than 10% of the smaller box. A pair where one text contains the
+  other (a caption swap caught mid-fade) is not counted. Vision reads text only, so text over a drawn counter or shape
+  is not seen: that stays with the blind audit.
+- **Empty frames:** 4 frames a second at 32×18; a frame is a plain ground when its luminance std dev is under 3
+  (`flatStd`; the 13 Dec draft's empty frames measured 0–2, a single bar on a ground 4.8) and no text was read at the
+  nearest text sample (within 1 s). The first and last second are ignored. Every run is listed; a run of 2 s or more fails.
+
+Each limit is set in `channel.yaml standard.film.limits`; null turns the check off.
+
+Earlier gates added with it:
+
+- `pace.maxVoiceGapS` (2 s): measured voice only; the longest pause between two spoken words anywhere. Goes back to Visuals.
+- `variety.requireMusic`: the storyboard sets `music.bed` (it ducks under the voice, §6 sound).
+- `variety.minScenes` 12 → 8, so short reels are checked too.
+- Grounds: one home world. `minHomeShare` 0.5 (the most used ground on half the scenes), `maxGrounds` 3, `minGrounds` 2;
+  the v1.2 rules `maxGroundRun`, `minGrounds` 4 and `sectionChangesGround` are off by default. In the 13 Dec reel all
+  three blind critics read a ground per section as a template carousel; the reference stays on one paper ground.
+
+`vp film <video> --brief` also writes one critic brief per blind reviewer: frames every 2 s, the narration, the
+measures table and the reference's description; each scores the areas in `FILM_AREAS` (hook, picture variety, motion
+that means something, real media, text, sound, presenter or running example, ending, overall) from 0 to 10.
+
 ## How it is measured (`cli/motion_bench.py`)
 
 - **Pace:** 96×54, one frame every 0.2 s. A pixel changed if mean |ΔRGB| > 20; `frac` = share changed.
@@ -333,6 +393,13 @@ reading 3-10 small sheets; again after each Visuals fix that changes the picture
 - Sizes, type and "no text over the hero" are checked by eye on the contact sheet (`vp stills`) and by the blind audit (§9).
 
 ## Changelog
+
+- **v1.5 (2026-12-14)**: §14 film measures (`vp film`, `standard.film` reference); dead-air gate
+  (`pace.maxVoiceGapS` 2 s); music bed required (`variety.requireMusic`); variety checked from 8 scenes. Frame checks
+  in `vp film`: at most 2 text layers in 80% of frames with text, no overlapping text, no empty run of 2 s+
+  (`standard.film.limits`). §10 rules 9-11: no icon or media subject in over 25% of scenes (`maxIconShare`,
+  `iconComponents`), real media or the presenter in the first 10 s (`hookMediaS`), something new in the ending
+  (`endingNew`).
 
 - **v1.4 (2026-12-13)**: §11 motion vocabulary gate; §10 rules 6-8 (media reuse, presenter per section, sound on by
   default); real media share 30%; §12 Media step (`vp media shots/capture/cutout/sheet`); Voice fits narration speed;

@@ -40,8 +40,8 @@ const Range = z.tuple([z.number(), z.number()]);
  * channel.yaml `standard` only lists what it changes; every key it leaves out takes these values.
  */
 export const DEFAULT_STANDARD = {
-  version: '1.4',
-  pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8, maxWpm: 160},
+  version: '1.5',
+  pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8, maxWpm: 160, maxVoiceGapS: 2 as number | null},
   framing: {solid: [0.08, 0.15] as [number, number], focalBand: [0.45, 0.55] as [number, number]},
   /**
    * Vertical frames (9:16 Shorts). PROPOSED 12 Dec 2026, not yet confirmed: the Shorts UI keeps ~half the frame clear
@@ -55,13 +55,21 @@ export const DEFAULT_STANDARD = {
    * storyboards with fewer than `minScenes` scenes (Shorts, demos). null = rule off.
    */
   variety: {
-    minScenes: 12,
-    /** Most scenes in a row on one ground. */
-    maxGroundRun: 3,
+    minScenes: 8,
+    /**
+     * Grounds (v1.5): one home world, like the reference (warm paper with charcoal and burgundy fields). v1.2 asked for
+     * 4+ grounds and a new ground at every section; in the 13 Dec reel all three blind critics read that as a template
+     * carousel. Variety now comes from the pictures (vp film: new pictures a minute), not from the background.
+     */
+    maxGroundRun: null as number | null,
     /** Different grounds in the video. */
-    minGrounds: 4,
-    /** Every section opens on a different ground from the scene before it. */
-    sectionChangesGround: true,
+    minGrounds: 2 as number | null,
+    /** Most grounds in the video: the home ground plus fields. */
+    maxGrounds: 3 as number | null,
+    /** Share of scenes on the most used (home) ground. */
+    minHomeShare: 0.5 as number | null,
+    /** Every section opens on a different ground from the scene before it (v1.2; off from v1.5). */
+    sectionChangesGround: false as boolean | null,
     /** No component in more than this share of scenes. */
     maxComponentShare: 0.2,
     /** Most scenes in a row with the same component. */
@@ -88,6 +96,23 @@ export const DEFAULT_STANDARD = {
     minMotionTypes: 5 as number | null,
     /** Camera beats in one scene (always to a named detail; never a cycle). */
     maxCameraPerScene: 1 as number | null,
+    /** A music bed under the voice (storyboard music.bed) when the channel has sounds. The 13 Dec draft had none and read as dead between sentences. */
+    requireMusic: true as boolean | null,
+    /**
+     * No one media subject or icon in more than this share of scenes (v1.5; the 13 Dec draft showed a padlock in ~half
+     * its frames). Counts a media file (derived cutouts with the photo they came from), an icon/glyph/symbol/emoji prop
+     * value, and the icons named in `iconComponents`.
+     */
+    maxIconShare: 0.25 as number | null,
+    /**
+     * Components (and flag props) that draw an icon the props do not name, e.g. {QLock: 'padlock', '*.lock': 'padlock'}:
+     * key "Component", "Component.prop" or "*.prop" (prop at any depth, truthy).
+     */
+    iconComponents: {} as Record<string, string>,
+    /** Every scene that starts in the first this many seconds shows real media or the presenter (no timings: the first 2 scenes). */
+    hookMediaS: 10 as number | null,
+    /** The ending (the last scene, or every scene starting in the last 20 s) brings a component or media file not used before. */
+    endingNew: true as boolean | null,
   },
 } as const;
 /** Measurable visual standard checked on every render (scores from cli/motion_bench.py). */
@@ -103,6 +128,8 @@ export const Standard = z.object({
     maxBeatGapS: z.number().positive().default(DEFAULT_STANDARD.pace.maxBeatGapS),
     /** Narration speed, words per minute of speech (first to last word of each scene). null = not checked. */
     maxWpm: z.number().positive().nullable().default(DEFAULT_STANDARD.pace.maxWpm),
+    /** Longest pause between two spoken words anywhere in the video, seconds (dead air). null = not checked. */
+    maxVoiceGapS: z.number().positive().nullable().default(DEFAULT_STANDARD.pace.maxVoiceGapS),
   }).prefault({}),
   framing: z.object({
     /** Median share of the screen that is solid content, [min, max]. null = not checked. */
@@ -124,6 +151,8 @@ export const Standard = z.object({
     minScenes: z.number().int().min(0).default(DEFAULT_STANDARD.variety.minScenes),
     maxGroundRun: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.maxGroundRun),
     minGrounds: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.minGrounds),
+    maxGrounds: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.maxGrounds),
+    minHomeShare: z.number().min(0).max(1).nullable().default(DEFAULT_STANDARD.variety.minHomeShare),
     sectionChangesGround: z.boolean().nullable().default(DEFAULT_STANDARD.variety.sectionChangesGround),
     maxComponentShare: z.number().positive().max(1).nullable().default(DEFAULT_STANDARD.variety.maxComponentShare),
     maxComponentRun: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.maxComponentRun),
@@ -138,6 +167,37 @@ export const Standard = z.object({
     maxMotionShare: z.number().positive().max(1).nullable().default(DEFAULT_STANDARD.variety.maxMotionShare),
     minMotionTypes: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.minMotionTypes),
     maxCameraPerScene: z.number().int().min(0).nullable().default(DEFAULT_STANDARD.variety.maxCameraPerScene),
+    requireMusic: z.boolean().nullable().default(DEFAULT_STANDARD.variety.requireMusic),
+    maxIconShare: z.number().positive().max(1).nullable().default(DEFAULT_STANDARD.variety.maxIconShare),
+    iconComponents: z.record(z.string(), z.string()).default(DEFAULT_STANDARD.variety.iconComponents),
+    hookMediaS: z.number().positive().nullable().default(DEFAULT_STANDARD.variety.hookMediaS),
+    endingNew: z.boolean().nullable().default(DEFAULT_STANDARD.variety.endingNew),
+  }).prefault({}),
+  /**
+   * Film measures (`vp film`, src/standard/film.ts): the channel's reference video measured with the same code, the
+   * limits (defaults sit around the first channel's reference) and a short description of the reference for critics.
+   */
+  film: z.object({
+    reference: z.object({
+      name: z.string(), url: z.string().optional(), measuredAt: z.string().optional(),
+      picture: z.object({bigChangesPerMin: z.number(), restShare: z.number(), motionP50: z.number(), motionP90: z.number(), motionContrast: z.number(), longestHoldS: z.number(), colourShare: z.number()}),
+      sound: z.object({floorGapDb: z.number(), longestSilenceS: z.number()}),
+    }).optional(),
+    /** Path (channel repo) of a markdown description of the reference: what it looks and sounds like, with times. */
+    anchor: z.string().optional(),
+    /**
+     * Limits over FILM_DEFAULTS (src/standard/film.ts); any key there may be set. The frame checks (v1.5): maxTextLayers
+     * (2) text sizes per frame, allowed in at most maxLayerFrameShare (0.2) of frames with text; maxCollisions (0)
+     * overlapping text lines; maxEmptyRunS (2) seconds of plain ground with no text; flatStd (3) the plain-ground
+     * threshold. null = check off.
+     */
+    limits: z.object({
+      maxTextLayers: z.number().int().positive().nullable().optional(),
+      maxLayerFrameShare: z.number().min(0).max(1).nullable().optional(),
+      maxCollisions: z.number().int().min(0).nullable().optional(),
+      maxEmptyRunS: z.number().positive().nullable().optional(),
+      flatStd: z.number().positive().nullable().optional(),
+    }).catchall(z.number().nullable()).optional(),
   }).prefault({}),
   /** Blind design audit (`vp audit`): auditors per panel and the median scores a draft must reach (0-10). */
   audit: z.object({

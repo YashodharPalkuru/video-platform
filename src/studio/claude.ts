@@ -17,6 +17,9 @@ export const CLAUDE_TOOLS = [
   'Read', 'Edit', 'Write', 'Glob', 'Grep', 'WebSearch', 'WebFetch', 'Skill', 'TodoWrite',
   'Bash(npx vp *)', 'Bash(vp *)', 'Bash(node_modules/.bin/vp *)', 'Bash(./node_modules/.bin/vp *)', 'Bash(npm run *)', 'Bash(python3 *)', 'Bash(python *)', 'Bash(py *)', 'Bash(node *)',
   'Bash(ls *)', 'Bash(cat *)', 'Bash(git status*)', 'Bash(git diff*)', 'Bash(git log*)', 'Bash(ffprobe *)',
+  // Read-only helpers a worker pipes its own checks through (`vp media check x | head`, `cd videos/x && cat ...`).
+  // Without them the 13 Dec qbe-reel Visuals run was refused its own checks 9 times. Owner OK, 13 Dec 2026.
+  'Bash(cd *)', 'Bash(grep *)', 'Bash(head *)', 'Bash(tail *)', 'Bash(wc *)', 'Bash(sort *)', 'Bash(uniq *)', 'Bash(echo *)',
 ];
 /** Never: these spend money or leave the machine. */
 export const CLAUDE_DENIED = ['Bash(git push*)', 'Bash(git commit*)', 'Bash(*--final*)', 'Bash(*--confirm*)', 'Bash(rm -rf*)', 'Bash(curl *)'];
