@@ -13,7 +13,7 @@ import {configureQuantities, expandNarration, expandText} from '../engine/quanti
 import {stripMarkers, Storyboard} from '../schema/storyboard';
 import {buildPlan} from '../engine/plan';
 import {FREE_PROVIDERS} from '../engine/gates';
-import {paceGate, varietyGate, mediaGate, shotsGate, fitGate, actsGate, type GateCheck} from '../standard/early';
+import {paceGate, varietyGate, mediaGate, shotsGate, fitGate, actsGate, watchGate, type GateCheck} from '../standard/early';
 import {checkActs} from '../engine/stage';
 import {checkShots, checkFit, ShotList} from '../media/shots';
 import {classify} from '../media/licence';
@@ -196,6 +196,9 @@ export const earlyChecks = (root: string, ch: Channel, slug: string, langs: stri
     if (st && typeof st.ok === 'boolean' && Array.isArray(st.fails)) (out.stills ??= []).push({at: 'stills', lang, ok: st.ok, fails: st.fails.map(String), estimated: false, fix: st.fix ?? null});
     const pace = readJsonSafe(join(root, ch.paths.out, slug, lang, 'stills-pace.json'));
     if (pace && typeof pace.ok === 'boolean' && Array.isArray(pace.fails)) (out.stills ??= []).push({at: 'stills', lang, ok: pace.ok, fails: pace.fails.map(String), estimated: false, fix: pace.fix ?? null});
+    // Watch: the blind panel's result (vp watch-gate); failing sections name their scenes, so Visuals' fix is scoped.
+    const watched = readJsonSafe(join(root, ch.paths.out, slug, lang, 'watch.json'));
+    if (watched && typeof watched.ok === 'boolean' && Array.isArray(watched.sections)) (out.watch ??= []).push(watchGate({...watched, lang}));
   }
   return out;
 };

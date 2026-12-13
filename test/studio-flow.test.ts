@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {STEPS} from '../src/studio/steps';
 import {autopilotTick, dependents, newPilot, parseReview, readiness, stageRuns, staleDrafts} from '../src/studio/flow';
 import type {RunState, StepState, VideoState} from '../src/studio/api-types';
-import {beatGaps, framingGate, paceGate} from '../src/standard/early';
+import {beatGaps, framingGate, paceGate, watchGate} from '../src/standard/early';
 import {DEFAULT_STANDARD} from '../src/standard';
 import type {Plan} from '../src/engine/plan';
 import {Channel} from '../src/schema/channel';
@@ -31,7 +31,7 @@ const run = (step: string, status: RunState['status'], extra: Partial<RunState> 
 test('stages: every step belongs to one; needs point backwards', () => {
   const seen = new Set<string>();
   for (const s of STEPS) { for (const n of s.needs) assert.ok(seen.has(n), `${s.id} needs ${n} which comes later`); seen.add(s.id); }
-  assert.deepEqual(dependents('visuals').sort(), ['check', 'localize', 'render', 'stills', 'voice'].sort(), 'voice first: a new picture re-voices other languages only');
+  assert.deepEqual(dependents('visuals').sort(), ['check', 'localize', 'render', 'stills', 'voice', 'watch'].sort(), 'voice first: a new picture re-voices other languages only');
   assert.ok(dependents('voice').includes('visuals'), 'Visuals plans on the voice');
   assert.deepEqual(dependents('claims'), [], 'Fact check runs beside Visuals; a failure sends Script back, which re-runs Visuals');
 });
@@ -115,7 +115,7 @@ test('autopilot: a failed early gate sends the owning step back, then stops afte
 });
 
 test('autopilot: stops at the draft render for the owner; pauses where the channel asks', () => {
-  const all = Object.fromEntries(['topic', 'research', 'script', 'visuals', 'claims', 'thumbnail', 'voice', 'stills'].map((id) => [id, approved(T0, ['voice', 'stills'].includes(id) ? 'en' : undefined)]));
+  const all = Object.fromEntries(['topic', 'research', 'script', 'visuals', 'claims', 'thumbnail', 'voice', 'stills', 'watch'].map((id) => [id, approved(T0, ['voice', 'stills', 'watch'].includes(id) ? 'en' : undefined)]));
   const v = video({...all, render: {status: 'review', outputs: [out('v.mp4', T0 + 100, 'en')], updated: T0 + 100, standard: {ok: true, results: []}}});
   assert.deepEqual(autopilotTick(v, [], newPilot('c', 'v')), [{kind: 'done', message: 'Your turn: watch the draft'}]);
   const v2 = video({topic: approved(), research: approved(), script: {status: 'review', outputs: [out('script.md')], updated: T0}});
@@ -234,7 +234,7 @@ test('autopilot: lane tries count per language; English redone after upstream ch
 });
 
 test('autopilot: a draft below the standard sends Visuals back on its own budget, then stops for the owner', () => {
-  const all = Object.fromEntries(['topic', 'research', 'script', 'visuals', 'claims', 'thumbnail', 'voice', 'stills'].map((id) => [id, approved(T0, ['voice', 'stills'].includes(id) ? 'en' : undefined)]));
+  const all = Object.fromEntries(['topic', 'research', 'script', 'visuals', 'claims', 'thumbnail', 'voice', 'stills', 'watch'].map((id) => [id, approved(T0, ['voice', 'stills', 'watch'].includes(id) ? 'en' : undefined)]));
   const bad = {ok: false, results: [{lang: 'en', ok: false, fails: ['still 9.8s > 1.5s: mech-03 at 2:14 (9.8s)'], version: '1.1', mode: 'draft', path: 'x'}]};
   const v = video({...all, render: {status: 'review', outputs: [out('v.mp4', T0 + 100, 'en')], updated: T0 + 100, standard: bad}});
   const p = newPilot('c', 'v');
@@ -415,4 +415,51 @@ test('autopilot: a gate fix for Visuals waits while Media is not approved, and k
   assert.deepEqual(reset.instruction, {step: 'visuals', text: 'PACE-NOTE'});
   assert.match(JSON.stringify(acts), /again after Media/);
   assert.ok(acts.some((a) => a.kind === 'run' && a.step === 'media'));
+});
+
+test('Watch sits between Stills and Render: Render waits for it, a Visuals redo makes it run again', () => {
+  const w = STEPS.find((s) => s.id === 'watch')!;
+  assert.deepEqual([w.stage, w.runner, w.lane, w.needs], ['produce', 'vp', true, ['stills']]);
+  assert.ok(STEPS.find((s) => s.id === 'render')!.needs.includes('watch'));
+  assert.ok(dependents('stills').includes('watch'));
+  const all = Object.fromEntries(['topic', 'research', 'script', 'visuals', 'claims', 'thumbnail', 'voice', 'stills'].map((id) => [id, approved(T0, ['voice', 'stills'].includes(id) ? 'en' : undefined)]));
+  const v = video(all);
+  assert.match(readiness(v, v.steps.find((s) => s.id === 'render')!, []).why ?? '', /Watch/);
+  const acts = autopilotTick(v, [], newPilot('c', 'v'));
+  assert.deepEqual(acts.filter((a) => a.kind === 'run').map((a: any) => [a.step, a.langs]), [['watch', ['en']]]);
+});
+
+test('autopilot: a section the Watch panel fails sends Visuals back scoped to its scenes, on visuals:watch, then stops', () => {
+  const all = Object.fromEntries(['topic', 'research', 'script', 'visuals', 'claims', 'thumbnail', 'voice', 'stills'].map((id) => [id, approved(T0, ['voice', 'stills'].includes(id) ? 'en' : undefined)]));
+  const r = {ok: false, lang: 'en', checkedAt: '', target: {panel: 3, explains: 7, overall: 7}, sections: [
+    {id: 'a-01', scenes: ['a-01', 'a-02'], from: 0, to: 24, reviewers: 3, scores: {explains: 4, sync: 5, focus: 7, continuity: 6, calm: 5}, overall: 5.4, spread: 1, pass: false, faults: ['0:03.5 "it breaks": nothing breaks']},
+    {id: 'b-01', scenes: ['b-01', 'b-02', 'b-03'], from: 24, to: 50, reviewers: 3, scores: {explains: 8, sync: 8, focus: 8, continuity: 8, calm: 8}, overall: 8, spread: 1, pass: true, faults: []},
+  ]};
+  const check = watchGate(r);
+  assert.deepEqual(check.scenes, ['a-01', 'a-02']);
+  const scenes = ['a-01', 'a-02', 'b-01', 'b-02', 'b-03'].map((id) => ({id} as any));
+  const v = {...video({...all, watch: {status: 'review', outputs: [out('watch.json', T0 + 50, 'en')], updated: T0 + 50, checks: [check]}}), scenes};
+  const p = newPilot('c', 'v');
+  p.fixes.visuals = 2; // spent on early estimates: Watch has its own budget
+  const acts = autopilotTick(v, [], p);
+  assert.equal((acts[0] as any).budget, 'visuals:watch', JSON.stringify(acts));
+  const fix = acts.find((a) => a.kind === 'run') as any;
+  assert.equal(fix.step, 'visuals');
+  assert.deepEqual(fix.scope.scenes, ['a-01', 'a-02']);
+  assert.match(fix.instruction, /nothing breaks/);
+  assert.ok((acts[0] as any).steps.includes('watch'), 'the fix resets Watch so it watches again');
+  p.fixes['visuals:watch'] = 2;
+  const end = autopilotTick(v, [], p).at(-1)!;
+  assert.equal(end.kind, 'block');
+  assert.match((end as any).message, /Watch: en: a-01, a-02: explains 4/);
+});
+
+test('autopilot: a passing Watch (or one skipped for a non-base language) is approved and Render runs', () => {
+  const all = Object.fromEntries(['topic', 'research', 'script', 'visuals', 'claims', 'thumbnail', 'voice', 'stills'].map((id) => [id, approved(T0, ['voice', 'stills'].includes(id) ? 'en' : undefined)]));
+  const pass = watchGate({ok: true, lang: 'en', checkedAt: '', target: {panel: 3, explains: 7, overall: 7}, sections: []});
+  const skipped = watchGate({ok: true, lang: 'es', checkedAt: '', target: {panel: 3, explains: 7, overall: 7}, skipped: 'base only', sections: []});
+  assert.ok(pass.ok && skipped.ok && !skipped.fix);
+  const v = video({...all, watch: {status: 'review', outputs: [out('watch.json', T0 + 50, 'en')], updated: T0 + 50, checks: [pass]}});
+  const acts = autopilotTick(v, [run('watch', 'done', {runner: 'vp'})], newPilot('c', 'v'));
+  assert.deepEqual(acts.filter((a) => a.kind !== 'note').map((a) => a.kind), ['approve'], JSON.stringify(acts));
 });

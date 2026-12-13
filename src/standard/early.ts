@@ -10,8 +10,9 @@
 import type {Plan, PlannedScene} from '../engine/plan';
 import type {Standard} from '../schema/channel';
 import {speechWpm} from './index';
+import {WATCH_RUBRIC, type WatchResult} from './watch';
 
-export type GateAt = 'script' | 'media' | 'visuals' | 'localize' | 'voice' | 'stills';
+export type GateAt = 'script' | 'media' | 'visuals' | 'localize' | 'voice' | 'stills' | 'watch';
 export type GateCheck = {
   at: GateAt; ok: boolean;
   /** Plain-language failures, one per problem. */
@@ -201,3 +202,24 @@ export const actsGate = (r: {ok: boolean; fails: string[]; warnings: string[]; s
   summary: `${r.acts} acts in ${r.runs} run${r.runs === 1 ? '' : 's'}${r.warnings.length ? `; ${r.warnings.join('; ')}` : ''}`,
   ...(r.ok ? {} : {scenes: r.scenes}),
 });
+
+/**
+ * Watch (between Stills and Render): a blind panel watched each section (vp watch-gate -> watch.json). A section whose
+ * median `explains` or overall is under standard.watch goes back to Visuals with the scenes it covers and the faults
+ * the reviewers named, so the fix is scoped to those scenes. Measured, so it blocks once the fixes are spent.
+ */
+export const watchGate = (r: WatchResult): GateCheck => {
+  const lang = r.lang;
+  if (r.skipped) return {at: 'watch', lang, ok: true, fails: [], estimated: false, fix: null};
+  const t = r.target;
+  const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const bad = r.sections.filter((x) => !x.pass);
+  const fails = bad.map((x) => `${x.scenes.join(', ')}: explains ${x.scores.explains}, overall ${x.overall} (target ${t.explains} / ${t.overall})`);
+  const instruction = bad.length ? [
+    `A blind panel of ${t.panel} reviewers watched each section of the ${lang} video (frames 4 a second, with the narration and its times) and judged whether the motion explains what the voice says, when it says it. ${bad.length} section${bad.length > 1 ? 's' : ''} fall short (target: median explains ${t.explains} and overall ${t.overall} of 10):`,
+    ...bad.map((x) => `- Scenes ${x.scenes.join(', ')} (${clock(x.from)}-${clock(x.to)}; times below are from the section's start): explains ${x.scores.explains}, sync ${x.scores.sync}, focus ${x.scores.focus}, continuity ${x.scores.continuity}, calm ${x.scores.calm}.${x.faults.length ? ` Faults the reviewers named: ${x.faults.join('; ')}.` : ''}`),
+    `What the scores mean: explains: ${WATCH_RUBRIC.explains} sync: ${WATCH_RUBRIC.sync} calm: ${WATCH_RUBRIC.calm}`,
+    'Fix the motion in these scenes of storyboard.json so each line is acted out on its stressed word (motion.beats with what each beat means, tied to narration markers), one main move at a time, the same objects carried across cuts. Remove motion that means nothing. Do not change the narration.',
+  ].join('\n') : '';
+  return {at: 'watch', lang, ok: !bad.length, fails, estimated: false, fix: bad.length ? {step: 'visuals', instruction} : null, ...(bad.length ? {scenes: [...new Set(bad.flatMap((x) => x.scenes))]} : {})};
+};

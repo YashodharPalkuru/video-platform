@@ -97,3 +97,48 @@ export function panelScore(vs: Verdict[]) {
 /** Pass when the median `explains` and the overall both reach the target (channel.yaml standard.watch). */
 export const watchPasses = (p: ReturnType<typeof panelScore>, target: {explains: number; overall: number} = {explains: 7, overall: 7}) =>
   p.median.explains >= target.explains && p.overall >= target.overall;
+
+/**
+ * The Watch gate (studio step "Watch", between Stills and Render): the video cut into clips of whole scenes, each
+ * watched by the panel. A clip is one script section (scene.section) or, without sections or for a long one, about
+ * `min`-`max` seconds of scenes. A scene longer than `max` is a clip of its own; a section shorter than `min` joins the next.
+ */
+export type WatchClip = {id: string; scenes: string[]; from: number; to: number};
+export function watchClips(plan: {fps: number; scenes: {id: string; from: number; durationInFrames: number}[]}, sections: Record<string, string | undefined> = {}, o: {min?: number; max?: number} = {}): WatchClip[] {
+  const min = (o.min ?? 20) * plan.fps, max = (o.max ?? 40) * plan.fps;
+  const out: WatchClip[] = [];
+  let cur: typeof plan.scenes = [];
+  const len = () => (cur.length ? cur.at(-1)!.from + cur.at(-1)!.durationInFrames - cur[0].from : 0);
+  const flush = () => { if (cur.length) out.push({id: cur[0].id, scenes: cur.map((s) => s.id), from: +(cur[0].from / plan.fps).toFixed(2), to: +((cur.at(-1)!.from + cur.at(-1)!.durationInFrames) / plan.fps).toFixed(2)}); cur = []; };
+  for (const s of plan.scenes) {
+    const newSection = cur.length > 0 && sections[s.id] !== sections[cur.at(-1)!.id];
+    if (cur.length && (len() + s.durationInFrames > max || (newSection && len() >= min))) flush();
+    cur.push(s);
+  }
+  flush();
+  return out;
+}
+
+/** One clip's panel result, as watch.json keeps it. */
+export type WatchSection = {id: string; scenes: string[]; from: number; to: number; reviewers: number; scores: Record<WatchKey, number>; overall: number; spread: number; pass: boolean;
+  /** What the reviewers named: their worst moments (times from the clip's start) and lines the picture did not act out. */
+  faults: string[]};
+/** out/<slug>/<lang>/watch.json, written by `vp watch-gate`. */
+export type WatchResult = {ok: boolean; lang: string; checkedAt: string; target: {panel: number; explains: number; overall: number}; model?: string;
+  /** Set when the gate did not run for this language (only the base language is watched; or standard.watch.gate is off). */
+  skipped?: string; sections: WatchSection[]; costUsd?: number};
+
+/** The named faults of a panel: each reviewer's worst moments, then the lines it saw not acted out, without repeats. */
+export function watchFaults(vs: Verdict[], n = 8): string[] {
+  const out: string[] = [];
+  const add = (s: string) => { const t = s.trim(); if (t && !out.some((x) => x.toLowerCase() === t.toLowerCase())) out.push(t.slice(0, 240)); };
+  for (const v of vs) for (const w of v.worst ?? []) add(String(w));
+  for (const v of vs) for (const l of v.lines ?? []) if (l.acts_out === false) add(`${l.t} "${l.says}": ${l.screen} (not acted out)`);
+  return out.slice(0, n);
+}
+
+/** A clip's section of watch.json from its reviewers' verdicts. */
+export function watchSection(c: WatchClip, vs: Verdict[], target: {explains: number; overall: number}): WatchSection {
+  const p = panelScore(vs);
+  return {id: c.id, scenes: c.scenes, from: c.from, to: c.to, reviewers: p.reviewers, scores: p.median, overall: p.overall, spread: p.spread, pass: watchPasses(p, target), faults: watchFaults(vs)};
+}
