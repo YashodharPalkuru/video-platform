@@ -8,8 +8,8 @@ import {buildPlan} from '../src/engine/plan';
 import {z} from 'zod';
 
 const defaults = Channel.parse({version: 1, name: 'T'}).standard.variety;
-// The v1.2/1.3 rules alone; the v1.4 rules (sound, presenter, motion, media reuse) have their own tests below.
-const rules = {...defaults, minSfxShare: null, sfxAtTransitions: null, characterPerSection: null, maxMotionShare: null, minMotionTypes: null, maxCameraPerScene: null, maxMediaReuse: null, requireMusic: null};
+// The v1.2/1.3 rules alone; the v1.4/1.5 rules (sound, presenter, motion, media reuse, icons, hook, ending) have their own tests below.
+const rules = {...defaults, minSfxShare: null, sfxAtTransitions: null, characterPerSection: null, maxMotionShare: null, minMotionTypes: null, maxCameraPerScene: null, maxMediaReuse: null, requireMusic: null, maxIconShare: null, hookMediaS: null, endingNew: null};
 type S = {id: string; component: string; ground?: string; transition?: string; src?: string};
 const board = (scenes: S[], ground = 'ink') => Storyboard.parse({
   version: 1, meta: {slug: 'v', title: {en: 'V'}, ground},
@@ -114,4 +114,56 @@ test('variety v1.4: one motion everywhere, a reused photo and no presenter fail 
   const kinds = ['draw', 'reveal', 'enter', 'travel', 'count', 'transform', 'highlight', 'camera', 'swap'];
   const good = checkVariety(mk(ids.map((_, i) => [kinds[i % 9], kinds[(i + 4) % 9]]), undefined, (i) => `media/p${i}.jpg`), only);
   assert.deepEqual(good.fails, []);
+});
+
+// v1.5: icons, hook and ending. Every other rule off so each fail is about the rule under test.
+const v15 = {...rules, maxIconShare: null, hookMediaS: null, endingNew: null, maxGroundRun: null, minGrounds: null, sectionChangesGround: null, transitionAtSections: null, maxComponentShare: null, maxComponentRun: null, minMediaShare: null, maxNoMediaRun: null};
+type P = {id: string; component: string; props?: Record<string, unknown>};
+const pboard = (scenes: P[]) => Storyboard.parse({version: 1, meta: {slug: 'v', title: {en: 'V'}}, scenes});
+// The 13 Dec draft's shape: a padlock drawn by QLock and by a `lock: true` flag on other layouts, plus the padlock photo and its cutout.
+const locks = pboard([
+  {id: 'cold-01', component: 'QLock', props: {media: {src: 'media/qbe-padlock.jpg'}}},
+  {id: 'cold-02', component: 'QShare', props: {value: 73}},
+  {id: 'cold-03', component: 'QMachine', props: {lock: true}},
+  {id: 'mech-01', component: 'QWire', props: {media: {src: 'media/qbe-fibre.jpg'}}},
+  {id: 'mech-02', component: 'QLock', props: {state: 'old'}},
+  {id: 'mech-03', component: 'QSplit', props: {b: {glyph: 'block'}}},
+  {id: 'mech-04', component: 'QDoc', props: {lock: true}},
+  {id: 'mech-05', component: 'QBars', props: {rows: []}},
+  {id: 'mech-06', component: 'QLock', props: {media: {src: 'media/qbe-padlock-cut.png'}}},
+  {id: 'twist-01', component: 'Character', props: {pose: 'think'}},
+  {id: 'close-01', component: 'QCards', props: {media: {src: 'media/qbe-padlock-cut.png'}}},
+  {id: 'close-02', component: 'QLock', props: {media: {src: 'media/qbe-padlock.jpg'}}},
+]);
+
+test('variety v1.5: one icon or one photo in more than a quarter of scenes fails, naming it and the scenes', () => {
+  const r = checkVariety(locks, {...v15, maxIconShare: 0.25});
+  const f = r.fails.join('\n');
+  assert.match(f, /the lock icon in 6 of 12 scenes \(cold-01, cold-03, mech-02, mech-04, mech-06, close-02; max 3, 25%\)/);
+  assert.match(f, /the media\/qbe-padlock photo \(and its cutouts\) in 4 of 12 scenes \(cold-01, mech-06, close-01, close-02/);
+  assert.doesNotMatch(f, /fibre|block/);
+  // A channel names what its components draw: QCards draws a padlock on every card.
+  const named = checkVariety(locks, {...v15, maxIconShare: 0.25, iconComponents: {QCards: 'lock', 'QSplit.b': 'lock'}});
+  assert.match(named.fails.join('\n'), /the lock icon in 8 of 12 scenes/);
+  assert.equal(checkVariety(locks, {...v15, maxIconShare: 0.6}).ok, true);
+});
+
+test('variety v1.5: the hook needs real media or the presenter; with no timings the first 2 scenes are judged', () => {
+  const f = checkVariety(locks, {...v15, hookMediaS: 10}).fails;
+  assert.equal(f.length, 1);
+  assert.match(f[0], /hook without real media: cold-02 \(no timings yet, so the first 2 scenes were checked\).*open on a real thing/);
+  const timing = locks.scenes.map((s, i) => ({id: s.id, from: i * 4, to: i * 4 + 4}));
+  assert.match(checkVariety(locks, {...v15, hookMediaS: 10}, timing).fails[0], /cold-02 \(from 4 s\), cold-03 \(from 8 s\) start in the first 10 s/);
+  const presenter = pboard([{id: 'cold-01', component: 'Character'}, {id: 'cold-02', component: 'X', props: {media: {src: 'media/a.mp4'}}}, ...locks.scenes.slice(2) as P[]]);
+  assert.equal(checkVariety(presenter, {...v15, hookMediaS: 10}).ok, true);
+});
+
+test('variety v1.5: an ending that only repeats earlier layouts and photos fails; a new one passes', () => {
+  const f = checkVariety(locks, {...v15, endingNew: true}).fails;
+  assert.match(f.join('\n'), /the ending \(close-02\) only repeats earlier pictures \(QLock, media\/qbe-padlock\.jpg all used before\): end on something new/);
+  // With timings, the ending is every scene starting in the last 20 s: close-01 brings QCards (new), so it passes.
+  const timing = locks.scenes.map((s, i) => ({id: s.id, from: i * 10, to: i * 10 + 10}));
+  assert.equal(checkVariety(locks, {...v15, endingNew: true}, timing).ok, true);
+  const fresh = pboard([...locks.scenes.slice(0, -1) as P[], {id: 'close-02', component: 'QLock', props: {media: {src: 'media/new-photo.jpg'}}}]);
+  assert.equal(checkVariety(fresh, {...v15, endingNew: true}).ok, true);
 });
