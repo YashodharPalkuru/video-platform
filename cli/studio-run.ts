@@ -17,6 +17,7 @@ import {BRIEF_PREFIX, LEAD_SESSION_ARG, LeadStore, briefPrompt, leadReviewPrompt
 import type {Channel} from '../src/schema/channel';
 import {QueueStore, newQueueId, runQueue, slotFor, type JobSpec, type QueueOrigin, type QueueSpec, type QueueView} from '../src/queue';
 import {createExecutor} from './queue-exec';
+import {routedExecutor} from './run-exec';
 import {modelFor, type ModelsConfig, type ModelRole} from '../src/models/config';
 import {scopedPrompt} from '../src/studio/scope';
 import {claudeBin, claudeStatus, type ClaudeStatus} from '../src/studio/setup';
@@ -34,8 +35,8 @@ export class Runner {
   private promptsFlag = false;
   /** Queue id -> channel root, for runs started or seen by this server (the API addresses a run by id only). */
   private roots = new Map<string, string>();
-  private makeExec = () => createExecutor({vpCommand: (root, args) => this.vp(root, args).cmd, claudeBin: this.status?.bin ?? claudeBin(this.opts.workspace)});
-  private exec!: ReturnType<typeof createExecutor>;
+  private makeExec = () => routedExecutor(createExecutor({vpCommand: (root, args) => this.vp(root, args).cmd, claudeBin: this.status?.bin ?? claudeBin(this.opts.workspace)}));
+  private exec!: ReturnType<typeof routedExecutor>;
   constructor(readonly opts: RunnerOpts) { this.exec = this.makeExec(); }
 
   /** Is Claude Code installed and signed in? Checked once (a second); recheck() after the owner signs in. */

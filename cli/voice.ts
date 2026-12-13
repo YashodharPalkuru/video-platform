@@ -1,11 +1,12 @@
 /**
  * Voice pipeline: storyboard narration -> per-scene WAV + word timestamps + marker times, per language.
- *   vp voice <video> [--lang en,te]              FREE draft voice (macOS say), the default
+ *   vp voice <video> [--lang en,te]              FREE draft voice (macOS say, Windows voices, else espeak), the default
  *   vp voice <video> --final [--confirm]         storyboard/library voice (ElevenLabs): gated, see src/engine/gates.ts
  *   [--provider google] [--voice-en <id>] [--force]
  * Output: public/voice/<slug>/<lang>/<scene>.wav and manifest.json (read by calculateMetadata).
  * Cached by hash of text+provider+voice: re-running only pays for changed lines.
  */
+import {isMain} from '../src/host/os';
 import {PUBLIC, loadChannel, storyboardPath} from './channel';
 import {createHash} from 'node:crypto';
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
@@ -23,13 +24,14 @@ import {espeak} from './voice/espeak';
 import {channelModels, elevenlabs, elevenModel} from './voice/elevenlabs';
 for (const [lang, v] of Object.entries(loadChannel().voices.default)) if (v.provider === 'elevenlabs' && v.model) channelModels[lang] = v.model;
 import {draft} from './voice/draft';
+import {sapi} from './voice/sapi';
 import {capCheck, capsFromEnv, creditRate, estimate, fmtEstimate, isPaid, paidGate, usedThisMonth, type Estimate} from '../src/engine/gates';
 import {logLedger, moneyGate, readLedger} from './ledger';
 import {google} from './voice/google';
 import {azure} from './voice/azure';
 import {sarvam} from './voice/sarvam';
 
-export const PROVIDERS: Record<string, Provider> = {draft, espeak, elevenlabs, google, azure, sarvam};
+export const PROVIDERS: Record<string, Provider> = {draft, sapi, espeak, elevenlabs, google, azure, sarvam};
 
 
 /** Remove {#markers}; return clean text and each marker's char offset in it. */
@@ -74,8 +76,8 @@ export const prepareVoice = async (sb: Storyboard, langs: Lang[], opts: VoiceOpt
     if (opts.final && !opts.provider && !sb.voice.provider[lang] && !lib)
       throw new Error(`no narrator picked for ${lang}: set channel.yaml voices.default.${lang} (or the storyboard voice). \`vp audition --lang ${lang}\` plays voices from the platform catalogue`);
     let providerName = opts.provider ?? (opts.final ? sb.voice.provider[lang] ?? lib?.provider ?? 'draft' : 'draft');
-    // The free draft voice is macOS `say`. Elsewhere fall back to the free offline espeak-ng, so the default works on Linux/Windows too.
-    if (providerName === 'draft' && !opts.provider && process.platform !== 'darwin') providerName = 'espeak';
+    // The free draft voice is the computer's own: macOS `say`, Windows voices (sapi); Linux falls back to espeak-ng.
+    if (providerName === 'draft' && !opts.provider && process.platform !== 'darwin') providerName = process.platform === 'win32' ? 'sapi' : 'espeak';
     const p = PROVIDERS[providerName];
     if (!p) throw new Error(`unknown provider ${providerName}. Known: ${Object.keys(PROVIDERS).join(', ')}`);
     const missing = p.keys.filter((k) => !process.env[k]);
@@ -181,7 +183,7 @@ export const runVoice = async (sb: Storyboard, langs: Lang[], opts: VoiceOpts = 
   return {dryRun: false};
 };
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   const file = args[0] && !args[0].startsWith('--') ? storyboardPath(args[0]) : undefined;
   const get = (k: string) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : undefined; };

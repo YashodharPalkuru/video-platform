@@ -23,3 +23,32 @@ jobs:
         run: node cli/vp.mjs --channel examples/minimal asset index && git diff --exit-code examples/minimal/assets/index.json
       - name: Packed tarball runs without a TypeScript loader
         run: npm run check:pack
+
+  # The studio server on Windows (docs/devices.md): same tests, plus the Windows-only ones (Windows voices, paths)
+  # and a real start of `vp studio` that serves the installable app.
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: node cli/vp.mjs --channel examples/minimal validate hello
+      - name: vp studio starts and serves the app on Windows
+        shell: pwsh
+        run: |
+          $p = Start-Process node -ArgumentList 'cli/vp.mjs','studio','--workspace','examples','--port','4318' -PassThru -RedirectStandardOutput studio.log -RedirectStandardError studio.err
+          $ok = $false
+          for ($i = 0; $i -lt 40 -and -not $ok; $i++) { Start-Sleep -Milliseconds 500; try { $r = Invoke-WebRequest http://localhost:4318/manifest.webmanifest -UseBasicParsing; $ok = $r.StatusCode -eq 200 } catch {} }
+          Get-Content studio.log, studio.err
+          if (-not $ok) { Stop-Process $p.Id; throw 'studio did not serve the app' }
+          (Invoke-WebRequest http://localhost:4318/ -UseBasicParsing).Content | Select-String 'manifest.webmanifest' | Out-Null
+          $w = Invoke-RestMethod http://localhost:4318/api/workspace
+          if ($w.client.os -ne 'win32') { throw "unexpected os $($w.client.os)" }
+          $s = Invoke-RestMethod http://localhost:4318/api/setup
+          $s.checks | Format-Table id, ok, detail
+          Stop-Process $p.Id

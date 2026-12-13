@@ -30,7 +30,7 @@ export const ruleFiles = (root: string) =>
     .map((path) => ({path, title: path === 'CLAUDE.md' ? 'Every run' : `${path.startsWith('lessons/') ? 'Lesson: ' : ''}${titleOf(path)}`}));
 
 const front = (text: string) => {
-  const m = /^---\n([\s\S]*?)\n---/.exec(text);
+  const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text); // \r: files saved by Windows editors
   const get = (k: string) => m && new RegExp(`^${k}:\\s*(.+)$`, 'm').exec(m[1])?.[1].trim().replace(/^["']|["']$/g, '');
   return {name: get('name') ?? '', description: get('description') ?? ''};
 };

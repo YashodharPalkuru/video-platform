@@ -308,7 +308,8 @@ test('driver: a scoped gate fix skips the brief, is verified against the storybo
   d.command('stop', 'c', root, ch, 'w');
 });
 
-test('runner: models from channel.yaml reach claude --model; a scoped fix gets the short prompt, no plugin, no resume', async () => {
+// The fake claude here is a #!/bin/sh script, which Windows can't start; the logic under test is the same there.
+test('runner: models from channel.yaml reach claude --model; a scoped fix gets the short prompt, no plugin, no resume', {skip: process.platform === 'win32'}, async () => {
   const {chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync} = await import('node:fs');
   const {tmpdir} = await import('node:os');
   const {join} = await import('node:path');

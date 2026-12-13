@@ -9,6 +9,7 @@ import {createReadStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readF
 import {createServer, IncomingMessage, ServerResponse} from 'node:http';
 import {tmpdir} from 'node:os';
 import {extname, join, normalize, resolve} from 'node:path';
+import {isInside} from '../src/host/os';
 import {loadEnv, setEnvKey} from './env';
 import {OUT, PUBLIC, loadChannel} from './channel';
 import {fileURLToPath} from 'node:url';
@@ -75,7 +76,7 @@ const outputs = (file: string) => {
 const MIME: Record<string, string> = {'.png': 'image/png', '.mp4': 'video/mp4', '.wav': 'audio/wav', '.srt': 'text/plain; charset=utf-8', '.json': 'application/json'};
 const serveFile = (res: ServerResponse, rel: string) => {
   const p = resolve(ROOT, normalize(decodeURIComponent(rel)));
-  if (!(p.startsWith(resolve(ROOT, OUT()) + '/') || p.startsWith(resolve(ROOT, PUBLIC()) + '/')) || !existsSync(p)) return send(res, 404, {error: 'not found'});
+  if (!(isInside(resolve(ROOT, OUT()), p) || isInside(resolve(ROOT, PUBLIC()), p)) || !existsSync(p)) return send(res, 404, {error: 'not found'});
   res.writeHead(200, {'content-type': MIME[extname(p)] ?? 'application/octet-stream', 'content-length': statSync(p).size});
   createReadStream(p).pipe(res);
 };

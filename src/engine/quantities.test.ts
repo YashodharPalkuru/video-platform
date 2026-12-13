@@ -1,3 +1,4 @@
+import {fileURLToPath} from 'node:url';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {convert, expandNarration, expandText, fmtNum, handTypedUnits, numberWords, roundSig, roundSpoken, spoken, written, Quantities} from './quantities';
@@ -150,7 +151,7 @@ test('plan: narration, text and $q props resolve per language', () => {
 
 test('voice defaults: channel.yaml first, then the library\'s first voice per language', async () => {
   const {libraryDefault, loadLibrary} = await import('./voice-library');
-  const lib = loadLibrary(new URL('../../test/fixtures/library.json', import.meta.url).pathname);
+  const lib = loadLibrary(fileURLToPath(new URL('../../test/fixtures/library.json', import.meta.url)));
   assert.deepEqual(libraryDefault('en', {}, lib), {provider: 'elevenlabs', voice: 'g14YnDYCsy3k7XLlcKlO', name: 'Todd'});
   assert.equal(libraryDefault('hi', {}, lib)?.name, 'Taksh');
   assert.equal(libraryDefault('fr', {}, lib), null);

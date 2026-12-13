@@ -4,8 +4,9 @@ import {channelConfig as autopilot} from '../autopilot/config';
 import {channelConfig as media} from '../media/config';
 import {channelConfig as models} from '../models/config';
 import {channelConfig as qa} from '../qa/config';
+import {channelConfig as run} from '../run/config';
 import {channelConfig as shorts} from '../shorts/config';
 import {channelConfig as youtube} from '../youtube/config';
 
 /** channel.yaml sections owned by modules, spread into the Channel schema (src/schema/channel.ts). */
-export const MODULE_CONFIG = {assets, autopilot, media, models, qa, shorts, youtube};
+export const MODULE_CONFIG = {assets, autopilot, media, models, qa, run, shorts, youtube};

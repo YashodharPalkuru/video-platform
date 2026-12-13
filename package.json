@@ -55,7 +55,8 @@
     "skills",
     ".claude-plugin",
     "README.md",
-    "studio-ui/dist"
+    "studio-ui/dist",
+    "worker"
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
@@ -70,6 +71,7 @@
   },
   "dependencies": {
     "tsx": "4.23.15",
+    "uqr": "0.1.3",
     "yaml": "2.9.1",
     "zod": "4.6.7"
   },

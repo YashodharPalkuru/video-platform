@@ -12,6 +12,7 @@ import {assistantContext, assistantPrompt, describeAction, parseAnswer, type Cha
 import {claudeArgs, claudeEnv, readStreamLine} from '../src/studio/claude';
 import type {VideoState} from '../src/studio/api-types';
 import {writeJson} from '../src/studio/review';
+import {stopTree} from '../src/host/os';
 
 type Ctx = {channel: string; root: string; ch: Channel; slug: string};
 /** What an action did: a line for the owner, and for a report action the text to copy. */
@@ -110,7 +111,7 @@ export class StudioChat {
       this.update(sc, reply.id, (m) => { m.status = 'failed'; m.text = `Could not start Claude: ${(e as Error).message}`; delete m.progress; });
       return this.getIn(sc);
     }
-    const timer = setTimeout(() => child.kill('SIGINT'), TIMEOUT_MS);
+    const timer = setTimeout(() => stopTree(child, 'SIGINT'), TIMEOUT_MS);
     let buf = '', result = '', sid = session, failed = false, lastErr = '';
     child.stdout!.on('data', (b: Buffer) => {
       buf += b.toString();
@@ -157,8 +158,8 @@ export class StudioChat {
     const k = this.kids.get(key);
     if (!k) return false;
     this.stopped.add(key);
-    k.kill('SIGINT');
-    setTimeout(() => { if (this.kids.get(key) === k) k.kill('SIGKILL'); }, 3000).unref();
+    stopTree(k, 'SIGINT');
+    setTimeout(() => { if (this.kids.get(key) === k) stopTree(k, 'SIGKILL'); }, 3000).unref();
     return true;
   }
 

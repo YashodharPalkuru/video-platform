@@ -46,7 +46,8 @@ export const expand = (root: string, rel: string): string[] => {
   const dir = dirname(rel);
   if (!existsSync(join(root, dir))) return [];
   const [pre, post] = name.split('*');
-  return readdirSync(join(root, dir)).filter((f) => f.startsWith(pre) && f.endsWith(post)).sort().map((f) => join(dir, f));
+  // Forward slashes on every computer: these paths go to the UI, URLs and prompts (join gave backslashes on Windows).
+  return readdirSync(join(root, dir)).filter((f) => f.startsWith(pre) && f.endsWith(post)).sort().map((f) => (dir === '.' ? f : `${dir.split('\\').join('/')}/${f}`));
 };
 
 export type OutputFile = {label: string; kind: OutputKind; path: string; lang?: string; mtime: number; size: number};

@@ -1,7 +1,7 @@
 /** Setup: is this computer ready? Each check shows what was found and the exact fix; "Check again" after fixing. */
 import {useCallback, useEffect, useState} from 'react';
 import {Alert, Button, Icon, Skeleton, Text} from '../ui';
-import type {SetupCheck, SetupInfo} from '../../../src/studio/api-types';
+import type {RemoteInfo, SetupCheck, SetupInfo} from '../../../src/studio/api-types';
 import {api} from '../api';
 
 export function SetupChecks({compact, onReady}: {compact?: boolean; onReady?: (ready: boolean) => void}) {
@@ -74,6 +74,64 @@ export function SetupPage() {
         <Text variant="body" tone="secondary">What this computer needs to make videos. Claude uses your Claude subscription login; no API key is needed.</Text>
       </header>
       <SetupChecks />
+      <Devices />
+    </div>
+  );
+}
+
+/**
+ * Phones and tablets: the studio stays on this computer (Claude, renders, voices); other devices open it in a browser
+ * and can install it as an app. Tailscale (--remote) is the recommended way; same Wi-Fi (--lan) is the quick one.
+ */
+export function Devices() {
+  const [info, setInfo] = useState<RemoteInfo | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { api.remote().then(setInfo, (e) => setErr((e as Error).message)); }, []);
+  return (
+    <section className="st-stack" aria-labelledby="st-devices-h">
+      <Text as="h2" variant="title" id="st-devices-h">Phones and tablets</Text>
+      {err ? <Alert variant="error" title="Could not read the phone settings">{err}</Alert> : !info ? <Skeleton height={120} /> : <DevicesBody info={info} />}
+    </section>
+  );
+}
+
+const INSTALL_HINT = 'To install it as an app: iPhone and iPad, Safari > Share > Add to Home Screen. Android, Chrome menu > Install app. Windows and Mac, the install icon in the Chrome or Edge address bar.';
+
+function Qr({svg, label}: {svg: string; label: string}) {
+  return <div className="st-qr" role="img" aria-label={label} dangerouslySetInnerHTML={{__html: svg}} />;
+}
+
+function DevicesBody({info}: {info: RemoteInfo}) {
+  if (info.mode === 'local') return (
+    <div className="st-stack">
+      <Text variant="body-s" tone="secondary">The studio only answers this computer now. Claude, renders and voices always run here; a phone or tablet opens the studio in its browser and can install it as an app.</Text>
+      <Text variant="label">Recommended: Tailscale (works anywhere, private, https)</Text>
+      <FixLine text="1. Install Tailscale on this computer and on your phone, and sign in to both with the same account." />
+      <FixLine text="2. Restart the studio with:" command={info.commands.remote} />
+      <FixLine text="3. The terminal shows the phone address and a QR code (the first time, it also shows one tailscale command to run)." />
+      <Text variant="label">Quick: same Wi-Fi (home network you trust)</Text>
+      <FixLine text="Restart with this, then scan the pairing QR code on this page with your phone:" command={info.commands.lan} />
+    </div>
+  );
+  if (info.mode === 'tailscale') return (
+    <div className="st-devices">
+      {info.served ? <Qr svg={info.qr} label={`QR code for ${info.url}`} /> : null}
+      <div className="st-stack">
+        <Text variant="body-s">{info.served ? 'On your phone (Tailscale connected), scan the code or open:' : 'Almost there: publish the studio to your tailnet once, on this computer:'}</Text>
+        {info.served ? <code className="st-cmd">{info.url}</code> : <FixLine text="Run in a terminal (it keeps working after restarts):" command={info.command} />}
+        <Text variant="caption" tone="secondary">Allowed tailnet logins: {info.users.join(', ')}. Others are refused. Add one with --allow-user.</Text>
+        <Text variant="caption" tone="secondary">{INSTALL_HINT}</Text>
+      </div>
+    </div>
+  );
+  return (
+    <div className="st-devices">
+      {info.qr ? <Qr svg={info.qr} label="Pairing QR code" /> : null}
+      <div className="st-stack">
+        <Text variant="body-s">{info.pair ? 'Scan with the phone camera, on the same Wi-Fi, to pair it once.' : 'This device is paired.'} Address: {info.urls.join(', ') || 'no Wi-Fi address found'}</Text>
+        <Alert variant="warning" title="Plain http on your Wi-Fi">Anyone on this network can see the traffic. Use it at home; use Tailscale (vp studio --remote) anywhere else. Unpair every device with vp studio --lan --new-pairing.</Alert>
+        <Text variant="caption" tone="secondary">{INSTALL_HINT} Android installs need https (Tailscale); on Wi-Fi it adds a shortcut.</Text>
+      </div>
     </div>
   );
 }

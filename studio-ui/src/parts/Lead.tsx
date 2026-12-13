@@ -5,7 +5,7 @@
 import {useState} from 'react';
 import {Button, Dialog, Icon, Popover, Text, useToast} from '../ui';
 import type {IssueReport, LeadState} from '../../../src/studio/api-types';
-import {api} from '../api';
+import {api, viewer} from '../api';
 import {ago} from '../format';
 import type {VideoCtx} from '../views/VideoPage';
 
@@ -36,7 +36,7 @@ export function OpenInClaude({session, channel, cwd, busy, label = 'Open in Clau
         <Button size="sm" block icon="claude" disabled={busy} title={busy ? 'A run is using this session: pause Autopilot or wait' : undefined} onClick={() => open('desktop')}>Claude Desktop</Button>
         <Button size="sm" block icon="play" onClick={() => open('terminal')}>Terminal (a copy)</Button>
         <Button size="sm" block variant="ghost" icon="copy" onClick={async () => toast((await copy(claudeCommand(session, cwd))) ? 'Command copied. It opens a copy, so the studio keeps its own.' : 'Could not copy', {variant: 'success'})}>Copy command</Button>
-        <Text variant="caption" tone="secondary">{busy ? 'Busy now: Desktop opens the real session, so it waits until the run ends.' : 'Desktop opens the real session. Terminal opens a copy.'}</Text>
+        <Text variant="caption" tone="secondary">{busy ? 'Busy now: Desktop opens the real session, so it waits until the run ends.' : 'Desktop opens the real session. Terminal opens a copy.'}{viewer.remote ? ' Both open on the studio computer, not on this device.' : ''}</Text>
       </div>
     </Popover>
   );
