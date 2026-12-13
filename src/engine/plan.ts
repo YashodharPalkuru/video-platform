@@ -1,5 +1,6 @@
 import {MARKER_RE, Scene, Storyboard, TimeRef, Lang, stripMarkers, defaultGround} from '../schema/storyboard';
 import type {SceneVoice, VoiceManifest} from './voice-types';
+import {attachStage} from './stage';
 import {expandNarration, expandText, Q_PROP_RE} from './quantities';
 
 export type PlannedScene = {
@@ -144,5 +145,7 @@ export const buildPlan = (sb: Storyboard, lang: Lang, manifest: VoiceManifest | 
     cursor += total;
     return planned;
   });
+  // Meaning-driven motion: scenes with acts get the whole run as props.stage (engine/stage.ts).
+  attachStage(scenes, sb, fps);
   return {lang, fps, durationInFrames: cursor, scenes, warnings};
 };

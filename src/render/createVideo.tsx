@@ -96,7 +96,7 @@ export const createVideo = (cfg: VideoConfig): React.FC<VideoProps> => {
     const body = (
       <AbsoluteFill style={style}>
         {/* Camera push: 2D scenes keep moving. Components in ownCamera (3D, maps) run their own. */}
-        <AbsoluteFill style={own.has(s.component) ? undefined : {transform: `scale(${interpolate(f, [0, s.durationInFrames], [1, 1.04], {extrapolateRight: 'clamp'})})`}}>
+        <AbsoluteFill style={own.has(s.component) || s.props.stage ? undefined : {transform: `scale(${interpolate(f, [0, s.durationInFrames], [1, 1.04], {extrapolateRight: 'clamp'})})`}}>
           {/* preroll: the component starts part-way into its animation (frame 0 shows settled content). */}
           {s.motion.preroll ? <Sequence from={-Math.round(s.motion.preroll * fps)} layout="none" name="preroll">{content}</Sequence> : content}
         </AbsoluteFill>

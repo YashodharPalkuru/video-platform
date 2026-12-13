@@ -102,6 +102,54 @@ export const Music = z.object({
   fadeOut: z.number().min(0).optional(),
 });
 
+/**
+ * Meaning-driven motion (video-core `meaning/`). The storyboard's `cast` lists the objects of the story once (a lock, a
+ * wall, a real photo); a scene's `acts` say what each one does and when, tied to a spoken word or marker. Consecutive
+ * scenes with acts form one run: the cast carries across the cuts. The renderer hands each such scene `props.stage`.
+ */
+export const CastMedia = z.object({
+  /** Image path under public/ (from the Media step's picks). */
+  src: z.string().min(1),
+  w: z.number().positive(),
+  h: z.number().positive(),
+  treatment: z.string().optional(),
+  alt: z.string().optional(),
+  credit: z.string().optional(),
+  focus: z.tuple([z.number(), z.number()]).optional(),
+});
+export const CastMember = z.object({
+  /** Actor kind in video-core (padlock, steps, dot, bar, note, link, wire, counter, window, server, photo, cutout). */
+  kind: z.string().min(1),
+  /** Starting props (x, y in 1920x1080 px, s, o …). o 0 = not on screen until an act reveals it. */
+  props: z.record(z.string(), z.number()).default({}),
+  text: z.string().optional(),
+  tone: z.enum(['ink', 'accent', 'muted']).optional(),
+  size: z.number().positive().optional(),
+  unit: z.string().optional(),
+  between: z.tuple([z.string(), z.string()]).optional(),
+  rotate: z.number().optional(),
+  z: z.number().optional(),
+  geo: z.object({x0: z.number(), base: z.number(), w: z.number(), h: z.number(), rampRise: z.number(), n: z.number().int().optional()}).optional(),
+  media: CastMedia.optional(),
+});
+export type CastMember = z.infer<typeof CastMember>;
+/** A cue: seconds into the scene's voice, "@marker", or "~word" / "~word#2" (nth time it is said), optional "+0.2"/"-0.3". */
+export const Cue = z.union([z.number().min(0), z.string().regex(/^[@~][^#]+?(#\d+)?([+-]\d+(\.\d+)?)?$/, 'cue like "@marker", "~word#2+0.2" or seconds')]);
+export const Act = z.object({
+  at: Cue,
+  means: z.enum(MEANINGS),
+  actor: z.union([z.string(), z.array(z.string()).min(1)]),
+  to: z.record(z.string(), z.number()).optional(),
+  toBy: z.record(z.string(), z.record(z.string(), z.number())).optional(),
+  /** cause only: what the cause changes on another actor (0.18 s after it). */
+  effect: z.union([z.object({actor: z.string(), to: z.record(z.string(), z.number())}), z.array(z.object({actor: z.string(), to: z.record(z.string(), z.number())}))]).optional(),
+  /** Background change that may overlap the one focus (a note settling in). */
+  ambient: z.boolean().optional(),
+  /** What the viewer should understand from this act, in plain words (reviewers read it). */
+  what: z.string().optional(),
+});
+export type Act = z.infer<typeof Act>;
+
 export const Scene = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/, 'kebab-case id'),
   /** Spoken text. May be empty for a silent beat. May contain {#marker} tokens. */
@@ -138,6 +186,12 @@ export const Scene = z.object({
   vertical: z.object({component: z.string().min(1).optional(), props: z.record(z.string(), z.unknown()).optional(), skip: z.boolean().optional()}).optional(),
   /** Units typed by hand on purpose (e.g. a US rule-of-thumb analogy). Silences the hand-typed-unit warning for this scene. */
   manualUnits: z.boolean().optional(),
+  /** Meaning-driven motion: what the cast does in this scene (see `cast`). */
+  acts: z.array(Act).optional(),
+  /** Where cast members stand when this scene starts (only the ones that move; they glide there). */
+  place: z.record(z.string(), z.record(z.string(), z.number())).optional(),
+  /** Cast members that leave at the start of this scene. */
+  exit: z.array(z.string()).optional(),
 });
 export type Scene = z.infer<typeof Scene>;
 
@@ -190,6 +244,8 @@ export const Storyboard = z.object({
   approved: z.object({script: z.object({hash: z.string(), at: z.string()}).optional(), draft: z.object({hash: z.string(), at: z.string()}).optional()}).optional(),
   /** Music bed under the whole video (loops), ducked under the voice. */
   music: Music.optional(),
+  /** The objects of the story for meaning-driven motion, by id (scene `acts` move them). */
+  cast: z.record(z.string().regex(/^[a-zA-Z0-9_-]+$/), CastMember).optional(),
   quantities: z.record(z.string().regex(/^[a-z0-9_]+$/, 'snake_case key'), Quantity).default({}),
   /** Hints for `vp shorts`. Without them the cutter scores every run of scenes on its own. */
   shorts: z.object({

@@ -212,6 +212,10 @@ export const Standard = z.object({
     panel: z.number().int().positive().default(3),
     explains: z.number().min(0).max(10).default(7),
     overall: z.number().min(0).max(10).default(7),
+    /** The studio's Watch step (Autopilot gate before Render): run the panel. false = the step passes without watching. */
+    gate: z.boolean().default(true),
+    /** Clip length for the gate: one script section, or scenes grouped into about min-max seconds. */
+    clipS: z.tuple([z.number().positive(), z.number().positive()]).default([20, 40]),
   }).prefault({}),
 });
 export type Standard = z.infer<typeof Standard>;

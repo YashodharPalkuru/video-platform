@@ -4,7 +4,7 @@
  */
 export type DecisionState = 'none' | 'approved' | 'changes' | 'stale';
 export type StepStatus = 'skip' | 'todo' | 'review' | 'approved' | 'changes' | 'stale';
-export type OutputKind = 'md' | 'json' | 'claims' | 'storyboard' | 'image' | 'audio' | 'video' | 'text';
+export type OutputKind = 'md' | 'json' | 'claims' | 'storyboard' | 'image' | 'audio' | 'video' | 'text' | 'watch';
 
 export type Decision = {status: 'approved' | 'changes'; at: string; by: string; fingerprint?: string; note?: string};
 export type Comment = {
@@ -27,7 +27,7 @@ export type StepState = {
   outdatedBy?: string;
 };
 export type StageId = 'plan' | 'write' | 'picture' | 'produce' | 'publish';
-export type GateCheck = {at: 'script' | 'media' | 'visuals' | 'localize' | 'voice' | 'stills'; ok: boolean; fails: string[]; estimated: boolean; fix: {step: string; instruction: string} | null; advice?: string; summary?: string; lang?: string; scenes?: string[]};
+export type GateCheck = {at: 'script' | 'media' | 'visuals' | 'localize' | 'voice' | 'stills' | 'watch'; ok: boolean; fails: string[]; estimated: boolean; fix: {step: string; instruction: string} | null; advice?: string; summary?: string; lang?: string; scenes?: string[]};
 export type SceneState = {
   id: string; section?: string; component: string; note?: string;
   narration: Record<string, string>; text: Record<string, Record<string, string>>;
