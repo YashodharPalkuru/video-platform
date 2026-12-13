@@ -58,6 +58,39 @@ test('autopilot: reviews a Claude step, approves on a passing verdict, sends bac
   assert.equal((no[2] as any).instruction, 'Narrow to one question');
 });
 
+test('pace gate: time entries with nothing else do not count as beats, and are reported', () => {
+  const real = {items: [{revealAt: 60, text: 'a'}]};
+  const gamed = {marks: [{at: 60}, {at: 120}, {at: 180}]};
+  const p = plan([{frames: 300, props: real}, {frames: 300, props: gamed}, {frames: 300, props: {...real, marks: [{at: 150}]}}]);
+  assert.deepEqual(beatGaps(p).map((g) => g.seconds), [8, 10, 8]);
+  const g = paceGate(p, std, {estimated: true, at: 'visuals', lang: 'hi'});
+  assert.equal(g.ok, false);
+  assert.match(g.fix!.instruction, /break it in hi/);
+  assert.match(g.fix!.instruction, /4 time entries with nothing else in them \(s1 ×3; s2 ×1\).*not counted as beats/);
+  // a scene that passes anyway still reports the empty entries
+  const ok = paceGate(plan([{frames: 90, props: {steps: [{text: 'x', at: 30}], marks: [{at: 40}]}}]), std, {estimated: true, at: 'visuals'});
+  assert.equal(ok.ok, true);
+  assert.match(ok.summary ?? '', /1 time entry with nothing else in it/);
+});
+
+test('autopilot: a Claude step running past maxRunMinutes pauses once and is left running', () => {
+  const v = video({topic: approved(), research: approved(), script: approved(), visuals: {status: 'todo', outputs: []}});
+  const now = new Date(Date.parse('2026-12-13T10:00:00Z')).toISOString();
+  const long = run('visuals', 'running', {startedAt: '2026-12-13T09:00:00Z'});
+  const cfg = {pauseAfter: [], maxFixes: 2, maxRunMinutes: 45};
+  const p = newPilot('c', 'v');
+  const acts = autopilotTick(v, [long], p, cfg, now);
+  assert.deepEqual(acts.map((a) => a.kind), ['note', 'pause']);
+  assert.equal((acts[1] as any).long, long.id);
+  assert.match((acts[1] as any).message, /running 60 min.*45 min.*Continue lets it finish/);
+  // asked once: after Continue the same run does not pause Autopilot again
+  p.long = [long.id];
+  assert.ok(!autopilotTick(v, [long], p, cfg, now).some((a) => a.kind === 'pause'));
+  // under the limit, or the limit off: no pause
+  assert.ok(!autopilotTick(v, [run('visuals', 'running', {startedAt: '2026-12-13T09:30:00Z'})], newPilot('c', 'v'), cfg, now).some((a) => a.kind === 'pause'));
+  assert.ok(!autopilotTick(v, [long], newPilot('c', 'v'), {...cfg, maxRunMinutes: 0}, now).some((a) => a.kind === 'pause'));
+});
+
 test('autopilot: a failed early gate sends the owning step back, then stops after the limit', () => {
   const failing = {at: 'stills' as const, ok: false, fails: ['content covers 3%'], estimated: false, fix: {step: 'visuals', instruction: 'bigger'}};
   const base = {topic: approved(), research: approved(), script: approved(), visuals: approved(), claims: approved(), thumbnail: approved(), voice: approved(T0, 'en')};
@@ -96,7 +129,7 @@ const plan = (scenes: {frames: number; props?: Record<string, unknown>; words?: 
 });
 
 test('early gates: beat gaps from time props, wpm measured only with a real voice', () => {
-  const p = plan([{frames: 300, props: {items: [{revealAt: 60}, {revealAt: 120}]}}, {frames: 60}]);
+  const p = plan([{frames: 300, props: {items: [{revealAt: 60, text: 'a'}, {revealAt: 120, text: 'b'}]}}, {frames: 60}]);
   assert.deepEqual(beatGaps(p).map((g) => g.seconds), [6, 2]);
   const est = paceGate(p, std, {estimated: true, at: 'visuals'});
   assert.equal(est.ok, false);
@@ -298,9 +331,12 @@ test('vp pace: the same check from the command line, exit 1 when a scene is too 
   cpSync(fileURLToPath(new URL('../examples/minimal', import.meta.url)), root, {recursive: true});
   const vp = fileURLToPath(new URL('../cli/vp.mjs', import.meta.url));
   const run = (...a: string[]) => spawnSync(process.execPath, [vp, 'pace', 'hello', ...a], {cwd: root, encoding: 'utf8'});
-  const ok = run();
+  const ok = run('--lang', 'en');
   assert.equal(ok.status, 0, ok.stdout + ok.stderr);
   assert.match(ok.stdout, /2 of 2 scenes pass/);
+  // With no --lang every language of the video is checked, like the studio's gate: Spanish runs longer than English here.
+  const every = run();
+  assert.match(every.stdout, /pace \(en,[\s\S]*pace \(es,/);
   // A long narration with no beat inside the scene: fails, and names the scene.
   const f = join(root, 'videos', 'hello', 'storyboard.json');
   const sb = JSON.parse(readFileSync(f, 'utf8'));
@@ -308,7 +344,7 @@ test('vp pace: the same check from the command line, exit 1 when a scene is too 
   first.narration.en = Array.from({length: 40}, () => 'word').join(' ');
   for (const k of Object.keys(first.props ?? {})) if (/^(at|.+At)$/.test(k)) delete first.props[k];
   writeFileSync(f, JSON.stringify(sb));
-  const bad = run('--json');
+  const bad = run('--lang', 'en', '--json');
   assert.equal(bad.status, 1, bad.stdout + bad.stderr);
   const j = JSON.parse(bad.stdout);
   assert.equal(j.ok, false);
