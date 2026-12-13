@@ -80,6 +80,9 @@ export const paceGate = (plan: Plan, std: Standard, o: {estimated: boolean; at: 
   const bare = o.speechOnly ? [] : plan.scenes.map((s) => ({id: s.id, n: beatsOf(s).bare})).filter((x) => x.n);
   const bareNote = bare.length ? `${bare.reduce((a, x) => a + x.n, 0)} time entr${bare.reduce((a, x) => a + x.n, 0) > 1 ? 'ies' : 'y'} with nothing else in ${bare.length > 1 ? 'them' : 'it'} (${list(bare.map((x) => `${x.id} ×${x.n}`), 8)}) show nothing new and are not counted as beats.` : '';
   const wpm = o.estimated ? undefined : speechWpm(plan);
+  // Dead air: the longest pause between two spoken words (measured voice only). The 13 Dec draft had 8.7 s at 0:20.
+  const air = o.estimated || o.speechOnly || std.pace.maxVoiceGapS == null ? [] : voiceGaps(plan).filter((g) => g.seconds > std.pace.maxVoiceGapS!);
+  for (const g of air) fails.push(`dead air: ${g.seconds}s with no voice at ${g.at}s (in ${g.scene}; limit ${std.pace.maxVoiceGapS}s)`);
   const fastWpm = wpm != null && std.pace.maxWpm != null && wpm > std.pace.maxWpm;
   if (fastWpm) fails.unshift(`narration ${wpm} wpm, limit ${std.pace.maxWpm}`);
   // Every failing scene is named, in a short form: a fix can only reach the scenes it is told about (a list cut at
@@ -93,13 +96,25 @@ export const paceGate = (plan: Plan, std: Standard, o: {estimated: boolean; at: 
     // Only a measured wpm of the real (paid) voice blocks. A free draft voice's speed is the tool's, not the
     // script's: it warns. Beat gaps stay estimates (components can animate on their own) and go back to Visuals.
     estimated: !(fastWpm && !o.freeVoice),
-    fix: long.length ? {step: 'visuals', instruction} : null,
+    fix: long.length ? {step: 'visuals', instruction: instruction + (air.length ? ` Also close the dead air (${air.map((g) => `${g.scene} ${g.seconds}s`).join(', ')}): shorten the scene's hold after its last word or drop a scene with no narration.` : '')}
+      : air.length ? {step: 'visuals', instruction: `Dead air: ${air.map((g) => `${g.seconds}s with no voice at ${g.at}s in ${g.scene}`).join('; ')} (limit ${std.pace.maxVoiceGapS}s). Shorten the hold after the scene's last word (scene duration / hold), or drop a scene that has no narration. Do not change the narration.`} : null,
     ...(bareNote && !long.length ? {summary: bareNote} : {}),
-    ...(long.length ? {scenes: long.map((g) => g.id)} : {}),
+    ...(long.length || air.length ? {scenes: [...new Set([...long.map((g) => g.id), ...air.map((g) => g.scene)])]} : {}),
     ...(fastWpm ? {advice: o.freeVoice
       ? `The free draft voice speaks faster than the standard (a warning only: the paid voice is what counts). To hear it slower, lower DRAFT_RATE_${(o.lang ?? 'en').toUpperCase().replace('-', '_')} (or ESPEAK_SPEED on Linux) and run Voice again with --force.`
       : 'Slow the voice down (channel.yaml voices: speed) or trim the narration, then run Voice again.'} : {}),
   };
+};
+
+/** Pauses between consecutive spoken words across the whole timeline (absolute), longest first. */
+export const voiceGaps = (plan: Plan) => {
+  const w = plan.scenes.flatMap((s) => s.words.map((x) => ({scene: s.id, from: s.from + x.from, to: s.from + x.to}))).sort((a, b) => a.from - b.from);
+  const out: {scene: string; at: number; seconds: number}[] = [];
+  for (let i = 1; i < w.length; i++) {
+    const g = (w[i].from - w[i - 1].to) / plan.fps;
+    if (g > 0) out.push({scene: w[i].scene, at: Math.round((w[i - 1].to / plan.fps) * 10) / 10, seconds: Math.round(g * 10) / 10});
+  }
+  return out.sort((a, b) => b.seconds - a.seconds);
 };
 
 /** Framing measured on stills: median over scenes, like the render's median over frames. */

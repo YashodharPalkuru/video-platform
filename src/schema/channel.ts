@@ -40,8 +40,8 @@ const Range = z.tuple([z.number(), z.number()]);
  * channel.yaml `standard` only lists what it changes; every key it leaves out takes these values.
  */
 export const DEFAULT_STANDARD = {
-  version: '1.4',
-  pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8, maxWpm: 160},
+  version: '1.5',
+  pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8, maxWpm: 160, maxVoiceGapS: 2 as number | null},
   framing: {solid: [0.08, 0.15] as [number, number], focalBand: [0.45, 0.55] as [number, number]},
   /**
    * Vertical frames (9:16 Shorts). PROPOSED 12 Dec 2026, not yet confirmed: the Shorts UI keeps ~half the frame clear
@@ -55,7 +55,7 @@ export const DEFAULT_STANDARD = {
    * storyboards with fewer than `minScenes` scenes (Shorts, demos). null = rule off.
    */
   variety: {
-    minScenes: 12,
+    minScenes: 8,
     /** Most scenes in a row on one ground. */
     maxGroundRun: 3,
     /** Different grounds in the video. */
@@ -88,6 +88,8 @@ export const DEFAULT_STANDARD = {
     minMotionTypes: 5 as number | null,
     /** Camera beats in one scene (always to a named detail; never a cycle). */
     maxCameraPerScene: 1 as number | null,
+    /** A music bed under the voice (storyboard music.bed) when the channel has sounds. The 13 Dec draft had none and read as dead between sentences. */
+    requireMusic: true as boolean | null,
   },
 } as const;
 /** Measurable visual standard checked on every render (scores from cli/motion_bench.py). */
@@ -103,6 +105,8 @@ export const Standard = z.object({
     maxBeatGapS: z.number().positive().default(DEFAULT_STANDARD.pace.maxBeatGapS),
     /** Narration speed, words per minute of speech (first to last word of each scene). null = not checked. */
     maxWpm: z.number().positive().nullable().default(DEFAULT_STANDARD.pace.maxWpm),
+    /** Longest pause between two spoken words anywhere in the video, seconds (dead air). null = not checked. */
+    maxVoiceGapS: z.number().positive().nullable().default(DEFAULT_STANDARD.pace.maxVoiceGapS),
   }).prefault({}),
   framing: z.object({
     /** Median share of the screen that is solid content, [min, max]. null = not checked. */
@@ -138,6 +142,21 @@ export const Standard = z.object({
     maxMotionShare: z.number().positive().max(1).nullable().default(DEFAULT_STANDARD.variety.maxMotionShare),
     minMotionTypes: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.minMotionTypes),
     maxCameraPerScene: z.number().int().min(0).nullable().default(DEFAULT_STANDARD.variety.maxCameraPerScene),
+    requireMusic: z.boolean().nullable().default(DEFAULT_STANDARD.variety.requireMusic),
+  }).prefault({}),
+  /**
+   * Film measures (`vp film`, src/standard/film.ts): the channel's reference video measured with the same code, the
+   * limits (defaults sit around the first channel's reference) and a short description of the reference for critics.
+   */
+  film: z.object({
+    reference: z.object({
+      name: z.string(), url: z.string().optional(), measuredAt: z.string().optional(),
+      picture: z.object({bigChangesPerMin: z.number(), restShare: z.number(), motionP50: z.number(), motionP90: z.number(), motionContrast: z.number(), longestHoldS: z.number(), colourShare: z.number()}),
+      sound: z.object({floorGapDb: z.number(), longestSilenceS: z.number()}),
+    }).optional(),
+    /** Path (channel repo) of a markdown description of the reference: what it looks and sounds like, with times. */
+    anchor: z.string().optional(),
+    limits: z.record(z.string(), z.number().nullable()).optional(),
   }).prefault({}),
   /** Blind design audit (`vp audit`): auditors per panel and the median scores a draft must reach (0-10). */
   audit: z.object({

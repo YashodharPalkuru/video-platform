@@ -34,7 +34,7 @@ test('sfx apply: only roles the channel has a sound for; missing roles are named
 test('sound rules are on by default (v1.4) and fail with the fix when a channel turns them on', () => {
   const rules = Channel.parse({version: 1, name: 'T'}).standard.variety;
   assert.equal(rules.minSfxShare, 0.5); assert.equal(rules.sfxAtTransitions, true);
-  const loose = {...rules, minScenes: 0, maxGroundRun: null, minGrounds: null, sectionChangesGround: null, transitionAtSections: null, maxComponentShare: null, maxComponentRun: null, minMediaShare: null, maxNoMediaRun: null, characterPerSection: null, maxMotionShare: null, minMotionTypes: null, maxCameraPerScene: null, maxMediaReuse: null};
+  const loose = {...rules, minScenes: 0, maxGroundRun: null, minGrounds: null, sectionChangesGround: null, transitionAtSections: null, maxComponentShare: null, maxComponentRun: null, minMediaShare: null, maxNoMediaRun: null, characterPerSection: null, maxMotionShare: null, minMotionTypes: null, maxCameraPerScene: null, maxMediaReuse: null, requireMusic: null};
   assert.equal(checkVariety(sb(), {...loose, minSfxShare: null, sfxAtTransitions: null}).ok, true);
   const r = checkVariety(sb(), {...loose, minSfxShare: 0.5, sfxAtTransitions: true});
   assert.match(r.fails.join('\n'), /sound cues in 1 of 4 scenes/); assert.match(r.fails.join('\n'), /transition with no sound after: cold-01, mech-02/);

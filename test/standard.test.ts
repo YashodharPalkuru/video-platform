@@ -8,9 +8,9 @@ const base = {version: 1, name: 'T'};
 test('standard: a channel with no `standard` gets the platform default v1.4', () => {
   const std = Channel.parse(base).standard;
   assert.deepEqual({version: std.version, pace: std.pace, framing: std.framing, vertical: std.vertical, maxEmptyPanel: std.maxEmptyPanel, variety: std.variety}, DEFAULT_STANDARD);
-  assert.deepEqual(DEFAULT_STANDARD, {version: '1.4', pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8, maxWpm: 160}, framing: {solid: [0.08, 0.15], focalBand: [0.45, 0.55]}, vertical: {framing: {solid: [0.04, 0.15], focalBand: [0.4, 0.52]}},
-    maxEmptyPanel: 0.12, variety: {minScenes: 12, maxGroundRun: 3, minGrounds: 4, sectionChangesGround: true, maxComponentShare: 0.2, maxComponentRun: 2, transitionAtSections: true, minMediaShare: 0.3, maxNoMediaRun: 6, minSfxShare: 0.5, sfxAtTransitions: true,
-    maxMediaReuse: 2, characterPerSection: true, characterComponents: ['Character', 'Avatar'], maxMotionShare: 0.3, minMotionTypes: 5, maxCameraPerScene: 1}});
+  assert.deepEqual(DEFAULT_STANDARD, {version: '1.5', pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8, maxWpm: 160, maxVoiceGapS: 2}, framing: {solid: [0.08, 0.15], focalBand: [0.45, 0.55]}, vertical: {framing: {solid: [0.04, 0.15], focalBand: [0.4, 0.52]}},
+    maxEmptyPanel: 0.12, variety: {minScenes: 8, maxGroundRun: 3, minGrounds: 4, sectionChangesGround: true, maxComponentShare: 0.2, maxComponentRun: 2, transitionAtSections: true, minMediaShare: 0.3, maxNoMediaRun: 6, minSfxShare: 0.5, sfxAtTransitions: true,
+    maxMediaReuse: 2, characterPerSection: true, characterComponents: ['Character', 'Avatar'], maxMotionShare: 0.3, minMotionTypes: 5, maxCameraPerScene: 1, requireMusic: true}});
   assert.deepEqual(standardOverrides(std), []);
   assert.equal(checkScores({longestFrozenS: 1.2, longestGapS: 2.0, solidMedian: 0.1, centreX: 0.5}, std).ok, true);
   assert.equal(checkScores({longestFrozenS: 1.2, longestGapS: 2.0, solidMedian: 0.5, centreX: 0.1}, std).fails.length, 2);
@@ -28,7 +28,7 @@ test('standard: channel values override one key at a time; null switches a frami
 });
 
 test('standard: a channel that restates the v1.4 numbers resolves to the same as one that omits them', () => {
-  const full = Channel.parse({...base, standard: {version: '1.4', doc: 'playbook/visual-standard.md', pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8, maxWpm: 160}, framing: {solid: [0.08, 0.15], focalBand: [0.45, 0.55]}}}).standard;
+  const full = Channel.parse({...base, standard: {version: '1.5', doc: 'playbook/visual-standard.md', pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8, maxWpm: 160, maxVoiceGapS: 2}, framing: {solid: [0.08, 0.15], focalBand: [0.45, 0.55]}}}).standard;
   const slim = Channel.parse({...base, standard: {doc: 'playbook/visual-standard.md'}}).standard;
   assert.deepEqual(slim, full);
 });

@@ -9,7 +9,7 @@ import {z} from 'zod';
 
 const defaults = Channel.parse({version: 1, name: 'T'}).standard.variety;
 // The v1.2/1.3 rules alone; the v1.4 rules (sound, presenter, motion, media reuse) have their own tests below.
-const rules = {...defaults, minSfxShare: null, sfxAtTransitions: null, characterPerSection: null, maxMotionShare: null, minMotionTypes: null, maxCameraPerScene: null, maxMediaReuse: null};
+const rules = {...defaults, minSfxShare: null, sfxAtTransitions: null, characterPerSection: null, maxMotionShare: null, minMotionTypes: null, maxCameraPerScene: null, maxMediaReuse: null, requireMusic: null};
 type S = {id: string; component: string; ground?: string; transition?: string; src?: string};
 const board = (scenes: S[], ground = 'ink') => Storyboard.parse({
   version: 1, meta: {slug: 'v', title: {en: 'V'}, ground},
@@ -51,6 +51,13 @@ test('variety: short storyboards (Shorts, demos) are skipped; null switches a ru
   assert.equal(checkVariety(same, loose).ok, true);
   assert.equal(sectionOf({id: 'mech-03'}), 'mech');
   assert.equal(sectionOf({id: 'x-1', section: 'mechanism'}), 'mechanism');
+});
+
+test('variety v1.5: a storyboard with no music bed fails with the fix named; a bed passes', () => {
+  const b = board(same.scenes.map((s) => ({id: s.id, component: s.component})));
+  const only = {...rules, maxGroundRun: null, minGrounds: null, sectionChangesGround: null, transitionAtSections: null, maxComponentShare: null, maxComponentRun: null, minMediaShare: null, maxNoMediaRun: null, requireMusic: true};
+  assert.match(checkVariety(b, only).fails.join('\n'), /no music bed/);
+  assert.equal(checkVariety({...b, music: {bed: 'focus'}}, only).ok, true);
 });
 
 test('ground: planned per scene (default = meta.ground, else light), unknown grounds rejected by validate', () => {
@@ -96,7 +103,7 @@ test('variety v1.4: one motion everywhere, a reused photo and no presenter fail 
     version: 1, meta: {slug: 'v', title: {en: 'V'}},
     scenes: ids.map((id, i) => ({id, component: comp(i), props: {media: {src: src(i)}}, motion: {beats: types[i].map((type) => ({type}))}})),
   });
-  const only = {...defaults, maxGroundRun: null, minGrounds: null, sectionChangesGround: null, transitionAtSections: null, maxComponentShare: null, maxComponentRun: null, minSfxShare: null, sfxAtTransitions: null, maxNoMediaRun: null};
+  const only = {...defaults, maxGroundRun: null, minGrounds: null, sectionChangesGround: null, transitionAtSections: null, maxComponentShare: null, maxComponentRun: null, minSfxShare: null, sfxAtTransitions: null, maxNoMediaRun: null, requireMusic: null};
   const bad = checkVariety(mk(ids.map(() => ['camera', 'camera']), () => 'Diagram'), only);
   const f = bad.fails.join('\n');
   assert.match(f, /media\/p1\.jpg in 6 scenes/);

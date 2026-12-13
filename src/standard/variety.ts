@@ -11,7 +11,7 @@ import {mediaRefs} from '../media/record';
 import {soundStats} from '../audio/cues';
 
 type VarietyScene = {id: string; component: string; ground?: string; section?: string; motion?: {transition?: string; beats?: {type: string; at?: string | number}[]}; sfx?: {sound: string; at?: string | number}[]; props?: unknown};
-type VarietyBoard = {meta: {ground?: string; theme?: string}; scenes: VarietyScene[]};
+type VarietyBoard = {meta: {ground?: string; theme?: string}; scenes: VarietyScene[]; music?: {bed?: string}};
 export type VarietyRules = Standard['variety'];
 
 export type VarietyStats = {
@@ -134,6 +134,7 @@ export const checkVariety = (sb: VarietyBoard, rules: VarietyRules): VarietyResu
       if (many.length) fails.push(`more than ${rules.maxCameraPerScene} camera beat in ${many.join(', ')}: one move to a named detail per scene`);
     }
   }
+  if (rules.requireMusic && !sb.music?.bed) fails.push('no music bed: set storyboard music.bed to one of the channel\'s beds (channel.yaml sounds, e.g. focus, curious, build); it ducks under the voice and fills the pauses. Use scene music "open" for a held picture with no voice');
   const [c, cn, cAt] = stats.longestComponentRun;
   if (rules.maxComponentRun != null && cn > rules.maxComponentRun) fails.push(`${c} ${cn} times in a row from ${cAt} (max ${rules.maxComponentRun})`);
   return {ok: fails.length === 0, skipped: false, fails, stats};
