@@ -90,6 +90,21 @@ export const DEFAULT_STANDARD = {
     maxCameraPerScene: 1 as number | null,
     /** A music bed under the voice (storyboard music.bed) when the channel has sounds. The 13 Dec draft had none and read as dead between sentences. */
     requireMusic: true as boolean | null,
+    /**
+     * No one media subject or icon in more than this share of scenes (v1.5; the 13 Dec draft showed a padlock in ~half
+     * its frames). Counts a media file (derived cutouts with the photo they came from), an icon/glyph/symbol/emoji prop
+     * value, and the icons named in `iconComponents`.
+     */
+    maxIconShare: 0.25 as number | null,
+    /**
+     * Components (and flag props) that draw an icon the props do not name, e.g. {QLock: 'padlock', '*.lock': 'padlock'}:
+     * key "Component", "Component.prop" or "*.prop" (prop at any depth, truthy).
+     */
+    iconComponents: {} as Record<string, string>,
+    /** Every scene that starts in the first this many seconds shows real media or the presenter (no timings: the first 2 scenes). */
+    hookMediaS: 10 as number | null,
+    /** The ending (the last scene, or every scene starting in the last 20 s) brings a component or media file not used before. */
+    endingNew: true as boolean | null,
   },
 } as const;
 /** Measurable visual standard checked on every render (scores from cli/motion_bench.py). */
@@ -143,6 +158,10 @@ export const Standard = z.object({
     minMotionTypes: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.minMotionTypes),
     maxCameraPerScene: z.number().int().min(0).nullable().default(DEFAULT_STANDARD.variety.maxCameraPerScene),
     requireMusic: z.boolean().nullable().default(DEFAULT_STANDARD.variety.requireMusic),
+    maxIconShare: z.number().positive().max(1).nullable().default(DEFAULT_STANDARD.variety.maxIconShare),
+    iconComponents: z.record(z.string(), z.string()).default(DEFAULT_STANDARD.variety.iconComponents),
+    hookMediaS: z.number().positive().nullable().default(DEFAULT_STANDARD.variety.hookMediaS),
+    endingNew: z.boolean().nullable().default(DEFAULT_STANDARD.variety.endingNew),
   }).prefault({}),
   /**
    * Film measures (`vp film`, src/standard/film.ts): the channel's reference video measured with the same code, the
@@ -156,7 +175,19 @@ export const Standard = z.object({
     }).optional(),
     /** Path (channel repo) of a markdown description of the reference: what it looks and sounds like, with times. */
     anchor: z.string().optional(),
-    limits: z.record(z.string(), z.number().nullable()).optional(),
+    /**
+     * Limits over FILM_DEFAULTS (src/standard/film.ts); any key there may be set. The frame checks (v1.5): maxTextLayers
+     * (2) text sizes per frame, allowed in at most maxLayerFrameShare (0.2) of frames with text; maxCollisions (0)
+     * overlapping text lines; maxEmptyRunS (2) seconds of plain ground with no text; flatStd (3) the plain-ground
+     * threshold. null = check off.
+     */
+    limits: z.object({
+      maxTextLayers: z.number().int().positive().nullable().optional(),
+      maxLayerFrameShare: z.number().min(0).max(1).nullable().optional(),
+      maxCollisions: z.number().int().min(0).nullable().optional(),
+      maxEmptyRunS: z.number().positive().nullable().optional(),
+      flatStd: z.number().positive().nullable().optional(),
+    }).catchall(z.number().nullable()).optional(),
   }).prefault({}),
   /** Blind design audit (`vp audit`): auditors per panel and the median scores a draft must reach (0-10). */
   audit: z.object({

@@ -10,16 +10,23 @@
  * docs/standard.md §14.
  */
 
+import {FLAT_STD, at, emptyRuns, type FrameText} from './frames';
+
 export type FilmMeasures = {
   duration: number;
+  /** Start of the measured clip in the video, seconds (vp film --from). */
+  from?: number;
   picture: {seconds: number; bigChangesPerMin: number; restShare: number; motionP50: number; motionP90: number;
-    motionContrast: number | null; longestHoldS: number; colourShare: number; bigAt?: number[]};
+    motionContrast: number | null; longestHoldS: number; colourShare: number; bigAt?: number[];
+    /** Luminance std dev of 32x18 frames at `fps` (empty-frame detection, src/standard/frames.ts). */
+    flat?: {fps: number; std: number[]}};
   sound: {longestSilenceS: number; silences: [number, number][]; silenceShare: number; floorGapDb: number;
     integratedLufs: number | null; loudnessRangeLu: number | null};
 };
 
 /** On-screen text read by macOS Vision on one frame every 2 s (vp film --text). h = line height as a share of the frame. */
-export type FilmText = {frames: number; framesWithText: number; medianLines: number; p90Lines: number; lines: number; smallShare: number; smallest: {h: number; text: string; t: number}[]};
+export type FilmText = {frames: number; framesWithText: number; medianLines: number; p90Lines: number; lines: number; smallShare: number; smallest: {h: number; text: string; t: number}[]}
+  & Partial<FrameText>;
 
 export const textStats = (frames: {t: number; lines: {text: string; h: number}[]}[], small: number): FilmText => {
   const withText = frames.filter((f) => f.lines.length);
@@ -48,6 +55,16 @@ export type FilmLimits = {
   smallText: number;
   /** Most text lines allowed under `smallText`, as a share of all lines read. */
   maxSmallTextShare: number;
+  /** Text layers (size classes: line heights within 25% = one layer) a frame may show. null = off. */
+  maxTextLayers?: number | null;
+  /** Share of frames with text allowed to show more than `maxTextLayers` layers. */
+  maxLayerFrameShare?: number | null;
+  /** Text lines whose boxes overlap (> 10% of the smaller box) allowed in the whole video. null = off. */
+  maxCollisions?: number | null;
+  /** Longest run of empty frames (a plain ground, no text) allowed, seconds. null = off. */
+  maxEmptyRunS?: number | null;
+  /** 32x18 luminance std dev under which a frame is a plain ground. */
+  flatStd?: number | null;
 };
 
 /** Defaults: the reference with room either side; tuned on the test reel (qbe-reel). */
@@ -57,13 +74,13 @@ export const FILM_DEFAULTS: FilmLimits = {
   maxSilenceS: 1.2, maxFloorGapDb: 18,
   minLoudnessRangeLu: 3, maxLoudnessRangeLu: 12,
   smallText: 0.03, maxSmallTextShare: 0.1,
+  maxTextLayers: 2, maxLayerFrameShare: 0.2, maxCollisions: 0, maxEmptyRunS: 2, flatStd: FLAT_STD,
 };
 
 export type FilmCheck = {key: string; label: string; value: number | null; want: string; ref?: string; ok: boolean; fix: string};
 
 export function judgeFilm(m: FilmMeasures & {text?: FilmText}, lim: FilmLimits = FILM_DEFAULTS, ref?: FilmReference): {ok: boolean; checks: FilmCheck[]} {
   const p = m.picture, s = m.sound;
-  const at = (t: number) => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')}`;
   const checks: FilmCheck[] = [
     {key: 'bigChangesPerMin', label: 'New pictures a minute', value: p.bigChangesPerMin, want: `${lim.minBigChangesPerMin}-${lim.maxBigChangesPerMin}`, ref: ref && String(ref.picture.bigChangesPerMin),
       ok: p.bigChangesPerMin >= lim.minBigChangesPerMin && p.bigChangesPerMin <= lim.maxBigChangesPerMin,
@@ -84,7 +101,34 @@ export function judgeFilm(m: FilmMeasures & {text?: FilmText}, lim: FilmLimits =
   if (m.text && m.text.lines) checks.push({key: 'smallTextShare', label: `Text lines under ${Math.round(lim.smallText * 100)}% of frame height`, value: m.text.smallShare, want: `<= ${lim.maxSmallTextShare}`,
     ok: m.text.smallShare <= lim.maxSmallTextShare,
     fix: `Visuals/kit: small text is unreadable on a phone (smallest: ${m.text.smallest.slice(0, 3).map((l) => `"${l.text}" at ${at(l.t)}`).join(', ')}). Drop source lines and monospace captions from the frame, or set them at ${Math.round(lim.smallText * 100)}%+`});
+  checks.push(...frameChecks(m, lim));
   return {ok: checks.every((c) => c.ok), checks};
+}
+
+/** Text layers, collisions and empty frames (src/standard/frames.ts). Each is skipped when its limit is null or nothing was measured. */
+function frameChecks(m: FilmMeasures & {text?: FilmText}, lim: FilmLimits): FilmCheck[] {
+  const out: FilmCheck[] = [];
+  const ly = m.text?.layers;
+  if (lim.maxTextLayers != null && ly && ly.framesWithText) {
+    const share = lim.maxLayerFrameShare ?? 0;
+    out.push({key: 'textLayers', label: `Frames with more than ${lim.maxTextLayers} text layers (share of frames with text)`, value: ly.share, want: `<= ${share}`,
+      ok: ly.share <= share,
+      fix: `Visuals/kit: ${ly.framesOver} of ${ly.framesWithText} frames with text show ${lim.maxTextLayers + 1}+ sizes of text; worst ${ly.worst.slice(0, 3).map((w) => `${at(w.t)} (${w.layers}: ${w.lines.map((l) => `"${l.slice(0, 40)}"`).join(', ')})`).join('; ')}. Keep one heading or keyword plus the labels on the object; drop source lines, small captions and monospace notes from the frame`});
+  }
+  const col = m.text?.collisions;
+  if (lim.maxCollisions != null && col) out.push({key: 'textCollisions', label: 'Text lines that overlap', value: col.length, want: `<= ${lim.maxCollisions}`,
+    ok: col.length <= lim.maxCollisions,
+    fix: `Visuals/kit: text runs into other text at ${col.slice(0, 5).map((c) => `${at(c.t)} ("${c.a}" over "${c.b}")`).join(', ')}; move one, or show them at different times`});
+  const fl = m.picture.flat;
+  if (lim.maxEmptyRunS != null && fl?.std.length) {
+    const runs = emptyRuns({std: fl.std, fps: fl.fps, from: m.from ?? 0, duration: m.duration, flat: lim.flatStd ?? FLAT_STD, textSampled: m.text?.textSampled, textAt: m.text?.textAt});
+    const longest = Math.max(0, ...runs.map((r) => r.s));
+    const list = [...runs].sort((a, b) => b.s - a.s).slice(0, 6).map((r) => `${at(r.t)} (${r.s} s)`).join(', ');
+    out.push({key: 'emptyRunS', label: 'Longest empty frame run (plain ground, no text), s', value: longest, want: `< ${lim.maxEmptyRunS}`,
+      ok: longest < lim.maxEmptyRunS,
+      fix: `Visuals: nothing on the ground at ${list}; keep the last picture up through the change, or bring the next object in at once${m.text ? '' : ' (text not read: --no-text or not macOS)'}`});
+  }
+  return out;
 }
 
 export const filmTable = (checks: FilmCheck[], refName = 'Reference') => [`| Measure | Ours | Want | ${refName} |`, '|---|---|---|---|',

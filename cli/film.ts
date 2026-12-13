@@ -1,6 +1,7 @@
 /**
  * Film measures of a render against the channel's reference video (channel.yaml standard.film): new pictures a minute,
- * calm between changes, dead air and a bed under the voice. docs/standard.md §14.
+ * calm between changes, dead air and a bed under the voice; on frames, text layers, text collisions and empty frames.
+ * docs/standard.md §14.
  *   vp film <video> [--lang en] [--draft] [--json]
  *   vp film --clip file.mp4 [--from s --to s] [--json]
  *   vp film <video> --brief [--panel 3]   also writes frames, a sheet and one critic brief per reviewer (median decides)
@@ -23,17 +24,21 @@ import {mkdtempSync, readdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {swiftTool} from './media-tools';
 import {textStats, type FilmText} from '../src/standard/film';
+import {frameText, type TextFrame, type TextLine} from '../src/standard/frames';
 
-/** Text on one frame every 2 s, read by macOS Vision (cli/textread.swift). undefined off macOS. */
-export function measureText(video: string, small: number, from = 0, to?: number): FilmText | undefined {
+/**
+ * Text on one frame every 2 s, read by macOS Vision (cli/textread.swift), with the frame checks' measures (text layers
+ * and collisions, src/standard/frames.ts). undefined off macOS.
+ */
+export function measureText(video: string, small: number, from = 0, to?: number, maxLayers: number | null = FILM_DEFAULTS.maxTextLayers ?? 2): FilmText | undefined {
   if (process.platform !== 'darwin') return undefined;
   const tmp = mkdtempSync(join(tmpdir(), 'vp-film-'));
   try {
     execFileSync('ffmpeg', ['-v', 'error', '-ss', String(from), ...(to != null ? ['-t', String(to - from)] : []), '-i', video, '-vf', 'fps=0.5,scale=1280:720', join(tmp, 'f%04d.png')]);
     const files = readdirSync(tmp).filter((f) => f.endsWith('.png')).sort().map((f) => join(tmp, f));
     const out = execFileSync(swiftTool('textread'), files, {encoding: 'utf8', maxBuffer: 1 << 26});
-    const frames = out.trim().split('\n').filter(Boolean).map((l, i) => ({t: from + i * 2, lines: (JSON.parse(l).lines ?? []) as {text: string; h: number}[]}));
-    return textStats(frames, small);
+    const frames: TextFrame[] = out.trim().split('\n').filter(Boolean).map((l, i) => ({t: from + i * 2, lines: (JSON.parse(l).lines ?? []) as TextLine[]}));
+    return {...textStats(frames, small), ...frameText(frames, maxLayers ?? Infinity)};
   } finally { rmSync(tmp, {recursive: true, force: true}); }
 }
 
@@ -58,7 +63,7 @@ const filmConf = () => {
 export function runFilm(video: string, o: {json?: boolean; save?: string; from?: number; to?: number} = {}) {
   const {ref, limits} = filmConf();
   const m: FilmMeasures & {text?: FilmText} = measureFilm(video, o.from, o.to);
-  if (!process.argv.includes('--no-text')) m.text = measureText(video, limits.smallText, o.from ?? 0, o.to);
+  if (!process.argv.includes('--no-text')) m.text = measureText(video, limits.smallText, o.from ?? 0, o.to, limits.maxTextLayers);
   const j = judgeFilm(m, limits, ref);
   const out = {video, reference: ref?.name ?? null, ok: j.ok, measures: m, checks: j.checks};
   if (o.save) writeFileSync(o.save, JSON.stringify(out, null, 2));

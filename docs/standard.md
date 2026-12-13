@@ -205,6 +205,19 @@ and media the video uses out of what is available.
    (`characterComponents`, default Character and Avatar).
 8. **Sound follows the picture.** Sound cues in at least half the scenes (`minSfxShare` 0.5) and one after every
    sounded transition (`sfxAtTransitions`); `vp sfx <video> --write` proposes them.
+9. **No running icon everywhere (v1.5).** No one media subject or icon in more than 25% of scenes (`maxIconShare`). A
+   media subject is a file with its derived cutouts (`qbe-padlock.jpg` and `qbe-padlock-cut.png` are one); an icon is an
+   `icon`/`glyph`/`symbol`/`emoji`/`pictogram` prop value, a flag prop named after a drawn object that a component is
+   also named for (`lock: true` and `QLock`), or what the channel lists in `iconComponents`
+   (`{QLock: padlock, "QCards": padlock, "*.lock": padlock}`: key `Component`, `Component.prop` or `*.prop`). The
+   13 Dec draft showed its padlock in about half its frames.
+10. **A real hook (v1.5).** Every scene that starts in the first 10 s (`hookMediaS`) shows real media (a photo,
+    footage, cutout or screenshot in its props) or the presenter. `vp variety` takes scene times from the last render
+    plan (`out/<slug>/<lang>/plan.json`, `--lang`) when its scenes match the storyboard; without one it checks the
+    first 2 scenes and says so.
+11. **A new picture at the end (v1.5).** The ending (the last scene, or with times every scene starting in the last
+    20 s) brings a component or media file not used earlier (`endingNew`). An ending that only repeats earlier
+    pictures reads as a recap, not a payoff.
 
 Section = `scene.section`, else the scene id before the first `-` (`mech-03` → `mech`). Ground = `scene.ground`, else
 `meta.ground` (default `light`).
@@ -288,6 +301,23 @@ markdown description for critics); the defaults below sit around the first chann
 | Bed under the voice (median − quiet 10%) | ≤ 18 dB | a music bed fills the pauses (−120 dB floor = digital silence) |
 | Loudness range | 3–12 LU | flat is lifeless; too wide is hard on phones |
 | Text lines under 3% of frame height (macOS Vision) | ≤ 10% | unreadable on a phone |
+| Frames with more than 2 text layers (`maxTextLayers` 2, `maxLayerFrameShare` 0.2) | ≤ 20% of frames with text | a heading plus the labels on the object; a source line and a monospace caption on top read as a slide |
+| Text lines that overlap (`maxCollisions` 0) | 0 | text running into a counter or another label |
+| Longest run of empty frames (`maxEmptyRunS` 2) | < 2 s | a plain ground with nothing on it reads as a broken render |
+
+Frame checks (src/standard/frames.ts), on the Vision lines read every 2 s and the picture:
+
+- **Text layers:** a frame's lines grouped by size class (sorted by height; a line more than 1.25× the smallest of the
+  current layer starts a new one). Lines with fewer than 2 letters or digits are Vision misreads and ignored. The fix
+  names the worst times and their lines, largest layer first.
+- **Collisions:** two lines whose boxes overlap by more than 10% of the smaller box. A pair where one text contains the
+  other (a caption swap caught mid-fade) is not counted. Vision reads text only, so text over a drawn counter or shape
+  is not seen: that stays with the blind audit.
+- **Empty frames:** 4 frames a second at 32×18; a frame is a plain ground when its luminance std dev is under 3
+  (`flatStd`; the 13 Dec draft's empty frames measured 0–2, a single bar on a ground 4.8) and no text was read at the
+  nearest text sample (within 1 s). The first and last second are ignored. Every run is listed; a run of 2 s or more fails.
+
+Each limit is set in `channel.yaml standard.film.limits`; null turns the check off.
 
 Earlier gates added with it:
 
@@ -326,7 +356,11 @@ that means something, real media, text, sound, presenter or running example, end
 ## Changelog
 
 - **v1.5 (2026-12-14)**: §14 film measures (`vp film`, `standard.film` reference); dead-air gate
-  (`pace.maxVoiceGapS` 2 s); music bed required (`variety.requireMusic`); variety checked from 8 scenes.
+  (`pace.maxVoiceGapS` 2 s); music bed required (`variety.requireMusic`); variety checked from 8 scenes. Frame checks
+  in `vp film`: at most 2 text layers in 80% of frames with text, no overlapping text, no empty run of 2 s+
+  (`standard.film.limits`). §10 rules 9-11: no icon or media subject in over 25% of scenes (`maxIconShare`,
+  `iconComponents`), real media or the presenter in the first 10 s (`hookMediaS`), something new in the ending
+  (`endingNew`).
 
 - **v1.4 (2026-12-13)**: §11 motion vocabulary gate; §10 rules 6-8 (media reuse, presenter per section, sound on by
   default); real media share 30%; §12 Media step (`vp media shots/capture/cutout/sheet`); Voice fits narration speed;
