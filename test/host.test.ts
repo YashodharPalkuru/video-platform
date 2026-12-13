@@ -80,12 +80,12 @@ test('access: this computer only by default; Host must be localhost (DNS rebindi
 });
 
 test('access over Tailscale: the tailnet name plus an allowed login', () => {
-  const ts: RemoteMode = {kind: 'tailscale', host: 'mac.tail1234.ts.net', users: ['yash@example.com']};
-  assert.deepEqual(checkAccess({host: 'mac.tail1234.ts.net', remoteAddress: '127.0.0.1', tsLogin: 'Yash@example.com'}, ts), {ok: true, remote: true, who: 'Yash@example.com'});
-  assert.deepEqual(checkAccess({host: '127.0.0.1:4318', remoteAddress: '127.0.0.1', tsLogin: 'yash@example.com'}, ts), {ok: true, remote: true, who: 'yash@example.com'}, 'serve may pass the backend Host');
+  const ts: RemoteMode = {kind: 'tailscale', host: 'mac.tail1234.ts.net', users: ['owner@example.com']};
+  assert.deepEqual(checkAccess({host: 'mac.tail1234.ts.net', remoteAddress: '127.0.0.1', tsLogin: 'Owner@example.com'}, ts), {ok: true, remote: true, who: 'Owner@example.com'});
+  assert.deepEqual(checkAccess({host: '127.0.0.1:4318', remoteAddress: '127.0.0.1', tsLogin: 'owner@example.com'}, ts), {ok: true, remote: true, who: 'owner@example.com'}, 'serve may pass the backend Host');
   assert.equal(checkAccess({host: 'mac.tail1234.ts.net', tsLogin: 'other@example.com'}, ts).ok, false, 'other tailnet users');
   assert.equal(checkAccess({host: 'mac.tail1234.ts.net'}, ts).ok, false, 'no login (tagged device, or not through serve)');
-  assert.equal(checkAccess({host: 'evil.example', tsLogin: 'yash@example.com'}, ts).ok, false);
+  assert.equal(checkAccess({host: 'evil.example', tsLogin: 'owner@example.com'}, ts).ok, false);
   assert.equal(checkAccess({host: 'localhost', remoteAddress: '127.0.0.1'}, ts).ok, true, 'the computer itself still works');
 });
 
@@ -112,8 +112,8 @@ test('access on Wi-Fi: paired cookie, and Host localhost from another device is 
 });
 
 test('tailscale status and serve status', () => {
-  const st = parseStatus(JSON.stringify({BackendState: 'Running', Self: {DNSName: 'Mac.tail1234.ts.net.', UserID: 42}, User: {42: {LoginName: 'yash@example.com'}}}));
-  assert.deepEqual(st, {host: 'mac.tail1234.ts.net', owner: 'yash@example.com', online: true});
+  const st = parseStatus(JSON.stringify({BackendState: 'Running', Self: {DNSName: 'Mac.tail1234.ts.net.', UserID: 42}, User: {42: {LoginName: 'owner@example.com'}}}));
+  assert.deepEqual(st, {host: 'mac.tail1234.ts.net', owner: 'owner@example.com', online: true});
   assert.equal(parseStatus('{}'), null);
   const serve = JSON.stringify({TCP: {443: {HTTPS: true}}, Web: {'mac.tail1234.ts.net:443': {Handlers: {'/': {Proxy: 'http://127.0.0.1:4318'}}}}});
   assert.equal(parseServe(serve, 4318), 'https://mac.tail1234.ts.net');
@@ -142,11 +142,11 @@ const get = async (port: number, path: string, headers: Record<string, string>) 
 test('server --remote: the tailnet login decides; the pairing secret never leaves the computer', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'remote-'));
   writeFileSync(join(ws, 'workspace.yaml'), 'version: 1\nchannels: []\n');
-  const {srv, port} = await startStudio(ws, ['--remote', '--ts-host', 'mac.tail1234.ts.net', '--allow-user', 'yash@example.com']);
+  const {srv, port} = await startStudio(ws, ['--remote', '--ts-host', 'mac.tail1234.ts.net', '--allow-user', 'owner@example.com']);
   try {
-    const ok = await get(port, '/api/workspace', {host: 'mac.tail1234.ts.net', 'tailscale-user-login': 'yash@example.com'});
+    const ok = await get(port, '/api/workspace', {host: 'mac.tail1234.ts.net', 'tailscale-user-login': 'owner@example.com'});
     assert.equal(ok.code, 200);
-    assert.deepEqual(JSON.parse(ok.body).client, {remote: true, who: 'yash@example.com', os: process.platform});
+    assert.deepEqual(JSON.parse(ok.body).client, {remote: true, who: 'owner@example.com', os: process.platform});
     assert.equal((await get(port, '/api/workspace', {host: 'mac.tail1234.ts.net', 'tailscale-user-login': 'eve@example.com'})).code, 403);
     assert.equal((await get(port, '/api/workspace', {host: 'mac.tail1234.ts.net'})).code, 403);
     const r = JSON.parse((await get(port, '/api/remote', {host: 'localhost'})).body);

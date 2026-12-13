@@ -47,7 +47,7 @@ test('keys: stored in the channel .env (600), reported as set or missing, never 
   assert.equal(keyStatus(dir, p, {}).find((k) => k.name === 'ELEVENLABS_API_KEY')!.needed, true);
   setChannelKey(dir, 'ELEVENLABS_API_KEY', 'sk_secret_1\n');
   assert.equal(readFileSync(join(dir, '.env'), 'utf8'), 'ELEVENLABS_API_KEY=sk_secret_1\n');
-  assert.equal(statSync(join(dir, '.env')).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal(statSync(join(dir, '.env')).mode & 0o777, 0o600); // Windows: no POSIX modes
   const st = keyStatus(dir, p, {});
   assert.equal(st.find((k) => k.name === 'ELEVENLABS_API_KEY')!.set, true);
   assert.ok(!JSON.stringify(st).includes('sk_secret_1'));

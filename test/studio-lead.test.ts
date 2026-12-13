@@ -78,7 +78,8 @@ test('session flags: --session-id first, --resume once the marker exists', () =>
   assert.equal(leadSlot('how-tides-work'), 'lead-how-tides-work');
 });
 
-test('executor: the first lead run creates the session, the next resumes it; context size is kept', async () => {
+// The fake claude here is a #!/bin/sh script, which Windows can't start; the logic under test is the same there.
+test('executor: the first lead run creates the session, the next resumes it; context size is kept', {skip: process.platform === 'win32'}, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'lead-'));
   const bin = join(dir, 'claude');
   const stream = [{type: 'system', subtype: 'init', session_id: 'uuid-1'}, {type: 'assistant', parent_tool_use_id: null, message: {content: [{type: 'text', text: 'Brief'}], usage: {input_tokens: 10, cache_read_input_tokens: 5000, output_tokens: 90}}}, {type: 'result', result: 'Brief\n{"notes":"n"}', session_id: 'uuid-1'}];

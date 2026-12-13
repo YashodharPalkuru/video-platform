@@ -36,7 +36,8 @@ test('answer: actions block becomes proposals; publish, check and junk are dropp
   assert.deepEqual(parseAnswer('No block here.'), {text: 'No block here.', actions: []});
 });
 
-test('chat: Claude answers in the chat, its actions wait for Approve, and run once', async () => {
+// The fake claude here is a #!/bin/sh script, which Windows can't start; the logic under test is the same there.
+test('chat: Claude answers in the chat, its actions wait for Approve, and run once', {skip: process.platform === 'win32'}, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'chat-'));
   const bin = join(dir, 'claude');
   const answer = 'Research failed: claims.json is not valid JSON.\n\n```actions\n[{"do":"redo","step":"research","instruction":"Fix claims.json"}]\n```';

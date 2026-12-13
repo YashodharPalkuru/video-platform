@@ -1,1 +1,9 @@
+# Same line endings on every computer: a Windows checkout (core.autocrlf) turned these into CRLF, which broke
+# frontmatter parsing, generated-file checks and shell scripts. Binary files are detected and left alone.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.mp4 binary
+*.wav binary
+*.woff2 binary
 studio-ui/dist/** linguist-generated=true -diff

@@ -39,7 +39,8 @@ test('Claude runs are reported apart from money and never count against spend ca
   assert.equal(summarize(entries, pricing, ['scene'], {kind: 'claude'}).rows[0].key.scene, 'script');
 });
 
-test('executor: a Claude run writes its tokens and API-equivalent cost to the ledger; a resumed run logs only its share', async () => {
+// The fake claude here is a #!/bin/sh script, which Windows can't start; the logic under test is the same there.
+test('executor: a Claude run writes its tokens and API-equivalent cost to the ledger; a resumed run logs only its share', {skip: process.platform === 'win32'}, async () => {
   const {mkdtempSync, writeFileSync, chmodSync, readFileSync} = await import('node:fs');
   const {tmpdir} = await import('node:os');
   const {join} = await import('node:path');

@@ -157,7 +157,7 @@ test('auth: consent URL uses PKCE + offline; tokens saved 0600 and refreshed bef
   for (const [k, v] of [['access_type', 'offline'], ['code_challenge_method', 'S256'], ['state', 'st'], ['scope', 'https://www.googleapis.com/auth/youtube.force-ssl']]) assert.equal(u.searchParams.get(k), v);
   const yt = fakeYouTube();
   auth.saveToken('chan', {accessToken: 'old', refreshToken: 'r', expiresAt: Date.now() + 10_000, scopes: [...auth.SCOPES.publish]});
-  assert.equal(statSync(auth.tokenFile('chan')).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal(statSync(auth.tokenFile('chan')).mode & 0o777, 0o600); // Windows: no POSIX modes (the file sits in the user's profile)
   assert.equal(await auth.tokenSource(yt.f, c, 'chan', 'publish')(), 'fresh-token');
   assert.equal(auth.loadToken('chan')!.accessToken, 'fresh-token');
   await assert.rejects(auth.tokenSource(yt.f, c, 'chan', 'analytics')(), /lacks the analytics scopes/);
