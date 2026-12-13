@@ -192,7 +192,11 @@ export const mediaGate = (r: {ok: boolean; needsPerson: boolean; items: {path: s
   return {
     at: 'visuals', ok: r.ok && !r.needsPerson, estimated: false,
     fails: [...bad.map((i) => `${i.path}: ${i.status}${i.reasons.length ? ` (${i.reasons[0]})` : ''}`), ...pause.map((i) => `${i.path}: needs a person (${i.reasons[0] ?? 'check'})`)],
-    fix: bad.length ? {step: 'visuals', instruction: `Media the storyboard uses is missing or not licensed for this channel:\n${bad.map((i) => `- ${i.path}: ${i.status}: ${i.reasons.join('; ')}`).join('\n')}\nFetch it with \`vp media search\` + \`vp media get\` (writes the licence record), record files you have with \`vp media add\`, or swap the file. Never use NC, ND, editorial or unknown licences.`} : null,
+    // Files that need a person: Visuals first tries a cleared swap that shows the same thing (the loop runs unattended);
+    // only a file it cannot replace waits for the owner's `vp media clear`.
+    fix: bad.length ? {step: 'visuals', instruction: `Media the storyboard uses is missing or not licensed for this channel:\n${bad.map((i) => `- ${i.path}: ${i.status}: ${i.reasons.join('; ')}`).join('\n')}\nFetch it with \`vp media search\` + \`vp media get\` (writes the licence record), record files you have with \`vp media add\`, or swap the file. Never use NC, ND, editorial or unknown licences.`}
+      : pause.length ? {step: 'visuals', instruction: `These files need a person to clear them before they can be used:\n${pause.map((i) => `- ${i.path}: ${i.reasons.join('; ') || 'check'}`).join('\n')}\nSwap each for a file that shows the same thing and needs no clearance (\`vp media search\` + \`vp media get\`: public domain, CC0 or CC BY; no recognisable people, no logos as the subject, no share-alike), or show that moment another way. Keep a file only if nothing else can show it: the owner then clears it.`}
+      : null,
     advice: pause.length ? `Check ${pause.map((i) => i.path).join(', ')}, then \`vp media clear <file> --by <name>\`` : undefined,
   };
 };
