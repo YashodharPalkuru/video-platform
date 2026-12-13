@@ -4,6 +4,7 @@
  */
 import {useEffect, useState} from 'react';
 import {ReportButton} from '../parts/Lead';
+import {useConfirm} from '../parts/Confirm';
 import {Button, Icon, Text, useToast} from '../ui';
 import type {AutopilotState, StageId, StepState, VideoState} from '../../../src/studio/api-types';
 import {STAGES} from '../../../src/studio/steps';
@@ -167,8 +168,14 @@ export function AutopilotBar({ctx}: {ctx: VideoCtx}) {
   const {video} = ctx;
   const p = video.autopilot;
   const toast = useToast();
-  const cmd = async (c: 'start' | 'pause' | 'resume' | 'stop') => {
+  const ask = useConfirm();
+  const cmd = async (c: 'start' | 'pause' | 'resume' | 'stop' | 'restart') => {
     try { const r = await api.autopilot(ctx.channel, ctx.slug, c); ctx.setVideo(r.video); } catch (e) { toast((e as Error).message, {variant: 'error'}); }
+  };
+  const startOver = async () => {
+    const ok = await ask({title: 'Start over from Topic?', ok: 'Start over',
+      body: 'Every approval up to the draft is taken back, yours too, and each step is made again from Topic. The files are overwritten as the steps run. This uses Claude usage for the whole video again.'});
+    if (ok) await cmd('restart');
   };
   const scope = video.steps.filter((s) => !['check', 'publish'].includes(s.id) && s.status !== 'skip');
   const done = scope.filter((s) => s.status === 'approved').length + (p?.status === 'done' ? 1 : 0);
@@ -179,7 +186,10 @@ export function AutopilotBar({ctx}: {ctx: VideoCtx}) {
         <Text variant="body-s"><strong>Autopilot</strong> runs every free step to the draft render, checks each against its gate, fixes what fails, and stops for you at the draft.</Text>
         <Text variant="caption" tone="secondary">Never paid voice, a final render or an upload. You can undo anything it approves.</Text>
       </div>
-      <Button variant="primary" icon="rocket" onClick={() => cmd('start')}>{p ? 'Start again' : 'Start Autopilot'}</Button>
+      <div className="st-row st-wrap st-pilot-actions">
+        <Button variant="primary" icon="rocket" onClick={() => cmd('start')} title={p ? 'Carries on from the first step that is not approved or is out of date. Approved steps are kept.' : undefined}>{p ? 'Continue Autopilot' : 'Start Autopilot'}</Button>
+        {(p || done > 0) && <Button variant="secondary" icon="refresh-cw" onClick={startOver} title="Takes back the approvals and makes every step again, beginning with Topic.">Start over from Topic</Button>}
+      </div>
     </div>
   );
   return (
@@ -194,6 +204,7 @@ export function AutopilotBar({ctx}: {ctx: VideoCtx}) {
           {p.status === 'running' && <Button size="sm" onClick={() => cmd('pause')}>Pause</Button>}
           {(p.status === 'paused' || p.status === 'blocked') && <Button size="sm" variant="primary" icon="play" onClick={() => cmd('resume')}>{p.status === 'blocked' ? 'Try again' : 'Continue'}</Button>}
           {p.status === 'done' && <Button size="sm" variant="primary" icon="play" onClick={() => ctx.open('watch')}>Watch the draft</Button>}
+          {(p.status === 'done' || p.status === 'paused' || p.status === 'blocked') && <Button size="sm" variant="ghost" icon="refresh-cw" onClick={startOver}>Start over from Topic</Button>}
           {(p.status === 'running' || p.status === 'paused' || p.status === 'blocked') && <Button size="sm" variant="ghost" icon="stop" onClick={() => cmd('stop')}>Stop</Button>}
         </div>
       </div>

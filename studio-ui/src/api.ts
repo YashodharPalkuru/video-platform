@@ -35,7 +35,7 @@ export const api = {
   run: (ch: string, slug: string, body: {step?: string; langs?: string[]; action?: {ext: string; panel: string; id: string}; extra?: Record<string, unknown>}) =>
     call<{run: RunState}>('POST', `${v(ch, slug)}/runs`, body),
   runStage: (ch: string, slug: string, stage: string) => call<{started: number; video: VideoState}>('POST', `${v(ch, slug)}/stage/${enc(stage)}`, {}),
-  autopilot: (ch: string, slug: string, cmd: 'start' | 'pause' | 'resume' | 'stop') => call<{video: VideoState}>('POST', `${v(ch, slug)}/autopilot/${cmd}`, {}),
+  autopilot: (ch: string, slug: string, cmd: 'start' | 'pause' | 'resume' | 'stop' | 'restart') => call<{video: VideoState}>('POST', `${v(ch, slug)}/autopilot/${cmd}`, {}),
   chat: (ch: string, slug: string, text: string, about?: string) => call<ChatState>('POST', `${v(ch, slug)}/chat`, {text, about, tz: browserTz()}),
   chatStop: (ch: string, slug: string) => call<{ok: boolean}>('POST', `${v(ch, slug)}/chat/stop`, {}),
   chatAct: (ch: string, slug: string, message: string, index: number, approve: boolean) => call<ChatState>('POST', `${v(ch, slug)}/chat/act`, {message, index, approve}),

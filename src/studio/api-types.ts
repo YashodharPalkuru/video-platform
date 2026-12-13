@@ -108,6 +108,8 @@ export type AutopilotState = {
   startedAt: string; updatedAt: string; message: string;
   tries: Record<string, number>; fixes: Record<string, number>; instruction: Record<string, string>; reviewing: Record<string, string>;
   decisions: AutopilotDecision[]; runs: string[];
+  /** Start over from Topic: steps that must run once more even though their outputs exist. A step leaves the list when its run starts. */
+  redo?: Record<string, boolean>;
   /** Last Start/Continue/Try again: runs that failed before it no longer stop Autopilot (the owner asked to try again). */
   resumedAt?: string;
   /** Claude steps waiting for their brief from the video lead (src/studio/lead.ts): the brief run and the run to start after it. */

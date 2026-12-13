@@ -126,6 +126,10 @@ you** lists every approval with its reason (each can be undone; undo pauses Auto
 - Always stops for you: paid voice, the final render, Check (sign-offs), Publish pack, any upload. Its approvals are
   by `autopilot`, which is never a sign-off in claims.json and never passes a credit gate.
 - channel.yaml `autopilot.pauseAfter: [script]` adds checkpoints (none by default).
+- After a Stop there are two ways on: **Continue Autopilot** carries on from the first step that is not approved or
+  is out of date (approved steps are kept). **Start over from Topic** takes back every approval up to the draft,
+  the owner's too, and makes each step again in order in a fresh Claude session; it asks first, since it spends a
+  whole video's Claude usage again. Start over is also offered when Autopilot is paused, blocked or done.
 
 #### Spending fewer Claude runs
 

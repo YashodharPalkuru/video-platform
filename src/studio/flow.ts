@@ -134,6 +134,9 @@ export const parseReview = (text?: string): {approve: boolean; reason: string; f
 const failureText = (r: RunState) => r.log.filter((l) => !/^[✓✗■]/.test(l)).slice(-8).join('\n').slice(-1500);
 const lastLine = (r: RunState) => r.log.filter((l) => !/^[✓✗■]/.test(l)).at(-1)?.slice(0, 200) ?? `exit ${r.code ?? '?'}`;
 
+/** Start over: told to a Claude step whose files from an earlier round are still there. */
+export const REDO_NOTE = 'The owner asked to start this video over. Make this step again from the beginning: read its inputs afresh and replace this step\'s existing files instead of keeping or lightly editing them.';
+
 /**
  * Free code checks that must pass on a step's outputs BEFORE Claude reviews them: step -> the vp step that checks it.
  * Script: the script fact check (`vp check --script`, no Claude) runs first, so a script with an unsourced number
@@ -252,9 +255,11 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
     const lastDone = mine.find((x) => x.status === 'done');
     const needsAt = Math.max(0, ...s.needs.map((n) => by(n)?.updated ?? 0));
     const unrun = s.runner === 'vp' && !s.lane && (!lastDone || Date.parse(lastDone.endedAt ?? lastDone.queuedAt) < needsAt);
-    if (!s.outputs.length || s.status === 'todo' || s.status === 'changes' || outdated || unrun) {
+    // Start over (the owner asked to make everything again from Topic): existing outputs do not count until the step ran once more.
+    const redo = !s.lane && !!p.redo?.[id];
+    if (!s.outputs.length || s.status === 'todo' || s.status === 'changes' || outdated || unrun || redo) {
       if (tries >= MAX_TRIES + (p.fixes[id] ?? 0)) { acts.push({kind: 'block', step: id, message: `${s.name} made no output after ${tries} runs`}); return acts; }
-      acts.push({kind: 'run', step: id, instruction: p.instruction[id], ...(outdated || unrun ? {fresh: true} : {}), why: outdated ? `${src!.name} changed after it was made` : unrun ? 'What it reads changed' : s.status === 'changes' ? 'Changes were asked for' : tries ? `Try ${tries + 1}: the last run left no output` : 'Its inputs are ready'});
+      acts.push({kind: 'run', step: id, instruction: redo && s.runner === 'claude' ? [REDO_NOTE, p.instruction[id]].filter(Boolean).join('\n\n') : p.instruction[id], ...(outdated || unrun || redo ? {fresh: true} : {}), why: redo ? 'Starting over from Topic' : outdated ? `${src!.name} changed after it was made` : unrun ? 'What it reads changed' : s.status === 'changes' ? 'Changes were asked for' : tries ? `Try ${tries + 1}: the last run left no output` : 'Its inputs are ready'});
       continue;
     }
     // Outputs are here: gates first (cheap, measured), then Claude's review.
