@@ -71,3 +71,13 @@ jobs:
         run: node scripts/e2e/run.mjs --strict
       - name: Codex adapter for steps and checks
         run: node scripts/e2e/run.mjs --agent codex
+      - name: Keep the e2e channel copies when a run failed (queue logs, Autopilot state)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failed
+          path: |
+            examples/_e2e-*/out/queue/
+            examples/_e2e-*/e2e-result.json
+            examples/_e2e-*/agent-calls.jsonl
+          retention-days: 7

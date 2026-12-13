@@ -112,7 +112,7 @@ if (!ok || strict) {
   console.log('\nAutopilot log (last 15):');
   for (const d of (a?.decisions ?? []).slice(-15)) console.log(`  ${d.at?.slice(11, 19)} ${d.step ?? ''} ${d.kind ?? ''} ${d.text ?? d.reason ?? JSON.stringify(d)}`.slice(0, 300));
   const failed = (v?.runs ?? []).filter((r) => r.status === 'failed').slice(0, 3);
-  for (const r of failed) console.log(`\nfailed run ${r.label}:\n  ${r.log.slice(-8).join('\n  ')}`);
+  for (const r of failed) console.log(`\nfailed run ${r.label}:\n  ${r.log.slice(-30).join('\n  ')}`);
 }
 writeFileSync(join(ch, 'e2e-result.json'), JSON.stringify({ok, agent, autopilot: a, byAgent}, null, 1));
 stop(ok ? 0 : 1, ok ? `\nPASS: Autopilot ${a.status} on ${agent}${strict ? ' (blocked by the visual standard, as expected)' : `, drafts for ${langs.join(', ')}`}` : `\nFAIL: Autopilot ${a?.status ?? 'missing'}: ${a?.message ?? ''} (kept ${ch.slice(root.length + 1)})`);
