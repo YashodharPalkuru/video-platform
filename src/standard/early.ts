@@ -245,3 +245,19 @@ export const watchGate = (r: WatchResult): GateCheck => {
   ].join('\n') : '';
   return {at: 'watch', lang, ok: !bad.length, fails, estimated: false, fix: bad.length ? {step: 'visuals', instruction} : null, ...(bad.length ? {scenes: [...new Set(bad.flatMap((x) => x.scenes))]} : {})};
 };
+
+/**
+ * Text on the stills, before the render: small text, text layers and collisions (the film checks, src/standard/film.ts
+ * textChecks) read off each scene's settled middle still. The draft would fail the same checks, so they are fixed at
+ * Visuals while that is cheap. `shots` maps a still's video time to its scene, so the fix names scenes.
+ */
+export const stillsTextGate = (checks: {key: string; label: string; ok: boolean; fix: string; value: unknown; want: string}[], shots: {t: number; id: string}[], lang?: string): GateCheck => {
+  const bad = checks.filter((c) => !c.ok);
+  const fails = bad.map((c) => `${c.label}: ${c.value} (want ${c.want})`);
+  const mmss = (t: number) => { const s = Math.round(t); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  const named = [...new Set(shots.filter((s) => bad.some((c) => c.fix.includes(mmss(s.t)))).map((s) => s.id))];
+  const instruction = `Text on the stills fails the film standard (the draft fails it too):\n${bad.map((c) => `- ${c.fix}`).join('\n')}\n`
+    + `Times are the video time of each scene's settled still: ${shots.map((s) => `${s.id} ${mmss(s.t)}`).join(', ')}.\n`
+    + 'Keep one keyword or heading plus labels on the object, each 3%+ of the frame height; the voice carries the rest. A page screenshot counts too: crop it to the one line you quote and show that line big. Run `vp stills <video>` yourself until the text checks pass.';
+  return {at: 'stills', lang, ok: fails.length === 0, fails, estimated: false, fix: fails.length ? {step: 'visuals', instruction} : null, ...(fails.length && named.length ? {scenes: named} : {})};
+};

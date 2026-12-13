@@ -99,27 +99,34 @@ export function judgeFilm(m: FilmMeasures & {text?: FilmText}, lim: FilmLimits =
     checks.push({key: 'loudnessRangeLu', label: 'Loudness range (LU)', value: s.loudnessRangeLu, want: `${lim.minLoudnessRangeLu}-${lim.maxLoudnessRangeLu ?? '∞'}`,
       ok: s.loudnessRangeLu >= lim.minLoudnessRangeLu && (lim.maxLoudnessRangeLu == null || s.loudnessRangeLu <= lim.maxLoudnessRangeLu),
       fix: 'Sound: flat; give section changes a sting and let music swell at turns'});
-  if (m.text && m.text.lines) checks.push({key: 'smallTextShare', label: `Text lines under ${Math.round(lim.smallText * 100)}% of frame height`, value: m.text.smallShare, want: `<= ${lim.maxSmallTextShare}`,
-    ok: m.text.smallShare <= lim.maxSmallTextShare,
-    fix: `Visuals/kit: small text is unreadable on a phone (smallest: ${m.text.smallest.slice(0, 3).map((l) => `"${l.text}" at ${at(l.t)}`).join(', ')}). Drop source lines and monospace captions from the frame, or set them at ${Math.round(lim.smallText * 100)}%+`});
-  checks.push(...frameChecks(m, lim));
+  checks.push(...textChecks(m.text, lim), ...frameChecks(m, lim, false));
   return {ok: checks.every((c) => c.ok), checks};
 }
 
-/** Text layers, collisions and empty frames (src/standard/frames.ts). Each is skipped when its limit is null or nothing was measured. */
-function frameChecks(m: FilmMeasures & {text?: FilmText}, lim: FilmLimits): FilmCheck[] {
+/** Small text, text layers and collisions: the checks that need only the text read off frames (film and stills share them). */
+export function textChecks(t: FilmText | undefined, lim: FilmLimits): FilmCheck[] {
+  const checks: FilmCheck[] = [];
+  if (t && t.lines) checks.push({key: 'smallTextShare', label: `Text lines under ${Math.round(lim.smallText * 100)}% of frame height`, value: t.smallShare, want: `<= ${lim.maxSmallTextShare}`,
+    ok: t.smallShare <= lim.maxSmallTextShare,
+    fix: `Visuals/kit: small text is unreadable on a phone (smallest: ${t.smallest.slice(0, 3).map((l) => `"${l.text}" at ${at(l.t)}`).join(', ')}). Drop source lines and monospace captions from the frame, or set them at ${Math.round(lim.smallText * 100)}%+`});
+  return [...checks, ...frameChecks({text: t} as FilmMeasures & {text?: FilmText}, lim, true)];
+}
+
+/** Text layers and collisions (textOnly) or empty frames (src/standard/frames.ts). Each is skipped when its limit is null or nothing was measured. */
+function frameChecks(m: FilmMeasures & {text?: FilmText}, lim: FilmLimits, textOnly: boolean): FilmCheck[] {
   const out: FilmCheck[] = [];
   const ly = m.text?.layers;
-  if (lim.maxTextLayers != null && ly && ly.framesWithText) {
+  if (textOnly && lim.maxTextLayers != null && ly && ly.framesWithText) {
     const share = lim.maxLayerFrameShare ?? 0;
     out.push({key: 'textLayers', label: `Frames with more than ${lim.maxTextLayers} text layers (share of frames with text)`, value: ly.share, want: `<= ${share}`,
       ok: ly.share <= share,
       fix: `Visuals/kit: ${ly.framesOver} of ${ly.framesWithText} frames with text show ${lim.maxTextLayers + 1}+ sizes of text; worst ${ly.worst.slice(0, 3).map((w) => `${at(w.t)} (${w.layers}: ${w.lines.map((l) => `"${l.slice(0, 40)}"`).join(', ')})`).join('; ')}. Keep one heading or keyword plus the labels on the object; drop source lines, small captions and monospace notes from the frame`});
   }
   const col = m.text?.collisions;
-  if (lim.maxCollisions != null && col) out.push({key: 'textCollisions', label: 'Text lines that overlap', value: col.length, want: `<= ${lim.maxCollisions}`,
+  if (textOnly && lim.maxCollisions != null && col) out.push({key: 'textCollisions', label: 'Text lines that overlap', value: col.length, want: `<= ${lim.maxCollisions}`,
     ok: col.length <= lim.maxCollisions,
     fix: `Visuals/kit: text runs into other text at ${col.slice(0, 5).map((c) => `${at(c.t)} ("${c.a}" over "${c.b}")`).join(', ')}; move one, or show them at different times`});
+  if (textOnly) return out;
   const fl = m.picture.flat;
   if (lim.maxEmptyRunS != null && fl?.std.length) {
     const runs = emptyRuns({std: fl.std, fps: fl.fps, from: m.from ?? 0, duration: m.duration, flat: lim.flatStd ?? FLAT_STD, textSampled: m.text?.textSampled, textAt: m.text?.textAt});
