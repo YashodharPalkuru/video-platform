@@ -1,19 +1,22 @@
-/** One video: header with progress, Needs you, tabs (steps, scenes, watch, claims, comments, tools), and the Claude pane. */
+/**
+ * One video (13 Dec workflow redesign): the five stages on the left, the open step (or Autopilot's results) in the
+ * middle, Activity on the right. No tab row: each tool sits in the step it belongs to; Watch is in the header;
+ * comments, files and Start over are in ⋯.
+ */
 import {useCallback, useEffect, useMemo, useState} from 'react';
-import {Alert, Button, Icon, SegmentedControl, Sheet, Skeleton, Tabs, Text} from '../ui';
-import type {ChannelInfo, Comment, VideoState} from '../../../src/studio/api-types';
+import {Alert, Button, Icon, Popover, SegmentedControl, Sheet, Skeleton, Text} from '../ui';
+import type {ChannelInfo, Comment, StageId, VideoState} from '../../../src/studio/api-types';
 import {api} from '../api';
 import {go, Route} from '../route';
 import {langName, useMedia} from '../format';
-import {ProgressDots} from '../status';
+import {StatusIcon} from '../status';
 import {ActivityPane, ClaudeChat, paneTarget} from './ClaudePane';
 import {pickStep, StepsView} from './StepsView';
-import {ScenesView} from './ScenesView';
 import {WatchView} from './WatchView';
-import {ClaimsView} from './ClaimsView';
 import {CommentsView} from './CommentsView';
 import {ExtensionPanel} from './ExtensionPanel';
-import {AutopilotBar, StageNav} from './Stages';
+import {AutopilotBar, STAGES, StageNav, stageItems, stageLook, useStartOver} from './Stages';
+import {ReportButton} from '../parts/Lead';
 
 export type VideoCtx = {
   channel: string; slug: string; video: VideoState; lang: string;
@@ -56,60 +59,63 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
   if (err) return <Alert variant="error" title={`Could not load ${slug}`}>{err}</Alert>;
   if (!video || !ctx) return <div className="st-page"><Skeleton width="40%" height={32} /><Skeleton height={240} /></div>;
 
-  // Review tabs come first; every tool panel (QA, Shorts, YouTube, queue, costs, files...) sits under one Tools tab.
-  // Old links (#/ch/slug/x-<ext>-<panel>) still open the right tool.
-  const tools = video.panels.map((p) => ({id: `x-${p.ext}-${p.id}`, label: p.title, content: <ExtensionPanel channel={channel.id} slug={slug} panel={p} refreshKey={video.runs.length} onRun={refresh} />}));
-  const asTool = route.tab?.startsWith('x-') ? route.tab : route.tab === 'tools' ? route.item : undefined;
-  const tool = tools.find((t) => t.id === asTool)?.id ?? tools[0]?.id;
-  const tab = asTool ? 'tools' : route.tab ?? 'steps';
-  const open = video.comments.filter((c) => c.status !== 'resolved').length;
-  const tabs = [
-    {id: 'steps', label: 'Steps', content: <StepsView ctx={ctx} item={route.item} />},
-    {id: 'scenes', label: `Scenes${video.scenes.length ? ` · ${video.scenes.length}` : ''}`, content: <ScenesView ctx={ctx} item={route.item} />, disabled: !video.hasStoryboard},
-    {id: 'watch', label: 'Watch', content: <WatchView ctx={ctx} />},
-    {id: 'claims', label: `Claims${video.claims ? ` · ${video.claims.length}` : ''}`, content: <ClaimsView ctx={ctx} />, disabled: !video.claims},
-    {id: 'comments', label: `Comments${open ? ` · ${open}` : ''}`, content: <CommentsView ctx={ctx} />},
-    ...(tools.length ? [{id: 'tools', label: `Tools · ${tools.length}`, content: (
-      <div className="st-tools">
-        <Tabs label="Tools" value={tool} onChange={(id) => go({channel: channel.id, slug, tab: 'tools', item: id})}
-          tabs={tools.map((t) => ({...t, content: t.id === tool ? t.content : null}))} />
-      </div>
-    )}] : []),
-  ];
-  const about = paneTarget(ctx, tab, route.item);
-  const next = pickStep(video);
+  // Old links still land: #/ch/slug/scenes/S01 (Visuals ▸ Scenes), /claims (Fact check ▸ Claims), /x-<ext>-<panel> or
+  // /tools/<panel> (the step or stage the tool belongs to), /steps/stage:<id> (that stage's first open step).
+  const panelKey = route.tab?.startsWith('x-') ? route.tab : route.tab === 'tools' ? route.item : undefined;
+  const placed = panelKey ? video.panels.find((p) => `x-${p.ext}-${p.id}` === panelKey) : undefined;
+  let item = route.tab === 'steps' || !route.tab ? route.item : undefined;
+  let sub = route.sub;
+  let scene: string | undefined;
+  if (route.tab === 'scenes') { item = 'visuals'; sub = 'scenes'; scene = route.item; }
+  if (route.tab === 'claims') { item = 'claims'; sub = 'claims'; }
+  if (placed && placed.at && video.steps.some((s) => s.id === placed.at)) { item = placed.at; sub = panelKey; }
+  else if (placed && placed.at && placed.at !== 'activity') item = panelKey;
+  if (item?.startsWith('stage:')) {
+    const st = item.slice(6);
+    const steps = video.steps.filter((s) => s.stage === st && s.status !== 'skip');
+    item = (steps.find((s) => s.status === 'review' || s.status === 'stale' || s.status === 'changes') ?? steps.find((s) => s.status !== 'approved') ?? steps[0])?.id
+      ?? (() => { const p = video.panels.find((x) => x.at === st); return p && `x-${p.ext}-${p.id}`; })();
+  }
+  const loose = placed && (!placed.at || placed.at === 'activity') ? placed : undefined;
+  const view = route.tab === 'watch' ? 'watch' : route.tab === 'comments' ? 'comments' : loose ? 'panel' : 'steps';
+  const openItem = item?.startsWith('x-') ? item : undefined;
+  const current = openItem ? video.panels.find((p) => `x-${p.ext}-${p.id}` === openItem)?.at as StageId | undefined ?? 'publish' : pickStep(video, item).stage;
+  const about = paneTarget(ctx, view === 'steps' ? (scene ? 'scenes' : 'steps') : view, scene ?? item);
   const live = video.runs.filter((r) => r.status === 'running' || r.status === 'queued').length;
   const pane = <ActivityPane ctx={ctx} onClose={wide ? () => setPaneOpen(false) : undefined} />;
-  const auto = video.autopilot?.status === 'running';
+  const hasDraft = video.steps.some((s) => s.id === 'render' && s.outputs.length > 0);
+  const langStage = current === 'produce' || current === 'publish';
+  const back = `#/${encodeURIComponent(channel.id)}`;
+  const backToSteps = <Button size="sm" variant="ghost" icon="arrow-left" onClick={() => go({channel: channel.id, slug})}>Back to the steps</Button>;
   return (
-    <div className={`st-video${wide && paneOpen ? ' has-pane' : ''}${roomy ? ' has-stages' : ''}${(tab === 'scenes' && route.item) || tab === 'watch' ? ' is-focus' : ''}`}>
+    <div className={`st-video${wide && paneOpen ? ' has-pane' : ''}${roomy ? ' has-stages' : ''}${(view === 'steps' && scene) || view === 'watch' ? ' is-focus' : ''}`}>
       {roomy && (
         <aside className="st-stages-col">
-          <a className="st-back" href={`#/${encodeURIComponent(channel.id)}`}><Icon name="arrow-left" size="sm" />All videos</a>
-          <StageNav ctx={ctx} current={pickStep(video, tab === 'steps' ? route.item : undefined).stage} />
+          <StageNav ctx={ctx} current={current} item={openItem ?? (view === 'steps' ? pickStep(video, item).id : undefined)} back={back} />
         </aside>
       )}
       <div className="st-page">
         <header className="st-head">
           <div className="st-head-title">
             <Text as="h1" variant="headline-m">{video.title}</Text>
-            <div className="st-row st-wrap">
-              <ProgressDots video={{progress: video.progress, current: next && {id: next.id, name: next.name, status: next.status}}} />
-              <Text variant="body-s" tone="secondary">{video.progress.done} of {video.progress.total} steps approved</Text>
-              <Text variant="caption" tone="secondary" className="st-mono st-head-extra">{video.dir}</Text>
-            </div>
           </div>
           <div className="st-row st-wrap">
-            {video.langs.length > 1 && (
+            {langStage && video.langs.length > 1 && (
               <SegmentedControl label="Language" value={ctx.lang} onChange={setLang} options={video.langs.map((l) => ({value: l, label: langName(l)}))} />
             )}
+            {hasDraft && view !== 'watch' && <Button icon="play" onClick={() => go({channel: channel.id, slug, tab: 'watch'})}>{video.steps.find((s) => s.id === 'check')?.status === 'approved' ? 'Watch final' : 'Watch draft'}</Button>}
             {(!wide || !paneOpen) && <Button icon="refresh-cw" count={live || undefined} onClick={() => (wide ? setPaneOpen(true) : setSheet(true))} aria-expanded={wide ? paneOpen : sheet}>Activity</Button>}
+            <MoreMenu ctx={ctx} />
           </div>
         </header>
-        <AutopilotBar ctx={ctx} />
-        {!auto && <NeedsYou ctx={ctx} />}
-        <Tabs label="Video" value={tabs.some((t) => t.id === tab && !t.disabled) ? tab : 'steps'} onChange={(id) => go({channel: channel.id, slug, tab: id})}
-          tabs={tabs.map((t) => ({...t, content: t.id === tab || (!tabs.some((x) => x.id === tab) && t.id === 'steps') ? t.content : null}))} />
+        {!roomy && <StagePills ctx={ctx} current={current} />}
+        {view === 'watch' ? <>{backToSteps}<WatchView ctx={ctx} /></>
+          : view === 'comments' ? <>{backToSteps}<CommentsView ctx={ctx} /></>
+          : view === 'panel' ? <>{backToSteps}<ExtensionPanel channel={channel.id} slug={slug} panel={loose!} refreshKey={video.runs.length} onRun={refresh} /></>
+          : <>
+            <AutopilotBar ctx={ctx} onSteps />
+            <StepsView ctx={ctx} item={item} sub={sub} scene={scene} />
+          </>}
       </div>
       {wide && paneOpen && <aside className="st-pane-col" aria-label="Activity">{pane}</aside>}
       {!wide && <Sheet open={sheet} onClose={() => setSheet(false)} title="Activity" side="right">{pane}</Sheet>}
@@ -118,35 +124,45 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
   );
 }
 
-/**
- * "Needs you": what is waiting on the owner right now, each a link. Builders open a video to answer one question first:
- * what do I have to do? Steps to review, scenes to review, Claude replies to check, runs that failed.
- */
-function NeedsYou({ctx}: {ctx: VideoCtx}) {
+/** ⋯ on a video: things you need now and then. Start over, comments, files and any tool not placed on a step. */
+function MoreMenu({ctx}: {ctx: VideoCtx}) {
   const {video} = ctx;
-  const steps = video.steps.filter((s) => s.status === 'review' || s.status === 'stale');
-  const scenes = video.hasStoryboard ? video.scenes.filter((s) => s.status === 'none' || s.status === 'stale') : [];
-  const replies = video.comments.filter((c) => c.status === 'addressed');
-  const lastRun = new Map<string, (typeof video.runs)[number]>();
-  for (const r of video.runs) { const p = lastRun.get(r.step); if (!p || (r.queuedAt ?? '') > (p.queuedAt ?? '')) lastRun.set(r.step, r); }
-  const failed = [...lastRun.values()].filter((r) => r.status === 'failed');
-  const items: {key: string; tone: 'warning' | 'danger'; icon: string; text: string; go: () => void}[] = [
-    ...failed.map((r) => ({key: `f-${r.id}`, tone: 'danger' as const, icon: 'circle-x', text: `${r.label} failed`, go: () => ctx.open('steps', r.step)})),
-    ...(steps.length ? [{key: 'steps', tone: 'warning' as const, icon: 'eye', text: steps.length === 1 ? `Review ${steps[0].name}` : `${steps.length} steps to review`, go: () => ctx.open('steps', steps[0].id)}] : []),
-    ...(scenes.length ? [{key: 'scenes', tone: 'warning' as const, icon: 'image', text: `${scenes.length} scene${scenes.length > 1 ? 's' : ''} to review`, go: () => ctx.open('scenes', scenes[0].id)}] : []),
-    ...(replies.length ? [{key: 'replies', tone: 'warning' as const, icon: 'message-circle', text: `${replies.length} Claude repl${replies.length > 1 ? 'ies' : 'y'} to check`, go: () => ctx.open('comments')}] : []),
-  ];
-  if (!items.length) return (
-    <div className="st-needs is-clear" role="status"><Icon name="circle-check" size="sm" /><Text variant="body-s">Nothing waiting for you. Run the next step when you are ready.</Text></div>
-  );
+  const startOver = useStartOver(ctx);
+  const loose = video.panels.filter((p) => !p.at);
+  const open = video.comments.filter((c) => c.status !== 'resolved').length;
   return (
-    <nav className="st-needs" aria-label="Needs you">
-      <Text variant="body-s" className="st-needs-title"><strong>Needs you</strong></Text>
-      <ul>
-        {items.map((i) => (
-          <li key={i.key}><button className={`st-need st-need-${i.tone}`} onClick={i.go}><Icon name={i.icon as any} size="sm" />{i.text}<Icon name="arrow-right" size="sm" /></button></li>
-        ))}
-      </ul>
+    <Popover className="st-more" align="end" label="More for this video" trigger={<span className="st-more-trigger"><Icon name="kebab" /><span className="st-sr">More: start over, comments, files, report an issue</span></span>}>
+      <div className="st-menu">
+        <div className="st-menu-group">
+          <button className="st-menu-item" onClick={() => ctx.open('comments')}><Icon name="message-circle" size="sm" /><span className="st-grow">All comments</span>{open > 0 && <span className="st-profile-handle">{open} open</span>}</button>
+          {loose.map((p) => <button key={`${p.ext}-${p.id}`} className="st-menu-item" onClick={() => ctx.open(`x-${p.ext}-${p.id}`)}><Icon name="file" size="sm" />{p.title}</button>)}
+          <Text variant="caption" tone="secondary" className="st-mono st-menu-note">{video.dir}</Text>
+        </div>
+        <div className="st-menu-group">
+          <ReportButton ctx={ctx} variant="ghost" />
+          {(video.autopilot || video.progress.done > 0) && <button className="st-menu-item" onClick={startOver}><Icon name="refresh-cw" size="sm" />Start over from Topic…</button>}
+        </div>
+      </div>
+    </Popover>
+  );
+}
+
+/** Phones and narrow windows: the five stages as one row of pills (the left list does not fit). */
+function StagePills({ctx, current}: {ctx: VideoCtx; current: StageId}) {
+  const {video} = ctx;
+  return (
+    <nav className="st-stagepills" aria-label="Stages">
+      {STAGES.map((st) => {
+        const look = stageLook(video, st.id);
+        const items = stageItems(video, st.id);
+        const first = items.find((x) => x.look === 'review') ?? items.find((x) => x.look !== 'approved') ?? items[0];
+        return (
+          <button key={st.id} className={`st-stagepill is-${look}${st.id === current ? ' is-current' : ''}`} aria-current={st.id === current ? 'step' : undefined}
+            onClick={() => first && ctx.open('steps', first.key)}>
+            <StatusIcon value={look === 'skip' ? 'skip' : look} />{st.name}
+          </button>
+        );
+      })}
     </nav>
   );
 }

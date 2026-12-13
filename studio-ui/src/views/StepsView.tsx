@@ -1,6 +1,6 @@
 /** The workflow, one step at a time: what it made, what to check, approve or ask for changes, run it again. */
 import {useEffect, useState} from 'react';
-import {Alert, Badge, Button, Checkbox, Icon, Select, Text, Textarea, useToast} from '../ui';
+import {Alert, Badge, Button, Checkbox, Icon, Tabs, Text, Textarea, useToast} from '../ui';
 import type {GateCheck, OutputFile, StepState, VideoState} from '../../../src/studio/api-types';
 import type {VideoCtx} from './VideoPage';
 import {Status, StatusIcon, statusLabel} from '../status';
@@ -12,37 +12,75 @@ import {CommentBox, CommentList} from '../parts/Comments';
 import {ago, bytes, langName, useDraft} from '../format';
 import {api} from '../api';
 import {appendSpoken, MicButton} from '../parts/Dictation';
-import {AutopilotView, StageBar} from './Stages';
+import {StageBar, STAGES} from './Stages';
+import {ScenesView} from './ScenesView';
+import {ClaimsView} from './ClaimsView';
+import {ExtensionPanel} from './ExtensionPanel';
+import {go} from '../route';
+import {AutopilotResults, pilotOwns} from './AutopilotResults';
 
 /** The step a page opens on: the one in the URL, else the first that waits for you, else the next to run. */
 export const pickStep = (video: VideoState, item?: string) =>
   video.steps.find((s) => s.id === item) ?? video.steps.find((s) => s.status === 'review' || s.status === 'stale' || s.status === 'changes') ?? video.steps.find((s) => s.status === 'todo') ?? video.steps[0];
 
-export function StepsView({ctx, item}: {ctx: VideoCtx; item?: string}) {
+/**
+ * The middle of a video page. Autopilot and running steps by hand are two workflows: while Autopilot owns the video
+ * (running, paused, stopped on a step, or done at the draft) this shows its results; otherwise the open step, with
+ * the tools that belong to it as tabs (Visuals: Scenes and Icons; Fact check: Claims; Check: QA). A tool placed on a
+ * stage (Publish: YouTube, Shorts) opens like a step. item: a step id or a panel key (x-<ext>-<id>); sub: the tab.
+ */
+export function StepsView({ctx, item, sub, scene}: {ctx: VideoCtx; item?: string; sub?: string; scene?: string}) {
   const {video} = ctx;
-  const current = pickStep(video, item);
-  const running = (id: string) => video.runs.find((r) => r.step === id && (r.status === 'running' || r.status === 'queued'));
-  // Autopilot at work: its view only. Opening a step shows what it made, read-only, under it.
-  if (video.autopilot?.status === 'running') return (
+  if (pilotOwns(video)) return (
     <div className="st-split is-row">
-      <AutopilotView ctx={ctx} onPick={(id) => ctx.open('steps', id)} />
-      {item && <StepDetail ctx={ctx} step={current} readOnly />}
+      <AutopilotResults ctx={ctx} item={item} />
     </div>
   );
+  const panel = item?.startsWith('x-') ? video.panels.find((p) => `x-${p.ext}-${p.id}` === item) : undefined;
+  if (panel) {
+    const stage = STAGES.find((s) => s.id === panel.at);
+    return (
+      <section className="st-stepwork" aria-labelledby="step-title">
+        <div className="st-step-crumb"><Text variant="body-s" tone="secondary">{stage?.name ?? 'Tools'} ›</Text><Text as="h2" id="step-title" variant="headline-m">{panel.title}</Text></div>
+        <ExtensionPanel channel={ctx.channel} slug={ctx.slug} panel={panel} refreshKey={video.runs.length} onRun={ctx.refresh} />
+      </section>
+    );
+  }
+  const current = pickStep(video, item);
+  const stage = STAGES.find((s) => s.id === current.stage)!;
+  const unreviewed = video.hasStoryboard ? video.scenes.filter((s) => s.status === 'none' || s.status === 'stale').length : 0;
+  const tabs = [
+    {id: 'output', label: 'Output'},
+    ...(current.id === 'visuals' && video.hasStoryboard ? [{id: 'scenes', label: `Scenes · ${video.scenes.length}${unreviewed ? ` (${unreviewed} to review)` : ''}`}] : []),
+    ...(current.id === 'claims' && video.claims?.length ? [{id: 'claims', label: `Claims · ${video.claims.length}`}] : []),
+    ...video.panels.filter((p) => p.at === current.id).map((p) => ({id: `x-${p.ext}-${p.id}`, label: p.title})),
+  ];
+  const tab = tabs.some((t) => t.id === sub) ? sub! : scene && tabs.some((t) => t.id === 'scenes') ? 'scenes' : 'output';
+  const content = tab === 'scenes' ? <ScenesView ctx={ctx} item={scene} />
+    : tab === 'claims' ? <ClaimsView ctx={ctx} />
+    : tab.startsWith('x-') ? <ExtensionPanel channel={ctx.channel} slug={ctx.slug} panel={video.panels.find((p) => `x-${p.ext}-${p.id}` === tab)!} refreshKey={video.runs.length} onRun={ctx.refresh} />
+    : <StepDetail ctx={ctx} step={current} noHead={tabs.length > 1} />;
   return (
     <div className="st-split is-row">
-      {/* Phones and narrow windows: one picker instead of a 12-row list above the work. */}
-      <div className="st-steps-pick">
-        <Select label={`Step ${video.steps.indexOf(current) + 1} of ${video.steps.length}`} value={current.id} onChange={(e) => ctx.open('steps', e.target.value)}
-          options={video.steps.map((s, i) => ({value: s.id, label: `${String(i + 1).padStart(2, '0')} ${s.name} · ${statusLabel(running(s.id) ? 'running' : s.status)}`}))} />
-      </div>
-      <StageBar ctx={ctx} stage={current.stage} current={current.id} />
-      <StepDetail ctx={ctx} step={current} />
+      {/* Produce with several languages: one row per language, so each language's state shows at a glance. */}
+      {current.stage === 'produce' && video.langs.length > 1 && <StageBar ctx={ctx} stage="produce" current={current.id} />}
+      {tabs.length > 1 ? (
+        <section className="st-stepwork" aria-labelledby="step-title">
+          <div className="st-step-crumb">
+            <Text variant="body-s" tone="secondary">{stage.name} ›</Text>
+            <Text as="h2" id="step-title" variant="headline-m">{current.name}</Text>
+            <Status value={video.runs.some((r) => r.step === current.id && (r.status === 'running' || r.status === 'queued')) ? 'running' : current.status} />
+          </div>
+          <Tabs label={`${current.name} outputs`} value={tab} onChange={(id) => go({channel: ctx.channel, slug: ctx.slug, tab: 'steps', item: current.id, sub: id === 'output' ? undefined : id})}
+            tabs={tabs.map((t) => ({...t, content: t.id === tab ? content : null}))} />
+        </section>
+      ) : <StepDetail ctx={ctx} step={current} crumb={stage.name} />}
     </div>
   );
 }
 
-function StepDetail({ctx, step, readOnly}: {ctx: VideoCtx; step: StepState; readOnly?: boolean}) {
+/** noHead: the step's name and status are already above (the tabs' header). crumb: the stage name before the step name. */
+export function StepDetail({ctx, step, readOnly, noHead, crumb}: {ctx: VideoCtx; step: StepState; readOnly?: boolean; noHead?: boolean; crumb?: string}) {
   const {video} = ctx;
   // After an approval, move on to the next step that is waiting for review (the rhythm: read, approve, next).
   const [was, setWas] = useState({id: step.id, status: step.status});
@@ -71,14 +109,17 @@ function StepDetail({ctx, step, readOnly}: {ctx: VideoCtx; step: StepState; read
       await ctx.refresh();
     } catch (e) { toast((e as Error).message, {variant: 'error'}); }
   };
+  // Visuals: the scenes are the work. While some are not reviewed, the main button opens the next one; Approve all is secondary.
+  const toReview = step.id === 'visuals' && video.hasStoryboard ? video.scenes.filter((s) => s.status === 'none' || s.status === 'stale') : [];
   const hasClaudeSession = video.runs.some((r) => r.step === step.id && r.runner === 'claude' && r.session && r.status === 'done');
   return (
     <section className="st-detail" aria-labelledby="step-title">
       <header className="st-detail-head">
         <div>
           <div className="st-row">
-            <Text as="h2" id="step-title" variant="headline-m">{step.name}</Text>
-            <Status value={run ? (run.status === 'queued' ? 'queued' : 'running') : step.status} />
+            {crumb && <Text variant="body-s" tone="secondary">{crumb} ›</Text>}
+            {noHead ? null : <Text as="h2" id="step-title" variant="headline-m">{step.name}</Text>}
+            {!noHead && <Status value={run ? (run.status === 'queued' ? 'queued' : 'running') : step.status} />}
           </div>
           <Text variant="body-s" tone="secondary">
             {step.runner === 'claude' ? <>Claude with skill <code>{step.skill}</code></> : <>Runs <code>vp {step.vp?.join(' ').replace('{slug}', ctx.slug)}</code></>}
@@ -158,6 +199,8 @@ function StepDetail({ctx, step, readOnly}: {ctx: VideoCtx; step: StepState; read
             <div className="st-row st-wrap st-decide"><Button icon="refresh-cw" loading disabled>{run.status === 'queued' ? 'Queued' : 'Running'}</Button><Text variant="body-s" tone="secondary">Follow it in the Claude pane.</Text></div>
           ) : step.outputs.length > 0 ? (
             <Decide ctx={ctx} kind="step" id={step.id} state={step.status} blocked={standardBlock(step.standard) ?? checksBlock(step) ?? undefined}
+              {...(toReview.length && step.status !== 'approved' ? {approveLabel: `Approve all ${video.scenes.length} anyway`,
+                lead: <Button variant="primary" icon="eye" onClick={() => go({channel: ctx.channel, slug: ctx.slug, tab: 'steps', item: 'visuals', sub: 'scenes', })}>Review next scene ({toReview.length} left)</Button>} : {})}
               extra={!runOpen && <Button icon={step.runner === 'claude' ? 'zap' : 'play'} variant="ghost" onClick={() => setRunOpen(true)}>{step.runner === 'claude' && comments.some((c) => c.status === 'open') ? 'Revise with comments' : 'Run again'}</Button>} />
           ) : (
             <div className="st-row st-wrap st-decide">

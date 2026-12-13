@@ -18,7 +18,7 @@ const reports = (root: string, out: string, slug: string, langs: string[]) =>
 export const qa = defineExtension({
   id: 'qa',
   description: 'Automatic checks on a render: upload spec, blank and frozen frames, sound, captions, text overflow',
-  panels: [{id: 'qa', title: 'QA', icon: 'check', scope: 'video', order: 50}],
+  panels: [{id: 'qa', title: 'QA', icon: 'check', scope: 'video', order: 50, at: 'check'}],
   view: (_panel, {root, channel, slug}) => {
     const found = reports(root, channel.paths.out, slug!, channel.languages);
     // Lead with the render that exists: a draft-only video should not get "Check final render" as its main button.

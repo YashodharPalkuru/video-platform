@@ -1,23 +1,21 @@
 /**
- * Shell, GitHub style: a header (home, where you are, Claude status, the channel profile menu), the video list on the
- * left, the page in the middle. Video pages add the Claude pane on the right (views/ClaudePane).
- * Pages: #/<channel> (videos), #/<channel>/<slug>/... (a video), #/<channel>/_profile, #/<channel>/_skills,
- * #/_setup, #/_new. With no channel yet, the studio opens on setup + new channel.
+ * Shell, GitHub style: the top bar (views/Shell: channel switcher, Jump to, Needs you, Claude, You), the channel nav on
+ * the left, the page in the middle. A video page brings its own stage list and the Activity pane (views/VideoPage).
+ * Pages: #/<channel> (Home), #/<channel>/_videos, _publish, _library, _insights, _profile (Settings), _skills,
+ * #/<channel>/<slug>/... (a video), #/_setup, #/_new. With no channel yet, the studio opens on setup + new channel.
  */
 import {useCallback, useEffect, useState} from 'react';
-import {Alert, Icon, IconButton, NavList, Sheet, Skeleton, Text} from './ui';
-import type {ChannelInfo, WorkspaceInfo} from '../../src/studio/api-types';
+import {Alert, Icon, IconButton, Sheet, Skeleton} from './ui';
+import type {WorkspaceInfo} from '../../src/studio/api-types';
 import {api, viewer} from './api';
 import {go, href, PAGE, useRoute} from './route';
 import {VideoPage} from './views/VideoPage';
-import {ChannelPage} from './views/ChannelPage';
-import {ProfileMenu} from './views/ProfileMenu';
+import {ChannelPage, PanelsPage, PublishPage, VideosPage} from './views/ChannelPage';
+import {ChannelNav, ChannelSwitcher, ClaudeButton, JumpTo, NeedsYouButton, YouMenu, channelPages} from './views/Shell';
 import {SetupPage} from './views/SetupPage';
 import {NewChannelPage} from './views/NewChannelPage';
 import {ProfilePage} from './views/ProfilePage';
-import {SkillsPage} from './views/SkillsPage';
 import {StudioChat} from './views/StudioChat';
-import {LiveMark, ProgressDots} from './status';
 import {useMedia} from './format';
 
 export function App() {
@@ -52,63 +50,45 @@ export function App() {
     : route.channel === PAGE.newChannel ? <NewChannelPage first={!ws.channels.length} onCreated={created} />
     : !channel ? null
     : route.slug === PAGE.profile ? <ProfilePage key={channel.id} channel={channel} tab={route.tab} item={route.item} onSaved={load} />
-    : route.slug === PAGE.skills ? <SkillsPage key={channel.id} channel={channel} />
+    : route.slug === PAGE.skills ? <ProfilePage key={channel.id} channel={channel} tab="skills" onSaved={load} />
+    : route.slug === PAGE.videos ? <VideosPage channel={channel} />
+    : route.slug === PAGE.publish ? <PublishPage channel={channel} />
+    : route.slug === PAGE.library ? <PanelsPage channel={channel} at="library" title="Library" />
+    : route.slug === PAGE.insights ? <PanelsPage channel={channel} at="insights" title="Insights" />
     : route.slug ? <VideoPage key={`${channel.id}/${route.slug}`} channel={channel} slug={route.slug} route={route} onChanged={load} />
     : <ChannelPage channel={channel} ws={ws} onCreated={async (slug) => { await load(); go({channel: channel.id, slug}); }} />;
 
   const claudeOk = !!ws.claude?.available && !/not signed in/.test(ws.claude.auth ?? '');
-  const side = channel && <VideoNav channel={channel} current={route.slug} ws={ws} />;
+  const pageName = route.slug === PAGE.profile || route.slug === PAGE.skills ? 'Settings' : route.slug && route.slug.startsWith('_') && channel ? channelPages(channel).find((p) => p.key === route.slug)?.label : undefined;
+  const side = channel && !video && <ChannelNav channel={channel} route={route} />;
   return (
     <div className="st-app">
       <a className="st-skip" href="#st-main" onClick={(e) => { e.preventDefault(); document.getElementById('st-main')?.focus(); }}>Skip to content</a>
       <header className="st-header">
-        {narrow && channel && <IconButton icon="menu" label="Videos" onClick={() => setMenu(true)} />}
+        {narrow && side && <IconButton icon="menu" label="Channel menu" onClick={() => setMenu(true)} />}
         <a className="st-logo" href={href(channel ? {channel: channel.id} : {channel: PAGE.setup})} aria-label="Video studio home"><Icon name="video" size="md" /><span className="st-logo-word">Video studio</span></a>
-        {channel && <nav aria-label="Breadcrumb" className="st-crumbs">
+        {ws.channels.length > 0 && <span className="st-sep" aria-hidden="true">/</span>}
+        {ws.channels.length > 0 && <ChannelSwitcher ws={ws} channel={channel} />}
+        {channel && (video || pageName) && <nav aria-label="Breadcrumb" className="st-crumbs">
           <ol>
-            <li><a href={href({channel: channel.id})} aria-current={!route.slug ? 'page' : undefined}>{channel.name}</a></li>
             {video && <li><a href={href({channel: channel.id, slug: video.slug})} aria-current="page">{video.title}</a></li>}
-            {route.slug === PAGE.profile && <li><span aria-current="page">Profile</span></li>}
-            {route.slug === PAGE.skills && <li><span aria-current="page">Skills and rules</span></li>}
+            {!video && pageName && <li><span aria-current="page">{pageName}</span></li>}
           </ol>
         </nav>}
         <span className="st-grow" />
         {!claudeOk && <a className="st-header-warn" href={href({channel: PAGE.setup})} aria-label="Claude needs sign-in: open Setup"><Icon name="triangle-alert" /><span>Claude needs sign-in</span></a>}
-        <ProfileMenu key={location.hash} ws={ws} channel={channel} />
+        {channel && <JumpTo ws={ws} channel={channel} route={route} />}
+        <NeedsYouButton channel={channel} />
+        {ws.channels.length > 0 && <ClaudeButton />}
+        <YouMenu key={location.hash} ws={ws} />
       </header>
-      {/* A video page shows its four stages on the left instead of the video list (switch videos in the breadcrumb or Home). */}
-      <div className={`st-body${side && !narrow && !video ? '' : ' is-single'}`}>
-        {side && (narrow ? <Sheet open={menu} onClose={() => setMenu(false)} title={channel!.name}>{side}</Sheet> : !video && <aside className="st-side">{side}</aside>)}
+      {/* Channel pages: the channel nav on the left. A video page shows its five stages there instead. */}
+      <div className={`st-body${side && !narrow ? '' : ' is-single'}`}>
+        {side && (narrow ? <Sheet open={menu} onClose={() => setMenu(false)} title={channel!.name}>{side}</Sheet> : <aside className="st-side">{side}</aside>)}
         <main id="st-main" tabIndex={-1} className="st-main">{page}</main>
       </div>
       {/* A video page has its own Claude (that video); everywhere else Claude watches every video (the orchestrator). */}
       {!route.slug?.match(/^[a-z0-9]/) && ws.channels.length > 0 && <StudioChat onChanged={load} />}
-    </div>
-  );
-}
-
-/** The channel's videos: title, then one dot per step (green approved, amber needs you, hollow to do). */
-function VideoNav({channel, current, ws}: {channel: ChannelInfo; current?: string; ws: WorkspaceInfo}) {
-  return (
-    <div className="st-nav">
-      <NavList aria-label="Videos">
-        <NavList.Item href={href({channel: channel.id})} aria-current={!current ? 'page' : undefined}>
-          <NavList.LeadingVisual><Icon name="eye" /></NavList.LeadingVisual>Overview
-        </NavList.Item>
-        <NavList.Group title="Videos">
-          {channel.videos.map((v) => (
-            <NavList.Item key={v.slug} href={href({channel: channel.id, slug: v.slug})} aria-current={v.slug === current ? 'page' : undefined}>
-              <span className="st-nav-title">{v.title}</span>{v.live && <LiveMark live={v.live} compact />}
-              <NavList.Description variant="block"><ProgressDots video={v} /></NavList.Description>
-            </NavList.Item>
-          ))}
-        </NavList.Group>
-      </NavList>
-      <ul className="st-repos" aria-label="Workspace repos">
-        {ws.repos.map((r) => <li key={r.path} title={`${r.path}${r.branch ? `\nbranch ${r.branch}` : ''}${r.changed ? `\n${r.changed} changed files` : ''}`}>
-          <Text variant="caption" tone="secondary">{r.name}{r.branch ? ` · ${r.branch}` : ''}{r.changed ? ` · ${r.changed} changed` : ''}</Text>
-        </li>)}
-      </ul>
     </div>
   );
 }

@@ -22,8 +22,8 @@ export const assets = defineExtension({
   id: 'assets',
   description: 'Line-art icons and diagrams: drafts with check results, contact sheet, missing icons per video',
   panels: [
-    {id: 'library', title: 'Assets', icon: 'image', scope: 'channel', order: 60},
-    {id: 'missing', title: 'Icons', icon: 'image', scope: 'video', order: 57},
+    {id: 'library', title: 'Assets', icon: 'image', scope: 'channel', order: 60, at: 'library'},
+    {id: 'missing', title: 'Icons', icon: 'image', scope: 'video', order: 57, at: 'visuals'},
   ],
   view: async (panel, ctx) => {
     const store = storeOf(ctx);

@@ -64,7 +64,7 @@ export const youtube = defineExtension({
   id: 'youtube',
   description: 'YouTube: upload as private, analytics pulls, sign-in status',
   panels: [
-    {id: 'publish', title: 'YouTube', icon: 'upload', scope: 'video', order: 60},
+    {id: 'publish', title: 'YouTube', icon: 'upload', scope: 'video', order: 60, at: 'publish'},
     {id: 'channel', title: 'YouTube', icon: 'upload', scope: 'channel', order: 60},
   ],
   view: (panel, ctx) => ({sections: panel === 'publish' ? videoView(ctx) : channelView(ctx)}),

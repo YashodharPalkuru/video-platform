@@ -21,6 +21,9 @@ export type StudioPanel = {
   scope: PanelScope;
   /** Position among the tabs (lower first). Built-in tabs use 0-50. */
   order?: number;
+  /** Where it shows in a video: a step id ('visuals', 'check') or stage id ('publish'), or 'activity' (the Activity pane).
+   * Unset: the video's ⋯ menu. Channel panels: 'library', 'insights' or 'settings' (the channel's left nav). Unset: Insights. */
+  at?: string;
   /** Hide the panel when this returns false (e.g. no renders yet). */
   when?: (ctx: PanelContext) => boolean;
 };
