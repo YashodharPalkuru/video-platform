@@ -106,6 +106,7 @@ export const reviewPrompt = (i: {step: {id: string; name: string; gate: string; 
   i.scenes?.length ? scopedReviewNote(i.scenes) : '',
   'Be strict about facts, clarity and the channel rules; do not ask for taste changes. Approve when an owner would reasonably approve.',
   i.later?.length ? `Judge only this step's own work. Never require what later steps do (${i.later.join(', ')}): for example a voice or render check is not this step's job.` : '',
+  i.step.id === 'visuals' ? 'Visuals does not render the picture: Stills renders every scene right after it and measures framing and pace. Judge the storyboard, plan and style frames that exist; never send Visuals back only because a scene has no rendered frame yet.' : '',
   'A note in the files that only asks the owner a question is fine: do not fail the step for it.',
   'Do not edit any file. Do not ask questions.',
   'End your answer with exactly one line of JSON and nothing after it: {"approve": true or false, "reason": "one sentence the owner reads", "fix": "if not approved: the concrete changes to make, as an instruction to the step"' + SCENES_FIELD(i.step.id) + '}',
