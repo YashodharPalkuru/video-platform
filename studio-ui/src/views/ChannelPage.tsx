@@ -27,7 +27,6 @@ export function ChannelPage({channel, ws, onCreated}: {channel: ChannelInfo; ws:
           {key: 'updated', label: 'Changed', render: (v) => ago(v.updated)},
         ]} />
       )) : <EmptyState title="No videos yet" body="Start one with New video: give a working title and the idea, then run the Topic step." />}
-      <Text variant="caption" tone="secondary">Extensions: {ws.extensions.map((e) => e.id).join(', ') || 'none'}</Text>
     </div>
   );
   const panels = channel.panels ?? [];

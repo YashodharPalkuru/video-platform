@@ -499,6 +499,7 @@ a.st-homecard:focus-visible { outline: 2px solid var(--focus-outlineColor); }
 .st-pilot.is-blocked { border-color: var(--borderColor-attention-emphasis); background: var(--bgColor-attention-muted); }
 .st-pilot.is-done { border-color: var(--borderColor-success-emphasis); }
 .st-pilot-row { display: flex; align-items: center; gap: var(--base-size-12); flex-wrap: wrap; }
+.st-pilot-row > .st-row { flex-wrap: wrap; min-width: 0; max-width: 100%; }
 .st-pilot-text { flex: 1; min-width: 220px; display: grid; gap: 2px; }
 .st-pilot.is-running .st-pilot-row > .octicon { animation: st-spin 1.6s linear infinite; color: var(--fgColor-accent); }
 @keyframes st-spin { to { transform: rotate(360deg); } }
@@ -557,6 +558,14 @@ a.st-homecard:focus-visible { outline: 2px solid var(--focus-outlineColor); }
   .st-chat { right: 0; left: 0; bottom: 0; width: 100%; max-height: 85vh; border-radius: var(--borderRadius-large) var(--borderRadius-large) 0 0; }
   .st-chat-fab.is-open { display: none; }
   .st-video .st-decide-bar { padding-right: 72px; }
+}
+
+/* Round 2: the chat button sits left of the Activity pane, not on top of it. */
+.st-video.has-pane .st-chat-fab { right: calc(360px + var(--base-size-24)); }
+.st-video.has-pane .st-chat { right: calc(360px + var(--base-size-24)); }
+@media (max-width: 860px) {
+  /* One step picker on phones: the pill row repeats it (language lanes in Produce stay). */
+  .st-stagebar > .st-flow { display: none; }
 }
 
 /* ---- Running mark (Home, video list) ---- */

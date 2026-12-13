@@ -67,7 +67,7 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
     {id: 'steps', label: 'Steps', content: <StepsView ctx={ctx} item={route.item} />},
     {id: 'scenes', label: `Scenes${video.scenes.length ? ` · ${video.scenes.length}` : ''}`, content: <ScenesView ctx={ctx} item={route.item} />, disabled: !video.hasStoryboard},
     {id: 'watch', label: 'Watch', content: <WatchView ctx={ctx} />},
-    {id: 'claims', label: `Claims${video.claims ? ` · ${video.claims.length}` : ''}`, content: <ClaimsView ctx={ctx} />, disabled: !video.claims},
+    {id: 'claims', label: `Claims${video.claims ? ` · ${video.claims.length}` : ''}`, content: <ClaimsView ctx={ctx} />, disabled: !video.claims?.length},
     {id: 'comments', label: `Comments${open ? ` · ${open}` : ''}`, content: <CommentsView ctx={ctx} />},
     ...(tools.length ? [{id: 'tools', label: `Tools · ${tools.length}`, content: (
       <div className="st-tools">
