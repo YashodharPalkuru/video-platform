@@ -23,3 +23,21 @@ jobs:
         run: node cli/vp.mjs --channel examples/minimal asset index && git diff --exit-code examples/minimal/assets/index.json
       - name: Packed tarball runs without a TypeScript loader
         run: npm run check:pack
+  e2e:
+    # Studio end to end with a stand-in agent (scripts/e2e): real server, Autopilot Topic -> draft render, real vp steps.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg
+      - run: npm ci
+      - name: Claude Code path (lead on)
+        run: node scripts/e2e/run.mjs
+      - name: Visual standard blocks after the allowed fixes
+        run: node scripts/e2e/run.mjs --strict
+      - name: Codex adapter for steps and checks
+        run: node scripts/e2e/run.mjs --agent codex

@@ -66,7 +66,8 @@
     "modules": "tsx scripts/modules.ts",
     "vp": "node cli/vp.mjs",
     "studio:build": "npm --prefix studio-ui install --no-audit --no-fund && npm --prefix studio-ui run build",
-    "studio:dev": "npm --prefix studio-ui run dev"
+    "studio:dev": "npm --prefix studio-ui run dev",
+    "e2e": "node scripts/e2e/run.mjs"
   },
   "dependencies": {
     "tsx": "4.23.15",

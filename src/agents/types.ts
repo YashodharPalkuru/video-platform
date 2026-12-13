@@ -62,6 +62,13 @@ export type Adapter = {
   authStatus?: {args: string[]; signedOut: RegExp};
 };
 
+ /**
+ * Agents that can start a session under an id the studio picks (`--session-id`) and resume it later. The video lead
+ * needs that (src/studio/lead.ts); a lead on another agent falls back to Claude. Add an agent here once its adapter
+ * can do the same.
+ */
+export const SESSION_AGENTS: readonly AgentId[] = ['claude'];
+
 /** "codex:gpt-6.2-sol" -> {agent: codex, model: gpt-6.2-sol}; "opus" -> {agent: claude, model: opus}. */
 export type ModelRef = {agent: AgentId; model?: string};
 export const parseModelRef = (v: string | undefined): ModelRef => {

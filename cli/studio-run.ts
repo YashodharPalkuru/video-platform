@@ -12,7 +12,7 @@ import {stepById} from '../src/studio/steps';
 import {dependents} from '../src/studio/flow';
 import {loadChannelAt} from '../src/studio/state';
 import {readApprovals, readComments} from '../src/studio/review';
-import {claudeArgs, claudeEnv, claudePrompt, reviewPrompt} from '../src/studio/claude';
+import {claudePrompt, reviewPrompt} from '../src/studio/claude';
 import {BRIEF_PREFIX, LEAD_SESSION_ARG, LeadStore, briefPrompt, leadReviewPrompt, leadSlot} from '../src/studio/lead';
 import type {Channel} from '../src/schema/channel';
 import {QueueStore, newQueueId, runQueue, slotFor, type JobSpec, type QueueOrigin, type QueueSpec, type QueueView} from '../src/queue';
@@ -174,7 +174,7 @@ export class Runner {
         const lead = leads.ensure(o.slug);
         const report = mine.find(({r}) => r.step === step.id && r.runner === 'claude' && r.status === 'done')?.r.result;
         prompt = leadReviewPrompt({step, slug: o.slug, videosDir: ch.paths.videos, files: o.review.files, langs: ch.languages, later: laterNames(step.id), notes: lead.notes, started: leads.started(lead), report, scenes: o.review.scenes});
-        const args = [...claudeArgs({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: this.runOn(ch, {kind: 'lead'}).model, readOnly: true, isolate: this.agentsCfg(ch).isolate}), LEAD_SESSION_ARG, lead.session, leads.marker(lead)];
+        const args = [...adapter('claude').args({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: this.runOn(ch, {kind: 'lead'}).model, readOnly: true, isolate: this.agentsCfg(ch).isolate}), LEAD_SESSION_ARG, lead.session, leads.marker(lead)];
         job = {slug: o.slug, step: `review:${step.id}`, kind: 'claude', args, after: [], slot: leadSlot(o.slug)};
         origin = {by: 'studio', channel: o.channel, slug: o.slug, step: `review:${step.id}`, runner: 'claude', label: `Lead checks ${step.name}`, command: `claude -p "<lead check ${step.id}>" --resume ${lead.session.slice(0, 8)} (read-only)`};
       } else {
@@ -195,7 +195,7 @@ export class Runner {
       const leads = this.leads(o.root, ch);
       const lead = leads.ensure(o.slug);
       prompt = briefPrompt({step, slug: o.slug, videosDir: ch.paths.videos, langs: o.langs?.length ? o.langs : ch.languages, notes: lead.notes, started: leads.started(lead), later: laterNames(step.id), instruction: o.brief.instruction, why: o.brief.why, tries: o.brief.tries});
-      const args = [...claudeArgs({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: this.runOn(ch, {kind: 'lead'}).model, readOnly: true, isolate: this.agentsCfg(ch).isolate}), LEAD_SESSION_ARG, lead.session, leads.marker(lead)];
+      const args = [...adapter('claude').args({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: this.runOn(ch, {kind: 'lead'}).model, readOnly: true, isolate: this.agentsCfg(ch).isolate}), LEAD_SESSION_ARG, lead.session, leads.marker(lead)];
       job = {slug: o.slug, step: `${BRIEF_PREFIX}${step.id}`, kind: 'claude', args, after: [], slot: leadSlot(o.slug)};
       origin = {by: 'studio', channel: o.channel, slug: o.slug, step: `${BRIEF_PREFIX}${step.id}`, runner: 'claude', label: `Lead briefs ${step.name}`, command: `claude -p "<lead brief ${step.id}>" --resume ${lead.session.slice(0, 8)} (read-only)`};
     } else if (o.action) {

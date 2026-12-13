@@ -1,6 +1,6 @@
 /** channel.yaml `models:` (registered through the generated config list). Browser-safe: zod only. */
 import {z} from 'zod';
-import {parseModelRef, type ModelRef} from '../agents/types';
+import {parseModelRef, SESSION_AGENTS, type ModelRef} from '../agents/types';
 
 /**
  * Which Claude model each kind of studio run uses. A value is a Claude Code `--model` value: an alias (`haiku`,
@@ -75,7 +75,7 @@ export const modelFor = (m: ModelsConfig | undefined, role: ModelRole, env: {STU
  */
 export const runModel = (m: ModelsConfig | undefined, role: ModelRole, env: {STUDIO_CLAUDE_MODEL?: string} = {}): ModelRef => {
   const r = parseModelRef(modelFor(m, role, env));
-  return role.kind === 'lead' && r.agent !== 'claude' ? {agent: 'claude'} : r;
+  return role.kind === 'lead' && !SESSION_AGENTS.includes(r.agent) ? {agent: 'claude'} : r;
 };
 
 /** The channel.yaml section this module owns: key = module id. */
