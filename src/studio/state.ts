@@ -13,7 +13,8 @@ import {configureQuantities, expandNarration, expandText} from '../engine/quanti
 import {stripMarkers, Storyboard} from '../schema/storyboard';
 import {buildPlan} from '../engine/plan';
 import {FREE_PROVIDERS} from '../engine/gates';
-import {paceGate, varietyGate, mediaGate, shotsGate, fitGate, type GateCheck} from '../standard/early';
+import {paceGate, varietyGate, mediaGate, shotsGate, fitGate, actsGate, type GateCheck} from '../standard/early';
+import {checkActs} from '../engine/stage';
 import {checkShots, checkFit, ShotList} from '../media/shots';
 import {classify} from '../media/licence';
 import {checkVariety} from '../standard/variety';
@@ -144,6 +145,15 @@ export const earlyChecks = (root: string, ch: Channel, slug: string, langs: stri
   // so beats that fit English fail at Voice and send Visuals back for a whole second run.
   for (const lang of [base, ...langs.filter((l) => l !== base)]) {
     try { (out.visuals ??= []).push(paceGate(buildPlan(sb, lang, null), std, {estimated: true, at: 'visuals', ...(lang === base && langs.length < 2 ? {} : {lang})})); } catch { /* storyboard the plan can't read: vp validate reports it */ }
+  }
+  // Meaning-driven motion: every act's actor is in the cast and its cue is said in its scene (draft voice when there is one).
+  if (sb.cast && sb.scenes.some((x) => x.acts?.length)) {
+    try {
+      const man = readJsonSafe(join(root, ch.remotion.publicDir, 'voice', slug, base, 'manifest.json'));
+      const pub = join(root, ch.remotion.publicDir);
+      const plan = buildPlan(sb, base, man ?? null);
+      (out.visuals ??= []).push(actsGate(checkActs(plan.scenes, sb, plan.fps, (f) => existsSync(join(pub, f))), !man));
+    } catch { /* storyboard the plan can't read: vp validate reports it */ }
   }
   // Picture stage: the library is actually used (grounds per section, layout spread, real media), and every media file is licensed.
   (out.visuals ??= []).push(varietyGate(checkVariety(sb, std.variety), libraryCatalogue(ch), describeUsage(libraryUsage(sb, ch))));

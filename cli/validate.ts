@@ -7,6 +7,8 @@ import {loadChannel, loadRegistry, PUBLIC} from './channel';
 import {assetRefs, missingAssets} from '../src/assets/missing';
 import {knownAssetNames} from './assets-channel';
 import {checkVariety} from '../src/standard/variety';
+import {buildPlan} from '../src/engine/plan';
+import {checkActs} from '../src/engine/stage';
 const file = fileArg();
 if (!file) { console.error('usage: vp validate <video-slug | path/storyboard.json>'); process.exit(2); }
 const ch = loadChannel();
@@ -29,6 +31,15 @@ if (r.storyboard) {
 if (r.storyboard) {
   const v = checkVariety(r.storyboard, ch.standard.variety);
   for (const f of v.fails) issues.push({level: 'warn', where: 'variety', msg: f});
+}
+// Meaning-driven motion: cast and acts against the voice (draft voice when present, else estimated timing).
+if (r.storyboard?.cast && r.storyboard.scenes.some((x) => x.acts?.length)) {
+  const sb = r.storyboard; const lang = sb.meta.base ?? ch.baseLanguage;
+  const mf = join(PUBLIC(), 'voice', sb.meta.slug, lang, 'manifest.json');
+  const plan = buildPlan(sb, lang, existsSync(mf) ? JSON.parse(readFileSync(mf, 'utf8')) : null);
+  const a = checkActs(plan.scenes, sb, plan.fps, (f) => existsSync(join(PUBLIC(), f)));
+  for (const f of a.fails) issues.push({level: existsSync(mf) ? 'error' : 'warn', where: 'acts', msg: f});
+  for (const w of a.warnings) issues.push({level: 'warn', where: 'acts', msg: w});
 }
 const ok = !issues.some((i) => i.level === 'error');
 for (const i of issues) console.log(`${i.level === 'error' ? 'ERROR' : 'warn '}  ${i.where}: ${i.msg}`);

@@ -193,3 +193,11 @@ export const fitGate = (r: {ok: boolean; fails: string[]; scenes: string[]}): Ga
   fix: r.ok ? null : {step: 'visuals', instruction: `The fit pass is not done for these scenes:\n${r.fails.map((f) => `- ${f}`).join('\n')}\nFor each: open the image next to the scene's line and layout. If it plainly shows what the line says, record it in media/shots.json under that scene's shot as checks: [{file, score 0-10, why}]. If not (score under 6), search for that scene (\`vp media search\`, \`vp media capture\`, \`vp media cutout\`), check 2-3 candidates, place the best, or drop the image and draw the scene.`},
   ...(r.scenes.length ? {scenes: r.scenes} : {}),
 });
+
+/** Cast and acts (meaning-driven motion) checked against the voice timing: see engine/stage.ts checkActs. */
+export const actsGate = (r: {ok: boolean; fails: string[]; warnings: string[]; scenes: string[]; runs: number; acts: number}, estimated: boolean): GateCheck => ({
+  at: 'visuals', ok: r.ok, fails: r.fails, estimated,
+  fix: r.ok ? null : {step: 'visuals', instruction: `The storyboard's cast and acts do not line up with the narration (skills/video-visuals/meaning.md):\n${r.fails.map((f) => `- ${f}`).join('\n')}`},
+  summary: `${r.acts} acts in ${r.runs} run${r.runs === 1 ? '' : 's'}${r.warnings.length ? `; ${r.warnings.join('; ')}` : ''}`,
+  ...(r.ok ? {} : {scenes: r.scenes}),
+});

@@ -15,10 +15,10 @@ import {MEANINGS, type Act, type CastMember, type Storyboard} from '../schema/st
 
 /** Seconds of lead-in each meaning needs before its hit, and settle after (kept in step with video-core GRAMMAR). */
 export const MEANING_TIMING: Record<(typeof MEANINGS)[number], {lead: number; settle: number}> = {
-  reveal: {lead: 0.3, settle: 0.35}, hide: {lead: 0.2, settle: 0.3}, grow: {lead: 0.3, settle: 0.4}, shrink: {lead: 0.3, settle: 0.4},
-  count: {lead: 0.2, settle: 0.6}, become: {lead: 0.4, settle: 0.4}, travel: {lead: 0.5, settle: 0.3}, join: {lead: 0.45, settle: 0.25},
-  break: {lead: 0.25, settle: 0.6}, hold: {lead: 0.3, settle: 0.5}, stall: {lead: 0.3, settle: 0.6}, cause: {lead: 0.35, settle: 0.45},
-  point: {lead: 0.2, settle: 0.3},
+  reveal: {lead: 0.3, settle: 0.2}, hide: {lead: 0.1, settle: 0.3}, grow: {lead: 0.35, settle: 0.45}, shrink: {lead: 0.35, settle: 0.45},
+  count: {lead: 0.05, settle: 0.9}, become: {lead: 0.4, settle: 0.3}, travel: {lead: 0.5, settle: 0.15}, join: {lead: 0.45, settle: 0.25},
+  break: {lead: 0.45, settle: 0.5}, hold: {lead: 0.4, settle: 0.35}, stall: {lead: 0.6, settle: 0.6}, cause: {lead: 0.35, settle: 0.45},
+  point: {lead: 0.15, settle: 0.3},
 };
 /** Two focus acts closer than this (windows overlapping by more) compete for the eye. Same as video-core MIN_FOCUS_GAP. */
 export const MIN_FOCUS_GAP = 0.15;
@@ -59,7 +59,7 @@ const voiceOf = (p: PlannedScene, fps: number) => {
   const words = p.words.map((w) => ({text: w.text, start: (w.from - pre) / fps, end: (w.to - pre) / fps}));
   const markers = Object.fromEntries(Object.entries(p.markers).map(([k, f]) => [k, (f - pre) / fps]));
   const end = words.length ? words[words.length - 1].end : 0;
-  return {pre, words, markers, duration: Math.max(end, (p.durationInFrames - pre) / fps * 0 + end) || (p.durationInFrames - pre) / fps};
+  return {pre, words, markers, duration: end || (p.durationInFrames - pre) / fps};
 };
 
 /**
