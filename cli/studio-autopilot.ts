@@ -8,7 +8,7 @@ import {existsSync, mkdirSync, readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import type {Channel} from '../src/schema/channel';
 import type {RunState, VideoState} from '../src/studio/api-types';
-import {autopilotTick, dependents, keptKey, newPilot, type Action, type PilotState} from '../src/studio/flow';
+import {AUTOPILOT_SCOPE, autopilotTick, dependents, keptKey, newPilot, type Action, type PilotState} from '../src/studio/flow';
 import {parseBrief} from '../src/studio/lead';
 import {writeJson} from '../src/studio/review';
 import {sceneHashes, verifyScope} from '../src/studio/scope';
@@ -36,6 +36,7 @@ const countTry = (p: PilotState, a: {step: string; langs?: string[]; fresh?: boo
   p.tries[a.step] = a.fresh === true ? 1 : (p.tries[a.step] ?? 0) + 1;
 };
 const MAX_DECISIONS = 200;
+export type PilotCommand = 'start' | 'pause' | 'resume' | 'stop' | 'restart';
 
 export class AutopilotDriver {
   private active = new Map<string, {channel: string; root: string; slug: string}>();
@@ -69,13 +70,14 @@ export class AutopilotDriver {
 
   get(root: string, ch: Channel, slug: string): PilotState | null { return this.read(this.file(root, ch, slug)); }
 
-  command(cmd: 'start' | 'pause' | 'resume' | 'stop', channel: string, root: string, ch: Channel, slug: string) {
+  command(cmd: PilotCommand, channel: string, root: string, ch: Channel, slug: string) {
     const key = `${root}|${slug}`;
     // A tick holds the state across awaits and saves it at the end: a command written meanwhile would be lost.
     // Queue it and apply it right after that tick.
     if (this.ticking.has(key)) { this.pending.set(key, () => this.command(cmd, channel, root, ch, slug)); return; }
     let p = this.get(root, ch, slug);
-    // Start again keeps the log: a fresh set of tries, same history (the owner reads what happened before).
+    if (cmd === 'restart') { this.restart(key, p, channel, root, ch, slug); return; }
+    // Continue keeps the log: a fresh set of tries, same history (the owner reads what happened before).
     if (cmd === 'start' || !p) {
       const prev = p?.decisions ?? [];
       // A brief the lead already wrote (Autopilot ended or was blocked meanwhile) is kept: Try again uses it.
@@ -83,7 +85,7 @@ export class AutopilotDriver {
       p = newPilot(channel, slug);
       p.decisions = prev;
       if (briefs && Object.keys(briefs).length) p.briefing = briefs;
-      if (prev.length) p.decisions.push({step: '', at: p.startedAt, verdict: 'started', reason: 'Autopilot started again'});
+      if (prev.length) p.decisions.push({step: '', at: p.startedAt, verdict: 'started', reason: 'Autopilot continued'});
     }
     if (cmd === 'start' || cmd === 'resume') {
       if (p.status === 'blocked') {
@@ -104,6 +106,32 @@ export class AutopilotDriver {
     }
     this.save(root, ch, p);
     if (p.status === 'running') void this.tick(channel, root, slug);
+  }
+
+  /**
+   * Start over from Topic: stop what is running, take back every step approval in Autopilot's range (the owner's
+   * too: they asked for this), and mark each step to run once more although its files exist. Later steps wait for
+   * the earlier ones as usual, so the video is made again in order. The log is kept.
+   */
+  private restart(key: string, prev: PilotState | null, channel: string, root: string, ch: Channel, slug: string) {
+    for (const id of prev?.runs ?? []) this.d.stop(id);
+    const p = newPilot(channel, slug);
+    p.decisions = [...(prev?.decisions ?? []), {step: '', at: p.startedAt, verdict: 'started', reason: 'Starting over from Topic: approvals taken back, every step runs again'}];
+    const steps = this.d.video(root, ch, slug).steps.filter((s) => AUTOPILOT_SCOPE.includes(s.id) && s.status !== 'skip');
+    p.redo = Object.fromEntries(steps.filter((s) => !s.lane).map((s) => [s.id, true]));
+    p.resumedAt = p.startedAt;
+    this.save(root, ch, p);
+    // No tick may read the video before the approvals are gone (it would see approved steps and skip them).
+    this.ticking.add(key);
+    void (async () => {
+      try { for (const s of steps) if (s.status === 'approved' || s.status === 'stale' || s.status === 'changes') await this.d.decide({channel, root, ch, slug, id: s.id, status: null}); }
+      finally {
+        this.ticking.delete(key);
+        const next = this.pending.get(key);
+        if (next) { this.pending.delete(key); next(); }
+        else { this.active.set(key, {channel, root, slug}); void this.tick(channel, root, slug); }
+      }
+    })();
   }
 
   private async tickAll() {
@@ -210,6 +238,7 @@ export class AutopilotDriver {
         const r = this.d.start({channel: c.channel, root: c.root, slug: c.slug, step: id, langs: b.action.langs, extra: {instruction: b.action.instruction}, ...(brief ? {leadBrief: brief} : {})});
         p.runs.push(r.id);
         countTry(p, b.action);
+        if (p.redo) delete p.redo[id];
         delete p.instruction[id];
         p.decisions.push({step: id, at: now, verdict: brief ? 'started' : 'warning', reason: brief ? `Worker started with the lead's brief. ${b.action.why ?? ''}`.trim() : 'The video lead finished but wrote no brief: the worker starts with the step\'s own instructions', run: r.id});
         started = true;
@@ -233,6 +262,7 @@ export class AutopilotDriver {
           const r = this.d.start({channel: c.channel, root: c.root, slug: c.slug, step: a.step, langs: a.langs, extra: {instruction: a.instruction, fresh: true}, scope: {scenes: a.scope.scenes}});
           p.runs.push(r.id);
           countTry(p, a);
+          if (p.redo) delete p.redo[a.step];
           delete p.instruction[a.step];
           if (p.scopedOk) delete p.scopedOk[a.step];
           p.scoped = {...p.scoped, [a.step]: {run: r.id, scenes: a.scope.scenes, by: a.scope.by ?? 'gate', before}};
@@ -249,9 +279,10 @@ export class AutopilotDriver {
           p.decisions.push({step: a.step, at: now, verdict: 'started', reason: `Video lead is writing the brief. ${a.why ?? ''}`.trim(), run: r.id});
           return;
         }
-        const r = this.d.start({channel: c.channel, root: c.root, slug: c.slug, step: a.step, langs: a.langs, extra: {instruction: a.instruction}});
+        const r = this.d.start({channel: c.channel, root: c.root, slug: c.slug, step: a.step, langs: a.langs, extra: {instruction: a.instruction, ...(p.redo?.[a.step] ? {fresh: true} : {})}});
         p.runs.push(r.id);
         countTry(p, a);
+        if (p.redo) delete p.redo[a.step];
         delete p.instruction[a.step];
         p.decisions.push({step: a.step, at: now, verdict: 'started', reason: a.why ?? 'Starting', run: r.id});
         return;

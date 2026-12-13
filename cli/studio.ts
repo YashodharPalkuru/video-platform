@@ -500,11 +500,11 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
         }
         return send(res, 200, {ok: true, started: started.length, video: fullVideo(parts[2], root, ch, slug)});
       }
-      // Autopilot: start | pause | resume | stop. Its state lives in <out>/queue/autopilot/<slug>.json, so a reload or restart picks it up.
+      // Autopilot: start (continue from the first step not approved) | pause | resume | stop | restart (start over from Topic). Its state lives in <out>/queue/autopilot/<slug>.json, so a reload or restart picks it up.
       if (parts[5] === 'autopilot' && parts[6] && req.method === 'POST') {
         const cmd = parts[6];
-        if (!['start', 'pause', 'resume', 'stop'].includes(cmd)) throw new HttpError(404, 'start, pause, resume or stop');
-        if (cmd === 'start' && !runner.claudeInfo()?.available) throw new HttpError(409, 'Autopilot needs Claude Code signed in: see Setup');
+        if (!['start', 'pause', 'resume', 'stop', 'restart'].includes(cmd)) throw new HttpError(404, 'start, pause, resume, stop or restart');
+        if ((cmd === 'start' || cmd === 'restart') && !runner.claudeInfo()?.available) throw new HttpError(409, 'Autopilot needs Claude Code signed in: see Setup');
         autopilot.command(cmd as 'start', parts[2], root, ch, slug);
         return send(res, 200, {ok: true, video: fullVideo(parts[2], root, ch, slug)});
       }

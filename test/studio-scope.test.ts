@@ -361,3 +361,49 @@ console.log(JSON.stringify({type: 'result', result: 'done', session_id: 's1', to
     assert.ok(existsSync(argsLog));
   } finally { if (prev !== undefined) process.env.STUDIO_CLAUDE_MODEL = prev; }
 });
+
+test('driver: Continue keeps approved steps; Start over takes the approvals back and runs again from Topic', async () => {
+  const {cpSync, mkdirSync, mkdtempSync, writeFileSync} = await import('node:fs');
+  const {tmpdir} = await import('node:os');
+  const {join} = await import('node:path');
+  const {fileURLToPath} = await import('node:url');
+  const {AutopilotDriver} = await import('../cli/studio-autopilot');
+  const {loadChannelAt} = await import('../src/studio/state');
+  const root = join(mkdtempSync(join(tmpdir(), 'restart-ap-')), 'chan');
+  cpSync(fileURLToPath(new URL('../examples/minimal', import.meta.url)), root, {recursive: true});
+  const ch = loadChannelAt(root);
+  // Topic, Research and Script are approved; Visuals is not made yet.
+  const ok = new Set(['topic', 'research', 'script', 'claims']);
+  const made = (id: string): Partial<StepState> => ({status: 'review', outputs: [out(`${id}.md`, T0)], updated: T0});
+  const v = () => video(Object.fromEntries(['topic', 'research', 'script', 'claims'].map((id) => [id, ok.has(id) ? approved() : made(id)])));
+  const runs: RunState[] = [];
+  const starts: Record<string, any>[] = [];
+  const d = new AutopilotDriver({
+    video: () => v() as never, runs: () => runs.slice().reverse(), stop: () => true, channels: () => [],
+    decide: async (o) => { if (o.status === null) ok.delete(o.id); else ok.add(o.id); },
+    start: (o) => { starts.push(o); const r = run(o.step, 'running', {id: `q${starts.length}`}); runs.push(r); return r; },
+    lead: {on: () => false, sync: () => undefined},
+  });
+  const dir = join(root, ch.paths.out, 'queue', 'autopilot');
+  mkdirSync(dir, {recursive: true});
+  writeFileSync(join(dir, 'v.json'), JSON.stringify({...newPilot('c', 'v'), status: 'stopped'}));
+  const wait = async (f: () => boolean) => { for (let i = 0; i < 40 && !f(); i++) await new Promise((r) => setTimeout(r, 25)); assert.ok(f()); };
+  // Continue: carries on after the approved steps.
+  d.command('start', 'c', root, ch, 'v');
+  await wait(() => starts.length >= 1);
+  assert.ok(!starts.some((s) => ['topic', 'research', 'script'].includes(s.step)), 'approved steps are not made again');
+  assert.equal(ok.size, 4);
+  d.command('stop', 'c', root, ch, 'v');
+  for (const r of runs) r.status = 'stopped';
+  const n = starts.length;
+  // Start over: approvals gone, Topic first, and only Topic (the rest wait for it).
+  d.command('restart', 'c', root, ch, 'v');
+  await wait(() => starts.length > n);
+  assert.equal(ok.size, 0, 'every approval in range is taken back');
+  assert.deepEqual(starts.slice(n).map((s) => s.step), ['topic']);
+  assert.equal(starts[n].extra.fresh, true);
+  const p = d.get(root, ch, 'v')!;
+  assert.equal(p.status, 'running');
+  assert.ok(!p.redo!.topic && p.redo!.research && p.redo!.script, 'Topic started; the others still have to run again');
+  assert.match(p.decisions.at(-2)!.reason + p.decisions.at(-1)!.reason, /Starting over from Topic/);
+});
