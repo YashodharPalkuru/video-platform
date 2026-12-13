@@ -18,6 +18,19 @@ export type FilmMeasures = {
     integratedLufs: number | null; loudnessRangeLu: number | null};
 };
 
+/** On-screen text read by macOS Vision on one frame every 2 s (vp film --text). h = line height as a share of the frame. */
+export type FilmText = {frames: number; framesWithText: number; medianLines: number; p90Lines: number; lines: number; smallShare: number; smallest: {h: number; text: string; t: number}[]};
+
+export const textStats = (frames: {t: number; lines: {text: string; h: number}[]}[], small: number): FilmText => {
+  const withText = frames.filter((f) => f.lines.length);
+  const counts = withText.map((f) => f.lines.length).sort((a, b) => a - b);
+  const all = frames.flatMap((f) => f.lines.map((l) => ({...l, t: f.t})));
+  const q = (p: number) => (counts.length ? counts[Math.min(counts.length - 1, Math.floor(counts.length * p))] : 0);
+  return {frames: frames.length, framesWithText: withText.length, medianLines: q(0.5), p90Lines: q(0.9), lines: all.length,
+    smallShare: all.length ? Math.round((all.filter((l) => l.h < small).length / all.length) * 100) / 100 : 0,
+    smallest: all.sort((a, b) => a.h - b.h).slice(0, 5).map((l) => ({h: Math.round(l.h * 1000) / 1000, text: l.text, t: l.t}))};
+};
+
 export type FilmReference = {
   name: string; url: string; measuredAt: string;
   picture: {bigChangesPerMin: number; restShare: number; motionP50: number; motionP90: number; motionContrast: number; longestHoldS: number; colourShare: number};
@@ -31,6 +44,10 @@ export type FilmLimits = {
   maxSilenceS: number;            // no dead air
   maxFloorGapDb: number;          // a bed under the voice: the quiet 10% sits within this many dB of the median
   maxLoudnessRangeLu?: number | null; minLoudnessRangeLu?: number | null;
+  /** Text lines shorter than this share of frame height are hard to read on a phone (3% = 32 px at 1080p). */
+  smallText: number;
+  /** Most text lines allowed under `smallText`, as a share of all lines read. */
+  maxSmallTextShare: number;
 };
 
 /** Defaults: the reference with room either side; tuned on the test reel (qbe-reel). */
@@ -39,11 +56,12 @@ export const FILM_DEFAULTS: FilmLimits = {
   minMotionContrast: 3, maxMotionP50: 9,
   maxSilenceS: 1.2, maxFloorGapDb: 18,
   minLoudnessRangeLu: 3, maxLoudnessRangeLu: 12,
+  smallText: 0.03, maxSmallTextShare: 0.1,
 };
 
 export type FilmCheck = {key: string; label: string; value: number | null; want: string; ref?: string; ok: boolean; fix: string};
 
-export function judgeFilm(m: FilmMeasures, lim: FilmLimits = FILM_DEFAULTS, ref?: FilmReference): {ok: boolean; checks: FilmCheck[]} {
+export function judgeFilm(m: FilmMeasures & {text?: FilmText}, lim: FilmLimits = FILM_DEFAULTS, ref?: FilmReference): {ok: boolean; checks: FilmCheck[]} {
   const p = m.picture, s = m.sound;
   const at = (t: number) => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')}`;
   const checks: FilmCheck[] = [
@@ -63,6 +81,9 @@ export function judgeFilm(m: FilmMeasures, lim: FilmLimits = FILM_DEFAULTS, ref?
     checks.push({key: 'loudnessRangeLu', label: 'Loudness range (LU)', value: s.loudnessRangeLu, want: `${lim.minLoudnessRangeLu}-${lim.maxLoudnessRangeLu ?? '∞'}`,
       ok: s.loudnessRangeLu >= lim.minLoudnessRangeLu && (lim.maxLoudnessRangeLu == null || s.loudnessRangeLu <= lim.maxLoudnessRangeLu),
       fix: 'Sound: flat; give section changes a sting and let music swell at turns'});
+  if (m.text && m.text.lines) checks.push({key: 'smallTextShare', label: `Text lines under ${Math.round(lim.smallText * 100)}% of frame height`, value: m.text.smallShare, want: `<= ${lim.maxSmallTextShare}`,
+    ok: m.text.smallShare <= lim.maxSmallTextShare,
+    fix: `Visuals/kit: small text is unreadable on a phone (smallest: ${m.text.smallest.slice(0, 3).map((l) => `"${l.text}" at ${at(l.t)}`).join(', ')}). Drop source lines and monospace captions from the frame, or set them at ${Math.round(lim.smallText * 100)}%+`});
   return {ok: checks.every((c) => c.ok), checks};
 }
 

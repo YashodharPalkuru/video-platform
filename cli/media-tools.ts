@@ -12,13 +12,13 @@ import {fileURLToPath} from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
-/** Build the Vision cutout tool once. Command Line Tools 16+ ship a duplicate SwiftBridging modulemap; an overlay hides it. */
-export const cutoutTool = () => {
-  const bin = join(homedir(), '.cache', 'vp', 'cutout');
+/** Build a Vision tool (cli/<name>.swift) once. Command Line Tools 16+ ship a duplicate SwiftBridging modulemap; an overlay hides it. */
+export const swiftTool = (name: string) => {
+  const bin = join(homedir(), '.cache', 'vp', name);
   if (existsSync(bin)) return bin;
-  if (process.platform !== 'darwin') throw new Error('vp media cutout needs macOS (Vision framework)');
+  if (process.platform !== 'darwin') throw new Error(`${name} needs macOS (Vision framework)`);
   mkdirSync(dirname(bin), {recursive: true});
-  const src = join(HERE, 'cutout.swift');
+  const src = join(HERE, `${name}.swift`);
   try {
     execFileSync('swiftc', ['-O', src, '-o', bin], {stdio: 'pipe'});
   } catch {
@@ -32,6 +32,7 @@ export const cutoutTool = () => {
   }
   return bin;
 };
+export const cutoutTool = () => swiftTool('cutout');
 
 /** Cut the main subject out of `input` into a transparent PNG at `output`. */
 export const cutout = (input: string, output: string) => execFileSync(cutoutTool(), [input, output], {encoding: 'utf8'}).trim();
