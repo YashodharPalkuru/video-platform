@@ -116,10 +116,10 @@ type TextareaProps = FieldBits & Omit<TextareaHTMLAttributes<HTMLTextAreaElement
 export function Textarea({label, hint, error, optional, required, className, hideLabel, ...ta}: TextareaProps) {
   return <Field {...{label, hint, error, optional, required, className, hideLabel}}><PTextarea block resize="vertical" validationStatus={error ? 'error' : undefined} {...(ta as object)} /></Field>;
 }
-export function Select({label, hint, optional, className, options, value, onChange, placeholder, hideLabel}: FieldBits & {options: {value: string; label: string}[]; value: string; onChange: (e: ChangeEvent<HTMLSelectElement>) => void; placeholder?: string}) {
+export function Select({label, hint, optional, className, options, value, onChange, placeholder, hideLabel, disabled}: FieldBits & {options: {value: string; label: string}[]; value: string; onChange: (e: ChangeEvent<HTMLSelectElement>) => void; placeholder?: string; disabled?: boolean}) {
   return (
     <Field {...{label, hint, optional, className, hideLabel}}>
-      <PSelect block value={value} onChange={onChange} placeholder={placeholder}>
+      <PSelect block value={value} onChange={onChange} placeholder={placeholder} disabled={disabled}>
         {options.map((o) => <PSelect.Option key={o.value} value={o.value}>{o.label}</PSelect.Option>)}
       </PSelect>
     </Field>

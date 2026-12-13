@@ -156,6 +156,7 @@ not name keeps following the platform:
 
 ```yaml
 models:
+  # all: fable               # one model for every run; the entries below are kept but unused
   steps: {visuals: fable}    # topic, research, script, visuals, thumbnail, localize, publish
   review: haiku
   lead: sonnet
@@ -168,7 +169,8 @@ autopilot:
 Values are Claude Code `--model` aliases (`haiku`, `sonnet`, `opus`, `fable`) or full ids; `account` means no flag
 (your Claude account's own default). Each run records the model that actually ran and shows it in the runs bar.
 
-`STUDIO_CLAUDE_MODEL` in the environment still overrides all of it.
+`models.all` (**One model for every run** on the same screen) puts every step, scene fix, lead and review on one
+model. `STUDIO_CLAUDE_MODEL` in the environment still overrides all of it, and is the only setting the studio chat follows.
 
 State per video: `<out>/queue/autopilot/<slug>.json`, so a reload or a restarted studio picks it up. Logic:
 `src/studio/flow.ts` (pure, tested); driver: `cli/studio-autopilot.ts`.

@@ -147,6 +147,22 @@ span.st-t-title, p.st-t-title { font-size: var(--text-title-size-small); font-we
 .st-form { display: grid; gap: var(--base-size-16); }
 .st-fieldset { border: 1px solid var(--borderColor-default); border-radius: var(--borderRadius-medium); padding: var(--base-size-12) var(--base-size-16) var(--base-size-16); margin: 0; display: grid; gap: var(--base-size-12); grid-template-columns: 1fr 1fr; }
 .st-fieldset legend { padding-inline: var(--base-size-4); font: 500 var(--text-body-size-small) / 1 var(--fontStack-monospace); text-transform: uppercase; letter-spacing: 0.04em; color: var(--fgColor-muted); }
+/* Claude models: one switch, then a list of rows (what on the left, model on the right; stacked on a phone). */
+.st-models-head { display: flex; gap: var(--base-size-16); align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.st-models-head > .st-check-body { flex: 1 1 320px; }
+.st-model-all, .st-model-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 260px); gap: var(--base-size-8) var(--base-size-16); align-items: center; }
+.st-model-all { padding: var(--base-size-12) var(--base-size-16); border: 1px solid var(--borderColor-default); border-radius: var(--borderRadius-medium); background: var(--bgColor-muted); }
+.st-model-all.is-on { border-color: var(--borderColor-accent-emphasis); background: var(--bgColor-accent-muted); }
+.st-model-what { display: grid; gap: var(--base-size-4); min-width: 0; }
+.st-model-pick { min-width: 0; }
+.st-model-group { border: 1px solid var(--borderColor-default); border-radius: var(--borderRadius-medium); overflow: hidden; }
+.st-model-title { display: flex; justify-content: space-between; gap: var(--base-size-8); flex-wrap: wrap; padding: var(--base-size-8) var(--base-size-16); background: var(--bgColor-muted); border-bottom: 1px solid var(--borderColor-default); }
+.st-model-title > :first-child { font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.st-model-list { list-style: none; margin: 0; padding: 0; }
+.st-model-row { padding: var(--base-size-12) var(--base-size-16); }
+.st-model-row + .st-model-row { border-top: 1px solid var(--borderColor-muted); }
+.st-model-group.is-off .st-model-what { opacity: 0.6; }
+@media (max-width: 600px) { .st-model-all, .st-model-row { grid-template-columns: 1fr; } }
 .st-sticky-actions { position: sticky; bottom: 0; padding-block: var(--base-size-12); background: var(--bgColor-default); }
 .st-rule-title { display: block; }
 .st-rule-path { display: block; font: 400 12px/1.3 var(--fontStack-monospace); color: var(--fgColor-muted); }

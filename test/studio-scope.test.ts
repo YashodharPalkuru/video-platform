@@ -184,6 +184,11 @@ test('models: platform defaults, channel entries laid over them, the environment
   // Only differences are written back.
   assert.equal(modelOverrides(resolveModels()), undefined);
   assert.deepEqual(modelOverrides(resolveModels(m)), {steps: {research: 'haiku', visuals: 'claude-fable-5-2'}, lead: 'haiku'});
+  // One switch: `all` wins for every role; the other entries stay in the file for when it is turned off.
+  const one = Models.parse({all: 'fable', steps: {research: 'haiku'}});
+  for (const role of [{kind: 'step', step: 'script'}, {kind: 'step', step: 'research'}, {kind: 'step', step: 'visuals', scoped: true}, {kind: 'review'}, {kind: 'lead'}] as const) assert.equal(modelFor(one, role), 'fable');
+  assert.deepEqual(modelOverrides(resolveModels(one)), {all: 'fable', steps: {research: 'haiku'}});
+  assert.equal(modelFor(Models.parse({all: 'account'}), {kind: 'lead'}), undefined);
   assert.throws(() => Models.parse({steps: {render: 'opus'}}), 'only Claude steps');
   assert.throws(() => Models.parse({default: 'son net; rm'}));
   const ch = Channel.parse({version: 1, name: 'x', models: {steps: {script: 'fable'}}, autopilot: {lead: ['script', 'visuals']}}) as any;
@@ -216,6 +221,16 @@ test('profile: the studio shows the model map and saves only what differs from t
   const back = readProfile(root);
   back.models!.values.steps.script = 'opus';
   assert.deepEqual(writeProfile(root, back), []);
+  assert.ok(!/^models:/m.test(readFileSync(join(root, 'channel.yaml'), 'utf8')));
+  // One switch: one line, and it comes back out when turned off.
+  const one = readProfile(root);
+  one.models!.values.all = 'fable';
+  assert.deepEqual(writeProfile(root, one), []);
+  assert.match(readFileSync(join(root, 'channel.yaml'), 'utf8'), /models:\n\s+all: fable\n/);
+  assert.equal(readProfile(root).models!.values.all, 'fable');
+  const off = readProfile(root);
+  off.models!.values.all = undefined;
+  assert.deepEqual(writeProfile(root, off), []);
   assert.ok(!/^models:/m.test(readFileSync(join(root, 'channel.yaml'), 'utf8')));
   // A bad name is refused, nothing written.
   back.models!.values.steps.script = 'not a model';

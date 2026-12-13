@@ -27,6 +27,8 @@ export const ACCOUNT_DEFAULT = 'account';
 
 export const MODEL_STEPS = ['topic', 'research', 'script', 'visuals', 'thumbnail', 'localize', 'publish'] as const;
 export const Models = z.object({
+  /** One model for every Claude run of this channel (steps, scene fixes, lead, review). The entries below are kept but not used while this is set. */
+  all: Model.optional(),
   /** Every Claude run without its own entry below. Platform default: sonnet. */
   default: Model.optional(),
   /** Per step worker (the run that writes the step's files). Platform default: topic, script, visuals = opus. */
@@ -42,12 +44,13 @@ export type ModelsConfig = z.infer<typeof Models>;
 export type ModelRole = {kind: 'step'; step: string; scoped?: boolean} | {kind: 'review'} | {kind: 'lead'};
 
 /** Every model the studio would use, after the channel's entries are laid over the platform defaults. */
-export type ResolvedModels = {default: string; steps: Record<string, string>; review: string; lead: string; fix: string};
+export type ResolvedModels = {all?: string; default: string; steps: Record<string, string>; review: string; lead: string; fix: string};
 export const resolveModels = (m?: ModelsConfig): ResolvedModels => {
   const def = m?.default ?? DEFAULT_MODELS.default;
   const own = (m?.steps ?? {}) as Record<string, string | undefined>;
   const base = DEFAULT_MODELS.steps;
   return {
+    ...(m?.all ? {all: m.all} : {}),
     default: def,
     steps: Object.fromEntries(MODEL_STEPS.map((s) => [s, own[s] ?? base[s] ?? def])),
     review: m?.review ?? DEFAULT_MODELS.review,
@@ -60,7 +63,7 @@ export const resolveModels = (m?: ModelsConfig): ResolvedModels => {
 export const modelFor = (m: ModelsConfig | undefined, role: ModelRole, env: {STUDIO_CLAUDE_MODEL?: string} = {}): string | undefined => {
   if (env.STUDIO_CLAUDE_MODEL) return env.STUDIO_CLAUDE_MODEL;
   const r = resolveModels(m);
-  const v = role.kind === 'review' ? r.review : role.kind === 'lead' ? r.lead : role.scoped ? r.fix : r.steps[role.step] ?? r.default;
+  const v = r.all ?? (role.kind === 'review' ? r.review : role.kind === 'lead' ? r.lead : role.scoped ? r.fix : r.steps[role.step] ?? r.default);
   return v === ACCOUNT_DEFAULT ? undefined : v;
 };
 
@@ -71,6 +74,7 @@ export const channelConfig = Models.prefault({});
 export const modelOverrides = (r: ResolvedModels): ModelsConfig | undefined => {
   const steps = Object.fromEntries(MODEL_STEPS.filter((s) => r.steps[s] && r.steps[s] !== (DEFAULT_MODELS.steps[s] ?? r.default)).map((s) => [s, r.steps[s]]));
   const out = {
+    ...(r.all ? {all: r.all} : {}),
     ...(r.default !== DEFAULT_MODELS.default ? {default: r.default} : {}),
     ...(Object.keys(steps).length ? {steps} : {}),
     ...(r.review !== DEFAULT_MODELS.review ? {review: r.review} : {}),
