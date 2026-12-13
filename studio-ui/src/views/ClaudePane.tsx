@@ -112,12 +112,12 @@ export function ActivityPane({ctx, onClose}: {ctx: VideoCtx; onClose?: () => voi
         <NowCard ctx={ctx} />
         {p && p.decisions.length > 0 && (
           <div className="st-pane-runs">
-            <Text as="h3" variant="label">{owns ? 'Autopilot log' : 'History'}</Text>
+            <Text as="h2" variant="label">{owns ? 'Autopilot log' : 'History'}</Text>
             <DecisionsList ctx={ctx} />
           </div>
         )}
         <div className="st-pane-runs">
-          <Text as="h3" variant="label">Runs</Text>
+          <Text as="h2" variant="label">Runs</Text>
           {ctx.video.runs.length ? <RunsBar ctx={ctx} /> : <Text variant="body-s" tone="secondary">No runs yet. Runs started by you, Autopilot or a tool show up here with their log.</Text>}
         </div>
         {tools.map((t) => (

@@ -2,7 +2,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {STEPS} from '../src/studio/steps';
-import {autopilotTick, dependents, newPilot, parseReview, readiness, stageRuns} from '../src/studio/flow';
+import {autopilotTick, dependents, newPilot, parseReview, readiness, stageRuns, staleDrafts} from '../src/studio/flow';
 import type {RunState, StepState, VideoState} from '../src/studio/api-types';
 import {beatGaps, framingGate, paceGate} from '../src/standard/early';
 import {DEFAULT_STANDARD} from '../src/standard';
@@ -385,4 +385,14 @@ test('video languages: one chosen language skips Localize and the voice lanes of
   assert.deepEqual(one.langs, ['en']);
   assert.equal(one.steps.find((s) => s.id === 'localize')!.status, 'skip');
   assert.ok(!one.steps.some((s) => s.outputs.some((o) => o.lang === 'es')));
+});
+
+test('staleDrafts: a Visuals edit after the render makes the draft old, even before Voice reruns', () => {
+  const vid = (mtime: number) => ({label: 'Draft', kind: 'video' as const, path: 'out/v/en/draft.mp4', mtime, size: 1, lang: 'en'});
+  const base = {topic: approved(), research: approved(), script: approved(), claims: approved(), voice: approved(T0 + 1000, 'en')};
+  const fresh = video({...base, visuals: approved(T0), render: {status: 'review', outputs: [vid(T0 + 5000)]}});
+  assert.deepEqual(staleDrafts(fresh), {}, 'rendered after everything it is made from');
+  const old = video({...base, visuals: approved(T0 + 60_000), render: {status: 'review', outputs: [vid(T0 + 5000)]}});
+  assert.deepEqual(staleDrafts(old), {en: 'visuals'}, 'Voice is older than the render, but Visuals changed after it');
+  assert.deepEqual(staleDrafts(video({...base, visuals: approved()})), {}, 'no render yet: nothing to call old');
 });

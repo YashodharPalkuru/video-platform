@@ -84,7 +84,8 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
   const about = paneTarget(ctx, view === 'steps' ? (scene ? 'scenes' : 'steps') : view, scene ?? item);
   const live = video.runs.filter((r) => r.status === 'running' || r.status === 'queued').length;
   const pane = <ActivityPane ctx={ctx} onClose={wide ? () => setPaneOpen(false) : undefined} />;
-  const hasDraft = video.steps.some((s) => s.id === 'render' && s.outputs.length > 0);
+  // Watch only a draft made from the current inputs: an older one stays reachable from Render, marked old.
+  const hasDraft = video.steps.some((s) => s.id === 'render' && s.outputs.some((o) => o.kind === 'video' && o.lang === ctx.lang)) && !video.staleDraft?.[ctx.lang];
   const langStage = current === 'produce' || current === 'publish';
   const back = `#/${encodeURIComponent(channel.id)}`;
   const backToSteps = <Button size="sm" variant="ghost" icon="arrow-left" onClick={() => go({channel: channel.id, slug})}>Back to the steps</Button>;
