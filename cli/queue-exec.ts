@@ -62,7 +62,9 @@ export const createExecutor = (o: ExecutorOptions = {}): Executor => (job, {root
   const cmd = claude ? [bin, ...args] : (o.vpCommand?.(root, args) ?? [process.execPath, defaultVpBin(), ...(args[0] === '@studio-vp' ? args.slice(1) : args)]);
   out.write(`\n=== ${new Date().toISOString()} ${claude ? `${ag.id === 'claude' ? 'claude -p' : `${ag.bin} (${ag.label})`}` : `vp ${args.join(' ')}`}\n`);
   // No __pycache__ in the platform's skill folders when a run calls their Python helpers.
-  const childEnv = {...process.env, ...env, FORCE_COLOR: '0', PYTHONDONTWRITEBYTECODE: '1'};
+  // A vp step that runs Claude itself (the Watch gate's reviewers) uses the studio's Claude, not a bare `claude` on PATH:
+  // the studio finds Claude in the workspace (.bin/claude), which a vp child cannot see from the channel folder.
+  const childEnv = {...process.env, ...(!claude && o.claudeBin && !process.env.STUDIO_CLAUDE_BIN ? {STUDIO_CLAUDE_BIN: o.claudeBin} : {}), ...env, FORCE_COLOR: '0', PYTHONDONTWRITEBYTECODE: '1'};
   // stdin closed for every agent: Antigravity's -p can print nothing with an open stdin pipe (src/agents/google.ts).
   const child = spawn(cmd[0], cmd.slice(1), {cwd: root, env: claude ? ag.env(childEnv) : childEnv, stdio: ['ignore', 'pipe', 'pipe']});
   const readLine = ag.parser();
@@ -88,7 +90,8 @@ export const createExecutor = (o: ExecutorOptions = {}): Executor => (job, {root
   });
   child.stderr.on('data', (b: Buffer) => keep(b.toString()));
   const done = new Promise<{code: number | null; tail?: string; meta?: JobMeta}>((res) => {
-    child.on('error', (e) => { out.end(`\n${e.message}\n`); res({code: -1, tail: e.message}); });
+    // A spawn error (ENOENT) is followed by 'close': end the log once, or the second end throws and kills the process.
+    child.on('error', (e) => { if (!out.writableEnded) out.end(`\n${e.message}\n`); res({code: -1, tail: e.message}); });
     child.on('close', (code) => {
       // The lead's session now exists (or a crashed first run left it half made: "already in use"): resume from here on.
       if (lead.marker && (meta.session || /already in use|already exists/i.test(tail))) { try { writeFileSync(lead.marker, `${new Date().toISOString()}\n`); } catch { /* next run retries */ } }
@@ -114,7 +117,7 @@ export const createExecutor = (o: ExecutorOptions = {}): Executor => (job, {root
           }
         } catch { /* the run's result matters more than its ledger line */ }
       }
-      out.end(`=== exit ${code}\n`); res({code, tail: failureReason(tail), ...(claude ? {meta} : {})}); });
+      if (!out.writableEnded) out.end(`=== exit ${code}\n`); res({code, tail: failureReason(tail), ...(claude ? {meta} : {})}); });
   });
   return {pid: child.pid, done, kill: () => { stopTree(child, claude ? 'SIGINT' : 'SIGTERM'); }};
 };
