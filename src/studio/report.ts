@@ -6,6 +6,7 @@
  * Pure (tested in test/studio-report.test.ts); cli/studio.ts gathers the facts.
  */
 import type {AutopilotState, LeadState, RunState, VideoState} from './api-types';
+import {withoutPrompt} from './log';
 
 export type RepoFacts = {name: string; path: string; branch?: string; commit?: string; dirty?: number; version?: string};
 export type ReportInput = {
@@ -56,7 +57,7 @@ export const issueReport = (i: ReportInput): {title: string; text: string} => {
   L.push('');
   if (run?.log.length) {
     L.push(`## Log (last ${Math.min(LOG_LINES, run.log.length)} lines)`);
-    L.push(fence(run.log.filter((l) => !/^prompt:/.test(l)).slice(-LOG_LINES).join('\n')), '');
+    L.push(fence(withoutPrompt(run.log).slice(-LOG_LINES).join('\n')), '');
   }
   const calls = i.pilot?.decisions.slice(-10) ?? [];
   if (calls.length) {

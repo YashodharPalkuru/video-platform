@@ -41,8 +41,12 @@ export function ProfileMenu({ws, channel}: {ws: WorkspaceInfo; channel?: Channel
           </nav>
         )}
         <div className="st-menu-group">
+          {channel && <Text variant="caption" tone="secondary">{channel.name}</Text>}
           {channel && <a className="st-menu-item" href={href({channel: channel.id, slug: PAGE.profile})}><Icon name="user" size="sm" />Channel profile</a>}
           {channel && <a className="st-menu-item" href={href({channel: channel.id, slug: PAGE.skills})}><Icon name="file" size="sm" />Skills and rules</a>}
+        </div>
+        <div className="st-menu-group">
+          <Text variant="caption" tone="secondary">Studio</Text>
           <a className="st-menu-item" href={href({channel: PAGE.newChannel})}><Icon name="plus" size="sm" />New YouTube channel</a>
           <a className="st-menu-item" href={href({channel: PAGE.setup})}>
             <Icon name="settings" size="sm" /><span className="st-grow">Setup</span>
@@ -50,6 +54,7 @@ export function ProfileMenu({ws, channel}: {ws: WorkspaceInfo; channel?: Channel
           </a>
         </div>
         <div className="st-menu-group">
+          <Text variant="caption" tone="secondary">This browser</Text>
           <SegmentedControl label="Theme" fill value={preference} onChange={(v) => setTheme(v as 'light' | 'dark' | 'system')}
             options={[{value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}, {value: 'system', label: 'Auto', description: 'Follow the system setting'}]} />
         </div>

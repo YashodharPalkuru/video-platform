@@ -8,6 +8,7 @@ import {useConfirm} from '../parts/Confirm';
 import {Button, Icon, Text, useToast} from '../ui';
 import type {AutopilotState, StageId, StepState, VideoState} from '../../../src/studio/api-types';
 import {STAGES} from '../../../src/studio/steps';
+import {withoutPrompt} from '../../../src/studio/log';
 import type {VideoCtx} from './VideoPage';
 import {StatusIcon} from '../status';
 import {ago, langName} from '../format';
@@ -178,6 +179,9 @@ export function AutopilotBar({ctx}: {ctx: VideoCtx}) {
     if (ok) await cmd('restart');
   };
   const scope = video.steps.filter((s) => !['check', 'publish'].includes(s.id) && s.status !== 'skip');
+  /** The step Autopilot stopped on: the one thing the owner has to open when it says "needs you". */
+  const stoppedOn = p?.status === 'blocked' ? [...p.decisions].reverse().find((d) => d.verdict === 'stopped' && video.steps.some((s) => s.id === d.step))?.step : undefined;
+  const stoppedStep = video.steps.find((s) => s.id === stoppedOn);
   const done = scope.filter((s) => s.status === 'approved').length + (p?.status === 'done' ? 1 : 0);
   if (!p || p.status === 'stopped') return (
     <div className="st-pilot is-off">
@@ -197,14 +201,15 @@ export function AutopilotBar({ctx}: {ctx: VideoCtx}) {
       <div className="st-pilot-row">
         <Icon name={p.status === 'running' ? 'refresh-cw' : p.status === 'done' ? 'circle-check' : p.status === 'blocked' ? 'triangle-alert' : 'rocket'} />
         <div className="st-pilot-text">
-          <Text variant="body-s"><strong>{PILOT_WORD[p.status]}</strong> · step {Math.min(done + (p.status === 'running' ? 1 : 0), scope.length)} of {scope.length}</Text>
+          <Text variant="body-s"><strong>{PILOT_WORD[p.status]}</strong> · {done} of {scope.length} steps to the draft</Text>
           <Text variant="caption" tone="secondary">{p.message}</Text>
         </div>
         <div className="st-row">
           {p.status === 'running' && <Button size="sm" onClick={() => cmd('pause')}>Pause</Button>}
-          {(p.status === 'paused' || p.status === 'blocked') && <Button size="sm" variant="primary" icon="play" onClick={() => cmd('resume')}>{p.status === 'blocked' ? 'Try again' : 'Continue'}</Button>}
+          {stoppedStep && <Button size="sm" variant="primary" icon="arrow-right" onClick={() => ctx.open('steps', stoppedStep.id)}>Open {stoppedStep.name}</Button>}
+          {(p.status === 'paused' || p.status === 'blocked') && <Button size="sm" variant={stoppedStep ? 'secondary' : 'primary'} icon="play" onClick={() => cmd('resume')}>{p.status === 'blocked' ? 'Try again' : 'Continue'}</Button>}
           {p.status === 'done' && <Button size="sm" variant="primary" icon="play" onClick={() => ctx.open('watch')}>Watch the draft</Button>}
-          {(p.status === 'done' || p.status === 'paused' || p.status === 'blocked') && <Button size="sm" variant="ghost" icon="refresh-cw" onClick={startOver}>Start over from Topic</Button>}
+          {(p.status === 'done' || p.status === 'paused' || p.status === 'blocked') && <Button size="sm" variant="ghost" icon="refresh-cw" onClick={startOver} title="Takes back every approval and makes each step again, beginning with Topic.">Start over</Button>}
           {(p.status === 'running' || p.status === 'paused' || p.status === 'blocked') && <Button size="sm" variant="ghost" icon="stop" onClick={() => cmd('stop')}>Stop</Button>}
         </div>
       </div>
@@ -254,7 +259,7 @@ export function NowCard({ctx}: {ctx: VideoCtx}) {
     if (step.startsWith('review:')) return `Checking ${label.replace(/^Check | \(Autopilot\)$/g, '')} against its gate`;
     return `Working on ${label.replace(/ \((Claude|Autopilot)\)$/, '')}`;
   };
-  const line = (log: string[]) => log.filter((l) => !/^(prompt:|claude |=== |[✓✗■])/.test(l) && l.trim()).at(-1)?.replace(/^→ /, '').slice(0, 160);
+  const line = (log: string[]) => withoutPrompt(log).filter((l) => !/^(claude |=== |[✓✗■])/.test(l) && l.trim()).at(-1)?.replace(/^→ /, '').slice(0, 160);
   return (
     <section className={`st-now is-${live.length ? 'busy' : p?.status ?? 'idle'}`} aria-label="Now" aria-live="polite">
       <div className="st-now-head">
@@ -394,7 +399,7 @@ export function AutopilotView({ctx, onPick}: {ctx: VideoCtx; onPick: (id: string
         {live.length ? live.map((r) => (
           <div key={r.id} className="st-run st-run-running">
             <div className="st-row"><Icon name={r.runner === 'claude' ? 'zap' : 'play'} size="sm" /><Text variant="body-s"><strong>{r.label}</strong> · {r.status === 'queued' ? 'waiting for a free slot' : r.startedAt ? `started ${ago(r.startedAt)}` : 'starting'}</Text></div>
-            <pre className="st-log" tabIndex={0} aria-label={`${r.label} log`} aria-live="polite">{r.log.slice(-30).join('\n') || 'Starting…'}</pre>
+            <pre className="st-log" tabIndex={0} aria-label={`${r.label} log`} aria-live="polite">{withoutPrompt(r.log).slice(-30).join('\n') || 'Starting…'}</pre>
           </div>
         )) : <Text variant="body-s" tone="secondary">{video.autopilot?.message ?? 'Working'}</Text>}
       </div>

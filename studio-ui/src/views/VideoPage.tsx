@@ -80,7 +80,8 @@ export function VideoPage({channel, slug, route, onChanged}: {channel: ChannelIn
   const next = pickStep(video);
   const live = video.runs.filter((r) => r.status === 'running' || r.status === 'queued').length;
   const pane = <ActivityPane ctx={ctx} onClose={wide ? () => setPaneOpen(false) : undefined} />;
-  const auto = video.autopilot?.status === 'running';
+  /** The Autopilot bar already says what is needed while it runs or is stopped, so the Needs-you strip steps aside. */
+  const auto = video.autopilot?.status === 'running' || video.autopilot?.status === 'blocked';
   return (
     <div className={`st-video${wide && paneOpen ? ' has-pane' : ''}${roomy ? ' has-stages' : ''}${(tab === 'scenes' && route.item) || tab === 'watch' ? ' is-focus' : ''}`}>
       {roomy && (

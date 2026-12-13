@@ -96,7 +96,8 @@ export function ActivityPane({ctx, onClose}: {ctx: VideoCtx; onClose?: () => voi
         </header>
       )}
       <StageStrip video={ctx.video} />
-      <NowCard ctx={ctx} />
+      {/* While Autopilot runs, Steps shows the same "Now" with its log: not twice. */}
+      {ctx.video.autopilot?.status !== 'running' && <NowCard ctx={ctx} />}
       <LeadCard ctx={ctx} />
       {p && p.decisions.length > 0 && (
         <div className="st-pane-runs">
@@ -131,7 +132,7 @@ export function AnswerView({m, onAct}: {m: ChatMessage; onAct: (i: number, appro
     finally { setBusy(null); }
   };
   if (m.status === 'thinking') return (
-    <div className="st-chat-msg is-claude is-thinking"><Text variant="body-s"><span className="st-dots" aria-hidden="true" /> Thinking</Text>{m.progress && <Text variant="caption" tone="secondary" className="st-mono">{m.progress}</Text>}</div>
+    <div className="st-chat-msg is-claude is-thinking"><Text variant="body-s"><span className="st-think" aria-hidden="true" /> Thinking</Text>{m.progress && <Text variant="caption" tone="secondary" className="st-mono">{m.progress}</Text>}</div>
   );
   return (
     <div className={`st-chat-msg is-claude${m.status === 'failed' ? ' is-failed' : ''}`}>
