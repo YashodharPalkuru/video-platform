@@ -345,6 +345,8 @@ console.log(JSON.stringify({type: 'result', result: 'done', session_id: 's1', to
     assert.equal(fullRun.model, 'claude-opus-5-5', 'the run records the model that actually ran');
     await done(runner.start({...o, step: 'visuals', review: {files: ['videos/v/storyboard.json'], scenes: ['s3']}}).id);
     await done(runner.start({...o, step: 'script', review: {files: ['videos/v/script.md']}}).id);
+    // Script has the lead (workers start fresh), but a run a lost connection cut off continues its own session.
+    await done(runner.start({...o, step: 'script', extra: {instruction: 'continue', resume: 'cut-9'}}).id);
     const calls = readFileSync(argsLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as string[]);
     const flag = (a: string[], f: string) => (a.includes(f) ? a[a.indexOf(f) + 1] : undefined);
     const [fix, full, review, leadReview] = calls;
@@ -359,6 +361,7 @@ console.log(JSON.stringify({type: 'result', result: 'done', session_id: 's1', to
     assert.match(review[1], /re-check after a scoped fix/);
     assert.equal(flag(leadReview, '--model'), 'haiku', 'models.lead (script has the lead)');
     assert.ok(leadReview.includes('--session-id') || leadReview.includes('--resume'));
+    assert.equal(flag(calls[4], '--resume'), 'cut-9', 'extra.resume wins over the fresh start a lead gives');
     assert.ok(existsSync(argsLog));
   } finally { if (prev !== undefined) process.env.STUDIO_CLAUDE_MODEL = prev; }
 });
@@ -407,4 +410,27 @@ test('driver: Continue keeps approved steps; Start over takes the approvals back
   assert.equal(p.status, 'running');
   assert.ok(!p.redo!.topic && p.redo!.research && p.redo!.script, 'Topic started; the others still have to run again');
   assert.match(p.decisions.at(-2)!.reason + p.decisions.at(-1)!.reason, /Starting over from Topic/);
+});
+
+test('lost connection: Autopilot stops at once with a plain message; Try again continues the cut-off session', () => {
+  const cut = "retrying (unknown) attempt 10\n✗ API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)".split('\n');
+  const v = video({topic: approved(), research: approved(), script: approved(), claims: approved(), thumbnail: approved(), visuals: {status: 'todo', outputs: []}});
+  const failed = run('visuals', 'failed', {id: 'q1', session: 'sess-1', log: cut});
+  const p = newPilot('c', 'v');
+  p.tries.visuals = 1;
+  // First: blocked, no new run, and the message names the connection (not "exit 1").
+  const a = autopilotTick(v, [failed], p);
+  assert.deepEqual(kinds(a), ['block']);
+  assert.match((a[0] as {message: string}).message, /No connection to Claude's API.*continues where it stopped/);
+  // The owner presses Try again: the same session continues, with no lead brief and a short note.
+  p.resumedAt = new Date(T0 + 60_000).toISOString();
+  const b = autopilotTick(v, [failed], p);
+  const r = b.find((x) => x.kind === 'run') as Extract<typeof b[number], {kind: 'run'}>;
+  assert.equal(r.step, 'visuals');
+  assert.equal(r.resume, 'sess-1');
+  assert.match(r.instruction!, /cut off by a lost connection/);
+  // A failure that is not the network keeps the old behaviour (a new try with what went wrong).
+  const other = run('visuals', 'failed', {id: 'q2', session: 'sess-2', log: ['TypeError: x is not a function']});
+  const c = autopilotTick(v, [other], newPilot('c', 'v'));
+  assert.ok(!(c.find((x) => x.kind === 'run') as {resume?: string}).resume);
 });
