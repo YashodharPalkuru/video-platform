@@ -364,6 +364,21 @@ Earlier gates added with it:
   the v1.2 rules `maxGroundRun`, `minGrounds` 4 and `sectionChangesGround` are off by default. In the 13 Dec reel all
   three blind critics read a ground per section as a template carousel; the reference stays on one paper ground.
 
+**Motion accuracy and variety (`src/standard/motion.ts`).** `film_measure.py` also finds what moved: onsets (10 a
+second at 64×36, a sample where clearly more of the frame changes than just before) and events classed by shape
+(swap, build, travel, local, ambient = motion lasting over 3 s). They are compared with what the storyboard declares
+(scene `motion.beats` and `acts`, resolved through the plan's markers and words):
+
+| Measure | Default | Why |
+|---|---|---|
+| Declared moves that land within 0.5 s of their word | ≥ 80% | a beat nobody can see is not a beat |
+| Moves with no word behind them, a minute | ≤ 4 | timers, loops and label swaps irritate |
+| Kinds of motion on screen | ≥ 3 | ideas arrive in different ways |
+| Share of the most used kind | ≤ 60% | |
+| Time in looping or drifting motion | ≤ 25% | it hides the real moves |
+
+Round 0 of the 13 Dec reel: 56% on time, 69% local changes.
+
 `vp film <video> --brief` also writes one critic brief per blind reviewer: frames every 2 s, the narration, the
 measures table and the reference's description; each scores the areas in `FILM_AREAS` (hook, picture variety, motion
 that means something, real media, text, sound, presenter or running example, ending, overall) from 0 to 10.
