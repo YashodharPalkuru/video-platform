@@ -35,7 +35,7 @@ export type Action =
   | {kind: 'unapprove'; step: string}
   | {kind: 'note'; decision: PilotDecision}
   | {kind: 'block'; step: string; message: string}
-  | {kind: 'pause'; message: string}
+  | {kind: 'pause'; message: string; long?: string}
   | {kind: 'done'; message: string};
 
 const ok = (s?: StepState) => !!s && (s.status === 'approved' || s.status === 'skip');
@@ -161,7 +161,7 @@ export const PRE_REVIEW: Record<string, string> = {script: 'claims'};
  * is ready. Steps run side by side when their needs allow (Visuals with Thumbnail, a language's voice with another's
  * translation).
  */
-export type PilotConfig = {pauseAfter: string[]; maxFixes: number};
+export type PilotConfig = {pauseAfter: string[]; maxFixes: number; maxRunMinutes?: number};
 export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cfg: PilotConfig = {pauseAfter: [], maxFixes: MAX_FIXES}, now = new Date().toISOString()): Action[] => {
   const acts: Action[] = [];
   const MAX = cfg.maxFixes;
@@ -195,6 +195,18 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
     return true;
   };
   const nowMs = Date.parse(now);
+  // A Claude step running far longer than a step should (a worker that wandered into another step's job): pause and
+  // ask, once per run. The run itself is left alone: stopping it would throw its work away.
+  const cap = cfg.maxRunMinutes ?? 0;
+  const slow = cap > 0 ? runs.find((r) => r.status === 'running' && r.runner === 'claude' && r.startedAt && AUTOPILOT_SCOPE.includes(r.step)
+    && nowMs - Date.parse(r.startedAt) > cap * 60_000 && !p.long?.includes(r.id)) : undefined;
+  if (slow) {
+    const mins = Math.round((nowMs - Date.parse(slow.startedAt!)) / 60_000);
+    const name = by(slow.step)?.name ?? slow.step;
+    acts.push({kind: 'note', decision: {step: slow.step, at: now, verdict: 'warning', reason: `${name} has been running ${mins} min (limit ${cap})`}});
+    acts.push({kind: 'pause', long: slow.id, message: `${name} has been running ${mins} min, longer than the ${cap} min this channel allows. It is still working and nothing is lost. Continue lets it finish and carries on; Stop ends it.`});
+    return acts;
+  }
   const settled = (src: StepState) => nowMs - (src.updated ?? 0) > SETTLE_S * 1000;
   for (const id of AUTOPILOT_SCOPE) {
     const s = by(id);

@@ -122,6 +122,8 @@ you** lists every approval with its reason (each can be undone; undo pauses Auto
 - A failed gate or review sends the owning step back **with the failures as its instruction**, at most
   `autopilot.maxFixes` times (default 2); a failed Claude run retries with what went wrong. Then it stops for you.
   A sign-in error or a failing vp command stops at once (a blind retry would fail the same way).
+- A Claude step that runs longer than `autopilot.maxRunMinutes` (default 45; 0 = off) pauses Autopilot once and asks
+  you. The run is not stopped: **Continue** lets it finish and carries on, **Stop** ends it.
 - When an upstream output changes, the steps made from it are unapproved and run again, after 60 s of quiet.
 - Always stops for you: paid voice, the final render, Check (sign-offs), Publish pack, any upload. Its approvals are
   by `autopilot`, which is never a sign-off in claims.json and never passes a credit gate.

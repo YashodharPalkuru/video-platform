@@ -434,3 +434,12 @@ test('lost connection: Autopilot stops at once with a plain message; Try again c
   const c = autopilotTick(v, [other], newPilot('c', 'v'));
   assert.ok(!(c.find((x) => x.kind === 'run') as {resume?: string}).resume);
 });
+
+test('visuals prompts tell the worker to stop once pace and validate pass (no renders, no probes)', () => {
+  const base = {step: {id: 'visuals', name: 'Visuals', gate: 'g', skill: 'video-visuals'}, slug: 'v', videosDir: 'videos', runId: 'r', comments: [], langs: ['en'], vp: 'vp'};
+  assert.match(claudePrompt(base), /When to stop: once vp pace v and vp validate v pass[\s\S]*Do not render stills or video/);
+  assert.doesNotMatch(claudePrompt({...base, step: {id: 'script', name: 'Script', gate: 'g'}}), /When to stop/);
+  const scoped = scopedPrompt({step: base.step, slug: 'v', videosDir: 'videos', runId: 'r', scenes: ['a'], instruction: 'x', langs: ['en'], vp: 'vp'} as any);
+  assert.match(scoped, /vp pace v/);
+  assert.match(scoped, /Do not render stills or video/);
+});

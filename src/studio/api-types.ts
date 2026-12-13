@@ -112,6 +112,8 @@ export type AutopilotState = {
   decisions: AutopilotDecision[]; runs: string[];
   /** Start over from Topic: steps that must run once more even though their outputs exist. A step leaves the list when its run starts. */
   redo?: Record<string, boolean>;
+  /** Run ids Autopilot already paused for running past autopilot.maxRunMinutes (asked once per run). */
+  long?: string[];
   /** Last Start/Continue/Try again: runs that failed before it no longer stop Autopilot (the owner asked to try again). */
   resumedAt?: string;
   /** Claude steps waiting for their brief from the video lead (src/studio/lead.ts): the brief run and the run to start after it. */
