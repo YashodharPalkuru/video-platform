@@ -24,6 +24,7 @@ import {mkdtempSync, readdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {swiftTool} from './media-tools';
 import {textStats, type FilmText} from '../src/standard/film';
+import {declaredBeats, motionChecks, motionStats, type MotionStats, type MotionTrack} from '../src/standard/motion';
 import {frameText, type TextFrame, type TextLine} from '../src/standard/frames';
 
 /**
@@ -60,11 +61,19 @@ const filmConf = () => {
   return {ref: f.reference as FilmReference | undefined, limits, anchor};
 };
 
-export function runFilm(video: string, o: {json?: boolean; save?: string; from?: number; to?: number} = {}) {
+export function runFilm(video: string, o: {json?: boolean; save?: string; from?: number; to?: number; plan?: string; sb?: unknown} = {}) {
   const {ref, limits} = filmConf();
-  const m: FilmMeasures & {text?: FilmText} = measureFilm(video, o.from, o.to);
+  const m: FilmMeasures & {text?: FilmText; motion?: MotionStats} = measureFilm(video, o.from, o.to);
   if (!process.argv.includes('--no-text')) m.text = measureText(video, limits.smallText, o.from ?? 0, o.to, limits.maxTextLayers);
   const j = judgeFilm(m, limits, ref);
+  // Motion accuracy and variety: what the storyboard declares against what the render shows (src/standard/motion.ts).
+  const track = (m.picture as {motion?: MotionTrack}).motion;
+  if (track && o.plan && existsSync(o.plan)) {
+    const plan = JSON.parse(readFileSync(o.plan, 'utf8'));
+    m.motion = motionStats(track, declaredBeats(plan, o.sb as never), m.duration);
+    const mc = motionChecks(m.motion, limits as never);
+    j.checks.push(...mc); j.ok = j.ok && mc.every((c) => c.ok);
+  }
   const out = {video, reference: ref?.name ?? null, ok: j.ok, measures: m, checks: j.checks};
   if (o.save) writeFileSync(o.save, JSON.stringify(out, null, 2));
   if (o.json) console.log(JSON.stringify(out));
@@ -89,7 +98,7 @@ if (isMain(import.meta.url)) {
     const dir = resolve(OUT(), sb.meta.slug, lang);
     const video = join(dir, `${sb.meta.slug}-${lang}${draft ? '-draft' : ''}.mp4`);
     if (!existsSync(video)) { console.error(`no render at ${video}: run vp render first`); process.exit(2); }
-    r = runFilm(video, {json, save: join(dir, `film${draft ? '-draft' : ''}.json`)});
+    r = runFilm(video, {json, save: join(dir, `film${draft ? '-draft' : ''}.json`), plan: join(dir, 'plan.json'), sb});
     if (process.argv.includes('--brief')) {
       const fd = join(dir, 'film'); rmSync(fd, {recursive: true, force: true}); mkdirSync(join(fd, 'frames'), {recursive: true});
       execFileSync('ffmpeg', ['-v', 'error', '-i', video, '-vf', 'fps=1,scale=1280:720', join(fd, 'frames', 't%03d.png')]);

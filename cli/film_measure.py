@@ -80,6 +80,66 @@ def flatness(o, dur):
     return {'fps': FLAT_FPS, 'std': out}
 
 
+MW, MH, MFPS = 64, 36, 10  # motion events: finer grid and rate than the reference measure
+PIX = 24                   # a pixel changed if its mean |dRGB| is over this
+MIN_AREA = 0.004           # a sample moves if this share of pixels changed
+
+
+def motion(o, dur):
+    """Motion events on the render, 10 a second at 64x36: runs of samples where part of the frame changes.
+    Each event: start/end (s), peak area (share of frame), union box area, centroid travel (share of width), kind.
+    Kinds by shape: swap (most of the frame changes at once), build (the changed region keeps growing: draw, reveal,
+    fill), travel (a small region moves across the frame), local (a small region changes in place: highlight, count)."""
+    d = run(['ffmpeg', '-v', 'error', '-ss', str(o['from']), '-t', str(dur), '-i', o['file'],
+             '-vf', f'fps={MFPS},scale={MW}:{MH}:flags=area', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])
+    F = MW * MH * 3
+    frames = [d[k * F:(k + 1) * F] for k in range(len(d) // F)]
+    samples = []
+    for k in range(1, len(frames)):
+        a, b = frames[k - 1], frames[k]
+        xs, ys = [], []
+        for i in range(0, F, 3):
+            if (abs(a[i] - b[i]) + abs(a[i + 1] - b[i + 1]) + abs(a[i + 2] - b[i + 2])) / 3 > PIX:
+                px = i // 3
+                xs.append(px % MW); ys.append(px // MW)
+        area = len(xs) / (MW * MH)
+        samples.append((k / MFPS, area, (min(xs), min(ys), max(xs), max(ys)) if xs else None,
+                        (sum(xs) / len(xs) / MW, sum(ys) / len(ys) / MH) if xs else None))
+    events, cur = [], None
+    for t, area, box, c in samples:
+        if area >= MIN_AREA:
+            if cur and t - cur['last'] <= 0.21:
+                cur['last'] = t; cur['peak'] = max(cur['peak'], area); cur['areas'].append(area)
+                bx = cur['box']; cur['box'] = (min(bx[0], box[0]), min(bx[1], box[1]), max(bx[2], box[2]), max(bx[3], box[3]))
+                cur['cs'].append(c)
+            else:
+                if cur: events.append(cur)
+                cur = {'start': t - 1 / MFPS, 'last': t, 'peak': area, 'areas': [area], 'box': box, 'cs': [c]}
+    if cur: events.append(cur)
+    out = []
+    for e in events:
+        bx = e['box']
+        union = (bx[2] - bx[0] + 1) * (bx[3] - bx[1] + 1) / (MW * MH)
+        cs = e['cs']
+        travel = math.hypot(cs[-1][0] - cs[0][0], cs[-1][1] - cs[0][1])
+        n = len(e['areas'])
+        if e['last'] - e['start'] > 3 and e['peak'] < 0.45: kind = 'ambient'  # moves for seconds on end: not a beat
+        elif e['peak'] > 0.45: kind = 'swap'
+        elif travel > 0.12 and e['peak'] < 0.12: kind = 'travel'
+        elif n >= 3 and union > 2.5 * e['peak'] and e['peak'] < 0.3: kind = 'build'
+        else: kind = 'local'
+        out.append({'start': round(o['from'] + e['start'], 2), 'end': round(o['from'] + e['last'], 2), 'peak': round(e['peak'], 3),
+                    'union': round(union, 3), 'travel': round(travel, 2), 'kind': kind})
+    # Onsets: a sample where clearly more of the frame changes than just before (a beat landing), even inside ambient motion.
+    onsets, areas = [], [a for _, a, _, _ in samples]
+    for k, (t, a, _, _) in enumerate(samples):
+        before = areas[max(0, k - 4):k]
+        base = sum(before) / len(before) if before else 0
+        if a >= 0.01 and a > 3 * max(base, 0.003) and (not onsets or t - onsets[-1]['t'] > 0.3):
+            onsets.append({'t': round(o['from'] + t - 1 / MFPS, 2), 'area': round(a, 3)})
+    return {'fps': MFPS, 'events': out, 'onsets': onsets}
+
+
 def sound(o, dur):
     d = run(['ffmpeg', '-v', 'error', '-ss', str(o['from']), '-t', str(dur), '-i', o['file'], '-vn', '-ac', '1', '-ar', '8000', '-f', 's16le', '-'])
     n = len(d) // 2
@@ -123,7 +183,7 @@ def main():
     o = args()
     total = float(run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', o['file']]))
     dur = (o['to'] if o['to'] is not None else total) - o['from']
-    print(json.dumps({'file': o['file'], 'from': o['from'], 'duration': round(dur, 1), 'picture': {**picture(o, dur), 'flat': flatness(o, dur)}, 'sound': sound(o, dur)}))
+    print(json.dumps({'file': o['file'], 'from': o['from'], 'duration': round(dur, 1), 'picture': {**picture(o, dur), 'flat': flatness(o, dur), 'motion': motion(o, dur)}, 'sound': sound(o, dur)}))
 
 
 if __name__ == '__main__':
