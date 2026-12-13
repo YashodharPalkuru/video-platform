@@ -18,6 +18,7 @@ import type {Channel} from '../src/schema/channel';
 import {QueueStore, newQueueId, runQueue, slotFor, type JobSpec, type QueueOrigin, type QueueSpec, type QueueView} from '../src/queue';
 import {createExecutor} from './queue-exec';
 import {routedExecutor} from './run-exec';
+import {standardFor} from '../src/standard';
 import {modelFor, type ModelsConfig, type ModelRole} from '../src/models/config';
 import {scopedPrompt} from '../src/studio/scope';
 import {claudeBin, claudeStatus, type ClaudeStatus} from '../src/studio/setup';
@@ -202,6 +203,7 @@ export class Runner {
           changesNote: (() => { const d = readApprovals(join(vdir, 'approvals.json')).steps[step.id]; return d?.status === 'changes' ? d.note : undefined; })(),
           instruction: o.extra?.instruction?.slice(0, 4000),
           vp: this.vpForClaude(), later: laterNames(step.id),
+          ...(step.id === 'visuals' ? {pace: {maxBeatGapS: standardFor(ch.standard).pace.maxBeatGapS}} : {}),
           // A worker gets the lead's brief (Autopilot) or, when the owner starts it, the lead's notes.
           ...(leadOn ? {lead: o.leadBrief ? {brief: o.leadBrief} : {notes: this.leads(o.root, ch).get(o.slug)?.notes || undefined}} : {}),
         });

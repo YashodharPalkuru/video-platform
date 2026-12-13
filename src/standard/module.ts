@@ -8,6 +8,7 @@ export default defineModule({
   order: 25,
   docs: 'docs/standard.md',
   commands: [
+    {name: 'pace', file: 'pace', usage: ['vp pace <video> [--lang en] [--all] [--json]  pace check on the storyboard: longest stretch without a new visual beat, per scene']},
     {name: 'variety', file: 'variety', usage: ['vp variety <video> [--json]    variety gate on the storyboard: grounds, layouts, transitions at sections']},
     {name: 'library', file: 'library', usage: ['vp library <video> [--json]    library usage: grounds, layouts, media used vs available (report)', 'vp library --catalogue          every ground, layout and media component with when to use it']},
     {name: 'audit', file: 'audit', usage: ['vp audit <video> [--lang en] [--draft]  blind design audit: frames, sheet, one brief per auditor (median of the panel)']},

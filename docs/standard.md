@@ -22,7 +22,7 @@ until it read as "a video, not a PowerPoint". The reference measurements live in
 |---|---|---|
 | `version` | `1.2` | |
 | `pace.maxFrozenS` | 1.5 s | yes, fails a final render |
-| `pace.maxBeatGapS` | 2.8 s | yes, fails a final render |
+| `pace.maxBeatGapS` | 2.8 s | yes, fails a final render. On the storyboard, before any voice: `vp pace <video>` (the check the studio runs at Visuals) |
 | `pace.maxWpm` | 160 words a minute of speech | yes (from the voice timing), fails a final render; `null` = not checked |
 | `framing.solid` | `[0.08, 0.15]` (8–15% of the screen) | yes; `null` = not checked |
 | `framing.focalBand` | `[0.45, 0.55]` (centre of content, across) | yes; `null` = not checked |

@@ -276,3 +276,41 @@ test('autopilot: Claude\'s usage limit stops at once with the reset time, no ret
   assert.equal(acts.at(-1)!.kind, 'block', JSON.stringify(acts));
   assert.match((acts.at(-1) as any).message, /usage limit is reached \(resets 12:10am \(Asia\/Calcutta/);
 });
+
+test('pace gate: the fix names every failing scene, however many, and points at vp pace', () => {
+  const p = plan(Array.from({length: 30}, () => ({frames: 300})));
+  const g = paceGate(p, std, {estimated: true, at: 'visuals'});
+  assert.equal(g.scenes!.length, 30);
+  for (const id of g.scenes!) assert.ok(g.fix!.instruction.includes(`${id} 10s`), `${id} is in the instruction`);
+  assert.ok(!/and \d+ more/.test(g.fix!.instruction), 'no scene is left out of the fix');
+  assert.match(g.fix!.instruction, /30 scenes break it/);
+  assert.match(g.fix!.instruction, /vp pace/);
+  assert.ok(g.fix!.instruction.length < 4000, 'fits the worker prompt (instructions are cut at 4000 characters)');
+});
+
+test('vp pace: the same check from the command line, exit 1 when a scene is too long without a beat', async () => {
+  const {spawnSync} = await import('node:child_process');
+  const {cpSync, mkdtempSync, readFileSync, writeFileSync} = await import('node:fs');
+  const {tmpdir} = await import('node:os');
+  const {join} = await import('node:path');
+  const {fileURLToPath} = await import('node:url');
+  const root = join(mkdtempSync(join(tmpdir(), 'pace-cli-')), 'chan');
+  cpSync(fileURLToPath(new URL('../examples/minimal', import.meta.url)), root, {recursive: true});
+  const vp = fileURLToPath(new URL('../cli/vp.mjs', import.meta.url));
+  const run = (...a: string[]) => spawnSync(process.execPath, [vp, 'pace', 'hello', ...a], {cwd: root, encoding: 'utf8'});
+  const ok = run();
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+  assert.match(ok.stdout, /2 of 2 scenes pass/);
+  // A long narration with no beat inside the scene: fails, and names the scene.
+  const f = join(root, 'videos', 'hello', 'storyboard.json');
+  const sb = JSON.parse(readFileSync(f, 'utf8'));
+  const first = sb.scenes[0];
+  first.narration.en = Array.from({length: 40}, () => 'word').join(' ');
+  for (const k of Object.keys(first.props ?? {})) if (/^(at|.+At)$/.test(k)) delete first.props[k];
+  writeFileSync(f, JSON.stringify(sb));
+  const bad = run('--json');
+  assert.equal(bad.status, 1, bad.stdout + bad.stderr);
+  const j = JSON.parse(bad.stdout);
+  assert.equal(j.ok, false);
+  assert.ok(j.failing.includes(first.id));
+});
