@@ -151,7 +151,7 @@ Redoing an existing storyboard: edit it in place and keep every other language's
 
 1. Every sentence is covered.
 2. Real thing before diagram.
-3. `vp variety` passes (grounds per section, runs ≤ 3, 4+ grounds, transitions into sections, layout share ≤ 20%, media in ≥ 20% of scenes, ≤ 6 scenes without media); `vp media check` passes; `vp library` shows 3+ layouts. ≤2 same shot types in a row; one big beat per clause. After render: the visual standard check `vp render` prints passes (platform defaults frozen ≤ 1.5 s, gap ≤ 2.8 s, solid 8–15%, centre 45–55%, merged with `channel.yaml standard` overrides). A final render that fails it stops.
+3. `vp pace` passes (no scene goes longer than the standard's limit without a new visual beat; it is the check the studio runs on the storyboard as soon as this step ends, so run it before you finish). `vp variety` passes (grounds per section, runs ≤ 3, 4+ grounds, transitions into sections, layout share ≤ 20%, media in ≥ 20% of scenes, ≤ 6 scenes without media); `vp media check` passes; `vp library` shows 3+ layouts. ≤2 same shot types in a row; one big beat per clause. After render: the visual standard check `vp render` prints passes (platform defaults frozen ≤ 1.5 s, gap ≤ 2.8 s, solid 8–15%, centre 45–55%, merged with `channel.yaml standard` overrides). A final render that fails it stops.
 4. One accent per scene; design frame followed; real assets treated per playbook.
 5. Gaps classed and sized.
 6. Assets licensed and attributed; nothing banned.

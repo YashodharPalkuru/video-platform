@@ -22,6 +22,7 @@ import {adapter, skillByPath, type AgentId, type ModelRef} from '../src/agents';
 import {agentBin, agentStatus, type AgentStatus} from '../src/agents/setup';
 import type {AgentsConfig} from '../src/agents/config';
 import {routedExecutor} from './run-exec';
+import {standardFor} from '../src/standard';
 import {scopedPrompt} from '../src/studio/scope';
 import {claudeBin, claudeStatus, type ClaudeStatus} from '../src/studio/setup';
 
@@ -226,6 +227,7 @@ export class Runner {
           changesNote: (() => { const d = readApprovals(join(vdir, 'approvals.json')).steps[step.id]; return d?.status === 'changes' ? d.note : undefined; })(),
           instruction: o.extra?.instruction?.slice(0, 4000),
           vp: this.vpForClaude(), later: laterNames(step.id),
+          ...(step.id === 'visuals' ? {pace: {maxBeatGapS: standardFor(ch.standard).pace.maxBeatGapS}} : {}),
           ...(ag.skills === 'path' && step.skill ? {skillRef: skillByPath(this.opts.platform, step.skill)} : {}),
           // A worker gets the lead's brief (Autopilot) or, when the owner starts it, the lead's notes.
           ...(leadOn ? {lead: o.leadBrief ? {brief: o.leadBrief} : {notes: this.leads(o.root, ch).get(o.slug)?.notes || undefined}} : {}),

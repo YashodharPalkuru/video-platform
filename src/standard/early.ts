@@ -51,6 +51,9 @@ export const beatGaps = (plan: Plan) => plan.scenes.map((s) => {
   return {id: s.id, seconds: +(longest / plan.fps).toFixed(1), from: +(from / plan.fps).toFixed(1), sceneSeconds: +(s.durationInFrames / plan.fps).toFixed(1)};
 });
 
+/** How the pace check counts, in words a storyboard author can act on (worker prompt, gate instruction, vp pace). */
+export const PACE_RULE = 'A beat is a moment something new appears: the cut into the scene, each time prop (`at`, or a name ending in `At`) whose time falls inside the scene, and each sound cue. The longest stretch between two beats (or a beat and the scene end) is what is measured; before the voice exists a scene\'s length is estimated from its narration.';
+
 const list = (xs: string[], n = 6) => xs.length > n ? `${xs.slice(0, n).join('; ')}; and ${xs.length - n} more` : xs.join('; ');
 
 /**
@@ -65,8 +68,11 @@ export const paceGate = (plan: Plan, std: Standard, o: {estimated: boolean; at: 
   const wpm = o.estimated ? undefined : speechWpm(plan);
   const fastWpm = wpm != null && std.pace.maxWpm != null && wpm > std.pace.maxWpm;
   if (fastWpm) fails.unshift(`narration ${wpm} wpm, limit ${std.pace.maxWpm}`);
+  // Every failing scene is named, in a short form: a fix can only reach the scenes it is told about (a list cut at
+  // 20 left the rest failing on the next check).
+  const named = long.map((g) => `${g.id} ${g.seconds}s${g.from ? ` from ${g.from}s` : ''} of ${g.sceneSeconds}s`).join('; ');
   const instruction = long.length
-    ? `The visual standard allows at most ${max}s without a new visual beat and ${std.pace.maxFrozenS}s of a frozen frame. These scenes break it${o.estimated ? ' (estimated from the script length)' : ''}: ${list(fails.filter((f) => !f.startsWith('narration')), 20)}. In storyboard.json give each one more beats (time props such as at / revealAt tied to narration markers, builds, counters, sound cues) or split it into shorter scenes. Keep motion.drift on. Do not change the narration.`
+    ? `The visual standard allows at most ${max}s without a new visual beat and ${std.pace.maxFrozenS}s of a frozen frame. ${long.length} scene${long.length > 1 ? 's' : ''} break it${o.estimated ? ' (estimated from the script length)' : ''}, as "scene longest-gap from-when of scene-length": ${named}. ${PACE_RULE} \`vp pace <video>\` runs this same check: run it after your edits until it passes. In storyboard.json give each one more beats (time props such as at / revealAt tied to narration markers, builds, counters, sound cues) or split it into shorter scenes. Keep motion.drift on. Do not change the narration.`
     : '';
   return {
     at: o.at, lang: o.lang, ok: fails.length === 0, fails,
