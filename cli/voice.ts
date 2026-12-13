@@ -227,8 +227,11 @@ if (isMain(import.meta.url)) {
     const ch = loadChannel();
     const prev = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
     const slug = basename(dirname(file));
-    const r = seedStoryboard(parseBeats(readFileSync(beats, 'utf8')), prev, {slug, title: slug.replace(/-/g, ' '), base: ch.baseLanguage, langs: [ch.baseLanguage]});
-    if (!prev || r.added.length || r.removed.length || r.changed.length) {
+    const rows = parseBeats(readFileSync(beats, 'utf8'));
+    // A beat sheet with no scene table (notes only) never replaces the storyboard.
+    const r = rows.length ? seedStoryboard(rows, prev, {slug, title: slug.replace(/-/g, ' '), base: ch.baseLanguage, langs: [ch.baseLanguage]}) : null;
+    if (!rows.length && !prev) console.error(`${beats} has no scene table (| scene-id | narration | ...): nothing to voice`);
+    if (r && (!prev || r.added.length || r.removed.length || r.changed.length)) {
       writeFileSync(file, JSON.stringify(r.sb, null, 2) + '\n');
       console.log(`storyboard ${prev ? 'synced' : 'seeded'} from beats.md: ${r.sb.scenes.length} scenes${r.added.length ? `, ${r.added.length} new` : ''}${r.changed.length ? `, ${r.changed.length} lines changed` : ''}${r.removed.length ? `, ${r.removed.length} removed` : ''}`);
     }

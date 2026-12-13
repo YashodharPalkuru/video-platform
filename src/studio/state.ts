@@ -215,7 +215,9 @@ export const stepState = (root: string, ch: Channel, slug: string, langs: string
   const d: DecisionState = decisionState(decision, print);
   // The studio's starter brief (New video) is a placeholder, not the Topic step's work.
   const starter = step.id === 'topic' && outputs.length === 1 && readFileSync(join(root, outputs[0].path), 'utf8').includes(STARTER_MARK);
-  const status: StepStatus = skip ? 'skip' : d !== 'none' ? d : outputs.length && !starter ? 'review' : 'todo';
+  // Voice first: a storyboard with Draft scenes is the beat sheet's seed (Voice wrote it), not Visuals' work.
+  const seeded = step.id === 'visuals' && outputs.some((o) => o.path.endsWith('storyboard.json') && /"component":\s*"Draft"/.test(readFileSync(join(root, o.path), 'utf8')));
+  const status: StepStatus = skip ? 'skip' : d !== 'none' ? d : outputs.length && !starter && !seeded ? 'review' : 'todo';
   return {
     id: step.id, name: step.name, runner: step.runner, skill: step.skill, vp: step.vp, gate: step.gate,
     status, decision, fingerprint: print, outputs, missing,

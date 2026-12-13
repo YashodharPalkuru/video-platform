@@ -9,7 +9,7 @@ export type BeatRow = {id: string; narration: string};
 export const parseBeats = (md: string): BeatRow[] => md.split('\n')
   .map((l) => l.trim()).filter((l) => l.startsWith('|'))
   .map((l) => l.slice(1, l.endsWith('|') ? -1 : undefined).split('|').map((c) => c.trim()))
-  .filter((c) => /^[a-z][a-z0-9_]*-\d{1,3}[a-z]?$/.test(c[0] ?? '') && (c[1] ?? '').length > 0)
+  .filter((c) => /^[a-z][a-z0-9_-]*$/.test(c[0] ?? '') && (c[1] ?? '').length > 0)
   .map((c) => ({id: c[0], narration: c[1]}));
 
 type Scene = {id: string; section?: string; component: string; narration?: Record<string, string>; props?: unknown; [k: string]: unknown};
