@@ -61,7 +61,8 @@ const stop = (code, msg) => { if (msg) console.log(msg); server.kill('SIGTERM');
 
 for (let i = 0; ; i++) { try { await call('/setup'); break; } catch { if (i > 60) stop(1, `studio did not start:\n${serverOut}`); await sleep(500); } }
 const id = ch.split('/').at(-1);
-const made = await call(`/channels/${id}/videos`, {title: 'E2E demo'});
+// Both of the example channel's languages: the run covers Localize and the second voice lane (a new video defaults to the base language only).
+const made = await call(`/channels/${id}/videos`, {title: 'E2E demo', languages: ['en', 'es']});
 console.log(`studio :${port} · channel ${id} · video ${made.slug} · agent ${agent} · autopilot ${made.autopilot}`);
 if (!made.autopilot) stop(1, 'Autopilot did not start (is the fake agent seen as signed in?)');
 
