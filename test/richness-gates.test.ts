@@ -34,7 +34,8 @@ test('media gate: missing/blocked files go back to Visuals; files that need a pe
   assert.match(bad.fix!.instruction, /vp media get/);
   const pause = mediaGate({ok: true, needsPerson: true, items: [{path: 'media/b.jpg', status: 'pause', reasons: ['shows a person']}]});
   assert.equal(pause.ok, false);
-  assert.equal(pause.fix, null);
+  assert.equal(pause.fix?.step, 'visuals', 'Visuals first tries a cleared swap');
+  assert.match(pause.fix!.instruction, /media\/b\.jpg: shows a person[\s\S]*owner then clears it/);
   assert.match(pause.advice!, /vp media clear/);
   assert.equal(mediaGate({ok: true, needsPerson: false, items: [{path: 'media/c.jpg', status: 'ok', reasons: []}]}).ok, true);
 });
