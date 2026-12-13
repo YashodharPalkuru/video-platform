@@ -20,7 +20,7 @@ import {describeUsage, libraryCatalogue, libraryUsage} from '../standard/library
 import {standardFor} from '../standard';
 import {check as factCheck} from '../factcheck/check';
 import {ClaimsSheet} from '../factcheck/claims';
-import {outdatedBy} from './flow';
+import {outdatedBy, staleDrafts} from './flow';
 import type * as Api from './api-types';
 import {readVideoConf, videoLanguages} from './video-langs';
 
@@ -290,12 +290,14 @@ export const videoState = (root: string, ch: Channel, slug: string) => {
   // Out of date: something a step was made from changed later (Autopilot reruns it; the page says why).
   const shape = {langs, base, steps} as unknown as Api.VideoState;
   for (const s of steps) { const src = outdatedBy(shape, s as unknown as Api.StepState); if (src) s.outdatedBy = src.id; }
+  const staleDraft = staleDrafts(shape);
   const done = steps.filter((s) => s.status === 'approved' || s.status === 'skip').length;
   return {
     slug, dir: vdir,
     title: sb?.meta?.title?.[base] ?? titleFromBrief(root, vdir) ?? titleFromSlug(slug),
     langs, base, fps: sb?.meta?.fps ?? 30,
     hasStoryboard: !!sb,
+    staleDraft,
     steps, scenes, claims, gates, comments, docs,
     progress: {done, total: steps.length},
   };

@@ -86,6 +86,27 @@ export const outdatedBy = (v: VideoState, s: StepState): StepState | null => {
   return s.needs.map(by).find((n) => n && n.status !== 'skip' && (n.updated ?? 0) > (s.updated ?? 0) + 1000) ?? null;
 };
 
+/**
+ * The draft render per language is stale when anything it is made from, however far upstream
+ * (Visuals, Localize, Voice...), changed after it was rendered: lang -> that step's id.
+ * Unlike outdatedBy this follows the whole chain, so a Visuals edit before Voice reruns still counts.
+ */
+export const staleDrafts = (v: VideoState): Record<string, string> => {
+  const render = v.steps.find((x) => x.id === 'render');
+  if (!render) return {};
+  const ups = new Set<string>();
+  const add = (id: string) => { const d = STEPS.find((x) => x.id === id); for (const n of [...(d?.needs ?? []), ...(d?.laneNeeds ? [d.laneNeeds] : [])]) if (!ups.has(n)) { ups.add(n); add(n); } };
+  add('render');
+  const out: Record<string, string> = {};
+  for (const lang of v.langs) {
+    if (!render.outputs.some((o) => o.lang === lang && o.kind === 'video')) continue;
+    const mine = newest(render, lang);
+    const src = v.steps.find((n) => ups.has(n.id) && n.status !== 'skip' && (n.lane ? newest(n, lang) : (n.updated ?? 0)) > mine + 1000);
+    if (src) out[lang] = src.id;
+  }
+  return out;
+};
+
 /** Can this step start now: what it needs is approved (a lane language also needs its translation), and it isn't running. */
 export const readiness = (v: VideoState, s: StepState, runs: RunState[]): {ready: boolean; langs?: string[]; why?: string} => {
   if (s.status === 'skip') return {ready: false, why: 'not needed'};

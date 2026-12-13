@@ -2,6 +2,7 @@
 import {useEffect, useState} from 'react';
 import {Alert, Badge, Button, Checkbox, Icon, Tabs, Text, Textarea, useToast} from '../ui';
 import type {GateCheck, OutputFile, StepState, VideoState} from '../../../src/studio/api-types';
+import {StaleDraftNote, staleBlock} from './WatchView';
 import type {VideoCtx} from './VideoPage';
 import {Status, StatusIcon, statusLabel} from '../status';
 import {FileView} from '../parts/FileView';
@@ -140,7 +141,8 @@ export function StepDetail({ctx, step, readOnly, noHead, crumb}: {ctx: VideoCtx;
       {(step.id === 'visuals' || step.id === 'voice') && video.gates && <GateNote ctx={ctx} />}
 
       <StandardNote standard={step.standard} />
-      {step.outdatedBy && (
+      {step.id === 'render' && <StaleDraftNote ctx={ctx} inRender />}
+      {step.outdatedBy && step.id !== 'render' && (
         <Alert variant="neutral" title={`${video.steps.find((s) => s.id === step.outdatedBy)?.name} changed after this was made`}>
           Run it again so it matches.{video.autopilot?.status === 'running' ? ' Autopilot will do that about a minute after the last edit.' : ''}
         </Alert>
@@ -198,7 +200,7 @@ export function StepDetail({ctx, step, readOnly, noHead, crumb}: {ctx: VideoCtx;
           {run ? (
             <div className="st-row st-wrap st-decide"><Button icon="refresh-cw" loading disabled>{run.status === 'queued' ? 'Queued' : 'Running'}</Button><Text variant="body-s" tone="secondary">Follow it in the Claude pane.</Text></div>
           ) : step.outputs.length > 0 ? (
-            <Decide ctx={ctx} kind="step" id={step.id} state={step.status} blocked={standardBlock(step.standard) ?? checksBlock(step) ?? undefined}
+            <Decide ctx={ctx} kind="step" id={step.id} state={step.status} blocked={standardBlock(step.standard) ?? checksBlock(step) ?? (step.id === 'render' ? staleBlock(ctx) : undefined) ?? undefined}
               {...(toReview.length && step.status !== 'approved' ? {approveLabel: `Approve all ${video.scenes.length} anyway`,
                 lead: <Button variant="primary" icon="eye" onClick={() => go({channel: ctx.channel, slug: ctx.slug, tab: 'steps', item: 'visuals', sub: 'scenes', })}>Review next scene ({toReview.length} left)</Button>} : {})}
               extra={!runOpen && <Button icon={step.runner === 'claude' ? 'zap' : 'play'} variant="ghost" onClick={() => setRunOpen(true)}>{step.runner === 'claude' && comments.some((c) => c.status === 'open') ? 'Revise with comments' : 'Run again'}</Button>} />

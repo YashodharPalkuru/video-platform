@@ -1,6 +1,6 @@
 /** Watch the latest render with the scene list beside it; comments pin to the current time and scene. */
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {Button, EmptyState, Text, useToast} from '../ui';
+import {Alert, Button, EmptyState, Text, useToast} from '../ui';
 import type {VideoCtx} from './VideoPage';
 import {api} from '../api';
 import {Decide} from '../parts/Decide';
@@ -33,6 +33,7 @@ export function WatchView({ctx}: {ctx: VideoCtx}) {
   return (
     <div className="st-watch">
       <div className="st-stack">
+        <StaleDraftNote ctx={ctx} />
         <video ref={el} className="st-player" src={api.file(ctx.channel, file.path, file.mtime)} controls preload="metadata" onTimeUpdate={(e) => setT(e.currentTarget.currentTime)} />
         <div className="st-row">
           <Text variant="body-s" tone="secondary">{file.path}</Text>
@@ -41,7 +42,7 @@ export function WatchView({ctx}: {ctx: VideoCtx}) {
         </div>
         <TalkPill d={talk} target={`comment at ${secs(pin.current.time)}${pin.current.scene ? ` (${pin.current.scene})` : ''}`} />
         <StandardNote standard={render.standard} />
-        <Decide ctx={ctx} kind="step" id="render" state={render.status} blocked={standardBlock(render.standard)} />
+        <Decide ctx={ctx} kind="step" id="render" state={render.status} blocked={standardBlock(render.standard) ?? staleBlock(ctx)} />
         <CommentBox key={now?.id} channel={ctx.channel} slug={ctx.slug} target={{step: 'render', lang, time: +t.toFixed(1), scene: now?.id}} onDone={ctx.upsertComment}
           placeholder={`Comment at ${secs(t)}${now ? ` (${now.id})` : ''}. Pause first to pin the moment${talk.supported ? ', or hold V and talk' : ''}.`} />
         {timed.length > 0 && (
@@ -68,3 +69,20 @@ export function WatchView({ctx}: {ctx: VideoCtx}) {
     </div>
   );
 }
+
+/** The draft for this language was rendered before something upstream changed: say what, and offer the rerun. */
+export function StaleDraftNote({ctx, inRender}: {ctx: VideoCtx; inRender?: boolean}) {
+  const id = ctx.video.staleDraft?.[ctx.lang];
+  if (!id) return null;
+  const name = ctx.video.steps.find((s) => s.id === id)?.name ?? id;
+  return (
+    <Alert variant="warning" title={`Old draft: ${name} changed after it was rendered`}
+      action={inRender ? undefined : <Button size="sm" variant="secondary" onClick={() => ctx.open('steps', 'render')}>Go to Render</Button>}>
+      This video does not show the latest changes. {ctx.video.autopilot && ctx.video.autopilot.status !== 'stopped' ? 'Autopilot renders it again once the steps before Render are done.' : 'Run the steps before Render, then Render again.'}
+    </Alert>
+  );
+}
+
+/** Approving an old draft would sign off on a video that no longer matches the steps: why Approve is off. */
+export const staleBlock = (ctx: VideoCtx): string | undefined =>
+  ctx.video.staleDraft?.[ctx.lang] ? 'This draft is older than the steps before it: render it again first' : undefined;
