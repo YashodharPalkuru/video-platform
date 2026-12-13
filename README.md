@@ -29,6 +29,7 @@ Every command: `vp help`. Tools built on the core register themselves (`src/<id>
 | Cost ledger (`src/ledger`, `vp ledger`) | every paid call and render in one ledger; reports in ₹ and USD; money caps (`budget.spend`) on top of credit caps See [docs/queue-and-costs.md](docs/queue-and-costs.md) |
 | YouTube (`src/youtube/`, `vp publish`, `vp analytics`, `vp youtube`) | upload a finished video **as private** with thumbnail, captions, playlist (dry run by default; resumable; `youtube.json` record), pull Analytics into `performance/`. Your own OAuth client, tokens outside the repo. [docs/youtube.md](docs/youtube.md) |
 | New channel (`vp create-channel`, `templates/channel`) | asks a few questions (or flags), writes a channel repo pinned to this platform version: channel.yaml, Remotion entry + registry, sample video, playbook/lessons/performance skeletons |
+| Coding agents (`src/agents`, `vp agents`) | studio steps on Claude Code, OpenAI Codex, Antigravity (Gemini) or Gemini CLI: choose per step in channel.yaml `models` (`codex:gpt-6.2-sol`); tokens priced per agent in the ledger; `agents.isolate` loads only the platform See [docs/agents.md](docs/agents.md) |
 <!-- modules:end -->
 
 ## Install the skills (any Claude Code account)

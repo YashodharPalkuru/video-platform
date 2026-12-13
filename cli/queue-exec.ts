@@ -10,10 +10,10 @@ import {createWriteStream, existsSync, readFileSync, writeFileSync} from 'node:f
 import {join} from 'node:path';
 import {parse} from 'yaml';
 import {Channel} from '../src/schema/channel';
-import {appendCostEntry, claudeEntry, readCostLedger, zeroTokens} from '../src/ledger';
+import {agentEntry, appendCostEntry, claudeEntry, readCostLedger, zeroTokens} from '../src/ledger';
+import {adapter, priceFor, tokensUsd, type AgentId} from '../src/agents';
 import {fileURLToPath} from 'node:url';
 import type {Executor, JobMeta} from '../src/queue';
-import {claudeEnv, readStreamLine} from '../src/studio/claude';
 import {resolveLeadArgs} from '../src/studio/lead';
 
 /** The vp launcher a job runs: set by cli/vp.mjs; falls back to the one next to this file in a source checkout. */
@@ -28,6 +28,10 @@ export type ExecutorOptions = {
   vpCommand?: (root: string, args: string[]) => string[];
   /** Claude Code binary. Default `claude` on PATH. */
   claudeBin?: string;
+  /** Binary of another agent (codex, agy, gemini). Default: its name on PATH. */
+  agentBin?: (id: AgentId) => string;
+  /** Channel's own model prices for agent runs (channel.yaml agents.prices). */
+  agentPrices?: (root: string) => Record<string, {input: number; cachedInput: number; output: number}> | undefined;
   /** Cost ledger for Claude runs' tokens. Default: the channel's (channel.yaml paths.ledger; VOICE_LEDGER overrides). */
   ledgerFile?: (root: string) => string | undefined;
 };
@@ -41,21 +45,29 @@ export const channelLedgerAt = (root: string): string | undefined => {
   return r.success ? join(root, r.data.paths.ledger) : undefined;
 };
 
+/** The --model / -m value in an agent's arguments (for pricing when the stream does not name the model). */
+const modelArg = (args: string[]) => { const i = args.findIndex((a) => a === '--model' || a === '-m'); return i >= 0 ? args[i + 1] : undefined; };
+
 export const createExecutor = (o: ExecutorOptions = {}): Executor => (job, {root, log, env, confirmPaid}) => {
   const out = createWriteStream(log, {flags: 'a'});
+  // kind claude = a coding-agent run; job.agent says which CLI (Claude Code unless set).
   const claude = job.kind === 'claude';
+  const ag = adapter(claude ? job.agent ?? 'claude' : 'claude');
   // A video lead's run: --session-id the first time, --resume once its session exists (src/studio/lead.ts).
-  const lead = claude ? resolveLeadArgs(job.args, existsSync) : {args: job.args};
+  const lead = claude && ag.id === 'claude' ? resolveLeadArgs(job.args, existsSync) : {args: job.args};
   const args = [...lead.args, ...(job.paid && confirmPaid ? ['--confirm'] : [])];
+  const bin = ag.id === 'claude' ? o.claudeBin ?? 'claude' : o.agentBin?.(ag.id) ?? ag.bin;
   // '@studio-vp' (a studio step that runs with the studio's own vp): without the studio, this process's vp is that vp.
-  const cmd = claude ? [o.claudeBin ?? 'claude', ...args] : (o.vpCommand?.(root, args) ?? [process.execPath, defaultVpBin(), ...(args[0] === '@studio-vp' ? args.slice(1) : args)]);
-  out.write(`\n=== ${new Date().toISOString()} ${claude ? 'claude -p' : `vp ${args.join(' ')}`}\n`);
+  const cmd = claude ? [bin, ...args] : (o.vpCommand?.(root, args) ?? [process.execPath, defaultVpBin(), ...(args[0] === '@studio-vp' ? args.slice(1) : args)]);
+  out.write(`\n=== ${new Date().toISOString()} ${claude ? `${ag.id === 'claude' ? 'claude -p' : `${ag.bin} (${ag.label})`}` : `vp ${args.join(' ')}`}\n`);
   // No __pycache__ in the platform's skill folders when a run calls their Python helpers.
   const childEnv = {...process.env, ...env, FORCE_COLOR: '0', PYTHONDONTWRITEBYTECODE: '1'};
-  const child = spawn(cmd[0], cmd.slice(1), {cwd: root, env: claude ? claudeEnv(childEnv) : childEnv, stdio: ['ignore', 'pipe', 'pipe']});
+  // stdin closed for every agent: Antigravity's -p can print nothing with an open stdin pipe (src/agents/google.ts).
+  const child = spawn(cmd[0], cmd.slice(1), {cwd: root, env: claude ? ag.env(childEnv) : childEnv, stdio: ['ignore', 'pipe', 'pipe']});
+  const readLine = ag.parser();
   let tail = '';
   const keep = (s: string) => { out.write(s); tail = (tail + s).slice(-4000); };
-  const meta: JobMeta = {};
+  const meta: JobMeta = ag.id === 'claude' ? {} : {agent: ag.id};
   let buf = '';
   child.stdout.on('data', (b: Buffer) => {
     if (!claude) return keep(b.toString());
@@ -63,7 +75,7 @@ export const createExecutor = (o: ExecutorOptions = {}): Executor => (job, {root
     const lines = buf.split('\n');
     buf = lines.pop() ?? '';
     for (const line of lines) {
-      const e = readStreamLine(line);
+      const e = readLine(line);
       if (e.session) meta.session = e.session;
       if (e.model) meta.model = e.model;
       if (e.result !== undefined) meta.result = e.result;
@@ -80,7 +92,18 @@ export const createExecutor = (o: ExecutorOptions = {}): Executor => (job, {root
       // The lead's session now exists (or a crashed first run left it half made: "already in use"): resume from here on.
       if (lead.marker && (meta.session || /already in use|already exists/i.test(tail))) { try { writeFileSync(lead.marker, `${new Date().toISOString()}\n`); } catch { /* next run retries */ } }
       // Tokens + API-equivalent cost into the channel's cost ledger; the run keeps its own share (not the session's total).
-      if (claude && meta.costUsd !== undefined) {
+      if (claude && ag.id !== 'claude' && meta.tokens) {
+        try {
+          const file = o.ledgerFile ? o.ledgerFile(root) : channelLedgerAt(root);
+          const model = meta.model ?? meta.models?.[0] ?? modelArg(job.args);
+          if (file) {
+            const usd = tokensUsd(meta.tokens, priceFor(model, o.agentPrices?.(root)));
+            appendCostEntry(file, agentEntry({at: new Date().toISOString(), agent: ag.id, slug: job.slug, step: job.step, lang: job.lang, session: meta.session, model, tokens: meta.tokens, usd, job: job.id}));
+            if (usd !== undefined) meta.costUsd = usd;
+          }
+        } catch { /* the run's result matters more than its ledger line */ }
+      }
+      if (claude && ag.id === 'claude' && meta.costUsd !== undefined) {
         try {
           const file = o.ledgerFile ? o.ledgerFile(root) : channelLedgerAt(root);
           if (file) {

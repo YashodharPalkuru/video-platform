@@ -35,6 +35,8 @@ export type ClaudeStepInput = {
   later?: string[];
   /** The video lead's brief for this run (Autopilot), or its notes (a run the owner started). */
   lead?: {brief?: string; notes?: string};
+  /** For an agent without the platform plugin (Codex, Antigravity, Gemini): where to read the skill (src/agents skillByPath). */
+  skillRef?: string;
 };
 
 export const claudePrompt = (i: ClaudeStepInput) => {
@@ -42,7 +44,7 @@ export const claudePrompt = (i: ClaudeStepInput) => {
   const open = i.comments.filter((c) => c.status === 'open' && (c.step === i.step.id || (!c.step && !c.scene)));
   const lines = [
     `Run the "${i.step.name}" step of the video workflow for the video "${i.slug}". You are in its channel repo; the video folder is ${dir}/.`,
-    i.step.skill ? `Use the ${i.step.skill} skill and follow it, including its "Channel context" step (channel.yaml, playbook/, lessons/).` : '',
+    i.step.skill ? i.skillRef ?? `Use the ${i.step.skill} skill and follow it, including its "Channel context" step (channel.yaml, playbook/, lessons/).` : '',
     `Languages: ${i.langs.join(', ')}. The owner will check: ${i.step.gate}.`,
     i.changesNote ? `The owner asked for changes on this step: "${i.changesNote}"` : '',
     open.length ? `Open comments from the owner (${dir}/comments.json), address every one:\n${open.map((c) => `- [${c.id}]${c.scene ? ` scene ${c.scene}` : ''}${c.lang ? ` (${c.lang})` : ''}${c.time !== undefined ? ` at ${c.time}s` : ''}: ${c.text}`).join('\n')}` : 'There are no open comments for this step.',
@@ -88,10 +90,12 @@ export const REVIEW_DENIED = ['Edit', 'Write', 'NotebookEdit', 'Bash(git *)', ..
  * Autopilot's check of a Claude step: a second, read-only pass that judges the outputs against the step's gate and
  * ends with one JSON line {"approve": true|false, "reason": "...", "fix": "..."} (parsed by flow.ts parseReview).
  */
-export const reviewPrompt = (i: {step: {id: string; name: string; gate: string; skill?: string}; slug: string; videosDir: string; files: string[]; langs: string[]; later?: string[]; scenes?: string[]}) => [
+export const reviewPrompt = (i: {step: {id: string; name: string; gate: string; skill?: string}; slug: string; videosDir: string; files: string[]; langs: string[]; later?: string[]; scenes?: string[];
+  /** For an agent without the platform plugin: the skill's file to read for its checklist. */
+  skillFile?: string}) => [
   `You are reviewing the "${i.step.name}" step of the video "${i.slug}" before it moves on, standing in for the owner. You are in its channel repo; the video folder is ${i.videosDir}/${i.slug}/.`,
   `What the owner checks at this step: ${i.step.gate}.`,
-  i.step.skill ? `The ${i.step.skill} skill made it; its quality checklist and the channel's playbook/ and lessons/ are the bar.` : '',
+  i.step.skill ? `The ${i.step.skill} skill made it${i.skillFile ? ` (${i.skillFile})` : ''}; its quality checklist and the channel's playbook/ and lessons/ are the bar.` : '',
   `Files to read: ${i.files.join(', ') || '(none listed: look in the video folder)'}. Languages: ${i.langs.join(', ')}. Read these and the playbook/lessons pages that apply; nothing else (no other videos, no out/ folder).`,
   i.scenes?.length ? scopedReviewNote(i.scenes) : '',
   'Be strict about facts, clarity and the channel rules; do not ask for taste changes. Approve when an owner would reasonably approve.',
@@ -101,7 +105,9 @@ export const reviewPrompt = (i: {step: {id: string; name: string; gate: string; 
   'End your answer with exactly one line of JSON and nothing after it: {"approve": true or false, "reason": "one sentence the owner reads", "fix": "if not approved: the concrete changes to make, as an instruction to the step"' + SCENES_FIELD(i.step.id) + '}',
 ].filter(Boolean).join('\n\n');
 
-export type ClaudeArgsInput = {prompt: string; addDirs: string[]; pluginDir?: string; resume?: string; model?: string; promptsFlag: boolean; readOnly?: boolean};
+export type ClaudeArgsInput = {prompt: string; addDirs: string[]; pluginDir?: string; resume?: string; model?: string; promptsFlag: boolean; readOnly?: boolean;
+  /** Only what the studio passes: no user settings (their plugins, hooks), no MCP servers from config files (channel.yaml agents.isolate). */
+  isolate?: boolean};
 export const claudeArgs = (i: ClaudeArgsInput) => [
   '-p', i.prompt,
   '--output-format', 'stream-json', '--verbose',
@@ -113,6 +119,7 @@ export const claudeArgs = (i: ClaudeArgsInput) => [
   ...(i.pluginDir ? ['--plugin-dir', i.pluginDir] : []),
   ...(i.resume ? ['--resume', i.resume] : []),
   ...(i.model ? ['--model', i.model] : []),
+  ...(i.isolate ? ['--setting-sources', 'project,local', '--strict-mcp-config'] : []),
 ];
 
 /** Environment for the claude process: subscription login, never an inherited API key (unless opted in). */

@@ -17,7 +17,10 @@ import {BRIEF_PREFIX, LEAD_SESSION_ARG, LeadStore, briefPrompt, leadReviewPrompt
 import type {Channel} from '../src/schema/channel';
 import {QueueStore, newQueueId, runQueue, slotFor, type JobSpec, type QueueOrigin, type QueueSpec, type QueueView} from '../src/queue';
 import {createExecutor} from './queue-exec';
-import {modelFor, type ModelsConfig, type ModelRole} from '../src/models/config';
+import {runModel, type ModelsConfig, type ModelRole} from '../src/models/config';
+import {adapter, skillByPath, type AgentId, type ModelRef} from '../src/agents';
+import {agentBin, agentStatus, type AgentStatus} from '../src/agents/setup';
+import type {AgentsConfig} from '../src/agents/config';
 import {scopedPrompt} from '../src/studio/scope';
 import {claudeBin, claudeStatus, type ClaudeStatus} from '../src/studio/setup';
 
@@ -34,7 +37,8 @@ export class Runner {
   private promptsFlag = false;
   /** Queue id -> channel root, for runs started or seen by this server (the API addresses a run by id only). */
   private roots = new Map<string, string>();
-  private makeExec = () => createExecutor({vpCommand: (root, args) => this.vp(root, args).cmd, claudeBin: this.status?.bin ?? claudeBin(this.opts.workspace)});
+  private makeExec = () => createExecutor({vpCommand: (root, args) => this.vp(root, args).cmd, claudeBin: this.status?.bin ?? claudeBin(this.opts.workspace),
+    agentBin: (id) => agentBin(id, this.opts.workspace), agentPrices: (root) => this.agentsCfg(loadChannelAt(root)).prices});
   private exec!: ReturnType<typeof createExecutor>;
   constructor(readonly opts: RunnerOpts) { this.exec = this.makeExec(); }
 
@@ -55,7 +59,24 @@ export class Runner {
     const st = this.claudeStatus();
     return st.available && st.signedIn ? {bin: st.bin ?? claudeBin(this.opts.workspace), promptsFlag: this.promptsFlag} : null;
   }
-  recheck() { this.claude = undefined; this.status = undefined; return this.claudeStatus(); }
+  recheck() { this.claude = undefined; this.status = undefined; this.agents.clear(); return this.claudeStatus(); }
+
+  /** Other coding agents (Codex, Antigravity, Gemini CLI): checked once each, when a channel first uses them. */
+  private agents = new Map<AgentId, AgentStatus>();
+  agentInfo(id: AgentId): AgentStatus {
+    if (!this.agents.has(id)) this.agents.set(id, agentStatus(id, this.opts.workspace));
+    return this.agents.get(id)!;
+  }
+  /** A run on this agent can start, or the reason it cannot. */
+  private needAgent(id: AgentId) {
+    if (id === 'claude') { const info = this.claudeInfo(); if (!info?.available) throw new Error(info?.note ?? 'Claude Code is not available'); return; }
+    const st = this.agentInfo(id);
+    if (!st.available) throw new Error(`${st.label} is not installed (or set STUDIO_${id.toUpperCase()}_BIN): see Setup`);
+    if (st.signedIn === false) throw new Error(`${st.label} is not signed in: run ${st.login}`);
+  }
+  private agentsCfg = (ch: Channel): AgentsConfig => (ch as Channel & {agents?: AgentsConfig}).agents ?? {isolate: false, prices: {}};
+  /** Agent + model for this kind of run: channel.yaml models value, `codex:gpt-6.2-sol` style for other agents. */
+  private runOn = (ch: Channel, role: ModelRole): ModelRef => runModel((ch as Channel & {models?: ModelsConfig}).models, role, process.env);
 
   private store = (root: string) => new QueueStore(join(root, loadChannelAt(root).paths.out, 'queue'));
   /** The video leads of a channel (src/studio/lead.ts). */
@@ -66,8 +87,6 @@ export class Runner {
     const l = (ch as Channel & {autopilot?: {lead?: boolean | string[]}}).autopilot?.lead;
     return Array.isArray(l) ? (step ? (l as string[]).includes(step) : l.length > 0) : l !== false;
   };
-  /** channel.yaml `models:` for this kind of run (src/models/config.ts); undefined = the account default. */
-  private model = (ch: Channel, role: ModelRole) => modelFor((ch as Channel & {models?: ModelsConfig}).models, role, process.env);
 
   /** A studio run, read back from its queue folder. */
   private toRun(store: QueueStore, v: QueueView): RunState {
@@ -82,7 +101,7 @@ export class Runner {
     if (status === 'done') log.push(`✓ ${o.label} finished`); else if (status === 'failed') log.push(`✗ ${o.label} failed (exit ${st.exitCode ?? '?'})`); else if (status === 'stopped') log.push('■ stopped');
     return {id: v.id, channel: o.channel, slug: o.slug, step: o.step, runner: o.runner, label: o.label, command: o.command, status,
       queuedAt: v.createdAt, startedAt: st.startedAt, endedAt: st.endedAt, code: st.exitCode, log,
-      ...(st.meta?.contextTokens ? {contextTokens: st.meta.contextTokens} : {}), ...(st.meta?.session ? {session: st.meta.session} : {}), ...(st.meta?.result !== undefined ? {result: st.meta.result} : {}), ...(st.meta?.costUsd !== undefined ? {costUsd: st.meta.costUsd} : {}), ...(st.meta?.tokens ? {tokens: st.meta.tokens} : {}), ...(st.meta?.model ? {model: st.meta.model} : {})};
+      ...(st.meta?.contextTokens ? {contextTokens: st.meta.contextTokens} : {}), ...(st.meta?.session ? {session: st.meta.session} : {}), ...(st.meta?.result !== undefined ? {result: st.meta.result} : {}), ...(st.meta?.costUsd !== undefined ? {costUsd: st.meta.costUsd} : {}), ...(st.meta?.tokens ? {tokens: st.meta.tokens} : {}), ...(st.meta?.model ? {model: st.meta.model} : {}), ...(st.meta?.agent ? {agent: st.meta.agent} : {})};
   }
   /** Studio runs of one video, newest first (last 20). */
   private studioQueues(root: string, channel: string, slug?: string) {
@@ -155,14 +174,18 @@ export class Runner {
         const lead = leads.ensure(o.slug);
         const report = mine.find(({r}) => r.step === step.id && r.runner === 'claude' && r.status === 'done')?.r.result;
         prompt = leadReviewPrompt({step, slug: o.slug, videosDir: ch.paths.videos, files: o.review.files, langs: ch.languages, later: laterNames(step.id), notes: lead.notes, started: leads.started(lead), report, scenes: o.review.scenes});
-        const args = [...claudeArgs({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: this.model(ch, {kind: 'lead'}), readOnly: true}), LEAD_SESSION_ARG, lead.session, leads.marker(lead)];
+        const args = [...claudeArgs({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: this.runOn(ch, {kind: 'lead'}).model, readOnly: true, isolate: this.agentsCfg(ch).isolate}), LEAD_SESSION_ARG, lead.session, leads.marker(lead)];
         job = {slug: o.slug, step: `review:${step.id}`, kind: 'claude', args, after: [], slot: leadSlot(o.slug)};
         origin = {by: 'studio', channel: o.channel, slug: o.slug, step: `review:${step.id}`, runner: 'claude', label: `Lead checks ${step.name}`, command: `claude -p "<lead check ${step.id}>" --resume ${lead.session.slice(0, 8)} (read-only)`};
       } else {
-        prompt = reviewPrompt({step, slug: o.slug, videosDir: ch.paths.videos, files: o.review.files, langs: ch.languages, later: laterNames(step.id), scenes: o.review.scenes});
-        const args = claudeArgs({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: this.model(ch, {kind: 'review'}), readOnly: true});
-        job = {slug: o.slug, step: `review:${step.id}`, kind: 'claude', args, after: [], slot: 'claude'};
-        origin = {by: 'studio', channel: o.channel, slug: o.slug, step: `review:${step.id}`, runner: 'claude', label: `Check ${step.name} (Autopilot)`, command: `claude -p "<review ${step.id}>" (read-only)`};
+        const on = this.runOn(ch, {kind: 'review'});
+        this.needAgent(on.agent);
+        const ag = adapter(on.agent);
+        prompt = reviewPrompt({step, slug: o.slug, videosDir: ch.paths.videos, files: o.review.files, langs: ch.languages, later: laterNames(step.id), scenes: o.review.scenes,
+          ...(ag.skills === 'path' && step.skill ? {skillFile: `${this.opts.platform}/skills/${step.skill}/SKILL.md`} : {})});
+        const args = ag.args({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: on.model, readOnly: true, isolate: this.agentsCfg(ch).isolate});
+        job = {slug: o.slug, step: `review:${step.id}`, kind: 'claude', ...(on.agent !== 'claude' ? {agent: on.agent} : {}), args, after: [], slot: 'claude'};
+        origin = {by: 'studio', channel: o.channel, slug: o.slug, step: `review:${step.id}`, runner: 'claude', label: `Check ${step.name} (Autopilot${on.agent !== 'claude' ? `, ${ag.label}` : ''})`, command: `${ag.bin} <review ${step.id}>${on.model ? ` model ${on.model}` : ''} (read-only)`};
       }
     } else if (o.brief) {
       const step = stepById(o.step ?? '');
@@ -172,7 +195,7 @@ export class Runner {
       const leads = this.leads(o.root, ch);
       const lead = leads.ensure(o.slug);
       prompt = briefPrompt({step, slug: o.slug, videosDir: ch.paths.videos, langs: o.langs?.length ? o.langs : ch.languages, notes: lead.notes, started: leads.started(lead), later: laterNames(step.id), instruction: o.brief.instruction, why: o.brief.why, tries: o.brief.tries});
-      const args = [...claudeArgs({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: this.model(ch, {kind: 'lead'}), readOnly: true}), LEAD_SESSION_ARG, lead.session, leads.marker(lead)];
+      const args = [...claudeArgs({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: this.runOn(ch, {kind: 'lead'}).model, readOnly: true, isolate: this.agentsCfg(ch).isolate}), LEAD_SESSION_ARG, lead.session, leads.marker(lead)];
       job = {slug: o.slug, step: `${BRIEF_PREFIX}${step.id}`, kind: 'claude', args, after: [], slot: leadSlot(o.slug)};
       origin = {by: 'studio', channel: o.channel, slug: o.slug, step: `${BRIEF_PREFIX}${step.id}`, runner: 'claude', label: `Lead briefs ${step.name}`, command: `claude -p "<lead brief ${step.id}>" --resume ${lead.session.slice(0, 8)} (read-only)`};
     } else if (o.action) {
@@ -189,8 +212,9 @@ export class Runner {
         job = {slug: o.slug, step: step.id, args: step.platformVp ? [PLATFORM_VP, ...args] : args, after: []};
         origin = {by: 'studio', channel: o.channel, slug: o.slug, step: step.id, runner: 'vp', label: step.name, command: `vp ${args.join(' ')}`};
       } else {
-        const info = this.claudeInfo();
-        if (!info?.available) throw new Error(info?.note ?? 'Claude Code is not available');
+        const on = this.runOn(ch, {kind: 'step', step: step.id, scoped: !!o.scope?.scenes.length});
+        this.needAgent(on.agent);
+        const ag = adapter(on.agent);
         const vdir = join(o.root, ch.paths.videos, o.slug);
         const sb = existsSync(join(vdir, 'storyboard.json')) ? JSON.parse(readFileSync(join(vdir, 'storyboard.json'), 'utf8')) : null;
         const scoped = o.scope?.scenes.length ? o.scope.scenes : undefined;
@@ -201,19 +225,23 @@ export class Runner {
           changesNote: (() => { const d = readApprovals(join(vdir, 'approvals.json')).steps[step.id]; return d?.status === 'changes' ? d.note : undefined; })(),
           instruction: o.extra?.instruction?.slice(0, 4000),
           vp: this.vpForClaude(), later: laterNames(step.id),
+          ...(ag.skills === 'path' && step.skill ? {skillRef: skillByPath(this.opts.platform, step.skill)} : {}),
           // A worker gets the lead's brief (Autopilot) or, when the owner starts it, the lead's notes.
           ...(leadOn ? {lead: o.leadBrief ? {brief: o.leadBrief} : {notes: this.leads(o.root, ch).get(o.slug)?.notes || undefined}} : {}),
         });
         // Same step again: continue the last Claude session, so it remembers the previous round (unless "fresh").
         // With a video lead, workers start fresh: the lead's brief carries what they need to know.
         // A scoped fix is always a fresh, small session: resuming carries every earlier round's context into the fix.
-        const last = leadOn || scoped ? undefined : mine.find(({r}) => r.step === step.id && r.runner === 'claude' && r.session && r.status === 'done')?.r;
+        // Only a session of the same agent can be resumed.
+        const last = leadOn || scoped ? undefined : mine.find(({r}) => r.step === step.id && r.runner === 'claude' && r.session && r.status === 'done' && (r.agent ?? 'claude') === on.agent)?.r;
         // The design repo (component sources) is only an input of the steps that draw.
         const addDirs = [this.opts.platform, ['visuals', 'thumbnail'].includes(step.id) ? this.opts.design : undefined].filter((d): d is string => !!d && existsSync(d));
-        const model = this.model(ch, {kind: 'step', step: step.id, scoped: !!scoped});
-        const args = claudeArgs({prompt, addDirs, pluginDir: !scoped && existsSync(join(this.opts.platform, '.claude-plugin')) ? this.opts.platform : undefined, resume: o.extra?.fresh ? undefined : last?.session, promptsFlag: this.promptsFlag, model});
-        job = {slug: o.slug, step: step.id, kind: 'claude', args, after: [], slot: 'claude'};
-        origin = {by: 'studio', channel: o.channel, slug: o.slug, step: step.id, runner: 'claude', label: scoped ? `${step.name}: fix ${scoped.length} scene${scoped.length > 1 ? 's' : ''}` : `${step.name} (Claude)`, command: `claude -p "<${scoped ? `scoped fix: ${scoped.slice(0, 4).join(', ')}` : `${step.skill} prompt`}>"${model ? ` --model ${model}` : ''}${last?.session && !o.extra?.fresh ? ` --resume ${last.session.slice(0, 8)}` : ''}`};
+        const model = on.model;
+        const args = ag.args({prompt, addDirs, pluginDir: !scoped && existsSync(join(this.opts.platform, '.claude-plugin')) ? this.opts.platform : undefined, resume: o.extra?.fresh ? undefined : last?.session, promptsFlag: this.promptsFlag, model,
+          isolate: this.agentsCfg(ch).isolate, web: step.id === 'research' || step.id === 'topic'});
+        job = {slug: o.slug, step: step.id, kind: 'claude', ...(on.agent !== 'claude' ? {agent: on.agent} : {}), args, after: [], slot: 'claude'};
+        const who = on.agent === 'claude' ? 'Claude' : ag.label;
+        origin = {by: 'studio', channel: o.channel, slug: o.slug, step: step.id, runner: 'claude', label: scoped ? `${step.name}: fix ${scoped.length} scene${scoped.length > 1 ? 's' : ''}${on.agent !== 'claude' ? ` (${who})` : ''}` : `${step.name} (${who})`, command: `${on.agent === 'claude' ? 'claude -p' : ag.bin} "<${scoped ? `scoped fix: ${scoped.slice(0, 4).join(', ')}` : `${step.skill} prompt`}>"${model ? ` --model ${model}` : ''}${last?.session && !o.extra?.fresh ? ` --resume ${last.session.slice(0, 8)}` : ''}`};
       }
     }
     const jobId = `${o.slug}.${String(origin.step).toLowerCase().replace(/[^\w.-]+/g, '-')}`;

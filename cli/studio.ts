@@ -14,6 +14,7 @@ import {basename, dirname, extname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {abs, isChannel, loadWorkspace, Workspace, WORKSPACE_FILE, workspaceYaml} from '../src/studio/workspace';
 import {machineChecks} from '../src/studio/setup';
+import {agentChecks} from '../src/agents/setup';
 import {keyStatus, readProfile, setChannelKey, writeProfile, KEY_CATALOGUE} from '../src/studio/profile';
 import {listSkills, RULE_FILE, ruleFiles} from '../src/studio/rules';
 import {Installer} from './studio-install';
@@ -369,7 +370,8 @@ const route = async (req: IncomingMessage, res: ServerResponse) => {
   // /api/setup: is this computer ready (Claude signed in, Node, git, ffmpeg, packages token)? ?fresh=1 re-checks Claude.
   if (parts[1] === 'setup' && req.method === 'GET') {
     const claude = url.searchParams.get('fresh') ? runner.recheck() : runner.claudeStatus();
-    return send(res, 200, {checks: machineChecks(claude), workspace: WS_DIR, platformVersion: platformPins(PLATFORM).vp_version, channelsDir: WS_DIR});
+    const others = (['codex', 'agy', 'gemini'] as const).map((id) => runner.agentInfo(id));
+    return send(res, 200, {checks: [...machineChecks(claude), ...agentChecks(others)], workspace: WS_DIR, platformVersion: platformPins(PLATFORM).vp_version, channelsDir: WS_DIR});
   }
   // /api/skills?channel=<id>: platform skills (read-only) and the channel playbook file that adjusts each.
   if (parts[1] === 'skills' && req.method === 'GET') {
