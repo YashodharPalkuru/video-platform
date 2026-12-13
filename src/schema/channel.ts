@@ -147,6 +147,12 @@ export const Standard = z.object({
     /** What the targets were measured on, e.g. a reference video rated with the same brief. */
     reference: z.string().optional(),
   }).prefault({}),
+  /** Watched motion review (vp watch, docs/standard.md §13): panel size and the medians a clip must reach. */
+  watch: z.object({
+    panel: z.number().int().positive().default(3),
+    explains: z.number().min(0).max(10).default(7),
+    overall: z.number().min(0).max(10).default(7),
+  }).prefault({}),
 });
 export type Standard = z.infer<typeof Standard>;
 

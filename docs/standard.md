@@ -242,6 +242,36 @@ slowed to 3 wpm under `maxWpm` before anything else reads it), pace at Visuals (
 held 0.4 s under `maxBeatGapS` because the draft measured up to 0.8 s longer), framing at Stills. Render waits for Stills
 to pass.
 
+## 13. Motion from meaning + watched review (proposal, prototype)
+
+Counting motion types (§11) stops one motion everywhere, but it cannot make motion mean anything. The proposal:
+
+1. **Beat meaning.** Each beat says what the line does (`motion.beats[].means`: reveal, hide, grow, shrink, count,
+   become, travel, join, break, hold, stall, cause, point) and on which cast member (`actor`).
+2. **Motion grammar.** video-core `meaning/` turns a meaning into motion: a small wind-up, the hit on the stressed
+   word (a voice marker or a spoken word), a settle. "Break" strains then snaps; "hold" strains then firms up.
+3. **Object continuity.** One cast per run of scenes; the same padlock moves and changes across cuts.
+4. **One focus at a time.** Acts closer than 0.15 s play the later one at half size and are reported.
+5. **Watched review** (`vp watch`): timestamped contact sheets (4 frames a second) + the narration with times + one
+   brief per reviewer. Scores 0-10: explains, sync, focus, continuity, calm. Median of 3 fresh reviewers; target
+   `standard.watch` (explains 7, overall 7).
+
+Prototype (13 Dec 2026, quantum video mech-05/06 and mech-21/22, blind, 3 reviewers each):
+
+| Clip | explains | sync | focus | continuity | calm | overall | spread |
+|---|---|---|---|---|---|---|---|
+| today, wall | 4 | 4 | 3 | 6 | 3 | 4.0 | 1 |
+| today, locks | 4 | 4 | 4 | 4 | 3 | 3.8 | 1 |
+| meaning, wall | 7 | 7 | 7 | 9 | 8 | 7.6 | 1 |
+| meaning, locks (round 1) | 6 | 5 | 7 | 9 | 7 | 6.8 | 0 |
+| meaning, wall, picture 1.2 s late (control) | 6 | 4 | 7 | 9 | 7 | 6.6 | 1 |
+| meaning, wall (round 2) | 7 | 7 | 6 | 9 | 8 | 7.4 | 1 |
+| meaning, locks (round 2, fixes from round 1) | 7 | 7 | 7 | 9 | 7 | 7.4 | 1 |
+
+The panel ranked meaning-driven motion above today's in both pairs, caught the late picture (sync 7 to 4), agreed
+within 1 point, and named the same faults (late "sends both", a meaningless move on "don't replace"), which the
+second round fixed. Limits: one model family, 5 clips; changes under about 0.5 point are noise.
+
 ## How it is measured (`cli/motion_bench.py`)
 
 - **Pace:** 96×54, one frame every 0.2 s. A pixel changed if mean |ΔRGB| > 20; `frac` = share changed.
