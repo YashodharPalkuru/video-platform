@@ -54,7 +54,7 @@ export const queue = defineExtension({
   description: 'Batch queue: many videos and languages in one run, resumable, with time and cost',
   panels: [
     {id: 'queue', title: 'Queue', icon: 'zap', scope: 'channel', order: 60},
-    {id: 'video-queue', title: 'Queue', icon: 'zap', scope: 'video', order: 70},
+    {id: 'video-queue', title: 'Queue', icon: 'zap', scope: 'video', order: 70, at: 'activity'},
   ],
   view: (panel, ctx) => ({sections: queueView(ctx, panel === 'video-queue' ? ctx.slug : undefined)}),
 });

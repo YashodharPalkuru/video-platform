@@ -23,6 +23,8 @@ export function StudioChat({onChanged}: {onChanged?: () => void}) {
   const thinking = !!chat?.messages.some((m) => m.status === 'thinking');
   useEffect(() => { if (!open || !thinking) return; const t = setInterval(load, 1500); return () => clearInterval(t); }, [open, thinking, load]);
   const btn = useRef<HTMLButtonElement>(null);
+  // The top bar's Claude button opens and closes this chat.
+  useEffect(() => { const t = () => setOpenState((o) => { try { sessionStorage.setItem('vp-studio-orch', o ? 'closed' : 'open'); } catch { /* private mode */ } return !o; }); addEventListener('st-claude', t); return () => removeEventListener('st-claude', t); }, []);
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); btn.current?.focus(); } };

@@ -9,6 +9,7 @@ import {api} from '../api';
 import {go, PAGE} from '../route';
 import {langName} from '../format';
 import {SetupChecks} from './SetupPage';
+import {SkillsPage} from './SkillsPage';
 
 const PROVIDERS = [
   {value: 'draft', label: 'Draft (free, robotic: for timing only)'},
@@ -31,16 +32,16 @@ export function ProfilePage({channel, tab, item, onSaved}: {channel: ChannelInfo
     {id: 'profile', label: 'Profile', content: <ProfileForm s={s} channel={channel} onSaved={() => { load(); onSaved(); }} />},
     {id: 'keys', label: `Keys${needKeys.length ? ` · ${needKeys.length} missing` : ''}`, content: <Keys s={s} channel={channel} onChange={(keys) => setS({...s, keys})} />},
     {id: 'rules', label: 'Rules for Claude', content: <Rules s={s} channel={channel} item={item} open={open} />},
+    {id: 'skills', label: 'Skills', content: <SkillsPage channel={channel} inTab />},
   ];
   return (
     <div className="st-page">
       <header className="st-head">
         <div className="st-head-title">
-          <Text variant="caption" tone="secondary">YouTube channel profile · {s.root}</Text>
+          <Text variant="caption" tone="secondary">Settings · {s.root}</Text>
           <Text as="h1" variant="headline-m">{s.profile.name}</Text>
           <Text variant="body-s" tone="secondary">{[s.profile.handle, s.profile.languages.map(langName).join(', '), s.profile.audience.niche].filter(Boolean).join(' · ')}</Text>
         </div>
-        <Button variant="secondary" icon="arrow-right" onClick={() => go({channel: channel.id})}>Videos</Button>
       </header>
       <Tabs label="Channel profile" value={t} onChange={(id) => open(id)} tabs={tabs.map((x) => ({...x, content: x.id === t ? x.content : null}))} />
     </div>

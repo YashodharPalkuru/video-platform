@@ -8,6 +8,7 @@ import {useConfirm} from '../parts/Confirm';
 import {Button, Icon, Text, useToast} from '../ui';
 import type {AutopilotState, StageId, StepState, VideoState} from '../../../src/studio/api-types';
 import {STAGES} from '../../../src/studio/steps';
+import {withoutPrompt} from '../../../src/studio/log';
 import type {VideoCtx} from './VideoPage';
 import {StatusIcon} from '../status';
 import {ago, langName} from '../format';
@@ -31,36 +32,69 @@ export const stageLook = (video: VideoState, stage: StageId): Look => {
   if (looks.every((l) => l === 'approved')) return 'approved';
   return 'todo';
 };
-const LOOK_WORD: Record<Look, string> = {approved: 'Done', review: 'Needs you', changes: 'Changes asked', running: 'Running', todo: 'Not started', skip: 'Not needed'};
+export const LOOK_WORD: Record<Look, string> = {approved: 'Done', review: 'Needs you', changes: 'Changes asked', running: 'Running', todo: 'Not started', skip: 'Not needed'};
 
-/** Left column of a video page: the four stages, where the video is, and what needs the owner. */
-export function StageNav({ctx, current}: {ctx: VideoCtx; current: StageId}) {
+/** A stage's items in the left list: its steps, then the tool panels placed on the stage (Publish: YouTube, Shorts). */
+export const stageItems = (video: VideoState, stage: StageId) => [
+  ...stageSteps(video, stage).filter((s) => s.status !== 'skip').map((s) => ({key: s.id, name: s.name, look: stepLook(video, s) as Look})),
+  ...video.panels.filter((p) => p.at === stage).map((p) => ({key: `x-${p.ext}-${p.id}`, name: p.title, look: 'todo' as Look})),
+];
+
+/**
+ * Left column of a video page: who drives (Autopilot or you), the five stages with where the video is, and the
+ * steps of the open stage. The only stage navigation on the page (no step pills elsewhere).
+ */
+export function StageNav({ctx, current, item, back}: {ctx: VideoCtx; current: StageId; item?: string; back: string}) {
   const {video} = ctx;
+  const p = video.autopilot;
+  const mode = !p ? 'Not started: run a step or start Autopilot' : p.status === 'stopped' ? 'Manual · you run each step' : p.status === 'done' ? 'Draft done · you finish' : 'Autopilot runs each step';
   return (
     <nav className="st-stages" aria-label="Stages">
+      <a className="st-back" href={back}><Icon name="arrow-left" size="sm" />Pipeline</a>
+      <Text variant="caption" tone="secondary" className="st-stages-mode">{mode}</Text>
       <ol>
-        {STAGES.map((st, i) => {
-          const steps = stageSteps(video, st.id).filter((s) => s.status !== 'skip');
-          const done = steps.filter((s) => stepLook(video, s) === 'approved').length;
+        {STAGES.map((st) => {
+          const items = stageItems(video, st.id);
+          const steps = items.filter((x) => !x.key.startsWith('x-'));
+          const done = steps.filter((x) => x.look === 'approved').length;
           const look = stageLook(video, st.id);
-          const first = steps.find((s) => stepLook(video, s) === 'review') ?? steps.find((s) => stepLook(video, s) !== 'approved') ?? steps[0];
+          const first = steps.find((x) => x.look === 'review') ?? steps.find((x) => x.look !== 'approved') ?? items[0];
+          const open = st.id === current;
           return (
             <li key={st.id}>
-              <button className={`st-stage is-${look}${st.id === current ? ' is-current' : ''}`} aria-current={st.id === current ? 'step' : undefined}
-                onClick={() => first && ctx.open('steps', first.id)}>
-                <span className="st-stage-n" aria-hidden="true">{i + 1}</span>
+              <button className={`st-stage is-${look}${open ? ' is-current' : ''}`} aria-current={open ? 'step' : undefined} aria-expanded={open}
+                onClick={() => first && ctx.open('steps', first.key)}>
+                <span className="st-stage-n" aria-hidden="true"><StageMark look={look} /></span>
                 <span className="st-stage-body">
                   <span className="st-stage-name">{st.name}</span>
                   <span className="st-stage-meta">{LOOK_WORD[look]} · {done}/{steps.length}</span>
                 </span>
-                <StatusIcon value={look === 'skip' ? 'skip' : look} />
               </button>
+              {open && items.length > 0 && (
+                <ul className="st-substeps">
+                  {items.map((x) => (
+                    <li key={x.key}>
+                      <button className={`st-substep is-${x.look}${x.key === item ? ' is-current' : ''}`} aria-current={x.key === item ? 'page' : undefined} onClick={() => ctx.open('steps', x.key)}>
+                        <span className="st-substep-dot" aria-hidden="true" /><span>{x.name}</span><span className="st-sr">: {LOOK_WORD[x.look]}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
           );
         })}
       </ol>
     </nav>
   );
+}
+
+/** The stage's mark: a check when done, ! when it needs you, a dot while running, a ring when not started. */
+function StageMark({look}: {look: Look}) {
+  if (look === 'approved') return <Icon name="check" size="sm" />;
+  if (look === 'review') return <span className="st-stage-bang">!</span>;
+  if (look === 'running' || look === 'changes') return <span className="st-stage-dot" />;
+  return null;
 }
 
 /** Inside a stage: its steps left to right. "→" waits for the step before; "∥" runs alongside it. */
@@ -164,48 +198,57 @@ const PILOT_WORD: Record<AutopilotState['status'], string> = {running: 'Autopilo
  * Autopilot: one bar above the stages. Off: what it would do and a Start button. On: what it is doing now, the
  * step count, Pause / Stop, and the "Decided for you" list with the reason for every approval (each can be undone).
  */
-export function AutopilotBar({ctx}: {ctx: VideoCtx}) {
+/** onSteps: the Steps tab is open; when Autopilot stopped on a step, its card there carries the reason and the choices. */
+export function AutopilotBar({ctx, onSteps}: {ctx: VideoCtx; onSteps?: boolean}) {
   const {video} = ctx;
   const p = video.autopilot;
   const toast = useToast();
-  const ask = useConfirm();
   const cmd = async (c: 'start' | 'pause' | 'resume' | 'stop' | 'restart') => {
     try { const r = await api.autopilot(ctx.channel, ctx.slug, c); ctx.setVideo(r.video); } catch (e) { toast((e as Error).message, {variant: 'error'}); }
   };
-  const startOver = async () => {
-    const ok = await ask({title: 'Start over from Topic?', ok: 'Start over',
-      body: 'Every approval up to the draft is taken back, yours too, and each step is made again from Topic. The files are overwritten as the steps run. This uses Claude usage for the whole video again.'});
-    if (ok) await cmd('restart');
-  };
+  const startOver = useStartOver(ctx);
   const scope = video.steps.filter((s) => !['check', 'publish'].includes(s.id) && s.status !== 'skip');
+  /** The step Autopilot stopped on: the one thing the owner has to open when it says "needs you". */
+  const stoppedOn = p?.status === 'blocked' ? [...p.decisions].reverse().find((d) => d.verdict === 'stopped' && video.steps.some((s) => s.id === d.step))?.step : undefined;
+  const stoppedStep = video.steps.find((s) => s.id === stoppedOn);
+  const card = !!stoppedStep && !!onSteps;
   const done = scope.filter((s) => s.status === 'approved').length + (p?.status === 'done' ? 1 : 0);
   if (!p || p.status === 'stopped') return (
-    <div className="st-pilot is-off">
-      <Icon name="rocket" />
-      <div className="st-pilot-text">
-        <Text variant="body-s"><strong>Autopilot</strong> runs every free step to the draft render, checks each against its gate, fixes what fails, and stops for you at the draft.</Text>
-        <Text variant="caption" tone="secondary">Never paid voice, a final render or an upload. You can undo anything it approves.</Text>
-      </div>
+    <div className={`st-pilot is-off${p ? ' is-manual' : ''}`}>
+      <Icon name={p ? 'pencil' : 'rocket'} />
+      {p ? (
+        <div className="st-pilot-text">
+          <Text variant="body-s"><strong>Manual</strong> · you run and approve each step. {done} of {scope.length} steps to the draft are done.</Text>
+          <Text variant="caption" tone="secondary">Autopilot is off. Hand back to it to carry on from the first step that is not done; your approvals are kept.</Text>
+        </div>
+      ) : (
+        <div className="st-pilot-text">
+          <Text variant="body-s"><strong>Autopilot</strong> runs every free step to the draft render, checks each against its gate, fixes what fails, and stops for you at the draft.</Text>
+          <Text variant="caption" tone="secondary">Never paid voice, a final render or an upload. You can undo anything it approves.</Text>
+        </div>
+      )}
       <div className="st-row st-wrap st-pilot-actions">
-        <Button variant="primary" icon="rocket" onClick={() => cmd('start')} title={p ? 'Carries on from the first step that is not approved or is out of date. Approved steps are kept.' : undefined}>{p ? 'Continue Autopilot' : 'Start Autopilot'}</Button>
-        {(p || done > 0) && <Button variant="secondary" icon="refresh-cw" onClick={startOver} title="Takes back the approvals and makes every step again, beginning with Topic.">Start over from Topic</Button>}
+        <Button size={p ? 'sm' : 'md'} variant={p ? 'secondary' : 'primary'} icon="rocket" onClick={() => cmd('start')} title={p ? 'Carries on from the first step that is not approved or is out of date. Approved steps are kept.' : undefined}>{p ? 'Hand back to Autopilot' : 'Start Autopilot'}</Button>
+        {!p && done > 0 && <Button variant="secondary" icon="refresh-cw" onClick={startOver} title="Takes back the approvals and makes every step again, beginning with Topic.">Start over from Topic</Button>}
       </div>
     </div>
   );
+  // Stopped on a step with its card on the page: the card says it all (one message, one place to decide).
+  if (card) return null;
   return (
     <section className={`st-pilot is-${p.status}`} aria-label="Autopilot" aria-live="polite">
       <div className="st-pilot-row">
         <Icon name={p.status === 'running' ? 'refresh-cw' : p.status === 'done' ? 'circle-check' : p.status === 'blocked' ? 'triangle-alert' : 'rocket'} />
         <div className="st-pilot-text">
-          <Text variant="body-s"><strong>{PILOT_WORD[p.status]}</strong> · step {Math.min(done + (p.status === 'running' ? 1 : 0), scope.length)} of {scope.length}</Text>
+          <Text variant="body-s"><strong>{PILOT_WORD[p.status]}</strong> · {done} of {scope.length} steps to the draft</Text>
           <Text variant="caption" tone="secondary">{p.message}</Text>
         </div>
         <div className="st-row">
           {p.status === 'running' && <Button size="sm" onClick={() => cmd('pause')}>Pause</Button>}
-          {(p.status === 'paused' || p.status === 'blocked') && <Button size="sm" variant="primary" icon="play" onClick={() => cmd('resume')}>{p.status === 'blocked' ? 'Try again' : 'Continue'}</Button>}
-          {p.status === 'done' && <Button size="sm" variant="primary" icon="play" onClick={() => ctx.open('watch')}>Watch the draft</Button>}
-          {(p.status === 'done' || p.status === 'paused' || p.status === 'blocked') && <Button size="sm" variant="ghost" icon="refresh-cw" onClick={startOver}>Start over from Topic</Button>}
-          {(p.status === 'running' || p.status === 'paused' || p.status === 'blocked') && <Button size="sm" variant="ghost" icon="stop" onClick={() => cmd('stop')}>Stop</Button>}
+          {stoppedStep && <Button size="sm" variant="primary" icon="arrow-right" onClick={() => ctx.open('steps', stoppedStep.id)}>Review {stoppedStep.name}</Button>}
+          {(p.status === 'paused' || p.status === 'blocked') && <Button size="sm" variant={stoppedStep ? 'secondary' : 'primary'} icon="play" onClick={() => cmd('resume')}>{p.status === 'blocked' ? 'Try again' : 'Continue'}</Button>}
+          {p.status === 'done' && !onSteps && <Button size="sm" variant="primary" icon="play" onClick={() => ctx.open('watch')}>Watch the draft</Button>}
+          {(p.status === 'running' || p.status === 'paused' || p.status === 'blocked') && <Button size="sm" variant="secondary" icon="pencil" onClick={() => cmd('stop')} title="Stops Autopilot (its runs too) and opens the manual workspace. Hand back any time.">Take over manually</Button>}
         </div>
       </div>
       <div className="st-pilot-meter" role="progressbar" aria-label="Autopilot progress" aria-valuemin={0} aria-valuemax={scope.length} aria-valuenow={done}><span style={{width: `${(done / Math.max(1, scope.length)) * 100}%`}} /></div>
@@ -213,11 +256,23 @@ export function AutopilotBar({ctx}: {ctx: VideoCtx}) {
   );
 }
 
-type Decision = AutopilotState['decisions'][number];
+/** Start over from Topic, after a confirm: every approval to the draft is taken back and each step made again. */
+export const useStartOver = (ctx: VideoCtx) => {
+  const toast = useToast();
+  const ask = useConfirm();
+  return async () => {
+    const ok = await ask({title: 'Start over from Topic?', ok: 'Start over',
+      body: 'Every approval up to the draft is taken back, yours too, and each step is made again from Topic. The files are overwritten as the steps run. This uses Claude usage for the whole video again.'});
+    if (!ok) return;
+    try { const r = await api.autopilot(ctx.channel, ctx.slug, 'restart'); ctx.setVideo(r.video); } catch (e) { toast((e as Error).message, {variant: 'error'}); }
+  };
+};
+
+export type Decision = AutopilotState['decisions'][number];
 /** Wall-clock time of an entry, in the owner's time zone (16:05:12). */
 export const at = (iso: string) => new Date(iso).toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false});
-const took = (ms: number) => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))} s` : `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`);
-const VERDICT: Record<Decision['verdict'], {word: string; look: 'approved' | 'changes' | 'stale' | 'review' | 'running' | 'todo'; tone: string}> = {
+export const took = (ms: number) => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))} s` : `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`);
+export const VERDICT: Record<Decision['verdict'], {word: string; look: 'approved' | 'changes' | 'stale' | 'review' | 'running' | 'todo'; tone: string}> = {
   approved: {word: 'approved', look: 'approved', tone: 'ok'},
   'sent back': {word: 'sent back', look: 'changes', tone: 'back'},
   warning: {word: 'warning', look: 'stale', tone: 'warn'},
@@ -254,7 +309,7 @@ export function NowCard({ctx}: {ctx: VideoCtx}) {
     if (step.startsWith('review:')) return `Checking ${label.replace(/^Check | \(Autopilot\)$/g, '')} against its gate`;
     return `Working on ${label.replace(/ \((Claude|Autopilot)\)$/, '')}`;
   };
-  const line = (log: string[]) => log.filter((l) => !/^(prompt:|claude |=== |[✓✗■])/.test(l) && l.trim()).at(-1)?.replace(/^→ /, '').slice(0, 160);
+  const line = (log: string[]) => withoutPrompt(log).filter((l) => !/^(claude |=== |[✓✗■])/.test(l) && l.trim()).at(-1)?.replace(/^→ /, '').slice(0, 160);
   return (
     <section className={`st-now is-${live.length ? 'busy' : p?.status ?? 'idle'}`} aria-label="Now" aria-live="polite">
       <div className="st-now-head">
@@ -317,7 +372,7 @@ export function DecisionsList({ctx}: {ctx: VideoCtx}) {
         const key = `${g.step}-${g.items[0].at}`;
         const canUndo = head.verdict === 'approved' && !firstApproved.has(g.step) && video.steps.find((s) => s.id === g.step)?.decision?.by === 'autopilot';
         if (head.verdict === 'approved') firstApproved.add(g.step);
-        const counts = [ran ? `ran ${ran}×` : '', checked ? `checked ${checked}×` : ''].filter(Boolean).join(' · ');
+        const counts = ran > 1 ? `${ran} tries` : '';
         return (
           <li key={key} className={`st-tl is-${liveNow ? 'run' : hv.tone}`}>
             <span className="st-tl-time st-mono">{at(head.at)}</span>
@@ -344,7 +399,7 @@ export function DecisionsList({ctx}: {ctx: VideoCtx}) {
                 </ol>
               )}
             </div>
-            {canUndo && <Button size="sm" variant="ghost" icon="undo" onClick={() => undo(g.step)}>Undo</Button>}
+            {canUndo && <Button size="sm" variant="secondary" onClick={() => undo(g.step)}>Reopen</Button>}
           </li>
         );
       })}
@@ -361,43 +416,5 @@ export function StageStrip({video}: {video: VideoState}) {
         return <li key={st.id} className={`is-${look}`}><span className="st-strip-bar" /><Text variant="caption">{st.name}</Text><span className="st-sr">: {LOOK_WORD[look]}</span></li>;
       })}
     </ol>
-  );
-}
-
-/**
- * While Autopilot runs, the Steps tab shows only its work: every stage with its steps ticking through, and what is
- * running now with its live log. The manual controls (Run, Approve, Run stage) come back when it pauses or finishes.
- */
-export function AutopilotView({ctx, onPick}: {ctx: VideoCtx; onPick: (id: string) => void}) {
-  const {video} = ctx;
-  const live = video.runs.filter((r) => r.status === 'running' || r.status === 'queued');
-  return (
-    <section className="st-autoview" aria-label="Autopilot at work">
-      <ol className="st-autostages">
-        {STAGES.map((st, i) => {
-          const look = stageLook(video, st.id);
-          return (
-            <li key={st.id} className={`st-autostage is-${look}`}>
-              <div className="st-row"><span className="st-stage-n" aria-hidden="true">{i + 1}</span><Text variant="title">{st.name}</Text><Text variant="caption" tone="secondary">{LOOK_WORD[look]}</Text></div>
-              <ol className="st-flow">
-                {stageSteps(video, st.id).filter((s) => s.status !== 'skip').map((s) => {
-                  const l = stepLook(video, s);
-                  return <li key={s.id} className="st-flow-item"><button className={`st-pill is-${l}`} onClick={() => onPick(s.id)} title={`${s.name}: ${LOOK_WORD[l]}`}><StatusIcon value={l} /><span>{s.name}</span></button></li>;
-                })}
-              </ol>
-            </li>
-          );
-        })}
-      </ol>
-      <div className="st-autonow">
-        <Text as="h3" variant="title">Now</Text>
-        {live.length ? live.map((r) => (
-          <div key={r.id} className="st-run st-run-running">
-            <div className="st-row"><Icon name={r.runner === 'claude' ? 'zap' : 'play'} size="sm" /><Text variant="body-s"><strong>{r.label}</strong> · {r.status === 'queued' ? 'waiting for a free slot' : r.startedAt ? `started ${ago(r.startedAt)}` : 'starting'}</Text></div>
-            <pre className="st-log" tabIndex={0} aria-label={`${r.label} log`} aria-live="polite">{r.log.slice(-30).join('\n') || 'Starting…'}</pre>
-          </div>
-        )) : <Text variant="body-s" tone="secondary">{video.autopilot?.message ?? 'Working'}</Text>}
-      </div>
-    </section>
   );
 }

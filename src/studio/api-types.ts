@@ -26,7 +26,7 @@ export type StepState = {
   /** A step it is made from changed after it was made: that step's id (it should run again). */
   outdatedBy?: string;
 };
-export type StageId = 'plan' | 'write' | 'picture' | 'produce';
+export type StageId = 'plan' | 'write' | 'picture' | 'produce' | 'publish';
 export type GateCheck = {at: 'script' | 'visuals' | 'localize' | 'voice' | 'stills'; ok: boolean; fails: string[]; estimated: boolean; fix: {step: string; instruction: string} | null; advice?: string; summary?: string; lang?: string; scenes?: string[]};
 export type SceneState = {
   id: string; section?: string; component: string; note?: string;
@@ -55,7 +55,8 @@ export type RunState = {
   /** Claude runs: context size of its last model call (tokens), for the video lead's handover. */
   contextTokens?: number;
 };
-export type PanelRef = {ext: string; id: string; title: string; icon?: string; order: number};
+/** at: the step id or stage id the panel belongs to (it shows inside that step), or 'activity' (the Activity pane). Unset: the ⋯ menu. */
+export type PanelRef = {ext: string; id: string; title: string; icon?: string; order: number; at?: string};
 
 export type VideoState = {
   slug: string; dir: string; title: string; langs: string[]; base: string; fps: number; hasStoryboard: boolean;
@@ -150,6 +151,11 @@ export type VideoSummary = {
   current: {id: string; name: string; status: StepStatus} | null; openComments: number; updated: number;
   /** Work going on now: what runs (or what Autopilot is doing). Set by the server for the Home list. */
   live?: {label: string; autopilot: boolean} | null;
+  /** Stage of the current step ('done' when every step is approved) and who drives the video (Home board). */
+  stage: StageId | 'done';
+  pilot: AutopilotState['status'] | null;
+  /** Autopilot's last message when it stopped for the owner or finished (the Needs you inbox says it). */
+  pilotNote?: string;
 };
 export type ChannelInfo = {id: string; name: string; handle?: string; languages?: string[]; baseLanguage?: string; error?: string; videos: VideoSummary[]; panels?: PanelRef[]};
 export type ClaudeInfo = {available: boolean; version?: string; auth?: string; note?: string} | null;

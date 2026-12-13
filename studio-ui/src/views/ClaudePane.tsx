@@ -14,7 +14,9 @@ import {appendSpoken, useDictation} from '../parts/Dictation';
 import {RunsBar} from './RunsBar';
 import {pickStep} from './StepsView';
 import {ago, langName, useDraft, useMedia} from '../format';
-import {DecisionsList, NowCard, StageStrip, at} from './Stages';
+import {DecisionsList, NowCard, at} from './Stages';
+import {CommentsView} from './CommentsView';
+import {ExtensionPanel} from './ExtensionPanel';
 import {LeadCard, OpenInClaude, ReportDialog} from '../parts/Lead';
 import type {IssueReport} from '../../../src/studio/api-types';
 import type {ChatMessage} from '../../../src/studio/api-types';
@@ -62,6 +64,8 @@ export function ClaudeChat({ctx, about}: {ctx: VideoCtx; about: PaneTarget}) {
   const setOpen = (v: boolean) => { setOpenState(v); try { sessionStorage.setItem('vp-studio-chat', v ? 'open' : 'closed'); } catch { /* private mode */ } };
   const live = ctx.video.runs.filter((r) => r.runner === 'claude' && (r.status === 'running' || r.status === 'queued')).length;
   const btn = useRef<HTMLButtonElement>(null);
+  // The top bar's Claude button opens and closes this chat.
+  useEffect(() => { const t = () => setOpenState((o) => { try { sessionStorage.setItem('vp-studio-chat', o ? 'closed' : 'open'); } catch { /* private mode */ } return !o; }); addEventListener('st-claude', t); return () => removeEventListener('st-claude', t); }, []);
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); btn.current?.focus(); } };
@@ -84,30 +88,46 @@ export function ClaudeChat({ctx, about}: {ctx: VideoCtx; about: PaneTarget}) {
   );
 }
 
-/** The right column (a sheet on narrow screens): what Autopilot decided and what is running, with logs. */
+/**
+ * The right column (a sheet on narrow screens), about this video only: Now, Autopilot's log (History once you drive),
+ * runs with their logs, the tools placed here (Queue, Costs) and the video lead. Feedback: every comment on the video.
+ */
 export function ActivityPane({ctx, onClose}: {ctx: VideoCtx; onClose?: () => void}) {
+  const [tab, setTab] = useState<'activity' | 'feedback'>('activity');
   const p = ctx.video.autopilot;
+  const owns = !!p && p.status !== 'stopped';
+  const open = ctx.video.comments.filter((c) => c.status !== 'resolved').length;
+  const tools = ctx.video.panels.filter((x) => x.at === 'activity');
   return (
-    <section className="st-pane" aria-labelledby={onClose ? 'activity-title' : undefined} aria-label={onClose ? undefined : 'Activity'}>
-      {onClose && (
-        <header className="st-pane-head">
-          <Icon name="refresh-cw" size="md" /><Text as="h2" variant="title" id="activity-title" className="st-grow">Activity</Text>
-          <IconButton icon="pane-close" size="sm" label="Hide activity" onClick={onClose} />
-        </header>
-      )}
-      <StageStrip video={ctx.video} />
-      <NowCard ctx={ctx} />
-      <LeadCard ctx={ctx} />
-      {p && p.decisions.length > 0 && (
-        <div className="st-pane-runs">
-          <Text as="h3" variant="label">Autopilot log</Text>
-          <DecisionsList ctx={ctx} />
+    <section className="st-pane" aria-label="Activity">
+      <header className="st-pane-head">
+        <div role="tablist" aria-label="Activity or feedback" className="st-pane-tabs">
+          <button role="tab" aria-selected={tab === 'activity'} className="st-pane-tab" onClick={() => setTab('activity')}>Activity</button>
+          <button role="tab" aria-selected={tab === 'feedback'} className="st-pane-tab" onClick={() => setTab('feedback')}>Feedback{open > 0 && <span className="st-counter">{open}</span>}</button>
         </div>
-      )}
-      <div className="st-pane-runs">
-        <Text as="h3" variant="label">Runs</Text>
-        {ctx.video.runs.length ? <RunsBar ctx={ctx} /> : <Text variant="body-s" tone="secondary">No runs yet. Runs started by you, Autopilot or a tool show up here with their log.</Text>}
-      </div>
+        <span className="st-grow" />
+        {onClose && <IconButton icon="pane-close" size="sm" label="Hide activity" onClick={onClose} />}
+      </header>
+      {tab === 'feedback' ? <CommentsView ctx={ctx} /> : <>
+        <NowCard ctx={ctx} />
+        {p && p.decisions.length > 0 && (
+          <div className="st-pane-runs">
+            <Text as="h3" variant="label">{owns ? 'Autopilot log' : 'History'}</Text>
+            <DecisionsList ctx={ctx} />
+          </div>
+        )}
+        <div className="st-pane-runs">
+          <Text as="h3" variant="label">Runs</Text>
+          {ctx.video.runs.length ? <RunsBar ctx={ctx} /> : <Text variant="body-s" tone="secondary">No runs yet. Runs started by you, Autopilot or a tool show up here with their log.</Text>}
+        </div>
+        {tools.map((t) => (
+          <details key={`${t.ext}-${t.id}`} className="st-pane-tool">
+            <summary><Text variant="label">{t.title}</Text></summary>
+            <ExtensionPanel channel={ctx.channel} slug={ctx.slug} panel={t} refreshKey={ctx.video.runs.length} onRun={ctx.refresh} />
+          </details>
+        ))}
+        {owns && <LeadCard ctx={ctx} />}
+      </>}
     </section>
   );
 }
@@ -131,7 +151,7 @@ export function AnswerView({m, onAct}: {m: ChatMessage; onAct: (i: number, appro
     finally { setBusy(null); }
   };
   if (m.status === 'thinking') return (
-    <div className="st-chat-msg is-claude is-thinking"><Text variant="body-s"><span className="st-dots" aria-hidden="true" /> Thinking</Text>{m.progress && <Text variant="caption" tone="secondary" className="st-mono">{m.progress}</Text>}</div>
+    <div className="st-chat-msg is-claude is-thinking"><Text variant="body-s"><span className="st-think" aria-hidden="true" /> Thinking</Text>{m.progress && <Text variant="caption" tone="secondary" className="st-mono">{m.progress}</Text>}</div>
   );
   return (
     <div className={`st-chat-msg is-claude${m.status === 'failed' ? ' is-failed' : ''}`}>

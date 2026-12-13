@@ -11,6 +11,7 @@ import type {AutopilotState, LeadState, RunState, VideoState} from './api-types'
 
 export type {ChatAction, ChatActionResult, ChatMessage, ChatState} from './api-types';
 import type {ChatAction} from './api-types';
+import {withoutPrompt} from './log';
 
 /** Steps the chat may not start: they spend money, leave the machine or are the owner's sign-off. */
 export const CHAT_NEVER_RUN = ['publish', 'check'];
@@ -56,7 +57,7 @@ export const assistantContext = (v: VideoState, pilot: AutopilotState | null | u
   for (const r of runs.slice(0, 10)) {
     const took = r.startedAt && r.endedAt ? ` in ${Math.round((Date.parse(r.endedAt) - Date.parse(r.startedAt)) / 1000)} s` : '';
     L.push(`- ${r.label} [${r.step}]: ${r.status}${took}, queued ${time(r.queuedAt)}${r.code ? `, exit ${r.code}` : ''}`);
-    const tail = r.log.filter((l) => !/^prompt:/.test(l)).slice(-(r.status === 'failed' ? 6 : 3));
+    const tail = withoutPrompt(r.log).slice(-(r.status === 'failed' ? 6 : 3));
     for (const l of tail) L.push(`    ${clip(l.replace(/\s+/g, ' '), 220)}`);
   }
   const open = v.comments.filter((c) => c.status === 'open');

@@ -13,12 +13,13 @@ export type StepRunner = 'claude' | 'vp';
  * stage run as soon as what they need is approved, so some run side by side (Visuals with Thumbnail, a language's
  * voice while another is still being translated).
  */
-export type StageId = 'plan' | 'write' | 'picture' | 'produce';
+export type StageId = 'plan' | 'write' | 'picture' | 'produce' | 'publish';
 export const STAGES: {id: StageId; name: string; checkpoint: string}[] = [
   {id: 'plan', name: 'Plan', checkpoint: 'Approve the topic and the key facts'},
   {id: 'write', name: 'Write', checkpoint: 'Approve the script and its facts'},
   {id: 'picture', name: 'Picture', checkpoint: 'Approve the storyboard and a thumbnail'},
   {id: 'produce', name: 'Produce', checkpoint: 'Watch each language'},
+  {id: 'publish', name: 'Publish', checkpoint: 'Upload privately, then make Shorts'},
 ];
 export type StepDef = {
   id: string;
@@ -77,7 +78,7 @@ export const STEPS: StepDef[] = [
       {label: 'Captions', path: '{out}/{slug}/{lang}/{slug}-{lang}.srt', kind: 'text', perLang: true}]},
   {id: 'check', stage: 'produce', needs: ['render'], lane: true, name: 'Check', runner: 'vp', vp: ['check', '{slug}', '--stage', 'voice'], platformVp: true, gate: 'Pacing, standard and fact checks pass',
     outputs: [{label: 'Standard scores', path: ['{out}/{slug}/{lang}/render.json', '{out}/{slug}/{lang}/render-draft.json'], kind: 'json', perLang: true}]},
-  {id: 'publish', stage: 'produce', needs: ['voice'], name: 'Publish pack', runner: 'claude', skill: 'video-publish', gate: 'Copy into YouTube Studio yourself',
+  {id: 'publish', stage: 'publish', needs: ['voice'], name: 'Publish pack', runner: 'claude', skill: 'video-publish', gate: 'Copy into YouTube Studio yourself',
     outputs: [{label: 'Publish pack', path: ['{videos}/{slug}/publish/pack.md', '{videos}/{slug}/pack.md'], kind: 'md'}]},
 ];
 

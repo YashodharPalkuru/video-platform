@@ -25,6 +25,7 @@ import {routedExecutor} from './run-exec';
 import {standardFor} from '../src/standard';
 import {scopedPrompt} from '../src/studio/scope';
 import {readVideoConf, videoLanguages} from '../src/studio/video-langs';
+import {PROMPT_END} from '../src/studio/log';
 import {claudeBin, claudeStatus, type ClaudeStatus} from '../src/studio/setup';
 
 export type RunnerOpts = {platform: string; design?: string; workspace: string};
@@ -261,7 +262,7 @@ export class Runner {
       options: {steps: [job.step]}, jobs: [{...job, id: jobId, slot: job.slot ?? slotFor(job.args[0] === PLATFORM_VP ? job.args.slice(1) : job.args)}], origin};
     const store = this.store(o.root);
     store.create(spec);
-    if (prompt) writeFileSync(store.logFile(id, jobId), `prompt:\n${prompt}\n`);
+    if (prompt) writeFileSync(store.logFile(id, jobId), `prompt:\n${prompt}\n${PROMPT_END}\n`);
     this.roots.set(id, o.root);
     // Runs in this process; the queue files are the record. A crash leaves the job pending: `vp queue run <id>` resumes it.
     runQueue(store, id, {exec: this.exec, concurrency: 1, pollMs: 500}).catch((e) => {

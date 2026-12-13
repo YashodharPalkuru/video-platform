@@ -59,7 +59,7 @@ export function LeadCard({ctx}: {ctx: VideoCtx}) {
       </Text>
       {lead.notes
         ? <details className="st-lead-notes"><summary><Text variant="body-s">What it remembers{lead.notesAt ? ` · ${ago(lead.notesAt)}` : ''}</Text></summary><Text as="p" variant="body-s" className="st-chat-text">{lead.notes}</Text></details>
-        : <Text variant="body-s" tone="secondary">No notes yet. It writes them as it briefs and checks each Claude step.</Text>}
+        : null}
     </section>
   );
 }

@@ -60,7 +60,7 @@ export const costs = defineExtension({
   description: 'Cost ledger: spend in ₹ and USD, credits and render time, against the budget caps',
   panels: [
     {id: 'costs', title: 'Costs', icon: 'credit-card', scope: 'channel', order: 70},
-    {id: 'video-costs', title: 'Costs', icon: 'credit-card', scope: 'video', order: 80},
+    {id: 'video-costs', title: 'Costs', icon: 'credit-card', scope: 'video', order: 80, at: 'activity'},
   ],
   view: (panel, ctx) => ({sections: costsView(ctx, panel === 'video-costs' ? ctx.slug : undefined)}),
 });

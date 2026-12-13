@@ -312,7 +312,10 @@ export const videoSummary = (root: string, ch: Channel, slug: string) => {
   const current = v.steps.find((s) => s.status === 'review' || s.status === 'changes' || s.status === 'stale') ?? v.steps.find((s) => s.status === 'todo');
   return {slug, title: v.title, langs: v.langs, progress: v.progress, current: current ? {id: current.id, name: current.name, status: current.status} : null,
     openComments: v.comments.filter((c) => c.status === 'open').length,
-    updated: Math.max(0, ...v.steps.map((s) => s.updated ?? 0))};
+    updated: Math.max(0, ...v.steps.map((s) => s.updated ?? 0)),
+    stage: (current?.stage ?? 'done') as Api.StageId | 'done',
+    /** Set by the server from the Autopilot state (cli/studio.ts). */
+    pilot: null as Api.AutopilotState['status'] | null};
 };
 
 const titleFromBrief = (root: string, vdir: string) => {
