@@ -178,7 +178,9 @@ export const earlyChecks = (root: string, ch: Channel, slug: string, langs: stri
         fix: share > 0.5 ? {step: 'voice', instruction: `Re-voice ${lang} from storyboard.json narration.${lang}.`} : null});
     }
     if (man?.scenes) {
-      try { (out.voice ??= []).push(paceGate(buildPlan(sb, lang, man), std, {estimated: false, at: 'voice', lang, freeVoice: FREE_PROVIDERS.has(String(man.provider))})); } catch { /* idem */ }
+      // Voice first: before Visuals the storyboard is the beat sheet's seed (Draft scenes), so only the speech is checked here.
+      const seeded = sb.scenes.some((x) => x.component === 'Draft');
+      try { (out.voice ??= []).push(paceGate(buildPlan(sb, lang, man), std, {estimated: false, at: 'voice', lang, freeVoice: FREE_PROVIDERS.has(String(man.provider)), speechOnly: seeded})); } catch { /* idem */ }
     }
     const st = readJsonSafe(join(root, ch.paths.out, slug, lang, 'stills-standard.json'));
     if (st && typeof st.ok === 'boolean' && Array.isArray(st.fails)) (out.stills ??= []).push({at: 'stills', lang, ok: st.ok, fails: st.fails.map(String), estimated: false, fix: st.fix ?? null});
@@ -213,7 +215,9 @@ export const stepState = (root: string, ch: Channel, slug: string, langs: string
   const d: DecisionState = decisionState(decision, print);
   // The studio's starter brief (New video) is a placeholder, not the Topic step's work.
   const starter = step.id === 'topic' && outputs.length === 1 && readFileSync(join(root, outputs[0].path), 'utf8').includes(STARTER_MARK);
-  const status: StepStatus = skip ? 'skip' : d !== 'none' ? d : outputs.length && !starter ? 'review' : 'todo';
+  // Voice first: a storyboard with Draft scenes is the beat sheet's seed (Voice wrote it), not Visuals' work.
+  const seeded = step.id === 'visuals' && outputs.some((o) => o.path.endsWith('storyboard.json') && /"component":\s*"Draft"/.test(readFileSync(join(root, o.path), 'utf8')));
+  const status: StepStatus = skip ? 'skip' : d !== 'none' ? d : outputs.length && !starter && !seeded ? 'review' : 'todo';
   return {
     id: step.id, name: step.name, runner: step.runner, skill: step.skill, vp: step.vp, gate: step.gate,
     status, decision, fingerprint: print, outputs, missing,

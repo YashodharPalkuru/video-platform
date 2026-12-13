@@ -54,7 +54,7 @@ Every 60-90 s something must turn: a catch, a question, a number reveal, a story
 
 Write for the picture: every clause names something that can be shown changing (an object, a number, a movement, a comparison). Cut or rewrite clauses that are pure talk with nothing to show. Pace (platform `docs/standard.md`; the channel's `standard.doc` wins where it differs): one big visual beat per clause, a big change at least every 2.8 s, nothing frozen for more than 1.5 s, so a clause runs about 1-2.5 s of speech; split long sentences. On-screen keywords render large, so keep each to 1-3 words.
 
-Put `{#marker}` tokens in the narration right before the word a visual lands on, one per clause. Then one table row per scene (3-15 s, roughly one scene per one or two narration sentences):
+The beat sheet is the narration's source of truth: the Voice step reads it straight after Script (voice first), seeds `storyboard.json` from it and speaks it, and Visuals plans on that timing. Write every line as it should be spoken. A slot the owner will write is a row whose narration is in brackets only, such as `(owner writes this line; about 8 s)`: it is not spoken. Put `{#marker}` tokens in the narration right before the word a visual lands on, one per clause. Then one table row per scene (3-15 s, roughly one scene per one or two narration sentences):
 
 | Column | What goes in it |
 |---|---|

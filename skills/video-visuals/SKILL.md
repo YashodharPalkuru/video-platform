@@ -5,7 +5,9 @@ description: Plan a video's visuals between script and storyboard for any channe
 
 # Video visuals
 
-Runs after video-script, before voice and render: topic → research → script → VISUALS → storyboard → voice → render → review.
+Runs after video-script and the draft voice: topic → research → script → voice (draft) → VISUALS → stills → final voice → render → review.
+
+**Voice first.** The Voice step has already seeded `storyboard.json` from `beats.md` (one scene per row, component `Draft`, base-language narration) and spoken it with the free draft voice. Plan on that real timing: `public/voice/<slug>/<base>/manifest.json` has every scene's length and each word's start and end. `vp pace <video>` and `vp stills` already measure the real voice. Replace every `Draft` scene with its component and props. Keep the scene ids, their order and the narration exactly as they are. A narration change goes back to Script, never here: the voice would no longer match. Tie every beat to a `{#marker}` in the narration (not to seconds): the paid final voice speaks at another pace, and markers re-time the picture to it with no edit.
 Input: the script with `{#marker}` tokens and its beat sheet (`videos/<slug>/beats.md`, from video-script), the claims sheet and research notes.
 Output in `videos/<slug>/visuals/`:
 1. `visual-plan.md`: one row per beat.
@@ -121,7 +123,7 @@ Real images: aim for at least one real image (photo, archive scan, footage, GIF 
 
 ## 4. Style frames (human gate)
 
-Pick 4-6 scenes covering different shot types, every NEW component and the cold open. `vp stills <slug>` and the contact sheet. Do not write the full storyboard or voice until the owner approves. Log notes in `videos/<slug>/feedback.md`, tagged visuals.
+Pick 4-6 scenes covering different shot types, every NEW component and the cold open. `vp stills <slug>` and the contact sheet. Do not write the full storyboard until the owner approves. Log notes in `videos/<slug>/feedback.md`, tagged visuals.
 
 ## 5. Storyboard
 

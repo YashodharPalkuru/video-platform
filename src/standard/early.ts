@@ -72,11 +72,12 @@ const list = (xs: string[], n = 6) => xs.length > n ? `${xs.slice(0, n).join('; 
  * wpm is measured from word timings. Beats are what the storyboard declares; components that animate on their own
  * may move more, so the beat-gap part stays a warning even with a real voice.
  */
-export const paceGate = (plan: Plan, std: Standard, o: {estimated: boolean; at: GateAt; lang?: string; freeVoice?: boolean}): GateCheck => {
+export const paceGate = (plan: Plan, std: Standard, o: {estimated: boolean; at: GateAt; lang?: string; freeVoice?: boolean; speechOnly?: boolean}): GateCheck => {
   const max = std.pace.maxBeatGapS;
-  const long = beatGaps(plan).filter((g) => g.seconds > max);
+  // speechOnly: the storyboard is still the beat sheet's seed (voice first), so there are no visual beats to judge yet.
+  const long = o.speechOnly ? [] : beatGaps(plan).filter((g) => g.seconds > max);
   const fails = long.map((g) => `${g.id}: ${g.seconds}s with no new visual beat${g.from ? ` from ${g.from}s` : ''} (scene ${g.sceneSeconds}s, limit ${max}s)`);
-  const bare = plan.scenes.map((s) => ({id: s.id, n: beatsOf(s).bare})).filter((x) => x.n);
+  const bare = o.speechOnly ? [] : plan.scenes.map((s) => ({id: s.id, n: beatsOf(s).bare})).filter((x) => x.n);
   const bareNote = bare.length ? `${bare.reduce((a, x) => a + x.n, 0)} time entr${bare.reduce((a, x) => a + x.n, 0) > 1 ? 'ies' : 'y'} with nothing else in ${bare.length > 1 ? 'them' : 'it'} (${list(bare.map((x) => `${x.id} ×${x.n}`), 8)}) show nothing new and are not counted as beats.` : '';
   const wpm = o.estimated ? undefined : speechWpm(plan);
   const fastWpm = wpm != null && std.pace.maxWpm != null && wpm > std.pace.maxWpm;

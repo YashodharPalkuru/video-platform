@@ -237,7 +237,7 @@ Real media is found before the storyboard is planned: the Media step (skill vide
 screenshots (`vp media capture`) and cutouts (`vp media cutout`, macOS Vision). Gate `vp media shots`: real media for
 50%+ of scenes, every section, 2+ cutouts, no pick in more than 2 scenes, 2-3 candidates per shot, every pick vision-checked at 6/10 or more for its scene's line, every file present with an ok licence. Fit pass at Visuals: every image the storyboard shows has a check for its own scene at 6+ (`checks` in shots.json). The owner swaps picks in the studio's Shots tab.
 
-Render never finds a new failure. Each render check has an earlier gate: narration speed at Voice (the voice is
+Pipeline order (voice first): Script → Voice (free draft, seeds `storyboard.json` from `beats.md`) → Visuals on real word timings → Stills → Render; the paid final voice comes at the end and markers re-time the picture to it. Render never finds a new failure. Each render check has an earlier gate: narration speed at Voice (the voice is
 slowed to 3 wpm under `maxWpm` before anything else reads it), pace at Visuals (storyboard) and Stills (a quick render,
 held 0.4 s under `maxBeatGapS` because the draft measured up to 0.8 s longer), framing at Stills. Render waits for Stills
 to pass.

@@ -8,11 +8,12 @@
  */
 import {isMain} from '../src/host/os';
 import {PUBLIC, loadChannel, storyboardPath} from './channel';
+import {parseBeats, seedStoryboard} from '../src/engine/seed';
 import {createHash} from 'node:crypto';
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {basename, dirname, join} from 'node:path';
 import {Storyboard, Lang, MARKER_RE} from '../src/schema/storyboard';
 import {expandNarration} from '../src/engine/quantities';
 import {libraryDefault, loadLibrary} from '../src/engine/voice-library';
@@ -220,6 +221,21 @@ if (isMain(import.meta.url)) {
   const file = args[0] && !args[0].startsWith('--') ? storyboardPath(args[0]) : undefined;
   const get = (k: string) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : undefined; };
   if (!file) { console.error('usage: vp voice <video> [--lang en,te] [--final [--confirm]] [--provider draft|espeak|elevenlabs|...] [--force]'); process.exit(2); }
+  // Voice first: the beat sheet seeds (or, when newer, re-syncs) the storyboard's scenes and narration.
+  const beats = join(dirname(file), 'beats.md');
+  if (existsSync(beats) && (!existsSync(file) || statSync(beats).mtimeMs > statSync(file).mtimeMs)) {
+    const ch = loadChannel();
+    const prev = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+    const slug = basename(dirname(file));
+    const rows = parseBeats(readFileSync(beats, 'utf8'));
+    // A beat sheet with no scene table (notes only) never replaces the storyboard.
+    const r = rows.length ? seedStoryboard(rows, prev, {slug, title: slug.replace(/-/g, ' '), base: ch.baseLanguage, langs: [ch.baseLanguage]}) : null;
+    if (!rows.length && !prev) console.error(`${beats} has no scene table (| scene-id | narration | ...): nothing to voice`);
+    if (r && (!prev || r.added.length || r.removed.length || r.changed.length)) {
+      writeFileSync(file, JSON.stringify(r.sb, null, 2) + '\n');
+      console.log(`storyboard ${prev ? 'synced' : 'seeded'} from beats.md: ${r.sb.scenes.length} scenes${r.added.length ? `, ${r.added.length} new` : ''}${r.changed.length ? `, ${r.changed.length} lines changed` : ''}${r.removed.length ? `, ${r.removed.length} removed` : ''}`);
+    }
+  }
   const sb = Storyboard.parse(JSON.parse(readFileSync(file, 'utf8')));
   const langs = (get('lang')?.split(',') ?? sb.meta.langs) as Lang[];
   const voices = Object.fromEntries(loadChannel().languages.map((l) => [l, get(`voice-${l}`)]).filter(([, v]) => v)) as Record<string, string>;
