@@ -126,6 +126,7 @@ export const earlyChecks = (root: string, ch: Channel, slug: string, langs: stri
   const parsed = rawSb ? Storyboard.safeParse(rawSb) : null;
   if (!parsed?.success) return out;
   const sb = parsed.data;
+  if (!sb.meta.screenText && ch.screenText === 'base') sb.meta.screenText = 'base';
   // Picture stage: every number spoken or shown in a scene has a claim for that scene (the storyboard half of the fact check).
   const sheet = ClaimsSheet.safeParse(readJsonSafe(join(root, ch.paths.videos, slug, 'claims.json')));
   if (sheet.success) {
