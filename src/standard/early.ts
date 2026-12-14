@@ -272,7 +272,7 @@ export const stillsTextGate = (checks: {key: string; label: string; ok: boolean;
 /**
  * New pictures a minute, before the render: the film measure (a frame that differs from the second before by more than
  * 25 levels on average, src/standard/film.ts) on Stills' quick render. Both test reels of the 14 Dec loop measured
- * 5-6.6 a minute on the draft (reference 8.5, want 7-16) and every critic named the long holds; nothing caught it
+ * 5-6.6 a minute on the draft (want 7-16 at the time) and every critic named the long holds; nothing caught it
  * before the render. The longest holds name their scenes.
  */
 export const newPicturesGate = (p: {bigChangesPerMin: number; seconds: number; bigAt: number[]}, lim: {minBigChangesPerMin: number; maxBigChangesPerMin: number},
@@ -288,7 +288,7 @@ export const newPicturesGate = (p: {bigChangesPerMin: number; seconds: number; b
   const named = [...new Set(holds.flatMap((h) => scenesIn(h.t, h.len)))];
   const fails = low || high ? [`new pictures ${v} a minute, want ${lim.minBigChangesPerMin}-${lim.maxBigChangesPerMin}${low && holds.length ? `: longest holds ${holds.map((h) => `${sceneAt(h.t, h.len)} at ${clock(h.t)} (${h.len}s)`).join(', ')}` : ''}`] : [];
   const instruction = low
-    ? `The picture changes too rarely: ${v} new pictures a minute (the reference makes 8.5; want ${lim.minBigChangesPerMin}+). A new picture is a change most of the frame shows: a cut to a new object, a real photo or cutout arriving big, the scene turning into its next idea. Small builds inside one picture do not count, and neither does a cut to a scene that looks like the last one (same layout, same place in the frame): a hold that names several scenes means those cuts change too little of the frame. ${holds.length ? `Longest holds: ${holds.map((h) => `${sceneAt(h.t, h.len)} at ${clock(h.t)} (${h.len}s)`).join(', ')}. ` : ''}Give each spoken idea its own picture: split a long scene, or bring in the next object at full size on its word. Do not change the narration. Run \`vp stills <video>\` until it passes.`
+    ? `The picture changes too rarely: ${v} new pictures a minute (want ${lim.minBigChangesPerMin}+). A new picture is a change most of the frame shows: a cut to a new object, a real photo or cutout arriving big, the scene turning into its next idea. Small builds inside one picture do not count, and neither does a cut to a scene that looks like the last one (same layout, same place in the frame): a hold that names several scenes means those cuts change too little of the frame. ${holds.length ? `Longest holds: ${holds.map((h) => `${sceneAt(h.t, h.len)} at ${clock(h.t)} (${h.len}s)`).join(', ')}. ` : ''}Give each spoken idea its own picture: split a long scene, or bring in the next object at full size on its word. Do not change the narration. Run \`vp stills <video>\` until it passes.`
     : 'The picture changes too often: let one picture build across several lines instead of cutting on every phrase. Run `vp stills <video>` until it passes.';
   return {at: 'stills', lang, ok: fails.length === 0, fails, estimated: false, fix: fails.length ? {step: 'visuals', instruction} : null, ...(fails.length && named.length ? {scenes: named} : {})};
 };
