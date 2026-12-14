@@ -128,6 +128,12 @@ export const DEFAULT_STANDARD = {
     hookMediaS: 10 as number | null,
     /** The ending (the last scene, or every scene starting in the last 20 s) brings a component or media file not used before. */
     endingNew: true as boolean | null,
+    /**
+     * The ending comes back to the hook (v1.6): a scene in the ending shows a media file (or its cutout) or the presenter
+     * from the hook. On the 14 Dec test reels all critics scored endings 4/10 for never returning to the opening
+     * question (the soup, the padlock); the reference closes on its running example.
+     */
+    endingCallback: true as boolean | null,
   },
 } as const;
 /** Measurable visual standard checked on every render (scores from cli/motion_bench.py). */
@@ -191,6 +197,7 @@ export const Standard = z.object({
     iconComponents: z.record(z.string(), z.string()).default(DEFAULT_STANDARD.variety.iconComponents),
     hookMediaS: z.number().positive().nullable().default(DEFAULT_STANDARD.variety.hookMediaS),
     endingNew: z.boolean().nullable().default(DEFAULT_STANDARD.variety.endingNew),
+    endingCallback: z.boolean().nullable().default(DEFAULT_STANDARD.variety.endingCallback),
   }).prefault({}),
   /**
    * Film measures (`vp film`, src/standard/film.ts): the channel's reference video measured with the same code, the

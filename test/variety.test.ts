@@ -9,7 +9,7 @@ import {z} from 'zod';
 
 const defaults = Channel.parse({version: 1, name: 'T'}).standard.variety;
 // The v1.2/1.3 rules alone; the v1.4/1.5 rules (sound, presenter, motion, media reuse, icons, hook, ending) have their own tests below.
-const rules = {...defaults, minSfxShare: null, sfxAtTransitions: null, characterPerSection: null, maxMotionShare: null, minMotionTypes: null, maxCameraPerScene: null, maxMediaReuse: null, requireMusic: null, maxIconShare: null, hookMediaS: null, endingNew: null,
+const rules = {...defaults, minSfxShare: null, sfxAtTransitions: null, characterPerSection: null, maxMotionShare: null, minMotionTypes: null, maxCameraPerScene: null, maxMediaReuse: null, requireMusic: null, maxIconShare: null, hookMediaS: null, endingNew: null, endingCallback: null,
   // The v1.2 ground rules (off by default from v1.5) keep their tests.
   maxGroundRun: 3, minGrounds: 4, sectionChangesGround: true, maxGrounds: null, minHomeShare: null};
 type S = {id: string; component: string; ground?: string; transition?: string; src?: string};
@@ -124,12 +124,12 @@ test('variety v1.4: one motion everywhere, a reused photo and no presenter fail 
   assert.match(f, /1 motion types/);
   assert.match(f, /more than 1 camera beat in cold-01/);
   const kinds = ['draw', 'reveal', 'enter', 'travel', 'count', 'transform', 'highlight', 'camera', 'swap'];
-  const good = checkVariety(mk(ids.map((_, i) => [kinds[i % 9], kinds[(i + 4) % 9]]), undefined, (i) => `media/p${i}.jpg`), only);
+  const good = checkVariety(mk(ids.map((_, i) => [kinds[i % 9], kinds[(i + 4) % 9]]), undefined, (i) => `media/p${i}.jpg`), {...only, endingCallback: null});
   assert.deepEqual(good.fails, []);
 });
 
 // v1.5: icons, hook and ending. Every other rule off so each fail is about the rule under test.
-const v15 = {...rules, maxIconShare: null, hookMediaS: null, endingNew: null, maxGroundRun: null, minGrounds: null, sectionChangesGround: null, transitionAtSections: null, maxComponentShare: null, maxComponentRun: null, minMediaShare: null, maxNoMediaRun: null};
+const v15 = {...rules, maxIconShare: null, hookMediaS: null, endingNew: null, endingCallback: null, maxGroundRun: null, minGrounds: null, sectionChangesGround: null, transitionAtSections: null, maxComponentShare: null, maxComponentRun: null, minMediaShare: null, maxNoMediaRun: null};
 type P = {id: string; component: string; props?: Record<string, unknown>};
 const pboard = (scenes: P[]) => Storyboard.parse({version: 1, meta: {slug: 'v', title: {en: 'V'}}, scenes});
 // The 13 Dec draft's shape: a padlock drawn by QLock and by a `lock: true` flag on other layouts, plus the padlock photo and its cutout.
@@ -190,4 +190,13 @@ test('variety v1.5: the running example (Stage) skips layout limits but has its 
   assert.match(f, /running example \(Stage\) in 9 of 10 scenes \(max 50%\)/);
   assert.match(f, /running example 9 scenes in a row from mech-00 \(max 4\)/);
   assert.doesNotMatch(f, /Stage in 9 of 10|Stage 9 times in a row/);
+});
+
+test('variety: the ending must come back to the hook (endingCallback)', () => {
+  const r = {...v15, minScenes: 1, endingCallback: true};
+  const sc = (id: string, src?: string) => ({id, component: 'C' + id, ...(src ? {props: {media: {src}}} : {})});
+  const away = {meta: {ground: 'paper'}, scenes: [sc('a', 'media/soup.jpg'), sc('b'), sc('c'), sc('d', 'media/other.jpg')]};
+  assert.ok(checkVariety(away as any, r).fails.some((f) => /never comes back to the hook/.test(f)));
+  const back = {meta: {ground: 'paper'}, scenes: [sc('a', 'media/soup.jpg'), sc('b'), sc('c'), sc('d', 'media/soup-cut.png')]};
+  assert.ok(!checkVariety(back as any, r).fails.some((f) => /never comes back/.test(f)), JSON.stringify(checkVariety(back as any, r).fails));
 });

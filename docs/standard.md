@@ -221,6 +221,9 @@ and media the video uses out of what is available.
 11. **A new picture at the end (v1.5).** The ending (the last scene, or with times every scene starting in the last
     20 s) brings a component or media file not used earlier (`endingNew`). An ending that only repeats earlier
     pictures reads as a recap, not a payoff.
+12. **The ending comes back to the hook.** A scene in the ending shows a media file (or its cutout) or the presenter
+    from the hook, now answered (`endingCallback`). On the 14 Dec test reels every critic scored endings 4/10 for
+    never returning to the opening question.
 
 Section = `scene.section`, else the scene id before the first `-` (`mech-03` → `mech`). Ground = `scene.ground`, else
 `meta.ground` (default `light`).
