@@ -38,3 +38,15 @@ test('stills text gate: tiny captions and overlapping labels fail and name the s
   assert.deepEqual(g.scenes, ['hist-02']);
   assert.match(g.fix!.instruction, /vp stills/);
 });
+
+test('new pictures gate: too few big changes fails, names the longest holds and their scenes', async () => {
+  const {newPicturesGate} = await import('../src/standard/early');
+  const plan = {fps: 30, scenes: [{id: 'cold-01', from: 0, durationInFrames: 600}, {id: 'mech-02', from: 600, durationInFrames: 1200}]};
+  const lim = {minBigChangesPerMin: 7, maxBigChangesPerMin: 16};
+  const g = newPicturesGate({bigChangesPerMin: 3, seconds: 60, bigAt: [5, 18, 20]}, lim, plan, 'en');
+  assert.equal(g.ok, false);
+  assert.match(g.fails[0], /new pictures 3 a minute, want 7-16: longest holds mech-02 at 0:20 \(40s\), cold-01 at 0:05 \(13s\)/);
+  assert.deepEqual(g.scenes, ['mech-02', 'cold-01']);
+  assert.equal(g.fix?.step, 'visuals');
+  assert.equal(newPicturesGate({bigChangesPerMin: 8, seconds: 60, bigAt: [7, 14, 21, 28, 35, 42, 49, 56]}, lim, plan).ok, true);
+});

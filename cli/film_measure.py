@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Film measures of a rendered video: how the picture changes over time and how the sound sits under the voice.
 
-  python3 film_measure.py <video.mp4> [--from s] [--to s]
+  python3 film_measure.py <video.mp4> [--from s] [--to s] [--picture-only]
 
 Prints one JSON object. Pure standard library + ffmpeg/ffprobe on PATH. Used by `vp film` (cli/film.ts), which compares
 the numbers with the reference bands in src/standard/film.ts. The same picture measure runs in a browser on reference
@@ -26,6 +26,7 @@ def args():
     for i, x in enumerate(a):
         if x == '--from': o['from'] = float(a[i + 1])
         if x == '--to': o['to'] = float(a[i + 1])
+    o['pictureOnly'] = '--picture-only' in a  # vp stills: new pictures a minute on the silent quick render
     return o
 
 
@@ -183,6 +184,9 @@ def main():
     o = args()
     total = float(run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', o['file']]))
     dur = (o['to'] if o['to'] is not None else total) - o['from']
+    if o['pictureOnly']:
+        print(json.dumps({'file': o['file'], 'from': o['from'], 'duration': round(dur, 1), 'picture': picture(o, dur)}))
+        return
     print(json.dumps({'file': o['file'], 'from': o['from'], 'duration': round(dur, 1), 'picture': {**picture(o, dur), 'flat': flatness(o, dur), 'motion': motion(o, dur)}, 'sound': sound(o, dur)}))
 
 
