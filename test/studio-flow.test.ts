@@ -471,3 +471,19 @@ test('autopilot: a passing Watch (or one skipped for a non-base language) is app
   const acts = autopilotTick(v, [run('watch', 'done', {runner: 'vp'})], newPilot('c', 'v'));
   assert.deepEqual(acts.filter((a) => a.kind !== 'note').map((a) => a.kind), ['approve'], JSON.stringify(acts));
 });
+
+test('autopilot: changes asked at Stills send the note to Visuals, not another rerun of the measure', () => {
+  const failing = {at: 'stills' as const, ok: false, fails: ['new pictures 6.6 a minute'], estimated: false, fix: {step: 'visuals', instruction: 'make each scene look different'}};
+  const base = {topic: approved(), research: approved(), script: approved(), visuals: approved(), claims: approved(), thumbnail: approved(), voice: approved(T0, 'en')};
+  const decision = {status: 'changes' as const, at: new Date(T0 + 20).toISOString(), by: 'you', note: 'the 43 s hold'};
+  const v = video({...base, stills: {status: 'changes', decision, outputs: [out('sheet.png', T0 + 10, 'en')], updated: T0 + 10, checks: [failing]}});
+  const p = newPilot('c', 'v');
+  p.fixes['visuals:stills'] = 2; // the gate's own fixes are spent: the person's ask still goes through
+  const stillsDone = run('stills', 'done', {runner: 'vp', endedAt: new Date(T0 + 15).toISOString()});
+  const acts = autopilotTick(v, [stillsDone], p);
+  const r = acts.find((a) => a.kind === 'run') as any;
+  assert.equal(r?.step, 'visuals', JSON.stringify(acts));
+  assert.match(r.instruction, /the 43 s hold[\s\S]*make each scene look different/);
+  assert.ok((acts.find((a) => a.kind === 'reset') as any).steps.includes('stills'));
+  assert.ok(!acts.some((a) => a.kind === 'block'));
+});
