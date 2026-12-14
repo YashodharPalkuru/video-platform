@@ -194,6 +194,8 @@ export const earlyChecks = (root: string, ch: Channel, slug: string, langs: stri
     }
     const st = readJsonSafe(join(root, ch.paths.out, slug, lang, 'stills-standard.json'));
     if (st && typeof st.ok === 'boolean' && Array.isArray(st.fails)) (out.stills ??= []).push({at: 'stills', lang, ok: st.ok, fails: st.fails.map(String), estimated: false, fix: st.fix ?? null});
+    const pics = readJsonSafe(join(root, ch.paths.out, slug, lang, 'stills-pictures.json'));
+    if (pics && typeof pics.ok === 'boolean' && Array.isArray(pics.fails)) (out.stills ??= []).push({at: 'stills', lang, ok: pics.ok, fails: pics.fails.map(String), estimated: false, fix: pics.fix ?? null, ...(Array.isArray(pics.scenes) ? {scenes: pics.scenes.map(String)} : {})});
     const txt = readJsonSafe(join(root, ch.paths.out, slug, lang, 'stills-text.json'));
     if (txt && typeof txt.ok === 'boolean' && Array.isArray(txt.fails)) (out.stills ??= []).push({at: 'stills', lang, ok: txt.ok, fails: txt.fails.map(String), estimated: false, fix: txt.fix ?? null, ...(Array.isArray(txt.scenes) ? {scenes: txt.scenes.map(String)} : {})});
     const pace = readJsonSafe(join(root, ch.paths.out, slug, lang, 'stills-pace.json'));

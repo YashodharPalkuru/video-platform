@@ -3,9 +3,10 @@
  *   vp stills <video> [--lang en,te] [--no-pace]
  * Output: out/<slug>/<lang>/stills/*.png, out/<slug>/<lang>/contact-sheet.png, out/<slug>/<lang>/plan.json
  */
-import {isMain} from '../src/host/os';
+import {isMain, pythonCmd} from '../src/host/os';
 import {OUT} from './channel';
-import {execFileSync} from 'node:child_process';
+import {execFileSync, spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {renderFrames, renderStill} from '@remotion/renderer';
@@ -13,7 +14,7 @@ import {browserLog, RENDER_TIMEOUT} from './remotion';
 import {Lang} from '../src/schema/storyboard';
 import {motionBench, motionRuns} from './score';
 import {loadChannel} from './channel';
-import {framingGate, median, paceProbeGate, stillsTextGate} from '../src/standard/early';
+import {framingGate, median, newPicturesGate, paceProbeGate, stillsTextGate} from '../src/standard/early';
 import {FILM_DEFAULTS, textChecks, textStats, type FilmLimits} from '../src/standard/film';
 import {frameText, type TextFrame, type TextLine} from '../src/standard/frames';
 import {swiftTool} from './media-tools';
@@ -109,6 +110,21 @@ const stillsText = (dir: string, shots: {id: string; t: number}[], lang: string)
   } catch (e) { console.log(`  warn text check did not run (${(e as Error).message})`); }
 };
 
+/** New pictures a minute on the quick render (film_measure --picture-only) -> out/<slug>/<lang>/stills-pictures.json. */
+const stillsPictures = (dir: string, video: string, plan: {fps: number; scenes: {id: string; from: number; durationInFrames: number}[]}, lang: string) => {
+  try {
+    const python = pythonCmd();
+    if (!python) return;
+    const r = spawnSync(python, [fileURLToPath(new URL('./film_measure.py', import.meta.url)), video, '--picture-only'], {encoding: 'utf8', maxBuffer: 1 << 26});
+    if (r.status !== 0) throw new Error((r.stderr || '').trim().split('\n').pop());
+    const pic = JSON.parse(r.stdout).picture;
+    const lim = {...FILM_DEFAULTS, ...(loadChannel().standard.film?.limits ?? {})} as FilmLimits;
+    const gate = newPicturesGate(pic, lim, plan, lang);
+    writeFileSync(join(dir, 'stills-pictures.json'), JSON.stringify({checkedAt: new Date().toISOString(), ...gate, picture: {bigChangesPerMin: pic.bigChangesPerMin, bigAt: pic.bigAt}}, null, 2));
+    console.log(`  new pictures ${gate.ok ? `ok: ${pic.bigChangesPerMin} a minute` : `below the standard: ${gate.fails.join('; ')}`}`);
+  } catch (e) { console.log(`  warn new-pictures check did not run (${(e as Error).message})`); }
+};
+
 /**
  * Pace before the render: every 0.2 s of the video at 1/5 size (motion_bench samples 0.2 s at 96x54, so it measures
  * the same thing as on the draft), no audio -> out/<slug>/<lang>/stills-pace.json with the scenes named.
@@ -133,6 +149,7 @@ const paceProbe = async (dir: string, c: {comp: any; serveUrl: string; inputProp
     const scores = {longestFrozenS: m.longest_frozen_s, longestGapS: Math.max(0, ...m.longest_gaps.map(([, g]: [number, number]) => g)), frozen: runs.frozen, gaps: runs.gaps};
     const gate = paceProbeGate(scores, std, c.plan, lang);
     writeFileSync(join(dir, 'stills-pace.json'), JSON.stringify({standard: std.version, checkedAt: new Date().toISOString(), seconds: +((Date.now() - t0) / 1000).toFixed(1), ...gate, scores}, null, 2));
+    stillsPictures(dir, video, c.plan, lang);
     console.log(`  pace (quick render, ${frames.length} frames, ${((Date.now() - t0) / 1000).toFixed(0)}s) ${gate.ok ? `ok: still ${scores.longestFrozenS}s, gap ${scores.longestGapS}s` : `below the standard: ${gate.fails.join('; ')}`}`);
   } catch (e) { console.log(`  warn pace check did not run (${(e as Error).message})`); }
   finally { rmSync(tmp, {recursive: true, force: true}); }
