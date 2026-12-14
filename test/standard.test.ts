@@ -9,7 +9,7 @@ test('standard: a channel with no `standard` gets the platform default v1.4', ()
   const std = Channel.parse(base).standard;
   assert.deepEqual({version: std.version, pace: std.pace, framing: std.framing, vertical: std.vertical, maxEmptyPanel: std.maxEmptyPanel, variety: std.variety}, DEFAULT_STANDARD);
   assert.deepEqual(DEFAULT_STANDARD, {version: '1.5', pace: {maxFrozenS: 1.5, maxBeatGapS: 2.8, maxWpm: 160, maxVoiceGapS: 2}, framing: {solid: [0.08, 0.15], focalBand: [0.45, 0.55]}, vertical: {framing: {solid: [0.04, 0.15], focalBand: [0.4, 0.52]}},
-    maxEmptyPanel: 0.12, variety: {minScenes: 8, maxGroundRun: null, minGrounds: 2, maxGrounds: 3, minHomeShare: 0.8, sectionChangesGround: false, maxComponentShare: 0.2, maxComponentRun: 2, transitionAtSections: true, minMediaShare: 0.3, maxNoMediaRun: 6, minSfxShare: 0.5, sfxAtTransitions: true,
+    maxEmptyPanel: 0.12, variety: {minScenes: 8, maxGroundRun: null, minGrounds: 2, maxGrounds: 3, minHomeShare: 0.8, sectionChangesGround: false, maxComponentShare: 0.2, maxComponentRun: 2, transitionAtSections: true, clearingTransitions: ['dotWipe', 'iris', 'lineWipe'], minMediaShare: 0.3, maxNoMediaRun: 6, minSfxShare: 0.5, sfxAtTransitions: true,
     maxMediaReuse: 2, characterPerSection: true, characterComponents: ['Character', 'Avatar'], stageComponents: ['Stage'], maxStageShare: 0.5, maxStageRun: 4, maxMotionShare: 0.3, minMotionTypes: 5, maxCameraPerScene: 1, requireMusic: true,
     maxIconShare: 0.25, iconComponents: {}, hookMediaS: 10, endingNew: true}});
   assert.deepEqual(standardOverrides(std), []);
@@ -84,4 +84,14 @@ test('standard: empty decorative panels fail; null switches the check off', () =
   const off = Channel.parse({...base, standard: {maxEmptyPanel: null, variety: {maxGroundRun: 5}}}).standard;
   assert.equal(checkScores({emptyPanel: 0.5}, off).ok, true);
   assert.deepEqual(standardOverrides(off), ['maxEmptyPanel', 'variety.maxGroundRun']);
+});
+
+test('variety: transitions that clear the whole frame fail', async () => {
+  const {checkVariety} = await import('../src/standard/variety');
+  const {Channel} = await import('../src/schema/channel');
+  const rules = Channel.parse({version: 1, name: 'x'}).standard.variety;
+  const sb = {meta: {ground: 'paper'}, scenes: [{id: 'a', component: 'A', motion: {transition: 'lineWipe'}}, {id: 'b', component: 'B', motion: {transition: 'fade'}}, {id: 'c', component: 'C'}]};
+  const r = checkVariety(sb as any, {...rules, minScenes: 1});
+  assert.ok(r.fails.some((f) => /clears the whole frame[^;]*lineWipe after a/.test(f)), JSON.stringify(r.fails));
+  assert.ok(!checkVariety(sb as any, {...rules, minScenes: 1, clearingTransitions: []}).fails.some((f) => /clears/.test(f)));
 });

@@ -154,6 +154,8 @@ export const checkVariety = (sb: VarietyBoard, rules: VarietyRules, timing?: Sce
     const same = stats.sectionChanges.filter((c) => !c.ground).map((c) => c.at);
     if (same.length) fails.push(`section opens on the same ground as the scene before: ${same.join(', ')}`);
   }
+  const clearing = sb.scenes.filter((s) => s.motion?.transition && (rules.clearingTransitions ?? []).includes(s.motion.transition));
+  if (clearing.length) fails.push(`transition that clears the whole frame (reads as a glitch): ${clearing.map((s) => `${s.motion!.transition} after ${s.id}`).join(', ')}; use cut, fade, push or pan`);
   if (rules.transitionAtSections) {
     const none = stats.sectionChanges.filter((c) => !c.transition).map((c) => c.at);
     if (none.length) fails.push(`no transition into section start: ${none.join(', ')} (set motion.transition on the scene before)`);

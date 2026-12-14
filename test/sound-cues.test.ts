@@ -10,7 +10,7 @@ const sb = () => Storyboard.parse({version: 1, meta: {slug: 'v', title: {en: 'V'
   {id: 'cold-01', component: 'FullBleed', props: {media: {src: 'media/a.jpg'}, titleAt: '@hook'}, motion: {transition: 'tear'}},
   {id: 'mech-01', component: 'Pictogram', props: {at: 0.4}, motion: {transition: 'cut'}},
   {id: 'mech-02', component: 'Title', sfx: [{sound: 'pop', at: 0}], motion: {transition: 'whip'}},
-  {id: 'close-01', component: 'CardRow', motion: {transition: 'dotWipe'}},
+  {id: 'close-01', component: 'CardRow', motion: {transition: 'push'}},
 ]});
 
 test('sfx proposals: one per entry and per sounded transition, timed to the event, never for cut or the last scene', () => {

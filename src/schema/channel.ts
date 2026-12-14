@@ -80,6 +80,12 @@ export const DEFAULT_STANDARD = {
     maxComponentRun: 2,
     /** A transition at every section change (docs/standard.md: cut by default, transitions at section changes). */
     transitionAtSections: true,
+    /**
+     * Transitions that clear the whole frame at the cut (video-core: dotWipe, iris, lineWipe) and are not allowed. On
+     * the 14 Dec test reels every critic read the cleared lineWipe frame as a render glitch; the reference never shows
+     * an empty frame. Use cut, fade, push or pan. [] = all allowed.
+     */
+    clearingTransitions: ['dotWipe', 'iris', 'lineWipe'] as string[],
     /** Share of scenes that show real media (a photo, footage, GIF or cutout file). */
     minMediaShare: 0.3,
     /** Most scenes in a row with no real media. */
@@ -166,6 +172,7 @@ export const Standard = z.object({
     maxComponentShare: z.number().positive().max(1).nullable().default(DEFAULT_STANDARD.variety.maxComponentShare),
     maxComponentRun: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.maxComponentRun),
     transitionAtSections: z.boolean().nullable().default(DEFAULT_STANDARD.variety.transitionAtSections),
+    clearingTransitions: z.array(z.string()).default(DEFAULT_STANDARD.variety.clearingTransitions),
     minMediaShare: z.number().min(0).max(1).nullable().default(DEFAULT_STANDARD.variety.minMediaShare),
     maxNoMediaRun: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.maxNoMediaRun),
     minSfxShare: z.number().min(0).max(1).nullable().default(DEFAULT_STANDARD.variety.minSfxShare),
