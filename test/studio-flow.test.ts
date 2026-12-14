@@ -295,6 +295,10 @@ test('pace probe gate (before render): names the scenes and sends Visuals back',
   assert.equal(g.fix?.step, 'visuals');
   assert.match(g.fix!.instruction, /mech-09 at 0:12/);
   assert.equal(paceProbeGate({longestFrozenS: 1, longestGapS: 2, frozen: [], gaps: []}, std, plan).ok, true);
+  // A gap with nothing still inside it is busy: the fix says to settle the motion, not to add more.
+  assert.match(g.fix!.instruction, /In mech-09 at 0:12 \(6.2s\); cold-01 at 0:02 \(3s\) the picture never settles/);
+  const still = paceProbeGate({longestFrozenS: 3, longestGapS: 6.2, frozen: [[13, 3]], gaps: [[12.4, 6.2]]}, std, plan, 'en');
+  assert.doesNotMatch(still.fix!.instruction, /never settles/);
 });
 
 test('autopilot: a passing old draft does not end the run in a tick that sent something back', () => {
