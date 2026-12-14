@@ -5,7 +5,9 @@
  * The render it replaces moves to out/<slug>/<lang>/drafts/ (src/engine/drafts.ts).
  */
 import {isMain} from '../src/host/os';
-import {OUT, loadChannel} from './channel';
+import {OUT, PUBLIC, loadChannel} from './channel';
+import {isPaid} from '../src/engine/gates';
+import {stripMarkers} from '../src/schema/storyboard';
 import {logLedger} from './ledger';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {checkScores, describeScores, standardFor, withReviewScores, type StandardScores, speechWpm} from '../src/standard';
@@ -72,6 +74,22 @@ export const runRender = async (file: string, langs?: Lang[], mode: Mode = 'fina
   let stage = 'bundle', finished = false;
   const stuck = () => { if (!finished) console.error(`render stopped in "${stage}": a Remotion promise never settled and nothing was left to wait for`); };
   process.once('beforeExit', stuck);
+  // Every narrated scene needs its voice clip: a scene with none renders silent (the 14 Dec quantum draft lost its voice
+  // from 0:45 when Visuals split beats into new scene ids after Voice ran). A draft on a free voice is voiced here; a
+  // final render, or a paid voice, refuses with the scenes named.
+  for (const lang of langs ?? sb.meta.langs) {
+    const mf = join(PUBLIC(), 'voice', sb.meta.slug, lang, 'manifest.json');
+    const man = existsSync(mf) ? JSON.parse(readFileSync(mf, 'utf8')) : null;
+    const missing = sb.scenes.filter((s) => { const n = s.narration?.[lang]; return !!n && !!stripMarkers(n).trim() && !man?.scenes?.[s.id]; }).map((s) => s.id);
+    if (!missing.length) continue;
+    if (mode === 'draft' && (!man || !isPaid(man.provider))) {
+      console.log(`  ${lang}: no voice for ${missing.join(', ')}: voicing them with the free draft voice first`);
+      const {runVoice} = await import('./voice');
+      await runVoice(sb, [lang], man?.provider ? {provider: man.provider} : {});
+      continue;
+    }
+    throw new Error(`${lang}: ${missing.length} narrated scene${missing.length > 1 ? 's have' : ' has'} no voice (${missing.join(', ')}): run \`vp voice ${sb.meta.slug} --lang ${lang}${mode === 'final' ? ' --final' : ''}\` first, or the video goes silent there`);
+  }
   const serveUrl = await getBundle();
   const outs: string[] = [];
   for (const lang of langs ?? sb.meta.langs) {
