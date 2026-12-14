@@ -327,6 +327,20 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
     const unrun = s.runner === 'vp' && !s.lane && (!lastDone || Date.parse(lastDone.endedAt ?? lastDone.queuedAt) < needsAt);
     // Start over (the owner asked to make everything again from Topic): existing outputs do not count until the step ran once more.
     const redo = !s.lane && !!p.redo?.[id];
+    // Changes asked on a measuring step (Stills, Render): rerunning the measure changes nothing, so the person's note
+    // goes to the step that owns the failing checks (Visuals), with their fixes, and the measure runs again after it.
+    if (s.status === 'changes' && s.runner === 'vp' && s.outputs.length && !outdated && !unrun && !redo) {
+      const owners = [...new Set((s.checks ?? []).filter((c) => !c.ok && c.fix && c.fix.step !== id).map((c) => c.fix!.step))];
+      const owner = owners[0] ?? s.needs.find((n) => by(n)?.runner === 'claude' && AUTOPILOT_SCOPE.includes(n));
+      if (owner) {
+        const fixes = (s.checks ?? []).filter((c) => !c.ok && c.fix?.step === owner).map((c) => c.fix!.instruction);
+        const instruction = [s.decision?.note ? `The person asked at ${s.name}: ${s.decision.note}` : '', ...fixes].filter(Boolean).join('\n\nAlso: ');
+        acts.push({kind: 'reset', steps: [owner, ...dependents(owner)].filter((x) => AUTOPILOT_SCOPE.includes(x)), budget: `${owner}:asked`});
+        acts.push({kind: 'note', decision: {step: id, at: now, verdict: 'sent back', reason: `Changes asked → ${by(owner)?.name ?? owner} again`}});
+        acts.push({kind: 'run', step: owner, instruction, why: `Changes asked at ${s.name}`});
+        continue;
+      }
+    }
     if (!s.outputs.length || s.status === 'todo' || s.status === 'changes' || outdated || unrun || redo) {
       // A fresh run (its inputs changed, or start over) starts its tries again at 1: earlier tries were on other inputs.
       const fresh = outdated || unrun || redo;
