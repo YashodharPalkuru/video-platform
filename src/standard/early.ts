@@ -279,14 +279,16 @@ export const newPicturesGate = (p: {bigChangesPerMin: number; seconds: number; b
   plan: {fps: number; scenes: {id: string; from: number; durationInFrames: number}[]}, lang?: string): GateCheck => {
   const v = p.bigChangesPerMin;
   const low = v < lim.minBigChangesPerMin, high = v > lim.maxBigChangesPerMin;
-  const sceneAt = (t: number) => plan.scenes.find((x) => t * plan.fps >= x.from && t * plan.fps < x.from + x.durationInFrames)?.id ?? '?';
+  // A hold can span several scenes (cuts on one ground that change too little of the frame): name every scene in it.
+  const scenesIn = (t: number, len: number) => plan.scenes.filter((x) => x.from < (t + len) * plan.fps && x.from + x.durationInFrames > t * plan.fps).map((x) => x.id);
+  const sceneAt = (t: number, len = 0) => scenesIn(t, len).join('+') || '?';
   const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   const marks = [0, ...p.bigAt, p.seconds];
   const holds = marks.slice(1).map((b, i) => ({t: marks[i], len: b - marks[i]})).sort((a, b) => b.len - a.len).filter((h) => h.len >= 8).slice(0, 5);
-  const named = [...new Set(holds.map((h) => sceneAt(h.t + h.len / 2)).filter((x) => x !== '?'))];
-  const fails = low || high ? [`new pictures ${v} a minute, want ${lim.minBigChangesPerMin}-${lim.maxBigChangesPerMin}${low && holds.length ? `: longest holds ${holds.map((h) => `${sceneAt(h.t + h.len / 2)} at ${clock(h.t)} (${h.len}s)`).join(', ')}` : ''}`] : [];
+  const named = [...new Set(holds.flatMap((h) => scenesIn(h.t, h.len)))];
+  const fails = low || high ? [`new pictures ${v} a minute, want ${lim.minBigChangesPerMin}-${lim.maxBigChangesPerMin}${low && holds.length ? `: longest holds ${holds.map((h) => `${sceneAt(h.t, h.len)} at ${clock(h.t)} (${h.len}s)`).join(', ')}` : ''}`] : [];
   const instruction = low
-    ? `The picture changes too rarely: ${v} new pictures a minute (the reference makes 8.5; want ${lim.minBigChangesPerMin}+). A new picture is a change most of the frame shows: a cut to a new object, a real photo or cutout arriving big, the scene turning into its next idea. Small builds inside one picture do not count. ${holds.length ? `Longest holds: ${holds.map((h) => `${sceneAt(h.t + h.len / 2)} at ${clock(h.t)} (${h.len}s)`).join(', ')}. ` : ''}Give each spoken idea its own picture: split a long scene, or bring in the next object at full size on its word. Do not change the narration. Run \`vp stills <video>\` until it passes.`
+    ? `The picture changes too rarely: ${v} new pictures a minute (the reference makes 8.5; want ${lim.minBigChangesPerMin}+). A new picture is a change most of the frame shows: a cut to a new object, a real photo or cutout arriving big, the scene turning into its next idea. Small builds inside one picture do not count, and neither does a cut to a scene that looks like the last one (same layout, same place in the frame): a hold that names several scenes means those cuts change too little of the frame. ${holds.length ? `Longest holds: ${holds.map((h) => `${sceneAt(h.t, h.len)} at ${clock(h.t)} (${h.len}s)`).join(', ')}. ` : ''}Give each spoken idea its own picture: split a long scene, or bring in the next object at full size on its word. Do not change the narration. Run \`vp stills <video>\` until it passes.`
     : 'The picture changes too often: let one picture build across several lines instead of cutting on every phrase. Run `vp stills <video>` until it passes.';
   return {at: 'stills', lang, ok: fails.length === 0, fails, estimated: false, fix: fails.length ? {step: 'visuals', instruction} : null, ...(fails.length && named.length ? {scenes: named} : {})};
 };
