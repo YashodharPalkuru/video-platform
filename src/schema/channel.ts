@@ -66,8 +66,12 @@ export const DEFAULT_STANDARD = {
     minGrounds: 2 as number | null,
     /** Most grounds in the video: the home ground plus fields. */
     maxGrounds: 3 as number | null,
-    /** Share of scenes on the most used (home) ground. */
-    minHomeShare: 0.5 as number | null,
+    /**
+     * Share of scenes on the most used (home) ground (v1.6: 0.8). The reference keeps 91% of its time on paper (vp film
+     * colourShare 0.09); round 2 of the 14 Dec reel loop had 6 of 10 scenes on paper and all three critics still read the
+     * cream/black/maroon switches as stitched-together films. Fields are for a section's key moment.
+     */
+    minHomeShare: 0.8 as number | null,
     /** Every section opens on a different ground from the scene before it (v1.2; off from v1.5). */
     sectionChangesGround: false as boolean | null,
     /** No component in more than this share of scenes. */
