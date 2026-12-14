@@ -7,7 +7,8 @@ import {validateStoryboard} from '../src/engine/validate';
 import {buildPlan} from '../src/engine/plan';
 import {z} from 'zod';
 
-const defaults = Channel.parse({version: 1, name: 'T'}).standard.variety;
+// Each rule's own message is tested with every rule blocking (advisory: []); the advisory split has its own test.
+const defaults = {...Channel.parse({version: 1, name: 'T'}).standard.variety, advisory: [] as string[]};
 // The v1.2/1.3 rules alone; the v1.4/1.5 rules (sound, presenter, motion, media reuse, icons, hook, ending) have their own tests below.
 const rules = {...defaults, minSfxShare: null, sfxAtTransitions: null, characterPerSection: null, maxMotionShare: null, minMotionTypes: null, maxCameraPerScene: null, maxMediaReuse: null, requireMusic: null, maxIconShare: null, hookMediaS: null, endingNew: null, endingCallback: null,
   // The v1.2 ground rules (off by default from v1.5) keep their tests.
@@ -199,4 +200,16 @@ test('variety: the ending must come back to the hook (endingCallback)', () => {
   assert.ok(checkVariety(away as any, r).fails.some((f) => /never comes back to the hook/.test(f)));
   const back = {meta: {ground: 'paper'}, scenes: [sc('a', 'media/soup.jpg'), sc('b'), sc('c'), sc('d', 'media/soup-cut.png')]};
   assert.ok(!checkVariety(back as any, r).fails.some((f) => /never comes back/.test(f)), JSON.stringify(checkVariety(back as any, r).fails));
+});
+
+test('variety: advisory rules (grounds count and the like) advise instead of blocking', () => {
+  const soft = Channel.parse({version: 1, name: 'T'}).standard.variety;
+  const sc = (i: number) => ({id: `s${i < 4 ? 'a' : 'b'}-0${i}`, component: 'Same', ground: ['paper', 'ink', 'blueprint', 'chalk'][i % 4]});
+  const sb = {meta: {ground: 'paper'}, scenes: Array.from({length: 8}, (_, i) => sc(i))};
+  const loose = {...soft, minScenes: 1, requireMusic: null, characterPerSection: null, minMediaShare: null, maxNoMediaRun: null, hookMediaS: null, endingNew: null, endingCallback: null, minSfxShare: null, sfxAtTransitions: null, transitionAtSections: null, minMotionTypes: null};
+  const r = checkVariety(sb as any, loose as any);
+  assert.ok(r.advice?.some((a) => /grounds/.test(a)), JSON.stringify(r));
+  assert.ok(!r.fails.some((f) => /grounds/.test(f)), JSON.stringify(r.fails));
+  const hard = checkVariety(sb as any, {...loose, advisory: []} as any);
+  assert.ok(hard.fails.some((f) => /grounds/.test(f)));
 });

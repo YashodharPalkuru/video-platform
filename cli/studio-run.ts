@@ -7,6 +7,7 @@
 import {spawnSync} from 'node:child_process';
 import {existsSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {varietyAdvice} from '../src/standard/variety';
 import type {RunState, ClaudeInfo} from '../src/studio/api-types';
 import {stepById} from '../src/studio/steps';
 import {dependents} from '../src/studio/flow';
@@ -180,12 +181,13 @@ export class Runner {
       if (!step) throw new Error(`unknown step ${o.step}`);
       const info = this.claudeInfo();
       if (!info?.available) throw new Error(info?.note ?? 'Claude Code is not available');
+      const advice = step.id === 'visuals' ? varietyAdvice(join(o.root, ch.paths.videos, o.slug, 'storyboard.json'), ch.standard.variety) : undefined;
       if (this.leadOn(ch, step.id)) {
         // The video lead checks the worker's result with what it remembers of this video (same verdict line).
         const leads = this.leads(o.root, ch);
         const lead = leads.ensure(o.slug);
         const report = mine.find(({r}) => r.step === step.id && r.runner === 'claude' && r.status === 'done')?.r.result;
-        prompt = leadReviewPrompt({step, slug: o.slug, videosDir: ch.paths.videos, files: o.review.files, langs: this.videoLangs(o.root, ch, o.slug), later: laterNames(step.id), notes: lead.notes, started: leads.started(lead), report, scenes: o.review.scenes});
+        prompt = leadReviewPrompt({step, slug: o.slug, videosDir: ch.paths.videos, files: o.review.files, langs: this.videoLangs(o.root, ch, o.slug), later: laterNames(step.id), notes: lead.notes, started: leads.started(lead), report, scenes: o.review.scenes, advice});
         const args = [...adapter('claude').args({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: this.runOn(ch, {kind: 'lead'}).model, readOnly: true, isolate: this.agentsCfg(ch).isolate}), LEAD_SESSION_ARG, lead.session, leads.marker(lead)];
         job = {slug: o.slug, step: `review:${step.id}`, kind: 'claude', args, after: [], slot: leadSlot(o.slug)};
         origin = {by: 'studio', channel: o.channel, slug: o.slug, step: `review:${step.id}`, runner: 'claude', label: `Lead checks ${step.name}`, command: `claude -p "<lead check ${step.id}>" --resume ${lead.session.slice(0, 8)} (read-only)`};
@@ -193,7 +195,7 @@ export class Runner {
         const on = this.runOn(ch, {kind: 'review'});
         this.needAgent(on.agent);
         const ag = adapter(on.agent);
-        prompt = reviewPrompt({step, slug: o.slug, videosDir: ch.paths.videos, files: o.review.files, langs: this.videoLangs(o.root, ch, o.slug), later: laterNames(step.id), scenes: o.review.scenes,
+        prompt = reviewPrompt({step, slug: o.slug, videosDir: ch.paths.videos, files: o.review.files, langs: this.videoLangs(o.root, ch, o.slug), later: laterNames(step.id), scenes: o.review.scenes, advice,
           ...(ag.skills === 'path' && step.skill ? {skillFile: `${this.opts.platform}/skills/${step.skill}/SKILL.md`} : {})});
         const args = ag.args({prompt, addDirs: [], promptsFlag: this.promptsFlag, model: on.model, readOnly: true, isolate: this.agentsCfg(ch).isolate});
         job = {slug: o.slug, step: `review:${step.id}`, kind: 'claude', ...(on.agent !== 'claude' ? {agent: on.agent} : {}), args, after: [], slot: 'claude'};

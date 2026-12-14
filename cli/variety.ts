@@ -34,5 +34,6 @@ else {
   console.log(describeVariety(r));
   if (!timing) console.log('  (no render plan matching this storyboard: hook = first 2 scenes, ending = last scene)');
   for (const f of r.fails) console.log(`  FAIL  ${f}`);
+  for (const a of r.advice ?? []) console.log(`  advice  ${a} (not blocking: the Visuals reviewer decides)`);
 }
 process.exit(r.ok ? 0 : 1);
