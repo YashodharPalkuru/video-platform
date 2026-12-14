@@ -368,6 +368,9 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
       sendBack(fixable.fix!.step, fixable.fix!.instruction, `${fixable.estimated ? 'Likely below' : 'Below'} the standard${fixable.lang ? ` (${fixable.lang})` : ''}: ${fixable.fails.slice(0, 3).join('; ')}`, id, budget, fixable.scenes);
       continue;
     }
+    // A fix for this failure is already on its way (its owner's brief is being written, or it is queued or running):
+    // wait for it. Its budget may be spent by the send-back that started it; blocking now would stop a fix mid-flight.
+    if (failing.some((c) => c.fix && (p.briefing?.[c.fix.step] || runs.some((r) => live(r) && (r.step === c.fix!.step || r.step === `lead:${c.fix!.step}`))))) continue;
     if (hard.length) {
       acts.push({kind: 'block', step: id, message: `${s.name}: ${hard.map((c) => `${c.lang ? `${c.lang}: ` : ''}${c.fails.join('; ')}`).join(' · ')}${hard.find((c) => c.advice)?.advice ? `. ${hard.find((c) => c.advice)!.advice}` : ''}`});
       return acts;
