@@ -1,5 +1,6 @@
-import {copyFileSync, existsSync, mkdirSync, readFileSync} from 'node:fs';
-import {resolve} from 'node:path';
+import {copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync} from 'node:fs';
+import {join, resolve} from 'node:path';
+import {tmpdir} from 'node:os';
 import {bundle} from '@remotion/bundler';
 import {selectComposition} from '@remotion/renderer';
 import {Lang, Storyboard} from '../src/schema/storyboard';
@@ -28,10 +29,34 @@ export const ensureVendor = () => {
   mkdirSync(dir, {recursive: true});
   for (const f of ['maplibre-gl-worker.mjs', 'maplibre-gl-shared.mjs']) copyFileSync(`node_modules/maplibre-gl/dist/${f}`, `${dir}/${f}`);
 };
+/**
+ * Bundles go to the temp folder with a copy of public/ (about 450 MB for a channel with media) and Remotion leaves them
+ * there. A night of studio runs (stills, watch, render: one bundle each) filled a 228 GB disk on 14 Dec. So each
+ * process removes its own bundle when it exits, and bundles older than STALE_BUNDLE_H (from crashed runs) go first.
+ */
+const STALE_BUNDLE_H = 6;
+export const sweepBundles = (dir = tmpdir(), now = Date.now(), maxAgeH = STALE_BUNDLE_H) => {
+  let removed = 0;
+  try {
+    for (const f of readdirSync(dir)) {
+      if (!f.startsWith('remotion-webpack-bundle-')) continue;
+      const p = join(dir, f);
+      try { if (now - statSync(p).mtimeMs > maxAgeH * 3600e3) { rmSync(p, {recursive: true, force: true}); removed++; } } catch { /* another process removed it */ }
+    }
+  } catch { /* no temp folder listing: nothing to sweep */ }
+  return removed;
+};
+const dropBundle = () => { if (cached) try { rmSync(cached, {recursive: true, force: true}); } catch { /* already gone */ } };
 export const getBundle = async () => {
   ensureVendor();
   const ch = loadChannel();
-  return (cached ??= await bundle({entryPoint: resolve(ch.remotion.entry), publicDir: resolve(ch.remotion.publicDir), webpackOverride: makeWebpackOverride(ch.remotion.shared)}));
+  if (!cached) {
+    sweepBundles();
+    cached = await bundle({entryPoint: resolve(ch.remotion.entry), publicDir: resolve(ch.remotion.publicDir), webpackOverride: makeWebpackOverride(ch.remotion.shared)});
+    process.once('exit', dropBundle);
+    for (const sig of ['SIGINT', 'SIGTERM'] as const) process.once(sig, () => { dropBundle(); process.exit(sig === 'SIGINT' ? 130 : 143); });
+  }
+  return cached;
 };
 
 /** The storyboard, with the channel's defaults it leaves unset (meta.screenText from channel.yaml screenText). */
