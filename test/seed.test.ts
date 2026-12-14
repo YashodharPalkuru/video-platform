@@ -33,3 +33,26 @@ test('voice first: a re-sync keeps Visuals work, takes changed lines, drops remo
   assert.deepEqual(r.sb.scenes[1], {id: 'cold-02', component: 'Lock', narration: {en: 'Right now, it is {#swap}swapped.'}, props: {b: 2}}, 'changed line: picture kept, translation dropped');
   assert.deepEqual([r.added, r.changed, r.removed], [['mech-01', 'mech-02'], ['cold-02'], ['gone-01']]);
 });
+
+test('seed: scenes Visuals split from a beat survive a re-sync while their line is unchanged', () => {
+  const rows = [{id: 'a-01', narration: 'One line. {#x}Then the next.'}, {id: 'a-02', narration: 'Second beat.'}];
+  const prev = {version: 1, meta: {}, scenes: [
+    {id: 'a-01a', component: 'Photo', narration: {en: 'One line.'}, props: {k: 1}},
+    {id: 'a-01b', component: 'Chart', narration: {en: '{#x}Then the next.'}, props: {k: 2}},
+    {id: 'a-02', component: 'Card', narration: {en: 'Second beat.'}, props: {}},
+  ]};
+  const r = seedStoryboard(rows, prev as any, {slug: 's', title: 's', base: 'en', langs: ['en']});
+  assert.deepEqual(r.sb.scenes.map((s) => s.id), ['a-01a', 'a-01b', 'a-02']);
+  assert.deepEqual([r.added, r.removed, r.changed], [[], [], []]);
+  // The script changed the beat: the splits no longer speak it, so the beat goes back to Visuals as one Draft.
+  const r2 = seedStoryboard([{id: 'a-01', narration: 'A new line.'}, rows[1]], prev as any, {slug: 's', title: 's', base: 'en', langs: ['en']});
+  assert.deepEqual(r2.sb.scenes.map((s) => s.id), ['a-01', 'a-02']);
+  assert.deepEqual(r2.removed, ['a-01a', 'a-01b']);
+});
+
+test('shots: a shot for a split scene (mech-03b) counts for its beat (mech-03)', async () => {
+  const {checkShots} = await import('../src/media/shots');
+  const list = {shots: [{scene: 'mech-03b', need: 'x', kind: 'photo' as const, candidates: ['media/a.jpg'], pick: 'media/a.jpg'}]};
+  const r = checkShots(list as any, ['mech-03'], () => ({exists: true, status: 'cleared'}));
+  assert.ok(!r.fails.some((f) => /does not have/.test(f)), JSON.stringify(r.fails));
+});
