@@ -360,7 +360,7 @@ Earlier gates added with it:
 - `pace.maxVoiceGapS` (2 s): measured voice only; the longest pause between two spoken words anywhere. Goes back to Visuals.
 - `variety.requireMusic`: the storyboard sets `music.bed` (it ducks under the voice, §6 sound).
 - `variety.minScenes` 12 → 8, so short reels are checked too.
-- Grounds: one home world. `minHomeShare` 0.5 (the most used ground on half the scenes), `maxGrounds` 3, `minGrounds` 2;
+- Grounds: one home world. `minHomeShare` 0.8 (v1.6 tweak, 14 Dec: the reference spends 91% of its time on paper, colourShare 0.09; at 0.5 critics still read the switches as a carousel), `maxGrounds` 3, `minGrounds` 2;
   the v1.2 rules `maxGroundRun`, `minGrounds` 4 and `sectionChangesGround` are off by default. In the 13 Dec reel all
   three blind critics read a ground per section as a template carousel; the reference stays on one paper ground.
 
