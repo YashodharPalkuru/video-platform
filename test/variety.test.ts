@@ -36,7 +36,7 @@ test('variety: grounds per section, transitions at section changes and mixed lay
   const comps = ['Title', 'Chips', 'Browser', 'Number', 'Timeline', 'Diagram', 'Map', 'Photo'];
   const scenes: S[] = [];
   plan.forEach(([sec, g], k) => {
-    for (let i = 0; i < 4; i++) scenes.push({id: `${sec}-0${i + 1}`, component: comps[(k * 4 + i) % comps.length], ground: i === 3 ? 'paper' : g, transition: i === 3 ? 'dotWipe' : undefined, src: i % 2 ? `media/${sec}-${i}.jpg` : undefined});
+    for (let i = 0; i < 4; i++) scenes.push({id: `${sec}-0${i + 1}`, component: comps[(k * 4 + i) % comps.length], ground: i === 3 ? 'paper' : g, transition: i === 3 ? 'push' : undefined, src: i % 2 ? `media/${sec}-${i}.jpg` : undefined});
   });
   // Section ends on paper; the next section must open on something else.
   scenes[4].ground = 'ink'; scenes[8].ground = 'blueprint';

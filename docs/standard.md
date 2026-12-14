@@ -130,8 +130,11 @@ floor, which is the intent: a short needs a picture, not only words. Re-measure 
   `transitions` list; `vp validate` rejects others. Never on the last scene.
 - A transition takes about 0.9–1 s (half each side), so keep the `padAfter` hold and put no beat in the first 0.5 s of
   the next scene.
-- Typical uses: a wipe for a chapter change, an iris or zoom into the idea, a pan along a timeline, a clear-the-slate
-  wipe into the close, a fade for a quiet change, a cut for everything else.
+- Typical uses: a push for a chapter change, a zoom into the idea, a pan along a timeline, a fade for a quiet change,
+  a cut for everything else.
+- No transition that clears the whole frame at the cut (`dotWipe`, `iris`, `lineWipe`; variety
+  `clearingTransitions`): on the 14 Dec test reels every critic read the empty frame as a render glitch, and the
+  reference never shows one.
 
 ## 7. Thumbnails
 
