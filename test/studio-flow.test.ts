@@ -201,6 +201,10 @@ test('autopilot: a rerun that keeps the same files counts as made, not as "no ou
   assert.ok(!acts.some((a) => a.kind === 'block'), JSON.stringify(acts));
   // Without a run after the change it is still outdated and runs.
   assert.equal(autopilotTick(v, [], {...p, tries: {}}, undefined, now).find((a) => 'step' in a && a.step === 'thumbnail')?.kind, 'run');
+  // Tries spent before its inputs changed do not stop it: the run is fresh and its tries start again.
+  const again = autopilotTick(v, [], p, undefined, now).find((a) => 'step' in a && a.step === 'thumbnail');
+  assert.equal(again?.kind, 'run', JSON.stringify(again));
+  assert.equal(again && 'fresh' in again && again.fresh, true);
 });
 
 test('parseReview: braces inside the verdict (script markers) still parse', () => {
