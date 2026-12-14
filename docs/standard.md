@@ -182,6 +182,11 @@ agent with **no other context** (not the standard, not earlier audits, not the o
 
 ## 10. Variety (v1.2)
 
+**Advisory rules (14 Dec 2026).** The taste rules in `variety.advisory` (by default: ground counts and runs, home
+share, component share and runs, icon share, motion share and types, Stage share and runs) do not block. Their findings
+go to the Visuals reviewer as advice. The reviewer sends Visuals back only if it can see the problem hurting the video.
+`vp variety` prints them as `advice`. Set `advisory: []` to make every rule block again.
+
 Drafts that sit on one ground with the same few layouts read as a template, and YouTube does not monetise "generic,
 repetitive or template-based" videos (YPP update, July 2026). So variety is a gate on the storyboard, at Visuals,
 before any voice or render money is spent: `vp variety <video>` (exit 1 on fail, `--json` for the studio).

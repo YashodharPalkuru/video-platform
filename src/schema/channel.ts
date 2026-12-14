@@ -86,6 +86,12 @@ export const DEFAULT_STANDARD = {
      * an empty frame. Use cut, fade, push or pan. [] = all allowed.
      */
     clearingTransitions: ['dotWipe', 'iris', 'lineWipe'] as string[],
+    /**
+     * Taste rules that advise instead of block (14 Dec, the owner: "if that's not an issue, let it go"). Their findings go
+     * to the Visuals reviewer as advice; Visuals is sent back only when the reviewer sees the problem in the video.
+     * Rules not listed here still block. [] = every rule blocks, as before.
+     */
+    advisory: ['maxGroundRun', 'minGrounds', 'maxGrounds', 'minHomeShare', 'sectionChangesGround', 'maxComponentShare', 'maxComponentRun', 'maxIconShare', 'maxMotionShare', 'minMotionTypes', 'maxStageShare', 'maxStageRun'] as string[],
     /** Share of scenes that show real media (a photo, footage, GIF or cutout file). */
     minMediaShare: 0.3,
     /** Most scenes in a row with no real media. */
@@ -179,6 +185,7 @@ export const Standard = z.object({
     maxComponentRun: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.maxComponentRun),
     transitionAtSections: z.boolean().nullable().default(DEFAULT_STANDARD.variety.transitionAtSections),
     clearingTransitions: z.array(z.string()).default(DEFAULT_STANDARD.variety.clearingTransitions),
+    advisory: z.array(z.string()).default(DEFAULT_STANDARD.variety.advisory),
     minMediaShare: z.number().min(0).max(1).nullable().default(DEFAULT_STANDARD.variety.minMediaShare),
     maxNoMediaRun: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.maxNoMediaRun),
     minSfxShare: z.number().min(0).max(1).nullable().default(DEFAULT_STANDARD.variety.minSfxShare),

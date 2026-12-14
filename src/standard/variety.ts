@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 /**
  * Variety gate: checked on the storyboard, before voice or stills, so a video that would look the same from start to
  * finish is caught at Visuals (docs/standard.md §Variety). Pure: no fs, no Remotion.
@@ -33,7 +34,9 @@ export type VarietyStats = {
   motions: Record<string, number>;
   noMotion: string[];
 };
-export type VarietyResult = {ok: boolean; skipped: boolean; fails: string[]; stats: VarietyStats};
+export type VarietyResult = {ok: boolean; skipped: boolean; fails: string[]; stats: VarietyStats;
+  /** Findings of the advisory rules (rules.advisory): shown to the reviewer, never blocking on their own. */
+  advice?: string[]};
 /** Scene start and end in seconds (from the render plan), when known. */
 export type SceneTiming = {id: string; from: number; to: number};
 
@@ -138,6 +141,16 @@ const secs = (t: number) => `${Math.round(t * 10) / 10} s`;
 
 /** Pass/fail against the channel's variety rules. Each failure says what to change. `timing` = scene times from the render plan, when there is one. */
 export const checkVariety = (sb: VarietyBoard, rules: VarietyRules, timing?: SceneTiming[]): VarietyResult => {
+  const soft = (rules.advisory ?? []).filter((k) => k in rules && (rules as Record<string, unknown>)[k] != null);
+  if (!soft.length) return checkAll(sb, rules, timing);
+  // Run once with every rule and once with the advisory rules off: what only the first finds is advice.
+  const all = checkAll(sb, rules, timing);
+  const hard = checkAll(sb, {...rules, ...Object.fromEntries(soft.map((k) => [k, null]))} as VarietyRules, timing);
+  const advice = all.fails.filter((f) => !hard.fails.includes(f));
+  return {...hard, ...(advice.length ? {advice} : {})};
+};
+
+const checkAll = (sb: VarietyBoard, rules: VarietyRules, timing?: SceneTiming[]): VarietyResult => {
   const stats = varietyStats(sb);
   if (stats.scenes < rules.minScenes) return {ok: true, skipped: true, fails: [], stats};
   const fails: string[] = [];
@@ -258,4 +271,9 @@ export const describeVariety = (r: VarietyResult) => {
   const head = `variety: ${s.scenes} scenes, grounds ${g}, ${Object.keys(s.components).length} components, ${s.sectionChanges.length} section changes, media in ${s.mediaScenes}`;
   if (r.skipped) return `${head}  SKIPPED (short storyboard)`;
   return `${head}  ${r.ok ? 'PASS' : 'FAIL: ' + r.fails.join('; ')}`;
+};
+
+/** Advice for the Visuals reviewer: the advisory rules' findings on a storyboard file ([] if none or unreadable). */
+export const varietyAdvice = (file: string, rules: VarietyRules): string[] => {
+  try { return checkVariety(JSON.parse(readFileSync(file, 'utf8')), rules).advice ?? []; } catch { return []; }
 };

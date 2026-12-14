@@ -99,14 +99,18 @@ export const REVIEW_DENIED = ['Edit', 'Write', 'NotebookEdit', 'Bash(git *)', ..
  * Autopilot's check of a Claude step: a second, read-only pass that judges the outputs against the step's gate and
  * ends with one JSON line {"approve": true|false, "reason": "...", "fix": "..."} (parsed by flow.ts parseReview).
  */
+/** Advisory variety findings (standard.variety.advisory): the reviewer decides whether they hurt this video. */
+export const adviceNote = (advice?: string[]) => advice?.length ? `The platform's taste rules flagged these in the storyboard. They are advice, not rules: send the step back for one only if you can see it hurting this video (say where and how); otherwise ignore it and do not mention it:\n${advice.map((a) => `- ${a}`).join('\n')}` : '';
+
 export const reviewPrompt = (i: {step: {id: string; name: string; gate: string; skill?: string}; slug: string; videosDir: string; files: string[]; langs: string[]; later?: string[]; scenes?: string[];
   /** For an agent without the platform plugin: the skill's file to read for its checklist. */
-  skillFile?: string}) => [
+  skillFile?: string; advice?: string[]}) => [
   `You are reviewing the "${i.step.name}" step of the video "${i.slug}" before it moves on, standing in for the owner. You are in its channel repo; the video folder is ${i.videosDir}/${i.slug}/.`,
   `What the owner checks at this step: ${i.step.gate}.`,
   i.step.skill ? `The ${i.step.skill} skill made it${i.skillFile ? ` (${i.skillFile})` : ''}; its quality checklist and the channel's playbook/ and lessons/ are the bar.` : '',
   `Files to read: ${i.files.join(', ') || '(none listed: look in the video folder)'}. Languages: ${i.langs.join(', ')}. Read these and the playbook/lessons pages that apply; nothing else (no other videos, no out/ folder).`,
   i.scenes?.length ? scopedReviewNote(i.scenes) : '',
+  adviceNote(i.advice),
   'Be strict about facts, clarity and the channel rules; do not ask for taste changes. Approve when an owner would reasonably approve.',
   i.later?.length ? `Judge only this step's own work. Never require what later steps do (${i.later.join(', ')}): for example a voice or render check is not this step's job.` : '',
   i.step.id === 'visuals' ? 'Visuals does not render the picture: Stills renders every scene right after it and measures framing and pace. Judge the storyboard, plan and style frames that exist; never send Visuals back only because a scene has no rendered frame yet.' : '',

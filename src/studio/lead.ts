@@ -19,7 +19,7 @@ import {existsSync, mkdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import type {LeadState, RunState} from './api-types';
 import {writeJson} from './review';
-import {SCENES_FIELD} from './claude';
+import {SCENES_FIELD, adviceNote} from './claude';
 import {scopedReviewNote} from './scope';
 
 export type {LeadState} from './api-types';
@@ -75,7 +75,7 @@ export const briefPrompt = (i: BriefInput) => [
   ].join('\n'),
 ].filter(Boolean).join('\n\n');
 
-export type LeadReviewInput = {later?: string[]; slug: string; videosDir: string; step: {id: string; name: string; gate: string; skill?: string}; langs: string[]; notes: string; started: boolean; files: string[]; report?: string; scenes?: string[]};
+export type LeadReviewInput = {later?: string[]; slug: string; videosDir: string; step: {id: string; name: string; gate: string; skill?: string}; langs: string[]; notes: string; started: boolean; files: string[]; report?: string; scenes?: string[]; advice?: string[]};
 /** The lead checks a worker's result (Autopilot's review run, with the lead's memory). Same verdict line as reviewPrompt. */
 export const leadReviewPrompt = (i: LeadReviewInput) => [
   ROLE(i.slug),
@@ -86,6 +86,7 @@ export const leadReviewPrompt = (i: LeadReviewInput) => [
   i.report ? `The worker's report:\n${clip(i.report, 2500)}` : 'The worker left no report.',
   `Files to read: ${i.files.join(', ') || '(none listed: look in the video folder)'}. Languages: ${i.langs.join(', ')}. Video folder: ${i.videosDir}/${i.slug}/.`,
   i.scenes?.length ? scopedReviewNote(i.scenes) : '',
+  adviceNote(i.advice),
   'Be strict about facts, clarity, the channel rules and your notes (an earlier decision the worker ignored is a fail); do not ask for taste changes. Approve when an owner would reasonably approve. Do not edit any file. Do not ask questions.',
   `End your answer with exactly one line of JSON and nothing after it: {"approve": true or false, "reason": "one sentence the owner reads", "fix": "if not approved: the concrete changes to make, as an instruction to the step"${SCENES_FIELD(i.step.id)}, ${NOTES_RULE}}`,
 ].filter(Boolean).join('\n\n');

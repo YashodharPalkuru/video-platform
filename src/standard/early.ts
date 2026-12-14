@@ -186,8 +186,8 @@ export const paceProbeGate = (r: PaceRuns, std: Standard, plan: {fps: number; sc
  * Measured on the file the Visuals step wrote, so it blocks: a video that looks the same throughout goes back to
  * Visuals with every failure and the library to pick from.
  */
-export const varietyGate = (r: {ok: boolean; skipped: boolean; fails: string[]}, catalogue?: string, summary?: string): GateCheck => ({
-  at: 'visuals', ...(summary ? {summary} : {}), ok: r.ok || r.skipped, estimated: false, fails: r.skipped ? [] : r.fails,
+export const varietyGate = (r: {ok: boolean; skipped: boolean; fails: string[]; advice?: string[]}, catalogue?: string, summary?: string): GateCheck => ({
+  at: 'visuals', ...(summary || r.advice?.length ? {summary: [summary, r.advice?.length ? `advice for the reviewer (not blocking): ${r.advice.join('; ')}` : ''].filter(Boolean).join(' · ')} : {}), ok: r.ok || r.skipped, estimated: false, fails: r.skipped ? [] : r.fails,
   fix: r.ok || r.skipped ? null : {step: 'visuals', instruction: `The storyboard fails the variety gate (docs/standard.md §10). Change grounds, layouts and media, not the narration:\n${r.fails.map((f) => `- ${f}`).join('\n')}\nRun \`vp variety <video>\` until it passes.${catalogue ? `\n\n${catalogue}` : ''}`},
 });
 
