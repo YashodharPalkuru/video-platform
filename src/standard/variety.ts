@@ -230,6 +230,24 @@ export const checkVariety = (sb: VarietyBoard, rules: VarietyRules, timing?: Sce
       fails.push(`the ending (${ending.map((s) => s.id).join(', ')}${end != null ? ', the last 20 s' : ''}) only repeats earlier pictures (${shown.join(', ')} all used before): end on something new, a layout or a photo not shown yet (the payoff, the real thing, the viewer's own screen)`);
     }
   }
+  if (rules.endingCallback && sb.scenes.length > 2) {
+    const last = sb.scenes[sb.scenes.length - 1];
+    const end = time?.get(last.id) ? Math.max(...timing!.map((t) => t.to)) : undefined;
+    let first = sb.scenes.length - 1;
+    if (end != null) while (first > 1 && (time!.get(sb.scenes[first - 1].id)?.from ?? -1) >= end - 20) first--;
+    const ending = sb.scenes.slice(first);
+    const hookN = Math.max(1, time ? sb.scenes.filter((s) => (time.get(s.id)?.from ?? Infinity) < (rules.hookMediaS ?? 10)).length : 2);
+    const hook = sb.scenes.slice(0, Math.min(hookN, first));
+    // A cutout of a photo counts as the photo: compare file stems without a -cut / -cutout suffix.
+    const stem = (p: string) => p.replace(/^.*\//, '').replace(/\.[a-z0-9]+$/i, '').replace(/[-_](cut|cutout|bg|nobg)$/i, '');
+    const hookMedia = new Set(hook.flatMap((s) => mediaRefs({scenes: [s]}).map((r) => stem(r.path))));
+    const presenter = hook.some((s) => isPresenter(s, rules));
+    const back = ending.some((s) => mediaRefs({scenes: [s]}).some((r) => hookMedia.has(stem(r.path))) || (presenter && isPresenter(s, rules)));
+    if (!back && (hookMedia.size || presenter)) {
+      const what = [...[...hookMedia].map((m) => `the ${m} photo`), ...(presenter ? [`the ${rules.characterComponents[0] ?? 'presenter'}`] : [])];
+      fails.push(`the ending (${ending.map((s) => s.id).join(', ')}) never comes back to the hook (${hook.map((s) => s.id).join(', ')}): close on ${what.slice(0, 3).join(' or ')}, now answered, so the opening question pays off`);
+    }
+  }
   return {ok: fails.length === 0, skipped: false, fails, stats};
 };
 
