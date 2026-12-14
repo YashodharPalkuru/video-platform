@@ -51,7 +51,9 @@ def picture(o, dur):
         if k:
             s = sum(abs(a - b) for a, b in zip(f, frames[k - 1])) / F
             diffs.append(s)
-            if s > BIG: big.append(k)
+            # One change spread over two sampled seconds (a slow cut, a zoom out and back, a flash) is one new picture.
+            if s > BIG and not (big and big[-1] == k - 1 and diffs[-2:-1] and diffs[-2] > BIG): big.append(k)
+            elif s > BIG: big[-1] = k
     holds = [b - a for a, b in zip([0] + big, big + [len(frames)])]
     mins = max(len(frames), 1) / 60
     p50 = q(diffs, .5)
