@@ -328,8 +328,10 @@ export const autopilotTick = (v: VideoState, runs: RunState[], p: PilotState, cf
     // Start over (the owner asked to make everything again from Topic): existing outputs do not count until the step ran once more.
     const redo = !s.lane && !!p.redo?.[id];
     if (!s.outputs.length || s.status === 'todo' || s.status === 'changes' || outdated || unrun || redo) {
-      if (tries >= MAX_TRIES + (p.fixes[id] ?? 0)) { acts.push({kind: 'block', step: id, message: `${s.name} made no output after ${tries} runs`}); return acts; }
-      acts.push({kind: 'run', step: id, instruction: redo && s.runner === 'claude' ? [REDO_NOTE, p.instruction[id]].filter(Boolean).join('\n\n') : p.instruction[id], ...(outdated || unrun || redo ? {fresh: true} : {}), why: redo ? 'Starting over from Topic' : outdated ? `${src!.name} changed after it was made` : unrun ? 'What it reads changed' : s.status === 'changes' ? 'Changes were asked for' : tries ? `Try ${tries + 1}: the last run left no output` : 'Its inputs are ready'});
+      // A fresh run (its inputs changed, or start over) starts its tries again at 1: earlier tries were on other inputs.
+      const fresh = outdated || unrun || redo;
+      if (!fresh && tries >= MAX_TRIES + (p.fixes[id] ?? 0)) { acts.push({kind: 'block', step: id, message: `${s.name} made no output after ${tries} runs`}); return acts; }
+      acts.push({kind: 'run', step: id, instruction: redo && s.runner === 'claude' ? [REDO_NOTE, p.instruction[id]].filter(Boolean).join('\n\n') : p.instruction[id], ...(fresh ? {fresh: true} : {}), why: redo ? 'Starting over from Topic' : outdated ? `${src!.name} changed after it was made` : unrun ? 'What it reads changed' : s.status === 'changes' ? 'Changes were asked for' : tries ? `Try ${tries + 1}: the last run left no output` : 'Its inputs are ready'});
       continue;
     }
     // Outputs are here: gates first (cheap, measured), then Claude's review.
