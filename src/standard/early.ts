@@ -149,6 +149,8 @@ export const median = (xs: number[]) => { const a = [...xs].sort((x, y) => x - y
  * to Visuals by name before Render. The draft render's check stays as the final confirmation.
  */
 export type PaceRuns = {longestFrozenS: number; longestGapS: number; frozen: [number, number][]; gaps: [number, number][]};
+const probeGapOf = (maxBeatGapS: number) => +(maxBeatGapS - 0.4).toFixed(1);
+
 export const paceProbeGate = (r: PaceRuns, std: Standard, plan: {fps: number; scenes: {id: string; from: number; durationInFrames: number}[]}, lang?: string): GateCheck => {
   const {maxFrozenS, maxBeatGapS} = std.pace;
   const sceneAt = (t: number) => plan.scenes.find((x) => t * plan.fps >= x.from && t * plan.fps < x.from + x.durationInFrames)?.id ?? '?';
@@ -156,15 +158,20 @@ export const paceProbeGate = (r: PaceRuns, std: Standard, plan: {fps: number; sc
   const where = (xs: [number, number][]) => [...xs].sort((a, b) => b[1] - a[1]).map(([t, len]) => `${sceneAt(t)} at ${clock(t)} (${len}s)`);
   const fails: string[] = [];
   const frozen = where(r.frozen), gaps = where(r.gaps);
+  // A gap with no still stretch inside it is busy, not empty: constant motion hides the beats (the measure counts a beat
+  // only when a change stands out from the motion around it). 14 Dec reel loop: the microwave reel's field arrows
+  // flipped for 3 s and Visuals added more motion five times running.
+  const busy = where(r.gaps.filter(([t, len]) => len > probeGapOf(maxBeatGapS) && !r.frozen.some(([ft, fl]) => ft < t + len && ft + fl > t)));
   if (r.longestFrozenS > maxFrozenS) fails.push(`still ${r.longestFrozenS}s > ${maxFrozenS}s${frozen.length ? `: ${frozen.slice(0, 3).join(', ')}` : ''}`);
   // Stills samples a quick render; the draft has measured up to 0.8 s longer on the same storyboard, so Stills holds a
   // margin: a storyboard that passes here passes at Render (a render failure means this gate was too loose).
-  const probeGap = +(maxBeatGapS - 0.4).toFixed(1);
+  const probeGap = probeGapOf(maxBeatGapS);
   if (r.longestGapS > probeGap) fails.push(`gap ${r.longestGapS}s > ${probeGap}s (Stills margin under ${maxBeatGapS}s)${gaps.length ? `: ${gaps.slice(0, 3).join(', ')}` : ''}`);
   const instruction = [
     'A quick render of the video (measured like the draft) misses the visual standard\'s pace.',
     frozen.length ? `The picture holds completely still for over ${maxFrozenS}s in: ${list(frozen, 20)}. Give it real content that moves: a build, a counter that counts, an object that travels. Never a pulse or a camera zoom just to move.` : '',
     gaps.length ? `No new visual beat for over ${maxBeatGapS}s in: ${list(gaps, 20)}. Add beats tied to narration markers ({#name} + *At props) so a new element, label or change appears at least every ${maxBeatGapS}s, or split the scene.` : '',
+    busy.length ? `In ${list(busy, 20)} the picture never settles (a loop, a buzz, a drift or a counter running the whole time), so no move stands out from the motion around it and the measure finds no beat: keep continuous motion under about 1 s, let the picture rest between moves, and make each beat one clear change on its word.` : '',
     'A move that changes under about 1% of the frame (a small sign on a small object) reads as still: make the key object big (25-40% of the frame) so its moves show.',
     'Times are from the start of the video in this language. Do not change the narration.',
     // 13 Dec reel loop: fixes to the named scenes left other scenes still, and Stills failed again three times running.
