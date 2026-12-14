@@ -110,15 +110,17 @@ const stillsText = (dir: string, shots: {id: string; t: number}[], lang: string)
   } catch (e) { console.log(`  warn text check did not run (${(e as Error).message})`); }
 };
 
-/** New pictures a minute on the quick render (film_measure --picture-only) -> out/<slug>/<lang>/stills-pictures.json. */
+/** New pictures a minute on the quick render (film_measure --picture-only) -> out/<slug>/<lang>/stills-pictures.json. Only for a channel with standard.film.reference. */
 const stillsPictures = (dir: string, video: string, plan: {fps: number; scenes: {id: string; from: number; durationInFrames: number}[]}, lang: string) => {
   try {
+    // The film measures compare to a reference the channel measured (standard.film.reference): a channel without one is not held to it.
+    const film = loadChannel().standard.film;
     const python = pythonCmd();
-    if (!python) return;
+    if (!film?.reference || !python) return;
     const r = spawnSync(python, [fileURLToPath(new URL('./film_measure.py', import.meta.url)), video, '--picture-only'], {encoding: 'utf8', maxBuffer: 1 << 26});
     if (r.status !== 0) throw new Error((r.stderr || '').trim().split('\n').pop());
     const pic = JSON.parse(r.stdout).picture;
-    const lim = {...FILM_DEFAULTS, ...(loadChannel().standard.film?.limits ?? {})} as FilmLimits;
+    const lim = {...FILM_DEFAULTS, ...(film.limits ?? {})} as FilmLimits;
     const gate = newPicturesGate(pic, lim, plan, lang);
     writeFileSync(join(dir, 'stills-pictures.json'), JSON.stringify({checkedAt: new Date().toISOString(), ...gate, picture: {bigChangesPerMin: pic.bigChangesPerMin, bigAt: pic.bigAt}}, null, 2));
     console.log(`  new pictures ${gate.ok ? `ok: ${pic.bigChangesPerMin} a minute` : `below the standard: ${gate.fails.join('; ')}`}`);
