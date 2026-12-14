@@ -318,8 +318,10 @@ export const heroMediaGate = (areas: {id: string; area: number; media: number}[]
  *   - Question: ...   - Wrong intuition: ...   - Running example: ...   - Reveal: ...   - Payoff: ...
  * Checked: every field filled; the running example named in the first beat and in the last; at most STORY.maxNumbers
  * distinct numbers spoken (or STORY.numbersPerMin a minute in longer videos).
+ * Since 14 Dec 2026 (mystery framing) the block also names the Character (present throughout, named in the first and
+ * last beat) and the Clues path; the craft rules and the blind story critic stay guidance in skills/video-script.
  */
-export const STORY = {fields: ['Question', 'Wrong intuition', 'Running example', 'Reveal', 'Payoff'], maxNumbers: 3, numbersPerMin: 2, wpm: 155} as const;
+export const STORY = {fields: ['Question', 'Character', 'Wrong intuition', 'Running example', 'Clues', 'Reveal', 'Payoff'], maxNumbers: 3, numbersPerMin: 2, wpm: 155} as const;
 export const storyGate = (script: string | undefined, beats: {id: string; narration: string}[]): GateCheck => {
   const fails: string[] = [];
   const block = script?.match(/^##+\s*Story\b[^\n]*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/m)?.[1] ?? '';
@@ -334,11 +336,18 @@ export const storyGate = (script: string | undefined, beats: {id: string; narrat
     const missing = [!has(spoken[0]) ? `the first beat (${beats[0].id})` : '', !has(spoken[spoken.length - 1]) ? `the last beat (${beats[beats.length - 1].id})` : ''].filter(Boolean);
     if (missing.length) fails.push(`the running example ("${ex}") is not named in ${missing.join(' or ')}: open on it and pay off on it`);
   }
+  // The character: their name (the first capitalised word of the field, or "you") opens and closes the story.
+  const who = field('Character').match(/\b(you|[A-Z][a-z]{2,})\b/)?.[1];
+  if (who && spoken.length > 1) {
+    const has = (t: string) => new RegExp(`\\b${who}\\b`, 'i').test(t);
+    const missing = [!has(spoken[0]) ? `the first beat (${beats[0].id})` : '', !has(spoken[spoken.length - 1]) ? `the last beat (${beats[beats.length - 1].id})` : ''].filter(Boolean);
+    if (missing.length) fails.push(`the character ("${who}") is not in ${missing.join(' or ')}: they bring the puzzle and they close it`);
+  }
   const text = spoken.join(' ');
   const minutes = (text.split(/\s+/).filter(Boolean).length) / STORY.wpm;
   const limit = Math.max(STORY.maxNumbers, Math.round(minutes * STORY.numbersPerMin));
   const nums = [...new Set((text.match(/\d[\d,.]*\d|\d/g) ?? []).map((n) => n.replace(/[,.]$/, '')))];
   if (nums.length > limit) fails.push(`${nums.length} different numbers spoken (${nums.slice(0, 12).join(', ')}${nums.length > 12 ? ', ...' : ''}), max ${limit}: keep the ones the answer needs, say the rest as words ("about a million", "decades")`);
   return {at: 'script', ok: !fails.length, fails, estimated: false,
-    fix: fails.length ? {step: 'script', instruction: `The script fails the story gate (skills/video-script, "Story"):\n${fails.map((f) => `- ${f}`).join('\n')}\nOne question the viewer feels, one running example named in the first and last beat, a reveal, and a payoff that answers the question on the same example. Cut every beat that does not serve the question (history, side facts) unless it is the answer. Rewrite script.md and beats.md together.`} : null};
+    fix: fails.length ? {step: 'script', instruction: `The script fails the story gate (skills/video-script, "Story"):\n${fails.map((f) => `- ${f}`).join('\n')}\nA puzzle the viewer has felt, one character with a problem and one running example named in the first and last beat, clue → wrong guess → shown test → answer, and a payoff that answers the question on the same example, then the recap and an at-home test (skills/video-script, "Mystery framing"). Cut every beat that does not serve the question (history, side facts) unless it is the answer. Rewrite script.md and beats.md together.`} : null};
 };

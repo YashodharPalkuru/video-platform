@@ -67,12 +67,15 @@ test('hero media gate: real media must be big in a share of scenes; small media 
 
 test('story gate: a Story block, the running example at both ends, few numbers', async () => {
   const {storyGate} = await import('../src/standard/early');
-  const story = '# Script\n\n## Story\n- Question: why is the bowl cool?\n- Wrong intuition: microwaves heat everything\n- Running example: the soup bowl\n- Reveal: only water shakes\n- Payoff: the bowl is warm only from the soup\n\n## Lines\n';
-  const beats = [{id: 'cold-01', narration: 'Two minutes in, the soup boils but the bowl stays cool.'}, {id: 'mech-01', narration: 'Water molecules flip a billion times a second.'}, {id: 'close-01', narration: 'So the bowl is only warm where the soup touches it.'}];
+  const story = '# Script\n\n## Story\n- Question: why is the bowl cool?\n- Character: Ravi, hungry, wants hot soup\n- Wrong intuition: microwaves heat everything\n- Running example: the soup bowl\n- Clues: steam, a cool rim, a thermometer test\n- Reveal: only water shakes\n- Payoff: the bowl is warm only from the soup\n\n## Lines\n';
+  const beats = [{id: 'cold-01', narration: 'Ravi waits two minutes: the soup boils but the bowl stays cool.'}, {id: 'mech-01', narration: 'Water molecules flip a billion times a second.'}, {id: 'close-01', narration: 'So, Ravi, the bowl is only warm where the soup touches it.'}];
   assert.equal(storyGate(story, beats).ok, true, JSON.stringify(storyGate(story, beats).fails));
   const bad = storyGate('# Script\n', [...beats.slice(0, 2), {id: 'close-01', narration: 'In 1945, 1946, 1947 and 2024 things changed.'}]);
   assert.equal(bad.ok, false);
   assert.match(bad.fails.join('\n'), /no "## Story" block/);
   assert.match(bad.fails.join('\n'), /different numbers spoken/);
   assert.equal(bad.fix?.step, 'script');
+  const gone = storyGate(story, [...beats.slice(0, 2), {id: 'close-01', narration: 'So the bowl is only warm where the soup touches it.'}]);
+  assert.match(gone.fails.join('\n'), /character \("Ravi"\) is not in the last beat/);
+  assert.match(storyGate(story.replace(/- Clues:.*\n/, ''), beats).fails.join('\n'), /missing: Clues/);
 });
