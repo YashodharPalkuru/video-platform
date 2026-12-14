@@ -292,3 +292,21 @@ export const newPicturesGate = (p: {bigChangesPerMin: number; seconds: number; b
     : 'The picture changes too often: let one picture build across several lines instead of cutting on every phrase. Run `vp stills <video>` until it passes.';
   return {at: 'stills', lang, ok: fails.length === 0, fails, estimated: false, fix: fails.length ? {step: 'visuals', instruction} : null, ...(fails.length && named.length ? {scenes: named} : {})};
 };
+
+/**
+ * Real media shown big, before the render: the share of each scene's settled frame that real media covers (measured by
+ * rendering the still again with every media file inverted: the pixels that change are media), against the film limits.
+ * Critics scored real media 3-5/10 on both test reels: the photos were small cards, often grey, never the picture.
+ */
+export const heroMediaGate = (areas: {id: string; area: number; media: number}[], lim: {heroMediaArea?: number | null; minHeroMediaShare?: number | null}, lang?: string): GateCheck => {
+  const min = lim.heroMediaArea ?? 0, share = lim.minHeroMediaShare ?? 0;
+  const pct = (x: number) => `${Math.round(x * 100)}%`;
+  const hero = areas.filter((a) => a.area >= min);
+  const need = Math.max(1, Math.ceil(areas.length * share));
+  const small = areas.filter((a) => a.media > 0 && a.area < min).sort((a, b) => b.area - a.area);
+  const ok = !min || !share || hero.length >= need;
+  const fails = ok ? [] : [`real media big (${pct(min)}+ of the frame) in ${hero.length} of ${areas.length} scenes, need ${need}${small.length ? `: small in ${small.map((a) => `${a.id} (${pct(a.area)})`).join(', ')}` : ''}`];
+  const instruction = `Real objects are the picture in the reference (a photoreal engine cutout, a chip), not small cards beside a drawing. Real media covers ${pct(min)}+ of the frame in only ${hero.length} of ${areas.length} scenes (need ${need}). ${small.length ? `It is there but small in ${small.map((a) => `${a.id} (${pct(a.area)})`).join(', ')}: make it the scene's main object, big and in colour, with a soft shadow; let the drawing build on or around it. ` : ''}${areas.length - hero.length - small.length > 0 ? 'Scenes with no real media: give the key ones a real object (vp media search; a cutout of the thing the narration names). ' : ''}Keep the narration. Run \`vp stills <video>\` until it passes.`;
+  const named = [...small.map((a) => a.id), ...areas.filter((a) => !a.media).map((a) => a.id)].slice(0, Math.max(need - hero.length, 1) + 2);
+  return {at: 'stills', lang, ok, fails, estimated: false, fix: ok ? null : {step: 'visuals', instruction}, ...(ok ? {} : {scenes: named})};
+};

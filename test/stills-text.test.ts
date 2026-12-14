@@ -51,3 +51,16 @@ test('new pictures gate: too few big changes fails, names the longest holds and 
   assert.equal(g.fix?.step, 'visuals');
   assert.equal(newPicturesGate({bigChangesPerMin: 8, seconds: 60, bigAt: [7, 14, 21, 28, 35, 42, 49, 56]}, lim, plan).ok, true);
 });
+
+test('hero media gate: real media must be big in a share of scenes; small media scenes are named', async () => {
+  const {heroMediaGate} = await import('../src/standard/early');
+  const lim = {heroMediaArea: 0.15, minHeroMediaShare: 0.25};
+  const areas = [{id: 'cold-01', area: 0.05, media: 1}, {id: 'hist-01', area: 0.14, media: 1}, {id: 'mech-01', area: 0, media: 0}, {id: 'twist-01', area: 0.25, media: 1}, {id: 'a', area: 0, media: 0}, {id: 'b', area: 0, media: 0}, {id: 'c', area: 0, media: 0}, {id: 'd', area: 0, media: 0}];
+  const g = heroMediaGate(areas, lim, 'en');
+  assert.equal(g.ok, false);
+  assert.match(g.fails[0], /in 1 of 8 scenes, need 2: small in hist-01 \(14%\), cold-01 \(5%\)/);
+  assert.equal(g.fix?.step, 'visuals');
+  assert.deepEqual(g.scenes?.slice(0, 2), ['hist-01', 'cold-01']);
+  assert.equal(heroMediaGate(areas.map((a) => (a.id === 'hist-01' ? {...a, area: 0.3} : a)), lim).ok, true);
+  assert.equal(heroMediaGate(areas, {heroMediaArea: null, minHeroMediaShare: null}).ok, true);
+});

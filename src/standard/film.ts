@@ -56,6 +56,12 @@ export type FilmLimits = {
   smallText: number;
   /** Most text lines allowed under `smallText`, as a share of all lines read. */
   maxSmallTextShare: number;
+  /**
+   * Hero media (vp stills): a scene "shows a real object big" when real media (photo, cutout, footage) covers at least
+   * heroMediaArea of its settled frame; at least minHeroMediaShare of scenes must. null = off. The reference makes its
+   * photoreal objects the picture (an engine cutout, a chip); the test reels' small grey photo cards scored 3-5/10.
+   */
+  heroMediaArea?: number | null; minHeroMediaShare?: number | null;
   /** Text layers (size classes: line heights within 25% = one layer) a frame may show. null = off. */
   maxTextLayers?: number | null;
   /** Share of frames with text allowed to show more than `maxTextLayers` layers. */
@@ -75,6 +81,7 @@ export const FILM_DEFAULTS: FilmLimits = {
   maxSilenceS: 1.2, maxFloorGapDb: 18,
   minLoudnessRangeLu: 3, maxLoudnessRangeLu: 12,
   smallText: 0.03, maxSmallTextShare: 0.1,
+  heroMediaArea: 0.15, minHeroMediaShare: 0.25,
   maxTextLayers: 2, maxLayerFrameShare: 0.2, maxCollisions: 0, maxEmptyRunS: 1, flatStd: FLAT_STD,
 };
 

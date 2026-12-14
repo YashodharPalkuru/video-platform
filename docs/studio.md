@@ -108,6 +108,7 @@ problem. Each rule is now checked at the earliest step that can check it (`src/s
 | Beat gap, still (measured) | Stills | Quick render of every 0.2 s at 1/5 size (`stills-pace.json`), measured like the draft, scenes named | Visuals |
 | Small text, text layers, overlapping text (measured) | Stills | macOS Vision reads each scene's settled middle still (`stills-text.json`); the same checks as `vp film`, scenes named | Visuals |
 | New pictures a minute (measured) | Stills | `film_measure.py --picture-only` on the quick render (`stills-pictures.json`): the film measure, longest holds and their scenes named | Visuals |
+| Real media shown big (measured) | Stills | Each scene with media rendered again with its media painted black, then white (`stills-media.json`): the share of the frame media covers; `heroMediaArea` 15%+ in `minHeroMediaShare` 25%+ of scenes | Visuals |
 | All of them | Render | The video itself: final confirmation | Visuals |
 
 Estimates warn; measured results block approval. A failing gate shows the failures and **Fix with Claude**, which

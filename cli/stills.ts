@@ -7,14 +7,16 @@ import {isMain, pythonCmd} from '../src/host/os';
 import {OUT} from './channel';
 import {execFileSync, spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync} from 'node:fs';
-import {join} from 'node:path';
+import {existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join, relative, resolve} from 'node:path';
 import {renderFrames, renderStill} from '@remotion/renderer';
 import {browserLog, RENDER_TIMEOUT} from './remotion';
 import {Lang} from '../src/schema/storyboard';
 import {motionBench, motionRuns} from './score';
 import {loadChannel} from './channel';
-import {framingGate, median, newPicturesGate, paceProbeGate, stillsTextGate} from '../src/standard/early';
+import {framingGate, heroMediaGate, median, newPicturesGate, paceProbeGate, stillsTextGate} from '../src/standard/early';
+import {mediaRefs} from '../src/media/record';
 import {FILM_DEFAULTS, textChecks, textStats, type FilmLimits} from '../src/standard/film';
 import {frameText, type TextFrame, type TextLine} from '../src/standard/frames';
 import {swiftTool} from './media-tools';
@@ -68,9 +70,72 @@ export const runStills = async (file: string, langs?: Lang[], o: {pace?: boolean
     sheets.push(sheet);
     stillsStandard(dir, plan.scenes.map((s) => s.id), {width: comp.width, height: comp.height}, lang);
     stillsText(dir, plan.scenes.map((s) => ({id: s.id, t: (s.from + Math.floor(s.durationInFrames * 0.45)) / plan.fps})), lang);
+    await stillsMedia(dir, sb, {comp, serveUrl, inputProps, plan}, lang);
     if (o.pace !== false) await paceProbe(dir, {comp, serveUrl, inputProps, plan}, lang);
   }
   return sheets;
+};
+
+/** Share of pixels that differ between two stills (1/10 size, grey levels > 40 apart): where media shows. */
+const diffShare = (a: string, b: string) => {
+  const raw = (f: string) => execFileSync('ffmpeg', ['-v', 'error', '-i', f, '-vf', 'scale=192:108:flags=area,format=gray', '-f', 'rawvideo', '-'], {maxBuffer: 1 << 24});
+  const x = raw(a), y = raw(b);
+  let n = 0;
+  for (let i = 0; i < x.length; i++) if (Math.abs(x[i] - y[i]) > 40) n++;
+  return +(n / x.length).toFixed(3);
+};
+
+/**
+ * Real media size before the render: each scene's two stills (middle, end) are rendered with every media file painted black, then
+ * white (copies in the render bundle; the channel's files are never touched); the pixels that change are real media -> out/<slug>/<lang>/stills-media.json, gated by the film limits. Only for a channel with a measured reference.
+ */
+const stillsMedia = async (dir: string, sb: {scenes: Array<{id: string; props?: unknown}>}, r: {comp: any; serveUrl: string; inputProps: any; plan: {fps: number; scenes: {id: string; from: number; durationInFrames: number}[]}}, lang: string) => {
+  const film = loadChannel().standard.film;
+  if (!film?.reference) return;
+  const lim = {...FILM_DEFAULTS, ...(film.limits ?? {})} as FilmLimits;
+  if (!lim.heroMediaArea || !lim.minHeroMediaShare) return;
+  const pub = resolve(r.serveUrl, 'public');
+  const files: string[] = [];
+  const tmp = mkdtempSync(join(tmpdir(), 'vp-media-'));
+  // Every media file the scenes use, painted one flat level (its alpha kept): rendered once black, once white, the
+  // pixels that differ are where real media shows, whatever the photo looks like (grey, dark, filtered).
+  const paint = (level: number) => {
+    for (const f of files) {
+      const out = join(tmp, `p${level}-${files.indexOf(f)}${f.slice(f.lastIndexOf('.'))}`);
+      execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', `${f}.vp-orig`, '-vf', `format=rgba,geq=r=${level}:g=${level}:b=${level}:a='alpha(X,Y)'`, out]);
+      renameSync(out, f);
+    }
+  };
+  try {
+    const refs = mediaRefs(sb);
+    for (const p of new Set(refs.map((x) => x.path))) {
+      const f = resolve(pub, p);
+      // Only plain files inside the bundle's own copy of public/: never a link out to the channel's media.
+      if (relative(pub, f).startsWith('..') || !existsSync(f) || lstatSync(f).isSymbolicLink() || !realpathSync(f).startsWith(realpathSync(pub))) continue;
+      if (!/\.(png|jpe?g|webp)$/i.test(f)) continue;
+      renameSync(f, `${f}.vp-orig`);
+      files.push(f);
+    }
+    const shots = r.plan.scenes.filter((s) => refs.some((x) => x.scene === s.id))
+      .flatMap((s) => [['a', s.from + Math.floor(s.durationInFrames * 0.45)], ['b', s.from + s.durationInFrames - 6]].map(([k, frame]) => ({id: s.id, k, frame: frame as number})));
+    for (const level of [0, 255]) {
+      paint(level);
+      for (const sh of shots) await renderStill({composition: r.comp, serveUrl: r.serveUrl, inputProps: r.inputProps, frame: sh.frame, output: join(tmp, `${sh.id}-${sh.k}-${level}.png`), browserExecutable, chromiumOptions, timeoutInMilliseconds: RENDER_TIMEOUT, onBrowserLog: browserLog});
+    }
+    // The scene's two stills (middle, end): media that arrives late in a scene counts too.
+    const areas = r.plan.scenes.map((s) => {
+      const media = refs.filter((x) => x.scene === s.id).length;
+      const area = Math.max(0, ...shots.filter((sh) => sh.id === s.id).map((sh) => diffShare(join(tmp, `${sh.id}-${sh.k}-0.png`), join(tmp, `${sh.id}-${sh.k}-255.png`))));
+      return {id: s.id, area, media};
+    });
+    const gate = heroMediaGate(areas, lim, lang);
+    writeFileSync(join(dir, 'stills-media.json'), JSON.stringify({checkedAt: new Date().toISOString(), ...gate, areas}, null, 2));
+    console.log(`  real media ${gate.ok ? 'ok' : `below the standard: ${gate.fails.join('; ')}`} (${areas.map((a) => `${a.id} ${Math.round(a.area * 100)}%`).join(', ')})`);
+  } catch (e) { console.log(`  warn real-media check did not run (${(e as Error).message})`); }
+  finally {
+    for (const f of files) { rmSync(f, {force: true}); renameSync(`${f}.vp-orig`, f); }
+    rmSync(tmp, {recursive: true, force: true});
+  }
 };
 
 /**
