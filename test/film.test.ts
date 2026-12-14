@@ -21,6 +21,7 @@ test('film: a calm, scored video passes; a pulsing, silent one fails with each f
 test('film brief: carries the channel description of the reference and every area', () => {
   const b = filmBrief({seconds: 75, frames: 'f', sheet: 's', video: 'v', scratch: 'x', narration: 'n', table: 't', anchor: 'REFERENCE TEXT'});
   assert.match(b, /REFERENCE TEXT/); assert.match(b, /presenter or running example/); assert.match(b, /"scores"/);
+  assert.doesNotMatch(b, /scores 9|is 9 on each/, 'the brief gives no score away, so the reference can be scored with it too');
 });
 
 test('voice gaps: the longest pause between spoken words across scenes, in seconds', () => {

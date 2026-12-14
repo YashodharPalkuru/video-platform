@@ -151,20 +151,24 @@ export const filmTable = (checks: FilmCheck[], refName = 'Reference') => [`| Mea
 
 export const FILM_AREAS = ['hook', 'picture variety', 'motion that means something', 'real media', 'text and legibility', 'sound', 'presenter or running example', 'ending', 'overall'] as const;
 
-export const filmBrief = (o: {seconds: number; frames: string; sheet: string; video: string; scratch: string; narration: string; table: string; anchor: string}) => `You are a strict video critic. Score a ${o.seconds}-second explainer draft against a reference video. Be blunt; do not be generous, and do not be harsh to seem rigorous.
+/** One brief for every video, the reference included: an absolute scale with no score given away, so the reference
+ * can be measured the same way and its score (not an assumed one) is the target. */
+export const filmBrief = (o: {seconds: number; frames: string; sheet: string; video: string; scratch: string; narration: string; table: string; anchor: string}) => `You are a strict, experienced critic of explainer videos (the kind made by top YouTube explainer channels). Score this ${o.seconds}-second explainer on an absolute scale. Be blunt; do not be generous, and do not be harsh to seem rigorous. Judge craft per second of screen time, not length: a short reel and a long video are scored on the same scale.
 
-The reference (it scores 9/10 on every area), as the channel describes it:
+Scale for every area: 10 = as good as the best explainer channels on YouTube; 8 = clearly professional; 6 = competent but plainly below professional; 4 = amateur with real problems; 2 = broken.
+
+What the channel aims for (context only; do not score against it):
 ${o.anchor}
 
-The draft: frames ${o.frames}/t001.png ... (one per second), overview sheet ${o.sheet}, video file ${o.video} (ffmpeg is available; write extra frames under ${o.scratch}/; sample 4 frames a second where motion matters).
-You cannot hear it. Its sound, measured the same way as the reference:
+The video: frames ${o.frames}/t001.png ... (one per second), overview sheet ${o.sheet}, video file ${o.video} (ffmpeg is available; write extra frames under ${o.scratch}/; sample 4 frames a second where motion matters). Look at enough of it to judge every area.
+You cannot hear it. Its sound, measured:
 ${o.table}
 
 Narration: "${o.narration}"
 
 Report, under 700 words:
-1. A score /10 for each of: ${FILM_AREAS.join(', ')} (the reference is 9 on each).
-2. The 6 worst problems: time | what a viewer sees | why it is below the reference | the fix.
+1. A score /10 for each of: ${FILM_AREAS.join(', ')}.
+2. The 6 worst problems: time | what a viewer sees | why | the fix.
 3. The 3 best moments (time).
 End with one line of JSON: {"scores": {"hook": n, ...}} using exactly those area names.
 `;
