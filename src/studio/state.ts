@@ -13,7 +13,8 @@ import {configureQuantities, expandNarration, expandText} from '../engine/quanti
 import {stripMarkers, Storyboard} from '../schema/storyboard';
 import {buildPlan} from '../engine/plan';
 import {FREE_PROVIDERS} from '../engine/gates';
-import {paceGate, varietyGate, mediaGate, shotsGate, fitGate, actsGate, watchGate, type GateCheck} from '../standard/early';
+import {paceGate, varietyGate, mediaGate, shotsGate, fitGate, actsGate, watchGate, storyGate, type GateCheck} from '../standard/early';
+import {parseBeats} from '../engine/seed';
 import {checkActs} from '../engine/stage';
 import {checkShots, checkFit, ShotList} from '../media/shots';
 import {classify} from '../media/licence';
@@ -111,6 +112,9 @@ export const earlyChecks = (root: string, ch: Channel, slug: string, langs: stri
   // Write stage: `vp check --script --report` (the Fact check step) leaves its result for the studio.
   const fs = readJsonSafe(join(root, ch.paths.out, slug, 'facts-script.json'));
   if (fs && typeof fs.ok === 'boolean' && Array.isArray(fs.fails)) out.claims = [{at: 'script', ok: fs.ok, fails: fs.fails.map(String), estimated: false, fix: fs.fix ?? null}];
+  // Script step: the Story block (one question, running example, payoff, few numbers).
+  const scriptMd = readTextSafe(join(root, ch.paths.videos, slug, 'script.md'));
+  if (scriptMd != null) out.script = [storyGate(scriptMd, parseBeats(readTextSafe(join(root, ch.paths.videos, slug, 'beats.md')) ?? ''))];
   // Media step: the shot list covers the video and every pick is present and cleared (vp media shots, same rules).
   const shotsFile = join(root, ch.paths.videos, slug, 'media', 'shots.json');
   if (existsSync(shotsFile)) {

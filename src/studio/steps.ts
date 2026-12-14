@@ -55,7 +55,7 @@ export const STEPS: StepDef[] = [
     outputs: [{label: 'Brief', path: '{videos}/{slug}/brief.md', kind: 'md'}]},
   {id: 'research', stage: 'plan', needs: ['topic'], name: 'Research', runner: 'claude', skill: 'video-research', gate: 'Key numbers and sources look right',
     outputs: [{label: 'Research notes', path: '{videos}/{slug}/research.md', kind: 'md'}, {label: 'Claims sheet', path: '{videos}/{slug}/claims.json', kind: 'claims'}]},
-  {id: 'script', stage: 'write', needs: ['research'], name: 'Script', runner: 'claude', skill: 'video-script', gate: 'Read it aloud; add your own view',
+  {id: 'script', stage: 'write', needs: ['research'], name: 'Script', runner: 'claude', skill: 'video-script', gate: 'Read it aloud: one question the viewer feels, one running example that returns, a payoff on it, no tangents; add your own view',
     outputs: [{label: 'Script', path: '{videos}/{slug}/script.md', kind: 'md'}, {label: 'Beat sheet', path: '{videos}/{slug}/beats.md', kind: 'md'}]},
   {id: 'claims', stage: 'write', needs: ['script'], name: 'Fact check', runner: 'vp', vp: ['check', '{slug}', '--script', '--report'], platformVp: true, gate: 'Every number in the script traces to a sourced claim; tick verified',
     outputs: [{label: 'Claims sheet', path: '{videos}/{slug}/claims.json', kind: 'claims'}, {label: 'Fact check', path: '{out}/{slug}/facts-script.json', kind: 'json'}]},

@@ -20,6 +20,25 @@ Find the channel root (folder with `channel.yaml`, here or above; none → ask w
 
 The channel playbook defines the voice (who is talking to whom), the style blend (which reference channels give what, and what to leave), units, and any extra banned words. Without a playbook use this default: curious expert explaining to a smart friend; "you" for the viewer, "we" for walking through steps; neutral, wonder over verdicts; units per `channel.yaml units` (English default US, metric in brackets only if it helps).
 
+## Story block (required, before anything else)
+
+Open `script.md` with this block. The studio checks it at Script (story gate) and sends the script back if it fails.
+
+```
+## Story
+- Question: the one question the viewer feels in the first 5 s (a paradox on a real thing)
+- Wrong intuition: what most people would guess, which the video breaks
+- Running example: one concrete thing (an object, a sentence, a person) named in the first beat and the last
+- Reveal: the moment the answer clicks, shown on the running example
+- Payoff: the last beat answers the question on the same example and image
+```
+
+- **One idea.** Every beat serves the question. Cut history, side facts and second topics unless they are the
+  answer. A 60-120 s reel has at most 3 beats of explanation.
+- **Few numbers.** At most 3 different numbers spoken (2 a minute in longer videos). Say the rest in words: "about a
+  million", "decades", "twice as fast".
+- **Short reels (under 2 min).** Skip the history section unless the history is the answer.
+
 ## Skeleton (default 6-7 min; scale sections proportionally)
 
 Section names are `factcheck.sections` when the channel sets them; these are the defaults.
