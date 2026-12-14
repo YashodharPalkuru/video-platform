@@ -18,7 +18,8 @@ type Board = {version: number; meta: Record<string, unknown>; scenes: Scene[]; [
 /**
  * Seed or sync: scenes follow the beat sheet's order; a scene the storyboard already has keeps everything and takes the
  * beat sheet's base narration (other languages are dropped when the base line changed: Localize redoes them); a new
- * scene is a placeholder for Visuals (component `Draft`); a scene the script no longer has is removed.
+ * scene is a placeholder for Visuals (component `Draft`); a scene the script no longer has is removed. Scenes Visuals split
+ * from a beat (<beat>a, <beat>b) stay while together they still speak the beat's line.
  */
 export const seedStoryboard = (rows: BeatRow[], existing: Board | null, meta: {slug: string; title: string; base: string; langs: string[]}): {sb: Board; added: string[]; removed: string[]; changed: string[]} => {
   const sb: Board = existing ?? {version: 1, meta: {slug: meta.slug, title: {[meta.base]: meta.title}, base: meta.base, langs: meta.langs}, scenes: []};
@@ -26,15 +27,22 @@ export const seedStoryboard = (rows: BeatRow[], existing: Board | null, meta: {s
   const added: string[] = [], changed: string[] = [];
   // "(owner writes this line; about 8 s)": a slot the owner fills, never spoken by the voice.
   const line = (r: BeatRow) => (/^\(.*\)$/.test(r.narration) ? undefined : r.narration);
-  const scenes = rows.map((r) => {
+  // Visuals may split one beat into scenes <beat>a, <beat>b... (mech-03a, mech-03b) that speak the beat's line between
+  // them. While the beat's line is unchanged, the splits are the beat: keep them as they are, never a fresh Draft.
+  const words = (t: string | undefined) => (t ?? '').replace(/\{#[^}]*\}/g, ' ').replace(/[^\p{L}\p{N}%.,'-]+/gu, ' ').trim().split(/\s+/).join(' ');
+  const splitsOf = (id: string) => sb.scenes.filter((x) => x.id !== id && x.id.startsWith(id) && /^[a-z]\d*$/.test(x.id.slice(id.length)));
+  const keptSplits: string[] = [];
+  const scenes = rows.flatMap((r): Scene[] => {
     const s = old.get(r.id), n = line(r);
-    if (!s) { added.push(r.id); return {id: r.id, section: r.id.split('-')[0], component: 'Draft', ...(n ? {narration: {[meta.base]: n}} : {}), props: {}}; }
-    if (s.narration?.[meta.base] === n) return s;
+    const parts = s ? [] : splitsOf(r.id);
+    if (parts.length && words(parts.map((x) => x.narration?.[meta.base] ?? '').join(' ')) === words(n)) { keptSplits.push(...parts.map((x) => x.id)); return parts; }
+    if (!s) { added.push(r.id); return [{id: r.id, section: r.id.split('-')[0], component: 'Draft', ...(n ? {narration: {[meta.base]: n}} : {}), props: {}}]; }
+    if (s.narration?.[meta.base] === n) return [s];
     changed.push(r.id);
     const {narration: _drop, ...rest} = s;
-    return n ? {...rest, narration: {[meta.base]: n}} : rest;
+    return [n ? {...rest, narration: {[meta.base]: n}} : rest];
   });
-  const keep = new Set(rows.map((r) => r.id));
+  const keep = new Set([...rows.map((r) => r.id), ...keptSplits]);
   const removed = sb.scenes.filter((s) => !keep.has(s.id)).map((s) => s.id);
   return {sb: {...sb, scenes}, added, removed, changed};
 };

@@ -37,8 +37,11 @@ const sectionOf = (id: string) => id.split('-')[0];
 export const checkShots = (list: ShotList, scenes: string[], file: (f: string) => {exists: boolean; status: string}, rules: ShotRules = SHOT_RULES) => {
   const fails: string[] = [];
   const found = list.shots.filter((s) => s.pick || s.candidates.length);
-  const covered = new Set(found.map((s) => s.scene));
-  const unknown = [...new Set(list.shots.map((s) => s.scene).filter((s) => scenes.length && !scenes.includes(s)))];
+  // A shot for a scene Visuals split from a beat (mech-03b of mech-03) belongs to that beat while the storyboard has
+  // the beat whole again (the script was re-synced, Visuals has not split it yet).
+  const base = (id: string) => (scenes.includes(id) ? id : scenes.find((b) => id.startsWith(b) && /^[a-z]\d*$/.test(id.slice(b.length))) ?? id);
+  const covered = new Set(found.map((s) => base(s.scene)));
+  const unknown = [...new Set(list.shots.map((s) => base(s.scene)).filter((s) => scenes.length && !scenes.includes(s)))];
   if (unknown.length) fails.push(`shots for scenes the script does not have: ${unknown.join(', ')}`);
   const coverage = scenes.length ? [...covered].filter((s) => scenes.includes(s)).length / scenes.length : 0;
   // Short videos (Shorts, demos, or no scene list yet: under 12 scenes, as the variety gate) only need their files in order.
