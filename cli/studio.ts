@@ -10,7 +10,7 @@
  *   vp studio --lan [--new-pairing]   phones on the same Wi-Fi, paired once by QR code (plain http: trusted network)
  */
 import {spawnSync} from 'node:child_process';
-import {chmodSync, createReadStream, existsSync, readdirSync, mkdirSync, readFileSync, statSync, writeFileSync} from 'node:fs';
+import {chmodSync, createReadStream, createWriteStream, existsSync, readdirSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {createServer, IncomingMessage, ServerResponse} from 'node:http';
 import {basename, dirname, extname, join, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -459,6 +459,23 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       return send(res, 200, {text: withSection(m.instructions || `# ${ch.name}\n`, markdownFrom(text)), sources: {brief: !!m.brief, youtube: !!m.youtube, styles: m.styles.map((x) => x.id)}});
     }
     // Example videos and the owner's YouTube channel → style guides (a channel job: vp style).
+    // An example video uploaded from this browser or phone (raw body; ?name=file.mp4), studied like a link.
+    if (parts[3] === 'style-upload' && req.method === 'PUT') {
+      const name = basename(url.searchParams.get('name') ?? 'example.mp4').replace(/[^\w.-]+/g, '-').slice(-80) || 'example.mp4';
+      if (!/\.(mp4|mov|m4v|webm|mkv)$/i.test(name)) throw new HttpError(400, 'a video file: mp4, mov, m4v, webm or mkv');
+      const dir = join(root, 'style', '_uploads');
+      mkdirSync(dir, {recursive: true});
+      const file = join(dir, `${Date.now().toString(36)}-${name}`);
+      let n = 0;
+      const out = createWriteStream(file);
+      try {
+        for await (const c of req) { n += (c as Buffer).length; if (n > 4e9) throw new HttpError(413, 'the video is over 4 GB'); if (!out.write(c)) await new Promise<void>((r) => out.once('drain', () => r())); }
+        await new Promise<void>((r, j) => out.end((e?: Error | null) => (e ? j(e) : r())));
+      } catch (e) { out.destroy(); rmSync(file, {force: true}); throw e; }
+      if (n < 1000) { rmSync(file, {force: true}); throw new HttpError(400, 'the upload was empty'); }
+      const id = name.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'example';
+      return send(res, 200, {ok: true, job: tools.start({channel: parts[2], root, ch, slug: CHANNEL_JOBS, label: 'Study an example video', args: ['style', 'add', relative(root, file), '--id', id, '--remove-source']})});
+    }
     if (parts[3] === 'style' && req.method === 'POST') {
       const b = await readBody(req);
       const src = typeof b.url === 'string' ? b.url.trim() : '';

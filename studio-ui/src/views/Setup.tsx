@@ -260,6 +260,7 @@ function RewriteBtn({channel, onText}: {channel: string; onText: (t: string) => 
 function StyleRow({channel, s, onChange}: {channel: string; s: ChannelSettings; onChange: () => void}) {
   const {toast} = useStudio();
   const [url, setUrl] = useState('');
+  const [up, setUp] = useState<number | null>(null);
   const [jobs, setJobs] = useState<ToolJob[]>([]);
   const mine = jobs.filter((j) => j.command.startsWith('vp style '));
   const running = mine.some((j) => j.status === 'running' || j.status === 'queued');
@@ -276,11 +277,20 @@ function StyleRow({channel, s, onChange}: {channel: string; s: ChannelSettings; 
   return (
     <div className="style-row">
       <h3 style={{margin: 0, fontSize: 15}}>Learn from example videos</h3>
-      <p className="muted" style={{margin: 0, fontSize: 14}}>Paste a video whose style you like. Claude studies its pictures, script, pace and structure and keeps a style guide that every new video reads. It describes the approach and never copies the video. The downloaded video is deleted afterwards.</p>
+      <p className="muted" style={{margin: 0, fontSize: 14}}>Paste a link to a video whose style you like, or upload one from this device. Claude studies its pictures, script, pace and structure and keeps a style guide that every new video reads. It describes the approach and never copies the video. The downloaded video is deleted afterwards.</p>
       <div className="row">
         <label className="sr" htmlFor="sv">Example video link</label>
         <input id="sv" className="input" style={{flex: '1 1 260px'}} placeholder="https://www.youtube.com/watch?v=…" value={url} onChange={(e) => setUrl(e.target.value)} />
         <button className="btn sm inv" disabled={!/^https?:\/\//.test(url.trim()) || running} onClick={() => void start(() => api.studyVideo(channel, url.trim()))}>Study it</button>
+        <label className={`btn sm${up !== null ? ' busy' : ''}`} aria-disabled={up !== null}>
+          {up !== null ? `Uploading ${Math.round(up * 100)}%` : 'Upload a video'}
+          <input type="file" accept="video/*,.mkv" className="sr" disabled={up !== null} onChange={(e) => {
+            const f = e.target.files?.[0]; e.target.value = '';
+            if (!f) return;
+            setUp(0);
+            void start(() => api.uploadStyleVideo(channel, f, setUp)).finally(() => setUp(null));
+          }} />
+        </label>
         <button className="btn sm" disabled={!s.youtube.connected || running} title={s.youtube.connected ? 'Reads your channel description and recent titles' : 'Connect YouTube first'}
           onClick={() => void start(() => api.readYoutubeChannel(channel))}>Read my YouTube channel</button>
       </div>

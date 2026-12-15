@@ -22,6 +22,16 @@ export const api = {
   channelDraft: (brief: string) => call<{draft: ChannelDraft}>('POST', '/api/channel-draft', {brief}),
   instructionsDraft: (ch: string, ask?: string) => call<{text: string; sources: {brief: boolean; youtube: boolean; styles: string[]}}>('POST', `${c(ch)}/instructions-draft`, {ask}),
   studyVideo: (ch: string, url: string) => call<{ok: boolean; job: ToolJob}>('POST', `${c(ch)}/style`, {url}),
+  /** An example video from this device; `onProgress` gets 0-1 while it uploads. */
+  uploadStyleVideo: (ch: string, file: File, onProgress?: (f: number) => void) => new Promise<{ok: boolean; job: ToolJob}>((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('PUT', `${c(ch)}/style-upload?name=${enc(file.name)}`);
+    x.setRequestHeader('x-vp-studio', '1');
+    x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress?.(e.loaded / e.total); };
+    x.onload = () => { let j: any = {}; try { j = JSON.parse(x.responseText); } catch { /* */ } x.status < 300 && !j.error ? resolve(j) : reject(new ApiError(j.error ?? `${x.status}`)); };
+    x.onerror = () => reject(new ApiError('the upload stopped: check the connection to the studio computer'));
+    x.send(file);
+  }),
   readYoutubeChannel: (ch: string) => call<{ok: boolean; job: ToolJob}>('POST', `${c(ch)}/style`, {youtube: true}),
   settings: (ch: string) => call<ChannelSettings>('GET', `${c(ch)}/settings`),
   saveProfile: (ch: string, p: ChannelProfile) => call<{profile: ChannelProfile}>('PUT', `${c(ch)}/profile`, p),

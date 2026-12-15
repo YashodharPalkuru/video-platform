@@ -1,6 +1,6 @@
 /**
  * Example videos → the channel's style guides (run inside a channel folder).
- *   vp style add <youtube-url | file.mp4> [--id name] [--lang en]   study one video: style/<id>/style.md
+ *   vp style add <youtube-url | file.mp4> [--id name] [--lang en] [--remove-source]   study one video: style/<id>/style.md
  *   vp style youtube                                               the owner's own channel → style/youtube-channel.md
  *   vp style list
  *
@@ -63,9 +63,13 @@ async function add(src: string) {
   let video = join(dir, 'video.mp4');
   if (isUrl) {
     console.log('downloading (720p at most)…');
-    const d = sh('yt-dlp', ['--no-playlist', '-f', 'bv*[height<=720]+ba/b[height<=720]/b', '--merge-output-format', 'mp4', '-o', join(dir, 'video.%(ext)s'),
-      '--write-subs', '--write-auto-subs', '--sub-langs', `${arg('lang') ?? 'en'}.*,${arg('lang') ?? 'en'}`, '--convert-subs', 'srt', src]);
+    const d = sh('yt-dlp', ['--no-playlist', '-f', 'bv*[height<=720]+ba/b[height<=720]/b', '--merge-output-format', 'mp4', '-o', join(dir, 'video.%(ext)s'), src]);
     if (d.status !== 0) die(`download failed: ${(d.stderr || '').trim().split('\n').at(-1)}`);
+    // Captions are a bonus (Whisper is the fallback): one language, and a refusal (rate limit) does not stop the study.
+    const l = arg('lang') ?? 'en';
+    const subs = sh('yt-dlp', ['--no-playlist', '--skip-download', '--write-subs', '--write-auto-subs', '--sub-langs', `${l},${l}-orig`, '--convert-subs', 'srt', '-o', join(dir, 'video.%(ext)s'), src], 120_000);
+    if (subs.status !== 0) console.log('  (no captions from the site: Whisper will listen instead)');
+    for (const f of readdirSync(dir)) if (f.endsWith('.vtt')) rmSync(join(dir, f));
     video = readdirSync(dir).map((f) => join(dir, f)).find((f) => /^video\.(mp4|mkv|webm)$/.test(basename(f))) ?? die('download made no video file');
   } else copyFileSync(resolve(src), video);
   const dur = Number(sh('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', video]).stdout.trim()) || info.duration || 0;
@@ -108,6 +112,8 @@ async function add(src: string) {
   const link = info.webpage_url ?? (isUrl ? src : '');
   writeFileSync(join(dir, 'style.md'), `# Style guide: ${info.title ?? id}\n\n${link ? `${link}\n\n` : ''}${markdownFrom(answer)}\n`);
   rmSync(video, {force: true});
+  // An uploaded file (studio upload) goes too: only the notes stay.
+  if (!isUrl && rest.includes('--remove-source')) rmSync(resolve(src), {force: true});
   pointInstructions();
   console.log(`✓ style/${id}/style.md`);
 }
@@ -124,7 +130,7 @@ async function youtube() {
   console.log(`✓ style/youtube-channel.md (${c.recent.length} recent videos)`);
 }
 
-if (cmd === 'add') { const src = rest.find((x, i) => !x.startsWith('--') && !rest[i - 1]?.startsWith('--')); await add(src ?? die('usage: vp style add <youtube-url | file.mp4> [--id name]')); }
+if (cmd === 'add') { const src = rest.find((x, i) => !x.startsWith('--') && !(['--id', '--lang'].includes(rest[i - 1] ?? ''))); await add(src ?? die('usage: vp style add <youtube-url | file.mp4> [--id name]')); }
 else if (cmd === 'youtube') await youtube().catch((e) => die((e as Error).message));
 else if (cmd === 'list' || !cmd) {
   const ids = existsSync(STYLE) ? readdirSync(STYLE).filter((d) => existsSync(join(STYLE, d, 'style.md'))) : [];
