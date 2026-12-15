@@ -70,9 +70,9 @@ export class StudioChat {
     if (m) { f(m); this.save(c, s); }
   }
   /** A line from the studio itself (a job started, a pick recorded), not from Claude. */
-  note(c: Ctx, text: string) {
+  note(c: Ctx, text: string, job?: string) {
     const s = this.get(c);
-    s.messages.push({id: `s-${Date.now().toString(36)}`, role: 'studio', at: new Date().toISOString(), text});
+    s.messages.push({id: `s-${Date.now().toString(36)}`, role: 'studio', at: new Date().toISOString(), text, ...(job ? {job} : {})});
     this.save(c, s);
   }
   /** Change a block of an earlier message (a pick made, the publish card sent). */

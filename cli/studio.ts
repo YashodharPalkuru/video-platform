@@ -188,8 +188,13 @@ const tools = new Tools({platform: PLATFORM, onDone: (j, root, ch) => {
   const msg = j.status === 'done' ? `The studio finished: ${j.label}.\n${tail}` : j.status === 'stopped' ? `You stopped: ${j.label}.` : `The studio's job failed: ${j.label} (exit ${j.code}).\n${tail}`;
   // Only steps of the video's own flow wake Claude; a panel's check or dry run, or a job you stopped, just leaves a note.
   const quiet = QUIET.delete(j.id) || j.status === 'stopped';
-  if (quiet || chat.busy(c)) { chat.note(c, msg); return; }
-  try { chat.ask(c, `${msg}\nCarry on.`); } catch { chat.note(c, msg); }
+  const job = j.status === 'done' ? undefined : j.id;
+  if (quiet || chat.busy(c)) { chat.note(c, msg, job); return; }
+  try {
+    const s = chat.ask(c, `${msg}\nCarry on.`);
+    const mine = job && [...s.messages].reverse().find((m) => m.role === 'you' && m.text.startsWith(msg));
+    if (mine) chat.patch(c, mine.id, (m) => { m.job = job; });
+  } catch { chat.note(c, msg, job); }
 }});
 
 const send = (res: ServerResponse, code: number, body: unknown, type = 'application/json') => {
@@ -495,6 +500,9 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       return serveFile(req, res, file);
     }
     const pctx = (slug?: string): PanelContext => ({root, channel: ch, channelId: parts[2], platform: PLATFORM, ...(slug ? {slug} : {})});
+    if (parts[3] === 'jobs' && parts[4] && parts[5] === 'retry' && req.method === 'POST') {
+      try { return send(res, 200, {ok: true, job: tools.retry({channel: parts[2], root, ch, id: parts[4]})}); } catch (e) { throw new HttpError(409, (e as Error).message); }
+    }
     if (parts[3] === 'panels' && !parts[4] && req.method === 'GET') return send(res, 200, {panels: panelsFor(pctx(), 'channel'), jobs: tools.list(root, ch, CHANNEL_JOBS)});
     if (parts[3] === 'panels' && parts[4] && parts[5] && req.method === 'GET') return send(res, 200, await panelView(pctx(), parts[4], parts[5]));
     if (parts[3] === 'panel-action' && req.method === 'POST') {

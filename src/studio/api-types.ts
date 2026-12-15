@@ -18,6 +18,8 @@ export type ChatBlock =
   | {kind: 'publish'; title: string; description: string; tags: string[]; thumbnails: string[]; playlist?: string; schedule?: string; sent?: {job: string; at: string; schedule?: string}};
 export type ChatMessage = {
   id: string; role: 'you' | 'claude' | 'studio'; at: string; text: string;
+  /** The studio job this message reports (a failed one gets a Retry button). */
+  job?: string;
   status?: 'thinking' | 'done' | 'failed';
   /** While Claude works: what it is doing now, and the last few things it did. */
   progress?: string; trail?: string[];
@@ -31,7 +33,9 @@ export type ChatState = {version: 2; slug: string; messages: ChatMessage[]; sess
 
 /** A tool the studio runs itself (paid voice, upload, a build the owner asked for): a one-job platform queue. */
 export type ToolJob = {id: string; slug: string; label: string; command: string; status: 'queued' | 'running' | 'done' | 'failed' | 'stopped';
-  queuedAt: string; startedAt?: string; endedAt?: string; code?: number | null; log: string[]};
+  queuedAt: string; startedAt?: string; endedAt?: string; code?: number | null; log: string[];
+  /** Failed or stopped, and the latest run of its step: the owner can run it again as it was. */
+  retry?: boolean};
 
 export type VideoView = {
   slug: string; title: string; steps: StepView[]; chat: ChatState; jobs: ToolJob[]; busy: boolean;

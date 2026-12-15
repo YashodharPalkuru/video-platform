@@ -648,6 +648,22 @@ describe('vp studio e2e', {skip}, () => {
       assert.equal(j.status, 'stopped');
       assert.equal(existsSync(draft), false, 'the draft render kept going after Stop');
     });
+    it('Retry: a stopped or failed step runs again as it was, from the chat note or Running for you', async () => {
+      await idle();
+      const old = (await video()).jobs.find((x) => x.label === 'Build a draft' && x.status === 'stopped');
+      assert.equal(old?.retry, true, 'the latest stopped run offers Retry');
+      assert.equal((await api('POST', `${B()}/jobs/nope/retry`, {})).status, 409);
+      const p = await newPage();
+      await p.goto(`${A.url}/#/${CH}/${SLUG}`);
+      await p.locator('.lane .job', {hasText: 'Build a draft'}).getByRole('button', {name: 'Retry'}).first().click();
+      const j = await waitFor('the retry ran', async () => (await video()).jobs.find((x) => x.label === 'Build a draft' && x.id !== old.id && x.status !== 'running' && x.startedAt > old.startedAt), 180000, 1000);
+      assert.equal(j.command, old.command);
+      assert.equal(j.status, 'done', j.log.join('\n'));
+      assert.equal((await video()).jobs.find((x) => x.id === old.id).retry, undefined, 'only the latest run of a step offers Retry');
+      assert.equal((await api('POST', `${B()}/jobs/${old.id}/retry`, {})).status, 409);
+      await p.context().close();
+      await idle();
+    });
     it('a new video: slug from the words, brief.md with instructions, Claude started; same words get -2; empty is 400', async () => {
       await idle();
       const r = await api('POST', `${B()}/videos`, {text: 'How does a dam hold back a lake?', instructions: 'Under 90 seconds.'});

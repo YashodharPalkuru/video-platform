@@ -34,8 +34,10 @@ export class Tools {
   list(root: string, ch: Channel, slug: string): ToolJob[] {
     const d = this.dir(root, ch);
     if (!existsSync(d)) return [];
+    const seen = new Set<string>();
     return readdirSync(d).filter((f) => f.endsWith('.json') && f.startsWith(`${slug}.`)).sort().reverse().slice(0, 12)
-      .map((f) => this.read(root, ch, f.slice(0, -5))).filter((j): j is ToolJob => !!j);
+      .map((f) => this.read(root, ch, f.slice(0, -5))).filter((j): j is ToolJob => !!j)
+      .map((j) => { const latest = !seen.has(j.label); seen.add(j.label); return latest && (j.status === 'failed' || j.status === 'stopped') ? {...j, retry: true} : j; });
   }
   running(root: string, ch: Channel, slug: string, label: string) { return this.list(root, ch, slug).some((j) => j.label === label && (j.status === 'running' || j.status === 'queued')); }
 
@@ -64,6 +66,15 @@ export class Tools {
       if (j) this.o.onDone?.(j, o.root, o.ch);
     });
     return this.read(o.root, o.ch, id)!;
+  }
+  /** Run a failed or stopped job again, the same step with the same arguments (the owner's click). */
+  retry(o: {channel: string; root: string; ch: Channel; id: string}): ToolJob {
+    const f = join(this.dir(o.root, o.ch), `${o.id}.json`);
+    if (!/^[\w.-]+$/.test(o.id) || !existsSync(f)) throw new Error('no such job');
+    const r: Rec = JSON.parse(readFileSync(f, 'utf8'));
+    const j = this.list(o.root, o.ch, r.slug).find((x) => x.id === o.id);
+    if (!j?.retry) throw new Error(`${r.label} can only be retried when its latest run failed or was stopped`);
+    return this.start({channel: o.channel, root: o.root, ch: o.ch, slug: r.slug, label: r.label, args: r.args});
   }
   stop(id: string) {
     const k = this.kids.get(id);
