@@ -23,7 +23,7 @@ import {loadChannel, PUBLIC} from './channel';
 import {loadEnv} from './env';
 import {explainerFiles} from '../src/explainer/files';
 import {ShotList, shotProblems} from '../src/explainer/shots';
-import {stepViews} from '../src/explainer/progress';
+import {narrationKey, stepViews} from '../src/explainer/progress';
 import {appendCostEntry} from '../src/ledger/store';
 import {pythonCmd, venvPython} from '../src/host/os';
 import {agentBin} from '../src/agents/setup';
@@ -60,8 +60,8 @@ const shotList = () => {
 switch (sub) {
   case 'status': {
     if (!existsSync(f.dir)) die(`no video ${slug} (${f.dir} does not exist)`);
-    const read = (k: 'picks' | 'facts' | 'shots' | 'cuts') => { const p = f[k]; return existsSync(p) ? readFileSync(p, 'utf8') : undefined; };
-    const steps = stepViews(f, existsSync, read);
+    const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson') => { const p = f[k]; return existsSync(p) ? readFileSync(p, 'utf8') : undefined; };
+    const steps = stepViews(f, existsSync, read, (p) => (existsSync(p) ? statSync(p).mtimeMs : 0));
     if (flag('json')) console.log(JSON.stringify(steps, null, 1));
     else for (const s of steps) console.log(`${s.state === 'done' ? '✓' : s.state === 'now' ? '→' : ' '} ${s.name.padEnd(8)} ${s.kind === 'you' ? 'you pick' : 'auto    '} ${s.detail ?? ''}`);
     break;
@@ -95,7 +95,7 @@ switch (sub) {
     mkdirSync(dirname(f.voice), {recursive: true});
     writeFileSync(f.voice, Buffer.from(r.audio_base64, 'base64'));
     writeFileSync(f.alignment, JSON.stringify(r.alignment));
-    writeFileSync(f.voiceJson, JSON.stringify({voice, chars: text.length, at: new Date().toISOString()}, null, 1) + '\n');
+    writeFileSync(f.voiceJson, JSON.stringify({voice, chars: text.length, script: narrationKey(text), at: new Date().toISOString()}, null, 1) + '\n');
     const times = (() => { try { return timesOf(r.alignment, s.shots); } catch (e) { return die(`${(e as Error).message} (the voice is saved; fix shots.json, then: vp explainer times ${slug})`); } })();
     writeFileSync(f.times, JSON.stringify(times, null, 1) + '\n');
     cost('voice', text.length, voice);

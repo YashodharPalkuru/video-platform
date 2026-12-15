@@ -20,6 +20,8 @@ export type ChatMessage = {
   id: string; role: 'you' | 'claude' | 'studio'; at: string; text: string;
   /** The studio job this message reports (a failed one gets a Retry button). */
   job?: string;
+  /** A studio divider: the flow went back to an earlier step and starts round N. Cards before it are replaced. */
+  round?: number;
   status?: 'thinking' | 'done' | 'failed';
   /** While Claude works: what it is doing now, and the last few things it did. */
   progress?: string; trail?: string[];
@@ -37,8 +39,14 @@ export type ToolJob = {id: string; slug: string; label: string; command: string;
   /** Failed or stopped, and the latest run of its step: the owner can run it again as it was. */
   retry?: boolean};
 
+/** One step, as the step panel shows it: what it holds now, and the owner's earlier picks for it. */
+export type StepDetail = {id: string; name: string; text?: string; audio?: string; image?: string; video?: string; images?: string[];
+  versions: {title: string; at: string}[]; from: string[]; feeds: string[]; redoes: string[]};
+
 export type VideoView = {
   slug: string; title: string; steps: StepView[]; chat: ChatState; jobs: ToolJob[]; busy: boolean;
+  /** The voice the owner picked, once there is a shot list: Tools can make the full voice again with it. */
+  voice?: {name: string; id: string};
   /** Files the app shows, relative to the channel root, when they exist. */
   files: {video?: string; draft?: string; sheet?: string; captions?: string; folder: string};
   youtube?: {videoId: string; privacy?: string; publishAt?: string; studio: string; done: string[]};

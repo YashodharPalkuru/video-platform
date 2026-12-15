@@ -1,6 +1,6 @@
 /** Typed client for the vp studio server (cli/studio.ts). Every write sends x-vp-studio, which the server requires. */
 import type {PanelView} from '../../src/studio/extension';
-import type {ChannelDraft, PanelRef, Analytics, ChannelProfile, ChannelSettings, ChatState, KeyStatus, Models, NewChannel, RemoteInfo, SetupInfo, ToolJob, VideoView, WorkspaceInfo} from '../../src/studio/api-types';
+import type {ChannelDraft, PanelRef, Analytics, ChannelProfile, ChannelSettings, ChatState, KeyStatus, Models, NewChannel, RemoteInfo, SetupInfo, StepDetail, ToolJob, VideoView, WorkspaceInfo} from '../../src/studio/api-types';
 
 export class ApiError extends Error {}
 const call = async <T>(method: string, url: string, body?: unknown): Promise<T> => {
@@ -49,10 +49,12 @@ export const api = {
   pick: (ch: string, slug: string, message: string, block: number, option: string) => call<ChatState>('POST', `${v(ch, slug)}/pick`, {message, block, option}),
   publish: (ch: string, slug: string, body: {message: string; block: number; title: string; description: string; tags: string[]; thumbnail?: string; schedule?: string; playlist?: string}) =>
     call<{job: ToolJob}>('POST', `${v(ch, slug)}/publish`, body),
-  tool: (ch: string, slug: string, tool: 'build' | 'draft' | 'shorts' | 'short-upload', body: Record<string, unknown> = {}) => call<{job: ToolJob}>('POST', `${v(ch, slug)}/tools/${tool}`, body),
+  tool: (ch: string, slug: string, tool: 'build' | 'draft' | 'shorts' | 'short-upload' | 'voice', body: Record<string, unknown> = {}) => call<{job: ToolJob}>('POST', `${v(ch, slug)}/tools/${tool}`, body),
   panels: (ch: string) => call<{panels: PanelRef[]; jobs: ToolJob[]}>('GET', `${c(ch)}/panels`),
   panel: (ch: string, p: {ext: string; id: string}, slug?: string) => call<PanelView>('GET', `${slug ? v(ch, slug) : c(ch)}/panels/${enc(p.ext)}/${enc(p.id)}`),
   panelAction: (ch: string, a: {ext: string; panel: string; id: string}, slug?: string) => call<{job: ToolJob}>('POST', `${slug ? v(ch, slug) : c(ch)}/panel-action`, a),
+  stepDetail: (ch: string, slug: string, step: string) => call<StepDetail>('GET', `${v(ch, slug)}/steps/${enc(step)}`),
+  redoStep: (ch: string, slug: string, step: string) => call<ChatState>('POST', `${v(ch, slug)}/steps/${enc(step)}/redo`, {}),
   retryJob: (ch: string, id: string) => call<{ok: boolean; job: ToolJob}>('POST', `${c(ch)}/jobs/${enc(id)}/retry`, {}),
   stopJob: (id: string) => call<{ok: boolean}>('POST', `/api/jobs/${enc(id)}/stop`, {}),
   /** URL of a channel file (images, audio, video: served with Range support). */

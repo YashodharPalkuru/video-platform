@@ -24,6 +24,10 @@ type Deps = {
   /** How Claude calls vp from the channel folder. */
   vp: string;
   model: (c: Ctx) => string | undefined;
+  /** Where the video is (the rail in one line), told to Claude with every message. */
+  rail?: (c: Ctx) => string | undefined;
+  /** The rail's steps, to notice when an answer took the video back to an earlier step. */
+  steps?: (c: Ctx) => {id: string; name: string; state: string}[] | undefined;
 };
 const MAX_MESSAGES = 300;
 /** One answer may take a while: images are 2-3 minutes each. The owner can stop it any time. */
@@ -75,6 +79,15 @@ export class StudioChat {
     s.messages.push({id: `s-${Date.now().toString(36)}`, role: 'studio', at: new Date().toISOString(), text, ...(job ? {job} : {})});
     this.save(c, s);
   }
+  /** A round divider: the flow goes back to `step` (inserted before message `before` when given). */
+  round(c: Ctx, stepName: string, before?: string) {
+    const s = this.get(c);
+    const n = s.messages.filter((m) => m.round).length + 2;
+    const note: ChatMessage = {id: `r-${Date.now().toString(36)}`, role: 'studio', at: new Date().toISOString(), text: `Round ${n} · back to ${stepName}`, round: n};
+    const i = before ? s.messages.findIndex((m) => m.id === before) : -1;
+    if (i >= 0) s.messages.splice(i, 0, note); else s.messages.push(note);
+    this.save(c, s);
+  }
   /** Change a block of an earlier message (a pick made, the publish card sent). */
   patch(c: Ctx, msgId: string, f: (m: ChatMessage) => void) { this.update(c, msgId, f); return this.get(c); }
 
@@ -94,8 +107,9 @@ export class StudioChat {
 
     const vdir = join(c.root, c.ch.paths.videos, c.slug);
     const files = existsSync(vdir) ? listFiles(vdir) : [];
+    const railBefore = this.d.steps?.(c);
     const prompt = directorPrompt({slug: c.slug, videosDir: c.ch.paths.videos, outDir: c.ch.paths.out, platform: this.d.platform, vp: this.d.vp, text, about,
-      first: !s.session, now, timeZone, files});
+      first: !s.session, now, timeZone, files, rail: this.d.rail?.(c)});
     const ag = adapter('claude');
     const model = this.d.model(c);
     const args = ag.args({prompt, addDirs: [this.d.platform], promptsFlag: cl.promptsFlag, resume: s.session, model});
@@ -141,6 +155,12 @@ export class StudioChat {
         this.update(c, reply.id, (m) => { m.status = 'failed'; m.text = this.stopped.delete(key) ? 'Stopped.' : result || lastErr || `Claude stopped (exit ${code}).`; m.session = sid; delete m.progress; });
         return;
       }
+      // The answer took the video back (a step that was done is to do again): a new round starts at that step.
+      try {
+        const after = this.d.steps?.(c);
+        const back = railBefore && after?.find((x) => x.state !== 'done' && railBefore.find((b) => b.id === x.id)?.state === 'done');
+        if (back) this.round(c, back.name, reply.id);
+      } catch { /* the divider is a help, not a gate */ }
       const {text: answer, blocks} = parseDirector(result);
       this.update(c, reply.id, (m) => {
         m.text = answer; m.session = sid; m.status = 'done'; delete m.progress;

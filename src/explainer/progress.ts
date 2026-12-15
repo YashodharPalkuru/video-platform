@@ -9,7 +9,9 @@ export type StepKind = 'you' | 'auto';
 export type ChatStep = {id: string; name: string; kind: StepKind; done: (f: ExplainerFiles, has: Has) => boolean; detail: (f: ExplainerFiles, read: Read) => string | undefined};
 type Has = (path: string) => boolean;
 /** Reads one of the video's files by its key in ExplainerFiles (picks, facts, shots, cuts). */
-type Read = (key: 'picks' | 'facts' | 'shots' | 'cuts') => string | undefined;
+type Read = (key: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson') => string | undefined;
+/** When a file last changed (ms), 0 when missing: a later step made before an earlier one changed is out of date. */
+type Age = (path: string) => number;
 const picked = (read: Read, step: string) => { try { return JSON.parse(read('picks') ?? '{}')[step]; } catch { return undefined; } };
 const count = (s: string | undefined, re: RegExp) => (s ? (s.match(re) ?? []).length : 0);
 
@@ -27,13 +29,63 @@ export const CHAT_STEPS: ChatStep[] = [
   {id: 'shorts', name: 'Shorts', kind: 'you', done: (f, has) => has(f.cuts), detail: (_f, read) => { try { return `${JSON.parse(read('cuts') ?? '').cuts.length} cuts`; } catch { return undefined; } }},
 ];
 
-export type StepView = {id: string; name: string; kind: StepKind; state: 'done' | 'now' | 'later'; detail?: string};
+/** The rail in one line, for Claude: where the video is and what has to be done again. */
+export const railLine = (steps: StepView[]) => {
+  const now = steps.find((s) => s.state === 'now');
+  const stale = steps.filter((s) => s.stale);
+  return [now ? `Step now: ${now.name}${now.detail ? ` (${now.detail})` : ''}.` : 'Every step is done.',
+    stale.length ? `Out of date, do again in order: ${stale.map((s) => s.name).join(', ')}.` : ''].filter(Boolean).join(' ');
+};
+
+export type StepView = {id: string; name: string; kind: StepKind; state: 'done' | 'now' | 'later'; detail?: string; stale?: boolean; from: string[]};
+
+/** What each step is made from. A step redone makes every step after it in this graph out of date. */
+export const STEP_FROM: Record<string, string[]> = {
+  topic: [], facts: ['topic'], story: ['facts'], shots: ['story'], voice: ['shots'], look: ['topic'],
+  images: ['shots', 'look'], build: ['voice', 'images'], review: ['build'], publish: ['review'], shorts: ['build'],
+};
+/** Every step that depends on `id`, in rail order. */
+export const downstreamOf = (id: string): string[] => {
+  const out = new Set<string>();
+  const walk = (x: string) => { for (const [k, from] of Object.entries(STEP_FROM)) if (from.includes(x) && !out.has(k)) { out.add(k); walk(k); } };
+  walk(id);
+  return CHAT_STEPS.map((s) => s.id).filter((k) => out.has(k));
+};
+
+/** A short fingerprint of the narration (FNV-1a), stored with the voice so a changed script shows it is out of date. */
+export const narrationKey = (text: string) => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return `${text.length}-${h.toString(16)}`;
+};
+const narration = (shotsJson: string | undefined) => { try { return (JSON.parse(shotsJson ?? '').shots as {line: string}[]).map((x) => x.line.trim()).join(' '); } catch { return undefined; } };
+
+/**
+ * Steps whose result no longer matches what came before: the shot list is older than the story, or the voice was made
+ * from other words than the shot list now has. They show as the step to do again.
+ */
+const staleSteps = (f: ExplainerFiles, has: Has, read: Read, age?: Age) => {
+  const out = new Set<string>();
+  if (age && has(f.story) && has(f.shots) && age(f.story) > age(f.shots) + 1000) out.add('shots');
+  if (has(f.voice)) {
+    const text = narration(read('shots'));
+    let made: {script?: string; chars?: number} = {};
+    try { made = JSON.parse(read('voiceJson') ?? '{}'); } catch { /* none */ }
+    if (text !== undefined && (made.script ? made.script !== narrationKey(text) : made.chars !== undefined && made.chars !== text.length)) out.add('voice');
+    if (out.has('shots')) out.add('voice');
+  }
+  // A video built before the voice, the shots or the look last changed is out of date too.
+  const built = Math.max(has(f.video) && age ? age(f.video) : 0, has(f.draft) && age ? age(f.draft) : 0);
+  if (age && built && (out.has('voice') || [f.voice, f.shots, f.look].some((p) => has(p) && age(p) > built + 1000))) out.add('build');
+  return out;
+};
 
 /**
  * The rail: done steps, then the first not-done one is "now". Images is done when every shot's image exists; Review
  * when the owner approved it (picks.json review).
  */
-export const stepViews = (f: ExplainerFiles, has: Has, read: Read): StepView[] => {
+export const stepViews = (f: ExplainerFiles, has: Has, read: Read, age?: Age): StepView[] => {
+  const stale = staleSteps(f, has, read, age);
   let shots: {image?: string; reveal?: {image: string}}[] = [];
   try { shots = JSON.parse(read('shots') ?? '').shots ?? []; } catch { /* none yet */ }
   const imgs = shots.flatMap((s) => [s.image, s.reveal?.image]).filter((x): x is string => !!x && x !== 'grid' && !x.startsWith('#'));
@@ -42,10 +94,11 @@ export const stepViews = (f: ExplainerFiles, has: Has, read: Read): StepView[] =
   return CHAT_STEPS.map((s) => {
     const done = s.id === 'images' ? imgs.length > 0 && imgs.every((i) => has(`${f.dir}/${i}`))
       : s.id === 'review' ? !!picks.review
-      : s.done(f, has);
+      : s.done(f, has) && !stale.has(s.id);
     const uniq = [...new Set(imgs)];
-    const detail = s.id === 'images' ? (uniq.length ? `${uniq.filter((i) => has(`${f.dir}/${i}`)).length} of ${uniq.length} images` : undefined) : s.detail(f, read);
+    const detail = stale.has(s.id) ? (s.id === 'voice' ? 'The script changed: make the voice again' : s.id === 'build' ? 'Changed since the last build: build again' : 'The story changed: redo the shots')
+      : s.id === 'images' ? (uniq.length ? `${uniq.filter((i) => has(`${f.dir}/${i}`)).length} of ${uniq.length} images` : undefined) : s.detail(f, read);
     const state = done ? 'done' : now ? 'later' : ((now = true), 'now');
-    return {id: s.id, name: s.name, kind: s.kind, state, ...(detail ? {detail} : {})};
+    return {id: s.id, name: s.name, kind: s.kind, state, from: STEP_FROM[s.id] ?? [], ...(detail ? {detail} : {}), ...(stale.has(s.id) ? {stale: true} : {})};
   });
 };

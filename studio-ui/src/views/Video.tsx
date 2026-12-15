@@ -3,7 +3,7 @@
  * and "Running for you" (Claude's progress, the tools the studio runs on your click, the video itself).
  */
 import {useCallback, useEffect, useRef, useState} from 'react';
-import type {ChatBlock, ChatMessage, ChannelSettings, PickOption, ShowItem, ToolJob, VideoView} from '../../../src/studio/api-types';
+import type {ChatBlock, ChatMessage, ChannelSettings, PickOption, ShowItem, StepDetail, ToolJob, VideoView} from '../../../src/studio/api-types';
 import {api} from '../api';
 import {errText, useStudio} from '../App';
 import {Composer, modelName} from '../parts/Composer';
@@ -30,6 +30,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
   const [zoom, setZoom] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [sheet, setSheet] = useState<PanelRef | null>(null);
+  const [sel, setSel] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const seen = useRef(0);
   const load = useCallback(() => api.video(channel, slug).then((x) => { setV(x); setErr(null); title(x.title); }, (e) => setErr(errText(e))), [channel, slug, title]);
@@ -47,17 +48,21 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
   const send = async (text: string) => { try { await api.chat(channel, slug, text, about); setAbout(undefined); await load(); reload(); } catch (e) { toast(errText(e), true); throw e; } };
   const lastClaude = [...v.chat.messages].reverse().find((m) => m.role === 'claude');
   const waitingStep = lastClaude?.status === 'done' ? lastClaude.blocks?.find((b) => b.kind === 'pick' && !b.picked) : undefined;
-  const jump = (step: string) => document.querySelector(`[data-step="${step}"]`)?.scrollIntoView({behavior: 'smooth', block: 'center'});
+  const lastRound = v.chat.messages.map((m) => !!m.round).lastIndexOf(true);
+  const round = v.chat.messages.filter((m) => m.round).length + 1;
+  const done = v.steps.filter((s) => s.state === 'done' && !s.stale).length;
 
   return (
     <div className="video">
       <aside className="rail" aria-label="Steps of this video">
-        <div className="head"><span className="mono">This video</span></div>
+        <div className="head"><span className="mono">Progress</span>{round > 1 ? <span className="mono sm round-n">Round {round}</span> : null}</div>
+        <div className="progress" role="progressbar" aria-label="Steps done" aria-valuemin={0} aria-valuemax={v.steps.length} aria-valuenow={done}><span style={{width: `${Math.round(done / v.steps.length * 100)}%`}} /></div>
         {v.steps.map((s, i) => (
-          <button key={s.id} className={`step ${s.state}`} onClick={() => jump(s.id)} aria-current={s.state === 'now' ? 'step' : undefined}>
-            <span className="n">{s.state === 'done' ? <Icon name="check" size={13} /> : i + 1}</span>
+          <button key={s.id} className={`step ${s.stale ? 'stale' : s.state}${sel === s.id ? ' sel' : ''}`} onClick={() => setSel(sel === s.id ? null : s.id)}
+            aria-current={s.state === 'now' ? 'step' : undefined} aria-expanded={sel === s.id}>
+            <span className="n">{s.stale ? '↺' : s.state === 'done' ? <Icon name="check" size={13} /> : i + 1}</span>
             <span className="t">
-              <div><span className="name">{s.name}</span><span className="mono sm">{s.kind === 'you' ? 'You pick' : 'Auto'}</span></div>
+              <div><span className="name">{s.name}</span><span className="mono sm">{s.stale ? 'Out of date' : s.kind === 'you' ? 'You pick' : 'Auto'}</span></div>
               {s.detail ? <span className="d">{s.detail}</span> : null}
             </span>
             {s.state === 'now' && waitingStep?.kind === 'pick' && (waitingStep.step ?? s.id) === s.id ? <span className="dot red wait" aria-label="waiting for you" /> : null}
@@ -68,7 +73,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
       <main className="work">
         <div className="msgs" aria-live="polite">
           {v.chat.messages.length === 0 ? <div className="claude muted">Say what this video should explain and I'll start.</div> : null}
-          {v.chat.messages.map((m) => <Message key={m.id} m={m} v={v} file={file} zoom={setZoom} busy={v.busy}
+          {v.chat.messages.map((m, k) => <Message key={m.id} m={m} v={v} file={file} zoom={setZoom} busy={v.busy} replaced={k < lastRound}
             onPick={(i, o) => act(() => api.pick(channel, slug, m.id, i, o.id))}
             onRetry={(id) => act(() => api.retryJob(channel, id))}
             onPublish={(i, body) => act(async () => { await api.publish(channel, slug, {message: m.id, block: i, ...body}); toast('Uploading privately to YouTube'); })} />)}
@@ -80,21 +85,25 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
         </div>
       </main>
 
-      <Lane v={v} channel={channel} slug={slug} act={act} setAbout={(t) => { setAbout(t); document.getElementById('msg')?.focus(); }} zoom={setZoom} openPanel={setSheet} />
+      {sel ? <StepPanel key={sel} v={v} channel={channel} slug={slug} step={sel} file={(p) => api.file(channel, p, v.updated)} zoom={setZoom} onClose={() => setSel(null)}
+        onRedo={() => act(async () => { await api.redoStep(channel, slug, sel); setSel(null); })}
+        onVoice={() => act(async () => { await api.tool(channel, slug, 'voice'); setSel(null); })} /> : null}
+      <Lane hidden={!!sel} v={v} channel={channel} slug={slug} act={act} setAbout={(t) => { setAbout(t); document.getElementById('msg')?.focus(); }} zoom={setZoom} openPanel={setSheet} />
       {sheet ? <PanelSheet channel={channel} slug={slug} p={sheet} onClose={() => setSheet(null)} onRan={() => void load()} /> : null}
       {zoom ? <Lightbox src={zoom} onClose={() => setZoom(null)} /> : null}
     </div>
   );
 }
 
-function Message({m, v, file, zoom, busy, onPick, onPublish, onRetry}: {m: ChatMessage; v: VideoView; file: (p: string) => string; zoom: (u: string) => void; busy: boolean; onRetry: (job: string) => void;
+function Message({m, v, file, zoom, busy, onPick, onPublish, onRetry, replaced}: {m: ChatMessage; v: VideoView; file: (p: string) => string; zoom: (u: string) => void; busy: boolean; onRetry: (job: string) => void; replaced?: boolean;
   onPick: (block: number, o: PickOption) => void; onPublish: (block: number, b: {title: string; description: string; tags: string[]; thumbnail?: string; schedule?: string; playlist?: string}) => void}) {
   const retry = m.job && v.jobs.some((j) => j.id === m.job && j.retry)
     ? <button className="btn sm" style={{marginLeft: 8}} onClick={() => onRetry(m.job!)}>Retry</button> : null;
-  if (m.role === 'you') return <div className="you">{m.about ? <span className="at">{m.about}</span> : null}{m.text}{retry ? <div style={{marginTop: 8}}>{retry}</div> : null}</div>;
+  if (m.round) return <div className="round-divider" role="separator"><span className="mono">{m.text}</span></div>;
+  if (m.role === 'you') return <div className={`you${replaced ? ' replaced' : ''}`}>{m.about ? <span className="at">{m.about}</span> : null}{m.text}{retry ? <div style={{marginTop: 8}}>{retry}</div> : null}</div>;
   if (m.role === 'studio') return <div className="studio-note"><span className="dot" />{m.text}{retry}</div>;
   return (
-    <div className="claude">
+    <div className={`claude${replaced ? ' replaced' : ''}`}>
       {m.text ? <div className="md"><Markdown text={m.text} /></div> : null}
       {m.status === 'thinking' ? (
         <div className="working">
@@ -104,21 +113,22 @@ function Message({m, v, file, zoom, busy, onPick, onPublish, onRetry}: {m: ChatM
       ) : null}
       {m.status === 'failed' ? <div className="failed">This answer stopped. Send a message to carry on.</div> : null}
       {m.blocks?.map((b, i) => <Block key={i} b={b} i={i} v={v} file={file} zoom={zoom} busy={busy} onPick={onPick} onPublish={onPublish}
-        stale={b.kind === 'pick' && !!b.step && v.chat.messages.slice(v.chat.messages.indexOf(m) + 1).some((x) => x.blocks?.some((y) => y.kind === 'pick' && y.step === b.step))} />)}
+        replaced={replaced} stale={b.kind === 'pick' && !!b.step && v.chat.messages.slice(v.chat.messages.indexOf(m) + 1).some((x) => x.blocks?.some((y) => y.kind === 'pick' && y.step === b.step))} />)}
     </div>
   );
 }
 
-function Block({b, i, v, file, zoom, busy, onPick, onPublish, stale}: {b: ChatBlock; i: number; v: VideoView; file: (p: string) => string; zoom: (u: string) => void; busy: boolean; stale?: boolean;
+function Block({b, i, v, file, zoom, busy, onPick, onPublish, stale: newer, replaced}: {b: ChatBlock; i: number; v: VideoView; file: (p: string) => string; zoom: (u: string) => void; busy: boolean; stale?: boolean; replaced?: boolean;
   onPick: (block: number, o: PickOption) => void; onPublish: (block: number, x: {title: string; description: string; tags: string[]; thumbnail?: string; schedule?: string; playlist?: string}) => void}) {
   const [sending, setSending] = useState<string | null>(null);
   if (b.kind === 'show') return <Show items={b.items} file={file} zoom={zoom} />;
   if (b.kind === 'publish') return <Publish b={b} file={file} hasVideo={!!v.files.video} onSend={(x) => onPublish(i, x)} />;
   const letters = 'ABCDEF';
+  const stale = newer || replaced;
   return (
     <div className="group" data-step={b.step}>
       {b.question ? <div className="q">{b.question}</div> : null}
-      {stale && !b.picked ? <span className="mono sm">A newer card below replaced these options</span> : null}
+      {stale && !b.picked ? <span className="mono sm">{replaced ? 'Replaced: the video went back to an earlier step after this' : 'A newer card below replaced these options'}</span> : null}
       <div className="cards">
         {b.options.map((o, k) => {
           const chosen = b.picked === o.id;
@@ -199,13 +209,13 @@ const toLocal = (iso: string) => { const d = new Date(iso); return isNaN(+d) ? '
 
 const STATUS: Record<ToolJob['status'], string> = {queued: 'Queued', running: 'Running', done: 'Done', failed: 'Failed', stopped: 'Stopped'};
 
-function Lane({v, channel, slug, act, setAbout, zoom, openPanel}: {v: VideoView; channel: string; slug: string; act: (f: () => Promise<unknown>) => Promise<void>; setAbout: (t: string) => void; zoom: (u: string) => void; openPanel: (p: PanelRef) => void}) {
+function Lane({v, channel, slug, act, setAbout, zoom, openPanel, hidden}: {hidden?: boolean; v: VideoView; channel: string; slug: string; act: (f: () => Promise<unknown>) => Promise<void>; setAbout: (t: string) => void; zoom: (u: string) => void; openPanel: (p: PanelRef) => void}) {
   const player = useRef<HTMLVideoElement>(null);
   const movie = v.files.video ?? v.files.draft;
   const thinking = [...v.chat.messages].reverse().find((m) => m.role === 'claude' && m.status === 'thinking');
   const f = (p: string) => api.file(channel, p, v.updated);
   return (
-    <aside className="lane" aria-label="Running for you">
+    <aside className="lane" aria-label="Running for you" hidden={hidden}>
       <div style={{padding: '0 4px 4px'}}><span className="mono">Running for you</span></div>
       {thinking ? (
         <div className="job"><div className="h"><b>Claude</b><span className="s"><span className="dot live" /><span className="mono sm">Working</span></span></div>
@@ -219,6 +229,16 @@ function Lane({v, channel, slug, act, setAbout, zoom, openPanel}: {v: VideoView;
           {j.retry ? <button className="btn sm" onClick={() => void act(() => api.retryJob(channel, j.id))}>Retry</button> : null}
         </div>
       ))}
+      {(() => {
+        const st = v.steps.find((s) => s.id === 'voice');
+        const making = v.jobs.some((j) => j.label === 'Full voice' && (j.status === 'running' || j.status === 'queued'));
+        return st?.stale && v.voice && !making ? (
+          <div className="job failed">
+            <div className="h"><b>Voice out of date</b><span className="s"><span className="dot red" /></span></div>
+            <span className="muted" style={{fontSize: 12}}>The script changed after the voice was made. Make it again with {v.voice.name} (paid), or pick another voice in the chat.</span>
+            <button className="btn sm" onClick={() => { if (confirm(`Make the full voice again with "${v.voice!.name}"? This uses your ElevenLabs credits.`)) void act(() => api.tool(channel, slug, 'voice')); }}>Make the voice again</button>
+          </div>) : null;
+      })()}
       {!thinking && !v.jobs.length ? <div className="job"><span className="muted" style={{fontSize: 12}}>Nothing running. Paid steps and uploads run here, only when you click.</span></div> : null}
 
       {movie ? (
@@ -237,6 +257,7 @@ function Lane({v, channel, slug, act, setAbout, zoom, openPanel}: {v: VideoView;
         <div className="row">
           <button className="btn sm" disabled={v.busy} onClick={() => void act(() => api.tool(channel, slug, 'draft'))}>Draft</button>
           <button className="btn sm" disabled={v.busy} onClick={() => void act(() => api.tool(channel, slug, 'build'))}>Build</button>
+          {v.voice ? <button className="btn sm" title={`Make the full voice again with ${v.voice.name} (paid)`} onClick={() => { if (confirm(`Make the full voice again with "${v.voice!.name}"? This uses your ElevenLabs credits.`)) void act(() => api.tool(channel, slug, 'voice')); }}>Voice again</button> : null}
           {v.shorts.length ? <button className="btn sm" disabled={v.busy} onClick={() => void act(() => api.tool(channel, slug, 'shorts'))}>Cut Shorts</button> : null}
         </div>
       </div>
@@ -283,4 +304,45 @@ function Lightbox({src, onClose}: {src: string; onClose: () => void}) {
     return () => { removeEventListener('keydown', k); back?.focus(); };
   }, [onClose]);
   return <div className="lightbox" onClick={onClose} role="dialog" aria-modal="true" aria-label="Picture"><img src={src} alt="" /><button ref={ref} className="btn sm lb-close" onClick={onClose}>Close</button></div>;
+}
+
+/** A step, opened from the progress rail: what it holds now, earlier versions, and Redo (which says what it touches first). */
+function StepPanel({v, channel, slug, step, file, zoom, onClose, onRedo, onVoice}: {v: VideoView; channel: string; slug: string; step: string; file: (p: string) => string;
+  zoom: (u: string) => void; onClose: () => void; onRedo: () => Promise<void>; onVoice: () => Promise<void>}) {
+  const [d, setD] = useState<StepDetail | null>(null);
+  const [ask, setAsk] = useState(false);
+  const s = v.steps.find((x) => x.id === step);
+  useEffect(() => { api.stepDetail(channel, slug, step).then(setD, () => setD(null)); }, [channel, slug, step, v.updated]);
+  if (!s) return null;
+  const state = s.stale ? 'Out of date' : s.state === 'done' ? 'Done' : s.state === 'now' ? 'Doing now' : 'Later';
+  return (
+    <aside className="lane steppanel" aria-label={`Step: ${s.name}`}>
+      <div className="row" style={{justifyContent: 'space-between'}}><span className="mono">Step · {state}</span>
+        <button className="btn sm ghost" onClick={onClose} aria-label="Close the step">✕</button></div>
+      <h2>{s.name}</h2>
+      {!d ? <span className="muted">Loading…</span> : (<>
+        <div className="job"><span className="mono sm">Now</span>
+          {d.text ? <p className="pre">{d.text}</p> : null}
+          {d.audio ? <audio src={file(d.audio)} controls preload="none" /> : null}
+          {step === 'voice' && s.stale && v.voice ? <button className="btn inv" onClick={() => { if (confirm(`Make the full voice again with "${v.voice!.name}"? This uses your ElevenLabs credits.`)) void onVoice(); }}>Make the voice again</button> : null}
+          {d.image ? <button className="pic" aria-label={`Open the ${s.name.toLowerCase()} picture`} onClick={() => zoom(file(d.image!))}><img src={file(d.image)} alt="" /></button> : null}
+          {d.video ? <video src={file(d.video)} controls preload="metadata" playsInline /> : null}
+          {d.images?.length ? <div className="thumbs">{d.images.map((p) => <button key={p} className="pic" aria-label={`Open ${p}`} onClick={() => zoom(file(p))}><img src={file(p)} alt="" loading="lazy" /></button>)}</div> : null}
+        </div>
+        <div className="field"><span className="mono sm">Earlier versions</span>
+          {d.versions.length ? d.versions.slice().reverse().map((x, k) => <span key={k} className="muted" style={{fontSize: 13}}>{x.title} · {new Date(x.at).toLocaleString()}</span>) : <span className="muted" style={{fontSize: 13}}>None yet</span>}
+        </div>
+        <div className="field"><span className="mono sm">Made from</span><span style={{fontSize: 13}}>{d.from.length ? d.from.join(', ') : 'Your brief'}</span>
+          <span className="mono sm" style={{marginTop: 6}}>Feeds</span><span style={{fontSize: 13}}>{d.feeds.length ? d.feeds.join(', ') : 'Nothing after it'}</span></div>
+        {s.state !== 'later' || s.stale ? (ask ? (
+          <div className="job failed">
+            <b>Redo {s.name}?</b>
+            <span style={{fontSize: 13, lineHeight: 1.5}}>{d.redoes.length ? `Claude goes back to ${s.name} and comes forward again. These are redone after it, in order: ${d.redoes.join(', ')}. Paid steps still wait for your click.` : 'Claude redoes only this step. Nothing after it changes.'}</span>
+            <div className="row"><button className="btn red" disabled={v.busy} onClick={() => void onRedo()}>Go back to {s.name}</button><button className="btn" onClick={() => setAsk(false)}>Cancel</button></div>
+            {v.busy ? <span className="muted" style={{fontSize: 12}}>Claude is answering: redo when it has finished.</span> : null}
+          </div>
+        ) : <button className="btn" onClick={() => setAsk(true)}>Redo this step</button>) : null}
+      </>)}
+    </aside>
+  );
 }

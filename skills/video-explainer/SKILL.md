@@ -26,6 +26,9 @@ Start of every session: find the channel root (the folder with `channel.yaml`), 
 10. **Publish** (you pick). Write `publish/pack.md` (`## Title`, `## Description` with chapters and sources, `## Tags`, each a fenced block). Offer 3 titles and 3 thumbnails (`vp explainer image ... --out publish/thumb-<n>.png`, a bold picture, no text unless the channel says so). Then show a publish card (below). Uploads are the owner's button: never run `vp publish --upload`.
 11. **Shorts** (you pick). Find 3 parts that stand alone (open on a hook, end on a full payoff, 15–60 s). Write `shorts/cuts.json` `{"cuts": [{"id": "1", "title", "from": s, "to": s, "hook": "big words for the first 2 s", "focus": 0.5}]}` then `vp explainer shorts <slug>` and show them. The vertical crop is 9:16 of the frame: `focus` is where its centre sits (0–1 across). When a label or the action moves sideways, give keyframes `"focus": [[0, 0.3], [4.5, 0.7]]` (seconds into the cut, x): the crop pans smoothly between them. Check frames of each Short for clipped labels before showing it.
 
+## Going back
+When the owner's ask changes an earlier step (a longer video, another angle, a new story), go back to that step and come forward again in order: story → shots → voice. The rail follows the files: a shot list older than the story, or a voice made from other words than the shot list, shows as the step to do again. After the shots change, the voice is out of date: say so and offer the voice card again (the current voice first, so keeping it is one click); the owner's pick, or "Make the voice again" in the studio, remakes it. Never go on to the look, images or build with a voice that no longer matches the shots.
+
 ## Talking to the owner in the studio
 Plain, short sentences. Say what you did and what you need. Show, don't describe: end a step with a block the studio draws. Fenced, JSON inside, paths relative to the video folder:
 

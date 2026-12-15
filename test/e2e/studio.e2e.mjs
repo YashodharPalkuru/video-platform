@@ -695,6 +695,23 @@ describe('vp studio e2e', {skip}, () => {
       assert.match(m.text, /Stop here: do not start the next step/);
       assert.equal(m.job, j.id);
       assert.doesNotMatch(m.text, /Carry on\./);
+      assert.match(fakeRuns().at(-1).prompt, /The studio's rail: Step now: /, 'Claude hears where the video is');
+    });
+    it('Redo a step: a round divider, Claude is asked to go back and redo what depends on it; the step detail lists versions', async () => {
+      const slug = 'how-does-a-dam-hold-back-a-2';
+      await idle(slug);
+      assert.equal((await api('POST', `${B()}/videos/${slug}/steps/nope/redo`, {})).status, 404);
+      const r = await api('POST', `${B()}/videos/${slug}/steps/story/redo`, {});
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      const v = await idle(slug);
+      const div = v.chat.messages.find((m) => m.round);
+      assert.equal(div.text, 'Round 2 · back to Story');
+      assert.match(fakeRuns().at(-1).prompt, /^Redo the story step: go back to it and do it again with me\. Then redo, in order, what depends on it: Shots, Voice, Images, Build, Review, Publish, Shorts\./);
+      const d = (await api('GET', `${B()}/videos/${slug}/steps/voice`)).json;
+      assert.deepEqual(d.from, ['Shots']);
+      assert.deepEqual(d.feeds, ['Build']);
+      assert.deepEqual(d.redoes, ['Build', 'Review', 'Publish', 'Shorts']);
+      assert.equal((await api('GET', `${B()}/videos/${slug}/steps/nope`)).status, 404);
     });
     it('[BUG-18] a new video (no shots.json yet) offers only the explainer panels', async () => {
       const v = (await api('GET', `${B()}/videos/how-does-a-dam-hold-back-a`)).json;
@@ -802,12 +819,21 @@ describe('vp studio e2e', {skip}, () => {
       assert.match(await steps.filter({hasText: 'Story'}).innerText(), /YOU PICK|You pick/i);
       await shot(page, 'video-desktop');
     });
-    it('clicking a step scrolls to its cards', async () => {
-      await page.evaluate(() => window.scrollTo(0, 0));
+    it('clicking a step opens the step panel (the chat does not move): now, versions, made from, feeds; Redo says what it touches first', async () => {
+      const y = await page.evaluate(() => scrollY);
       await page.locator('.rail .step', {hasText: 'Voice'}).click();
-      await page.waitForTimeout(900);
-      const inView = await page.locator('[data-step="voice"]').evaluate((el) => { const r = el.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; });
-      assert.equal(inView, true);
+      const panel = page.locator('.steppanel');
+      await panel.getByRole('heading', {name: 'Voice'}).waitFor();
+      assert.ok(Math.abs(await page.evaluate(() => scrollY) - y) < 300, 'the chat did not jump to a card');
+      assert.equal(await page.locator('.lane[aria-label="Running for you"]').isVisible(), false);
+      await panel.getByText('Earlier versions').waitFor();
+      assert.match(await panel.innerText(), /Made from\s+Shots/i);
+      assert.match(await panel.innerText(), /Feeds\s+Build/i);
+      await panel.getByRole('button', {name: 'Redo this step'}).click();
+      assert.match(await panel.innerText(), /redone after it, in order: Build, Review, Publish, Shorts/);
+      await panel.getByRole('button', {name: 'Cancel'}).click();
+      await panel.getByRole('button', {name: 'Close the step'}).click();
+      await page.locator('.lane[aria-label="Running for you"]').waitFor();
     });
     it('markdown: bold, lists, tables, headings under the page outline; raw HTML is text; only web links', async () => {
       const md = page.locator('.claude .md').first();
@@ -872,6 +898,26 @@ describe('vp studio e2e', {skip}, () => {
       assert.deepEqual(sent, []);
       assert.equal(JSON.parse(readFileSync(join(chan, 'videos', SLUG, 'picks.json'), 'utf8')).voice.title, 'Brian');
       assert.equal((await video()).jobs.some((j) => j.label === 'Full voice'), false);
+    });
+    it('going back: a changed script marks the voice out of date; "Make the voice again" asks first', async () => {
+      const vj = join(chan, 'videos', SLUG, 'voice', 'voice.json');
+      assert.equal(existsSync(vj), false);
+      writeFileSync(vj, JSON.stringify({voice: 'nPczCjzI2devNBz1zQrb', chars: 3, script: '3-0'}));
+      const st = (await video()).steps.find((s) => s.id === 'voice');
+      assert.equal(st.stale, true);
+      assert.equal(st.state, 'now');
+      assert.equal((await video()).voice.name, 'Brian');
+      await page.reload();
+      const box = page.locator('.lane .job', {hasText: 'Voice out of date'});
+      await box.waitFor();
+      let asked = '';
+      page.once('dialog', (d) => { asked = d.message(); void d.dismiss(); });
+      await box.getByRole('button', {name: 'Make the voice again'}).click();
+      await page.waitForTimeout(500);
+      assert.match(asked, /Make the full voice again with "Brian"\? This uses your ElevenLabs credits\./);
+      assert.equal((await video()).jobs.some((j) => j.label === 'Full voice'), false);
+      rmSync(vj);
+      assert.equal((await video()).steps.find((s) => s.id === 'voice').stale, undefined);
     });
     it('picking in the app: recommended button is red, the pick is recorded and the card is marked', async () => {
       const card = page.locator('.group', {has: page.locator('.q', {hasText: 'Which?'})});
