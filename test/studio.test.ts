@@ -10,7 +10,7 @@ import {discover} from '../src/studio/workspace';
 import {claudeArgs, claudeEnv, readStreamLine} from '../src/studio/claude';
 import {directorPrompt, parseDirector, pickMessage, safeRel} from '../src/studio/director';
 import {explainerFiles} from '../src/explainer/files';
-import {narrationKey, railLine, stepViews} from '../src/explainer/progress';
+import {chatStepOf, holdAt, narrationKey, railLine, stepViews} from '../src/explainer/progress';
 import {ShotList, shotProblems} from '../src/explainer/shots';
 import {shotTimes} from '../src/explainer/timing';
 import {safePath, videoTitle} from '../src/studio/channels';
@@ -212,4 +212,17 @@ test('explainer upload gate: sourced facts, a valid shot list, the owner\'s appr
   writeFileSync(join(d, 'storyboard.json'), '{}');
   assert.ok(!isExplainer(d), 'a storyboard video keeps the storyboard gates');
   rmSync(d, {recursive: true});
+});
+
+test('the rail stays on the step the chat is on: a card waiting for a pick, or Claude still answering one', () => {
+  const card = (step: string, picked?: string) => ({role: 'claude', status: 'done', blocks: [{kind: 'pick', step, ...(picked ? {picked} : {})}]});
+  assert.equal(chatStepOf([card('images')]), 'images');
+  assert.equal(chatStepOf([card('images', 'a'), {role: 'you'}, {role: 'claude', status: 'thinking'}]), 'images');
+  assert.equal(chatStepOf([card('images', 'a'), {role: 'you'}, {role: 'claude', status: 'done'}]), undefined, 'answered: the files decide');
+  assert.equal(chatStepOf([card('images'), {role: 'studio', round: 2}]), undefined);
+  const steps = ['images', 'build', 'review'].map((id, k) => ({id, name: id, kind: 'auto' as const, state: (['done', 'now', 'later'] as const)[k], from: []}));
+  const held = holdAt(steps, 'images');
+  assert.deepEqual(held.map((s) => s.state), ['now', 'later', 'later']);
+  assert.equal(held[0].detail, 'With Claude now');
+  assert.deepEqual(holdAt(steps, 'review').map((s) => s.state), ['done', 'now', 'later'], 'a later card never moves the rail forward');
 });

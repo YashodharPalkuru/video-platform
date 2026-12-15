@@ -22,7 +22,7 @@ import {ChannelAnswers, platformPins, renderChannel, suggestedDir, writeChannel}
 import type {ChannelProfile, ChatBlock, Models, NewChannel, PickOption, VideoSummary, VideoView, StepDetail} from '../src/studio/api-types';
 import {listVideos, loadChannelAt, safePath, videoTitle} from '../src/studio/channels';
 import {explainerFiles} from '../src/explainer/files';
-import {CHAT_STEPS, downstreamOf, railLine, STEP_FROM, stepViews} from '../src/explainer/progress';
+import {CHAT_STEPS, chatStepOf, downstreamOf, holdAt, railLine, STEP_FROM, stepViews} from '../src/explainer/progress';
 import {pickMessage} from '../src/studio/director';
 import {writeJson} from '../src/studio/json';
 import {channelAnalytics} from '../src/studio/analytics';
@@ -309,7 +309,7 @@ const videoView = (channel: string, root: string, ch: Channel, slug: string): Vi
   const chatState = chat.view(c);
   return {
     ...(() => { const v = pickedVoice(root, f); return v && existsSync(at(root, f.shots)) ? {voice: v} : {}; })(),
-    slug, title: videoTitle(at(root, f.dir), slug), steps: stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p))), chat: chatState,
+    slug, title: videoTitle(at(root, f.dir), slug), steps: holdAt(stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p))), chatStepOf(chatState.messages)), chat: chatState,
     jobs: tools.list(root, ch, slug), busy: chat.busy(c),
     files: {folder: f.dir, ...(existsSync(at(root, f.video)) ? {video: f.video} : {}), ...(existsSync(at(root, f.draft)) ? {draft: f.draft} : {}),
       ...(existsSync(at(root, f.sheet)) ? {sheet: f.sheet} : {}), ...(existsSync(at(root, f.captions)) ? {captions: f.captions} : {})},
