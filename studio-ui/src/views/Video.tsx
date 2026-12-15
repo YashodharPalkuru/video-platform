@@ -137,12 +137,7 @@ function Message({m, v, file, zoom, busy, onPick, onPublish, onRetry, replaced}:
   return (
     <div className={`claude${replaced ? ' replaced' : ''}`}>
       {m.text ? <div className="md"><Markdown text={m.text} /></div> : null}
-      {m.status === 'thinking' ? (
-        <div className="working">
-          <span className="now"><span className="dot live" />{m.progress ?? 'Thinking…'}</span>
-          {m.trail?.length ? <ul>{m.trail.slice(-5).map((t, i) => <li key={i}>{t}</li>)}</ul> : null}
-        </div>
-      ) : null}
+      {m.status === 'thinking' ? <Working m={m} /> : null}
       {m.status === 'failed' ? <div className="failed">This answer stopped. Send a message to carry on.</div> : null}
       {m.blocks?.map((b, i) => <Block key={i} b={b} i={i} v={v} file={file} zoom={zoom} busy={busy} onPick={onPick} onPublish={onPublish}
         replaced={replaced} stale={b.kind === 'pick' && !!b.step && v.chat.messages.slice(v.chat.messages.indexOf(m) + 1).some((x) => x.blocks?.some((y) => y.kind === 'pick' && y.step === b.step))} />)}
@@ -413,5 +408,18 @@ function StepPanel({v, channel, slug, step, file, zoom, onClose, onRedo, onVoice
         ) : <button className="btn" onClick={() => setAsk(true)}>Redo this step</button>) : null}
       </>)}
     </aside>
+  );
+}
+
+/** What Claude is doing now, one line; "Details" opens every step with the command or file behind it, and closes again. */
+function Working({m}: {m: ChatMessage}) {
+  const [open, setOpen] = useState(false);
+  const log: {say: string; cmd?: string}[] = m.log ?? (m.trail ?? []).map((say) => ({say}));
+  return (
+    <div className="working">
+      <div className="now"><span className="dot live" /><span className="now-t">{m.progress ?? 'Thinking…'}</span>
+        {log.length ? <button className="btn sm ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide details' : `Details · ${log.length}`}</button> : null}</div>
+      {open ? <ol className="steps-log">{log.map((x, i) => <li key={i}><span>{x.say}</span>{x.cmd ? <code>{x.cmd}</code> : null}</li>)}</ol> : null}
+    </div>
   );
 }

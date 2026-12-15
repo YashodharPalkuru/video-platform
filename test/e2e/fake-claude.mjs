@@ -33,6 +33,7 @@ process.on('SIGTERM', () => { stopped = true; process.exit(143); });
 
 out({type: 'system', subtype: 'init', session_id: session, model: 'claude-fake-1'});
 out({type: 'assistant', parent_tool_use_id: null, message: {content: [{type: 'tool_use', name: 'Bash', input: {command: 'node vp.mjs --channel . explainer status x'}}]}});
+out({type: 'assistant', parent_tool_use_id: null, message: {content: [{type: 'tool_use', name: 'Bash', input: {command: 'python3 tools/place_photos.py --all'}}]}});
 await sleep(/SLOW/.test(prompt) ? 20000 : 300);
 if (stopped) process.exit(130);
 if (/FAIL/.test(prompt)) {

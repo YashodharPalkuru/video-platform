@@ -135,7 +135,12 @@ select.pill { appearance: none; padding-right: 28px; background-image: linear-gr
 .claude .md ul, .claude .md ol { margin: 0 0 10px; padding-left: 22px; }
 .studio-note { font-size: 13px; color: var(--ink2); display: flex; gap: 8px; align-items: center; }
 .working { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--ink2); }
-.working .now { display: flex; gap: 8px; align-items: center; color: var(--ink); }
+.working .now { display: flex; gap: 8px; align-items: center; color: var(--ink); min-width: 0; }
+.working .now-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.working .now .btn { margin-left: auto; flex: none; }
+.steps-log { margin: 4px 0 0; padding: 10px 12px 10px 30px; background: var(--sf); border-radius: 10px; display: flex; flex-direction: column; gap: 8px; max-height: 340px; overflow: auto; font-size: 13px; }
+.steps-log li { display: flex; flex-direction: column; gap: 3px; color: var(--ink); }
+.steps-log code { font-family: 'Space Mono', ui-monospace, monospace; font-size: 11.5px; color: var(--ink2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .working ul { margin: 0; padding-left: 14px; font-size: 13px; list-style: none; }
 .working li::before { content: '✓ '; color: var(--ls); }
 .failed { color: var(--acct); font-size: 14px; }
