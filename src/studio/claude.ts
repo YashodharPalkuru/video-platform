@@ -27,11 +27,12 @@ export const CLAUDE_DENIED = ['Bash(git push*)', 'Bash(git commit*)', 'Bash(*--f
 export const REVIEW_TOOLS = ['Read', 'Glob', 'Grep', 'Bash(ls *)', 'Bash(cat *)', 'Bash(ffprobe *)'];
 export const REVIEW_DENIED = ['Edit', 'Write', 'NotebookEdit', 'Bash(git *)', ...CLAUDE_DENIED];
 
-export type ClaudeArgsInput = {prompt: string; addDirs: string[]; pluginDir?: string; resume?: string; model?: string; promptsFlag: boolean; readOnly?: boolean;
+export type ClaudeArgsInput = {prompt: string; stdin?: boolean; addDirs: string[]; pluginDir?: string; resume?: string; model?: string; promptsFlag: boolean; readOnly?: boolean;
   /** Only what the studio passes: no user settings (their plugins, hooks), no MCP servers from config files (channel.yaml agents.isolate). */
   isolate?: boolean};
 export const claudeArgs = (i: ClaudeArgsInput) => [
-  '-p', i.prompt,
+  // stdin: the owner's messages arrive as stream-json lines, so a message sent while Claude works joins the same answer.
+  ...(i.stdin ? ['-p', '--input-format', 'stream-json', '--replay-user-messages'] : ['-p', i.prompt]),
   '--output-format', 'stream-json', '--verbose',
   '--permission-mode', i.readOnly ? 'default' : 'acceptEdits',
   '--allowedTools', (i.readOnly ? REVIEW_TOOLS : CLAUDE_TOOLS).join(','),
@@ -52,7 +53,7 @@ export const claudeEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => {
 };
 
 /** One line of `--output-format stream-json` -> what the run log shows, plus session/result facts. */
-export type StreamEvent = {log?: string; model?: string; session?: string; result?: string; costUsd?: number; tokens?: Tokens; models?: string[]; error?: boolean; contextTokens?: number};
+export type StreamEvent = {replayed?: string; log?: string; model?: string; session?: string; result?: string; costUsd?: number; tokens?: Tokens; models?: string[]; error?: boolean; contextTokens?: number};
 export const readStreamLine = (line: string): StreamEvent => {
   let m: any;
   try { m = JSON.parse(line); } catch { return line.trim() ? {log: line} : {}; }
@@ -69,6 +70,8 @@ export const readStreamLine = (line: string): StreamEvent => {
     }
     return {...(out.length ? {log: out.join('\n')} : {}), ...(ctx ? {contextTokens: ctx} : {})};
   }
+  // A message from stdin that Claude has taken in (it answers it in this turn).
+  if (m.type === 'user' && m.isReplay && typeof m.uuid === 'string') return {replayed: m.uuid};
   if (m.type === 'result') {
     // Tool calls the run was not allowed to make: shown, so a silent "it never ran the check" is visible.
     const denied = (m.permission_denials ?? []).map((d: any) => `✗ not allowed: ${d.tool_name}${toolHint(d.tool_name, d.tool_input)}`);
