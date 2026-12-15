@@ -309,3 +309,7 @@ button.pic:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 .lane-grip:hover::after, .lane-grip:focus-visible::after { background: var(--ls); width: 2px; }
 @media (max-width: 900px) { .lane-grip { display: none; } .lane { flex: 1 1 100%; max-width: none; } }
 @media (min-width: 901px) { .video { flex-wrap: nowrap; } }
+.lightbox .lb-nav { position: fixed; top: 50%; transform: translateY(-50%); width: 52px; height: 52px; border-radius: 50%; font-size: 30px; line-height: 1; padding: 0; display: flex; align-items: center; justify-content: center; background: rgba(30,30,30,.85); color: #fff; border: 1px solid #444; }
+.lightbox .lb-prev { left: 16px; }
+.lightbox .lb-next { right: 16px; }
+.lightbox .lb-count { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); color: #ddd; background: rgba(0,0,0,.6); padding: 6px 12px; border-radius: 999px; max-width: 80vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
