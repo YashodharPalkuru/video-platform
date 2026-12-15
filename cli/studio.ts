@@ -192,7 +192,9 @@ const tools = new Tools({platform: PLATFORM, onDone: (j, root, ch) => {
   if (quiet || chat.busy(c)) { chat.note(c, msg, job); return; }
   try {
     // A failed step holds the flow: the next step (look, images) needs what this one should have made.
-    const next = j.status === 'done' ? 'Carry on.'
+    const next = j.status === 'done' && j.label === 'Full voice'
+      ? 'Let the owner hear it before anything else: a show block with voice/voice.mp3 (kind audio), then a pick: keep this voice and go on to the look, or try another voice. Wait for their pick.'
+      : j.status === 'done' ? 'Carry on.'
       : 'Stop here: do not start the next step and do not work around it. In one or two sentences, say what went wrong and what the owner can do (fix the cause, then press Retry on this message). Wait for them.';
     const s = chat.ask(c, `${msg}\n${next}`);
     const mine = job && [...s.messages].reverse().find((m) => m.role === 'you' && m.text.startsWith(msg));
