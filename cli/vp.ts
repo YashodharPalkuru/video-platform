@@ -15,9 +15,13 @@ const HELP = [
   "<video> = a slug under the channel's videos folder, or a path to a storyboard .json.",
 ].join('\n');
 
+import {existsSync} from 'node:fs';
 const argv = process.argv.slice(2);
 const ci = argv.indexOf('--channel');
 if (ci >= 0) { process.chdir(argv[ci + 1]); argv.splice(ci, 2); }
+// The channel's keys (.env, written by the studio's Setup › Keys) for every command, also when Claude runs one in a
+// chat. Variables already set win. Spending stays behind --confirm, which the studio never lets Claude pass.
+if (existsSync('.env')) try { process.loadEnvFile('.env'); } catch { /* a malformed .env is reported by the command that needs a key */ }
 const [cmd, ...rest] = argv;
 if (!cmd || cmd === 'help' || cmd === '--help' || cmd === '-h') { console.log(HELP); process.exit(0); }
 const def = COMMANDS.get(cmd);
