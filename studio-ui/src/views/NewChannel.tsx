@@ -21,6 +21,7 @@ export function NewChannel() {
   const [country, setCountry] = useState('');
   const [instructions, setInstructions] = useState('');
   const [examples, setExamples] = useState('');
+  const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const links = examples.split(/\s+/).filter((x) => /^https?:\/\/\S+$/.test(x)).slice(0, 5);
 
@@ -40,9 +41,11 @@ export function NewChannel() {
         niche: niche.trim() || undefined, level: level.trim() || undefined, country: country.trim() || undefined, instructions: instructions.trim() || undefined, brief: brief.trim() || undefined});
       // Example videos are studied in the background (Setup shows them); the channel is usable at once.
       for (const u of links) await api.studyVideo(r.id, u).catch((e) => toast(errText(e), true));
-      toast(links.length ? `${name} is ready. Claude is studying ${links.length === 1 ? 'the example video' : `${links.length} example videos`} (Setup shows them).` : `${name} is ready`);
+      for (const f of files) { toast(`Uploading ${f.name}…`); await api.uploadStyleVideo(r.id, f).catch((e) => toast(errText(e), true)); }
+      const n = links.length + files.length;
+      toast(n ? `${name} is ready. Claude is studying ${n === 1 ? 'the example video' : `${n} example videos`} (Setup shows them).` : `${name} is ready`);
       reload();
-      go(links.length ? {page: 'setup', channel: r.id} : {channel: r.id});
+      go(n ? {page: 'setup', channel: r.id} : {channel: r.id});
     } catch (e) { toast(errText(e), true); } finally { setBusy(false); }
   };
   const f = (id: string, label: string, v: string, set: (x: string) => void, ph?: string) => (
@@ -81,9 +84,13 @@ export function NewChannel() {
             placeholder={'Open on a puzzle. Two wrong guesses before the answer.\nStart from the real object, then zoom inside step by step.'} />
         </div>
         <div className="field">
-          <label className="mono sm" htmlFor="cx">Example videos to learn from (optional, one link per line)</label>
+          <label className="mono sm" htmlFor="cx">Example videos to learn from (optional): links, one per line, or upload</label>
           <textarea id="cx" className="input" style={{minHeight: 72}} value={examples} onChange={(e) => setExamples(e.target.value)} placeholder="https://www.youtube.com/watch?v=…" />
-          {links.length ? <span className="muted" style={{fontSize: 13}}>Claude studies {links.length === 1 ? 'it' : `these ${links.length}`} after the channel is made: style, script, pace and structure, never copying them.</span> : null}
+          <div className="row">
+            <label className="btn sm">Upload videos<input type="file" accept="video/*,.mkv" multiple className="sr" onChange={(e) => { setFiles([...files, ...Array.from(e.target.files ?? [])].slice(0, 5)); e.target.value = ''; }} /></label>
+            {files.map((f) => <span key={f.name} className="pill">{f.name} <button className="btn sm ghost" aria-label={`Remove ${f.name}`} onClick={() => setFiles(files.filter((x) => x !== f))}>×</button></span>)}
+          </div>
+          {links.length + files.length ? <span className="muted" style={{fontSize: 13}}>Claude studies {links.length + files.length === 1 ? 'it' : `these ${links.length + files.length}`} after the channel is made: style, script, pace and structure, never copying them.</span> : null}
         </div>
         <div className="row">
           <button className="btn red" disabled={!name.trim() || busy} onClick={() => void make()}>{busy ? 'Making…' : 'Make the channel'}</button>

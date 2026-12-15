@@ -1058,6 +1058,20 @@ describe('vp studio e2e', {skip}, () => {
       assert.deepEqual(r.json.sources.styles, ['example']);
       assert.match(fakeRuns().at(-1).prompt, /<style_guide from="example">/);
     });
+    it('upload an example video from the browser (Setup): studied like a link; the uploaded file is deleted', async () => {
+      const clip = join(tmp, 'my clip.mp4');
+      execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=24:duration=8', '-f', 'lavfi', '-i', 'sine=frequency=500:duration=8', '-shortest', '-c:v', 'libx264', '-c:a', 'aac', clip]);
+      assert.equal((await fetch(`${A.url}/api/channels/${CH}/style-upload?name=notes.txt`, {method: 'PUT', headers: {'x-vp-studio': '1'}, body: 'x'.repeat(2000)})).status, 400);
+      const p = await newPage();
+      await p.goto(`${A.url}/#/_setup/${CH}`);
+      await p.locator('.style-row').waitFor();
+      await p.locator('.style-row input[type=file]').setInputFiles(clip);
+      await waitFor('the uploaded video studied', async () => existsSync(join(chan, 'style', 'my-clip', 'style.md')), 120000);
+      await waitFor('the job done', async () => (await api('GET', `/api/channels/${CH}/panels`)).json.jobs.some((j) => j.command.includes('--remove-source') && j.status === 'done'), 30000);
+      assert.deepEqual(readdirSync(join(chan, 'style', '_uploads')), [], 'the upload is deleted after the study');
+      await p.locator('.style-row a', {hasText: 'my-clip'}).or(p.locator('.style-row a', {hasText: 'my clip'})).first().waitFor({timeout: 15000});
+      await p.context().close();
+    });
     it('style: a bad link is 400; reading YouTube needs the connection (409)', async () => {
       assert.equal((await api('POST', `/api/channels/${CH}/style`, {url: 'not a link'})).status, 400);
       const y = await api('POST', `/api/channels/${CH}/style`, {youtube: true});

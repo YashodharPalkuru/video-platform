@@ -84,7 +84,7 @@ Phones and tablets shows the address and code. See [devices.md](devices.md).
 want it to do for them. Claude drafts the name, handle, audience and first instructions in about 10 seconds; you change
 anything, optionally add links to example videos, and make the channel. Your words are kept as `brief.md`.
 
-**Setup › Learn from example videos:** paste a video whose style you like. The studio downloads it (`yt-dlp`, 720p at
+**Setup › Learn from example videos:** paste a link to a video whose style you like, or upload a video file from this computer or your phone. For a link the studio downloads it (`yt-dlp`, 720p at
 most), makes contact sheets, takes the transcript from its captions or Whisper, and Claude writes
 `style/<id>/style.md`: structure and hook, script and voice, look, sound, what to borrow and what never to copy. The
 downloaded video is deleted afterwards. **Read my YouTube channel** (once YouTube is connected) saves your channel's
