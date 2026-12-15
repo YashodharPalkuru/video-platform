@@ -252,16 +252,23 @@ const at = (root: string, rel: string) => join(root, rel);
 const mtime = (f: string) => { try { return statSync(f).mtimeMs; } catch { return 0; } };
 const readJson = (f: string): any => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return undefined; } };
 
+/** The voice to make the full voice with again: the owner's pick, else the voice the last full voice used. */
+const pickedVoice = (root: string, f: ReturnType<typeof files>) => {
+  const p = readJson(at(root, f.picks))?.voice, made = readJson(at(root, f.voiceJson));
+  const id = p?.voice ?? made?.voice;
+  return typeof id === 'string' && /^[A-Za-z0-9]{10,40}$/.test(id) ? {name: String(p?.title ?? 'the same voice'), id} : undefined;
+};
 const videoView = (channel: string, root: string, ch: Channel, slug: string): VideoView => {
   const f = files(root, ch, slug);
   if (!existsSync(at(root, f.dir))) throw new HttpError(404, `no video ${slug}`);
   const c: Ctx = {channel, root, ch, slug};
-  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
+  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
   const rec = existsSync(at(root, f.record)) ? readRecord(at(root, f.record)).uploads[ch.baseLanguage] : undefined;
   const cuts: {id: string; title?: string; from: number; to: number; uploaded?: string}[] = readJson(at(root, f.cuts))?.cuts ?? [];
   const chatState = chat.view(c);
   return {
-    slug, title: videoTitle(at(root, f.dir), slug), steps: stepViews(f, (p) => existsSync(at(root, p)), read), chat: chatState,
+    ...(() => { const v = pickedVoice(root, f); return v && existsSync(at(root, f.shots)) ? {voice: v} : {}; })(),
+    slug, title: videoTitle(at(root, f.dir), slug), steps: stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p))), chat: chatState,
     jobs: tools.list(root, ch, slug), busy: chat.busy(c),
     files: {folder: f.dir, ...(existsSync(at(root, f.video)) ? {video: f.video} : {}), ...(existsSync(at(root, f.draft)) ? {draft: f.draft} : {}),
       ...(existsSync(at(root, f.sheet)) ? {sheet: f.sheet} : {}), ...(existsSync(at(root, f.captions)) ? {captions: f.captions} : {})},
@@ -277,8 +284,8 @@ const videoSummary = (channel: string, root: string, ch: Channel, slug: string):
   const s = chat.get(c);
   const last = [...s.messages].reverse().find((m) => m.role === 'claude');
   const waiting = !!last && last.status === 'done' && !!last.blocks?.some((b) => b.kind === 'pick' && !b.picked);
-  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
-  const now = stepViews(f, (p) => existsSync(at(root, p)), read).find((x) => x.state === 'now');
+  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
+  const now = stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p))).find((x) => x.state === 'now');
   const rec = existsSync(at(root, f.record)) ? readRecord(at(root, f.record)).uploads[ch.baseLanguage] : undefined;
   return {slug, title: videoTitle(at(root, f.dir), slug), updated: Math.max(mtime(at(root, f.dir)), last ? Date.parse(last.at) : 0), ...(now ? {now: now.name} : {}), waiting, busy: chat.busy(c), ...(rec?.videoId ? {published: true} : {})};
 };
@@ -596,6 +603,13 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
           draft: {label: 'Build a draft', args: ['explainer', 'build', slug, '--draft']},
           shorts: {label: 'Cut the Shorts', args: ['explainer', 'shorts', slug]},
         };
+        // The voice again with the picked voice, after the script changed (paid: the owner's click).
+        if (parts[6] === 'voice') {
+          const v = pickedVoice(root, f);
+          if (!v) throw new HttpError(409, 'pick a voice in the chat first');
+          if (!existsSync(at(root, f.shots))) throw new HttpError(409, 'no shot list yet');
+          try { return send(res, 200, {ok: true, job: tools.start({...c, label: 'Full voice', args: ['explainer', 'voice', slug, '--voice', v.id, '--confirm']})}); } catch (e) { throw new HttpError(409, (e as Error).message); }
+        }
         if (parts[6] === 'short-upload') {
           const id = String(b.short ?? '');
           const cut = (readJson(at(root, f.cuts))?.cuts ?? []).find((x: {id: string}) => String(x.id) === id);
@@ -609,7 +623,7 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
           return send(res, 200, {ok: true, job: tools.start({...c, label: `Upload Short ${id}`, args: ['publish', slug, '--upload', '--short', id, ...(schedule ? ['--schedule', schedule, '--confirm-schedule'] : [])]})});
         }
         const r = runs[parts[6]];
-        if (!r) throw new HttpError(404, 'build, draft, shorts or short-upload');
+        if (!r) throw new HttpError(404, 'build, draft, shorts, voice or short-upload');
         try { return send(res, 200, {ok: true, job: tools.start({...c, ...r})}); } catch (e) { throw new HttpError(409, (e as Error).message); }
       }
     }

@@ -49,7 +49,7 @@ export const api = {
   pick: (ch: string, slug: string, message: string, block: number, option: string) => call<ChatState>('POST', `${v(ch, slug)}/pick`, {message, block, option}),
   publish: (ch: string, slug: string, body: {message: string; block: number; title: string; description: string; tags: string[]; thumbnail?: string; schedule?: string; playlist?: string}) =>
     call<{job: ToolJob}>('POST', `${v(ch, slug)}/publish`, body),
-  tool: (ch: string, slug: string, tool: 'build' | 'draft' | 'shorts' | 'short-upload', body: Record<string, unknown> = {}) => call<{job: ToolJob}>('POST', `${v(ch, slug)}/tools/${tool}`, body),
+  tool: (ch: string, slug: string, tool: 'build' | 'draft' | 'shorts' | 'short-upload' | 'voice', body: Record<string, unknown> = {}) => call<{job: ToolJob}>('POST', `${v(ch, slug)}/tools/${tool}`, body),
   panels: (ch: string) => call<{panels: PanelRef[]; jobs: ToolJob[]}>('GET', `${c(ch)}/panels`),
   panel: (ch: string, p: {ext: string; id: string}, slug?: string) => call<PanelView>('GET', `${slug ? v(ch, slug) : c(ch)}/panels/${enc(p.ext)}/${enc(p.id)}`),
   panelAction: (ch: string, a: {ext: string; panel: string; id: string}, slug?: string) => call<{job: ToolJob}>('POST', `${slug ? v(ch, slug) : c(ch)}/panel-action`, a),

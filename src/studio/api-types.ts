@@ -39,6 +39,8 @@ export type ToolJob = {id: string; slug: string; label: string; command: string;
 
 export type VideoView = {
   slug: string; title: string; steps: StepView[]; chat: ChatState; jobs: ToolJob[]; busy: boolean;
+  /** The voice the owner picked, once there is a shot list: Tools can make the full voice again with it. */
+  voice?: {name: string; id: string};
   /** Files the app shows, relative to the channel root, when they exist. */
   files: {video?: string; draft?: string; sheet?: string; captions?: string; folder: string};
   youtube?: {videoId: string; privacy?: string; publishAt?: string; studio: string; done: string[]};

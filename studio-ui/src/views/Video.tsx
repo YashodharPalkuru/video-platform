@@ -219,6 +219,16 @@ function Lane({v, channel, slug, act, setAbout, zoom, openPanel}: {v: VideoView;
           {j.retry ? <button className="btn sm" onClick={() => void act(() => api.retryJob(channel, j.id))}>Retry</button> : null}
         </div>
       ))}
+      {(() => {
+        const st = v.steps.find((s) => s.id === 'voice');
+        const making = v.jobs.some((j) => j.label === 'Full voice' && (j.status === 'running' || j.status === 'queued'));
+        return st?.stale && v.voice && !making ? (
+          <div className="job failed">
+            <div className="h"><b>Voice out of date</b><span className="s"><span className="dot red" /></span></div>
+            <span className="muted" style={{fontSize: 12}}>The script changed after the voice was made. Make it again with {v.voice.name} (paid), or pick another voice in the chat.</span>
+            <button className="btn sm" onClick={() => { if (confirm(`Make the full voice again with "${v.voice!.name}"? This uses your ElevenLabs credits.`)) void act(() => api.tool(channel, slug, 'voice')); }}>Make the voice again</button>
+          </div>) : null;
+      })()}
       {!thinking && !v.jobs.length ? <div className="job"><span className="muted" style={{fontSize: 12}}>Nothing running. Paid steps and uploads run here, only when you click.</span></div> : null}
 
       {movie ? (
@@ -237,6 +247,7 @@ function Lane({v, channel, slug, act, setAbout, zoom, openPanel}: {v: VideoView;
         <div className="row">
           <button className="btn sm" disabled={v.busy} onClick={() => void act(() => api.tool(channel, slug, 'draft'))}>Draft</button>
           <button className="btn sm" disabled={v.busy} onClick={() => void act(() => api.tool(channel, slug, 'build'))}>Build</button>
+          {v.voice ? <button className="btn sm" title={`Make the full voice again with ${v.voice.name} (paid)`} onClick={() => { if (confirm(`Make the full voice again with "${v.voice!.name}"? This uses your ElevenLabs credits.`)) void act(() => api.tool(channel, slug, 'voice')); }}>Voice again</button> : null}
           {v.shorts.length ? <button className="btn sm" disabled={v.busy} onClick={() => void act(() => api.tool(channel, slug, 'shorts'))}>Cut Shorts</button> : null}
         </div>
       </div>

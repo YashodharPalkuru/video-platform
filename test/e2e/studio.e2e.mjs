@@ -873,6 +873,26 @@ describe('vp studio e2e', {skip}, () => {
       assert.equal(JSON.parse(readFileSync(join(chan, 'videos', SLUG, 'picks.json'), 'utf8')).voice.title, 'Brian');
       assert.equal((await video()).jobs.some((j) => j.label === 'Full voice'), false);
     });
+    it('going back: a changed script marks the voice out of date; "Make the voice again" asks first', async () => {
+      const vj = join(chan, 'videos', SLUG, 'voice', 'voice.json');
+      assert.equal(existsSync(vj), false);
+      writeFileSync(vj, JSON.stringify({voice: 'nPczCjzI2devNBz1zQrb', chars: 3, script: '3-0'}));
+      const st = (await video()).steps.find((s) => s.id === 'voice');
+      assert.equal(st.stale, true);
+      assert.equal(st.state, 'now');
+      assert.equal((await video()).voice.name, 'Brian');
+      await page.reload();
+      const box = page.locator('.lane .job', {hasText: 'Voice out of date'});
+      await box.waitFor();
+      let asked = '';
+      page.once('dialog', (d) => { asked = d.message(); void d.dismiss(); });
+      await box.getByRole('button', {name: 'Make the voice again'}).click();
+      await page.waitForTimeout(500);
+      assert.match(asked, /Make the full voice again with "Brian"\? This uses your ElevenLabs credits\./);
+      assert.equal((await video()).jobs.some((j) => j.label === 'Full voice'), false);
+      rmSync(vj);
+      assert.equal((await video()).steps.find((s) => s.id === 'voice').stale, undefined);
+    });
     it('picking in the app: recommended button is red, the pick is recorded and the card is marked', async () => {
       const card = page.locator('.group', {has: page.locator('.q', {hasText: 'Which?'})});
       const btns = card.getByRole('button', {name: 'Pick this'});
