@@ -888,6 +888,27 @@ describe('vp studio e2e', {skip}, () => {
       assert.equal(stillOpen, 0, 'Escape did not close the lightbox');
       assert.ok(await img.evaluate((el) => el.tabIndex >= 0 || !!el.closest('button,a')), 'picture is not focusable');
     });
+    it('the picture viewer pages through the pictures next to it: previous / next buttons, arrow keys, a count', async () => {
+      const pics = page.locator('[data-step="look"] .pic img');
+      const n = await pics.count();
+      assert.ok(n >= 2, `look card set has ${n} pictures`);
+      const srcs = await pics.evaluateAll((els) => els.map((e) => e.getAttribute('src')));
+      await pics.first().click();
+      const dlg = page.getByRole('dialog', {name: 'Picture'});
+      const big = dlg.locator('img');
+      assert.equal(await big.getAttribute('src'), srcs[0]);
+      assert.match(await dlg.locator('.lb-count').innerText(), new RegExp(`^1 / ${n}`));
+      await dlg.getByRole('button', {name: 'Next picture'}).click();
+      assert.equal(await big.getAttribute('src'), srcs[1], 'Next shows the second picture (and does not close)');
+      await page.keyboard.press('ArrowLeft');
+      assert.equal(await big.getAttribute('src'), srcs[0]);
+      await page.keyboard.press('ArrowLeft');
+      assert.equal(await big.getAttribute('src'), srcs[n - 1], 'it wraps around');
+      await dlg.getByRole('button', {name: 'Previous picture'}).click();
+      assert.equal(await big.getAttribute('src'), srcs[n - 2]);
+      await page.keyboard.press('Escape');
+      await dlg.waitFor({state: 'detached'});
+    });
     it('a picked card shows "picked", dims the others and has no buttons', async () => {
       const card = page.locator('[data-step="look"]');
       assert.match(await card.locator('.card.chosen').innerText(), /B · recommended · picked/i);

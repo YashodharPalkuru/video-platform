@@ -312,16 +312,48 @@ function Lane({v, channel, slug, act, setAbout, zoom, openPanel, hidden}: {hidde
 }
 
 /** A picture full size: Escape, a click or the Close button shuts it, and focus goes back where it was. */
+// The picture the owner clicked last: the viewer pages through the pictures next to it (the same card set, shown
+// pictures or step panel), or through all pictures in that column when it stands alone.
+let lastPic: Element | null = null;
+if (typeof document !== 'undefined') document.addEventListener('click', (e) => { const b = (e.target as Element | null)?.closest?.('.pic'); if (b) lastPic = b; }, true);
+const picsNear = (src: string) => {
+  const list = (root: Element | null | undefined) => [...(root?.querySelectorAll('.pic') ?? [])]
+    .map((b) => ({src: b.querySelector('img')?.getAttribute('src') ?? '', label: (b.getAttribute('aria-label') ?? '').replace(/^Open (picture|the [^ ]+ picture|)\s*:?\s*/, '')}))
+    .filter((x) => x.src);
+  let pics = list(lastPic?.closest('.show, .cards, .thumbs'));
+  if (pics.length < 2) pics = list(lastPic?.closest('.work, .lane'));
+  return pics.some((x) => x.src === src) ? pics : [{src, label: ''}];
+};
+
 function Lightbox({src, onClose}: {src: string; onClose: () => void}) {
   const ref = useRef<HTMLButtonElement>(null);
+  const [pics] = useState(() => picsNear(src));
+  const [i, setI] = useState(() => Math.max(0, pics.findIndex((x) => x.src === src)));
+  const n = pics.length;
+  const go = useCallback((d: number) => setI((k) => (k + d + n) % n), [n]);
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null;
     ref.current?.focus();
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      else if (e.key === 'ArrowRight' && n > 1) { e.preventDefault(); go(1); }
+      else if (e.key === 'ArrowLeft' && n > 1) { e.preventDefault(); go(-1); }
+    };
     addEventListener('keydown', k);
     return () => { removeEventListener('keydown', k); back?.focus(); };
-  }, [onClose]);
-  return <div className="lightbox" onClick={onClose} role="dialog" aria-modal="true" aria-label="Picture"><img src={src} alt="" /><button ref={ref} className="btn sm lb-close" onClick={onClose}>Close</button></div>;
+  }, [onClose, go, n]);
+  const stop = (f: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); f(); };
+  return (
+    <div className="lightbox" onClick={onClose} role="dialog" aria-modal="true" aria-label="Picture">
+      <img src={pics[i].src} alt={pics[i].label} />
+      <button ref={ref} className="btn sm lb-close" onClick={onClose}>Close</button>
+      {n > 1 ? (<>
+        <button className="btn lb-nav lb-prev" aria-label="Previous picture" onClick={stop(() => go(-1))}>‹</button>
+        <button className="btn lb-nav lb-next" aria-label="Next picture" onClick={stop(() => go(1))}>›</button>
+        <div className="lb-count mono" aria-live="polite">{i + 1} / {n}{pics[i].label ? ` · ${pics[i].label}` : ''}</div>
+      </>) : null}
+    </div>
+  );
 }
 
 /** A step, opened from the progress rail: what it holds now, earlier versions, and Redo (which says what it touches first). */
