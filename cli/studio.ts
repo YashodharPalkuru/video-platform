@@ -10,7 +10,7 @@
  *   vp studio --lan [--new-pairing]   phones on the same Wi-Fi, paired once by QR code (plain http: trusted network)
  */
 import {spawnSync} from 'node:child_process';
-import {chmodSync, createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync} from 'node:fs';
+import {chmodSync, createReadStream, existsSync, readdirSync, mkdirSync, readFileSync, statSync, writeFileSync} from 'node:fs';
 import {createServer, IncomingMessage, ServerResponse} from 'node:http';
 import {basename, dirname, extname, join, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -32,6 +32,7 @@ import {readRecord, studioUrl} from '../src/youtube/record';
 import {authorizeUrl, clientFile, exchangeCode, loadClient, loadToken, pkce, revoke, saveToken, SCOPES} from '../src/youtube/auth';
 import {YouTubeApi} from '../src/youtube/api';
 import {dictationStatus, transcribe} from '../src/studio/dictation';
+import {channelDraftPrompt, channelMaterial, claudeOnce, instructionsPrompt, jsonFrom, markdownFrom, toDraft} from '../src/studio/onboard';
 import {randomBytes} from 'node:crypto';
 import {accountFor} from './youtube-session';
 import {checkAccess, lanAddresses, lanToken, lanTokenFile, pairCookie, pairOk, serveCommand, tailscaleInfo, type RemoteMode, type TailscaleInfo} from '../src/host/remote';
@@ -162,6 +163,22 @@ const chat = new StudioChat({
   platform: PLATFORM, vp: VP,
   model: (c) => { const m = readModels(c.root).chat; return process.env.STUDIO_CLAUDE_MODEL || (m === 'account' ? undefined : m.replace(/^claude:/, '')); },
 });
+/** Claude for one-off drafts (new channel, instructions): the chat's model, read-only. */
+const claudeRun = (root?: string) => {
+  const cl = claudeNow(); if (!cl.available || !cl.signedIn) throw new HttpError(409, 'Claude Code is not signed in on this computer: see Setup');
+  const m = root ? readModels(root).chat : 'account';
+  const model = process.env.STUDIO_CLAUDE_MODEL || (m === 'account' ? undefined : m.replace(/^claude:/, ''));
+  return {bin: cl.bin ?? claudeBin(WS_DIR), promptsFlag: cl.promptsFlag, ...(model ? {model} : {})};
+};
+/** Puts `body` under "## How this channel explains" in a CLAUDE.md, replacing what was there. */
+const withSection = (md: string, body: string, heading = '## How this channel explains') => {
+  body = body.replace(/^#{1,2} /gm, '### ');  // its own headings sit one level under the section
+  const i = md.indexOf(heading);
+  if (i < 0) return `${md.trimEnd()}\n\n${heading}\n\n${body.trim()}\n`;
+  const rest = md.slice(i + heading.length);
+  const next = rest.search(/\n## /);
+  return `${md.slice(0, i)}${heading}\n\n${body.trim()}\n${next >= 0 ? rest.slice(next) : ''}`;
+};
 /** When a tool the owner started finishes, Claude hears about it and carries on (voice made → images, upload done → Shorts). */
 const tools = new Tools({platform: PLATFORM, onDone: (j, root, ch) => {
   const id = channels().find((c) => c.root === root)?.id;
@@ -363,6 +380,14 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
     try { return send(res, 200, {text: await transcribe(Buffer.concat(chunks), url.searchParams.get('lang') ?? undefined, url.searchParams.get('live') === '1')}); }
     catch (e) { throw new HttpError((e as {code?: number}).code === 409 ? 409 : 500, (e as Error).message); }
   }
+  // New channel from the owner's own words: Claude drafts name, audience and instructions; nothing is written yet.
+  if (parts[1] === 'channel-draft' && req.method === 'POST') {
+    const b = await readBody(req);
+    const brief = typeof b.brief === 'string' ? b.brief.trim() : '';
+    if (brief.length < 20) throw new HttpError(400, 'say a little more about the channel (a few sentences)');
+    const text = await claudeOnce(claudeRun(), channelDraftPrompt(brief), WS_DIR).catch((e) => { throw new HttpError(502, (e as Error).message); });
+    try { return send(res, 200, {draft: toDraft(jsonFrom(text))}); } catch (e) { throw new HttpError(502, `Claude's draft could not be read: ${(e as Error).message}`); }
+  }
   if (parts[1] === 'channels' && !parts[2] && req.method === 'POST') {
     const b = (await readBody(req)) as NewChannel;
     const a = ChannelAnswers.safeParse(Object.fromEntries(Object.entries({...b, folder: undefined, instructions: undefined, country: b.country?.toUpperCase()}).filter(([, v]) => v !== undefined && v !== '')));
@@ -376,7 +401,9 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
     const dir = join(WS_DIR, folder);
     if (channels().some((c) => c.root === dir)) throw new HttpError(409, `${folder} is already a channel here`);
     try { writeChannel(dir, renderChannel(a.data, PLATFORM)); } catch (e) { throw new HttpError(409, (e as Error).message); }
-    if (b.instructions?.trim()) writeFileSync(join(dir, 'CLAUDE.md'), `${readFileSync(join(dir, 'CLAUDE.md'), 'utf8').trimEnd()}\n\n## How this channel explains\n\n${b.instructions.trim()}\n`);
+    if (b.instructions?.trim()) writeFileSync(join(dir, 'CLAUDE.md'), withSection(readFileSync(join(dir, 'CLAUDE.md'), 'utf8'), b.instructions));
+    // The owner's own words stay with the channel: a later rewrite of the instructions starts from them.
+    if (typeof b.brief === 'string' && b.brief.trim()) writeFileSync(join(dir, 'brief.md'), `# What the owner said about this channel\n\n${b.brief.trim().slice(0, 20000)}\n`);
     const g = (...x: string[]) => spawnSync('git', x, {cwd: dir, stdio: 'ignore'}).status === 0;
     const git = g('init', '-q') && g('add', '-A') && g('commit', '-q', '-m', `New channel: ${a.data.name} (video-platform ${platformPins(PLATFORM).vp_version})`);
     WS = {...WS, channels: [...WS.channels, folder]};
@@ -396,6 +423,14 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       return send(res, 200, {id: parts[2], root, profile, keys: keyStatus(root, profile), instructions: existsSync(join(root, 'CLAUDE.md')) ? readFileSync(join(root, 'CLAUDE.md'), 'utf8') : '',
         models: readModels(root), youtube: {connected: !!tok, client: (() => { try { loadClient(); return true; } catch { return false; } })(), clientFile: clientFile(),
           ...(tok?.channelTitle ? {channelTitle: tok.channelTitle} : {}), },
+        style: (() => {
+          const d = join(root, 'style');
+          const guides = existsSync(d) ? readdirSync(d).filter((x) => existsSync(join(d, x, 'style.md'))).map((x) => {
+            const src = readJson(join(d, x, 'source.json')) ?? {};
+            return {id: x, title: String(src.title ?? x), ...(src.channel ? {by: String(src.channel)} : {}), ...(src.url ? {url: String(src.url)} : {}), file: `style/${x}/style.md`};
+          }) : [];
+          return {guides, youtube: existsSync(join(d, 'youtube-channel.md')), brief: existsSync(join(root, 'brief.md'))};
+        })(),
         accounts: {claude: st.available ? (st.signedIn ? `Signed in${st.auth ? ` · ${st.auth}` : ''}` : 'Not signed in (claude auth login)') : 'Not installed', codex: ag('codex'), agy: ag('agy')}});
     }
     if (parts[3] === 'profile' && req.method === 'PUT') {
@@ -415,6 +450,21 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       if (text.length > 100_000) throw new HttpError(413, 'too long');
       writeFileSync(join(root, 'CLAUDE.md'), text.endsWith('\n') ? text : text + '\n');
       return send(res, 200, {ok: true});
+    }
+    // Claude rewrites the instructions from the brief, the style guides and the YouTube channel; the owner reviews and saves.
+    if (parts[3] === 'instructions-draft' && req.method === 'POST') {
+      const b = await readBody(req);
+      const m = channelMaterial(root);
+      const text = await claudeOnce(claudeRun(root), instructionsPrompt(m, typeof b.ask === 'string' ? b.ask : undefined), root).catch((e) => { throw new HttpError(502, (e as Error).message); });
+      return send(res, 200, {text: withSection(m.instructions || `# ${ch.name}\n`, markdownFrom(text)), sources: {brief: !!m.brief, youtube: !!m.youtube, styles: m.styles.map((x) => x.id)}});
+    }
+    // Example videos and the owner's YouTube channel → style guides (a channel job: vp style).
+    if (parts[3] === 'style' && req.method === 'POST') {
+      const b = await readBody(req);
+      const src = typeof b.url === 'string' ? b.url.trim() : '';
+      if (b.youtube === true) { needYoutube(ch); return send(res, 200, {ok: true, job: tools.start({channel: parts[2], root, ch, slug: CHANNEL_JOBS, label: 'Read my YouTube channel', args: ['style', 'youtube']})}); }
+      if (!/^https?:\/\/\S+$/.test(src)) throw new HttpError(400, 'url: a link to the example video (YouTube or any page yt-dlp can read)');
+      return send(res, 200, {ok: true, job: tools.start({channel: parts[2], root, ch, slug: CHANNEL_JOBS, label: 'Study an example video', args: ['style', 'add', src]})});
     }
     if (parts[3] === 'keys' && parts[4] && req.method === 'PUT') {
       if (!KEY_CATALOGUE.some((k) => k.name === parts[4])) throw new HttpError(400, `unknown key ${parts[4]}`);

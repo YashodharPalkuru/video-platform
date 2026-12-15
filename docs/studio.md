@@ -78,6 +78,20 @@ search the web and start helpers. It may not commit, push, run anything with `--
 `vp studio --remote` (Tailscale, https, your tailnet login) or `--lan` (same Wi-Fi, paired once by QR code). Setup ›
 Phones and tablets shows the address and code. See [devices.md](devices.md).
 
+## A new channel, and learning from example videos
+
+**New channel** starts as a conversation: say (tap the mic) or type what the channel is about, who it is for and what you
+want it to do for them. Claude drafts the name, handle, audience and first instructions in about 10 seconds; you change
+anything, optionally add links to example videos, and make the channel. Your words are kept as `brief.md`.
+
+**Setup › Learn from example videos:** paste a video whose style you like. The studio downloads it (`yt-dlp`, 720p at
+most), makes contact sheets, takes the transcript from its captions or Whisper, and Claude writes
+`style/<id>/style.md`: structure and hook, script and voice, look, sound, what to borrow and what never to copy. The
+downloaded video is deleted afterwards. **Read my YouTube channel** (once YouTube is connected) saves your channel's
+description and recent titles as `style/youtube-channel.md`. Every video reads the style guides (a "Style references"
+line in CLAUDE.md), and **Rewrite with Claude** folds the brief, the guides and the YouTube notes into the instructions
+for you to read and save. The same from a terminal: `vp style add <link|file>`, `vp style youtube`, `vp style list`.
+
 ## Talking instead of typing
 
 The message box works like ChatGPT's. When it is empty, its one main button is the mic. Tap it and talk: a timer and

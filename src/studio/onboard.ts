@@ -1,0 +1,121 @@
+/**
+ * Channel onboarding with Claude: the owner talks about the channel (typed or dictated), Claude drafts its name,
+ * audience and instructions; example videos become style guides (style/<id>/style.md); the instructions can be
+ * rewritten from the brief, the style guides and the owner's YouTube channel. Claude runs read-only, once per ask,
+ * on the owner's Claude plan, and only returns text: the studio writes the files.
+ */
+import {spawn} from 'node:child_process';
+import {existsSync, readdirSync, readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {claudeArgs, claudeEnv, readStreamLine} from './claude';
+
+export type ClaudeRun = {bin: string; promptsFlag?: boolean; model?: string};
+
+/** One read-only Claude run → its final answer. */
+export const claudeOnce = (run: ClaudeRun, prompt: string, cwd: string, addDirs: string[] = [], timeoutMs = 6 * 60_000) =>
+  new Promise<string>((resolve, reject) => {
+    const args = claudeArgs({prompt, addDirs, promptsFlag: !!run.promptsFlag, readOnly: true, ...(run.model ? {model: run.model} : {})});
+    const child = spawn(run.bin, args, {cwd, env: claudeEnv(process.env), stdio: ['ignore', 'pipe', 'pipe']});
+    let buf = '', result: string | undefined, failed = false, err = '';
+    const t = setTimeout(() => child.kill('SIGINT'), timeoutMs);
+    child.stdout.on('data', (b: Buffer) => {
+      buf += b.toString();
+      const lines = buf.split('\n'); buf = lines.pop() ?? '';
+      for (const l of lines) { const e = readStreamLine(l); if (e.result !== undefined) { result = e.result; failed = !!e.error; } }
+    });
+    child.stderr.on('data', (b: Buffer) => { err = b.toString().trim().split('\n').at(-1) ?? err; });
+    child.on('error', (e) => { clearTimeout(t); reject(new Error(`could not start Claude: ${e.message}`)); });
+    child.on('close', (code) => {
+      clearTimeout(t);
+      if (buf.trim()) { const e = readStreamLine(buf); if (e.result !== undefined) { result = e.result; failed = !!e.error; } }
+      if (result === undefined || failed) reject(new Error(`Claude did not answer${result ? `: ${result.slice(0, 200)}` : err ? `: ${err}` : ` (exit ${code})`}`));
+      else resolve(result);
+    });
+  });
+
+/** The first ```json block (or the whole answer) as an object. */
+export const jsonFrom = (text: string): Record<string, unknown> => {
+  const m = text.match(/```json\s*([\s\S]*?)```/) ?? text.match(/(\{[\s\S]*\})/);
+  if (!m) throw new Error('Claude did not return the channel as JSON');
+  return JSON.parse(m[1]);
+};
+/** The first ```markdown block, else the answer itself. */
+export const markdownFrom = (text: string) => (text.match(/```(?:markdown|md)\s*([\s\S]*?)```/)?.[1] ?? text).trim();
+
+export type ChannelDraft = {name: string; handle?: string; niche: string; level: string; country?: string; instructions: string};
+export const toDraft = (o: Record<string, unknown>): ChannelDraft => {
+  const s = (k: string, max = 200) => (typeof o[k] === 'string' ? (o[k] as string).trim().slice(0, max) : '');
+  const country = s('country', 2).toUpperCase();
+  const handle = s('handle', 40).replace(/^@?/, '@').replace(/[^@\w.-]/g, '');
+  return {name: s('name', 80) || 'New channel', niche: s('niche', 120), level: s('level', 120) || 'Curious adults',
+    ...(handle.length > 1 ? {handle} : {}), ...(/^[A-Z]{2}$/.test(country) ? {country} : {}), instructions: s('instructions', 8000)};
+};
+
+const INSTRUCTIONS_SHAPE = `Write the instructions as Markdown the studio's Claude reads before every video of this channel:
+short sections with headings: "Who it is for", "What a video does" (the promise and the feeling), "How we explain"
+(openings, examples, analogies, units, what to avoid), "Voice and words" (tone, sentence length, words to use or avoid),
+"Look" (only if the owner or a style guide says something about it), "Never". Plain words, concrete rules, under 450
+words. Use only what the owner and the material below say or clearly imply: do not invent facts about the channel.`;
+
+/** CHANNEL_DRAFT: from the owner's own words to name, audience and first instructions. */
+export const channelDraftPrompt = (brief: string) => `CHANNEL_DRAFT
+You are setting up a new YouTube explainer channel in the video studio. The owner described it in their own words
+(often dictated, so expect filler words and loose grammar):
+
+<owner_brief>
+${brief.trim().slice(0, 6000)}
+</owner_brief>
+
+Return ONLY a \`\`\`json block with these keys:
+- "name": the channel name the owner gave, or a short fitting one (2-4 words)
+- "handle": a YouTube handle like @name, or "" if none fits
+- "niche": what the channel explains, under 12 words
+- "level": who it is for, under 12 words
+- "country": the 2-letter country of the main audience if the owner says or clearly implies it, else ""
+- "instructions": ${INSTRUCTIONS_SHAPE.replace(/\n/g, ' ')}
+Do not read or change any files.`;
+
+/** Everything the channel knows about itself, for a rewrite of its instructions. */
+export const channelMaterial = (root: string) => {
+  const read = (p: string) => (existsSync(p) ? readFileSync(p, 'utf8').trim() : '');
+  const styles = existsSync(join(root, 'style')) ? readdirSync(join(root, 'style')).filter((d) => existsSync(join(root, 'style', d, 'style.md'))) : [];
+  return {
+    brief: read(join(root, 'brief.md')),
+    instructions: read(join(root, 'CLAUDE.md')),
+    youtube: read(join(root, 'style', 'youtube-channel.md')),
+    styles: styles.map((d) => ({id: d, text: read(join(root, 'style', d, 'style.md'))})),
+  };
+};
+
+/** INSTRUCTIONS_DRAFT: a new "How this channel explains" from the brief, the style guides and the YouTube channel. */
+export const instructionsPrompt = (m: ReturnType<typeof channelMaterial>, ask?: string) => `INSTRUCTIONS_DRAFT
+Rewrite this channel's instructions for the video studio's Claude.
+
+${m.brief ? `<owner_brief>\n${m.brief.slice(0, 6000)}\n</owner_brief>\n` : ''}
+<current_instructions>
+${m.instructions.slice(0, 12000) || '(none yet)'}
+</current_instructions>
+${m.youtube ? `\n<youtube_channel>\n${m.youtube.slice(0, 6000)}\n</youtube_channel>\n` : ''}${m.styles.map((s) => `\n<style_guide from="${s.id}">\n${s.text.slice(0, 6000)}\n</style_guide>\n`).join('')}
+${ask ? `The owner asks: ${ask.slice(0, 2000)}\n` : ''}
+${INSTRUCTIONS_SHAPE}
+Style guides are studies of example videos: take their approach (structure, pace, kind of pictures, voice), never their
+words, characters or branding. Keep any rule from the current instructions that the owner wrote and nothing contradicts.
+Return ONLY a \`\`\`markdown block with the body of the "How this channel explains" section (no top-level heading).`;
+
+/** STYLE_GUIDE: Claude studies one example video from its contact sheets, transcript and measures. */
+export const styleGuidePrompt = (o: {dir: string; title: string; url?: string; channel?: string; seconds?: number; sheets: string[]; transcript: boolean; measures?: string}) => `STYLE_GUIDE
+Study an example video the owner wants their channel to learn from, and write a style guide for it.
+
+Video: ${o.title}${o.channel ? ` (by ${o.channel})` : ''}${o.url ? `, ${o.url}` : ''}${o.seconds ? `, ${Math.round(o.seconds)} s` : ''}
+Folder: ${o.dir}
+- Contact sheets (frames in time order, left to right, top to bottom; the time is under each frame): ${o.sheets.map((s) => `${o.dir}/${s}`).join(', ')}
+${o.transcript ? `- What is said: ${o.dir}/transcript.txt\n` : '- No transcript (no speech found)\n'}${o.measures ? `- Measured pace:\n${o.measures}\n` : ''}
+Read every contact sheet and the transcript. Then return ONLY a \`\`\`markdown block with these sections:
+## At a glance (format, length, who it is for, the promise in one line)
+## Structure (the opening and hook in the first 15 s, then each part with rough times, how it ends)
+## Script and voice (sentence length, tone, how it asks questions, analogies, numbers and units; 3 short example lines in your own words that show the pattern)
+## Look (palette, type, what fills the screen: footage, diagrams, 3D, text; how often the picture changes; motion)
+## Sound (voice, music bed, sound effects), only as far as the transcript and measures show it
+## Do this on our channel (8-12 concrete rules to borrow)
+## Do not copy (their words, characters, logos, music; anything that is theirs alone)
+Describe; do not quote more than a few words of the video. Do not change any files.`;

@@ -56,7 +56,7 @@ export const cleanTranscript = (s: string) => s.replace(/\[[^\]]*\]|\([^)]*(musi
 
 let queue: Promise<unknown> = Promise.resolve();
 /** Audio bytes from the browser → text. One at a time (the model takes most of the memory on an 8 GB Mac). */
-export const transcribe = (audio: Buffer, lang?: string, live = false) => {
+export const transcribe = (audio: Buffer, lang?: string, live = false, timeoutMs = 120_000) => {
   const job = queue.then(async () => {
     const st = dictationStatus();
     if (!st.ready) throw Object.assign(new Error(`dictation is not set up on the studio computer: ${st.fix} ${st.command}`), {code: 409});
@@ -66,7 +66,7 @@ export const transcribe = (audio: Buffer, lang?: string, live = false) => {
       writeFileSync(inF, audio);
       const ff = await run('ffmpeg', ['-v', 'error', '-y', '-i', inF, '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', wav], 60_000);
       if (ff.code !== 0) throw new Error(`could not read the recording: ${ff.err.trim().split('\n').at(-1) ?? 'ffmpeg failed'}`);
-      const w = await run(st.bin!, ['-m', live && !process.env.STUDIO_WHISPER_MODEL ? whisperLiveModel() : st.model, '-f', wav, '-l', whisperLang(lang), '-nt', '-np'], 120_000);
+      const w = await run(st.bin!, ['-m', live && !process.env.STUDIO_WHISPER_MODEL ? whisperLiveModel() : st.model, '-f', wav, '-l', whisperLang(lang), '-nt', '-np'], timeoutMs);
       if (w.code !== 0) throw new Error(`whisper failed: ${w.err.trim().split('\n').at(-1) ?? `exit ${w.code}`}`);
       return cleanTranscript(w.out);
     } finally { rmSync(dir, {recursive: true, force: true}); }
