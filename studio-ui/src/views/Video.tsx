@@ -183,6 +183,7 @@ function Block({b, i, v, file, zoom, busy, onPick, onPublish, stale: newer, repl
               {o.note ? <span className="mono sm">{o.note}</span> : null}
               {o.voice && !b.picked && !stale ? <span className="mono sm">Picking makes the full voice (paid)</span> : null}
               {o.music && !b.picked && !stale ? <span className="mono sm">Picking makes this track with ElevenLabs Music (paid)</span> : null}
+              {o.audit && !b.picked && !stale ? <span className="mono sm">{o.audit} round{o.audit > 1 ? 's' : ''} of fixes, then a last scoring round · 3 auditors each, on your Claude plan</span> : null}
               {!b.picked && !stale ? (
                 <button className={`btn${o.recommended ? ' red' : ''}`} disabled={busy || !!sending}
                   onClick={() => { if (o.voice && !confirm(`Make the full voice with "${o.title}"? This uses your ElevenLabs credits.`)) return;

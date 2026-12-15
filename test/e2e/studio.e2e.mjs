@@ -134,7 +134,7 @@ const prepare = (root) => {
   mkdirSync(join(dst, 'out/studio/chat'), {recursive: true});
   writeFileSync(join(dst, 'out/studio/chat', `${SLUG}.json`), JSON.stringify(seedChat(), null, 1));
   writeFileSync(join(dst, 'videos', SLUG, 'picks.json'), JSON.stringify({topic: {title: 'Turbine blades', at: '2026-12-14T10:00:00Z'}, story: {title: 'Puzzle', at: '2026-12-14T10:20:00Z'},
-    voice: {title: 'Brian', at: '2026-12-14T11:00:00Z'}, look: {title: 'Real to blueprint', at: '2026-12-14T11:30:00Z'}, review: {title: 'Approve as is', at: '2026-12-14T23:15:22Z'}}, null, 2));
+    voice: {title: 'Brian', at: '2026-12-14T11:00:00Z'}, look: {title: 'Real to blueprint', at: '2026-12-14T11:30:00Z'}, review: {title: 'Approve as is', at: '2026-12-14T23:15:22Z'}, audit: {title: 'Skip', skipped: true, at: '2026-12-14T23:16:00Z'}}, null, 2));
   writeFileSync(join(dst, 'ledger/voice-credits.jsonl'), LEDGER.map((e) => JSON.stringify(e)).join('\n') + '\n');
   writeFileSync(join(dst, 'performance/history.csv'), 'slug,publish_date,format,length_s,topic_type,views_7d,views_28d,impressions_7d,ctr_7d,ret_30s,avd_s,avg_pct,rel_retention,subs_7d,top_traffic_source,thumbnail_variant,notes,lang\n' +
     `${SLUG},2026-12-01,long,80,how,5000,12345,1,1,1,1,41,1,1,search,a,,en\n`);
@@ -238,7 +238,7 @@ describe('vp studio e2e', {skip}, () => {
     });
     it('video view: rail read from the files matches `vp explainer status --json`', async () => {
       const v = await video();
-      assert.equal(v.steps.length, 12);
+      assert.equal(v.steps.length, 13);
       const cli = spawnSync(process.execPath, [VP, '--channel', chan, 'explainer', 'status', SLUG, '--json'], {cwd: chan, encoding: 'utf8'});
       assert.equal(cli.status, 0, cli.stderr);
       assert.deepEqual(v.steps.map((s) => [s.id, s.state]), JSON.parse(cli.stdout).map((s) => [s.id, s.state]));
@@ -649,6 +649,36 @@ describe('vp studio e2e', {skip}, () => {
       assert.match(job.log.join('\n'), /no ELEVENLABS_API_KEY/);
       await idle();
     });
+    it('audit loop: "skip" records the step; 1 loop = auditors, Claude fixes and rebuilds, a last scoring round; the rail and panel show the trend', {timeout: 420000}, async () => {
+      const f = join(chan, 'out/studio/chat', `${SLUG}.json`);
+      const add = (id, options) => { const st = JSON.parse(readFileSync(f, 'utf8')); st.messages.push({id, role: 'claude', at: new Date().toISOString(), status: 'done', text: 'Audit?', blocks: [{kind: 'pick', step: 'audit', options}]}); writeFileSync(f, JSON.stringify(st)); };
+      const picksF = join(chan, 'videos', SLUG, 'picks.json');
+      // "Run the audit" alone does not finish the step (the loops question comes next).
+      add('c-audit-q', [{id: 'yes', title: 'Run the audit'}, {id: 'no', title: 'Skip', audit: 0}]);
+      assert.equal((await api('POST', `${V()}/pick`, {message: 'c-audit-q', block: 0, option: 'yes'})).status, 200);
+      await idle();
+      assert.equal(JSON.parse(readFileSync(picksF, 'utf8')).audit, undefined);
+      add('c-audit-n', [{id: '1', title: '1 loop', audit: 1}, {id: '2', title: '2 loops', audit: 2}]);
+      assert.equal((await api('POST', `${V()}/pick`, {message: 'c-audit-n', block: 0, option: '1'})).status, 200);
+      const done = await waitFor('audit loop done', async () => { const l = JSON.parse(readFileSync(join(chan, 'videos', SLUG, 'audit', 'loop.json'), 'utf8')); return l.phase === 'done' && l; }, 400000, 1000);
+      assert.deepEqual(done.rounds.map((r) => r.overall), [6, 8]);
+      assert.equal(done.rounds[0].reports.length, 3);
+      assert.ok(existsSync(join(chan, 'videos', SLUG, 'audit', 'round-1', 'sheet-1.png')));
+      assert.match(readFileSync(join(chan, 'videos', SLUG, 'audit', 'round-2', 'brief-a.md'), 'utf8'), /This is round 2/);
+      const labels = (await video()).jobs.map((j) => j.label);
+      for (const l of ['Audit round 1', 'Build the video', 'Audit round 2']) assert.ok(labels.includes(l), `${l} in ${labels}`);
+      assert.match(fakeRuns().map((r) => r.prompt).join('\n'), /Read every report[\s\S]*The audit loop is done\. Overall scores by round \(median of the panel\): 6 → 8/);
+      assert.match(JSON.parse(readFileSync(picksF, 'utf8')).audit.title, /1 audit loop: 6 → 8/);
+      await idle();
+      const step = (await video()).steps.find((x) => x.id === 'audit');
+      assert.equal(step.state, 'done');
+      assert.equal(step.detail, '1 loop: 6.0 → 8.0');
+      const d = (await api('GET', `${V()}/steps/audit`)).json;
+      assert.match(d.text, /\| \*\*overall\*\* \| 6 \| 8 \|/);
+      // Leave the job lane as the later tests expect it (it shows the latest six).
+      const jd = join(chan, 'out', 'studio', 'jobs');
+      for (const x of readdirSync(jd)) if (/\.json$/.test(x) && /"label": ?"(Audit round \d|Build the video|Make music)"/.test(readFileSync(join(jd, x), 'utf8'))) rmSync(join(jd, x));
+    });
     it('[BUG-07] a pick refused because Claude is busy is not recorded', async () => {
       // a fresh waiting card
       const f = join(chan, 'out/studio/chat', `${SLUG}.json`);
@@ -774,11 +804,11 @@ describe('vp studio e2e', {skip}, () => {
       const v = await idle(slug);
       const div = v.chat.messages.find((m) => m.round);
       assert.equal(div.text, 'Round 2 · back to Story');
-      assert.match(fakeRuns().at(-1).prompt, /^Redo the story step: go back to it and do it again with me\. Then redo, in order, what depends on it: Shots, Voice, Soundtrack, Images, Build, Review, Publish, Shorts\./);
+      assert.match(fakeRuns().at(-1).prompt, /^Redo the story step: go back to it and do it again with me\. Then redo, in order, what depends on it: Shots, Voice, Soundtrack, Images, Build, Review, Audit, Publish, Shorts\./);
       const d = (await api('GET', `${B()}/videos/${slug}/steps/voice`)).json;
       assert.deepEqual(d.from, ['Shots']);
       assert.deepEqual(d.feeds, ['Build']);
-      assert.deepEqual(d.redoes, ['Build', 'Review', 'Publish', 'Shorts']);
+      assert.deepEqual(d.redoes, ['Build', 'Review', 'Audit', 'Publish', 'Shorts']);
       assert.equal((await api('GET', `${B()}/videos/${slug}/steps/nope`)).status, 404);
     });
     it('[BUG-18] a new video (no shots.json yet) offers only the explainer panels', async () => {
@@ -873,13 +903,13 @@ describe('vp studio e2e', {skip}, () => {
   });
 
   describe('UI: a video', () => {
-    it('rail: 12 steps with states from the files; the waiting step has the red dot; "You pick"/"Auto" labels', async () => {
+    it('rail: 13 steps with states from the files; the waiting step has the red dot; "You pick"/"Auto" labels', async () => {
       await page.goto(`${A.url}/#/${CH}/${SLUG}`);
       await page.locator('.rail .step').first().waitFor();
       const steps = page.locator('.rail .step');
-      assert.equal(await steps.count(), 12);
+      assert.equal(await steps.count(), 13);
       const api_ = await video();
-      for (let i = 0; i < 12; i++) assert.match(await steps.nth(i).getAttribute('class'), new RegExp(`\\b${api_.steps[i].state}\\b`));
+      for (let i = 0; i < 13; i++) assert.match(await steps.nth(i).getAttribute('class'), new RegExp(`\\b${api_.steps[i].state}\\b`));
       const pub = steps.filter({hasText: 'Publish'});
       assert.equal(await pub.getAttribute('aria-current'), 'step');
       await pub.getByLabel('waiting for you').waitFor();
@@ -898,7 +928,7 @@ describe('vp studio e2e', {skip}, () => {
       assert.match(await panel.innerText(), /Made from\s+Shots/i);
       assert.match(await panel.innerText(), /Feeds\s+Build/i);
       await panel.getByRole('button', {name: 'Redo this step'}).click();
-      assert.match(await panel.innerText(), /redone after it, in order: Build, Review, Publish, Shorts/);
+      assert.match(await panel.innerText(), /redone after it, in order: Build, Review, Audit, Publish, Shorts/);
       await panel.getByRole('button', {name: 'Cancel'}).click();
       await panel.getByRole('button', {name: 'Close the step'}).click();
       await page.locator('.lane[aria-label="Running for you"]').waitFor();
@@ -1405,7 +1435,7 @@ describe('vp studio e2e', {skip}, () => {
     it('keyboard: the steps, pick buttons and Analytics rows are buttons/focusable', async () => {
       await page.goto(`${A.url}/#/${CH}/${SLUG}`);
       await page.locator('.rail .step').first().waitFor();
-      assert.equal(await page.locator('.rail button.step').count(), 12);
+      assert.equal(await page.locator('.rail button.step').count(), 13);
       await page.goto(`${A.url}/#/_analytics/${CH}`);
       const row = page.locator('table.t tbody tr').first();
       await row.waitFor();

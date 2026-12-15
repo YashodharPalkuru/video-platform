@@ -23,6 +23,7 @@ import type {ChannelProfile, ChatBlock, Models, NewChannel, PickOption, VideoSum
 import {listVideos, loadChannelAt, safePath, videoTitle} from '../src/studio/channels';
 import {explainerFiles} from '../src/explainer/files';
 import {CHAT_STEPS, chatStepOf, downstreamOf, holdAt, railLine, STEP_FROM, stepViews} from '../src/explainer/progress';
+import {auditLine, type AuditLoop} from '../src/explainer/audit';
 import {pickMessage} from '../src/studio/director';
 import {writeJson} from '../src/studio/json';
 import {channelAnalytics} from '../src/studio/analytics';
@@ -182,11 +183,55 @@ const withSection = (md: string, body: string, heading = '## How this channel ex
   const next = rest.search(/\n## /);
   return `${md.slice(0, i)}${heading}\n\n${body.trim()}\n${next >= 0 ? rest.slice(next) : ''}`;
 };
+/**
+ * The audit loop: an audit round ends -> Claude fixes what the auditors agree on and rebuilds (a run block); that build
+ * ends -> the next round starts by itself, until the owner's number of loops (plus one last round that only scores).
+ * Returns true when it handled the job.
+ */
+const auditStep = (c: Ctx, j: {id: string; label: string; status: string; log: string[]; code?: number | null}): boolean => {
+  const f = files(c.root, c.ch, c.slug), lf = at(c.root, f.auditLoop);
+  const l = readJson(lf) as AuditLoop | undefined;
+  if (!l || l.phase === 'done' || l.phase === 'stopped') return false;
+  const tail = j.log.slice(-4).join('\n');
+  if (/^Audit round \d+$/.test(j.label)) {
+    if (j.status !== 'done') {
+      writeJson(lf, {...readJson(lf), phase: 'stopped'});
+      if (j.status === 'stopped') { chat.note(c, `You stopped the audit loop at round ${l.round}.`); return true; }
+      chat.queue(c, `The studio's job failed: ${j.label} (exit ${j.code}).\n${tail}\nThe audit loop stopped. In one or two sentences, say what went wrong and what the owner can do. Wait for them.`);
+      return true;
+    }
+    const cur = readJson(lf) as AuditLoop;
+    const r = cur.rounds.find((x) => x.round === l.round);
+    const trend = cur.rounds.map((x) => x.overall ?? '?').join(' → ');
+    if (l.round > l.loops) {
+      const picksF = at(c.root, f.picks), picks = readJson(picksF) ?? {};
+      picks.audit = {title: `${l.loops} audit loop${l.loops > 1 ? 's' : ''}: ${trend}`, at: new Date().toISOString()};
+      writeJson(picksF, picks);
+      writeJson(lf, {...cur, phase: 'done'});
+      chat.queue(c, `The studio finished: ${j.label}, the last one (it only scores the final video).\n${tail}\nThe audit loop is done. Overall scores by round (median of the panel): ${trend}. Reports: videos/${c.slug}/audit/round-N/. Show the owner the final video (a show block), the scores per round in a short table, what changed in each loop, and anything the auditors still name that you did not fix and why. Then go on to Publish.`);
+      return true;
+    }
+    writeJson(lf, {...cur, phase: 'fixing'});
+    chat.queue(c, `The studio finished: ${j.label} (loop ${l.round} of ${l.loops}).\n${tail}\nRead every report in videos/${c.slug}/audit/round-${l.round}/ (report-a.md …; summary.json has the panel's medians${r?.overall !== undefined ? `, overall ${r.overall}` : ''}). Fix what at least two auditors name, high severity first; something only one names, fix only if you agree on looking at the frames. Do not ask the owner: this loop is theirs already. Write in two or three lines what you are changing, make the changes (shots.json, images with a run block for images if needed), then end with a run block {"tool": "build"}. The next audit round starts by itself when the build ends.`);
+    return true;
+  }
+  if (j.label === 'Build the video' && l.phase === 'fixing') {
+    if (j.status !== 'done') return false;
+    const next = l.round + 1;
+    writeJson(lf, {...l, round: next, phase: 'auditing'});
+    const job = tools.start({...c, label: `Audit round ${next}`, args: ['explainer', 'audit', c.slug, '--round', String(next)]});
+    chat.note(c, `The fixed video is built. ${next > l.loops ? 'Last audit round: it scores the final video' : `Audit loop ${next} of ${l.loops}`}: the auditors are looking (job ${job.id}).`, job.id);
+    return true;
+  }
+  return false;
+};
+
 /** When a tool the owner started finishes, Claude hears about it and carries on (voice made → images, upload done → Shorts). */
 const tools = new Tools({platform: PLATFORM, onDone: (j, root, ch) => {
   const id = channels().find((c) => c.root === root)?.id;
   if (!id || j.slug === CHANNEL_JOBS) return;
   const c: Ctx = {channel: id, root, ch, slug: j.slug};
+  if (auditStep(c, j)) return;
   const tail = j.log.slice(-4).join('\n');
   const msg = j.status === 'done' ? `The studio finished: ${j.label}.\n${tail}` : j.status === 'stopped' ? `You stopped: ${j.label}.` : `The studio's job failed: ${j.label} (exit ${j.code}).\n${tail}`;
   // Only steps of the video's own flow wake Claude; a panel's check or dry run, or a job you stopped, just leaves a note.
@@ -302,6 +347,15 @@ const stepDetail = (root: string, ch: Channel, slug: string, id: string): StepDe
     if (mj?.file && existsSync(at(root, mj.file))) d.audio = mj.file;
     say([mj?.title && `**${mj.title}**`, mj?.source && `From: ${mj.source}${mj.url ? ` (${mj.url})` : ''}`, mj?.licence && `Licence: ${mj.licence}`, mj?.credit && `Credit in the description: ${mj.credit}`].filter(Boolean).join('\n\n'));
   }
+  if (id === 'audit' && ex(f.auditLoop)) {
+    const l = readJson(at(root, f.auditLoop)) as AuditLoop | undefined;
+    if (l?.rounds.length) {
+      const keys = [...new Set(l.rounds.flatMap((r) => Object.keys(r.scores)))].filter((k) => k !== 'overall');
+      say([`${l.loops} loop${l.loops > 1 ? 's' : ''} asked · ${auditLine(l, false)}`,
+        `| | ${l.rounds.map((r) => `Round ${r.round}`).join(' | ')} |\n|---|${l.rounds.map(() => '---').join('|')}|\n| **overall** | ${l.rounds.map((r) => r.overall ?? '–').join(' | ')} |\n${keys.map((k) => `| ${k} | ${l.rounds.map((r) => r.scores[k] ?? '–').join(' | ')} |`).join('\n')}`,
+        ...l.rounds.flatMap((r) => r.reports.slice(0, 1).map((p) => `**Round ${r.round}, auditor A:**\n\n${firstChars(at(root, `${f.dir}/${p}`), 6000) ?? ''}`))].join('\n\n'));
+    } else if (l) say(auditLine(l, false));
+  }
   if (id === 'publish') say(firstChars(at(root, f.pack), FULL));
   if (id === 'shorts') {
     const cuts: {id: string; from?: number | string; to?: number | string; hook?: string; focus?: string}[] = readJson(at(root, f.cuts))?.cuts ?? [];
@@ -313,14 +367,14 @@ const stepDetail = (root: string, ch: Channel, slug: string, id: string): StepDe
 };
 const railOf = (root: string, ch: Channel, slug: string) => {
   const f = files(root, ch, slug);
-  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
+  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
   return stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p)));
 };
 const videoView = (channel: string, root: string, ch: Channel, slug: string): VideoView => {
   const f = files(root, ch, slug);
   if (!existsSync(at(root, f.dir))) throw new HttpError(404, `no video ${slug}`);
   const c: Ctx = {channel, root, ch, slug};
-  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
+  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
   const rec = existsSync(at(root, f.record)) ? readRecord(at(root, f.record)).uploads[ch.baseLanguage] : undefined;
   const cuts: {id: string; title?: string; from: number; to: number; uploaded?: string}[] = readJson(at(root, f.cuts))?.cuts ?? [];
   const chatState = chat.view(c);
@@ -342,7 +396,7 @@ const videoSummary = (channel: string, root: string, ch: Channel, slug: string):
   const s = chat.get(c);
   const last = [...s.messages].reverse().find((m) => m.role === 'claude');
   const waiting = !!last && last.status === 'done' && !!last.blocks?.some((b) => b.kind === 'pick' && !b.picked);
-  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
+  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
   const now = stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p))).find((x) => x.state === 'now');
   const rec = existsSync(at(root, f.record)) ? readRecord(at(root, f.record)).uploads[ch.baseLanguage] : undefined;
   return {slug, title: videoTitle(at(root, f.dir), slug), updated: Math.max(mtime(at(root, f.dir)), last ? Date.parse(last.at) : 0), ...(now ? {now: now.name} : {}), waiting, busy: chat.busy(c), ...(rec?.videoId ? {published: true} : {})};
@@ -375,10 +429,24 @@ const pick = (c: Ctx, msgId: string, blockIndex: number, optionId: string) => {
   }
   picks[step] = {title: o.title, option: o.id, at: new Date().toISOString(), ...(o.voice ? {voice: o.voice} : {})};
   if (o.approve) picks.review = {title: o.title, at: new Date().toISOString()};
+  if (o.audit === 0) picks.audit = {title: o.title, skipped: true, at: new Date().toISOString()};
+  // The Audit step is recorded only when skipped or when its loop ends: "yes, audit" alone leads to the loops question.
+  if (step === 'audit' && o.audit !== 0) delete picks[step];
+  if (o.audit) {
+    if (!existsSync(at(c.root, f.video))) throw new HttpError(409, 'build the final video first');
+    if (tools.list(c.root, c.ch, c.slug).some((j) => j.label.startsWith('Audit round') && (j.status === 'running' || j.status === 'queued'))) throw new HttpError(409, 'an audit is already running');
+  }
   mkdirSync(dirname(picksF), {recursive: true});
   writeJson(picksF, picks);
   chat.patch(c, msgId, (x) => { const bb = x.blocks?.[blockIndex]; if (bb?.kind === 'pick') bb.picked = o.id; });
   let extra: string | undefined;
+  if (o.audit) {
+    const l: AuditLoop = {loops: o.audit, round: 1, phase: 'auditing', rounds: [], at: new Date().toISOString()};
+    mkdirSync(dirname(at(c.root, f.auditLoop)), {recursive: true});
+    writeJson(at(c.root, f.auditLoop), l);
+    const job = tools.start({...c, label: 'Audit round 1', args: ['explainer', 'audit', c.slug, '--round', '1']});
+    extra = `The studio started the audit loop: ${o.audit} loop${o.audit > 1 ? 's' : ''} (job ${job.id}). The auditors are looking now; you will get their reports. Wait for them.`;
+  }
   if (o.music) {
     const job = tools.start({...c, label: 'Make music', args: ['explainer', 'music', c.slug, '--make', o.music, '--confirm']});
     extra = `The studio is making this track with ElevenLabs Music now (job ${job.id}); it becomes the soundtrack when done. Meanwhile do what does not need it.`;

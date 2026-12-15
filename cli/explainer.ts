@@ -11,14 +11,15 @@
  *   vp explainer music <slug>                   the channel's music library (music/library.json): file, length, licence
  *   vp explainer music <slug> --use <file>      the video's soundtrack (music.json): the build uses it, the publish step credits it
  *   vp explainer music <slug> --make "<brief>" [--seconds 180] --confirm   a new instrumental track from ElevenLabs Music (paid)
+ *   vp explainer audit <slug> [--round N]       blind audit of the built video: frames + sheets, 3 fresh Claude auditors (your plan), medians
  *   vp explainer build <slug> [--draft]          the video: out/<slug>/<lang>/<slug>-<lang>.mp4 + .srt
  *   vp explainer shorts <slug> [--only <id>]     vertical cuts from shorts/cuts.json: out/<slug>/shorts/
  *   vp explainer setup                           the Python it needs (Pillow), in a private folder
  * Files: src/explainer/files.ts. Shot list format: src/explainer/shots.ts. Render engine: cli/explainer/build.py.
  */
 import {shotTimes as timesOf, type Alignment} from '../src/explainer/timing';
-import {spawnSync} from 'node:child_process';
-import {existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync} from 'node:fs';
+import {spawn, spawnSync} from 'node:child_process';
+import {existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {basename, dirname, join, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -27,6 +28,8 @@ import {loadEnv} from './env';
 import {explainerFiles} from '../src/explainer/files';
 import {ShotList, shotProblems} from '../src/explainer/shots';
 import {narrationKey, stepViews} from '../src/explainer/progress';
+import {auditorBrief, panelScores, sampleEvery, type AuditLoop} from '../src/explainer/audit';
+import {claudeEnv} from '../src/studio/claude';
 import {appendCostEntry} from '../src/ledger/store';
 import {pythonCmd, venvPython} from '../src/host/os';
 import {agentBin} from '../src/agents/setup';
@@ -36,7 +39,7 @@ const [sub, ...rest] = argv;
 const arg = (k: string) => { const i = rest.indexOf(`--${k}`); return i >= 0 ? rest[i + 1] : undefined; };
 const many = (k: string) => rest.flatMap((a, i) => (a === `--${k}` && rest[i + 1] ? [rest[i + 1]] : []));
 const flag = (k: string) => rest.includes(`--${k}`);
-const VALUED = new Set(['--voice', '--out', '--prompt', '--ref', '--only', '--lang', '--use', '--make', '--seconds']);
+const VALUED = new Set(['--voice', '--out', '--prompt', '--ref', '--only', '--lang', '--use', '--make', '--seconds', '--round']);
 const pos = rest.filter((a, i) => !a.startsWith('--') && !VALUED.has(rest[i - 1]));
 const die = (m: string): never => { console.error(m); process.exit(1); };
 const VENV = process.env.VP_EXPLAINER_VENV ?? join(homedir(), '.cache', 'video-platform', 'explainer-py');
@@ -63,7 +66,7 @@ const shotList = () => {
 switch (sub) {
   case 'status': {
     if (!existsSync(f.dir)) die(`no video ${slug} (${f.dir} does not exist)`);
-    const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music') => { const p = f[k]; return existsSync(p) ? readFileSync(p, 'utf8') : undefined; };
+    const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop') => { const p = f[k]; return existsSync(p) ? readFileSync(p, 'utf8') : undefined; };
     const steps = stepViews(f, existsSync, read, (p) => (existsSync(p) ? statSync(p).mtimeMs : 0));
     if (flag('json')) console.log(JSON.stringify(steps, null, 1));
     else for (const s of steps) console.log(`${s.state === 'done' ? '✓' : s.state === 'now' ? '→' : ' '} ${s.name.padEnd(8)} ${s.kind === 'you' ? 'you pick' : 'auto    '} ${s.detail ?? ''}`);
@@ -175,6 +178,64 @@ switch (sub) {
       mkdirSync(dirname(out), {recursive: true});
       py(['short', '--dir', f.dir, '--cut', String(c.id), '--long', f.video, '--out', out]);
     }
+    break;
+  }
+  case 'audit': {
+    // One round of the blind audit: sampled frames and sheets of the final video, then fresh auditors (no other context).
+    if (!existsSync(f.video)) die(`no final video yet (${f.video}): build it first`);
+    const s = shotList();
+    const round = Number(arg('round') ?? 1);
+    if (!Number.isInteger(round) || round < 1 || round > 20) die('--round 1-20');
+    const dir = resolve(f.dir, 'audit', `round-${round}`), frames = join(dir, 'frames');
+    const panel = Math.min(5, Math.max(1, Number((ch as {standard?: {audit?: {panel?: number}}}).standard?.audit?.panel ?? 3)));
+    const seconds = Number(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f.video], {encoding: 'utf8'}).stdout) || 0;
+    if (!seconds) die(`could not read the length of ${f.video}`);
+    const every = sampleEvery(seconds);
+    mkdirSync(frames, {recursive: true});
+    for (const x of readdirSync(frames)) if (x.endsWith('.png')) rmSync(join(frames, x));
+    const ff = (a: string[]) => { const r = spawnSync('ffmpeg', ['-v', 'error', '-y', ...a], {stdio: 'inherit'}); if (r.status !== 0) die('ffmpeg failed'); };
+    ff(['-i', f.video, '-vf', `fps=1/${every},scale=1280:720`, join(frames, 't%03d.png')]);
+    const count = readdirSync(frames).filter((x) => x.endsWith('.png')).length;
+    const sheets: string[] = [];
+    for (let i = 0; i * 36 < count; i++) {
+      const sh = join(dir, `sheet-${i + 1}.png`);
+      ff(['-start_number', String(i * 36 + 1), '-i', join(frames, 't%03d.png'), '-frames:v', '1', '-vf', 'scale=320:180,tile=6x6', sh]);
+      sheets.push(sh);
+    }
+    console.log(`${count} frames (one every ${every} s), ${sheets.length} sheets -> ${dir}`);
+    const narration = s.shots.map((x) => x.line.trim()).join(' ');
+    const bin = agentBin('claude', resolve('..'));
+    const t0 = Date.now();
+    const runs = await Promise.all(Array.from({length: panel}, (_, i) => {
+      const id = String.fromCharCode(97 + i), scratch = join(dir, `extra-${id}`);
+      const brief = auditorBrief({seconds, every, frames, count, sheets, video: f.video, scratch, narration, round, earlier: round > 1 ? 'yes' : undefined});
+      writeFileSync(join(dir, `brief-${id}.md`), brief);
+      console.log(`  auditor ${id}: looking…`);
+      return new Promise<{id: string; ok: boolean; text: string}>((ok) => {
+        const p = spawn(bin, ['-p', brief, '--output-format', 'text', '--allowedTools', 'Read,Glob,Bash(ffmpeg:*),Bash(ffprobe:*)', '--add-dir', dir], {cwd: dir, env: claudeEnv(process.env)});
+        let out = '', err = '';
+        const kill = setTimeout(() => p.kill('SIGTERM'), 20 * 60_000);
+        p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (err += d));
+        p.on('close', (code) => { clearTimeout(kill); ok({id, ok: code === 0 && !!out.trim(), text: code === 0 ? out.trim() : `${out}\n${err}`.trim()}); });
+        p.on('error', (e) => { clearTimeout(kill); ok({id, ok: false, text: e.message}); });
+      });
+    }));
+    const good = runs.filter((r) => r.ok);
+    for (const r of runs) {
+      if (r.ok) writeFileSync(join(dir, `report-${r.id}.md`), r.text + '\n');
+      console.log(`  auditor ${r.id}: ${r.ok ? 'report written' : `failed: ${r.text.slice(0, 200)}`}`);
+    }
+    if (good.length < Math.min(2, panel)) die(`only ${good.length} of ${panel} auditors answered: nothing to go on`);
+    const scores = panelScores(good.map((r) => r.text));
+    const summary = {round, overall: Number.isFinite(scores.overall) ? scores.overall : undefined, scores, reports: good.map((r) => `audit/round-${round}/report-${r.id}.md`), at: new Date().toISOString()};
+    writeFileSync(join(dir, 'summary.json'), JSON.stringify(summary, null, 1) + '\n');
+    // The loop's record (the studio keeps loops and phase; a CLI run without a loop just adds the round).
+    const loopF = f.auditLoop;
+    const loop: AuditLoop = existsSync(loopF) ? readJson(loopF) : {loops: 0, round, phase: 'done', rounds: [], at: new Date().toISOString()};
+    loop.rounds = [...loop.rounds.filter((r) => r.round !== round), summary].sort((a, b) => a.round - b.round);
+    writeFileSync(loopF, JSON.stringify(loop, null, 1) + '\n');
+    appendCostEntry(ledger, {at: new Date().toISOString(), provider: 'claude-plan', kind: 'audit', slug, lang, scene: `audit round ${round}`, seconds: Math.round((Date.now() - t0) / 1000), usd: 0});
+    console.log(`ok round ${round}: ${good.length} reports, overall ${summary.overall ?? '?'} (median)${Object.entries(scores).filter(([k]) => k !== 'overall').map(([k, v]) => `, ${k} ${v}`).join('')}`);
     break;
   }
   case 'music': {
