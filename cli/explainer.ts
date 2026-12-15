@@ -1,0 +1,258 @@
+/**
+ * The explainer tools: the boring, exact work under the studio's chat (Claude decides, these do).
+ *   vp explainer status <slug> [--json]          which steps are done (the studio's left rail)
+ *   vp explainer check <slug>                    shots.json against its schema and files
+ *   vp explainer sample "<text>" --voice <id> --out <file.mp3>   a short voice sample (≤ 300 characters)
+ *   vp explainer voice <slug> --voice <id> --confirm             the whole story, with word timings (paid)
+ *   vp explainer times <slug>                    redo shot timings from the saved voice (free: after editing shot lines' punctuation)
+ *   vp explainer image <slug> --out <rel.png> --prompt "..." [--ref <rel.png>]...   one image (owner's plan: Codex, or agy per explainer.images)
+ *   vp explainer images <slug> [--only <id,id>]  every shot image that is missing (from shots.json picture + look)
+ *   vp explainer sheet <slug>                    16-frame contact sheet, for Claude to check before the owner sees it
+ *   vp explainer build <slug> [--draft]          the video: out/<slug>/<lang>/<slug>-<lang>.mp4 + .srt
+ *   vp explainer shorts <slug> [--only <id>]     vertical cuts from shorts/cuts.json: out/<slug>/shorts/
+ *   vp explainer setup                           the Python it needs (Pillow), in a private folder
+ * Files: src/explainer/files.ts. Shot list format: src/explainer/shots.ts. Render engine: cli/explainer/build.py.
+ */
+import {shotTimes as timesOf, type Alignment} from '../src/explainer/timing';
+import {spawnSync} from 'node:child_process';
+import {existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync} from 'node:fs';
+import {homedir} from 'node:os';
+import {basename, dirname, join, relative, resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {loadChannel, PUBLIC} from './channel';
+import {loadEnv} from './env';
+import {explainerFiles} from '../src/explainer/files';
+import {ShotList, shotProblems} from '../src/explainer/shots';
+import {stepViews} from '../src/explainer/progress';
+import {appendCostEntry} from '../src/ledger/store';
+import {pythonCmd, venvPython} from '../src/host/os';
+import {agentBin} from '../src/agents/setup';
+
+const argv = process.argv.slice(2);
+const [sub, ...rest] = argv;
+const arg = (k: string) => { const i = rest.indexOf(`--${k}`); return i >= 0 ? rest[i + 1] : undefined; };
+const many = (k: string) => rest.flatMap((a, i) => (a === `--${k}` && rest[i + 1] ? [rest[i + 1]] : []));
+const flag = (k: string) => rest.includes(`--${k}`);
+const VALUED = new Set(['--voice', '--out', '--prompt', '--ref', '--only', '--lang']);
+const pos = rest.filter((a, i) => !a.startsWith('--') && !VALUED.has(rest[i - 1]));
+const die = (m: string): never => { console.error(m); process.exit(1); };
+const VENV = process.env.VP_EXPLAINER_VENV ?? join(homedir(), '.cache', 'video-platform', 'explainer-py');
+const ENGINE = fileURLToPath(new URL('./explainer/build.py', import.meta.url));
+
+if (sub === 'setup') { setup(); process.exit(0); }
+if (!sub || sub === '--help') { console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0]); process.exit(0); }
+
+loadEnv();
+const ch = loadChannel();
+const slug = pos[0] ?? die(`usage: vp explainer ${sub} <slug> (vp explainer --help)`);
+if (sub !== 'sample' && !/^[a-z0-9][a-z0-9-]*$/.test(slug)) die(`bad slug ${slug}`);
+const lang = arg('lang') ?? ch.baseLanguage;
+const f = explainerFiles(ch.paths.videos, ch.paths.out, slug, lang);
+const ledger = resolve(ch.paths.ledger);
+const readJson = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
+const shotList = () => {
+  if (!existsSync(f.shots)) die(`${f.shots} does not exist yet (the Shots step writes it)`);
+  const r = ShotList.safeParse(readJson(f.shots));
+  if (!r.success) die(`${f.shots} is invalid:\n${r.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n')}`);
+  return r.data!;
+};
+
+switch (sub) {
+  case 'status': {
+    if (!existsSync(f.dir)) die(`no video ${slug} (${f.dir} does not exist)`);
+    const read = (k: 'picks' | 'facts' | 'shots' | 'cuts') => { const p = f[k]; return existsSync(p) ? readFileSync(p, 'utf8') : undefined; };
+    const steps = stepViews(f, existsSync, read);
+    if (flag('json')) console.log(JSON.stringify(steps, null, 1));
+    else for (const s of steps) console.log(`${s.state === 'done' ? '✓' : s.state === 'now' ? '→' : ' '} ${s.name.padEnd(8)} ${s.kind === 'you' ? 'you pick' : 'auto    '} ${s.detail ?? ''}`);
+    break;
+  }
+  case 'check': {
+    const s = shotList();
+    const p = shotProblems(s, (rel) => existsSync(join(f.dir, rel)));
+    for (const x of p) console.log(`  ${x}`);
+    console.log(p.length ? `${p.length} problem(s)` : `ok: ${s.shots.length} shots`);
+    process.exit(p.some((x) => !/does not exist yet/.test(x)) ? 1 : 0);
+  }
+  // eslint-disable-next-line no-fallthrough
+  case 'sample': {
+    const text = slug;
+    if (text.length > 300) die('a sample is at most 300 characters (the whole story is vp explainer voice --confirm)');
+    const out = arg('out') ?? die('--out <file.mp3>');
+    const voice = arg('voice') ?? die('--voice <ElevenLabs voice id>');
+    const r = await tts(text, voice);
+    mkdirSync(dirname(out), {recursive: true});
+    writeFileSync(out, Buffer.from(r.audio_base64, 'base64'));
+    cost('audition', text.length, voice);
+    console.log(`ok ${out} (${text.length} characters)`);
+    break;
+  }
+  case 'voice': {
+    const voice = arg('voice') ?? (existsSync(f.voiceJson) ? readJson(f.voiceJson).voice : undefined) ?? die('--voice <ElevenLabs voice id> (or voice/voice.json from the Voice pick)');
+    const s = shotList();
+    const text = s.shots.map((x) => x.line.trim()).join(' ');
+    if (!flag('confirm')) die(`the whole story is ${text.length} characters of paid ElevenLabs voice: add --confirm (the studio does this when you pick the voice)`);
+    const r = await tts(text, voice);
+    mkdirSync(dirname(f.voice), {recursive: true});
+    writeFileSync(f.voice, Buffer.from(r.audio_base64, 'base64'));
+    writeFileSync(f.alignment, JSON.stringify(r.alignment));
+    writeFileSync(f.voiceJson, JSON.stringify({voice, chars: text.length, at: new Date().toISOString()}, null, 1) + '\n');
+    const times = (() => { try { return timesOf(r.alignment, s.shots); } catch (e) { return die(`${(e as Error).message} (the voice is saved; fix shots.json, then: vp explainer times ${slug})`); } })();
+    writeFileSync(f.times, JSON.stringify(times, null, 1) + '\n');
+    cost('voice', text.length, voice);
+    console.log(`ok ${times.length} shots, ${times.at(-1)![2].toFixed(1)} s of voice`);
+    break;
+  }
+  case 'times': {
+    if (!existsSync(f.alignment)) die('no voice yet: vp explainer voice first');
+    const s = shotList();
+    const times = (() => { try { return timesOf(JSON.parse(readFileSync(f.alignment, 'utf8')), s.shots); } catch (e) { return die((e as Error).message); } })();
+    writeFileSync(f.times, JSON.stringify(times, null, 1) + '\n');
+    console.log(`${times.length} shots timed`);
+    break;
+  }
+  case 'image': {
+    const out = arg('out') ?? die('--out <path in the video folder, e.g. look/blueprint.png>');
+    const prompt = arg('prompt') ?? die('--prompt "<what the picture shows>"');
+    paint(out, prompt, many('ref'));
+    break;
+  }
+  case 'images': {
+    const s = shotList();
+    const look = existsSync(f.look) ? readJson(f.look) : {};
+    const only = arg('only')?.split(',');
+    const todo = new Map<string, {prompt: string; refs: string[]}>();
+    for (const sh of s.shots) {
+      if (only && !only.includes(sh.id)) continue;
+      for (const img of [sh.image, sh.reveal?.image]) {
+        if (!img || img === 'grid' || img.startsWith('#') || existsSync(join(f.dir, img)) || todo.has(img)) continue;
+        if (!sh.picture) { console.log(`skip ${img}: shot ${sh.id} has no "picture" to paint from`); continue; }
+        const style = img === sh.reveal?.image ? look.reveal ?? look.style : look.style;
+        todo.set(img, {prompt: `${look.prompt ? `${look.prompt} ` : ''}${sh.picture}`, refs: [style, ...(sh.refs ?? [])].filter(Boolean)});
+      }
+    }
+    if (!todo.size) { console.log('every shot image exists'); break; }
+    console.log(`${todo.size} image(s) to paint, about 2-3 minutes each`);
+    let failed = 0;
+    for (const [img, t] of todo) { try { paint(img, t.prompt, t.refs); } catch (e) { failed++; console.log(`✗ ${img}: ${(e as Error).message}`); } }
+    if (failed) die(`${failed} image(s) failed: run again to retry only those`);
+    break;
+  }
+  case 'sheet': {
+    shotList(); needVoice();
+    mkdirSync(dirname(f.sheet), {recursive: true});
+    py(['sheet', '--dir', f.dir, '--out', f.sheet]);
+    break;
+  }
+  case 'build': {
+    const s = shotList(); needVoice();
+    const p = shotProblems(s, (rel) => existsSync(join(f.dir, rel)));
+    if (p.length) die(`fix the shot list first:\n${p.map((x) => `  ${x}`).join('\n')}`);
+    const out = flag('draft') ? f.draft : f.video;
+    mkdirSync(dirname(out), {recursive: true});
+    // Sounds from channel.yaml `sounds` (files under public/): a bed named music, bed or focus, and a whoosh.
+    const sound = (id: string) => { const e = ch.sounds[id]; const file = typeof e === 'string' ? e : e?.file; return file && existsSync(resolve(PUBLIC(), file)) ? resolve(PUBLIC(), file) : undefined; };
+    const music = sound('music') ?? sound('bed') ?? sound('focus'), whoosh = sound('whoosh');
+    const t0 = Date.now();
+    py(['build', '--dir', f.dir, '--out', out, ...(flag('draft') ? ['--draft'] : ['--srt', f.captions]), ...(music ? ['--music', music] : []), ...(whoosh ? ['--whoosh', whoosh] : [])]);
+    appendCostEntry(ledger, {at: new Date().toISOString(), provider: 'render', kind: 'render', slug, lang, scene: flag('draft') ? 'draft' : 'final', seconds: Math.round((Date.now() - t0) / 1000)});
+    if (!flag('draft')) py(['sheet', '--dir', f.dir, '--out', f.sheet]);
+    break;
+  }
+  case 'shorts': {
+    if (!existsSync(f.cuts)) die(`${f.cuts} does not exist yet: Claude picks the cuts (id, from, to, hook, focus)`);
+    if (!existsSync(f.video)) die(`build the video first (${f.video})`);
+    const cuts: {id: string}[] = readJson(f.cuts).cuts;
+    if (arg('only') && !cuts.some((c) => String(c.id) === arg('only'))) die(`no cut ${arg('only')} in ${f.cuts} (cuts: ${cuts.map((c) => c.id).join(', ') || 'none'})`);
+    for (const c of cuts) {
+      if (arg('only') && String(c.id) !== arg('only')) continue;
+      const out = f.short(String(c.id));
+      mkdirSync(dirname(out), {recursive: true});
+      py(['short', '--dir', f.dir, '--cut', String(c.id), '--long', f.video, '--out', out]);
+    }
+    break;
+  }
+  default: die(`vp explainer: unknown "${sub}" (vp explainer --help)`);
+}
+
+function needVoice() { if (!existsSync(f.times)) die(`no voice timing yet (${f.times}): pick the voice first (vp explainer voice)`); }
+function cost(kind: 'voice' | 'audition', chars: number, voice: string) {
+  appendCostEntry(ledger, {at: new Date().toISOString(), provider: 'elevenlabs', kind, slug: kind === 'voice' ? slug : 'audition', lang, voice, chars, credits: chars, model: 'eleven_multilingual_v2'});
+}
+async function tts(text: string, voice: string): Promise<{audio_base64: string; alignment: Alignment}> {
+  const key = process.env.ELEVENLABS_API_KEY ?? die('no ELEVENLABS_API_KEY: add it in the studio (Setup, Keys) or the channel .env');
+  const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}/with-timestamps?output_format=mp3_44100_128`, {
+    method: 'POST', headers: {'xi-api-key': key, 'content-type': 'application/json'}, body: JSON.stringify({text, model_id: 'eleven_multilingual_v2'})});
+  if (r.status === 402) die('ElevenLabs says payment required: library voices need a paid plan (premade voices work on the free plan)');
+  if (!r.ok) die(`ElevenLabs ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  return r.json() as never;
+}
+/**
+ * One image on the owner's plan: Codex's built-in image tool (ChatGPT plan, default) or Antigravity's Nano Banana
+ * (Google plan) when channel.yaml explainer.images is agy. The prompt goes in on stdin (codex) or -p (agy).
+ */
+function paint(rel: string, subject: string, refs: string[]) {
+  // Absolute: the agent runs in the image's folder, so a relative "videos/<slug>/images/x.png" landed one folder tree too deep.
+  const out = resolve(f.dir, rel);
+  mkdirSync(dirname(out), {recursive: true});
+  const refPaths = refs.map((r) => resolve(f.dir, r)).filter((r) => { if (!existsSync(r)) console.log(`  (reference ${r} missing, skipped)`); return existsSync(r); });
+  const gemini = (ch as {explainer?: {images?: string}}).explainer?.images === 'agy';
+  const refNote = refPaths.length ? (gemini ? `Use these files as references: ${refPaths.join(', ')}. The first sets the visual STYLE to match exactly; a second sets the exact SHAPE of the main object. ` : 'Attached images are references: the first sets the visual STYLE to match exactly; a second sets the exact SHAPE of the main object. ') : '';
+  const prompt = `Use your built-in image generation tool to generate ONE image. ${refNote}${subject} Absolutely no text, letters, numbers, logos or labels. Wide 16:9 landscape. Save the result as ${out} and report the path.`;
+  const bin = agentBin(gemini ? 'agy' : 'codex');
+  const before = existsSync(out) ? statSync(out).mtimeMs : 0;
+  const t0 = Date.now();
+  const r = gemini
+    ? spawnSync(bin, ['-p', prompt, '--mode', 'accept-edits', '--add-dir', dirname(out), ...refPaths.flatMap((p) => ['--add-dir', dirname(p)])], {cwd: dirname(out), encoding: 'utf8', timeout: 8 * 60_000, maxBuffer: 1 << 26})
+    : spawnSync(bin, ['exec', '--skip-git-repo-check', '--sandbox', 'workspace-write', '-c', 'approval_policy="never"', '--add-dir', dirname(out), ...refPaths.flatMap((p) => ['-i', p]), '-'],
+      {input: prompt, cwd: dirname(out), encoding: 'utf8', timeout: 8 * 60_000, maxBuffer: 1 << 26});
+  const who = gemini ? 'Antigravity and sign in with Google' : 'Codex and sign in with ChatGPT';
+  if (r.error) throw new Error(`could not run ${bin}: ${r.error.message} (install ${who})`);
+  // An agent that still saved under its own folder: move the new file into place.
+  if (!existsSync(out) || statSync(out).mtimeMs <= before) {
+    const stray = findNewer(dirname(out), basename(out), t0);
+    if (stray) { renameSync(stray, out); console.log(`  (moved ${relative(dirname(out), stray)} into place)`); }
+  }
+  // agy exits 0 even when the image quota is spent: the file is the only proof.
+  if (!existsSync(out) || statSync(out).mtimeMs <= before) {
+    const tail = (r.stderr || r.stdout || '').trim().split('\n').slice(-2).join(' ');
+    throw new Error(`no image came back (${gemini ? 'agy' : 'codex'} exit ${r.status})${/RESOURCE_EXHAUSTED|429/.test(tail) ? ': the Google image quota is used up for now (it resets in a few hours); switch Images to ChatGPT in Setup' : `: ${tail}`}`);
+  }
+  appendCostEntry(ledger, {at: new Date().toISOString(), provider: gemini ? 'google-plan' : 'chatgpt-plan', kind: 'image', slug, scene: rel, usd: 0, seconds: Math.round((Date.now() - t0) / 1000), note: gemini ? 'Google plan via Antigravity' : 'ChatGPT plan via Codex'});
+  console.log(`✓ ${rel} (${Math.round((Date.now() - t0) / 1000)} s)`);
+}
+/** A file named `name` somewhere under `dir`, written after `since` (the newest one). */
+function findNewer(dir: string, name: string, since: number): string | null {
+  let best: {p: string; t: number} | null = null;
+  const walk = (d: string, depth: number) => {
+    if (depth > 6) return;
+    for (const e of readdirSync(d, {withFileTypes: true})) {
+      const p = join(d, e.name);
+      if (e.isDirectory()) walk(p, depth + 1);
+      else if (e.name === name && dirname(p) !== dir) { const t = statSync(p).mtimeMs; if (t >= since && (!best || t > best.t)) best = {p, t}; }
+    }
+  };
+  try { walk(dir, 0); } catch { /* unreadable: nothing found */ }
+  return best ? (best as {p: string}).p : null;
+}
+/** Python with Pillow: VP_PYTHON, else the private venv `vp explainer setup` makes. */
+function enginePython(): string {
+  if (process.env.VP_PYTHON) return process.env.VP_PYTHON;
+  const v = venvPython(VENV);
+  return existsSync(v) ? v : die('the render engine needs Python with Pillow: run vp explainer setup once');
+}
+function py(a: string[]) {
+  const r = spawnSync(enginePython(), [ENGINE, ...a], {stdio: 'inherit'});
+  if (r.status !== 0) die(`render engine stopped (exit ${r.status})`);
+}
+/** A private venv with Pillow (the render engine's only dependency besides ffmpeg). */
+function setup() {
+  const v = venvPython(VENV);
+  if (!existsSync(v)) {
+    const sys = pythonCmd() ?? die('Python 3 not found: install it (python.org or Homebrew), then run this again');
+    mkdirSync(dirname(VENV), {recursive: true});
+    if (spawnSync(sys, ['-m', 'venv', VENV], {stdio: 'inherit'}).status !== 0) die('could not make the venv');
+  }
+  if (spawnSync(v, ['-m', 'pip', 'install', '-q', 'pillow>=10'], {stdio: 'inherit'}).status !== 0) die('could not install Pillow');
+  const ff = spawnSync('ffmpeg', ['-version'], {encoding: 'utf8'});
+  console.log(`ok: ${v} with Pillow${ff.status === 0 ? '; ffmpeg found' : '; ffmpeg NOT found: install it (brew install ffmpeg)'}`);
+}

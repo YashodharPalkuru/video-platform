@@ -1,6 +1,6 @@
 # Video skills (channel-agnostic)
 
-Ten Claude skills that take a video from topic to report. They hold the **method**. Everything about one channel (audience, voice, reference channels, design frame, banned words, lessons) lives in that channel's repo and is read at run time.
+Eleven Claude skills that take a video from topic to report. They hold the **method**. Everything about one channel (audience, voice, reference channels, design frame, banned words, lessons) lives in that channel's repo and is read at run time.
 
 | Order | Skill | In | Out (in the channel repo) |
 |---|---|---|---|
@@ -13,6 +13,7 @@ Ten Claude skills that take a video from topic to report. They hold the **method
 | 5 | video-localize | approved English storyboard | other languages filled, `localize/review.md` |
 | 6 | video-thumbnail | script or topic | `videos/<slug>/thumbnails/` |
 | 7 | video-publish | everything above + render | `videos/<slug>/publish/pack.md` |
+| — | video-explainer | a topic, in the studio's chat | an image-led explainer end to end: `brief.md`, `facts.md`, `story.md`, `shots.json`, `look.json`, `images/`, `voice/`, `publish/pack.md`, `shorts/cuts.json` (the studio's chat-first flow; see docs/explainer.md) |
 | 8 | video-performance | Studio exports, `vp analytics` | `videos/<slug>/report-d<N>.md`, `performance/history.csv`, `lessons/` |
 
 ## The channel contract

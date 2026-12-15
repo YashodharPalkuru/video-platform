@@ -1,0 +1,282 @@
+/**
+ * A video: the step rail (from the files), the conversation with Claude (its pick cards, pictures, the publish card),
+ * and "Running for you" (Claude's progress, the tools the studio runs on your click, the video itself).
+ */
+import {useCallback, useEffect, useRef, useState} from 'react';
+import type {ChatBlock, ChatMessage, ChannelSettings, PickOption, ShowItem, ToolJob, VideoView} from '../../../src/studio/api-types';
+import {api} from '../api';
+import {errText, useStudio} from '../App';
+import {Composer, modelName} from '../parts/Composer';
+import {Markdown} from '../parts/Markdown';
+import {Icon} from '../icons';
+import {clock} from '../format';
+import {PanelSheet} from '../parts/Panel';
+import type {PanelRef} from '../../../src/studio/api-types';
+
+/** Block paths are relative to the video folder; the file API wants them relative to the channel. */
+const inFolder = (folder: string, p: string) => {
+  const out: string[] = [];
+  for (const x of `${folder}/${p}`.split('/')) { if (x === '..') out.pop(); else if (x && x !== '.') out.push(x); }
+  return out.join('/');
+};
+const kindOf = (p: string, k?: string) => k ?? (/\.(mp4|mov|webm)$/i.test(p) ? 'video' : /\.(mp3|wav|m4a)$/i.test(p) ? 'audio' : 'image');
+
+export function Video({channel, slug}: {channel: string; slug: string}) {
+  const {toast, title, reload} = useStudio();
+  const [v, setV] = useState<VideoView | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [settings, setSettings] = useState<ChannelSettings | null>(null);
+  const [about, setAbout] = useState<string | undefined>();
+  const [zoom, setZoom] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const [sheet, setSheet] = useState<PanelRef | null>(null);
+  const end = useRef<HTMLDivElement>(null);
+  const seen = useRef(0);
+  const load = useCallback(() => api.video(channel, slug).then((x) => { setV(x); setErr(null); title(x.title); }, (e) => setErr(errText(e))), [channel, slug, title]);
+  useEffect(() => { void load(); api.settings(channel).then(setSettings, () => {}); }, [load, channel]);
+  const live = !!v && (v.busy || v.jobs.some((j) => j.status === 'running' || j.status === 'queued'));
+  useEffect(() => { const t = setInterval(load, live ? 1500 : 6000); return () => clearInterval(t); }, [load, live]);
+  useEffect(() => { const n = v?.chat.messages.length ?? 0; if (n > seen.current) { end.current?.scrollIntoView({behavior: seen.current ? 'smooth' : 'auto', block: 'end'}); seen.current = n; } }, [v?.chat.messages.length]);
+  useEffect(() => () => title(undefined), [title]);
+
+  if (err && !v) return <div className="page"><h1>Video not found</h1><p className="muted">{err}</p></div>;
+  if (!v) return <div className="empty">Loading…</div>;
+  const file = (p: string) => api.file(channel, inFolder(v.files.folder, p), v.updated);
+  const act = async (f: () => Promise<unknown>) => { try { await f(); await load(); reload(); } catch (e) { toast(errText(e), true); await load(); } };
+  // A refused message stays in the box (the composer puts it back when this throws).
+  const send = async (text: string) => { try { await api.chat(channel, slug, text, about); setAbout(undefined); await load(); reload(); } catch (e) { toast(errText(e), true); throw e; } };
+  const lastClaude = [...v.chat.messages].reverse().find((m) => m.role === 'claude');
+  const waitingStep = lastClaude?.status === 'done' ? lastClaude.blocks?.find((b) => b.kind === 'pick' && !b.picked) : undefined;
+  const jump = (step: string) => document.querySelector(`[data-step="${step}"]`)?.scrollIntoView({behavior: 'smooth', block: 'center'});
+
+  return (
+    <div className="video">
+      <aside className="rail" aria-label="Steps of this video">
+        <div className="head"><span className="mono">This video</span></div>
+        {v.steps.map((s, i) => (
+          <button key={s.id} className={`step ${s.state}`} onClick={() => jump(s.id)} aria-current={s.state === 'now' ? 'step' : undefined}>
+            <span className="n">{s.state === 'done' ? <Icon name="check" size={13} /> : i + 1}</span>
+            <span className="t">
+              <div><span className="name">{s.name}</span><span className="mono sm">{s.kind === 'you' ? 'You pick' : 'Auto'}</span></div>
+              {s.detail ? <span className="d">{s.detail}</span> : null}
+            </span>
+            {s.state === 'now' && waitingStep?.kind === 'pick' && (waitingStep.step ?? s.id) === s.id ? <span className="dot red wait" aria-label="waiting for you" /> : null}
+          </button>
+        ))}
+      </aside>
+
+      <main className="work">
+        <div className="msgs" aria-live="polite">
+          {v.chat.messages.length === 0 ? <div className="claude muted">Say what this video should explain and I'll start.</div> : null}
+          {v.chat.messages.map((m) => <Message key={m.id} m={m} v={v} file={file} zoom={setZoom} busy={v.busy}
+            onPick={(i, o) => act(() => api.pick(channel, slug, m.id, i, o.id))}
+            onPublish={(i, body) => act(async () => { await api.publish(channel, slug, {message: m.id, block: i, ...body}); toast('Uploading privately to YouTube'); })} />)}
+          <div ref={end} />
+        </div>
+        <div className="bottom">
+          <Composer placeholder={v.busy ? 'Claude is working. Your message goes next…' : 'Message, or say what to change…'} onSend={send} busy={v.busy}
+            onStop={() => void act(() => api.stop(channel, slug))} model={modelName(settings?.models.chat)} about={about} onClearAbout={() => setAbout(undefined)} value={draft} onValue={setDraft} />
+        </div>
+      </main>
+
+      <Lane v={v} channel={channel} slug={slug} act={act} setAbout={(t) => { setAbout(t); document.getElementById('msg')?.focus(); }} zoom={setZoom} openPanel={setSheet} />
+      {sheet ? <PanelSheet channel={channel} slug={slug} p={sheet} onClose={() => setSheet(null)} onRan={() => void load()} /> : null}
+      {zoom ? <Lightbox src={zoom} onClose={() => setZoom(null)} /> : null}
+    </div>
+  );
+}
+
+function Message({m, v, file, zoom, busy, onPick, onPublish}: {m: ChatMessage; v: VideoView; file: (p: string) => string; zoom: (u: string) => void; busy: boolean;
+  onPick: (block: number, o: PickOption) => void; onPublish: (block: number, b: {title: string; description: string; tags: string[]; thumbnail?: string; schedule?: string; playlist?: string}) => void}) {
+  if (m.role === 'you') return <div className="you">{m.about ? <span className="at">{m.about}</span> : null}{m.text}</div>;
+  if (m.role === 'studio') return <div className="studio-note"><span className="dot" />{m.text}</div>;
+  return (
+    <div className="claude">
+      {m.text ? <div className="md"><Markdown text={m.text} /></div> : null}
+      {m.status === 'thinking' ? (
+        <div className="working">
+          <span className="now"><span className="dot live" />{m.progress ?? 'Thinking…'}</span>
+          {m.trail?.length ? <ul>{m.trail.slice(-5).map((t, i) => <li key={i}>{t}</li>)}</ul> : null}
+        </div>
+      ) : null}
+      {m.status === 'failed' ? <div className="failed">This answer stopped. Send a message to carry on.</div> : null}
+      {m.blocks?.map((b, i) => <Block key={i} b={b} i={i} v={v} file={file} zoom={zoom} busy={busy} onPick={onPick} onPublish={onPublish}
+        stale={b.kind === 'pick' && !!b.step && v.chat.messages.slice(v.chat.messages.indexOf(m) + 1).some((x) => x.blocks?.some((y) => y.kind === 'pick' && y.step === b.step))} />)}
+    </div>
+  );
+}
+
+function Block({b, i, v, file, zoom, busy, onPick, onPublish, stale}: {b: ChatBlock; i: number; v: VideoView; file: (p: string) => string; zoom: (u: string) => void; busy: boolean; stale?: boolean;
+  onPick: (block: number, o: PickOption) => void; onPublish: (block: number, x: {title: string; description: string; tags: string[]; thumbnail?: string; schedule?: string; playlist?: string}) => void}) {
+  const [sending, setSending] = useState<string | null>(null);
+  if (b.kind === 'show') return <Show items={b.items} file={file} zoom={zoom} />;
+  if (b.kind === 'publish') return <Publish b={b} file={file} hasVideo={!!v.files.video} onSend={(x) => onPublish(i, x)} />;
+  const letters = 'ABCDEF';
+  return (
+    <div className="group" data-step={b.step}>
+      {b.question ? <div className="q">{b.question}</div> : null}
+      {stale && !b.picked ? <span className="mono sm">A newer card below replaced these options</span> : null}
+      <div className="cards">
+        {b.options.map((o, k) => {
+          const chosen = b.picked === o.id;
+          return (
+            <div key={o.id} className={`card${chosen ? ' chosen' : b.picked || stale ? ' dim' : ''}`}>
+              <span className="mono sm">{letters[k]}{o.recommended ? ' · recommended' : ''}{chosen ? ' · picked' : ''}</span>
+              {o.image ? <button className="pic" aria-label={`Open picture: ${o.title}`} onClick={() => zoom(file(o.image!))}><img src={file(o.image)} alt="" loading="lazy" /></button> : null}
+              {o.video ? <video src={file(o.video)} controls preload="metadata" playsInline /> : null}
+              <h2>{o.title}</h2>
+              {o.body ? <p>{o.body}</p> : null}
+              {o.audio ? <audio src={file(o.audio)} controls preload="none" /> : null}
+              {o.note ? <span className="mono sm">{o.note}</span> : null}
+              {o.voice && !b.picked && !stale ? <span className="mono sm">Picking makes the full voice (paid)</span> : null}
+              {!b.picked && !stale ? (
+                <button className={`btn${o.recommended ? ' red' : ''}`} disabled={busy || !!sending}
+                  onClick={() => { if (o.voice && !confirm(`Make the full voice with "${o.title}"? This uses your ElevenLabs credits.`)) return; setSending(o.id); onPick(i, o); }}>
+                  {sending === o.id ? 'Sending…' : o.approve ? 'Approve' : 'Pick this'}
+                </button>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Show({items, file, zoom}: {items: ShowItem[]; file: (p: string) => string; zoom: (u: string) => void}) {
+  return (
+    <div className={`show${items.length === 1 ? ' one' : ''}`}>
+      {items.map((it, k) => {
+        const u = file(it.path);
+        const kind = kindOf(it.path, it.kind);
+        return (
+          <figure key={k}>
+            {kind === 'video' ? <video src={u} controls preload="metadata" playsInline /> : kind === 'audio' ? <audio src={u} controls preload="none" /> : <button className="pic" aria-label={`Open picture${it.caption ? `: ${it.caption}` : ''}`} onClick={() => zoom(u)}><img src={u} alt={it.caption ?? ''} loading="lazy" /></button>}
+            {it.caption ? <figcaption>{it.caption}</figcaption> : null}
+          </figure>
+        );
+      })}
+    </div>
+  );
+}
+
+function Publish({b, file, hasVideo, onSend}: {b: Extract<ChatBlock, {kind: 'publish'}>; file: (p: string) => string; hasVideo: boolean;
+  onSend: (x: {title: string; description: string; tags: string[]; thumbnail?: string; schedule?: string; playlist?: string}) => void}) {
+  const [t, setT] = useState(b.title);
+  const [d, setD] = useState(b.description);
+  const [tags, setTags] = useState(b.tags.join(', '));
+  const [thumb, setThumb] = useState(b.thumbnails[0]);
+  const [when, setWhen] = useState(b.schedule ? toLocal(b.schedule) : '');
+  const sent = b.sent;
+  return (
+    <div className="pub">
+      <span className="mono">Publish to YouTube</span>
+      <div className="field"><label className="mono sm" htmlFor="pt">Title · {t.length}/100</label><input id="pt" className="input" value={t} maxLength={100} onChange={(e) => setT(e.target.value)} disabled={!!sent} /></div>
+      {b.thumbnails.length ? (
+        <div className="field"><span className="mono sm">Thumbnail</span>
+          <div className="thumbs">{b.thumbnails.map((p) => <button key={p} aria-pressed={thumb === p} onClick={() => setThumb(p)} disabled={!!sent} aria-label={`Thumbnail ${p}`}><img src={file(p)} alt="" /></button>)}</div>
+        </div>
+      ) : null}
+      <div className="field"><label className="mono sm" htmlFor="pd">Description</label><textarea id="pd" className="input" value={d} onChange={(e) => setD(e.target.value)} disabled={!!sent} /></div>
+      <div className="field"><label className="mono sm" htmlFor="pg">Tags, comma separated</label><input id="pg" className="input" value={tags} onChange={(e) => setTags(e.target.value)} disabled={!!sent} /></div>
+      <div className="field"><label className="mono sm" htmlFor="pw">Go public at (optional; empty = stays private for your last look)</label><input id="pw" type="datetime-local" className="input" value={when} onChange={(e) => setWhen(e.target.value)} disabled={!!sent} /></div>
+      {sent ? <div className="studio-note"><span className="dot" />Sent {new Date(sent.at).toLocaleString()}{sent.schedule ? `, public at ${new Date(sent.schedule).toLocaleString()}` : ', private'}. Progress is under Running for you.</div> : (
+        <div className="row">
+          <button className="btn red" disabled={!hasVideo || !t.trim()} onClick={() => {
+            if (!confirm(when ? `Upload to YouTube now, public at ${new Date(when).toLocaleString()}?` : 'Upload to YouTube now, as a private video?')) return;
+            onSend({title: t.trim(), description: d, tags: tags.split(',').map((x) => x.trim()).filter(Boolean), thumbnail: thumb, schedule: when ? new Date(when).toISOString() : undefined, playlist: b.playlist});
+          }}>Upload</button>
+          {!hasVideo ? <span className="muted" style={{fontSize: 13}}>Build the final video first.</span> : null}
+        </div>
+      )}
+    </div>
+  );
+}
+const toLocal = (iso: string) => { const d = new Date(iso); return isNaN(+d) ? '' : new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+
+const STATUS: Record<ToolJob['status'], string> = {queued: 'Queued', running: 'Running', done: 'Done', failed: 'Failed', stopped: 'Stopped'};
+
+function Lane({v, channel, slug, act, setAbout, zoom, openPanel}: {v: VideoView; channel: string; slug: string; act: (f: () => Promise<unknown>) => Promise<void>; setAbout: (t: string) => void; zoom: (u: string) => void; openPanel: (p: PanelRef) => void}) {
+  const player = useRef<HTMLVideoElement>(null);
+  const movie = v.files.video ?? v.files.draft;
+  const thinking = [...v.chat.messages].reverse().find((m) => m.role === 'claude' && m.status === 'thinking');
+  const f = (p: string) => api.file(channel, p, v.updated);
+  return (
+    <aside className="lane" aria-label="Running for you">
+      <div style={{padding: '0 4px 4px'}}><span className="mono">Running for you</span></div>
+      {thinking ? (
+        <div className="job"><div className="h"><b>Claude</b><span className="s"><span className="dot live" /><span className="mono sm">Working</span></span></div>
+          <span className="muted" style={{fontSize: 12}}>{thinking.progress ?? 'Thinking…'}</span></div>
+      ) : null}
+      {v.jobs.slice(0, 6).map((j) => (
+        <div key={j.id} className={`job${j.status === 'failed' ? ' failed' : ''}`}>
+          <div className="h"><b>{j.label}</b><span className="s"><span className={`dot${j.status === 'running' ? ' live' : j.status === 'failed' ? ' red' : ''}`} /><span className="mono sm">{STATUS[j.status]}</span></span></div>
+          {j.log.length ? <pre>{j.log.slice(-4).join('\n')}</pre> : null}
+          {j.status === 'running' ? <button className="btn sm" onClick={() => void act(() => api.stopJob(j.id))}>Stop</button> : null}
+        </div>
+      ))}
+      {!thinking && !v.jobs.length ? <div className="job"><span className="muted" style={{fontSize: 12}}>Nothing running. Paid steps and uploads run here, only when you click.</span></div> : null}
+
+      {movie ? (
+        <div className="job player">
+          <div className="h"><b>{v.files.video ? 'The video' : 'Draft'}</b></div>
+          <video ref={player} src={f(movie)} controls preload="metadata" playsInline>{v.files.captions ? <track kind="captions" src={f(v.files.captions)} default /> : null}</video>
+          <div className="bar">
+            <button className="btn sm" onClick={() => { const t = player.current?.currentTime ?? 0; player.current?.pause(); setAbout(clock(t)); }}>Comment at this moment</button>
+          </div>
+        </div>
+      ) : null}
+      {v.files.sheet ? <button className="btn sm ghost" onClick={() => zoom(f(v.files.sheet!))}>Contact sheet</button> : null}
+
+      <div className="job">
+        <div className="h"><b>Tools</b></div>
+        <div className="row">
+          <button className="btn sm" disabled={v.busy} onClick={() => void act(() => api.tool(channel, slug, 'draft'))}>Draft</button>
+          <button className="btn sm" disabled={v.busy} onClick={() => void act(() => api.tool(channel, slug, 'build'))}>Build</button>
+          {v.shorts.length ? <button className="btn sm" disabled={v.busy} onClick={() => void act(() => api.tool(channel, slug, 'shorts'))}>Cut Shorts</button> : null}
+        </div>
+      </div>
+
+      {v.youtube ? (
+        <div className="job">
+          <div className="h"><b>On YouTube</b><span className="mono sm">{v.youtube.publishAt ? 'Scheduled' : v.youtube.privacy ?? 'private'}</span></div>
+          <span className="muted" style={{fontSize: 12}}>Sent: {v.youtube.done.join(', ')}{v.youtube.publishAt ? ` · public ${new Date(v.youtube.publishAt).toLocaleString()}` : ''}</span>
+          <a className="btn sm" href={v.youtube.studio} target="_blank" rel="noreferrer">Open in YouTube Studio <Icon name="ext" size={13} /></a>
+        </div>
+      ) : null}
+
+      {v.shorts.length ? (
+        <div className="job">
+          <div className="h"><b>Shorts</b></div>
+          {v.shorts.map((s) => (
+            <div key={s.id} className="kv">
+              <span>{s.title} <span className="muted">{clock(s.from)}–{clock(s.to)}</span></span>
+              {s.file ? (s.uploaded ? <span className="mono sm">Uploaded</span>
+                : <span className="row"><a className="btn sm ghost" href={f(s.file)} target="_blank" rel="noreferrer">Watch</a>
+                  <button className="btn sm" onClick={() => { if (confirm(`Upload "${s.title}" to YouTube as a private Short?`)) void act(() => api.tool(channel, slug, 'short-upload', {short: s.id})); }}>Upload</button></span>)
+                : <span className="mono sm">Not cut yet</span>}
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {v.panels?.length ? (
+        <div className="job"><div className="h"><b>More for this video</b></div>
+          <div className="panel-list">{v.panels.map((p) => <button key={`${p.ext}/${p.id}`} className="btn sm" onClick={() => openPanel(p)}>{p.title}</button>)}</div></div>
+      ) : null}
+      <div className="files"><span className="mono sm">Folder</span><a href={api.file(channel, `${v.files.folder}/brief.md`)} target="_blank" rel="noreferrer">{v.files.folder}/</a></div>
+    </aside>
+  );
+}
+
+/** A picture full size: Escape, a click or the Close button shuts it, and focus goes back where it was. */
+function Lightbox({src, onClose}: {src: string; onClose: () => void}) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const back = document.activeElement as HTMLElement | null;
+    ref.current?.focus();
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    addEventListener('keydown', k);
+    return () => { removeEventListener('keydown', k); back?.focus(); };
+  }, [onClose]);
+  return <div className="lightbox" onClick={onClose} role="dialog" aria-modal="true" aria-label="Picture"><img src={src} alt="" /><button ref={ref} className="btn sm lb-close" onClick={onClose}>Close</button></div>;
+}

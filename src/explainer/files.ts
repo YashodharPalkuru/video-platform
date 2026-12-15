@@ -1,0 +1,19 @@
+/**
+ * Where an explainer video keeps its work (paths relative to the channel root). The files are the memory: a new
+ * Claude session, or a person, picks the video up from them. Browser-safe.
+ */
+export const explainerFiles = (videos: string, out: string, slug: string, lang = 'en') => {
+  const v = `${videos}/${slug}`;
+  return {
+    dir: v,
+    brief: `${v}/brief.md`, facts: `${v}/facts.md`, story: `${v}/story.md`, shots: `${v}/shots.json`,
+    look: `${v}/look.json`, overlays: `${v}/overlays.py`, images: `${v}/images`, prompts: `${v}/images/prompts.tsv`,
+    voice: `${v}/voice/voice.mp3`, alignment: `${v}/voice/alignment.json`, times: `${v}/voice/shot-times.json`, voiceJson: `${v}/voice/voice.json`,
+    picks: `${v}/picks.json`, pack: `${v}/publish/pack.md`, thumbnail: `${v}/publish/thumbnail.png`, record: `${v}/publish/youtube.json`,
+    cuts: `${v}/shorts/cuts.json`,
+    video: `${out}/${slug}/${lang}/${slug}-${lang}.mp4`, draft: `${out}/${slug}/${lang}/${slug}-${lang}-draft.mp4`,
+    captions: `${out}/${slug}/${lang}/${slug}-${lang}.srt`, sheet: `${out}/${slug}/${lang}/sheet.png`,
+    short: (id: string) => `${out}/${slug}/shorts/${slug}-short-${id}.mp4`,
+  };
+};
+export type ExplainerFiles = ReturnType<typeof explainerFiles>;

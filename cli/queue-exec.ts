@@ -14,7 +14,6 @@ import {agentEntry, appendCostEntry, claudeEntry, readCostLedger, zeroTokens} fr
 import {adapter, priceFor, tokensUsd, type AgentId} from '../src/agents';
 import {fileURLToPath} from 'node:url';
 import type {Executor, JobMeta} from '../src/queue';
-import {resolveLeadArgs} from '../src/studio/lead';
 import {stopTree} from '../src/host/os';
 
 /** The vp launcher a job runs: set by cli/vp.mjs; falls back to the one next to this file in a source checkout. */
@@ -54,9 +53,7 @@ export const createExecutor = (o: ExecutorOptions = {}): Executor => (job, {root
   // kind claude = a coding-agent run; job.agent says which CLI (Claude Code unless set).
   const claude = job.kind === 'claude';
   const ag = adapter(claude ? job.agent ?? 'claude' : 'claude');
-  // A video lead's run: --session-id the first time, --resume once its session exists (src/studio/lead.ts).
-  const lead = claude && ag.id === 'claude' ? resolveLeadArgs(job.args, existsSync) : {args: job.args};
-  const args = [...lead.args, ...(job.paid && confirmPaid ? ['--confirm'] : [])];
+  const args = [...job.args, ...(job.paid && confirmPaid ? ['--confirm'] : [])];
   const bin = ag.id === 'claude' ? o.claudeBin ?? 'claude' : o.agentBin?.(ag.id) ?? ag.bin;
   // '@studio-vp' (a studio step that runs with the studio's own vp): without the studio, this process's vp is that vp.
   const cmd = claude ? [bin, ...args] : (o.vpCommand?.(root, args) ?? [process.execPath, defaultVpBin(), ...(args[0] === '@studio-vp' ? args.slice(1) : args)]);
@@ -93,8 +90,6 @@ export const createExecutor = (o: ExecutorOptions = {}): Executor => (job, {root
     // A spawn error (ENOENT) is followed by 'close': end the log once, or the second end throws and kills the process.
     child.on('error', (e) => { if (!out.writableEnded) out.end(`\n${e.message}\n`); res({code: -1, tail: e.message}); });
     child.on('close', (code) => {
-      // The lead's session now exists (or a crashed first run left it half made: "already in use"): resume from here on.
-      if (lead.marker && (meta.session || /already in use|already exists/i.test(tail))) { try { writeFileSync(lead.marker, `${new Date().toISOString()}\n`); } catch { /* next run retries */ } }
       // Tokens + API-equivalent cost into the channel's cost ledger; the run keeps its own share (not the session's total).
       if (claude && ag.id !== 'claude' && meta.tokens) {
         try {

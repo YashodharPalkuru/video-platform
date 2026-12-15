@@ -1,16 +1,20 @@
-// Studio app: review contract (approvals/comments), step state from files, workspace discovery, Claude command, server.
+// Studio app (chat-first): Claude's answer format, the step rail from files, shot lists, voice timing, the server.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {decisionState, fingerprint, readComments} from '../src/studio/review';
-import {STEPS, fillPath} from '../src/studio/steps';
-import {approvalBlock, expand, loadChannelAt, safePath, videoState} from '../src/studio/state';
 import {discover} from '../src/studio/workspace';
-import {claudeArgs, claudeEnv, claudePrompt, readStreamLine} from '../src/studio/claude';
+import {claudeArgs, claudeEnv, readStreamLine} from '../src/studio/claude';
+import {directorPrompt, parseDirector, pickMessage, safeRel} from '../src/studio/director';
+import {explainerFiles} from '../src/explainer/files';
+import {stepViews} from '../src/explainer/progress';
+import {ShotList, shotProblems} from '../src/explainer/shots';
+import {shotTimes} from '../src/explainer/timing';
+import {safePath, videoTitle} from '../src/studio/channels';
+import {explainerGate, isExplainer} from '../src/explainer/gate';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const scratch = () => {
@@ -20,102 +24,126 @@ const scratch = () => {
   return ws;
 };
 
-test('decision goes stale when the thing changes', () => {
-  assert.equal(decisionState(undefined, 'a'), 'none');
-  assert.equal(decisionState({status: 'approved', at: '', by: 'o', fingerprint: 'a'}, 'a'), 'approved');
-  assert.equal(decisionState({status: 'approved', at: '', by: 'o', fingerprint: 'a'}, 'b'), 'stale');
-  assert.equal(decisionState({status: 'changes', at: '', by: 'o'}, 'b'), 'changes');
+test('Claude\'s answer: text plus pick, show and publish blocks; a malformed block stays as text', () => {
+  const a = [
+    'Three ways to tell it. I would open on the heat.',
+    '```pick',
+    JSON.stringify({step: 'story', question: 'Which story?', options: [
+      {id: 'a', title: 'Hotter than the metal', body: 'Open on 1,700 °C', recommended: true},
+      {title: 'The holes', image: 'images/a.png'},
+      {title: 'Bad path', image: '/etc/passwd', voice: 'nPczCjzI2devNBz1zQrb'},
+    ]}),
+    '```',
+    '```show',
+    JSON.stringify({items: [{path: '../../out/x/sheet.png', caption: 'Sheet', kind: 'image'}, {path: '../../../../etc/hosts'}]}),
+    '```',
+    '```pick',
+    '{not json',
+    '```',
+  ].join('\n');
+  const r = parseDirector(a);
+  assert.match(r.text, /^Three ways/);
+  assert.match(r.text, /\{not json/, 'a broken block is shown as it was');
+  assert.equal(r.blocks.length, 2);
+  const p = r.blocks[0];
+  assert.ok(p.kind === 'pick');
+  assert.equal(p.step, 'story');
+  assert.deepEqual(p.options.map((o) => o.id), ['a', 'b', 'c']);
+  assert.equal(p.options[0].recommended, true);
+  assert.equal(p.options[1].image, 'images/a.png');
+  assert.equal(p.options[2].image, undefined, 'absolute paths are dropped');
+  assert.equal(p.options[2].voice, 'nPczCjzI2devNBz1zQrb');
+  const s = r.blocks[1];
+  assert.ok(s.kind === 'show');
+  assert.deepEqual(s.items.map((i) => i.path), ['../../out/x/sheet.png']);
+  assert.equal(safeRel('../../../x'), undefined);
+  assert.equal(pickMessage('story', p.options[0]), 'Picked: Hotter than the metal (story).');
+  const pub = parseDirector('```publish\n{"title":"Why turbine blades don\'t melt","description":"d","tags":["engineering"],"thumbnails":["publish/t1.png","/x"],"schedule":"2026-12-20T17:00:00Z"}\n```').blocks[0];
+  assert.ok(pub.kind === 'publish');
+  assert.deepEqual(pub.thumbnails, ['publish/t1.png']);
+  assert.equal(pub.schedule, '2026-12-20T17:00:00Z');
 });
 
-test('fingerprint follows file content', () => {
-  const d = mkdtempSync(join(tmpdir(), 'fp-'));
-  writeFileSync(join(d, 'a.md'), 'one');
-  const one = fingerprint([join(d, 'a.md')]);
-  writeFileSync(join(d, 'a.md'), 'two');
-  assert.notEqual(fingerprint([join(d, 'a.md')]), one);
-  rmSync(d, {recursive: true});
+test('the first message carries the rules; later ones only the owner\'s words', () => {
+  const base = {slug: 'turbine', videosDir: 'videos', outDir: 'out', platform: '/p', vp: 'vp', now: '2026-12-15 09:00', files: []};
+  const first = directorPrompt({...base, text: 'Why do turbine blades not melt?', first: true});
+  assert.match(first, /\/p\/skills\/video-explainer\/SKILL\.md/);
+  assert.match(first, /never edit picks\.json/i);
+  assert.match(first, /Why do turbine blades not melt\?/);
+  const later = directorPrompt({...base, text: 'Slower at the reveal', first: false, about: '0:42', files: ['story.md']});
+  assert.match(later, /^\[at 0:42\] Slower at the reveal/);
+  assert.doesNotMatch(later, /SKILL/);
 });
 
-test('step paths: templates, globs, safe paths', () => {
-  assert.equal(fillPath('{out}/{slug}/{lang}/x.png', {videos: 'v', out: 'o', public: 'p', slug: 's', lang: 'en'}), 'o/s/en/x.png');
-  assert.throws(() => fillPath('{lang}', {videos: 'v', out: 'o', public: 'p', slug: 's'}));
-  assert.deepEqual(STEPS.map((s) => s.id), ['topic', 'research', 'script', 'claims', 'media', 'voice', 'visuals', 'thumbnail', 'localize', 'stills', 'watch', 'render', 'check', 'publish']);
-  for (const s of STEPS) assert.ok(s.runner === 'claude' ? s.skill && existsSync(join(repo, 'skills', s.skill, 'SKILL.md')) : s.vp?.length, `${s.id}: skill or vp command`);
-  const ws = scratch();
-  assert.deepEqual(expand(join(ws, 'chan'), 'videos/hello/*.json'), ['videos/hello/claims.json', 'videos/hello/storyboard.json']);
-  assert.equal(safePath(ws, '../etc/passwd'), null);
-  assert.equal(safePath(ws, 'chan/.env'), null);
-  assert.ok(safePath(ws, 'chan/videos/hello/storyboard.json'));
-  rmSync(ws, {recursive: true});
+test('step rail: done from files, the first missing step is now, review only on the owner\'s approval', () => {
+  const f = explainerFiles('videos', 'out', 'v', 'en');
+  const files = new Set([f.brief, f.facts, f.story]);
+  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts') => (k === 'picks' ? JSON.stringify({story: {title: 'Hotter than the metal'}}) : k === 'facts' ? '1. a\n2. b\n' : undefined);
+  const v = stepViews(f, (p) => files.has(p), read);
+  assert.deepEqual(v.slice(0, 4).map((s) => s.state), ['done', 'done', 'done', 'now']);
+  assert.equal(v[1].detail, '2 sourced');
+  assert.equal(v[2].detail, 'Hotter than the metal');
+  assert.ok(v.slice(4).every((s) => s.state === 'later'));
+  const shots = JSON.stringify({shots: [{id: '1', line: 'a', image: 'images/a.png'}, {id: '2', line: 'b', image: 'images/a.png', reveal: {image: 'images/b.png'}}]});
+  const all = new Set([f.brief, f.facts, f.story, f.shots, f.voice, f.times, f.look, `${f.dir}/images/a.png`, f.draft]);
+  const v2 = stepViews(f, (p) => all.has(p), (k) => (k === 'shots' ? shots : undefined));
+  assert.equal(v2.find((s) => s.id === 'images')!.detail, '1 of 2 images');
+  assert.equal(v2.find((s) => s.id === 'images')!.state, 'now');
 });
 
-test('video state reads steps and scenes from the channel files', () => {
-  const ws = scratch();
-  const root = join(ws, 'chan');
-  const v = videoState(root, loadChannelAt(root), 'hello');
-  assert.equal(v.hasStoryboard, true);
-  assert.deepEqual(v.langs, ['en', 'es']);
-  assert.equal(v.steps.find((s) => s.id === 'visuals')!.status, 'review');
-  assert.equal(v.steps.find((s) => s.id === 'topic')!.status, 'todo');
-  assert.ok(v.scenes.length > 0);
-  assert.ok(!Object.values(v.scenes[0].narration).some((t) => /\{#|\{q:/.test(t)), 'narration shown without markers or quantity tokens');
-  rmSync(ws, {recursive: true});
+test('shot list: schema, problems, and voice timing finds each line in order', () => {
+  const list = ShotList.parse({shots: [{id: '1', line: 'Air at 1,700 degrees.', image: 'images/a.png'}, {id: '2', line: 'The metal melts at 1,300.', image: 'grid'}]});
+  assert.deepEqual(shotProblems(list, () => false), ['shot 1: images/a.png does not exist yet']);
+  assert.throws(() => ShotList.parse({shots: [{id: '1', line: 'x', tags: [{text: 'tiny', x: 0.5, y: 0.5, size: 20}]}]}), /size/);
+  const text = 'Air at 1,700 degrees. The metal melts at 1,300.';
+  const al = {characters: [...text], character_start_times_seconds: [...text].map((_c, i) => i * 0.05), character_end_times_seconds: [...text].map((_c, i) => i * 0.05 + 0.05)};
+  const t = shotTimes(al, list.shots);
+  assert.deepEqual(t[0], ['1', 0, 1.05]);
+  assert.equal(t[1][0], '2');
+  assert.ok(t[1][1] > t[0][2]);
+  assert.throws(() => shotTimes(al, [{id: 'x', line: 'Not spoken'}]), /not in the spoken text/);
 });
 
-test('workspace discovery finds platform and channel side by side', () => {
+test('workspace discovery finds platform and channel side by side; files stay inside the channel', () => {
   const ws = scratch();
   symlinkSync(repo, join(ws, 'video-platform'));
   const w = discover(ws);
   assert.equal(w.platform, 'video-platform');
   assert.deepEqual(w.channels, ['chan']);
+  const root = join(ws, 'chan');
+  assert.equal(safePath(root, '../x'), null);
+  assert.equal(safePath(root, '.env'), null);
+  assert.ok(safePath(root, 'videos/hello/brief.md'));
+  mkdirSync(join(root, 'videos/new-one'), {recursive: true});
+  assert.equal(videoTitle(join(root, 'videos/new-one'), 'new-one'), 'New one');
+  writeFileSync(join(root, 'videos/new-one/brief.md'), '# Why bridges sing\n');
+  assert.equal(videoTitle(join(root, 'videos/new-one'), 'new-one'), 'Why bridges sing');
   rmSync(ws, {recursive: true});
 });
 
-test('Claude run: prompt carries open comments and the rules; env drops API keys; stream lines parse', () => {
-  const p = claudePrompt({step: {id: 'script', name: 'Script', skill: 'video-script', gate: 'g'}, slug: 'hello', videosDir: 'videos', runId: 'r1', langs: ['en'],
-    comments: [{id: 'c1', at: '', by: 'o', step: 'script', text: 'Shorter hook', status: 'open'}, {id: 'c2', at: '', by: 'o', step: 'voice', text: 'not mine', status: 'open'}]});
-  assert.match(p, /video-script skill/);
-  assert.match(p, /\[c1\]: Shorter hook/);
-  assert.doesNotMatch(p, /not mine/);
-  assert.match(p, /Never set "resolved"/);
-  const args = claudeArgs({prompt: p, addDirs: ['/a'], pluginDir: '/a', resume: 's1', promptsFlag: true});
+test('Claude command: resumes the video\'s session; env drops API keys; stream lines parse', () => {
+  const args = claudeArgs({prompt: 'p', addDirs: ['/a'], resume: 's1', promptsFlag: true});
   assert.ok(!args.includes('--bare'), 'bare mode would need an API key');
   assert.deepEqual(args.slice(args.indexOf('--resume'), args.indexOf('--resume') + 2), ['--resume', 's1']);
-  assert.ok(args.includes('--permission-prompts'));
   const env = claudeEnv({ANTHROPIC_API_KEY: 'k', ANTHROPIC_AUTH_TOKEN: 't', PATH: '/bin'});
   assert.deepEqual(Object.keys(env), ['PATH']);
-  assert.equal(claudeEnv({ANTHROPIC_API_KEY: 'k', STUDIO_CLAUDE_API_KEY: '1'}).ANTHROPIC_API_KEY, 'k');
   assert.equal(readStreamLine('{"type":"system","subtype":"init","session_id":"abc"}').session, 'abc');
-  assert.deepEqual(readStreamLine('{"type":"result","result":"ok","total_cost_usd":0.1,"session_id":"abc","is_error":false}'), {result: 'ok', costUsd: 0.1, session: 'abc', error: false, log: undefined});
 });
 
-test('render and check steps carry the latest render\'s visual standard result; a failing one blocks approval', async () => {
-  const ws = scratch();
-  const root = join(ws, 'chan');
-  const ch = loadChannelAt(root);
-  const step = () => videoState(root, ch, 'hello').steps.find((s) => s.id === 'render')!;
-  assert.equal(step().standard, undefined, 'no render yet: nothing to show');
-  const dir = join(root, ch.paths.out, 'hello', 'en');
-  mkdirSync(dir, {recursive: true});
-  writeFileSync(join(dir, 'render.json'), JSON.stringify({mode: 'final', standard: '1.1', ok: true, fails: []}));
-  assert.equal(step().standard!.ok, true);
-  assert.equal(approvalBlock(step()), null);
-  await new Promise((r) => setTimeout(r, 20));
-  writeFileSync(join(dir, 'render-draft.json'), JSON.stringify({mode: 'draft', standard: '1.1', ok: false, fails: ['narration 184 wpm > 160']}));
-  const s = step();
-  assert.equal(s.standard!.ok, false, 'the newer (draft) render counts');
-  assert.deepEqual(s.standard!.results[0].fails, ['narration 184 wpm > 160']);
-  assert.match(approvalBlock(s)!, /en: narration 184 wpm > 160/);
-  assert.equal(videoState(root, ch, 'hello').steps.find((x) => x.id === 'check')!.standard!.ok, false);
-  assert.equal(videoState(root, ch, 'hello').steps.find((x) => x.id === 'script')!.standard, undefined);
-  rmSync(ws, {recursive: true});
-});
-
-test('server: reads a workspace, refuses writes without its header, records decisions and comments', async () => {
+test('server: a video\'s view, a pick recorded (picks.json + card), writes need the header, no Claude = a clear note', async () => {
   const ws = scratch();
   writeFileSync(join(ws, 'workspace.yaml'), 'version: 1\nchannels: [chan]\n');
+  const root = join(ws, 'chan');
+  mkdirSync(join(root, 'videos/turbine'), {recursive: true});
+  writeFileSync(join(root, 'videos/turbine/brief.md'), '# Why turbine blades don\'t melt\n');
+  const chatFile = join(root, 'out/studio/chat/turbine.json');
+  mkdirSync(join(root, 'out/studio/chat'), {recursive: true});
+  writeFileSync(chatFile, JSON.stringify({version: 2, slug: 'turbine', messages: [
+    {id: 'm1', at: new Date().toISOString(), role: 'you', text: 'Why do turbine blades not melt?', status: 'done'},
+    {id: 'm2', at: new Date().toISOString(), role: 'claude', text: 'Three stories.', status: 'done', blocks: [{kind: 'pick', step: 'story', options: [{id: 'a', title: 'Hotter than the metal', recommended: true}, {id: 'b', title: 'The holes'}]}]},
+  ]}));
   const port = 4400 + Math.floor(Math.random() * 500);
-  const srv = spawn(process.execPath, [join(repo, 'cli/vp.mjs'), 'studio', '--workspace', ws, '--port', String(port)], {env: {...process.env, PATH: '/nonexistent'}, stdio: ['ignore', 'pipe', 'pipe']});
+  const srv = spawn(process.execPath, [join(repo, 'cli/vp.mjs'), 'studio', '--workspace', ws, '--port', String(port)], {env: {...process.env, STUDIO_CLAUDE_BIN: '/nonexistent/claude'}, stdio: ['ignore', 'pipe', 'pipe']});
   try {
     await new Promise<void>((res, rej) => {
       const t = setTimeout(() => rej(new Error('server did not start')), 20000);
@@ -124,147 +152,37 @@ test('server: reads a workspace, refuses writes without its header, records deci
     });
     const base = `http://127.0.0.1:${port}/api`;
     const w = await (await fetch(`${base}/workspace`)).json();
-    assert.equal(w.channels[0].id, 'chan');
-    assert.equal(w.channels[0].videos[0].slug, 'hello');
-    const vurl = `${base}/channels/chan/videos/hello`;
-    assert.equal((await fetch(`${vurl}/comments`, {method: 'POST', body: '{"text":"x"}'})).status, 403);
+    const v0 = w.channels[0].videos.find((x: {slug: string}) => x.slug === 'turbine');
+    assert.equal(v0.title, 'Why turbine blades don\'t melt');
+    assert.equal(v0.waiting, true, 'a pick is waiting for the owner');
+    const vurl = `${base}/channels/chan/videos/turbine`;
+    const v = await (await fetch(vurl)).json();
+    assert.equal(v.steps[0].state, 'done');
+    assert.equal(v.chat.messages.length, 2);
+    assert.equal((await fetch(`${vurl}/pick`, {method: 'POST', body: '{}'})).status, 403);
     const h = {'x-vp-studio': '1', 'content-type': 'application/json'};
-    assert.equal((await fetch(`${vurl}/comments`, {method: 'POST', headers: h, body: JSON.stringify({text: 'Hook is slow', step: 'script'})})).status, 200);
-    assert.equal(readComments(join(ws, 'chan/videos/hello/comments.json')).comments[0].text, 'Hook is slow');
-    const r = await (await fetch(`${vurl}/decision`, {method: 'POST', headers: h, body: JSON.stringify({kind: 'scene', id: (await (await fetch(vurl)).json()).scenes[0].id, status: 'approved'})})).json();
-    assert.equal(r.video.scenes[0].status, 'approved');
-    assert.ok(JSON.parse(readFileSync(join(ws, 'chan/videos/hello/approvals.json'), 'utf8')).scenes);
+    const r = await fetch(`${vurl}/pick`, {method: 'POST', headers: h, body: JSON.stringify({message: 'm2', block: 0, option: 'a'})});
+    assert.equal(r.status, 409, 'recorded, but Claude is not installed');
+    assert.equal(JSON.parse(readFileSync(join(root, 'videos/turbine/picks.json'), 'utf8')).story.title, 'Hotter than the metal');
+    assert.equal(JSON.parse(readFileSync(chatFile, 'utf8')).messages[1].blocks[0].picked, 'a');
+    assert.equal((await fetch(`${vurl}/pick`, {method: 'POST', headers: h, body: JSON.stringify({message: 'm2', block: 0, option: 'b'})})).status, 409, 'one pick per card');
     assert.equal((await fetch(`${base}/channels/chan/file?path=.env`)).status, 403);
-    // DNS rebinding guard: another Host name is refused (fetch can't set Host, so use http.get).
-    const {get} = await import('node:http');
-    const code = await new Promise<number>((res) => get({host: '127.0.0.1', port, path: '/api/workspace', headers: {host: 'evil.example'}}, (r) => { r.resume(); res(r.statusCode!); }));
-    assert.equal(code, 403);
-    const run = await fetch(`${vurl}/runs`, {method: 'POST', headers: h, body: JSON.stringify({step: 'script'})});
-    assert.equal(run.status, 409, 'no claude on PATH: refused with a reason');
-    // A vp step runs through the platform job queue: a one-job queue under <out>/queue with origin studio.
-    const claims = (await (await fetch(`${vurl}/runs`, {method: 'POST', headers: h, body: JSON.stringify({step: 'claims'})})).json()).run;
-    let st = claims;
-    for (let i = 0; i < 100 && (st.status === 'queued' || st.status === 'running'); i++) { await new Promise((r) => setTimeout(r, 200)); st = await (await fetch(`${base}/runs/${claims.id}`)).json(); }
-    assert.ok(['done', 'failed'].includes(st.status), `run finished (${st.status})`);
-    assert.equal(st.command, 'vp check hello --script --report');
-    const q = JSON.parse(readFileSync(join(ws, 'chan/out/queue', claims.id, 'queue.json'), 'utf8'));
-    assert.equal(q.origin.by, 'studio');
-    assert.equal(q.jobs[0].slot, 'light');
-    assert.equal(q.jobs[0].args[0], '@studio-vp', "the fact check runs with the studio's own vp, not the channel's pin");
-    assert.ok(st.log.some((l: string) => /script fact check|no script/.test(l)), `script mode ran: ${st.log.slice(-3).join(' | ')}`);
-    assert.ok(st.log.length > 0, 'log read from the queue job log');
-    assert.equal((await (await fetch(vurl)).json()).runs[0].id, claims.id, 'run history comes from the queue folder');
-    // A render below the visual standard can't be approved (the UI disables the button; the server refuses too).
-    mkdirSync(join(ws, 'chan/out/hello/en'), {recursive: true});
-    writeFileSync(join(ws, 'chan/out/hello/en/render-draft.json'), JSON.stringify({mode: 'draft', standard: '1.1', ok: false, fails: ['still 4.4s > 1.5s']}));
-    const blocked = await fetch(`${vurl}/decision`, {method: 'POST', headers: h, body: JSON.stringify({kind: 'step', id: 'render', status: 'approved'})});
-    assert.equal(blocked.status, 409);
-    assert.match((await blocked.json()).error, /below the visual standard: en: still 4.4s > 1.5s/);
-    assert.equal((await fetch(`${vurl}/decision`, {method: 'POST', headers: h, body: JSON.stringify({kind: 'step', id: 'render', status: 'changes', note: 'fix pace'})})).status, 200, 'asking for changes still works');
-    const panels = (await (await fetch(vurl)).json()).panels;
-    assert.ok(panels.some((p: any) => p.ext === 'files'));
-    const view = await (await fetch(`${vurl}/panels/files/files`)).json();
-    assert.equal(view.sections[0].kind, 'stats');
-  } finally {
-    srv.kill();
-    rmSync(ws, {recursive: true});
-  }
+    assert.equal((await fetch(`${base}/channels/chan/file?path=videos/turbine/brief.md`)).status, 200);
+    assert.equal((await fetch(`${vurl}/tools/nope`, {method: 'POST', headers: h, body: '{}'})).status, 404);
+    assert.ok(!existsSync(join(root, 'videos/turbine/publish/pack.md')));
+  } finally { srv.kill(); rmSync(ws, {recursive: true, force: true}); }
 });
 
-test('studio approvals become claims sign-offs; hand-written sign-offs are kept', async () => {
-  const {syncSignoffs, STUDIO_SIGNOFF_NOTE} = await import('../src/studio/review');
-  const hand = {research: {by: 'Ana', date: '2026-12-01'}};
-  const a = syncSignoffs(hand, [{step: 'topic', by: 'owner', at: '2026-12-12T01:00:00Z'}, {step: 'research', by: 'owner', at: '2026-12-12T01:00:00Z'}, {step: 'localize', by: 'owner', at: '2026-12-12T01:00:00Z'}, {step: 'visuals', by: 'owner', at: '2026-12-12T01:00:00Z'}], ['en', 'es'], 'en');
-  assert.deepEqual(Object.keys(a).sort(), ['research', 'storyboard', 'topic', 'translation-es']);
-  assert.equal(a.research.by, 'Ana', 'a sign-off written by hand is not replaced');
-  assert.deepEqual(a.topic, {by: 'owner', date: '2026-12-12', note: STUDIO_SIGNOFF_NOTE});
-  const b = syncSignoffs(a, [{step: 'visuals', by: 'owner', at: '2026-12-12T02:00:00Z'}], ['en', 'es'], 'en');
-  assert.deepEqual(Object.keys(b).sort(), ['research', 'storyboard'], 'un-approved steps lose only the studio sign-off');
-});
-
-test('fingerprint ignores review keys (storyboard approved, claims signoff), so approving does not make a step stale', async () => {
-  const {fingerprint} = await import('../src/studio/review');
-  const {mkdtempSync, writeFileSync} = await import('node:fs');
-  const {join} = await import('node:path');
-  const {tmpdir} = await import('node:os');
-  const d = mkdtempSync(join(tmpdir(), 'fp-')); const f = join(d, 'claims.json');
-  writeFileSync(f, JSON.stringify({story: 'x', claims: []}));
-  const before = fingerprint([f]);
-  writeFileSync(f, JSON.stringify({story: 'x', claims: [], signoff: {topic: {by: 'a', date: '2026-12-12'}}}));
-  assert.equal(fingerprint([f]), before);
-  writeFileSync(f, JSON.stringify({story: 'x', claims: [{id: 'C1'}]}));
-  assert.notEqual(fingerprint([f]), before);
-});
-
-test('claims scene links (written by Visuals) do not change the fingerprint', () => {
-  const d = mkdtempSync(join(tmpdir(), 'fp-claims-'));
-  const f = join(d, 'claims.json');
-  writeFileSync(f, JSON.stringify({claims: [{id: 'c1', text: 'x', status: 'verified'}]}));
-  const before = fingerprint([f]);
-  writeFileSync(f, JSON.stringify({claims: [{id: 'c1', text: 'x', status: 'verified', scenes: ['s1', 's2']}], signoff: {research: {by: 'o', date: 'd'}}}));
-  assert.equal(fingerprint([f]), before);
-  writeFileSync(f, JSON.stringify({claims: [{id: 'c1', text: 'y', status: 'verified'}]}));
-  assert.notEqual(fingerprint([f]), before);
-  rmSync(d, {recursive: true});
-});
-
-test('a step changes when its content changes, not when a later step touches its file (no Research -> Script cascade)', () => {
-  const ws = scratch();
-  const root = join(ws, 'chan');
-  const ch = loadChannelAt(root);
-  const slug = 'hello';
-  const vdir = join(root, ch.paths.videos, slug);
-  writeFileSync(join(vdir, 'research.md'), '# notes');
-  writeFileSync(join(vdir, 'claims.json'), JSON.stringify({story: slug, claims: [{id: 'c1', text: 'x', scenes: []}]}));
-  const t0 = videoState(root, ch, slug).steps.find((s) => s.id === 'research')!.updated!;
-  // Visuals adds scene links a little later: same content as far as Research goes.
-  const later = new Date(Date.now() + 5000);
-  writeFileSync(join(vdir, 'claims.json'), JSON.stringify({story: slug, claims: [{id: 'c1', text: 'x', scenes: ['s1']}]}));
-  utimesSync(join(vdir, 'claims.json'), later, later);
-  assert.equal(videoState(root, ch, slug).steps.find((s) => s.id === 'research')!.updated, t0);
-  // A real edit moves it.
-  writeFileSync(join(vdir, 'claims.json'), JSON.stringify({story: slug, claims: [{id: 'c1', text: 'changed', scenes: ['s1']}]}));
-  utimesSync(join(vdir, 'claims.json'), later, later);
-  assert.ok(videoState(root, ch, slug).steps.find((s) => s.id === 'research')!.updated! > t0);
-  rmSync(ws, {recursive: true});
-});
-
-test('Localize gate: a language missing from storyboard.json fails and sends Localize back (Voice would read English)', () => {
-  const ws = scratch();
-  const root = join(ws, 'chan');
-  const ch = loadChannelAt(root);
-  const gate = () => videoState(root, ch, 'hello').steps.find((s) => s.id === 'localize')!.checks?.[0];
-  assert.equal(gate()?.ok, true, JSON.stringify(gate()));
-  const p = join(root, 'videos/hello/storyboard.json');
-  const sb = JSON.parse(readFileSync(p, 'utf8'));
-  delete sb.scenes[0].narration.es;
-  writeFileSync(p, JSON.stringify(sb));
-  const g = gate()!;
-  assert.equal(g.ok, false);
-  assert.match(g.fails[0], /^es: no narration in storyboard\.json for 1 of/);
-  assert.equal(g.fix?.step, 'localize');
-  rmSync(ws, {recursive: true});
-});
-
-test('fingerprint of storyboard.json ignores other languages (Localize writing hi/te must not make Visuals look changed)', () => {
-  const d = mkdtempSync(join(tmpdir(), 'fp-'));
-  const f = join(d, 'storyboard.json');
-  const sb = {meta: {slug: 'x', base: 'en', langs: ['en'], title: {en: 'T'}}, scenes: [{id: 'a', narration: {en: 'Hi'}, text: {k: {en: 'K'}}}]};
-  writeFileSync(f, JSON.stringify(sb));
-  const one = fingerprint([f]);
-  writeFileSync(f, JSON.stringify({meta: {...sb.meta, langs: ['en', 'hi'], title: {en: 'T', hi: 'टी'}}, scenes: [{id: 'a', narration: {en: 'Hi', hi: 'नमस्ते'}, text: {k: {en: 'K', hi: 'के'}}}]}));
-  assert.equal(fingerprint([f]), one);
-  writeFileSync(f, JSON.stringify({...sb, scenes: [{id: 'a', narration: {en: 'Hello'}, text: {k: {en: 'K'}}}]}));
-  assert.notEqual(fingerprint([f]), one);
-  rmSync(d, {recursive: true});
-});
-
-test('fingerprint of claims.json ignores exempt (Visuals marks worked examples; Research did not change)', () => {
-  const d = mkdtempSync(join(tmpdir(), 'fp-'));
-  const f = join(d, 'claims.json');
-  writeFileSync(f, JSON.stringify({claims: [{id: 'C1', value: 31}]}));
-  const one = fingerprint([f]);
-  writeFileSync(f, JSON.stringify({claims: [{id: 'C1', value: 31}], exempt: [{scene: 'mech-07', value: 7, reason: 'worked example'}]}));
-  assert.equal(fingerprint([f]), one);
+test('explainer upload gate: sourced facts, a valid shot list, the owner\'s approved review', () => {
+  const d = mkdtempSync(join(tmpdir(), 'gate-'));
+  writeFileSync(join(d, 'shots.json'), JSON.stringify({shots: [{id: '1', line: 'a', image: 'grid'}]}));
+  assert.ok(isExplainer(d));
+  const g = explainerGate(d);
+  assert.ok(g.some((x) => /facts\.md/.test(x)) && g.some((x) => /not approved/.test(x)));
+  writeFileSync(join(d, 'facts.md'), '1. Hot. https://example.org/a\n');
+  writeFileSync(join(d, 'picks.json'), JSON.stringify({review: {title: 'Approve as is'}}));
+  assert.deepEqual(explainerGate(d), []);
+  writeFileSync(join(d, 'storyboard.json'), '{}');
+  assert.ok(!isExplainer(d), 'a storyboard video keeps the storyboard gates');
   rmSync(d, {recursive: true});
 });

@@ -74,3 +74,7 @@ What changes on a phone: Open in Claude Desktop / Terminal still opens **on the 
 A native iOS/Android app would still need the computer for Claude, renders and voices, so it would be this UI in a
 wrapper plus App Store review and signing (Apple Developer Program, $99 a year). The installable web app gives the
 same home-screen app with none of that. Revisit only for push notifications while the app is closed.
+
+## Later (P2)
+
+One web address on every device, with a picker for which computer runs the work: [prd/p2-studio-on-every-device.md](prd/p2-studio-on-every-device.md).

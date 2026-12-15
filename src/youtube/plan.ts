@@ -38,6 +38,11 @@ export type PlanOptions = {
   newUpload?: boolean;
   /** Results of external gates (vp check --stage upload), as blocker lines. */
   gates?: string[];
+  /** An explainer from the studio chat: no visual-standard result (the owner's review approves it; see src/explainer/gate.ts). */
+  explainer?: boolean;
+  /** A Short cut from the video (shorts/cuts.json): its own title and short description from the pack, captions burned in
+   * (no caption track, no thumbnail), and its own record publish/youtube-short-<id>.json so the long video's record is untouched. */
+  short?: {id: string; title: string};
   now?: Date;
 };
 
@@ -63,6 +68,7 @@ export const publishPaths = (ch: Channel, slug: string, lang: string) => {
 export const buildPublishPlan = (ch: Channel, slug: string, o: PlanOptions = {}): PublishPlan => {
   const lang = o.lang ?? ch.baseLanguage;
   const p = publishPaths(ch, slug, lang);
+  if (o.short) p.record = join(ch.paths.videos, slug, 'publish', `youtube-short-${o.short.id}.json`);
   const blockers: string[] = [...(o.gates ?? [])];
   const warnings: string[] = [];
   if (!ch.languages.includes(lang)) blockers.push(`language "${lang}" is not in channel.yaml languages`);
@@ -74,8 +80,14 @@ export const buildPublishPlan = (ch: Channel, slug: string, o: PlanOptions = {})
   if (!existsSync(p.pack)) blockers.push(`no publish pack at ${p.pack} (the video-publish skill writes it)`);
   else {
     const pack = parsePack(readFileSync(p.pack, 'utf8'));
+    if (o.short) {
+      // The long video's first paragraph (no chapters, no links block) under the Short's own title.
+      const intro = pack.description.split(/\n\s*\n/)[0].split('\n').filter((l) => !/^\d{1,2}:\d{2}\s/.test(l)).join('\n').trim();
+      pack.title = `${o.short.title} #Shorts`.slice(0, 100);
+      pack.description = `${intro}\n\n#Shorts`.trim();
+    }
     blockers.push(...pack.problems, ...metadataProblems(pack));
-    if (!/^\d{1,2}:\d{2}\s/m.test(pack.description)) warnings.push('no chapters in the description (fine for Shorts)');
+    if (!o.short && !/^\d{1,2}:\d{2}\s/m.test(pack.description)) warnings.push('no chapters in the description (fine for Shorts)');
     const s = {...d, ...pack.settings};
     const cat = categoryId(String(s.category));
     if (!cat) blockers.push(`unknown category "${s.category}" (use a YouTube category name or numeric id)`);
@@ -102,16 +114,16 @@ export const buildPublishPlan = (ch: Channel, slug: string, o: PlanOptions = {})
   else if (!existsSync(videoFile)) blockers.push(`video file not found: ${videoFile}`);
   else {
     if (/-draft\.mp4$/.test(videoFile)) blockers.push('that is a draft render; upload the final render');
-    if (!o.video && videoFile === p.render) warnings.push(`not mastered: run vp master ${p.render} (uploads ${p.master} when it exists)`);
+    if (!o.video && videoFile === p.render && !o.explainer) warnings.push(`not mastered: run vp master ${p.render} (uploads ${p.master} when it exists)`);
     if (existsSync(p.renderJson)) { const r = JSON.parse(readFileSync(p.renderJson, 'utf8')); if (r.ok === false) blockers.push(`render broke the visual standard: ${(r.fails ?? []).join('; ')} (${p.renderJson})`); }
-    else blockers.push(`no visual standard result at ${p.renderJson} (vp render writes it)`);
+    else if (!o.explainer) blockers.push(`no visual standard result at ${p.renderJson} (vp render writes it)`);
   }
-  const thumb = o.thumbnail ?? p.thumbnail;
-  if (!thumb) warnings.push(`no thumbnail (put it at ${join(ch.paths.videos, slug, 'publish')}/thumbnail.png or thumbnail.${lang}.png)`);
+  const thumb: string | null = o.short ? null : o.thumbnail ?? p.thumbnail;
+  if (!thumb) { if (!o.short) warnings.push(`no thumbnail (put it at ${join(ch.paths.videos, slug, 'publish')}/thumbnail.png or thumbnail.${lang}.png)`); }
   else if (!existsSync(thumb)) blockers.push(`thumbnail not found: ${thumb}`);
   else if (statSync(thumb).size > LIMITS.thumbnailBytes) blockers.push('thumbnail over 50 MB');
-  const captions = existsSync(p.captions) ? p.captions : null;
-  if (!captions) warnings.push(`no captions file ${p.captions}`);
+  const captions = !o.short && existsSync(p.captions) ? p.captions : null;
+  if (!captions && !o.short) warnings.push(`no captions file ${p.captions}`);
 
   // What is already done (youtube.json).
   const record: PublishRecord = readRecord(p.record);
@@ -129,8 +141,8 @@ export const buildPublishPlan = (ch: Channel, slug: string, o: PlanOptions = {})
   const steps: Step[] = [
     {id: 'upload', method: 'videos.insert', detail: !videoFile || !video ? 'blocked (see below)' : `${videoFile} as ${video.status.privacyStatus}${o.publishAt ? `, public at ${o.publishAt}` : ''}`,
       skip: reuse?.videoId ? `already uploaded: ${reuse.videoId}` : undefined},
-    {id: 'thumbnail', method: 'thumbnails.set', detail: thumb ?? '-', skip: !thumb ? 'no thumbnail' : reuse?.thumbnail?.sha256 === sha256.thumbnail ? 'same thumbnail already set' : undefined},
-    {id: 'captions', method: 'captions.insert', detail: captions ? `${captions} (${lang})` : '-', skip: !captions ? 'no captions file' : reuse?.captions[lang]?.sha256 === sha256.captions ? 'same captions already uploaded' : undefined},
+    {id: 'thumbnail', method: 'thumbnails.set', detail: thumb ?? '-', skip: o.short ? 'YouTube picks a Short\'s frame' : !thumb ? 'no thumbnail' : reuse?.thumbnail?.sha256 === sha256.thumbnail ? 'same thumbnail already set' : undefined},
+    {id: 'captions', method: 'captions.insert', detail: captions ? `${captions} (${lang})` : '-', skip: o.short ? 'captions are burned into the Short' : !captions ? 'no captions file' : reuse?.captions[lang]?.sha256 === sha256.captions ? 'same captions already uploaded' : undefined},
     {id: 'playlist', method: 'playlistItems.insert', detail: playlist ?? '-', skip: !playlist ? 'no playlist set' : reuse?.playlists[playlist] ? 'already in playlist' : undefined},
   ];
   const run = steps.filter((s) => !s.skip);

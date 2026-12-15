@@ -8,8 +8,8 @@ import {chmodSync, existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {isMap, parseDocument, type Document} from 'yaml';
 import {Channel} from '../schema/channel';
-import type {ChannelProfile, KeyStatus} from './api-types';
-import {modelOverrides, resolveModels, type ModelsConfig} from '../models/config';
+import type {ChannelProfile, KeyStatus, Models} from './api-types';
+import {Explainer} from '../explainer/config';
 
 /** Keys the voice providers read (cli/voice/*.ts `keys`; test/studio-profile.test.ts keeps the two in step). */
 export const KEY_CATALOGUE: {name: string; label: string; provider: string}[] = [
@@ -36,7 +36,6 @@ export const readProfile = (root: string): ChannelProfile => {
     youtube: {channelId: ch.youtube.channelId, privacy: ch.youtube.defaults.privacy, category: ch.youtube.defaults.category,
       madeForKids: ch.youtube.defaults.madeForKids, containsSyntheticMedia: ch.youtube.defaults.containsSyntheticMedia},
     banned: (get(d, ['factcheck', 'banned']) as string[] | undefined) ?? [],
-    models: {values: resolveModels((ch as {models?: ModelsConfig}).models), platform: resolveModels()},
   };
 };
 
@@ -50,6 +49,8 @@ const put = (d: Document, path: string[], v: unknown) => {
 
 /** Apply a profile to channel.yaml. Returns the schema problems instead of writing when the result is invalid. */
 export const writeProfile = (root: string, p: ChannelProfile): string[] => {
+  if (!p.audience || typeof p.audience !== 'object') return ['audience: {country, niche, level}'];
+  if (p.audience.country !== undefined && !/^[A-Za-z]{2}$/.test(String(p.audience.country).trim())) return ['audience.country: a two-letter country code like US or IN'];
   const d = readDoc(root);
   changed = false;
   put(d, ['name'], p.name?.trim());
@@ -75,19 +76,6 @@ export const writeProfile = (root: string, p: ChannelProfile): string[] => {
   put(d, ['youtube', 'defaults', 'madeForKids'], p.youtube.madeForKids);
   put(d, ['youtube', 'defaults', 'containsSyntheticMedia'], p.youtube.containsSyntheticMedia);
   put(d, ['factcheck', 'banned'], p.banned.map((b) => b.trim()).filter(Boolean));
-  // Models: only what differs from the platform defaults is written, so a channel that changes nothing follows
-  // the platform when its defaults move.
-  if (p.models) {
-    const clean = (x: string) => x.trim();
-    const v = p.models.values;
-    const o = modelOverrides({...(v.all?.trim() ? {all: clean(v.all)} : {}), default: clean(v.default), steps: Object.fromEntries(Object.entries(v.steps).map(([k, x]) => [k, clean(x)])), review: clean(v.review), lead: clean(v.lead), fix: clean(v.fix)});
-    for (const k of ['all', 'default', 'review', 'lead', 'fix'] as const) put(d, ['models', k], o?.[k]);
-    const had = (get(d, ['models', 'steps']) ?? {}) as Record<string, unknown>;
-    for (const k of Object.keys(had)) if (!(o?.steps as Record<string, string> | undefined)?.[k]) { d.deleteIn(['models', 'steps', k]); changed = true; }
-    for (const [k, x] of Object.entries(o?.steps ?? {})) put(d, ['models', 'steps', k], x);
-    if (d.hasIn(['models', 'steps']) && !Object.keys((get(d, ['models', 'steps']) ?? {}) as object).length) d.deleteIn(['models', 'steps']);
-    if (d.hasIn(['models']) && !Object.keys((get(d, ['models']) ?? {}) as object).length) d.deleteIn(['models']);
-  }
   const r = Channel.safeParse(d.toJS());
   if (!r.success) return r.error.issues.map((i) => `${i.path.join('.') || 'channel'}: ${i.message}`);
   if (changed) writeFileSync(channelFile(root), d.toString({flowCollectionPadding: false}));
@@ -125,4 +113,24 @@ export const keyStatus = (root: string, profile: ChannelProfile, env = process.e
   const file = readEnvFile(root);
   const used = new Set(Object.values(profile.voices).map((v) => v.provider));
   return KEY_CATALOGUE.map((k) => ({...k, set: !!(file[k.name] || env[k.name]), from: file[k.name] ? 'channel' as const : env[k.name] ? 'shell' as const : undefined, needed: used.has(k.provider)}));
+};
+
+/** Who does what in the studio chat: channel.yaml `explainer:` with its defaults filled in. */
+export const readModels = (root: string): Models => {
+  const d = parseDocument(readFileSync(channelFile(root), 'utf8'));
+  const e = Explainer.parse(get(d, ['explainer']) ?? {});
+  return {chat: e.chat, research: e.research, story: e.story, critic: e.critic, images: e.images, ...(e.voice ? {voice: {id: e.voice.id, name: e.voice.name}} : {})};
+};
+/** Save the Setup screen's model choices (only `explainer:` changes; the rest of channel.yaml keeps its formatting). */
+export const writeModels = (root: string, m: Models): string[] => {
+  const r = Explainer.safeParse({...m, ...(m.voice?.id ? {voice: {provider: 'elevenlabs', ...m.voice}} : {voice: undefined})});
+  if (!r.success) return r.error.issues.map((i) => `explainer.${i.path.join('.')}: ${i.message}`);
+  const d = parseDocument(readFileSync(channelFile(root), 'utf8'));
+  changed = false;
+  for (const k of ['chat', 'research', 'story', 'critic', 'images'] as const) put(d, ['explainer', k], r.data[k]);
+  if (r.data.voice) { put(d, ['explainer', 'voice', 'id'], r.data.voice.id); put(d, ['explainer', 'voice', 'name'], r.data.voice.name); } else if (d.hasIn(['explainer', 'voice'])) { d.deleteIn(['explainer', 'voice']); changed = true; }
+  const ok = Channel.safeParse(d.toJS());
+  if (!ok.success) return ok.error.issues.map((i) => `${i.path.join('.') || 'channel'}: ${i.message}`);
+  if (changed) writeFileSync(channelFile(root), d.toString({flowCollectionPadding: false}));
+  return [];
 };

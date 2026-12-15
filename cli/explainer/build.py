@@ -1,0 +1,309 @@
+"""Explainer render engine: one image per shot, motion, particle flows, labels and captions, timed to the voice.
+
+Called by `vp explainer build|sheet|shorts` (cli/explainer.ts), never by hand. Needs Pillow and ffmpeg.
+
+  build.py build  --dir VIDEO_DIR --out OUT.mp4 [--draft] [--music F] [--whoosh F] [--srt OUT.srt]
+  build.py sheet  --dir VIDEO_DIR --out SHEET.png          16 frames in a 4x4 grid, shot ids on them (a self-check)
+  build.py short  --dir VIDEO_DIR --cut ID --long LONG.mp4 --out SHORT.mp4   one vertical 1080x1920 cut
+
+VIDEO_DIR holds shots.json (the spec, src/explainer/shots.ts), voice/shot-times.json and voice/alignment.json.
+Frames are drawn in Python and piped to ffmpeg as raw video, so nothing large is written to disk.
+"""
+import json, math, os, re, subprocess, sys, importlib.util
+from PIL import Image, ImageDraw, ImageFont
+
+A = sys.argv
+mode = A[1]
+def arg(k, d=None):
+    return A[A.index('--' + k) + 1] if '--' + k in A else d
+flag = lambda k: '--' + k in A
+D = arg('dir').rstrip('/') + '/'
+SPEC = json.load(open(D + 'shots.json'))
+DRAFT = flag('draft')
+W, H = (960, 540) if DRAFT else tuple(SPEC.get('size', [1920, 1080]))
+S = W / 1920  # every size in the spec is for 1920 wide
+FPS = 15 if DRAFT else SPEC.get('fps', 30)
+
+COLORS = {'blue': (120, 220, 255), 'orange': (255, 140, 50), 'white': (240, 240, 242), 'grey': (150, 160, 175), 'gray': (150, 160, 175),
+          'red': (230, 70, 55), 'green': (90, 200, 120), 'yellow': (255, 235, 120), 'warm': (255, 190, 120)}
+def col(c):
+    if isinstance(c, list): return tuple(c[:3])
+    return COLORS.get(c, COLORS['white'])
+
+FONT_FILES = ['/System/Library/Fonts/HelveticaNeue.ttc', '/System/Library/Fonts/Helvetica.ttc', '/Library/Fonts/Arial.ttf',
+              'C:/Windows/Fonts/arialbd.ttf', 'C:/Windows/Fonts/arial.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf']
+_FONT = next((f for f in FONT_FILES if os.path.exists(f)), None)
+_fonts = {}
+def F(px):
+    px = max(8, int(px * S))
+    if px not in _fonts:
+        _fonts[px] = ImageFont.truetype(_FONT, px) if _FONT else ImageFont.load_default(px)
+    return _fonts[px]
+
+ease = lambda u: 0 if u <= 0 else 1 if u >= 1 else 1 - (1 - u) ** 3
+
+# ---------- timing ----------
+times = {str(r[0]): (r[1], r[2]) for r in json.load(open(D + "voice/shot-times.json"))}
+shots = SPEC['shots']
+TAIL = SPEC.get('tail', 1.5)
+spans = []
+for k, sh in enumerate(shots):
+    sid = str(sh['id'])
+    if sid not in times: sys.exit(f'shot {sid} has no time in voice/shot-times.json: run vp explainer voice again after changing shots')
+    start = 0.0 if k == 0 else times[sid][0]
+    end = times[str(shots[k + 1]['id'])][0] if k + 1 < len(shots) else times[sid][1] + TAIL
+    spans.append((start, end))
+TOTAL = spans[-1][1]
+
+# ---------- pictures ----------
+_imgs = {}
+def picture(name):
+    """A shot's background at 2x the frame (room to zoom without blur): a file, "grid" (navy blueprint grid) or a colour."""
+    if name in _imgs: return _imgs[name]
+    big = (W * 2, H * 2)
+    if not name or name == 'grid':
+        im = Image.new('RGB', big, (6, 16, 34)); d = ImageDraw.Draw(im)
+        step = int(120 * S)
+        for x in range(0, big[0], step): d.line([(x, 0), (x, big[1])], fill=(14, 32, 60), width=2)
+        for y in range(0, big[1], step): d.line([(0, y), (big[0], y)], fill=(14, 32, 60), width=2)
+    elif re.match(r'^#[0-9a-fA-F]{6}$', name):
+        im = Image.new('RGB', big, tuple(int(name[i:i + 2], 16) for i in (1, 3, 5)))
+    else:
+        p = name if os.path.isabs(name) else D + name
+        if not os.path.exists(p): sys.exit(f'missing image {name}: run vp explainer images')
+        src = Image.open(p).convert('RGB')
+        # cover the frame (crop the long side), then 2x
+        r = max(big[0] / src.width, big[1] / src.height)
+        src = src.resize((math.ceil(src.width * r), math.ceil(src.height * r)), Image.LANCZOS)
+        x0, y0 = (src.width - big[0]) // 2, (src.height - big[1]) // 2
+        im = src.crop((x0, y0, x0 + big[0], y0 + big[1]))
+    _imgs[name] = im
+    return im
+
+def framed(im, z, fx, fy):
+    """Crop a zoom z (1 = whole picture) around focus (fx, fy), kept inside the picture."""
+    cw, ch = im.width / z, im.height / z
+    x0 = min(max(fx * im.width - cw / 2, 0), im.width - cw)
+    y0 = min(max(fy * im.height - ch / 2, 0), im.height - ch)
+    return im.resize((W, H), Image.BILINEAR, box=(x0, y0, x0 + cw, y0 + ch))
+
+def background(sh, t, dur):
+    m = sh.get('motion') or {}
+    u = t / max(dur, 0.01)
+    z0, z1 = m.get('zoom', [1.0, 1.08])  # never a dead still: a slow push by default
+    p0 = m.get('focus', [0.5, 0.5]); p1 = m.get('to', p0)
+    e = u if m.get('ease', 'in-out') == 'linear' else 0.5 - 0.5 * math.cos(math.pi * min(max(u, 0), 1))
+    z = z0 + (z1 - z0) * e; fx = p0[0] + (p1[0] - p0[0]) * e; fy = p0[1] + (p1[1] - p0[1]) * e
+    frame = framed(picture(sh.get('image')), z, fx, fy)
+    rv = sh.get('reveal')
+    if rv:
+        a = ease((t - rv.get('at', 1.0)) / rv.get('dur', 1.2)) if rv.get('ease', True) else min(max((t - rv.get('at', 1.0)) / rv.get('dur', 1.2), 0), 1)
+        if a > 0: frame = Image.blend(frame, framed(picture(rv['image']), z, fx, fy), a)
+    return frame
+
+# ---------- overlays ----------
+def P(path): return [(x * W, y * H) for x, y in path]
+def along(pts, s):
+    segs = list(zip(pts, pts[1:])); L = [math.dist(a, b) for a, b in segs]; tot = sum(L) or 1; s = s % tot
+    for (a, b), l in zip(segs, L):
+        if s <= l and l > 0: r = s / l; return (a[0] + (b[0] - a[0]) * r, a[1] + (b[1] - a[1]) * r), tot
+        s -= l
+    return pts[-1], tot
+
+def flow(d, t, f):
+    """Particles running along paths (normalised 0-1 points): the process, happening."""
+    if t < f.get('from', 0) or t > f.get('until', 1e9): return
+    c = col(f.get('color', 'blue'))
+    if f.get('then') and t >= f['then'].get('at', 1e9): c = col(f['then']['color'])
+    n = f.get('count', 12); speed = f.get('speed', 320) * S; r = f.get('size', 7) * S; trail = f.get('trail', 5)
+    fade = ease((t - f.get('from', 0)) / 0.5)
+    for pi, path in enumerate(f['paths']):
+        pts = P(path); _, tot = along(pts, 0)
+        for k in range(n):
+            base = k * tot / n + pi * 37 * S
+            for j in range(trail, -1, -1):
+                (x, y), _ = along(pts, base + t * speed - j * 14 * S)
+                a = int(255 * fade * (1 - j / (trail + 1))); rr = r * (1 - j / (trail + 2))
+                d.ellipse([x - rr, y - rr, x + rr, y + rr], fill=c + (a,))
+
+def tag(d, t, g):
+    """A label on the picture, 84 px by default (readable on a phone)."""
+    if t < g.get('at', 0) or t > g.get('until', 1e9): return
+    a = ease((t - g.get('at', 0)) / 0.35)
+    x, y = g['x'] * W, g['y'] * H
+    f = F(g.get('size', 84)); c = col(g.get('color', 'white'))
+    b = d.textbbox((x, y), g['text'], font=f, anchor='mm')
+    d.rounded_rectangle([b[0] - 26 * S, b[1] - 16 * S, b[2] + 26 * S, b[3] + 16 * S], int(18 * S), fill=(14, 17, 22, int(215 * a)))
+    d.text((x, y), g['text'], font=f, fill=c + (int(255 * a),), anchor='mm')
+    if g.get('point'):
+        px, py = g['point'][0] * W, g['point'][1] * H
+        d.line([(x, b[3] + 16 * S), (px, py)], fill=c + (int(220 * a),), width=max(2, int(5 * S)))
+        d.ellipse([px - 9 * S, py - 9 * S, px + 9 * S, py + 9 * S], fill=c + (int(255 * a),))
+
+def caption(d, text, size=84):
+    if not text: return
+    f = F(size); x, y = 110 * S, H - 150 * S
+    b = d.textbbox((x, y), text, font=f)
+    d.rounded_rectangle([b[0] - 36 * S, b[1] - 24 * S, b[2] + 36 * S, b[3] + 28 * S], int(20 * S), fill=(14, 17, 22, 215))
+    d.text((x, y), text, font=f, fill=COLORS['white'])
+
+# A video may add its own drawing (bars, stacks, arrows): overlays.py next to shots.json, functions (d, t, ctx).
+_custom = None
+def custom(name):
+    global _custom
+    if _custom is None:
+        p = D + 'overlays.py'
+        if not os.path.exists(p): sys.exit(f'shot uses overlay "{name}" but {p} does not exist')
+        spec = importlib.util.spec_from_file_location('overlays', p); _custom = importlib.util.module_from_spec(spec); spec.loader.exec_module(_custom)
+    fn = getattr(_custom, name, None)
+    if not fn: sys.exit(f'overlays.py has no function {name}')
+    return fn
+CTX = {'W': W, 'H': H, 'S': S, 'F': F, 'ease': ease, 'col': col, 'flow': flow, 'tag': tag, 'COLORS': COLORS}
+
+def frame_at(T, cap=True):
+    k = next((i for i, (s, e) in enumerate(spans) if s <= T < e), len(spans) - 1)
+    sh = shots[k]; s, e = spans[k]; t = T - s
+    im = background(sh, t, e - s).convert('RGBA')
+    lay = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(lay, 'RGBA')
+    for f in sh.get('flows', []): flow(d, t, f)
+    for name in ([sh['overlay']] if isinstance(sh.get('overlay'), str) else sh.get('overlay', [])): custom(name)(d, t, CTX)
+    for g in sh.get('tags', []): tag(d, t, g)
+    if cap: caption(d, sh.get('caption'))
+    im.alpha_composite(lay)
+    return im.convert('RGB'), sh
+
+# ---------- output ----------
+def cleanup(path):
+    """Stop in the studio (SIGTERM) or any exit: remove the half-made silent video."""
+    import signal, atexit
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    atexit.register(lambda: os.path.exists(path) and os.remove(path))
+
+def ffmpeg_pipe(out, w, h, fps, extra=()):
+    return subprocess.Popen(['ffmpeg', '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{w}x{h}', '-r', str(fps), '-i', '-',
+                             *extra, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', out], stdin=subprocess.PIPE)
+
+def words():
+    """Spoken words with times, from the ElevenLabs character alignment."""
+    p = D + 'voice/alignment.json'
+    if not os.path.exists(p): return []
+    al = json.load(open(p)); ch = al['characters']; st = al['character_start_times_seconds']; en = al['character_end_times_seconds']
+    out, cur, t0 = [], '', None
+    for c, a, b in zip(ch, st, en):
+        if c.isspace():
+            if cur: out.append((cur, t0, last)); cur = ''
+            continue
+        if not cur: t0 = a
+        cur += c; last = b
+    if cur: out.append((cur, t0, last))
+    return out
+
+def srt(path):
+    ws = words(); cues = []; i = 0
+    while i < len(ws):
+        grp = ws[i:i + 7]
+        # end a cue at a sentence end
+        for j, w in enumerate(grp):
+            if re.search(r'[.?!]$', w[0]) and j >= 2: grp = grp[:j + 1]; break
+        cues.append((grp[0][1], grp[-1][2], ' '.join(w[0] for w in grp))); i += len(grp)
+    ts = lambda x: f'{int(x // 3600):02d}:{int(x % 3600 // 60):02d}:{int(x % 60):02d},{int(x * 1000 % 1000):03d}'
+    open(path, 'w').write(''.join(f'{n + 1}\n{ts(a)} --> {ts(b)}\n{t}\n\n' for n, (a, b, t) in enumerate(cues)))
+
+def build():
+    out = arg('out'); silent = out + '.video.mp4'; cleanup(silent)
+    n = int(TOTAL * FPS)
+    p = ffmpeg_pipe(silent, W, H, FPS)
+    last = -1
+    for i in range(n):
+        im, _ = frame_at(i / FPS)
+        p.stdin.write(im.tobytes())
+        pct = int(100 * i / n) // 10 * 10
+        if pct != last: last = pct; print(f'frames {pct}%', flush=True)
+    p.stdin.close(); p.wait()
+    if p.returncode: sys.exit('ffmpeg failed while encoding frames')
+    # sound: voice, a music bed ducked under it, a whoosh on the shots that ask for one, a limiter
+    ins = ['-i', silent, '-i', D + 'voice/voice.mp3']; fc = []; mix = ['[vo]']
+    music, whoosh = arg('music'), arg('whoosh')
+    if music and os.path.exists(music):
+        ins += ['-stream_loop', '-1', '-i', music]
+        fc += [f"[2]atrim=0:{TOTAL:.2f},volume={SPEC.get('musicVolume', 0.22)},afade=t=in:d=2,afade=t=out:st={max(0, TOTAL - 3):.2f}:d=3[bed]", '[1]asplit[vo][sc]',
+               '[bed][sc]sidechaincompress=threshold=0.05:ratio=6:attack=20:release=400[duck]']
+        mix.append('[duck]')
+    else:
+        fc.append('[1]anull[vo]')
+    if whoosh and os.path.exists(whoosh):
+        for j, (sh, (s, _)) in enumerate(zip(shots, spans)):
+            if not sh.get('whoosh'): continue
+            idx = ins.count('-i')
+            ins += ['-i', whoosh]; ms = int(max(0, s - 0.35) * 1000)
+            fc.append(f'[{idx}]volume=0.5,adelay={ms}|{ms}[h{j}]'); mix.append(f'[h{j}]')
+    fc.append(''.join(mix) + f'amix=inputs={len(mix)}:normalize=0,alimiter=limit=0.95[a]')
+    r = subprocess.run(['ffmpeg', '-y', '-v', 'error', *ins, '-filter_complex', ';'.join(fc), '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', f'{TOTAL:.2f}', out])
+    os.remove(silent)
+    if r.returncode: sys.exit('ffmpeg failed while mixing the sound')
+    if arg('srt'): srt(arg('srt'))
+    print(f'done {out} {TOTAL:.1f} s', flush=True)
+
+def sheet():
+    cols, rows = 4, 4; tw = 480; th = int(tw * H / W)
+    out = Image.new('RGB', (cols * tw, rows * th), (0, 0, 0)); d = ImageDraw.Draw(out)
+    for i in range(cols * rows):
+        T = TOTAL * (i + 0.5) / (cols * rows)
+        im, sh = frame_at(T); out.paste(im.resize((tw, th)), ((i % cols) * tw, (i // cols) * th))
+        d.text(((i % cols) * tw + 8, (i // cols) * th + 6), f"shot {sh['id']} · {T:.1f}s", fill=(255, 255, 0))
+    out.save(arg('out')); print('done', arg('out'))
+
+def short():
+    cuts = json.load(open(D + 'shorts/cuts.json'))['cuts']
+    cut = next((c for c in cuts if str(c['id']) == arg('cut')), None)
+    if not cut: sys.exit(f"no cut {arg('cut')} in shorts/cuts.json")
+    a, b = cut['from'], cut['to']; VW, VH = 1080, 1920
+    ws = [w for w in words() if a <= w[1] < b]
+    # focus: one x (0-1) for the whole cut, or keyframes [[seconds into the cut, x], ...]: the crop pans smoothly between them
+    fk = cut.get('focus', 0.5)
+    keys = sorted([(float(k[0]), float(k[1])) for k in fk]) if isinstance(fk, list) else [(0.0, float(fk))]
+    def fx_at(t):
+        if t <= keys[0][0]: return keys[0][1]
+        for (t0, x0), (t1, x1) in zip(keys, keys[1:]):
+            if t <= t1:
+                u = (t - t0) / max(t1 - t0, 1e-6); u = u * u * (3 - 2 * u)
+                return x0 + (x1 - x0) * u
+        return keys[-1][1]
+    out = arg('out'); silent = out + '.video.mp4'; fps = SPEC.get('fps', 30)
+    cleanup(silent)
+    p = ffmpeg_pipe(silent, VW, VH, fps)
+    for i in range(int((b - a) * fps)):
+        T = a + i / fps
+        im, _ = frame_at(T, cap=False)
+        cw = H * 9 / 16; x0 = min(max(fx_at(T - a) * W - cw / 2, 0), W - cw)
+        v = im.resize((VW, VH), Image.BILINEAR, box=(x0, 0, x0 + cw, H)).convert('RGBA')
+        lay = Image.new('RGBA', (VW, VH), (0, 0, 0, 0)); d = ImageDraw.Draw(lay, 'RGBA')
+        f = ImageFont.truetype(_FONT, 72) if _FONT else ImageFont.load_default(72)
+        if cut.get('hook') and T - a < 2.5:
+            hb = d.multiline_textbbox((VW / 2, 260), wrap(cut['hook'], 18), font=f, anchor='mm', align='center')
+            d.rounded_rectangle([hb[0] - 30, hb[1] - 24, hb[2] + 30, hb[3] + 24], 24, fill=(0, 0, 0, 200))
+            d.multiline_text((VW / 2, 260), wrap(cut['hook'], 18), font=f, fill=(255, 255, 255), anchor='mm', align='center')
+        # captions: the words being said, 3 at a time, big, in the lower third
+        cur = [w for w in ws if w[1] <= T]
+        if cur:
+            k = (len(cur) - 1) // 3 * 3; grp = ws[k:k + 3]
+            if T <= grp[-1][2] + 0.6:
+                txt = ' '.join(w[0] for w in grp)
+                cb = d.textbbox((VW / 2, VH * 0.72), txt, font=f, anchor='mm')
+                d.rounded_rectangle([cb[0] - 28, cb[1] - 20, cb[2] + 28, cb[3] + 24], 22, fill=(0, 0, 0, 190))
+                d.text((VW / 2, VH * 0.72), txt, font=f, fill=(255, 255, 255), anchor='mm')
+        v.alpha_composite(lay); p.stdin.write(v.convert('RGB').tobytes())
+    p.stdin.close(); p.wait()
+    r = subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', silent, '-ss', f'{a:.2f}', '-t', f'{b - a:.2f}', '-i', arg('long'), '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-shortest', out])
+    os.remove(silent)
+    if r.returncode: sys.exit('ffmpeg failed while adding the sound')
+    print('done', out)
+
+def wrap(s, n):
+    out, line = [], ''
+    for w in s.split():
+        if len(line) + len(w) + 1 > n and line: out.append(line); line = w
+        else: line = (line + ' ' + w).strip()
+    return '\n'.join(out + [line])
+
+{'build': build, 'sheet': sheet, 'short': short}[mode]()

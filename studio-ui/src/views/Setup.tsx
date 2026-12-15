@@ -1,0 +1,245 @@
+/**
+ * Setup: channels (instructions = the channel's CLAUDE.md, YouTube, audience), who does what (models per role),
+ * keys and accounts, this computer (what the studio needs installed), phones and tablets.
+ */
+import {useEffect, useRef, useState} from 'react';
+import type {ChannelSettings, Models, RemoteInfo, SetupInfo} from '../../../src/studio/api-types';
+import {api} from '../api';
+import {errText, useStudio} from '../App';
+import {go, href} from '../route';
+import {Icon} from '../icons';
+import {DICTATION_LANGS, getDictationLang, NO_SPEECH_HINT, setDictationLang, speechUsable} from '../parts/Dictation';
+
+const CLAUDE = [{v: 'opus', l: 'Claude Opus'}, {v: 'sonnet', l: 'Claude Sonnet'}, {v: 'haiku', l: 'Claude Haiku'}, {v: 'account', l: 'Claude (your default)'}];
+const OTHER = [{v: 'codex', l: 'ChatGPT (Codex)'}, {v: 'agy', l: 'Gemini (Antigravity)'}];
+const ROLES: {k: keyof Models; label: string; hint: string; other?: boolean}[] = [
+  {k: 'chat', label: 'Driving the chat', hint: 'The one you talk to. It runs every step.'},
+  {k: 'research', label: 'Research and facts', hint: 'Web search with sources', other: true},
+  {k: 'story', label: 'Story and shots', hint: 'Writes the 3 options', other: true},
+  {k: 'critic', label: 'Second opinion', hint: 'Blind critics, on request', other: true},
+];
+
+export function Setup({channel}: {channel?: string}) {
+  const {ws, toast, title} = useStudio();
+  const [s, setS] = useState<ChannelSettings | null>(null);
+  const [setup, setSetup] = useState<SetupInfo | null>(null);
+  const [remote, setRemote] = useState<RemoteInfo | null>(null);
+  const [instr, setInstr] = useState('');
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { title('Setup'); api.setup().then(setSetup, () => {}); api.remote().then(setRemote, () => {}); }, [title]);
+  useEffect(() => { if (!channel) return; setS(null); api.settings(channel).then((x) => { setS(x); setInstr(x.instructions); }, (e) => toast(errText(e), true)); }, [channel, toast]);
+  // Each change is merged into the latest saved models (not the ones from the last render), one save at a time.
+  const latest = useRef<Models | null>(null);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  useEffect(() => { latest.current = s?.models ?? null; }, [s?.models]);
+  const saveModels = (change: Partial<Models>) => {
+    if (!channel) return;
+    latest.current = {...(latest.current as Models), ...change};
+    setS((x) => x && {...x, models: {...x.models, ...change}});
+    queue.current = queue.current.then(async () => {
+      try { const r = await api.saveModels(channel, latest.current as Models); latest.current = {...r.models, ...latest.current}; toast('Saved'); }
+      catch (e) { toast(errText(e), true); api.settings(channel).then((x) => { setS(x); latest.current = x.models; }, () => {}); }
+    });
+  };
+  const chans = ws?.channels ?? [];
+  const missing = setup?.checks.filter((c) => !c.ok) ?? [];
+
+  return (
+    <main className="page">
+      <h1>Setup</h1>
+
+      <section className="panel">
+        <h2>Channels</h2>
+        <p className="muted" style={{margin: 0}}>Each channel has its own instructions, voice and look. A video inherits them, and you can add notes per video.</p>
+        <div className="row">
+          {chans.map((c) => <button key={c.id} className={`btn sm${c.id === channel ? ' inv' : ''}`} onClick={() => go({page: 'setup', channel: c.id})}>{c.name}</button>)}
+          <a className="btn sm" href={href({page: 'new-channel'})}><Icon name="plus" size={14} /> New channel</a>
+        </div>
+        {s ? (
+          <div className="cols">
+            <div>
+              <YouTubeRow channel={channel!} y={s.youtube} remote={!!ws?.client?.remote} onChange={() => api.settings(channel!).then(setS, () => {})} />
+              <div className="kv"><span>Audience</span><span className="muted">{[s.profile.audience.niche, s.profile.audience.level, s.profile.audience.country].filter(Boolean).join(' · ') || '—'}</span></div>
+              <div className="kv"><span>Language</span><span className="muted">{s.profile.baseLanguage}</span></div>
+              <div className="kv"><span>Folder</span><span className="muted" style={{overflowWrap: 'anywhere'}}>{s.root}</span></div>
+            </div>
+            <div className="field">
+              <label className="mono sm" htmlFor="instr">Channel instructions · CLAUDE.md, every video starts from this</label>
+              <textarea id="instr" className="input" style={{minHeight: 220, fontSize: 14}} value={instr} onChange={(e) => setInstr(e.target.value)} />
+              <div className="row">
+                <button className="btn sm inv" disabled={saving || instr === s.instructions} onClick={async () => {
+                  setSaving(true);
+                  try { await api.saveInstructions(channel!, instr); setS({...s, instructions: instr}); toast('Instructions saved'); } catch (e) { toast(errText(e), true); } finally { setSaving(false); }
+                }}>Save instructions</button>
+              </div>
+            </div>
+          </div>
+        ) : channel ? <span className="muted">Loading…</span> : null}
+      </section>
+
+      {s ? (
+        <section className="panel">
+          <h2>Models for each step</h2>
+          <p className="muted" style={{margin: 0}}>The chat always runs on Claude Code, on your Claude plan. Helpers for research, story and critique can be another model.</p>
+          {ROLES.map((r) => (
+            <div key={r.k} className="kv">
+              <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>{r.label}<span className="muted" style={{fontSize: 12}}>{r.hint}</span></span>
+              <select className="pill" aria-label={r.label} value={String(s.models[r.k] ?? '')} onChange={(e) => saveModels({[r.k]: e.target.value})}>
+                {[...CLAUDE, ...(r.other ? OTHER : [])].map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
+                {![...CLAUDE, ...OTHER].some((o) => o.v === s.models[r.k]) ? <option value={String(s.models[r.k])}>{String(s.models[r.k])}</option> : null}
+              </select>
+            </div>
+          ))}
+          <div className="kv">
+            <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>Images<span className="muted" style={{fontSize: 12}}>On your ChatGPT or Google plan</span></span>
+            <select className="pill" aria-label="Images" value={s.models.images} onChange={(e) => saveModels({images: e.target.value as Models['images']})}>
+              <option value="codex">ChatGPT image (Codex)</option><option value="agy">Gemini image (Antigravity)</option>
+            </select>
+          </div>
+          <div className="kv">
+            <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>Voice<span className="muted" style={{fontSize: 12}}>The channel's ElevenLabs voice; Claude offers 3 samples when this is empty</span></span>
+            <span className="muted">{s.models.voice ? `ElevenLabs · ${s.models.voice.name ?? s.models.voice.id}` : 'Pick per video'}</span>
+          </div>
+        </section>
+      ) : null}
+
+      {s ? (
+        <section className="panel">
+          <h2>Keys and accounts</h2>
+          <div className="kv"><span>Anthropic (Claude Code)</span><span className="muted">{s.accounts.claude}</span></div>
+          <div className="kv"><span>OpenAI / ChatGPT (Codex)</span><span className="muted">{s.accounts.codex}</span></div>
+          <div className="kv"><span>Google (Antigravity)</span><span className="muted">{s.accounts.agy}</span></div>
+          {s.keys.map((k) => <KeyRow key={k.name} channel={channel!} name={k.name} label={k.label} set={k.set} from={k.from} onSaved={(keys) => setS({...s, keys})} />)}
+          <span className="muted" style={{fontSize: 12}}>Keys stay in the channel's .env on this computer and are never shown again after you add them.</span>
+        </section>
+      ) : null}
+
+      <section className="panel">
+        <h2>This computer</h2>
+        {!setup ? <span className="muted">Checking…</span> : missing.length === 0 ? <span className="muted">Everything the studio needs is installed.</span> : null}
+        {setup?.checks.map((c) => (
+          <div key={c.id} className="check">
+            <span className={`dot${c.ok ? '' : c.required ? ' red' : ''}`} style={{marginTop: 7}} />
+            <span style={{display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0}}>
+              <span>{c.label}{c.detail ? <span className="muted"> · {c.detail}</span> : null}</span>
+              {!c.ok && c.fix ? <span className="muted" style={{fontSize: 13}}>{c.fix}{c.command ? <>: <code>{c.command}</code></> : null}</span> : null}
+            </span>
+          </div>
+        ))}
+        {setup ? <span className="mono sm" style={{overflowWrap: 'anywhere'}}>video-platform {setup.platformVersion} · {setup.workspace}</span> : null}
+        <div><button className="btn sm" onClick={() => api.setup(true).then(setSetup, (e) => toast(errText(e), true))}>Check again</button></div>
+      </section>
+
+      <section className="panel">
+        <h2>Talk instead of type</h2>
+        <p className="muted" style={{margin: 0}}>The mic in the message box uses this browser's own speech recognition. The language is kept in this browser.</p>
+        <div className="kv">
+          <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>Dictation language<span className="muted" style={{fontSize: 12}}>{speechUsable() ? 'Turned into text on the studio computer (Whisper), not by the browser' : NO_SPEECH_HINT}</span></span>
+          <select className="pill" aria-label="Dictation language" defaultValue={getDictationLang()} onChange={(e) => { setDictationLang(e.target.value); toast('Saved'); }}>
+            {DICTATION_LANGS.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
+          </select>
+        </div>
+      </section>
+
+      <section className="panel">
+        <h2>Phones and tablets</h2>
+        {!remote ? <span className="muted">…</span> : remote.mode === 'local' ? (
+          <span className="muted">Only this computer can open the studio now. To use it from your phone, restart it with <code>{remote.commands.remote}</code> (Tailscale, safest) or <code>{remote.commands.lan}</code> (same Wi-Fi).</span>
+        ) : remote.mode === 'tailscale' ? (
+          <div className="cols"><div><div className="kv"><span>Address</span><a href={remote.url}>{remote.url}</a></div>{remote.command ? <p className="muted">Publish it once: <code>{remote.command}</code></p> : null}</div>
+            <div dangerouslySetInnerHTML={{__html: remote.qr}} style={{background: '#fff', borderRadius: 12, padding: 8, width: 'fit-content'}} /></div>
+        ) : (
+          <div className="cols"><div>{remote.urls.map((u) => <div key={u} className="kv"><span>Wi-Fi</span><span className="muted">{u}</span></div>)}<p className="muted">Scan the code with your phone's camera to pair it.</p></div>
+            {remote.qr ? <div dangerouslySetInnerHTML={{__html: remote.qr}} style={{background: '#fff', borderRadius: 12, padding: 8, width: 'fit-content'}} /> : null}</div>
+        )}
+      </section>
+    </main>
+  );
+}
+
+function KeyRow({channel, name, label, set, from, onSaved}: {channel: string; name: string; label: string; set: boolean; from?: string; onSaved: (k: ChannelSettings['keys']) => void}) {
+  const {toast} = useStudio();
+  const [open, setOpen] = useState(false);
+  const [val, setVal] = useState('');
+  return (
+    <div className="kv">
+      <span>{label}</span>
+      {open ? (
+        <span className="row">
+          <input className="input" type="password" autoComplete="off" aria-label={label} value={val} onChange={(e) => setVal(e.target.value)} style={{width: 240}} />
+          <button className="btn sm inv" disabled={!val.trim()} onClick={async () => { try { const r = await api.setKey(channel, name, val.trim()); onSaved(r.keys); setOpen(false); setVal(''); toast('Key saved'); } catch (e) { toast(errText(e), true); } }}>Save</button>
+          <button className="btn sm ghost" onClick={() => { setOpen(false); setVal(''); }}>Cancel</button>
+        </span>
+      ) : (
+        <span className="row"><span className="muted">{set ? `Key added${from === 'shell' ? ' (from your shell)' : ''}` : 'Not added'}</span><button className="btn sm" onClick={() => setOpen(true)}>{set ? 'Replace' : 'Add key'}</button></span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * YouTube sign-in, from the studio computer or a phone. No OAuth client yet: the one-time Google steps and an upload
+ * for the client JSON. Then Sign in opens Google; on the studio computer it comes back by itself, on a phone the last
+ * page does not load and its address is pasted here.
+ */
+function YouTubeRow({channel, y, remote, onChange}: {channel: string; y: ChannelSettings['youtube']; remote: boolean; onChange: () => void}) {
+  const {toast} = useStudio();
+  const [waiting, setWaiting] = useState(false);
+  const [pasted, setPasted] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (!waiting || y.connected) return; const t = setInterval(onChange, 3000); return () => clearInterval(t); }, [waiting, y.connected, onChange]);
+  useEffect(() => { if (y.connected) setWaiting(false); }, [y.connected]);
+  const status = y.connected ? `Connected${y.channelTitle ? ` · ${y.channelTitle}` : ''}` : y.client ? 'Not signed in' : 'Needs a one-time Google setup';
+  const upload = async (f: File | undefined) => {
+    if (!f) return;
+    try { await api.youtubeClient(channel, await f.text()); toast('Google client saved on the studio computer'); onChange(); } catch (e) { toast(errText(e), true); }
+  };
+  const signIn = async () => {
+    // open the tab first (a phone blocks a pop-up opened after an await), then point it at Google
+    const tab = window.open('about:blank', '_blank');
+    try { const {url} = await api.youtubeLogin(channel); if (tab) tab.location.href = url; else location.href = url; setWaiting(true); }
+    catch (e) { tab?.close(); toast(errText(e), true); }
+  };
+  const finish = async () => {
+    setBusy(true);
+    try { const r = await api.youtubeFinish(channel, pasted); toast(`Signed in: ${r.channelTitle}`); setPasted(''); setWaiting(false); onChange(); }
+    catch (e) { toast(errText(e), true); } finally { setBusy(false); }
+  };
+  return (
+    <div className="group" style={{gap: 10, padding: '12px 0', borderBottom: '1px solid var(--line)'}}>
+      <div className="kv" style={{border: 'none', padding: 0}}><span>YouTube account</span><span className="muted">{status}</span></div>
+      {!y.client ? (
+        <>
+          <ol className="muted" style={{fontSize: 13, lineHeight: 1.6, margin: 0, paddingLeft: 18, overflowWrap: 'anywhere'}}>
+            <li>Open the <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">Google Cloud console</a> and make a new project.</li>
+            <li>Enable <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noreferrer">YouTube Data API v3</a> and <a href="https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com" target="_blank" rel="noreferrer">YouTube Analytics API</a>.</li>
+            <li><a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noreferrer">Google Auth Platform</a>: External, Testing, and add your Google account as a test user.</li>
+            <li><a href="https://console.cloud.google.com/auth/clients/create" target="_blank" rel="noreferrer">Create a client</a> of type Desktop app and download its JSON.</li>
+            <li>Upload that file here.</li>
+          </ol>
+          <label className="btn sm inv" style={{alignSelf: 'flex-start', cursor: 'pointer'}}>Upload client JSON<input type="file" accept=".json,application/json" hidden onChange={(e) => void upload(e.target.files?.[0])} /></label>
+        </>
+      ) : (
+        <>
+          <div className="row" style={{gap: 10, flexWrap: 'wrap'}}>
+            <button className={`btn sm${y.connected ? '' : ' inv'}`} onClick={() => void signIn()}>{y.connected ? 'Sign in again' : 'Sign in to YouTube'}</button>
+            <span className="muted" style={{fontSize: 13}}>Pick the Google account that owns the channel.</span>
+          </div>
+          {waiting && !y.connected ? (
+            <div className="group" style={{gap: 8}}>
+              <span className="muted" style={{fontSize: 13, lineHeight: 1.5}}>
+                {remote ? 'After you allow access, Google ends on a page that does not load (it points at the studio computer). Copy that page\'s address and paste it here.'
+                  : 'Finish in the Google tab: it comes back here by itself. If it ends on a page that does not load, paste that page\'s address here.'}
+              </span>
+              <div className="row" style={{gap: 8, flexWrap: 'wrap'}}>
+                <input className="input" style={{flex: '1 1 240px', minWidth: 0}} placeholder="http://127.0.0.1:…/youtube/callback?state=…&code=…" value={pasted} onChange={(e) => setPasted(e.target.value)} aria-label="Address of the page Google ended on" />
+                <button className="btn sm inv" disabled={!pasted.trim() || busy} onClick={() => void finish()}>{busy ? 'Signing in…' : 'Finish sign-in'}</button>
+              </div>
+            </div>
+          ) : null}
+          <label className="muted" style={{fontSize: 12, cursor: 'pointer', alignSelf: 'flex-start'}}>Replace the Google client<input type="file" accept=".json,application/json" hidden onChange={(e) => void upload(e.target.files?.[0])} /></label>
+        </>
+      )}
+    </div>
+  );
+}
