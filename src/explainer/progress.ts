@@ -9,7 +9,7 @@ export type StepKind = 'you' | 'auto';
 export type ChatStep = {id: string; name: string; kind: StepKind; done: (f: ExplainerFiles, has: Has) => boolean; detail: (f: ExplainerFiles, read: Read) => string | undefined};
 type Has = (path: string) => boolean;
 /** Reads one of the video's files by its key in ExplainerFiles (picks, facts, shots, cuts). */
-type Read = (key: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson') => string | undefined;
+type Read = (key: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music') => string | undefined;
 /** When a file last changed (ms), 0 when missing: a later step made before an earlier one changed is out of date. */
 type Age = (path: string) => number;
 const picked = (read: Read, step: string) => { try { return JSON.parse(read('picks') ?? '{}')[step]; } catch { return undefined; } };
@@ -22,6 +22,7 @@ export const CHAT_STEPS: ChatStep[] = [
   {id: 'shots', name: 'Shots', kind: 'you', done: (f, has) => has(f.shots), detail: (_f, read) => { try { return `${JSON.parse(read('shots') ?? '').shots.length} shots`; } catch { return undefined; } }},
   {id: 'voice', name: 'Voice', kind: 'you', done: (f, has) => has(f.voice) && has(f.times), detail: (_f, read) => picked(read, 'voice')?.title},
   {id: 'look', name: 'Look', kind: 'you', done: (f, has) => has(f.look), detail: (_f, read) => picked(read, 'look')?.title},
+  {id: 'music', name: 'Soundtrack', kind: 'you', done: (f, has) => has(f.music), detail: (_f, read) => { try { return JSON.parse(read('music') ?? '').title; } catch { return undefined; } }},
   {id: 'images', name: 'Images', kind: 'auto', done: () => false, detail: () => undefined},
   {id: 'build', name: 'Build', kind: 'auto', done: (f, has) => has(f.video) || has(f.draft), detail: () => 'Timing, motion, sound'},
   {id: 'review', name: 'Review', kind: 'you', done: () => false, detail: () => 'Watch and react'},
@@ -65,7 +66,7 @@ export const chatStepOf = (messages: {role: string; status?: string; round?: num
 /** What each step is made from. A step redone makes every step after it in this graph out of date. */
 export const STEP_FROM: Record<string, string[]> = {
   topic: [], facts: ['topic'], story: ['facts'], shots: ['story'], voice: ['shots'], look: ['topic'],
-  images: ['shots', 'look'], build: ['voice', 'images'], review: ['build'], publish: ['review'], shorts: ['build'],
+  music: ['story'], images: ['shots', 'look'], build: ['voice', 'images', 'music'], review: ['build'], publish: ['review'], shorts: ['build'],
 };
 /** Every step that depends on `id`, in rail order. */
 export const downstreamOf = (id: string): string[] => {
@@ -99,7 +100,7 @@ const staleSteps = (f: ExplainerFiles, has: Has, read: Read, age?: Age) => {
   }
   // A video built before the voice, the shots or the look last changed is out of date too.
   const built = Math.max(has(f.video) && age ? age(f.video) : 0, has(f.draft) && age ? age(f.draft) : 0);
-  if (age && built && (out.has('voice') || [f.voice, f.shots, f.look].some((p) => has(p) && age(p) > built + 1000))) out.add('build');
+  if (age && built && (out.has('voice') || [f.voice, f.shots, f.look, f.music].some((p) => has(p) && age(p) > built + 1000))) out.add('build');
   return out;
 };
 

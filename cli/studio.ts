@@ -197,6 +197,8 @@ const tools = new Tools({platform: PLATFORM, onDone: (j, root, ch) => {
     // A failed step holds the flow: the next step (look, images) needs what this one should have made.
     const next = j.status === 'done' && j.label === 'Full voice'
       ? 'Let the owner hear it before anything else: a show block with voice/voice.mp3 (kind audio), then a pick: keep this voice and go on to the look, or try another voice. Wait for their pick.'
+      : j.status === 'done' && j.label === 'Make music'
+      ? 'Let the owner hear it: a show block with the new track (music.json file, as ../../<file>, kind audio), then a pick: keep it, or another track. Wait for their pick.'
       : j.status === 'done' ? 'Carry on.'
       : 'Stop here: do not start the next step and do not work around it. In one or two sentences, say what went wrong and what the owner can do (fix the cause, then press Retry on this message). Wait for them.';
     // While Claude answers, the report waits in the queue and goes when the answer ends.
@@ -295,6 +297,11 @@ const stepDetail = (root: string, ch: Channel, slug: string, id: string): StepDe
   if (id === 'look' && look?.style && ex(`${f.dir}/${look.style}`)) d.image = `${f.dir}/${look.style}`;
   if (id === 'images') d.images = [...new Set(shots.map((x) => x.image).filter((x): x is string => !!x && ex(`${f.dir}/${x}`)))].map((x) => `${f.dir}/${x}`);
   if ((id === 'build' || id === 'review') && (ex(f.video) || ex(f.draft))) d.video = ex(f.video) ? f.video : f.draft;
+  if (id === 'music' && ex(f.music)) {
+    const mj = readJson(at(root, f.music));
+    if (mj?.file && existsSync(at(root, mj.file))) d.audio = mj.file;
+    say([mj?.title && `**${mj.title}**`, mj?.source && `From: ${mj.source}${mj.url ? ` (${mj.url})` : ''}`, mj?.licence && `Licence: ${mj.licence}`, mj?.credit && `Credit in the description: ${mj.credit}`].filter(Boolean).join('\n\n'));
+  }
   if (id === 'publish') say(firstChars(at(root, f.pack), FULL));
   if (id === 'shorts') {
     const cuts: {id: string; from?: number | string; to?: number | string; hook?: string; focus?: string}[] = readJson(at(root, f.cuts))?.cuts ?? [];
@@ -306,14 +313,14 @@ const stepDetail = (root: string, ch: Channel, slug: string, id: string): StepDe
 };
 const railOf = (root: string, ch: Channel, slug: string) => {
   const f = files(root, ch, slug);
-  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
+  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
   return stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p)));
 };
 const videoView = (channel: string, root: string, ch: Channel, slug: string): VideoView => {
   const f = files(root, ch, slug);
   if (!existsSync(at(root, f.dir))) throw new HttpError(404, `no video ${slug}`);
   const c: Ctx = {channel, root, ch, slug};
-  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
+  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
   const rec = existsSync(at(root, f.record)) ? readRecord(at(root, f.record)).uploads[ch.baseLanguage] : undefined;
   const cuts: {id: string; title?: string; from: number; to: number; uploaded?: string}[] = readJson(at(root, f.cuts))?.cuts ?? [];
   const chatState = chat.view(c);
@@ -335,7 +342,7 @@ const videoSummary = (channel: string, root: string, ch: Channel, slug: string):
   const s = chat.get(c);
   const last = [...s.messages].reverse().find((m) => m.role === 'claude');
   const waiting = !!last && last.status === 'done' && !!last.blocks?.some((b) => b.kind === 'pick' && !b.picked);
-  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
+  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
   const now = stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p))).find((x) => x.state === 'now');
   const rec = existsSync(at(root, f.record)) ? readRecord(at(root, f.record)).uploads[ch.baseLanguage] : undefined;
   return {slug, title: videoTitle(at(root, f.dir), slug), updated: Math.max(mtime(at(root, f.dir)), last ? Date.parse(last.at) : 0), ...(now ? {now: now.name} : {}), waiting, busy: chat.busy(c), ...(rec?.videoId ? {published: true} : {})};
@@ -372,6 +379,10 @@ const pick = (c: Ctx, msgId: string, blockIndex: number, optionId: string) => {
   writeJson(picksF, picks);
   chat.patch(c, msgId, (x) => { const bb = x.blocks?.[blockIndex]; if (bb?.kind === 'pick') bb.picked = o.id; });
   let extra: string | undefined;
+  if (o.music) {
+    const job = tools.start({...c, label: 'Make music', args: ['explainer', 'music', c.slug, '--make', o.music, '--confirm']});
+    extra = `The studio is making this track with ElevenLabs Music now (job ${job.id}); it becomes the soundtrack when done. Meanwhile do what does not need it.`;
+  }
   if (o.voice) {
     const job = tools.start({...c, label: 'Full voice', args: ['explainer', 'voice', c.slug, '--voice', o.voice, '--confirm']});
     extra = `The studio is making the full voice with this voice now (job ${job.id}); you will hear when it is done. Meanwhile do what does not need it.`;

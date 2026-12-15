@@ -18,7 +18,7 @@
 import {after, before, describe, it} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync, spawn, spawnSync} from 'node:child_process';
-import {cpSync, existsSync, realpathSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, readdirSync} from 'node:fs';
+import {cpSync, existsSync, realpathSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync, readdirSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
@@ -141,6 +141,13 @@ const prepare = (root) => {
   // Shorts: one cut has a file (its Upload button must exist and ask first), the others are not cut yet.
   mkdirSync(join(dst, 'out', SLUG, 'shorts'), {recursive: true});
   cpSync(join(dst, 'out', SLUG, 'en', `${SLUG}-en.srt`), join(dst, 'out', SLUG, 'shorts', `${SLUG}-short-2.mp4`));
+  // A music library with one noted track, picked as this video's soundtrack before it was built.
+  mkdirSync(join(dst, 'music'), {recursive: true});
+  spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=220:duration=4', join(dst, 'music', 'calm.wav')]);
+  spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=330:duration=3', join(dst, 'music', 'unknown.wav')]);
+  writeFileSync(join(dst, 'music', 'library.json'), JSON.stringify({tracks: [{file: 'calm.wav', title: 'Calm sine', source: 'YouTube Audio Library', licence: 'YouTube Audio Library, no attribution'}]}));
+  writeFileSync(join(dst, 'videos', SLUG, 'music.json'), JSON.stringify({file: 'music/calm.wav', title: 'Calm sine', source: 'YouTube Audio Library', licence: 'YouTube Audio Library, no attribution'}));
+  utimesSync(join(dst, 'videos', SLUG, 'music.json'), 1e9, 1e9);
   return dst;
 };
 
@@ -231,7 +238,7 @@ describe('vp studio e2e', {skip}, () => {
     });
     it('video view: rail read from the files matches `vp explainer status --json`', async () => {
       const v = await video();
-      assert.equal(v.steps.length, 11);
+      assert.equal(v.steps.length, 12);
       const cli = spawnSync(process.execPath, [VP, '--channel', chan, 'explainer', 'status', SLUG, '--json'], {cwd: chan, encoding: 'utf8'});
       assert.equal(cli.status, 0, cli.stderr);
       assert.deepEqual(v.steps.map((s) => [s.id, s.state]), JSON.parse(cli.stdout).map((s) => [s.id, s.state]));
@@ -626,6 +633,22 @@ describe('vp studio e2e', {skip}, () => {
       assert.equal(v.chat.messages.at(-1).status, 'failed');
       assert.match(v.chat.messages.at(-1).text, /Fake failure/);
     });
+    it('soundtrack card: a library track plays from music/; the "make one" option starts the paid Make music job only on the pick', async () => {
+      const f = join(chan, 'out/studio/chat', `${SLUG}.json`);
+      const st = JSON.parse(readFileSync(f, 'utf8'));
+      st.messages.push({id: 'c-music', role: 'claude', at: new Date().toISOString(), status: 'done', text: 'Which soundtrack?', blocks: [{kind: 'pick', step: 'music', options: [
+        {id: 'a', title: 'Calm sine', audio: '../../music/calm.wav'}, {id: 'd', title: 'Make one for this video', music: 'warm, curious, light piano and soft pads, 80 bpm'}]}]});
+      writeFileSync(f, JSON.stringify(st));
+      const card = (await video()).chat.messages.find((m) => m.id === 'c-music').blocks[0];
+      assert.equal(card.options[1].music, 'warm, curious, light piano and soft pads, 80 bpm');
+      assert.equal((await api('GET', `${B()}/file?path=${encodeURIComponent('music/calm.wav')}`)).status, 200);
+      assert.equal((await video()).jobs.filter((j) => j.label === 'Make music').length, 0, 'nothing made before the pick');
+      assert.equal((await api('POST', `${V()}/pick`, {message: 'c-music', block: 0, option: 'd'})).status, 200);
+      const job = await waitFor('make music job', async () => (await video()).jobs.find((j) => j.label === 'Make music' && (j.status === 'failed' || j.status === 'done')), 60000);
+      assert.equal(job.status, 'failed', 'no key in the test: nothing spent');
+      assert.match(job.log.join('\n'), /no ELEVENLABS_API_KEY/);
+      await idle();
+    });
     it('[BUG-07] a pick refused because Claude is busy is not recorded', async () => {
       // a fresh waiting card
       const f = join(chan, 'out/studio/chat', `${SLUG}.json`);
@@ -751,7 +774,7 @@ describe('vp studio e2e', {skip}, () => {
       const v = await idle(slug);
       const div = v.chat.messages.find((m) => m.round);
       assert.equal(div.text, 'Round 2 · back to Story');
-      assert.match(fakeRuns().at(-1).prompt, /^Redo the story step: go back to it and do it again with me\. Then redo, in order, what depends on it: Shots, Voice, Images, Build, Review, Publish, Shorts\./);
+      assert.match(fakeRuns().at(-1).prompt, /^Redo the story step: go back to it and do it again with me\. Then redo, in order, what depends on it: Shots, Voice, Soundtrack, Images, Build, Review, Publish, Shorts\./);
       const d = (await api('GET', `${B()}/videos/${slug}/steps/voice`)).json;
       assert.deepEqual(d.from, ['Shots']);
       assert.deepEqual(d.feeds, ['Build']);
@@ -850,13 +873,13 @@ describe('vp studio e2e', {skip}, () => {
   });
 
   describe('UI: a video', () => {
-    it('rail: 11 steps with states from the files; the waiting step has the red dot; "You pick"/"Auto" labels', async () => {
+    it('rail: 12 steps with states from the files; the waiting step has the red dot; "You pick"/"Auto" labels', async () => {
       await page.goto(`${A.url}/#/${CH}/${SLUG}`);
       await page.locator('.rail .step').first().waitFor();
       const steps = page.locator('.rail .step');
-      assert.equal(await steps.count(), 11);
+      assert.equal(await steps.count(), 12);
       const api_ = await video();
-      for (let i = 0; i < 11; i++) assert.match(await steps.nth(i).getAttribute('class'), new RegExp(`\\b${api_.steps[i].state}\\b`));
+      for (let i = 0; i < 12; i++) assert.match(await steps.nth(i).getAttribute('class'), new RegExp(`\\b${api_.steps[i].state}\\b`));
       const pub = steps.filter({hasText: 'Publish'});
       assert.equal(await pub.getAttribute('aria-current'), 'step');
       await pub.getByLabel('waiting for you').waitFor();
@@ -1382,7 +1405,7 @@ describe('vp studio e2e', {skip}, () => {
     it('keyboard: the steps, pick buttons and Analytics rows are buttons/focusable', async () => {
       await page.goto(`${A.url}/#/${CH}/${SLUG}`);
       await page.locator('.rail .step').first().waitFor();
-      assert.equal(await page.locator('.rail button.step').count(), 11);
+      assert.equal(await page.locator('.rail button.step').count(), 12);
       await page.goto(`${A.url}/#/_analytics/${CH}`);
       const row = page.locator('table.t tbody tr').first();
       await row.waitFor();
@@ -1407,6 +1430,22 @@ describe('vp studio e2e', {skip}, () => {
       const t = vp('explainer', 'times', SLUG);
       assert.equal(t.status, 0, t.stderr);
       assert.match(t.stdout, /16 shots timed/);
+    });
+    it('explainer music: the library with licences; --use sets the soundtrack; a track with no licence note says so; --make is paid', () => {
+      const l = vp('explainer', 'music', SLUG);
+      assert.equal(l.status, 0, l.stderr);
+      assert.match(l.stdout, /calm\.wav\s+0:04\s+YouTube Audio Library, no attribution/);
+      assert.match(l.stdout, /unknown\.wav\s+0:03\s+\(licence not noted/);
+      const u = vp('explainer', 'music', SLUG, '--use', 'calm.wav');
+      assert.equal(u.status, 0, u.stderr);
+      const mj = JSON.parse(readFileSync(join(chan, 'videos', SLUG, 'music.json'), 'utf8'));
+      assert.equal(mj.file, 'music/calm.wav');
+      assert.equal(mj.licence, 'YouTube Audio Library, no attribution');
+      utimesSync(join(chan, 'videos', SLUG, 'music.json'), 1e9, 1e9);
+      assert.equal(vp('explainer', 'music', SLUG, '--use', '../channel.yaml').status, 1);
+      const m = vp('explainer', 'music', SLUG, '--make', 'calm piano');
+      assert.equal(m.status, 1);
+      assert.match(m.stdout + m.stderr, /paid: add --confirm/);
     });
     it('explainer voice is refused without --confirm (nothing spent)', () => {
       const r = vp('explainer', 'voice', SLUG, '--voice', 'nPczCjzI2devNBz1zQrb');

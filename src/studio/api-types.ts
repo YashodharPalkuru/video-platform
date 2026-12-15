@@ -9,6 +9,8 @@ export type {StepView} from '../explainer/progress';
 export type PickOption = {id: string; title: string; body?: string; note?: string; recommended?: boolean; image?: string; audio?: string; video?: string;
   /** Voice step: the ElevenLabs voice this option uses (picking it makes the paid full voice). */
   voice?: string;
+  /** Soundtrack step: a brief for a new ElevenLabs Music track (picking it makes the paid track). */
+  music?: string;
   /** Review step: picking it approves the video as it is. */
   approve?: boolean};
 export type ShowItem = {path: string; caption?: string; kind?: 'image' | 'video' | 'audio'};
