@@ -25,6 +25,8 @@ export type ChatMessage = {
   status?: 'thinking' | 'done' | 'failed';
   /** While Claude works: what it is doing now, and the last few things it did. */
   progress?: string; trail?: string[];
+  /** What Claude did while answering: the owner's words, and the command or file behind it (shown on request). */
+  log?: {say: string; cmd?: string}[];
   blocks?: ChatBlock[];
   /** The owner pointed at a moment of the video ("0:29"). */
   about?: string;

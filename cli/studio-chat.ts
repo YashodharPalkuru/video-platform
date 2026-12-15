@@ -33,6 +33,7 @@ const MAX_MESSAGES = 300;
 /** One answer may take a while: images are 2-3 minutes each. The owner can stop it any time. */
 const TIMEOUT_MS = 60 * 60_000;
 const TRAIL = 8;
+const LOG = 60;
 
 const real = (p: string) => { try { return realpathSync(p); } catch { return p; } };
 
@@ -133,10 +134,12 @@ export class StudioChat {
         if (e.session) sid = e.session;
         if (e.model) seenModel = e.model;
         if (e.result !== undefined) { result = e.result; failed = !!e.error; cost = e.costUsd; if (e.tokens) tokens = {tokens: e.tokens, models: e.models ?? []}; }
-        const steps = e.log?.split('\n').filter((l) => l.startsWith('→ ')).map((l) => doing(l.slice(2), vdir, c.root));
+        const raw = e.log?.split('\n').filter((l) => l.startsWith('→ ')).map((l) => l.slice(2)) ?? [];
+        const steps = raw.map((l) => doing(l, vdir, c.root));
+        const log = raw.map((l, k) => ({say: steps[k], cmd: shown(l, vdir, c.root)}));
         // Keep the session id as soon as Claude reports it: a stop or crash mid-answer still continues the same session.
         if (e.session && !s.session) { s.session = e.session; this.saveSession(c, e.session); }
-        if (steps?.length) this.update(c, reply.id, (m) => { m.progress = steps.at(-1); m.trail = [...(m.trail ?? []), ...steps].slice(-TRAIL); });
+        if (steps.length) this.update(c, reply.id, (m) => { m.progress = steps.at(-1); m.trail = [...(m.trail ?? []), ...steps].slice(-TRAIL); m.log = [...(m.log ?? []), ...log].slice(-LOG); });
       }
     });
     child.stderr!.on('data', (b: Buffer) => { lastErr = b.toString().trim().split('\n').at(-1) ?? lastErr; });
@@ -196,6 +199,12 @@ const listFiles = (dir: string): string[] => {
   }
   return out.slice(0, 60);
 };
+/** The command or file behind a tool call, with the video's and the channel's folders cut from paths. */
+const shown = (line: string, vdir: string, root: string) => {
+  const [tool, ...rest] = line.split(' ');
+  const arg = rest.join(' ').split(`${vdir}/`).join('').split(`${root}/`).join('').trim();
+  return arg ? `${tool === 'Bash' ? '$' : tool} ${arg}`.slice(0, 400) : undefined;
+};
 /** A tool call as the owner reads it: "Painting images/plane.png", not a shell line. */
 const doing = (line: string, vdir: string, root: string) => {
   const [tool, ...rest] = line.split(' ');
@@ -214,7 +223,8 @@ const doing = (line: string, vdir: string, root: string) => {
     if (/\bvp\.mjs\b|\bvp\b/.test(arg)) return `Running vp ${/vp(?:\.mjs)?["']?\s+(?:--channel \S+\s+)?(\w+)/.exec(arg)?.[1] ?? ''}`.trim();
     if (/^\s*(ls|cat|head|tail|find|grep|wc|stat)\b/.test(arg)) return 'Looking through the files';
     if (/ffmpeg|ffprobe/.test(arg)) return 'Checking the video';
-    return 'Running a command';
+    const cmd = arg.split(`${vdir}/`).join('').split(`${root}/`).join('').replace(/\s+/g, ' ').trim();
+    return cmd ? `Running ${cmd.length > 60 ? `${cmd.slice(0, 60)}…` : cmd}` : 'Running a command';
   }
   if (tool === 'Glob' || tool === 'Grep') return 'Looking through the files';
   if (tool === 'TodoWrite') return 'Planning the next steps';

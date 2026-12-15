@@ -566,6 +566,12 @@ describe('vp studio e2e', {skip}, () => {
       assert.equal((await api('POST', `${V()}/chat`, {text: '   '})).status, 400);
       assert.equal((await api('POST', `${V()}/chat`, {text: 'SLOW answer please'})).status, 200);
       assert.equal((await video()).busy, true);
+      // the line names the command; the log keeps every step with the command behind it
+      await waitFor('progress', async () => /python3/.test((await video()).chat.messages.at(-1).progress ?? ''));
+      const w = (await video()).chat.messages.at(-1);
+      assert.equal(w.progress, 'Running python3 tools/place_photos.py --all');
+      assert.deepEqual(w.log.map((x) => x.cmd), ['$ node vp.mjs --channel . explainer status x', '$ python3 tools/place_photos.py --all']);
+      assert.equal(w.log[0].say, 'Reading where the video is');
       const second = await api('POST', `${V()}/chat`, {text: 'another'});
       assert.equal(second.status, 409);
       assert.match(second.json.error, /still working/);
