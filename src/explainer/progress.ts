@@ -39,6 +39,29 @@ export const railLine = (steps: StepView[]) => {
 
 export type StepView = {id: string; name: string; kind: StepKind; state: 'done' | 'now' | 'later'; detail?: string; stale?: boolean; from: string[]};
 
+/**
+ * The files say a step is finished, but the chat may still be on it: Claude asked about it (a card not picked yet),
+ * or is still working on the answer to that card. Then that step is the one going on, not the next one.
+ * Done steps stay done (only the label moves), so going back is still told apart from this.
+ */
+export const holdAt = (steps: StepView[], chatStep: string | undefined): StepView[] => {
+  const i = steps.findIndex((s) => s.id === chatStep), now = steps.findIndex((s) => s.state === 'now');
+  if (i < 0 || (now >= 0 && now <= i)) return steps;
+  return steps.map((s, k) => k === i ? {...s, state: 'now', detail: 'With Claude now'} : k === now ? {...s, state: 'later'} : s);
+};
+/** The step the chat is on: the latest card's step while it waits for a pick or Claude is still answering it. */
+export const chatStepOf = (messages: {role: string; status?: string; round?: number; blocks?: {kind: string; step?: string; picked?: string}[]}[]): string | undefined => {
+  for (let k = messages.length - 1; k >= 0; k--) {
+    const m = messages[k];
+    if (m.round) return undefined;
+    const b = m.role === 'claude' ? [...(m.blocks ?? [])].reverse().find((x) => x.kind === 'pick' && x.step) : undefined;
+    if (!b) continue;
+    if (!b.picked) return b.step;
+    return messages.slice(k + 1).some((x) => x.role === 'claude' && x.status === 'thinking') && !messages.slice(k + 1).some((x) => x.role === 'claude' && x.status !== 'thinking') ? b.step : undefined;
+  }
+  return undefined;
+};
+
 /** What each step is made from. A step redone makes every step after it in this graph out of date. */
 export const STEP_FROM: Record<string, string[]> = {
   topic: [], facts: ['topic'], story: ['facts'], shots: ['story'], voice: ['shots'], look: ['topic'],
