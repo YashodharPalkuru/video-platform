@@ -35,6 +35,22 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
   // The right column (Running for you, the step panel): wider by default, resizable by its edge, remembered here.
   const [laneW, setLaneW] = useState(() => clampLane(Number(localStorage.getItem(LANE_KEY)) || LANE_DEFAULT));
   useEffect(() => { localStorage.setItem(LANE_KEY, String(laneW)); }, [laneW]);
+  // On a phone or tablet the steps are a strip: keep the step that is going on in view.
+  const railRef = useRef<HTMLElement>(null);
+  const nowStep = v?.steps.find((x) => x.state === 'now')?.id;
+  useEffect(() => {
+    const r = railRef.current, b = r?.querySelector<HTMLElement>('.step[aria-current]');
+    if (r && b && r.scrollWidth > r.clientWidth) r.scrollLeft = b.offsetLeft - (r.clientWidth - b.offsetWidth) / 2;
+  }, [nowStep]);
+  // On a phone or tablet the progress strip sticks under the header: it needs the header's height.
+  useEffect(() => {
+    const h = document.querySelector('header.top');
+    if (!h) return;
+    const set = () => document.documentElement.style.setProperty('--toph', `${(h as HTMLElement).offsetHeight}px`);
+    set();
+    const o = new ResizeObserver(set); o.observe(h);
+    return () => o.disconnect();
+  }, []);
   const end = useRef<HTMLDivElement>(null);
   const seen = useRef(0);
   const load = useCallback(() => api.video(channel, slug).then((x) => { setV(x); setErr(null); title(x.title); }, (e) => setErr(errText(e))), [channel, slug, title]);
@@ -58,7 +74,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
 
   return (
     <div className="video" style={{'--lane-w': `${laneW}px`} as React.CSSProperties}>
-      <aside className="rail" aria-label="Steps of this video">
+      <aside className="rail" aria-label="Steps of this video" ref={railRef}>
         <div className="head"><span className="mono">Progress</span>{round > 1 ? <span className="mono sm round-n">Round {round}</span> : null}</div>
         <div className="progress" role="progressbar" aria-label="Steps done" aria-valuemin={0} aria-valuemax={v.steps.length} aria-valuenow={done}><span style={{width: `${Math.round(done / v.steps.length * 100)}%`}} /></div>
         {v.steps.map((s, i) => (
@@ -100,6 +116,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
           const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); };
           el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
         }} />
+      {sel ? <div className="sheet-scrim" onClick={() => setSel(null)} aria-hidden="true" /> : null}
       {sel ? <StepPanel key={sel} v={v} channel={channel} slug={slug} step={sel} file={(p) => api.file(channel, p, v.updated)} zoom={setZoom} onClose={() => setSel(null)}
         onRedo={() => act(async () => { await api.redoStep(channel, slug, sel); setSel(null); })}
         onVoice={() => act(async () => { await api.tool(channel, slug, 'voice'); setSel(null); })} /> : null}
@@ -372,15 +389,17 @@ function StepPanel({v, channel, slug, step, file, zoom, onClose, onRedo, onVoice
       <h2>{s.name}</h2>
       {!d ? <span className="muted">Loading…</span> : (<>
         <div className="job"><span className="mono sm">Now</span>
-          {d.text ? <p className="pre">{d.text}</p> : null}
+          {d.picked ? <div className="picked"><span className="mono sm">Picked</span><b>{d.picked}</b></div> : null}
+          {d.text ? <div className="md"><Markdown text={d.text} /></div> : null}
           {d.audio ? <audio src={file(d.audio)} controls preload="none" /> : null}
           {step === 'voice' && s.stale && v.voice ? <button className="btn inv" onClick={() => { if (confirm(`Make the full voice again with "${v.voice!.name}"? This uses your ElevenLabs credits.`)) void onVoice(); }}>Make the voice again</button> : null}
           {d.image ? <button className="pic" aria-label={`Open the ${s.name.toLowerCase()} picture`} onClick={() => zoom(file(d.image!))}><img src={file(d.image)} alt="" /></button> : null}
           {d.video ? <video src={file(d.video)} controls preload="metadata" playsInline /> : null}
+          {d.videos?.map((p) => <video key={p} src={file(p)} controls preload="metadata" playsInline />)}
           {d.images?.length ? <div className="thumbs">{d.images.map((p) => <button key={p} className="pic" aria-label={`Open ${p}`} onClick={() => zoom(file(p))}><img src={file(p)} alt="" loading="lazy" /></button>)}</div> : null}
         </div>
         <div className="field"><span className="mono sm">Earlier versions</span>
-          {d.versions.length ? d.versions.slice().reverse().map((x, k) => <span key={k} className="muted" style={{fontSize: 13}}>{x.title} · {new Date(x.at).toLocaleString()}</span>) : <span className="muted" style={{fontSize: 13}}>None yet</span>}
+          {d.versions.length ? <ul className="versions">{d.versions.slice().reverse().map((x, k) => <li key={k}><s>{x.title}</s><span>{new Date(x.at).toLocaleString()}</span></li>)}</ul> : <span className="muted" style={{fontSize: 13}}>None yet</span>}
         </div>
         <div className="field"><span className="mono sm">Made from</span><span style={{fontSize: 13}}>{d.from.length ? d.from.join(', ') : 'Your brief'}</span>
           <span className="mono sm" style={{marginTop: 6}}>Feeds</span><span style={{fontSize: 13}}>{d.feeds.length ? d.feeds.join(', ') : 'Nothing after it'}</span></div>

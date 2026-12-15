@@ -41,6 +41,9 @@ export type ToolJob = {id: string; slug: string; label: string; command: string;
 
 /** One step, as the step panel shows it: what it holds now, and the owner's earlier picks for it. */
 export type StepDetail = {id: string; name: string; text?: string; audio?: string; image?: string; video?: string; images?: string[];
+  /** The pick that holds now. */
+  picked?: string;
+  videos?: string[];
   versions: {title: string; at: string}[]; from: string[]; feeds: string[]; redoes: string[]};
 
 export type VideoView = {

@@ -260,6 +260,7 @@ const pickedVoice = (root: string, f: ReturnType<typeof files>) => {
   const id = p?.voice ?? made?.voice;
   return typeof id === 'string' && /^[A-Za-z0-9]{10,40}$/.test(id) ? {name: String(p?.title ?? 'the same voice'), id} : undefined;
 };
+const FULL = 60_000;
 const firstChars = (p: string, n: number) => { try { const t = readFileSync(p, 'utf8').trim(); return t.length > n ? `${t.slice(0, n).trimEnd()}…` : t; } catch { return undefined; } };
 const stepDetail = (root: string, ch: Channel, slug: string, id: string): StepDetail => {
   const f = files(root, ch, slug);
@@ -274,18 +275,23 @@ const stepDetail = (root: string, ch: Channel, slug: string, id: string): StepDe
     from: STEP_FROM[id].map(name), feeds: Object.entries(STEP_FROM).filter(([, v]) => v.includes(id)).map(([k]) => name(k)), redoes: downstreamOf(id).map(name)};
   const picked = readJson(at(root, f.picks))?.[id]?.title;
   const say = (t?: string) => { if (t) d.text = d.text ? `${d.text}\n\n${t}` : t; };
-  if (picked) say(`Picked: ${picked}`);
+  if (picked) d.picked = picked;
   if (s.detail && s.stale) say(s.detail);
-  if (id === 'topic') say(firstChars(at(root, f.brief), 500));
-  if (id === 'facts') say(firstChars(at(root, f.facts), 600));
-  if (id === 'story') say(firstChars(at(root, f.story), 900));
-  if (id === 'shots' && shots.length) say(`${shots.length} shots. First: ${shots.slice(0, 3).map((x) => `"${x.line ?? ''}"`).join(' ')}`);
+  if (id === 'topic') say(firstChars(at(root, f.brief), FULL));
+  if (id === 'facts') say(firstChars(at(root, f.facts), FULL));
+  if (id === 'story') say(firstChars(at(root, f.story), FULL));
+  if (id === 'shots' && shots.length) say(`**${shots.length} shots**\n\n${shots.map((x, k) => `${k + 1}. ${(x.line ?? '').replace(/\s+/g, ' ')}${x.image ? ` _(${x.image.replace(/^images\//, '')})_` : ''}`).join('\n')}`);
   if (id === 'voice' && ex(f.voice)) { d.audio = f.voice; if (made?.chars) say(`Made for ${made.chars.toLocaleString('en')} characters of script.`); }
   if (id === 'look' && look?.style && ex(`${f.dir}/${look.style}`)) d.image = `${f.dir}/${look.style}`;
-  if (id === 'images') d.images = [...new Set(shots.map((x) => x.image).filter((x): x is string => !!x && ex(`${f.dir}/${x}`)))].slice(0, 12).map((x) => `${f.dir}/${x}`);
+  if (id === 'images') d.images = [...new Set(shots.map((x) => x.image).filter((x): x is string => !!x && ex(`${f.dir}/${x}`)))].map((x) => `${f.dir}/${x}`);
   if ((id === 'build' || id === 'review') && (ex(f.video) || ex(f.draft))) d.video = ex(f.video) ? f.video : f.draft;
-  if (id === 'publish') say(firstChars(at(root, f.pack), 500));
-  if (!d.text && !d.audio && !d.image && !d.video && !d.images?.length) say(s.state === 'done' ? (s.detail ?? 'Done') : 'Not made yet.');
+  if (id === 'publish') say(firstChars(at(root, f.pack), FULL));
+  if (id === 'shorts') {
+    const cuts: {id: string; from?: number | string; to?: number | string; hook?: string; focus?: string}[] = readJson(at(root, f.cuts))?.cuts ?? [];
+    if (cuts.length) say(`**${cuts.length} Shorts**\n\n${cuts.map((x) => `- **${x.id}** ${x.from ?? ''}${x.to != null ? `–${x.to}` : ''}${x.hook ? `: ${x.hook}` : ''}${x.focus ? ` (${x.focus})` : ''}`).join('\n')}`);
+    d.videos = cuts.map((x) => f.short(String(x.id))).filter(ex);
+  }
+  if (!d.text && !d.audio && !d.image && !d.video && !d.images?.length && !d.videos?.length) say(s.state === 'done' ? (s.detail ?? 'Done') : 'Not made yet.');
   return d;
 };
 const railOf = (root: string, ch: Channel, slug: string) => {

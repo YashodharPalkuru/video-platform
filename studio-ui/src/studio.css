@@ -111,7 +111,14 @@ select.pill { appearance: none; padding-right: 28px; background-image: linear-gr
 .round-divider .mono { color: var(--acct); }
 .replaced { opacity: .5; }
 .steppanel h2 { margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 26px; font-weight: 600; }
-.steppanel .pre { white-space: pre-line; font-size: 14px; line-height: 1.6; margin: 0; max-height: 320px; overflow: auto; }
+.steppanel .md { font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.steppanel .md :is(h1, h2, h3) { font-size: 16px; margin: 14px 0 6px; }
+.steppanel .md ol, .steppanel .md ul { padding-left: 20px; }
+.steppanel .picked { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-left: 2px solid var(--acc); background: var(--sf2); border-radius: 6px; font-size: 14px; }
+.steppanel .versions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; opacity: .55; }
+.steppanel .versions li { display: flex; flex-direction: column; font-size: 13px; }
+.steppanel .versions s { text-decoration-color: var(--ls); }
+.steppanel .versions span { font-size: 11px; color: var(--ink2); }
 .steppanel img, .steppanel video { width: 100%; border-radius: 10px; }
 .steppanel .thumbs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .steppanel .field { display: flex; flex-direction: column; gap: 4px; }
@@ -313,3 +320,17 @@ button.pic:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 .lightbox .lb-prev { left: 16px; }
 .lightbox .lb-next { right: 16px; }
 .lightbox .lb-count { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); color: #ddd; background: rgba(0,0,0,.6); padding: 6px 12px; border-radius: 999px; max-width: 80vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Phone and tablet: the progress strip stays under the header; a step opens as a bottom sheet over the chat. */
+.sheet-scrim { display: none; }
+@media (max-width: 900px) {
+  .video { flex-wrap: wrap; }
+  .rail { flex: 1 1 100%; position: sticky; top: var(--toph, 0px); z-index: 8; background: var(--bg); align-self: flex-start; }
+  .rail .progress { display: none; }
+  .lane[hidden] { display: flex; }
+  .lane.steppanel { position: fixed; left: 0; right: 0; bottom: 0; top: auto; max-height: 84vh; max-width: none; z-index: 41; background: var(--sf);
+    border: none; border-top: 1px solid var(--ls); border-radius: 20px 20px 0 0; box-shadow: var(--shadow); overflow-y: auto; overscroll-behavior: contain;
+    padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); }
+  .lane.steppanel .job { background: var(--bg); }
+  .sheet-scrim { display: block; position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 40; }
+}
