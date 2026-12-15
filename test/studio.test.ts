@@ -226,3 +226,14 @@ test('the rail stays on the step the chat is on: a card waiting for a pick, or C
   assert.equal(held[0].detail, 'With Claude now');
   assert.deepEqual(holdAt(steps, 'review').map((s) => s.state), ['done', 'now', 'later'], 'a later card never moves the rail forward');
 });
+
+test('run block: a known long step becomes a run block; anything else stays as text', async () => {
+  const {parseDirector} = await import('../src/studio/director');
+  const a = parseDirector('Building.\n```run\n{"tool": "build"}\n```');
+  assert.deepEqual(a.blocks, [{kind: 'run', tool: 'build'}]);
+  assert.equal(a.text, 'Building.');
+  assert.deepEqual(parseDirector('```run\n{"tool": "images", "only": "3,4"}\n```').blocks, [{kind: 'run', tool: 'images', only: '3,4'}]);
+  const bad = parseDirector('```run\n{"tool": "voice"}\n```');
+  assert.equal(bad.blocks.length, 0, 'paid voice is the owner\'s click, never a run block');
+  assert.match(bad.text, /voice/);
+});

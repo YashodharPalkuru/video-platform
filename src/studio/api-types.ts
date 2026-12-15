@@ -12,9 +12,14 @@ export type PickOption = {id: string; title: string; body?: string; note?: strin
   /** Review step: picking it approves the video as it is. */
   approve?: boolean};
 export type ShowItem = {path: string; caption?: string; kind?: 'image' | 'video' | 'audio'};
+/** Long steps Claude hands to the studio instead of waiting on them in its own shell. */
+export type RunTool = 'build' | 'draft' | 'images' | 'shorts' | 'sheet';
+export const RUN_TOOLS: RunTool[] = ['build', 'draft', 'images', 'shorts', 'sheet'];
 export type ChatBlock =
   | {kind: 'pick'; step?: string; question?: string; options: PickOption[]; picked?: string}
   | {kind: 'show'; items: ShowItem[]}
+  /** Claude asks the studio to run a long step as a job (under Running for you); the studio wakes Claude when it ends. */
+  | {kind: 'run'; tool: RunTool; only?: string; job?: string; error?: string}
   | {kind: 'publish'; title: string; description: string; tags: string[]; thumbnails: string[]; playlist?: string; schedule?: string; sent?: {job: string; at: string; schedule?: string}};
 export type ChatMessage = {
   id: string; role: 'you' | 'claude' | 'studio'; at: string; text: string;

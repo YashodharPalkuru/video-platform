@@ -10,7 +10,7 @@ import {existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync
 import {join, relative} from 'node:path';
 import type {Channel} from '../src/schema/channel';
 import {adapter} from '../src/agents';
-import type {ChatMessage, ChatState} from '../src/studio/api-types';
+import type {ChatMessage, ChatState, RunTool} from '../src/studio/api-types';
 import {directorPrompt, parseDirector} from '../src/studio/director';
 import {writeJson} from '../src/studio/json';
 import {stopTree} from '../src/host/os';
@@ -28,6 +28,8 @@ type Deps = {
   rail?: (c: Ctx) => string | undefined;
   /** The rail's steps, to notice when an answer took the video back to an earlier step. */
   steps?: (c: Ctx) => {id: string; name: string; state: string}[] | undefined;
+  /** Start a long step as a studio job (Claude's run block): the job's id. Throws when it cannot start. */
+  run?: (c: Ctx, tool: RunTool, only?: string) => string;
 };
 const MAX_MESSAGES = 300;
 /** One answer may take a while: images are 2-3 minutes each. The owner can stop it any time. */
@@ -218,6 +220,14 @@ export class StudioChat {
         if (cost !== undefined) m.costUsd = cost;
         if (seenModel) m.model = seenModel;
       });
+      // A run block: the studio runs the long step as a job and wakes Claude when it ends.
+      const run = blocks.find((b) => b.kind === 'run');
+      if (run?.kind === 'run' && this.d.run) {
+        let job: string | undefined, error: string | undefined;
+        try { job = this.d.run(c, run.tool, run.only); } catch (e) { error = (e as Error).message; }
+        this.update(c, reply.id, (m) => { const b = m.blocks?.find((x) => x.kind === 'run'); if (b?.kind === 'run') { if (job) b.job = job; if (error) b.error = error; } });
+        if (error) this.note(c, `The studio could not start that: ${error}`);
+      }
       setImmediate(() => this.next(c));
     });
     return this.get(c);

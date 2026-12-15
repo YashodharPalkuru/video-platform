@@ -8,6 +8,7 @@
  * The prompt steers the answer:
  *   contains "SLOW"   -> waits 20 s before answering (to test busy / stop)
  *   contains "FAIL"   -> answers with an error result
+ *   contains "RUNDRAFT" -> hands a draft build to the studio (a run block)
  *   otherwise         -> a short answer with a review pick card (3 options, b recommended)
  */
 import {appendFileSync} from 'node:fs';
@@ -46,6 +47,7 @@ if (/^CHANNEL_DRAFT/.test(prompt)) done('Here it is.\n```json\n' + JSON.stringif
   instructions: '## Who it is for\nCurious adults.\n\n## How we explain\nStart from the real object.'}) + '\n```');
 if (/^INSTRUCTIONS_DRAFT/.test(prompt)) done('```markdown\n## Who it is for\nRewritten from ' + (/<style_guide/.test(prompt) ? 'the style guides' : 'the brief') + '.\n```');
 if (/^STYLE_GUIDE/.test(prompt)) done('```markdown\n## At a glance\nA fake study of the example.\n\n## Do this on our channel\n- Open on the object.\n```');
+if (/RUNDRAFT/.test(prompt)) done('Building a draft for you.\n```run\n{"tool": "draft"}\n```');
 const pick = {step: 'review', question: 'What should change?', options: [
   {id: 'a', title: 'Slower opening', body: 'Hold the first shot longer.'},
   {id: 'b', title: 'Approve as is', body: 'Ship it.', recommended: true, approve: true},
