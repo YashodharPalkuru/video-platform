@@ -626,11 +626,16 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
         try { const job = tools.start({...c, ...a}); QUIET.add(job.id); return send(res, 200, {ok: true, job}); } catch (e) { throw new HttpError(409, (e as Error).message); }
       }
       if (parts[5] === 'chat' && parts[6] === 'stop' && req.method === 'POST') return send(res, 200, {ok: chat.stop(c)});
+      if (parts[5] === 'chat' && parts[6] === 'queued' && parts[7] && (parts[8] === 'send' && req.method === 'POST' || !parts[8] && req.method === 'DELETE')) {
+        try { return send(res, 200, parts[8] === 'send' ? chat.sendNow(c, parts[7]) : chat.unqueue(c, parts[7])); }
+        catch (e) { throw new HttpError(409, (e as Error).message); }
+      }
       if (parts[5] === 'chat' && !parts[6] && req.method === 'POST') {
         const b = await readBody(req);
         const text = String(b.text ?? '').trim();
         if (!text) throw new HttpError(400, 'empty message');
-        try { return send(res, 200, chat.ask(c, text, b.about ? String(b.about).slice(0, 20) : undefined, typeof b.tz === 'string' ? b.tz : undefined)); }
+        // While Claude answers, the message waits in the chat and goes next.
+        try { return send(res, 200, chat.queue(c, text, b.about ? String(b.about).slice(0, 20) : undefined, typeof b.tz === 'string' ? b.tz : undefined)); }
         catch (e) { throw new HttpError(409, (e as Error).message); }
       }
       // The step panel: what a step holds now, its earlier versions, and what redoing it would touch.

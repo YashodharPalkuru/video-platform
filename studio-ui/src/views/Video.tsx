@@ -96,6 +96,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
           {v.chat.messages.map((m, k) => <Message key={m.id} m={m} v={v} file={file} zoom={setZoom} busy={v.busy} replaced={k < lastRound}
             onPick={(i, o) => act(() => api.pick(channel, slug, m.id, i, o.id))}
             onRetry={(id) => act(() => api.retryJob(channel, id))}
+            onQueued={(id, how) => { if (how === 'send' && v.busy && !confirm('Stop Claude\'s answer and send this message now?')) return; void act(() => how === 'send' ? api.sendQueued(channel, slug, id) : api.dropQueued(channel, slug, id)); }}
             onPublish={(i, body) => act(async () => { await api.publish(channel, slug, {message: m.id, block: i, ...body}); toast('Uploading privately to YouTube'); })} />)}
           <div ref={end} />
         </div>
@@ -127,11 +128,18 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
   );
 }
 
-function Message({m, v, file, zoom, busy, onPick, onPublish, onRetry, replaced}: {m: ChatMessage; v: VideoView; file: (p: string) => string; zoom: (u: string) => void; busy: boolean; onRetry: (job: string) => void; replaced?: boolean;
+function Message({m, v, file, zoom, busy, onPick, onPublish, onRetry, onQueued, replaced}: {m: ChatMessage; v: VideoView; file: (p: string) => string; zoom: (u: string) => void; busy: boolean; onRetry: (job: string) => void; onQueued: (id: string, how: 'send' | 'drop') => void; replaced?: boolean;
   onPick: (block: number, o: PickOption) => void; onPublish: (block: number, b: {title: string; description: string; tags: string[]; thumbnail?: string; schedule?: string; playlist?: string}) => void}) {
   const retry = m.job && v.jobs.some((j) => j.id === m.job && j.retry)
     ? <button className="btn sm" style={{marginLeft: 8}} onClick={() => onRetry(m.job!)}>Retry</button> : null;
   if (m.round) return <div className="round-divider" role="separator"><span className="mono">{m.text}</span></div>;
+  if (m.role === 'you' && m.queued) return (
+    <div className="you queued">{m.about ? <span className="at">{m.about}</span> : null}{m.text}
+      <div className="q-row"><span className="mono sm">{busy ? 'Queued · goes when Claude finishes' : 'Waiting · not sent yet'}</span>
+        <button className="btn sm" onClick={() => onQueued(m.id, 'send')}>Send now</button>
+        <button className="btn sm ghost" onClick={() => onQueued(m.id, 'drop')}>Remove</button></div>
+    </div>
+  );
   if (m.role === 'you') return <div className={`you${replaced ? ' replaced' : ''}`}>{m.about ? <span className="at">{m.about}</span> : null}{m.text}{retry ? <div style={{marginTop: 8}}>{retry}</div> : null}</div>;
   if (m.role === 'studio') return <div className="studio-note"><span className="dot" />{m.text}{retry}</div>;
   return (

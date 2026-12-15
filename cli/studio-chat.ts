@@ -40,6 +40,8 @@ const real = (p: string) => { try { return realpathSync(p); } catch { return p; 
 export class StudioChat {
   private kids = new Map<string, ReturnType<typeof spawn>>();
   private stopped = new Set<string>();
+  /** Videos whose queued message goes as soon as the answer being stopped has ended (Send now). */
+  private sendAfterStop = new Set<string>();
   constructor(private d: Deps) {}
 
   private key = (c: Ctx) => `${c.root}|${c.slug}`;
@@ -91,6 +93,49 @@ export class StudioChat {
   }
   /** Change a block of an earlier message (a pick made, the publish card sent). */
   patch(c: Ctx, msgId: string, f: (m: ChatMessage) => void) { this.update(c, msgId, f); return this.get(c); }
+
+  /** A message while Claude answers: it waits at the end of the chat and goes when the answer ends. */
+  queue(c: Ctx, text: string, about?: string, timeZone?: string): ChatState {
+    if (!this.busy(c)) return this.ask(c, text, about, timeZone);
+    const s = this.get(c);
+    s.messages.push({id: `q-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, role: 'you', at: new Date().toISOString(), text: text.slice(0, 8000),
+      queued: true, ...(about ? {about} : {}), ...(timeZone ? {tz: timeZone} : {})});
+    this.save(c, s);
+    return s;
+  }
+  /** Take a queued message back. */
+  unqueue(c: Ctx, id: string): ChatState {
+    const s = this.get(c);
+    const i = s.messages.findIndex((m) => m.id === id && m.queued);
+    if (i < 0) throw new Error('that message was already sent');
+    s.messages.splice(i, 1);
+    this.save(c, s);
+    return s;
+  }
+  /** Send a queued message now: it goes first; if Claude is answering, that answer is stopped. */
+  sendNow(c: Ctx, id: string): ChatState {
+    const s = this.get(c);
+    const i = s.messages.findIndex((m) => m.id === id && m.queued);
+    if (i < 0) throw new Error('that message was already sent');
+    const [m] = s.messages.splice(i, 1);
+    const firstQ = s.messages.findIndex((x) => x.queued);
+    s.messages.splice(firstQ < 0 ? s.messages.length : firstQ, 0, m);
+    this.save(c, s);
+    if (this.busy(c)) { this.sendAfterStop.add(this.key(c)); this.stop(c); return this.get(c); }
+    this.next(c);
+    return this.get(c);
+  }
+  /** The first queued message goes to Claude. */
+  private next(c: Ctx) {
+    if (this.busy(c)) return;
+    const s = this.get(c);
+    const i = s.messages.findIndex((m) => m.queued);
+    if (i < 0) return;
+    const [m] = s.messages.splice(i, 1);
+    this.save(c, s);
+    try { this.ask(c, m.text, m.about, m.tz); }
+    catch (e) { this.note(c, `The queued message was not sent: ${(e as Error).message}`); s.messages.splice(i, 0, m); }
+  }
 
   /** The owner's message: stored at once; Claude's answer arrives in the same file. */
   ask(c: Ctx, text: string, about?: string, timeZone?: string): ChatState {
@@ -156,6 +201,8 @@ export class StudioChat {
       }
       if (failed || code !== 0 || !result) {
         this.update(c, reply.id, (m) => { m.status = 'failed'; m.text = this.stopped.delete(key) ? 'Stopped.' : result || lastErr || `Claude stopped (exit ${code}).`; m.session = sid; delete m.progress; });
+        // After Stop or a failure, queued messages wait for the owner (Send now), unless Send now is what stopped it.
+        if (this.sendAfterStop.delete(key)) setImmediate(() => this.next(c));
         return;
       }
       // The answer took the video back (a step that was done is to do again): a new round starts at that step.
@@ -171,6 +218,7 @@ export class StudioChat {
         if (cost !== undefined) m.costUsd = cost;
         if (seenModel) m.model = seenModel;
       });
+      setImmediate(() => this.next(c));
     });
     return this.get(c);
   }

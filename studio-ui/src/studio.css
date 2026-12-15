@@ -339,3 +339,6 @@ button.pic:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
   .lane.steppanel .job { background: var(--bg); }
   .sheet-scrim { display: block; position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 40; }
 }
+.you.queued { border: 1px dashed var(--ls); background: transparent; }
+.you .q-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.you .q-row .mono { margin-right: auto; }
