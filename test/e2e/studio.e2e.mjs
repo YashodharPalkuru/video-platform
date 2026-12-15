@@ -572,23 +572,18 @@ describe('vp studio e2e', {skip}, () => {
       assert.equal(w.progress, 'Running python3 tools/place_photos.py --all');
       assert.deepEqual(w.log.map((x) => x.cmd), ['$ node vp.mjs --channel . explainer status x', '$ python3 tools/place_photos.py --all']);
       assert.equal(w.log[0].say, 'Reading where the video is');
-      // a message while Claude works waits in the chat; Stop leaves it waiting
+      // a message while Claude works joins that answer; Stop ends the answer
       const second = await api('POST', `${V()}/chat`, {text: 'another'});
       assert.equal(second.status, 200);
-      const q = second.json.messages.at(-1);
-      assert.equal(q.queued, true);
-      assert.equal(q.text, 'another');
+      const added = second.json.messages.find((m) => m.text === 'another');
+      assert.equal(added.added, true);
+      assert.equal(added.queued, undefined);
       assert.equal((await api('POST', `${V()}/chat/stop`, {})).json.ok, true);
       const v = await idle();
       const stopped = v.chat.messages.findLast((m) => m.role === 'claude');
       assert.equal(stopped.status, 'failed');
       assert.equal(stopped.text, 'Stopped.');
-      assert.equal(v.chat.messages.at(-1).queued, true, 'after Stop the queued message waits');
       assert.equal((await api('POST', `${V()}/chat/stop`, {})).json.ok, false, 'nothing to stop');
-      // Remove takes it back
-      assert.equal((await api('DELETE', `${V()}/chat/queued/${q.id}`)).status, 200);
-      assert.equal((await video()).chat.messages.some((m) => m.queued), false);
-      assert.equal((await api('DELETE', `${V()}/chat/queued/${q.id}`)).status, 409);
     });
     it('a run block: the studio runs the long step as a job and tells Claude when it ends (no sleeping in the chat)', async () => {
       await api('POST', `${V()}/chat`, {text: 'RUNDRAFT please'});
@@ -602,22 +597,28 @@ describe('vp studio e2e', {skip}, () => {
       assert.equal(j.status, 'done');
       assert.match(fakeRuns().at(-1).prompt, /^The studio finished: Build a draft[\s\S]*Carry on\./);
     });
-    it('queued messages go by themselves when the answer ends; Send now stops the answer and sends that one first', async () => {
-      await api('POST', `${V()}/chat`, {text: 'first of two'});
-      await api('POST', `${V()}/chat`, {text: 'second of two'});
-      await waitFor('both answered', async () => { const v = await video(); return !v.busy && !v.chat.messages.some((m) => m.queued) && fakeRuns().some((r) => /second of two/.test(r.prompt)); });
-      const you = (await video()).chat.messages.filter((m) => m.role === 'you').map((m) => m.text);
-      assert.deepEqual(you.slice(-2), ['first of two', 'second of two']);
+    it('a message sent while Claude works joins the same answer (no waiting); a queued one (after a restart) goes on Send now, or Remove takes it back', async () => {
       await api('POST', `${V()}/chat`, {text: 'SLOW long one'});
-      await api('POST', `${V()}/chat`, {text: 'later one'});
-      const urgent = (await api('POST', `${V()}/chat`, {text: 'urgent one'})).json.messages.at(-1);
-      const t0 = Date.now();
-      assert.equal((await api('POST', `${V()}/chat/queued/${urgent.id}/send`, {})).status, 200);
-      await waitFor('urgent sent', async () => fakeRuns().some((r) => /urgent one/.test(r.prompt)));
-      assert.ok(Date.now() - t0 < 15000, 'it did not wait for the slow answer');
+      await waitFor('working', async () => (await video()).busy);
+      const r = await api('POST', `${V()}/chat`, {text: 'also shorten the title'});
+      assert.equal(r.status, 200);
       const v = await idle();
-      const order = v.chat.messages.filter((m) => m.role === 'you').map((m) => m.text).slice(-3);
-      assert.deepEqual(order, ['SLOW long one', 'urgent one', 'later one'], 'urgent went first, then the queue carried on');
+      const reply = v.chat.messages.at(-1);
+      assert.equal(reply.role, 'claude');
+      assert.match(reply.text, /Fake answer to: SLOW long one[\s\S]*Also: The owner adds, while you work: also shorten the title/);
+      assert.deepEqual(v.chat.messages.slice(-3).map((m) => [m.role, m.text.slice(0, 22)]), [['you', 'SLOW long one'], ['you', 'also shorten the title'], ['claude', reply.text.slice(0, 22)]]);
+      assert.equal(fakeRuns().filter((x) => /also shorten/.test(x.prompt)).length, 0, 'no second Claude run');
+      // queued messages left by a restart wait for the owner
+      const f = join(chan, 'out/studio/chat', `${SLUG}.json`);
+      const st = JSON.parse(readFileSync(f, 'utf8'));
+      st.messages.push({id: 'q-left1', role: 'you', at: new Date().toISOString(), text: 'left in the queue', queued: true}, {id: 'q-left2', role: 'you', at: new Date().toISOString(), text: 'drop me', queued: true});
+      writeFileSync(f, JSON.stringify(st));
+      assert.equal((await api('DELETE', `${V()}/chat/queued/q-left2`)).status, 200);
+      assert.equal((await api('DELETE', `${V()}/chat/queued/q-left2`)).status, 409);
+      assert.equal((await api('POST', `${V()}/chat/queued/q-left1/send`, {})).status, 200);
+      await waitFor('sent', async () => fakeRuns().some((x) => /^left in the queue/.test(x.prompt)));
+      const w = await idle();
+      assert.equal(w.chat.messages.some((m) => m.queued), false);
     });
     it('a failed answer is shown as failed', async () => {
       await api('POST', `${V()}/chat`, {text: 'FAIL now'});

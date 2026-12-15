@@ -5,6 +5,7 @@
  * owner's words; Claude may edit the channel repo and run vp, but never spends money or uploads (CLAUDE_DENIED), so
  * those happen on the owner's clicks (cli/studio.ts). Answers stream into the file; the app polls it.
  */
+import {randomUUID} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync} from 'node:fs';
 import {join, relative} from 'node:path';
@@ -44,6 +45,8 @@ export class StudioChat {
   private stopped = new Set<string>();
   /** Videos whose queued message goes as soon as the answer being stopped has ended (Send now). */
   private sendAfterStop = new Set<string>();
+  /** The running answer's stdin: a message the owner sends while Claude works joins that answer. */
+  private live = new Map<string, {add: (text: string) => boolean; reply: string}>();
   constructor(private d: Deps) {}
 
   private key = (c: Ctx) => `${c.root}|${c.slug}`;
@@ -99,6 +102,16 @@ export class StudioChat {
   /** A message while Claude answers: it waits at the end of the chat and goes when the answer ends. */
   queue(c: Ctx, text: string, about?: string, timeZone?: string): ChatState {
     if (!this.busy(c)) return this.ask(c, text, about, timeZone);
+    // Claude takes it in at its next step and answers it in the same reply; it waits in the queue only if that is not possible.
+    const live = this.live.get(this.key(c));
+    const said = `${about ? `[at ${about}] ` : ''}${text.slice(0, 8000)}`;
+    if (live?.add(`The owner adds, while you work: ${said}`)) {
+      const s = this.get(c);
+      const i = s.messages.findIndex((m) => m.id === live.reply);
+      s.messages.splice(i < 0 ? s.messages.length : i, 0, {id: `y-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, role: 'you', at: new Date().toISOString(), text: text.slice(0, 8000), added: true, ...(about ? {about} : {})});
+      this.save(c, s);
+      return s;
+    }
     const s = this.get(c);
     s.messages.push({id: `q-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, role: 'you', at: new Date().toISOString(), text: text.slice(0, 8000),
       queued: true, ...(about ? {about} : {}), ...(timeZone ? {tz: timeZone} : {})});
@@ -160,15 +173,27 @@ export class StudioChat {
       first: !s.session, now, timeZone, files, rail: this.d.rail?.(c)});
     const ag = adapter('claude');
     const model = this.d.model(c);
-    const args = ag.args({prompt, addDirs: [this.d.platform], promptsFlag: cl.promptsFlag, resume: s.session, model});
+    const args = ag.args({prompt, addDirs: [this.d.platform], promptsFlag: cl.promptsFlag, resume: s.session, model, stdin: true});
     let child: ReturnType<typeof spawn>;
     try {
-      child = spawn(cl.bin, args, {cwd: c.root, env: ag.env(process.env), stdio: ['ignore', 'pipe', 'pipe']});
+      child = spawn(cl.bin, args, {cwd: c.root, env: ag.env(process.env), stdio: ['pipe', 'pipe', 'pipe']});
     } catch (e) {
       this.update(c, reply.id, (m) => { m.status = 'failed'; m.text = `Could not start Claude: ${(e as Error).message}`; delete m.progress; });
       return this.get(c);
     }
     this.kids.set(key, child);
+    // Messages go in on stdin: the first one now, the owner's additions while Claude works. Each addition is pending until
+    // Claude echoes it (taken into this answer); stdin closes on a result with nothing pending, which ends the run.
+    const pending = new Set<string>();
+    let closing = false, earlier = '';
+    const write = (t: string, uuid = randomUUID()) => {
+      if (closing || !child.stdin?.writable) return false;
+      child.stdin.write(`${JSON.stringify({type: 'user', uuid, session_id: '', parent_tool_use_id: null, message: {role: 'user', content: t}})}\n`);
+      return true;
+    };
+    child.stdin?.on('error', () => { closing = true; });
+    write(prompt);
+    this.live.set(key, {reply: reply.id, add: (t) => { const u = randomUUID(); if (!write(t, u)) return false; pending.add(u); return true; }});
     const read = ag.parser();
     const timer = setTimeout(() => stopTree(child, 'SIGINT'), TIMEOUT_MS);
     let buf = '', result = '', sid = s.session, failed = false, lastErr = '', cost: number | undefined, tokens: ReturnType<typeof resultTokens>, seenModel: string | undefined;
@@ -180,7 +205,13 @@ export class StudioChat {
         const e = read(line);
         if (e.session) sid = e.session;
         if (e.model) seenModel = e.model;
-        if (e.result !== undefined) { result = e.result; failed = !!e.error; cost = e.costUsd; if (e.tokens) tokens = {tokens: e.tokens, models: e.models ?? []}; }
+        if (e.replayed) pending.delete(e.replayed);
+        if (e.result !== undefined) {
+          result = e.result; failed = !!e.error; cost = e.costUsd; if (e.tokens) tokens = {tokens: e.tokens, models: e.models ?? []};
+          // An addition Claude had not taken in yet gets a turn of its own: keep this part, wait for that answer.
+          if (pending.size && !failed) { earlier = [earlier, result].filter(Boolean).join('\n\n'); result = ''; }
+          else { closing = true; this.live.delete(key); child.stdin?.end(); }
+        }
         const raw = e.log?.split('\n').filter((l) => l.startsWith('→ ')).map((l) => l.slice(2)) ?? [];
         const steps = raw.map((l) => doing(l, vdir, c.root));
         const log = raw.map((l, k) => ({say: steps[k], cmd: shown(l, vdir, c.root)}));
@@ -194,6 +225,9 @@ export class StudioChat {
     child.on('close', (code) => {
       clearTimeout(timer);
       this.kids.delete(key);
+      this.live.delete(key);
+      closing = true;
+      if (earlier) result = [earlier, result].filter(Boolean).join('\n\n');
       if (sid) this.saveSession(c, sid);
       if (cost !== undefined || tokens) {
         try {

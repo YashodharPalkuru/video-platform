@@ -342,3 +342,4 @@ button.pic:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 .you.queued { border: 1px dashed var(--ls); background: transparent; }
 .you .q-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
 .you .q-row .mono { margin-right: auto; }
+.you .added { display: block; margin-top: 6px; }

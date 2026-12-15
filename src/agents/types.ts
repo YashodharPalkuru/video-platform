@@ -32,6 +32,8 @@ export type AgentRun = {
   isolate?: boolean;
   /** Claude only: the platform's plugin folder (video-* skills). Other agents get the skill by path in the prompt. */
   pluginDir?: string;
+  /** Claude only: messages come on stdin (stream-json), so more can be added while it works; the prompt is not an argument. */
+  stdin?: boolean;
   /** Claude only: the CLI has --permission-prompts. */
   promptsFlag?: boolean;
   /** The step needs live web search (research). */
@@ -39,7 +41,7 @@ export type AgentRun = {
 };
 
 /** One line of an agent's JSON stream, in the studio's terms. */
-export type StreamEvent = {log?: string; model?: string; session?: string; result?: string; costUsd?: number; tokens?: Tokens; models?: string[]; error?: boolean; contextTokens?: number};
+export type StreamEvent = {replayed?: string; log?: string; model?: string; session?: string; result?: string; costUsd?: number; tokens?: Tokens; models?: string[]; error?: boolean; contextTokens?: number};
 
 export type Adapter = {
   id: AgentId;

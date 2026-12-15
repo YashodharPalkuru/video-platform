@@ -101,7 +101,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
           <div ref={end} />
         </div>
         <div className="bottom">
-          <Composer placeholder={v.busy ? 'Claude is working. Your message goes next…' : 'Message, or say what to change…'} onSend={send} busy={v.busy}
+          <Composer placeholder={v.busy ? 'Claude is working. Your message joins its answer…' : 'Message, or say what to change…'} onSend={send} busy={v.busy}
             onStop={() => void act(() => api.stop(channel, slug))} model={modelName(settings?.models.chat)} about={about} onClearAbout={() => setAbout(undefined)} value={draft} onValue={setDraft} />
         </div>
       </main>
@@ -140,7 +140,7 @@ function Message({m, v, file, zoom, busy, onPick, onPublish, onRetry, onQueued, 
         <button className="btn sm ghost" onClick={() => onQueued(m.id, 'drop')}>Remove</button></div>
     </div>
   );
-  if (m.role === 'you') return <div className={`you${replaced ? ' replaced' : ''}`}>{m.about ? <span className="at">{m.about}</span> : null}{m.text}{retry ? <div style={{marginTop: 8}}>{retry}</div> : null}</div>;
+  if (m.role === 'you') return <div className={`you${replaced ? ' replaced' : ''}`}>{m.about ? <span className="at">{m.about}</span> : null}{m.text}{m.added ? <span className="mono sm added">Added while Claude worked</span> : null}{retry ? <div style={{marginTop: 8}}>{retry}</div> : null}</div>;
   if (m.role === 'studio') return <div className="studio-note"><span className="dot" />{m.text}{retry}</div>;
   return (
     <div className={`claude${replaced ? ' replaced' : ''}`}>
