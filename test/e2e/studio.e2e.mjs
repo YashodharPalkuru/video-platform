@@ -695,6 +695,7 @@ describe('vp studio e2e', {skip}, () => {
       assert.match(m.text, /Stop here: do not start the next step/);
       assert.equal(m.job, j.id);
       assert.doesNotMatch(m.text, /Carry on\./);
+      assert.match(fakeRuns().at(-1).prompt, /The studio's rail: Step now: /, 'Claude hears where the video is');
     });
     it('[BUG-18] a new video (no shots.json yet) offers only the explainer panels', async () => {
       const v = (await api('GET', `${B()}/videos/how-does-a-dam-hold-back-a`)).json;

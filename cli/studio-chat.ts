@@ -24,6 +24,8 @@ type Deps = {
   /** How Claude calls vp from the channel folder. */
   vp: string;
   model: (c: Ctx) => string | undefined;
+  /** Where the video is (the rail in one line), told to Claude with every message. */
+  rail?: (c: Ctx) => string | undefined;
 };
 const MAX_MESSAGES = 300;
 /** One answer may take a while: images are 2-3 minutes each. The owner can stop it any time. */
@@ -95,7 +97,7 @@ export class StudioChat {
     const vdir = join(c.root, c.ch.paths.videos, c.slug);
     const files = existsSync(vdir) ? listFiles(vdir) : [];
     const prompt = directorPrompt({slug: c.slug, videosDir: c.ch.paths.videos, outDir: c.ch.paths.out, platform: this.d.platform, vp: this.d.vp, text, about,
-      first: !s.session, now, timeZone, files});
+      first: !s.session, now, timeZone, files, rail: this.d.rail?.(c)});
     const ag = adapter('claude');
     const model = this.d.model(c);
     const args = ag.args({prompt, addDirs: [this.d.platform], promptsFlag: cl.promptsFlag, resume: s.session, model});

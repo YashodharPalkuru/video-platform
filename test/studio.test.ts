@@ -10,7 +10,7 @@ import {discover} from '../src/studio/workspace';
 import {claudeArgs, claudeEnv, readStreamLine} from '../src/studio/claude';
 import {directorPrompt, parseDirector, pickMessage, safeRel} from '../src/studio/director';
 import {explainerFiles} from '../src/explainer/files';
-import {narrationKey, stepViews} from '../src/explainer/progress';
+import {narrationKey, railLine, stepViews} from '../src/explainer/progress';
 import {ShotList, shotProblems} from '../src/explainer/shots';
 import {shotTimes} from '../src/explainer/timing';
 import {safePath, videoTitle} from '../src/studio/channels';
@@ -111,6 +111,11 @@ test('going back: a changed script makes the voice out of date, a story newer th
   const back = rail(shots(['A short line.', 'Another.']), made('A short line. Another.'), (p) => (p === f.story ? 50_000 : 10_000));
   assert.equal(back.find((s) => s.id === 'shots')!.state, 'now');
   assert.equal(back.find((s) => s.id === 'voice')!.stale, true);
+  // a build older than the voice is out of date; the rail line names what to do again
+  all.add(f.draft);
+  const built = rail(shots(['A short line.', 'Another.']), made('A short line. Another.'), (p) => (p === f.voice ? 90_000 : 10_000));
+  assert.equal(built.find((s) => s.id === 'build')!.stale, true);
+  assert.match(railLine(longer), /^Step now: Voice \(The script changed: make the voice again\)\. Out of date, do again in order: Voice\.$/);
 });
 
 test('shot list: schema, problems, and voice timing finds each line in order', () => {

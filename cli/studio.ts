@@ -22,7 +22,7 @@ import {ChannelAnswers, platformPins, renderChannel, suggestedDir, writeChannel}
 import type {ChannelProfile, ChatBlock, Models, NewChannel, PickOption, VideoSummary, VideoView} from '../src/studio/api-types';
 import {listVideos, loadChannelAt, safePath, videoTitle} from '../src/studio/channels';
 import {explainerFiles} from '../src/explainer/files';
-import {stepViews} from '../src/explainer/progress';
+import {railLine, stepViews} from '../src/explainer/progress';
 import {pickMessage} from '../src/studio/director';
 import {writeJson} from '../src/studio/json';
 import {channelAnalytics} from '../src/studio/analytics';
@@ -161,6 +161,7 @@ const VP = `node "${join(PLATFORM, 'cli', 'vp.mjs')}" --channel .`;
 const chat = new StudioChat({
   claude: () => { const st = claudeNow(); return st.available && st.signedIn ? {bin: st.bin ?? claudeBin(WS_DIR), promptsFlag: st.promptsFlag} : null; },
   platform: PLATFORM, vp: VP,
+  rail: (c) => { try { return railLine(railOf(c.root, c.ch, c.slug)); } catch { return undefined; } },
   model: (c) => { const m = readModels(c.root).chat; return process.env.STUDIO_CLAUDE_MODEL || (m === 'account' ? undefined : m.replace(/^claude:/, '')); },
 });
 /** Claude for one-off drafts (new channel, instructions): the chat's model, read-only. */
@@ -257,6 +258,11 @@ const pickedVoice = (root: string, f: ReturnType<typeof files>) => {
   const p = readJson(at(root, f.picks))?.voice, made = readJson(at(root, f.voiceJson));
   const id = p?.voice ?? made?.voice;
   return typeof id === 'string' && /^[A-Za-z0-9]{10,40}$/.test(id) ? {name: String(p?.title ?? 'the same voice'), id} : undefined;
+};
+const railOf = (root: string, ch: Channel, slug: string) => {
+  const f = files(root, ch, slug);
+  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
+  return stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p)));
 };
 const videoView = (channel: string, root: string, ch: Channel, slug: string): VideoView => {
   const f = files(root, ch, slug);

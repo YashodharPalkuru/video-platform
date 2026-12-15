@@ -29,6 +29,14 @@ export const CHAT_STEPS: ChatStep[] = [
   {id: 'shorts', name: 'Shorts', kind: 'you', done: (f, has) => has(f.cuts), detail: (_f, read) => { try { return `${JSON.parse(read('cuts') ?? '').cuts.length} cuts`; } catch { return undefined; } }},
 ];
 
+/** The rail in one line, for Claude: where the video is and what has to be done again. */
+export const railLine = (steps: StepView[]) => {
+  const now = steps.find((s) => s.state === 'now');
+  const stale = steps.filter((s) => s.stale);
+  return [now ? `Step now: ${now.name}${now.detail ? ` (${now.detail})` : ''}.` : 'Every step is done.',
+    stale.length ? `Out of date, do again in order: ${stale.map((s) => s.name).join(', ')}.` : ''].filter(Boolean).join(' ');
+};
+
 export type StepView = {id: string; name: string; kind: StepKind; state: 'done' | 'now' | 'later'; detail?: string; stale?: boolean};
 
 /** A short fingerprint of the narration (FNV-1a), stored with the voice so a changed script shows it is out of date. */
@@ -53,6 +61,9 @@ const staleSteps = (f: ExplainerFiles, has: Has, read: Read, age?: Age) => {
     if (text !== undefined && (made.script ? made.script !== narrationKey(text) : made.chars !== undefined && made.chars !== text.length)) out.add('voice');
     if (out.has('shots')) out.add('voice');
   }
+  // A video built before the voice, the shots or the look last changed is out of date too.
+  const built = Math.max(has(f.video) && age ? age(f.video) : 0, has(f.draft) && age ? age(f.draft) : 0);
+  if (age && built && (out.has('voice') || [f.voice, f.shots, f.look].some((p) => has(p) && age(p) > built + 1000))) out.add('build');
   return out;
 };
 
@@ -72,7 +83,7 @@ export const stepViews = (f: ExplainerFiles, has: Has, read: Read, age?: Age): S
       : s.id === 'review' ? !!picks.review
       : s.done(f, has) && !stale.has(s.id);
     const uniq = [...new Set(imgs)];
-    const detail = stale.has(s.id) ? (s.id === 'voice' ? 'The script changed: make the voice again' : 'The story changed: redo the shots')
+    const detail = stale.has(s.id) ? (s.id === 'voice' ? 'The script changed: make the voice again' : s.id === 'build' ? 'Changed since the last build: build again' : 'The story changed: redo the shots')
       : s.id === 'images' ? (uniq.length ? `${uniq.filter((i) => has(`${f.dir}/${i}`)).length} of ${uniq.length} images` : undefined) : s.detail(f, read);
     const state = done ? 'done' : now ? 'later' : ((now = true), 'now');
     return {id: s.id, name: s.name, kind: s.kind, state, ...(detail ? {detail} : {}), ...(stale.has(s.id) ? {stale: true} : {})};
