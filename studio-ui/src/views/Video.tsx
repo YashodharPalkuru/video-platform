@@ -70,6 +70,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
           {v.chat.messages.length === 0 ? <div className="claude muted">Say what this video should explain and I'll start.</div> : null}
           {v.chat.messages.map((m) => <Message key={m.id} m={m} v={v} file={file} zoom={setZoom} busy={v.busy}
             onPick={(i, o) => act(() => api.pick(channel, slug, m.id, i, o.id))}
+            onRetry={(id) => act(() => api.retryJob(channel, id))}
             onPublish={(i, body) => act(async () => { await api.publish(channel, slug, {message: m.id, block: i, ...body}); toast('Uploading privately to YouTube'); })} />)}
           <div ref={end} />
         </div>
@@ -86,10 +87,12 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
   );
 }
 
-function Message({m, v, file, zoom, busy, onPick, onPublish}: {m: ChatMessage; v: VideoView; file: (p: string) => string; zoom: (u: string) => void; busy: boolean;
+function Message({m, v, file, zoom, busy, onPick, onPublish, onRetry}: {m: ChatMessage; v: VideoView; file: (p: string) => string; zoom: (u: string) => void; busy: boolean; onRetry: (job: string) => void;
   onPick: (block: number, o: PickOption) => void; onPublish: (block: number, b: {title: string; description: string; tags: string[]; thumbnail?: string; schedule?: string; playlist?: string}) => void}) {
-  if (m.role === 'you') return <div className="you">{m.about ? <span className="at">{m.about}</span> : null}{m.text}</div>;
-  if (m.role === 'studio') return <div className="studio-note"><span className="dot" />{m.text}</div>;
+  const retry = m.job && v.jobs.some((j) => j.id === m.job && j.retry)
+    ? <button className="btn sm" style={{marginLeft: 8}} onClick={() => onRetry(m.job!)}>Retry</button> : null;
+  if (m.role === 'you') return <div className="you">{m.about ? <span className="at">{m.about}</span> : null}{m.text}{retry ? <div style={{marginTop: 8}}>{retry}</div> : null}</div>;
+  if (m.role === 'studio') return <div className="studio-note"><span className="dot" />{m.text}{retry}</div>;
   return (
     <div className="claude">
       {m.text ? <div className="md"><Markdown text={m.text} /></div> : null}
@@ -213,6 +216,7 @@ function Lane({v, channel, slug, act, setAbout, zoom, openPanel}: {v: VideoView;
           <div className="h"><b>{j.label}</b><span className="s"><span className={`dot${j.status === 'running' ? ' live' : j.status === 'failed' ? ' red' : ''}`} /><span className="mono sm">{STATUS[j.status]}</span></span></div>
           {j.log.length ? <pre>{j.log.slice(-4).join('\n')}</pre> : null}
           {j.status === 'running' ? <button className="btn sm" onClick={() => void act(() => api.stopJob(j.id))}>Stop</button> : null}
+          {j.retry ? <button className="btn sm" onClick={() => void act(() => api.retryJob(channel, j.id))}>Retry</button> : null}
         </div>
       ))}
       {!thinking && !v.jobs.length ? <div className="job"><span className="muted" style={{fontSize: 12}}>Nothing running. Paid steps and uploads run here, only when you click.</span></div> : null}
