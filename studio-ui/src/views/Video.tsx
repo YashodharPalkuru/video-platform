@@ -157,6 +157,11 @@ function Block({b, i, v, file, zoom, busy, onPick, onPublish, stale: newer, repl
   onPick: (block: number, o: PickOption) => void; onPublish: (block: number, x: {title: string; description: string; tags: string[]; thumbnail?: string; schedule?: string; playlist?: string}) => void}) {
   const [sending, setSending] = useState<string | null>(null);
   if (b.kind === 'show') return <Show items={b.items} file={file} zoom={zoom} />;
+  if (b.kind === 'run') {
+    const j = v.jobs.find((x) => x.id === b.job);
+    return <div className="studio-note run-note"><span className={`dot${j?.status === 'running' || j?.status === 'queued' ? ' live' : ''}`} />
+      {b.error ? `Could not start ${b.tool}: ${b.error}` : j ? `${j.label} · ${STATUS[j.status]}${j.status === 'running' ? ' · under Running for you' : ''}` : `Starting ${b.tool}…`}</div>;
+  }
   if (b.kind === 'publish') return <Publish b={b} file={file} hasVideo={!!v.files.video} onSend={(x) => onPublish(i, x)} />;
   const letters = 'ABCDEF';
   const stale = newer || replaced;

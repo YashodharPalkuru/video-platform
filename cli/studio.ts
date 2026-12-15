@@ -19,7 +19,7 @@ import {claudeBin, claudeStatus, machineChecks, type ClaudeStatus} from '../src/
 import {agentChecks, agentStatus} from '../src/agents/setup';
 import {keyStatus, readModels, readProfile, setChannelKey, writeModels, writeProfile, KEY_CATALOGUE} from '../src/studio/profile';
 import {ChannelAnswers, platformPins, renderChannel, suggestedDir, writeChannel} from '../src/scaffold/channel';
-import type {ChannelProfile, ChatBlock, Models, NewChannel, PickOption, VideoSummary, VideoView, StepDetail} from '../src/studio/api-types';
+import type {ChannelProfile, ChatBlock, Models, NewChannel, PickOption, VideoSummary, VideoView, StepDetail, RunTool} from '../src/studio/api-types';
 import {listVideos, loadChannelAt, safePath, videoTitle} from '../src/studio/channels';
 import {explainerFiles} from '../src/explainer/files';
 import {CHAT_STEPS, chatStepOf, downstreamOf, holdAt, railLine, STEP_FROM, stepViews} from '../src/explainer/progress';
@@ -162,6 +162,7 @@ const chat = new StudioChat({
   claude: () => { const st = claudeNow(); return st.available && st.signedIn ? {bin: st.bin ?? claudeBin(WS_DIR), promptsFlag: st.promptsFlag} : null; },
   platform: PLATFORM, vp: VP,
   rail: (c) => { try { return railLine(railOf(c.root, c.ch, c.slug)); } catch { return undefined; } },
+  run: (c, tool, only) => tools.start({...c, label: runsOf(c.slug, only)[tool].label, args: runsOf(c.slug, only)[tool].args}).id,
   steps: (c) => { try { return railOf(c.root, c.ch, c.slug).map((s) => ({id: s.id, name: s.name, state: s.stale ? 'stale' : s.state})); } catch { return undefined; } },
   model: (c) => { const m = readModels(c.root).chat; return process.env.STUDIO_CLAUDE_MODEL || (m === 'account' ? undefined : m.replace(/^claude:/, '')); },
 });
@@ -191,14 +192,15 @@ const tools = new Tools({platform: PLATFORM, onDone: (j, root, ch) => {
   // Only steps of the video's own flow wake Claude; a panel's check or dry run, or a job you stopped, just leaves a note.
   const quiet = QUIET.delete(j.id) || j.status === 'stopped';
   const job = j.status === 'done' ? undefined : j.id;
-  if (quiet || chat.busy(c)) { chat.note(c, msg, job); return; }
+  if (quiet) { chat.note(c, msg, job); return; }
   try {
     // A failed step holds the flow: the next step (look, images) needs what this one should have made.
     const next = j.status === 'done' && j.label === 'Full voice'
       ? 'Let the owner hear it before anything else: a show block with voice/voice.mp3 (kind audio), then a pick: keep this voice and go on to the look, or try another voice. Wait for their pick.'
       : j.status === 'done' ? 'Carry on.'
       : 'Stop here: do not start the next step and do not work around it. In one or two sentences, say what went wrong and what the owner can do (fix the cause, then press Retry on this message). Wait for them.';
-    const s = chat.ask(c, `${msg}\n${next}`);
+    // While Claude answers, the report waits in the queue and goes when the answer ends.
+    const s = chat.queue(c, `${msg}\n${next}`);
     const mine = job && [...s.messages].reverse().find((m) => m.role === 'you' && m.text.startsWith(msg));
     if (mine) chat.patch(c, mine.id, (m) => { m.job = job; });
   } catch { chat.note(c, msg, job); }
@@ -261,6 +263,14 @@ const pickedVoice = (root: string, f: ReturnType<typeof files>) => {
   return typeof id === 'string' && /^[A-Za-z0-9]{10,40}$/.test(id) ? {name: String(p?.title ?? 'the same voice'), id} : undefined;
 };
 const FULL = 60_000;
+/** The long steps the studio runs as jobs: the owner's buttons and Claude's run blocks. */
+const runsOf = (slug: string, only?: string): Record<RunTool, {label: string; args: string[]}> => ({
+  build: {label: 'Build the video', args: ['explainer', 'build', slug]},
+  draft: {label: 'Build a draft', args: ['explainer', 'build', slug, '--draft']},
+  images: {label: only ? `Paint images ${only}` : 'Paint the images', args: ['explainer', 'images', slug, ...(only ? ['--only', only] : [])]},
+  shorts: {label: 'Cut the Shorts', args: ['explainer', 'shorts', slug, ...(only ? ['--only', only] : [])]},
+  sheet: {label: 'Contact sheet', args: ['explainer', 'sheet', slug]},
+});
 const firstChars = (p: string, n: number) => { try { const t = readFileSync(p, 'utf8').trim(); return t.length > n ? `${t.slice(0, n).trimEnd()}…` : t; } catch { return undefined; } };
 const stepDetail = (root: string, ch: Channel, slug: string, id: string): StepDetail => {
   const f = files(root, ch, slug);
@@ -665,11 +675,7 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       if (parts[5] === 'tools' && parts[6] && req.method === 'POST') {
         const b = await readBody(req);
         const f = files(root, ch, slug);
-        const runs: Record<string, {label: string; args: string[]}> = {
-          build: {label: 'Build the video', args: ['explainer', 'build', slug]},
-          draft: {label: 'Build a draft', args: ['explainer', 'build', slug, '--draft']},
-          shorts: {label: 'Cut the Shorts', args: ['explainer', 'shorts', slug]},
-        };
+        const runs = runsOf(slug);
         // The voice again with the picked voice, after the script changed (paid: the owner's click).
         if (parts[6] === 'voice') {
           const v = pickedVoice(root, f);
@@ -689,7 +695,7 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
           const schedule = b.schedule && !isNaN(Date.parse(b.schedule)) ? new Date(b.schedule).toISOString() : undefined;
           return send(res, 200, {ok: true, job: tools.start({...c, label: `Upload Short ${id}`, args: ['publish', slug, '--upload', '--short', id, ...(schedule ? ['--schedule', schedule, '--confirm-schedule'] : [])]})});
         }
-        const r = runs[parts[6]];
+        const r = (runs as Record<string, {label: string; args: string[]}>)[parts[6]];
         if (!r) throw new HttpError(404, 'build, draft, shorts, voice or short-upload');
         try { return send(res, 200, {ok: true, job: tools.start({...c, ...r})}); } catch (e) { throw new HttpError(409, (e as Error).message); }
       }

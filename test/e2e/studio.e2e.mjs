@@ -590,6 +590,18 @@ describe('vp studio e2e', {skip}, () => {
       assert.equal((await video()).chat.messages.some((m) => m.queued), false);
       assert.equal((await api('DELETE', `${V()}/chat/queued/${q.id}`)).status, 409);
     });
+    it('a run block: the studio runs the long step as a job and tells Claude when it ends (no sleeping in the chat)', async () => {
+      await api('POST', `${V()}/chat`, {text: 'RUNDRAFT please'});
+      await waitFor('job reported back', async () => (await video()).chat.messages.some((m) => m.role === 'you' && /^The studio finished: Build a draft/.test(m.text)), 120000);
+      const v = await idle();
+      const asked = v.chat.messages.find((m) => m.role === 'claude' && m.blocks?.some((b) => b.kind === 'run'));
+      const b = asked.blocks.find((x) => x.kind === 'run');
+      assert.equal(b.tool, 'draft');
+      const j = v.jobs.find((x) => x.id === b.job);
+      assert.equal(j.label, 'Build a draft');
+      assert.equal(j.status, 'done');
+      assert.match(fakeRuns().at(-1).prompt, /^The studio finished: Build a draft[\s\S]*Carry on\./);
+    });
     it('queued messages go by themselves when the answer ends; Send now stops the answer and sends that one first', async () => {
       await api('POST', `${V()}/chat`, {text: 'first of two'});
       await api('POST', `${V()}/chat`, {text: 'second of two'});
