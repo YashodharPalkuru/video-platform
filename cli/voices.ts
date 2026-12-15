@@ -12,7 +12,7 @@
 import {copyFileSync, existsSync, mkdirSync, statSync, writeFileSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
-import {loadCatalogue, loadLibrary, type LibraryVoice} from '../src/engine/voice-library';
+import {elevenPlan, loadCatalogue, loadLibrary, type LibraryVoice} from '../src/engine/voice-library';
 import {loadChannel} from './channel';
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -38,7 +38,10 @@ async function preview(id: string, url?: string): Promise<string> {
   if (!url) {
     const v = await fetch(`${API}/v1/voices/${id}`, {headers: {'xi-api-key': key()}});
     url = v.ok ? (await v.json() as any).preview_url : undefined;
-    if (!url) url = ((await get(`/v1/shared-voices?page_size=5&search=${encodeURIComponent(id)}`)).voices ?? []).find((x: any) => x.voice_id === id)?.preview_url;
+    if (!url && !FREE()) {
+      const sv = await fetch(`${API}/v1/shared-voices?page_size=5&search=${encodeURIComponent(id)}`, {headers: {'xi-api-key': key()}});
+      if (sv.ok) url = ((await sv.json() as any).voices ?? []).find((x: any) => x.voice_id === id)?.preview_url;
+    }
   }
   if (!url) throw new Error(`no preview for ${id}`);
   const a = await fetch(url);
@@ -48,9 +51,24 @@ async function preview(id: string, url?: string): Promise<string> {
   return file;
 }
 
-type Found = {name: string; voice_id: string; about: string; preview?: string; from: string};
+/** ElevenLabs' premade voices: they work on every plan, the free one included. */
+async function premade(): Promise<Found[]> {
+  const vs: any[] = (await get('/v2/voices?category=premade&page_size=100')).voices ?? [];
+  return vs.map((v) => {
+    const l = v.labels ?? {};
+    return {name: v.name, voice_id: v.voice_id, from: 'premade', url: v.preview_url,
+      about: [l.gender, l.age?.replace('_', ' '), l.accent, l.use_case?.replace('_', ' '), l.descriptive ?? l.description].filter(Boolean).join(' · ')};
+  });
+}
+const FREE = () => elevenPlan() === 'free';
+
+type Found = {name: string; voice_id: string; about: string; preview?: string; from: string; url?: string};
 const line = (v: Found) => `${v.name}  ${v.voice_id}  ${v.about}${v.preview ? `  (preview ${v.preview})` : ''}  [${v.from}]`;
-const print = (list: Found[]) => { if (flag('json')) console.log(JSON.stringify(list, null, 1)); else for (const v of list) console.log(line(v)); };
+const print = (list: Found[]) => {
+  list = list.map(({url: _u, ...v}) => v);
+  if (FREE()) console.log(flag('json') ? '' : 'Free ElevenLabs plan: premade voices only (library voices need a paid plan).');
+  if (flag('json')) console.log(JSON.stringify(list, null, 1)); else for (const v of list) console.log(line(v));
+};
 
 switch (cmd) {
   case 'list': {
@@ -63,14 +81,26 @@ switch (cmd) {
         if (!out.some((o) => o.voice_id === v.voice_id)) out.push({name: v.name, voice_id: v.voice_id, about: [l, v.tagline, v.note].filter(Boolean).join(' · '), from});
     };
     add(channelLib, 'channel');
-    add(loadCatalogue(), 'catalogue');
-    if (process.env.ELEVENLABS_API_KEY) for (const v of out) try { v.preview = await preview(v.voice_id); } catch { /* listed without one */ }
+    if (!FREE()) add(loadCatalogue(), 'catalogue');
+    else if (process.env.ELEVENLABS_API_KEY) out.push(...(await premade()));
+    if (process.env.ELEVENLABS_API_KEY) for (const v of out) try { v.preview = await preview(v.voice_id, v.url); } catch { /* listed without one */ }
     print(out);
     break;
   }
   case 'find': {
     const q = rest.find((x, i) => !x.startsWith('--') && !rest[i - 1]?.startsWith('--')) ?? '';
     const n = Math.min(30, Math.max(1, Number(arg('n') ?? 12)));
+    if (FREE()) {
+      // Free plan: rank the premade voices by the words of the ask (gender and accent are filters).
+      const words = q.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 2);
+      const all = (await premade()).filter((v) => (!arg('gender') || v.about.startsWith(arg('gender')!)) && (!arg('accent') || v.about.includes(arg('accent')!)));
+      const score = (v: Found) => words.filter((w) => `${v.name} ${v.about}`.toLowerCase().includes(w)).length;
+      const out = all.sort((a, b) => score(b) - score(a)).slice(0, n);
+      for (const v of out) try { v.preview = await preview(v.voice_id, v.url); } catch { /* skip */ }
+      if (!out.length) die(`no premade voice matches (${arg('gender') ?? ''} ${arg('accent') ?? ''}); the free plan has premade voices only`);
+      print(out);
+      break;
+    }
     const p = new URLSearchParams({page_size: String(n), language: arg('lang') ?? 'en'});
     if (q) p.set('search', q);
     for (const k of ['gender', 'accent', 'age']) if (arg(k)) p.set(k, arg(k)!);

@@ -28,7 +28,7 @@ test('vp voices find: library search with the script words, previews kept once; 
   });
   await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
   const dir = mkdtempSync(join(tmpdir(), 'vp-voices-'));
-  const env = {ELEVENLABS_API_KEY: 'k', ELEVENLABS_API_BASE: `http://127.0.0.1:${(srv.address() as any).port}`, VP_VOICE_PREVIEWS: join(dir, 'cache')};
+  const env = {ELEVENLABS_API_KEY: 'k', ELEVENLABS_API_BASE: `http://127.0.0.1:${(srv.address() as any).port}`, VP_VOICE_PREVIEWS: join(dir, 'cache'), ELEVENLABS_PLAN: 'paid'};
   try {
     const a = await run(['voices', 'find', 'calm documentary narrator', '--lang', 'en', '--accent', 'indian', '--json'], env, dir);
     assert.equal(a.code, 0, a.out);
@@ -43,5 +43,24 @@ test('vp voices find: library search with the script words, previews kept once; 
     assert.equal(b.code, 0, b.out);
     assert.equal(readFileSync(join(dir, 'voice/samples/rishab.mp3')).length, 4000);
     assert.equal(seen.filter((u) => u === '/p/r.mp3').length, 1, 'the preview is downloaded once');
+  } finally { srv.close(); rmSync(dir, {recursive: true, force: true}); }
+});
+
+test('vp voices find on the free plan: premade voices only, ranked by the ask', async () => {
+  const srv = createServer((req, res) => {
+    if (req.url!.startsWith('/v2/voices?category=premade')) res.writeHead(200, {'content-type': 'application/json'}).end(JSON.stringify({voices: [
+      {name: 'Laura', voice_id: 'FGY2WhTYpPnrIDTdsKH5', labels: {gender: 'female', accent: 'american', descriptive: 'sassy', use_case: 'social_media'}},
+      {name: 'George', voice_id: 'JBFqnCBsd6RMkjVDRZzb', labels: {gender: 'male', accent: 'british', descriptive: 'mature', use_case: 'narrative_story'}}]}));
+    else if (req.url!.startsWith('/v1/shared-voices')) res.writeHead(500).end('the library must not be searched on the free plan');
+    else res.writeHead(404).end();
+  });
+  await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+  const dir = mkdtempSync(join(tmpdir(), 'vp-voices-free-'));
+  try {
+    const a = await run(['voices', 'find', 'mature narrative storyteller', '--json'], {ELEVENLABS_API_KEY: 'k', ELEVENLABS_API_BASE: `http://127.0.0.1:${(srv.address() as any).port}`, VP_VOICE_PREVIEWS: join(dir, 'c'), ELEVENLABS_PLAN: 'free'}, dir);
+    assert.equal(a.code, 0, a.out);
+    const list = JSON.parse(a.out.trim());
+    assert.deepEqual(list.map((v: any) => v.name), ['George', 'Laura']);
+    assert.equal(list[0].from, 'premade');
   } finally { srv.close(); rmSync(dir, {recursive: true, force: true}); }
 });

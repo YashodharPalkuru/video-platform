@@ -27,6 +27,7 @@ import {stepViews} from '../src/explainer/progress';
 import {appendCostEntry} from '../src/ledger/store';
 import {pythonCmd, venvPython} from '../src/host/os';
 import {agentBin} from '../src/agents/setup';
+import {rememberPlan} from '../src/engine/voice-library';
 
 const argv = process.argv.slice(2);
 const [sub, ...rest] = argv;
@@ -182,7 +183,7 @@ async function tts(text: string, voice: string): Promise<{audio_base64: string; 
   const key = process.env.ELEVENLABS_API_KEY ?? die('no ELEVENLABS_API_KEY: add it in the studio (Setup, Keys) or the channel .env');
   const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}/with-timestamps?output_format=mp3_44100_128`, {
     method: 'POST', headers: {'xi-api-key': key, 'content-type': 'application/json'}, body: JSON.stringify({text, model_id: 'eleven_multilingual_v2'})});
-  if (r.status === 402) die('ElevenLabs says payment required: library voices need a paid plan (premade voices work on the free plan)');
+  if (r.status === 402) { rememberPlan('free'); die('ElevenLabs says payment required: this voice is from the voice library, which needs a paid ElevenLabs plan. Pick a premade voice (the free plan has 21; `vp voices find` now offers only those) or upgrade the plan.'); }
   if (!r.ok) die(`ElevenLabs ${r.status}: ${(await r.text()).slice(0, 300)}`);
   return r.json() as never;
 }

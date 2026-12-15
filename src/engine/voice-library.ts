@@ -4,7 +4,8 @@
  * (`vp audition --lang <lang>`); copy the voices you choose into channel.yaml or the channel library.
  * Other providers (google, azure, sarvam, espeak) stay available via storyboard.voice or --provider.
  */
-import {existsSync, readFileSync} from 'node:fs';
+import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {homedir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -49,4 +50,18 @@ export const libraryDefault = (lang: string, defaults: VoiceDefaults = {}, lib =
   if (d) return {provider: d.provider, voice: d.voice, name: d.name ?? d.voice};
   const v = lib?.voices[lang]?.[0];
   return lib && v ? {provider: v.provider ?? lib.provider, voice: v.voice_id, name: v.name} : null;
+};
+
+/**
+ * What the owner's ElevenLabs plan allows, learnt from ElevenLabs itself: a 402 on a library voice means the free
+ * plan (premade voices only). ELEVENLABS_PLAN=free|paid overrides; the key may not have permission to read the plan.
+ */
+const planFile = () => process.env.VP_ELEVENLABS_STATE ?? join(process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config'), 'video-platform', 'elevenlabs.json');
+export const elevenPlan = (): 'free' | 'paid' | undefined => {
+  const e = process.env.ELEVENLABS_PLAN;
+  if (e === 'free' || e === 'paid') return e;
+  try { return JSON.parse(readFileSync(planFile(), 'utf8')).plan; } catch { return undefined; }
+};
+export const rememberPlan = (plan: 'free' | 'paid') => {
+  try { mkdirSync(dirname(planFile()), {recursive: true}); writeFileSync(planFile(), JSON.stringify({plan, learnt: new Date().toISOString()})); } catch { /* best effort */ }
 };
