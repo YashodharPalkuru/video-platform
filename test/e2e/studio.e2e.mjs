@@ -683,6 +683,19 @@ describe('vp studio e2e', {skip}, () => {
       assert.equal((await api('POST', `${B()}/videos`, {text: 'x', slug: 'Bad Slug'})).status, 400);
       assert.equal(existsSync(join(chan, 'videos', 'Bad Slug')), false);
     });
+    it('a failed step holds the flow: Claude is told to stop and wait, and the message offers Retry', async () => {
+      const slug = 'how-does-a-dam-hold-back-a-2';
+      await idle(slug);
+      const r = await api('POST', `${B()}/videos/${slug}/tools/draft`, {});
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      const j = await waitFor('the draft failed', async () => (await api('GET', `${B()}/videos/${slug}`)).json.jobs.find((x) => x.id === r.json.job.id && x.status !== 'running'), 60000, 500);
+      assert.equal(j.status, 'failed');
+      const v = await idle(slug);
+      const m = v.chat.messages.find((x) => x.role === 'you' && x.text.startsWith("The studio's job failed: Build a draft"));
+      assert.match(m.text, /Stop here: do not start the next step/);
+      assert.equal(m.job, j.id);
+      assert.doesNotMatch(m.text, /Carry on\./);
+    });
     it('[BUG-18] a new video (no shots.json yet) offers only the explainer panels', async () => {
       const v = (await api('GET', `${B()}/videos/how-does-a-dam-hold-back-a`)).json;
       assert.deepEqual(v.panels.map((p) => `${p.ext}/${p.id}`).sort(), ['costs/video-costs', 'qa/qa', 'youtube/publish']);

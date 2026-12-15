@@ -191,7 +191,10 @@ const tools = new Tools({platform: PLATFORM, onDone: (j, root, ch) => {
   const job = j.status === 'done' ? undefined : j.id;
   if (quiet || chat.busy(c)) { chat.note(c, msg, job); return; }
   try {
-    const s = chat.ask(c, `${msg}\nCarry on.`);
+    // A failed step holds the flow: the next step (look, images) needs what this one should have made.
+    const next = j.status === 'done' ? 'Carry on.'
+      : 'Stop here: do not start the next step and do not work around it. In one or two sentences, say what went wrong and what the owner can do (fix the cause, then press Retry on this message). Wait for them.';
+    const s = chat.ask(c, `${msg}\n${next}`);
     const mine = job && [...s.messages].reverse().find((m) => m.role === 'you' && m.text.startsWith(msg));
     if (mine) chat.patch(c, mine.id, (m) => { m.job = job; });
   } catch { chat.note(c, msg, job); }

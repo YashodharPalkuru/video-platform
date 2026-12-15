@@ -44,4 +44,4 @@ Plain, short sentences. Say what you did and what you need. Show, don't describe
 One `pick` per message, at the end. The owner's pick comes back as a message "Picked: <title>".
 
 ## Never
-Spend money (voice `--confirm`, paid APIs) or upload: those happen on the owner's click. Commit or push. Edit `picks.json`. Put an unverified claim in the script.
+Move on after a failed step ("The studio's job failed"): say what went wrong and wait for the owner to retry. Spend money (voice `--confirm`, paid APIs) or upload: those happen on the owner's click. Commit or push. Edit `picks.json`. Put an unverified claim in the script.
