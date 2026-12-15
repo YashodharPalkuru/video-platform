@@ -19,10 +19,10 @@ import {claudeBin, claudeStatus, machineChecks, type ClaudeStatus} from '../src/
 import {agentChecks, agentStatus} from '../src/agents/setup';
 import {keyStatus, readModels, readProfile, setChannelKey, writeModels, writeProfile, KEY_CATALOGUE} from '../src/studio/profile';
 import {ChannelAnswers, platformPins, renderChannel, suggestedDir, writeChannel} from '../src/scaffold/channel';
-import type {ChannelProfile, ChatBlock, Models, NewChannel, PickOption, VideoSummary, VideoView} from '../src/studio/api-types';
+import type {ChannelProfile, ChatBlock, Models, NewChannel, PickOption, VideoSummary, VideoView, StepDetail} from '../src/studio/api-types';
 import {listVideos, loadChannelAt, safePath, videoTitle} from '../src/studio/channels';
 import {explainerFiles} from '../src/explainer/files';
-import {stepViews} from '../src/explainer/progress';
+import {CHAT_STEPS, downstreamOf, railLine, STEP_FROM, stepViews} from '../src/explainer/progress';
 import {pickMessage} from '../src/studio/director';
 import {writeJson} from '../src/studio/json';
 import {channelAnalytics} from '../src/studio/analytics';
@@ -161,6 +161,8 @@ const VP = `node "${join(PLATFORM, 'cli', 'vp.mjs')}" --channel .`;
 const chat = new StudioChat({
   claude: () => { const st = claudeNow(); return st.available && st.signedIn ? {bin: st.bin ?? claudeBin(WS_DIR), promptsFlag: st.promptsFlag} : null; },
   platform: PLATFORM, vp: VP,
+  rail: (c) => { try { return railLine(railOf(c.root, c.ch, c.slug)); } catch { return undefined; } },
+  steps: (c) => { try { return railOf(c.root, c.ch, c.slug).map((s) => ({id: s.id, name: s.name, state: s.stale ? 'stale' : s.state})); } catch { return undefined; } },
   model: (c) => { const m = readModels(c.root).chat; return process.env.STUDIO_CLAUDE_MODEL || (m === 'account' ? undefined : m.replace(/^claude:/, '')); },
 });
 /** Claude for one-off drafts (new channel, instructions): the chat's model, read-only. */
@@ -252,16 +254,56 @@ const at = (root: string, rel: string) => join(root, rel);
 const mtime = (f: string) => { try { return statSync(f).mtimeMs; } catch { return 0; } };
 const readJson = (f: string): any => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return undefined; } };
 
+/** The voice to make the full voice with again: the owner's pick, else the voice the last full voice used. */
+const pickedVoice = (root: string, f: ReturnType<typeof files>) => {
+  const p = readJson(at(root, f.picks))?.voice, made = readJson(at(root, f.voiceJson));
+  const id = p?.voice ?? made?.voice;
+  return typeof id === 'string' && /^[A-Za-z0-9]{10,40}$/.test(id) ? {name: String(p?.title ?? 'the same voice'), id} : undefined;
+};
+const firstChars = (p: string, n: number) => { try { const t = readFileSync(p, 'utf8').trim(); return t.length > n ? `${t.slice(0, n).trimEnd()}…` : t; } catch { return undefined; } };
+const stepDetail = (root: string, ch: Channel, slug: string, id: string): StepDetail => {
+  const f = files(root, ch, slug);
+  const s = railOf(root, ch, slug).find((x) => x.id === id);
+  if (!s) throw new HttpError(404, 'no such step');
+  const name = (x: string) => CHAT_STEPS.find((y) => y.id === x)?.name ?? x;
+  const ex = (p: string) => existsSync(at(root, p));
+  const shots: {line?: string; image?: string}[] = readJson(at(root, f.shots))?.shots ?? [];
+  const look = readJson(at(root, f.look));
+  const made = readJson(at(root, f.voiceJson));
+  const d: StepDetail = {id, name: s.name, versions: readJson(at(root, `${f.dir}/picks-history.json`))?.[id] ?? [],
+    from: STEP_FROM[id].map(name), feeds: Object.entries(STEP_FROM).filter(([, v]) => v.includes(id)).map(([k]) => name(k)), redoes: downstreamOf(id).map(name)};
+  const picked = readJson(at(root, f.picks))?.[id]?.title;
+  const say = (t?: string) => { if (t) d.text = d.text ? `${d.text}\n\n${t}` : t; };
+  if (picked) say(`Picked: ${picked}`);
+  if (s.detail && s.stale) say(s.detail);
+  if (id === 'topic') say(firstChars(at(root, f.brief), 500));
+  if (id === 'facts') say(firstChars(at(root, f.facts), 600));
+  if (id === 'story') say(firstChars(at(root, f.story), 900));
+  if (id === 'shots' && shots.length) say(`${shots.length} shots. First: ${shots.slice(0, 3).map((x) => `"${x.line ?? ''}"`).join(' ')}`);
+  if (id === 'voice' && ex(f.voice)) { d.audio = f.voice; if (made?.chars) say(`Made for ${made.chars.toLocaleString('en')} characters of script.`); }
+  if (id === 'look' && look?.style && ex(`${f.dir}/${look.style}`)) d.image = `${f.dir}/${look.style}`;
+  if (id === 'images') d.images = [...new Set(shots.map((x) => x.image).filter((x): x is string => !!x && ex(`${f.dir}/${x}`)))].slice(0, 12).map((x) => `${f.dir}/${x}`);
+  if ((id === 'build' || id === 'review') && (ex(f.video) || ex(f.draft))) d.video = ex(f.video) ? f.video : f.draft;
+  if (id === 'publish') say(firstChars(at(root, f.pack), 500));
+  if (!d.text && !d.audio && !d.image && !d.video && !d.images?.length) say(s.state === 'done' ? (s.detail ?? 'Done') : 'Not made yet.');
+  return d;
+};
+const railOf = (root: string, ch: Channel, slug: string) => {
+  const f = files(root, ch, slug);
+  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
+  return stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p)));
+};
 const videoView = (channel: string, root: string, ch: Channel, slug: string): VideoView => {
   const f = files(root, ch, slug);
   if (!existsSync(at(root, f.dir))) throw new HttpError(404, `no video ${slug}`);
   const c: Ctx = {channel, root, ch, slug};
-  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
+  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
   const rec = existsSync(at(root, f.record)) ? readRecord(at(root, f.record)).uploads[ch.baseLanguage] : undefined;
   const cuts: {id: string; title?: string; from: number; to: number; uploaded?: string}[] = readJson(at(root, f.cuts))?.cuts ?? [];
   const chatState = chat.view(c);
   return {
-    slug, title: videoTitle(at(root, f.dir), slug), steps: stepViews(f, (p) => existsSync(at(root, p)), read), chat: chatState,
+    ...(() => { const v = pickedVoice(root, f); return v && existsSync(at(root, f.shots)) ? {voice: v} : {}; })(),
+    slug, title: videoTitle(at(root, f.dir), slug), steps: stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p))), chat: chatState,
     jobs: tools.list(root, ch, slug), busy: chat.busy(c),
     files: {folder: f.dir, ...(existsSync(at(root, f.video)) ? {video: f.video} : {}), ...(existsSync(at(root, f.draft)) ? {draft: f.draft} : {}),
       ...(existsSync(at(root, f.sheet)) ? {sheet: f.sheet} : {}), ...(existsSync(at(root, f.captions)) ? {captions: f.captions} : {})},
@@ -277,8 +319,8 @@ const videoSummary = (channel: string, root: string, ch: Channel, slug: string):
   const s = chat.get(c);
   const last = [...s.messages].reverse().find((m) => m.role === 'claude');
   const waiting = !!last && last.status === 'done' && !!last.blocks?.some((b) => b.kind === 'pick' && !b.picked);
-  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
-  const now = stepViews(f, (p) => existsSync(at(root, p)), read).find((x) => x.state === 'now');
+  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
+  const now = stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p))).find((x) => x.state === 'now');
   const rec = existsSync(at(root, f.record)) ? readRecord(at(root, f.record)).uploads[ch.baseLanguage] : undefined;
   return {slug, title: videoTitle(at(root, f.dir), slug), updated: Math.max(mtime(at(root, f.dir)), last ? Date.parse(last.at) : 0), ...(now ? {now: now.name} : {}), waiting, busy: chat.busy(c), ...(rec?.videoId ? {published: true} : {})};
 };
@@ -293,6 +335,7 @@ const pick = (c: Ctx, msgId: string, blockIndex: number, optionId: string) => {
   // Only the latest card for a step is live: an older one (an earlier voice card, say) cannot start paid work again.
   const later = s.messages.slice(s.messages.indexOf(m) + 1);
   if (b.step && later.some((x) => x.blocks?.some((y) => y.kind === 'pick' && y.step === b.step))) throw new HttpError(409, 'a newer card replaced this one: pick there');
+  if (later.some((x) => x.round)) throw new HttpError(409, 'the video went back to an earlier step after this card: pick on the newer one');
   const o = b.options.find((x) => x.id === optionId);
   if (!o) throw new HttpError(404, 'no such option');
   if (chat.busy(c)) throw new HttpError(409, 'Claude is still answering. Pick again when it has finished.');
@@ -300,6 +343,13 @@ const pick = (c: Ctx, msgId: string, blockIndex: number, optionId: string) => {
   const picksF = at(c.root, f.picks);
   const picks = readJson(picksF) ?? {};
   const step = b.step ?? 'pick';
+  if (picks[step]?.title) {
+    // The pick it replaces stays as an earlier version of the step (the step panel lists them).
+    const hf = at(c.root, `${f.dir}/picks-history.json`);
+    const h = readJson(hf) ?? {};
+    h[step] = [...(h[step] ?? []), {title: picks[step].title, at: picks[step].at}].slice(-20);
+    writeJson(hf, h);
+  }
   picks[step] = {title: o.title, option: o.id, at: new Date().toISOString(), ...(o.voice ? {voice: o.voice} : {})};
   if (o.approve) picks.review = {title: o.title, at: new Date().toISOString()};
   mkdirSync(dirname(picksF), {recursive: true});
@@ -577,6 +627,19 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
         try { return send(res, 200, chat.ask(c, text, b.about ? String(b.about).slice(0, 20) : undefined, typeof b.tz === 'string' ? b.tz : undefined)); }
         catch (e) { throw new HttpError(409, (e as Error).message); }
       }
+      // The step panel: what a step holds now, its earlier versions, and what redoing it would touch.
+      if (parts[5] === 'steps' && parts[6] && !parts[7] && req.method === 'GET') return send(res, 200, stepDetail(root, ch, slug, parts[6]));
+      // Redo a step: a new round starts there; Claude redoes it and then, in order, what depends on it.
+      if (parts[5] === 'steps' && parts[6] && parts[7] === 'redo' && req.method === 'POST') {
+        const st = CHAT_STEPS.find((x) => x.id === parts[6]);
+        if (!st) throw new HttpError(404, 'no such step');
+        if (chat.busy(c)) throw new HttpError(409, 'Claude is still answering. Redo when it has finished.');
+        const after = downstreamOf(st.id).map((id) => CHAT_STEPS.find((x) => x.id === id)!.name);
+        chat.round(c, st.name);
+        try {
+          return send(res, 200, chat.ask(c, `Redo the ${st.name.toLowerCase()} step: go back to it and do it again with me.${after.length ? ` Then redo, in order, what depends on it: ${after.join(', ')}.` : ''} Paid steps wait for my click.`));
+        } catch (e) { throw new HttpError(409, (e as Error).message); }
+      }
       if (parts[5] === 'pick' && req.method === 'POST') {
         const b = await readBody(req);
         try { return send(res, 200, pick(c, String(b.message), Number(b.block ?? 0), String(b.option))); }
@@ -596,6 +659,13 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
           draft: {label: 'Build a draft', args: ['explainer', 'build', slug, '--draft']},
           shorts: {label: 'Cut the Shorts', args: ['explainer', 'shorts', slug]},
         };
+        // The voice again with the picked voice, after the script changed (paid: the owner's click).
+        if (parts[6] === 'voice') {
+          const v = pickedVoice(root, f);
+          if (!v) throw new HttpError(409, 'pick a voice in the chat first');
+          if (!existsSync(at(root, f.shots))) throw new HttpError(409, 'no shot list yet');
+          try { return send(res, 200, {ok: true, job: tools.start({...c, label: 'Full voice', args: ['explainer', 'voice', slug, '--voice', v.id, '--confirm']})}); } catch (e) { throw new HttpError(409, (e as Error).message); }
+        }
         if (parts[6] === 'short-upload') {
           const id = String(b.short ?? '');
           const cut = (readJson(at(root, f.cuts))?.cuts ?? []).find((x: {id: string}) => String(x.id) === id);
@@ -609,7 +679,7 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
           return send(res, 200, {ok: true, job: tools.start({...c, label: `Upload Short ${id}`, args: ['publish', slug, '--upload', '--short', id, ...(schedule ? ['--schedule', schedule, '--confirm-schedule'] : [])]})});
         }
         const r = runs[parts[6]];
-        if (!r) throw new HttpError(404, 'build, draft, shorts or short-upload');
+        if (!r) throw new HttpError(404, 'build, draft, shorts, voice or short-upload');
         try { return send(res, 200, {ok: true, job: tools.start({...c, ...r})}); } catch (e) { throw new HttpError(409, (e as Error).message); }
       }
     }

@@ -10,7 +10,7 @@ import {discover} from '../src/studio/workspace';
 import {claudeArgs, claudeEnv, readStreamLine} from '../src/studio/claude';
 import {directorPrompt, parseDirector, pickMessage, safeRel} from '../src/studio/director';
 import {explainerFiles} from '../src/explainer/files';
-import {stepViews} from '../src/explainer/progress';
+import {narrationKey, railLine, stepViews} from '../src/explainer/progress';
 import {ShotList, shotProblems} from '../src/explainer/shots';
 import {shotTimes} from '../src/explainer/timing';
 import {safePath, videoTitle} from '../src/studio/channels';
@@ -78,7 +78,7 @@ test('the first message carries the rules; later ones only the owner\'s words', 
 test('step rail: done from files, the first missing step is now, review only on the owner\'s approval', () => {
   const f = explainerFiles('videos', 'out', 'v', 'en');
   const files = new Set([f.brief, f.facts, f.story]);
-  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts') => (k === 'picks' ? JSON.stringify({story: {title: 'Hotter than the metal'}}) : k === 'facts' ? '1. a\n2. b\n' : undefined);
+  const read = (k: string) => (k === 'picks' ? JSON.stringify({story: {title: 'Hotter than the metal'}}) : k === 'facts' ? '1. a\n2. b\n' : undefined);
   const v = stepViews(f, (p) => files.has(p), read);
   assert.deepEqual(v.slice(0, 4).map((s) => s.state), ['done', 'done', 'done', 'now']);
   assert.equal(v[1].detail, '2 sourced');
@@ -89,6 +89,33 @@ test('step rail: done from files, the first missing step is now, review only on 
   const v2 = stepViews(f, (p) => all.has(p), (k) => (k === 'shots' ? shots : undefined));
   assert.equal(v2.find((s) => s.id === 'images')!.detail, '1 of 2 images');
   assert.equal(v2.find((s) => s.id === 'images')!.state, 'now');
+});
+
+test('going back: a changed script makes the voice out of date, a story newer than the shots redoes the shots', () => {
+  const f = explainerFiles('videos', 'out', 'v', 'en');
+  const all = new Set([f.brief, f.facts, f.story, f.shots, f.voice, f.times, f.look]);
+  const shots = (lines: string[]) => JSON.stringify({shots: lines.map((line, i) => ({id: String(i + 1), line}))});
+  const made = (text: string) => JSON.stringify({voice: 'x', chars: text.length, script: narrationKey(text)});
+  const rail = (sh: string, vj: string, age?: (p: string) => number) => stepViews(f, (p) => all.has(p), (k) => (k === 'shots' ? sh : k === 'voiceJson' ? vj : undefined), age);
+  const ok = rail(shots(['A short line.', 'Another.']), made('A short line. Another.'));
+  assert.equal(ok.find((s) => s.id === 'voice')!.state, 'done');
+  assert.equal(ok.find((s) => s.id === 'images')!.state, 'now');
+  const longer = rail(shots(['A short line.', 'Another.', 'Three more minutes of story.']), made('A short line. Another.'));
+  const v = longer.find((s) => s.id === 'voice')!;
+  assert.equal(v.state, 'now');
+  assert.equal(v.stale, true);
+  assert.match(v.detail!, /make the voice again/);
+  // an old voice.json (no fingerprint): the length tells
+  assert.equal(rail(shots(['Changed words here.']), JSON.stringify({voice: 'x', chars: 5})).find((s) => s.id === 'voice')!.state, 'now');
+  // the story rewritten after the shots: shots (and so the voice) are the step again
+  const back = rail(shots(['A short line.', 'Another.']), made('A short line. Another.'), (p) => (p === f.story ? 50_000 : 10_000));
+  assert.equal(back.find((s) => s.id === 'shots')!.state, 'now');
+  assert.equal(back.find((s) => s.id === 'voice')!.stale, true);
+  // a build older than the voice is out of date; the rail line names what to do again
+  all.add(f.draft);
+  const built = rail(shots(['A short line.', 'Another.']), made('A short line. Another.'), (p) => (p === f.voice ? 90_000 : 10_000));
+  assert.equal(built.find((s) => s.id === 'build')!.stale, true);
+  assert.match(railLine(longer), /^Step now: Voice \(The script changed: make the voice again\)\. Out of date, do again in order: Voice\.$/);
 });
 
 test('shot list: schema, problems, and voice timing finds each line in order', () => {
