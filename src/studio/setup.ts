@@ -24,6 +24,10 @@ export const claudeBin = (workspace?: string, env = process.env) => {
     const local = workspace && join(workspace, '.bin', name);
     if (local && existsSync(local)) return local;
   }
+  // The native installer puts claude in ~/.local/bin, which a studio started from a launcher may not have on PATH.
+  const home = env.HOME ?? env.USERPROFILE;
+  const native = home && join(home, '.local', 'bin', hostOs() === 'win32' ? 'claude.exe' : 'claude');
+  if (native && existsSync(native) && !(env.PATH ?? '').split(/[:;]/).some((d) => existsSync(join(d, 'claude')))) return native;
   return 'claude';
 };
 

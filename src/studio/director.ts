@@ -1,0 +1,70 @@
+/**
+ * The studio's chat-first driver: one Claude Code session per video that does the work (skill video-explainer) and
+ * talks to the owner in plain words plus small fenced blocks the app draws (pick cards, pictures and videos, the
+ * publish card). Pure functions (tested); the process is cli/studio-chat.ts.
+ */
+import type {ChatBlock, PickOption} from './api-types';
+
+export type DirectorInput = {slug: string; videosDir: string; outDir: string; platform: string; vp: string; text: string; first: boolean; about?: string; now: string; timeZone?: string; files: string[]};
+
+/** The first message of a video's session carries the rules; later ones only the owner's words (the session remembers). */
+export const directorPrompt = (i: DirectorInput) => {
+  const dir = `${i.videosDir}/${i.slug}`;
+  const msg = i.about ? `[at ${i.about}] ${i.text}` : i.text;
+  if (!i.first) return `${msg}\n\n(Now ${i.now}${i.timeZone ? `, owner's time zone ${i.timeZone}` : ''}. Files in ${dir}/: ${i.files.join(', ') || 'none'}.)`;
+  return [
+    `You are making the video "${i.slug}" with its owner, in the studio app. You are in the channel repo; the video folder is ${dir}/.`,
+    `Follow the skill ${i.platform.replace(/\/+$/, '')}/skills/video-explainer/SKILL.md (read it now, and the channel's CLAUDE.md, playbook/ and lessons/). The channel's instructions win over the skill.`,
+    `Run the tools as: ${i.vp} explainer <command> ${i.slug} (and ${i.vp} explainer --help). Renders land in ${i.outDir}/${i.slug}/.`,
+    `Files already in ${dir}/: ${i.files.join(', ') || 'none (a new video)'}. Continue from the first step that is not done.`,
+    'Work until you need the owner, then stop with one short message and, when it is a choice, one pick block. Do the "auto" steps without asking.',
+    'Never spend money, upload, commit or push, and never edit picks.json: the owner\'s clicks in the studio do those.',
+    `Now ${i.now}${i.timeZone ? `, owner's time zone ${i.timeZone}` : ''}.`,
+    `The owner says: ${msg}`,
+  ].join('\n\n');
+};
+
+const BLOCK = /```(pick|show|publish)[^\n]*\n([\s\S]*?)\n```/g;
+const str = (x: unknown, n = 4000) => (typeof x === 'string' ? x.slice(0, n) : undefined);
+/** Paths stay inside the channel: relative, no "..", no absolute paths (a "../../out/..." render path is allowed one level up to the channel root). */
+export const safeRel = (p: unknown): string | undefined => {
+  if (typeof p !== 'string' || !p || p.length > 300 || /^[/\\]|^[a-z]:/i.test(p) || p.includes('\0')) return undefined;
+  const parts = p.split(/[/\\]/);
+  let depth = 0;
+  for (const x of parts) { if (x === '..') depth--; else if (x && x !== '.') depth++; if (depth < -2) return undefined; }
+  return p;
+};
+const option = (o: any, k: number): PickOption | null => {
+  if (!o || typeof o !== 'object' || !str(o.title)) return null;
+  return {id: String(o.id ?? String.fromCharCode(97 + k)).slice(0, 20), title: str(o.title, 120)!, ...(str(o.body) ? {body: str(o.body)} : {}), ...(str(o.note, 300) ? {note: str(o.note, 300)} : {}),
+    ...(o.recommended === true ? {recommended: true} : {}), ...(safeRel(o.image) ? {image: safeRel(o.image)} : {}), ...(safeRel(o.audio) ? {audio: safeRel(o.audio)} : {}),
+    ...(safeRel(o.video) ? {video: safeRel(o.video)} : {}), ...(typeof o.voice === 'string' && /^[\w-]{6,40}$/.test(o.voice) ? {voice: o.voice} : {}), ...(o.approve === true ? {approve: true} : {})};
+};
+
+/** Claude's answer → the text the owner reads and the blocks the app draws. A malformed block stays as text, so nothing is lost. */
+export const parseDirector = (answer: string): {text: string; blocks: ChatBlock[]} => {
+  const blocks: ChatBlock[] = [];
+  const text = answer.replace(BLOCK, (whole, kind: string, body: string) => {
+    let j: any;
+    try { j = JSON.parse(body); } catch { return whole; }
+    if (kind === 'pick') {
+      const options = (Array.isArray(j.options) ? j.options : []).map(option).filter(Boolean).slice(0, 6) as PickOption[];
+      if (options.length < 1) return whole;
+      blocks.push({kind: 'pick', ...(str(j.step, 30) ? {step: str(j.step, 30)} : {}), ...(str(j.question, 200) ? {question: str(j.question, 200)} : {}), options});
+    } else if (kind === 'show') {
+      const items = (Array.isArray(j.items) ? j.items : []).flatMap((x: any) => { const p = safeRel(x?.path); return p ? [{path: p, ...(str(x.caption, 120) ? {caption: str(x.caption, 120)} : {}), ...(['image', 'video', 'audio'].includes(x.kind) ? {kind: x.kind} : {})}] : []; }).slice(0, 24);
+      if (!items.length) return whole;
+      blocks.push({kind: 'show', items});
+    } else {
+      blocks.push({kind: 'publish', title: str(j.title, 100) ?? '', description: str(j.description, 5000) ?? '', tags: Array.isArray(j.tags) ? j.tags.map(String).slice(0, 30) : [],
+        thumbnails: (Array.isArray(j.thumbnails) ? j.thumbnails : []).map(safeRel).filter(Boolean).slice(0, 4) as string[],
+        ...(str(j.playlist, 150) ? {playlist: str(j.playlist, 150)} : {}), ...(str(j.schedule, 40) && !isNaN(Date.parse(j.schedule)) ? {schedule: j.schedule} : {})});
+    }
+    return '';
+  }).replace(/\n{3,}/g, '\n\n').trim();
+  return {text, blocks};
+};
+
+/** The owner's pick, as the message Claude reads next. */
+export const pickMessage = (step: string | undefined, o: PickOption, extra?: string) =>
+  [`Picked: ${o.title}${step ? ` (${step})` : ''}.`, extra].filter(Boolean).join(' ');

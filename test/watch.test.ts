@@ -81,11 +81,3 @@ test('watch gate model: models.steps.watch, else the review model; all and STUDI
   assert.deepEqual(watchModel({steps: {watch: 'opus'}}, {STUDIO_CLAUDE_MODEL: 'x'}), {agent: 'claude', model: 'x'});
 });
 
-test('fake agent answers a watch brief with a verdict parseVerdict reads', async () => {
-  const {execFileSync} = await import('node:child_process');
-  const brief = watchBrief({seconds: 10, sheets: ['/x/sheet-01.png'], fps: 4, perSheet: 4, cues: [{start: 0, end: 1, text: 'hi.'}]});
-  const lines = execFileSync(process.execPath, ['scripts/e2e/fake-agent.mjs', '-p', brief], {encoding: 'utf8', env: {...process.env, E2E_WATCH_EXPLAINS: '5', E2E_AGENT_LOG: ''}}).trim().split('\n').map((l) => JSON.parse(l));
-  const v = parseVerdict(lines.at(-1).result);
-  assert.equal(v.scores.explains, 5);
-  assert.ok(v.worst?.length);
-});

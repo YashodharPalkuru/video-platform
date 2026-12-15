@@ -3,6 +3,7 @@ import type {VpModule} from './platform-module';
 import agents from './agents/module';
 import assets from './assets/module';
 import engine from './engine/module';
+import explainer from './explainer/module';
 import factcheck from './factcheck/module';
 import ledger from './ledger/module';
 import media from './media/module';
@@ -16,4 +17,4 @@ import studio from './studio/module';
 import youtube from './youtube/module';
 
 /** All platform modules, in help/table order. */
-export const MODULES: VpModule[] = [agents, assets, engine, factcheck, ledger, media, qa, queue, run, scaffold, shorts, standard, studio, youtube].sort((a, b) => (a.order ?? 50) - (b.order ?? 50) || a.id.localeCompare(b.id));
+export const MODULES: VpModule[] = [agents, assets, engine, explainer, factcheck, ledger, media, qa, queue, run, scaffold, shorts, standard, studio, youtube].sort((a, b) => (a.order ?? 50) - (b.order ?? 50) || a.id.localeCompare(b.id));

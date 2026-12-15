@@ -10,7 +10,12 @@ export const agentBin = (id: AgentId, workspace?: string, env = process.env) => 
   const own = env[`STUDIO_${id.toUpperCase()}_BIN`];
   if (own) return own;
   const local = workspace && join(workspace, '.bin', a.bin);
-  return local && existsSync(local) ? local : a.bin;
+  if (local && existsSync(local)) return local;
+  // Installers that put the CLI in ~/.local/bin (Antigravity, Claude Code) when a launcher's PATH lacks it.
+  const home = env.HOME ?? env.USERPROFILE;
+  const user = home && join(home, '.local', 'bin', a.bin);
+  if (user && existsSync(user) && !(env.PATH ?? '').split(/[:;]/).some((d) => d && existsSync(join(d, a.bin)))) return user;
+  return a.bin;
 };
 
 export type AgentStatus = {id: AgentId; label: string; available: boolean; bin: string; version?: string; signedIn?: boolean; note?: string; login: string};

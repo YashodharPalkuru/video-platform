@@ -1,0 +1,70 @@
+# Image-led explainers: `vp explainer`
+
+The tools under the studio's chat for "how things work" videos: one picture per line of the script, moving the way
+the words move (zoom in, a real object dissolving into its blueprint, particles for air and gas, labels that point).
+Claude decides what to make (skill `video-explainer`); these commands do the exact work. They also run on their own
+in a channel repo.
+
+| Command | Does | Costs |
+|---|---|---|
+| `vp explainer status <slug> [--json]` | which steps are done (the studio's rail) | free |
+| `vp explainer check <slug>` | `shots.json` against its schema; missing images | free |
+| `vp explainer sample "<text>" --voice <id> --out voice/samples/x.mp3` | a voice sample, at most 300 characters | ElevenLabs credits |
+| `vp explainer voice <slug> --voice <id> --confirm` | the whole story read aloud, with each shot's start and end | ElevenLabs credits (refused without `--confirm`) |
+| `vp explainer times <slug>` | redo the shot timings from the saved voice (after fixing a line's punctuation) | free |
+| `vp explainer image <slug> --out <rel.png> --prompt "..." [--ref <rel.png>]` | one image | your ChatGPT or Google plan |
+| `vp explainer images <slug> [--only <id,id>]` | every missing shot image, styled by the picked look | your plan |
+| `vp explainer sheet <slug>` | 16 frames on one image, for checking before anyone watches | free |
+| `vp explainer build <slug> [--draft]` | the video and its captions; `--draft` is half size and fast | free (this computer) |
+| `vp explainer shorts <slug> [--only <id>]` | vertical Shorts from `shorts/cuts.json`, hook and captions burned in; `focus` is one x (0–1) or keyframes `[[s, x], ...]` for a panning crop | free |
+| `vp explainer setup` | the render engine's Python (Pillow) in a private folder, once | free |
+
+The studio runs `voice --confirm` and the uploads itself, only when you pick or click. Claude's permissions refuse
+anything with `--confirm`.
+
+## Files (`videos/<slug>/`)
+
+`brief.md` the topic and your instructions · `facts.md` numbered facts with sources · `story.md` the picked script ·
+`shots.json` the picked shot list · `look.json` the picked look · `images/` · `voice/` (voice.mp3, alignment.json,
+shot-times.json, voice.json) · `overlays.py` (optional drawing for this video only) · `picks.json` (your picks,
+written by the studio) · `publish/pack.md`, thumbnails, `publish/youtube.json` · `shorts/cuts.json`.
+Renders go to `out/<slug>/<lang>/`: `<slug>-<lang>.mp4`, `-draft.mp4`, `.srt`, `sheet.png`; Shorts to `out/<slug>/shorts/`.
+
+## The shot list
+
+One shot per script line (`src/explainer/shots.ts` is the schema). Coordinates are 0–1 of the frame.
+
+```json
+{"shots": [
+  {"id": "1", "line": "The gas is 1,700 degrees.", "image": "images/engine.png",
+   "motion": {"zoom": [1, 1.4], "focus": [0.62, 0.48]},
+   "reveal": {"image": "images/engine-blueprint.png", "at": 1.5},
+   "tags": [{"text": "1,700 °C", "x": 0.7, "y": 0.3, "color": "orange", "point": [0.6, 0.45]}],
+   "flows": [{"paths": [[[0.1, 0.5], [0.9, 0.5]]], "color": "orange", "then": {"at": 2, "color": "blue"}}],
+   "caption": "Hotter than the metal", "whoosh": true}
+]}
+```
+
+Rules the schema keeps: labels at least 60 px tall at 1920 wide (84 is the default; readable on a phone), a shot's
+`line` must be words the voice actually says (timing finds them in order).
+
+## Sound
+
+The voice, a music bed under it that ducks while the voice speaks, a whoosh on shots that ask for one, and a
+limiter. The bed and whoosh are channel.yaml `sounds` entries `music/bed` (or `focus`) and `whoosh`, files under
+`public/`.
+
+## Channel settings (`channel.yaml`)
+
+```yaml
+explainer:
+  chat: opus          # the model you talk to (Claude Code; Setup › Models)
+  research: sonnet    # helpers Claude starts; codex or agy for ChatGPT / Gemini
+  story: opus
+  critic: sonnet
+  images: codex       # codex = ChatGPT image on your plan; agy = Gemini (Nano Banana) on your Google plan
+  voice: {id: nPczCjzI2devNBz1zQrb, name: Brian}   # optional: the channel's narrator
+```
+
+Google's image quota on a Pro plan is about a dozen images, then a few hours' wait; ChatGPT is the default for that
+reason.

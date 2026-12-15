@@ -1,99 +1,106 @@
-/**
- * Shell, GitHub style: the top bar (views/Shell: channel switcher, Jump to, Needs you, Claude, You), the channel nav on
- * the left, the page in the middle. A video page brings its own stage list and the Activity pane (views/VideoPage).
- * Pages: #/<channel> (Home), #/<channel>/_videos, _publish, _library, _insights, _profile (Settings), _skills,
- * #/<channel>/<slug>/... (a video), #/_setup, #/_new. With no channel yet, the studio opens on setup + new channel.
- */
-import {useCallback, useEffect, useState} from 'react';
-import {Alert, Icon, IconButton, Sheet, Skeleton} from './ui';
+/** The studio shell: header (Videos, Analytics, Setup, channel switcher, theme) and the page for the route. */
+import {createContext, useCallback, useContext, useEffect, useState} from 'react';
 import type {WorkspaceInfo} from '../../src/studio/api-types';
-import {api, viewer} from './api';
-import {go, href, PAGE, useRoute} from './route';
-import {VideoPage} from './views/VideoPage';
-import {ChannelPage, PanelsPage, PublishPage, VideosPage} from './views/ChannelPage';
-import {ChannelNav, ChannelSwitcher, ClaudeButton, JumpTo, NeedsYouButton, YouMenu, channelPages} from './views/Shell';
-import {SetupPage} from './views/SetupPage';
-import {NewChannelPage} from './views/NewChannelPage';
-import {ProfilePage} from './views/ProfilePage';
-import {StudioChat} from './views/StudioChat';
-import {useMedia} from './format';
+import {api} from './api';
+import {go, href, useRoute} from './route';
+import {Icon} from './icons';
+import {Start} from './views/Start';
+import {Video} from './views/Video';
+import {Setup} from './views/Setup';
+import {AnalyticsPage} from './views/Analytics';
+import {NewChannel} from './views/NewChannel';
+
+type Toast = {text: string; err?: boolean} | null;
+const Ctx = createContext<{toast: (text: string, err?: boolean) => void; ws: WorkspaceInfo | null; reload: () => void; title: (t?: string) => void}>({toast: () => {}, ws: null, reload: () => {}, title: () => {}});
+export const useStudio = () => useContext(Ctx);
+export const errText = (e: unknown) => (e as Error).message ?? String(e);
+
+const THEME = 'vp-studio-theme';
+const CH = 'vp-studio-channel';
+const store = {get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } }};
 
 export function App() {
-  const route = useRoute();
+  const r = useRoute();
   const [ws, setWs] = useState<WorkspaceInfo | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  /** Below 1012 px (Primer's "large") the video list folds into a sheet behind the menu button. */
-  const narrow = useMedia('(max-width: 1011px)');
-  const [menu, setMenu] = useState(false);
-  useEffect(() => setMenu(false), [location.hash]);
-  const load = useCallback(() => api.workspace().then((w) => { viewer.remote = !!w.client?.remote; setWs(w); setErr(null); return w; }, (e) => { setErr(e.message); return null; }), []);
-  useEffect(() => { load(); }, [load]);
-  // While any video has work going on, refresh the list so Home's running marks stay true.
-  const busy = ws?.channels.some((c) => c.videos.some((v) => v.live));
-  useEffect(() => { if (!busy) return; const t = setInterval(load, 4000); return () => clearInterval(t); }, [busy, load]);
-
-  const special = route.channel === PAGE.setup || route.channel === PAGE.newChannel;
-  const channel = special ? undefined : ws?.channels.find((c) => c.id === route.channel) ?? ws?.channels[0];
+  const [toast, setToast] = useState<Toast>(null);
+  const [theme, setTheme] = useState(store.get(THEME) === 'light' ? 'light' : 'dark');
+  const [open, setOpen] = useState(false);
+  // the channel menu closes on a click anywhere else
   useEffect(() => {
-    if (!ws || special) return;
-    if (!ws.channels.length) go({channel: PAGE.newChannel});
-    else if (channel && route.channel !== channel.id) go({channel: channel.id});
-  }, [ws, channel, route.channel, special]);
-  const video = channel?.videos.find((v) => v.slug === route.slug);
-  useEffect(() => { document.title = [video?.title, channel?.name, 'Video studio'].filter(Boolean).join(' · '); }, [channel, video]);
+    if (!open) return;
+    const off = (e: MouseEvent) => { if (!(e.target as Element).closest('.menu, .chip')) setOpen(false); };
+    document.addEventListener('mousedown', off); return () => document.removeEventListener('mousedown', off);
+  }, [open]);
+  const [title, setTitle] = useState<string | undefined>();
+  const reload = useCallback(() => { api.workspace().then((w) => { setWs(w); setErr(null); }, (e) => setErr(errText(e))); }, []);
+  useEffect(() => { reload(); const t = setInterval(reload, 8000); return () => clearInterval(t); }, [reload]);
+  useEffect(() => { document.documentElement.setAttribute('data-theme', theme); store.set(THEME, theme); document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'light' ? '#f2f2f2' : '#000000'); }, [theme]);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), toast.err ? 7000 : 3500); return () => clearTimeout(t); }, [toast]);
+  useEffect(() => { document.title = title ? `${title} · Studio` : 'Studio'; }, [title]);
 
-  if (err) return <div className="st-center"><Alert variant="error" title="Studio server not reachable">{err}</Alert></div>;
-  if (!ws) return <div className="st-center"><Skeleton width={320} height={24} /></div>;
+  const chans = ws?.channels ?? [];
+  const chId = r.channel && chans.some((c) => c.id === r.channel) ? r.channel : chans.find((c) => c.id === store.get(CH))?.id ?? chans[0]?.id;
+  useEffect(() => { if (chId) store.set(CH, chId); }, [chId]);
+  const ch = chans.find((c) => c.id === chId);
+  const page = r.page ?? 'videos';
+  const toastFn = useCallback((text: string, e?: boolean) => setToast({text, err: e}), []);
 
-  const created = async (id: string) => { await load(); go({channel: id, slug: PAGE.profile, tab: 'start'}); };
-  const page = route.channel === PAGE.setup ? <SetupPage />
-    : route.channel === PAGE.newChannel ? <NewChannelPage first={!ws.channels.length} onCreated={created} />
-    : !channel ? null
-    : route.slug === PAGE.profile ? <ProfilePage key={channel.id} channel={channel} tab={route.tab} item={route.item} onSaved={load} />
-    : route.slug === PAGE.skills ? <ProfilePage key={channel.id} channel={channel} tab="skills" onSaved={load} />
-    : route.slug === PAGE.videos ? <VideosPage channel={channel} />
-    : route.slug === PAGE.publish ? <PublishPage channel={channel} />
-    : route.slug === PAGE.library ? <PanelsPage channel={channel} at="library" title="Library" />
-    : route.slug === PAGE.insights ? <PanelsPage channel={channel} at="insights" title="Insights" />
-    : route.slug ? <VideoPage key={`${channel.id}/${route.slug}`} channel={channel} slug={route.slug} route={route} onChanged={load} />
-    : <ChannelPage channel={channel} ws={ws} onCreated={async (slug) => { await load(); go({channel: channel.id, slug}); }} />;
-
-  const claudeOk = !!ws.claude?.available && !/not signed in/.test(ws.claude.auth ?? '');
-  const pageName = route.slug === PAGE.profile || route.slug === PAGE.skills ? 'Settings' : route.slug && route.slug.startsWith('_') && channel ? channelPages(channel).find((p) => p.key === route.slug)?.label : undefined;
-  // Setup and New channel belong to no channel: keep the last channel's menu and home link so there is a way back.
-  const last = localStorage.getItem('vp-studio-channel');
-  const home = channel ?? ws.channels.find((c) => c.id === last) ?? ws.channels[0];
-  if (channel && last !== channel.id) localStorage.setItem('vp-studio-channel', channel.id);
-  const side = home && !video && <ChannelNav channel={home} route={special ? {...route, slug: '_none'} : route} />;
   return (
-    <div className="st-app">
-      <a className="st-skip" href="#st-main" onClick={(e) => { e.preventDefault(); document.getElementById('st-main')?.focus(); }}>Skip to content</a>
-      <header className="st-header">
-        {narrow && side && <IconButton icon="menu" label="Channel menu" onClick={() => setMenu(true)} />}
-        <a className="st-logo" href={href(home ? {channel: home.id} : {channel: PAGE.setup})} aria-label="Video studio home"><Icon name="video" size="md" /><span className="st-logo-word">Video studio</span></a>
-        {ws.channels.length > 0 && <span className="st-sep" aria-hidden="true">/</span>}
-        {ws.channels.length > 0 && <ChannelSwitcher ws={ws} channel={home} />}
-        {special && <nav aria-label="Breadcrumb" className="st-crumbs"><ol><li><span aria-current="page">{route.channel === PAGE.setup ? 'Setup' : 'New channel'}</span></li></ol></nav>}
-        {channel && (video || pageName) && <nav aria-label="Breadcrumb" className="st-crumbs">
-          <ol>
-            {video && <li><a href={href({channel: channel.id, slug: video.slug})} aria-current="page">{video.title}</a></li>}
-            {!video && pageName && <li><span aria-current="page">{pageName}</span></li>}
-          </ol>
-        </nav>}
-        <span className="st-grow" />
-        {!claudeOk && <a className="st-header-warn" href={href({channel: PAGE.setup})} aria-label="Claude needs sign-in: open Setup"><Icon name="triangle-alert" /><span>Claude needs sign-in</span></a>}
-        {home && <JumpTo ws={ws} channel={home} route={route} />}
-        <NeedsYouButton channel={home} />
-        {ws.channels.length > 0 && <ClaudeButton />}
-        <YouMenu key={location.hash} ws={ws} />
-      </header>
-      {/* Channel pages: the channel nav on the left. A video page shows its five stages there instead. */}
-      <div className={`st-body${side && !narrow ? '' : ' is-single'}`}>
-        {side && (narrow ? <Sheet open={menu} onClose={() => setMenu(false)} title={home!.name}>{side}</Sheet> : <aside className="st-side">{side}</aside>)}
-        <main id="st-main" tabIndex={-1} className="st-main">{page}</main>
+    <Ctx.Provider value={{toast: toastFn, ws, reload, title: setTitle}}>
+      <div className="app">
+        <header className="top">
+          <div className="top-l">
+            <a className="brand" href={href({channel: chId})}><span className="dot" /><b>Studio</b></a>
+            <nav className="nav" aria-label="Studio">
+              <a className="mono" href={href({channel: chId})} aria-current={page === 'videos' ? 'page' : undefined}>Videos</a>
+              <a className="mono" href={href({page: 'analytics', channel: chId})} aria-current={page === 'analytics' ? 'page' : undefined}>Analytics</a>
+              <a className="mono" href={href({page: 'setup', channel: chId})} aria-current={page === 'setup' || page === 'new-channel' ? 'page' : undefined}>Setup</a>
+            </nav>
+          </div>
+          {r.slug && title ? <span className="top-title">{title}</span> : null}
+          <div className="top-r">
+            {chans.length ? (
+              <button className="chip" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu">
+                <span className="avatar">{(ch?.name ?? '?').charAt(0).toUpperCase()}</span><span className="chip-name">{ch?.name ?? 'Channel'}</span> <Icon name="down" size={14} />
+              </button>
+            ) : null}
+            {open ? (
+              <div className="menu" role="menu" onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
+                <div className="mono sm" style={{cursor: 'default'}}>Your channels</div>
+                {chans.map((c) => {
+                  const waiting = c.videos.filter((x) => x.waiting).length;
+                  return (
+                    <button key={c.id} role="menuitem" className={c.id === chId ? 'on' : ''} onClick={() => { setOpen(false); go({channel: c.id}); }}>
+                      {c.name} {c.id === chId ? <Icon name="check" size={14} /> : waiting ? <span className="muted" style={{fontSize: 12}}>{waiting} waiting</span> : null}
+                    </button>
+                  );
+                })}
+                <a className="sep" role="menuitem" href={href({page: 'new-channel'})} onClick={() => setOpen(false)}><Icon name="plus" size={14} /> New channel</a>
+              </div>
+            ) : null}
+            <button className="round" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
+          </div>
+        </header>
+        {err && ws ? <div className="offline" role="alert"><span className="dot" />The studio server is not answering, so this page may be out of date. Start it again with <code>vp studio</code>.</div> : null}
+        {err && !ws ? <div className="page"><h1>The studio server is not answering</h1><p className="muted">{err}. Start it again with <code>vp studio</code>.</p></div>
+          : !ws ? <div className="empty">Loading…</div>
+          : page === 'setup' ? <Setup channel={chId} />
+          : page === 'new-channel' ? <NewChannel />
+          : page === 'analytics' ? (chId ? <AnalyticsPage channel={chId} /> : <NoChannel />)
+          : !chId ? <NoChannel />
+          : r.slug ? <Video key={`${chId}/${r.slug}`} channel={chId} slug={r.slug} />
+          : <Start channel={chId} />}
+        {toast ? <div className={`toast${toast.err ? ' err' : ''}`} role="status">{toast.text}</div> : null}
       </div>
-      {/* A video page has its own Claude (that video); everywhere else Claude watches every video (the orchestrator). */}
-      {!route.slug?.match(/^[a-z0-9]/) && ws.channels.length > 0 && <StudioChat onChanged={load} />}
-    </div>
+    </Ctx.Provider>
   );
 }
+
+const NoChannel = () => (
+  <div className="start"><div className="start-in hero">
+    <h1>Set up your first channel</h1>
+    <p>A channel is a folder with its own instructions, voice and YouTube account. The studio makes one for you.</p>
+    <div><a className="btn red" href={href({page: 'new-channel'})}>New channel</a></div>
+  </div></div>
+);

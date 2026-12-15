@@ -70,6 +70,19 @@ test('plan: a finished video has no blockers, uploads private, sets every field 
   assert.equal(buildPublishPlan(ch, 'tides', {privacy: 'unlisted'}).video!.status.privacyStatus, 'unlisted');
 });
 
+test('plan: a Short has its own title and record, no chapters, captions or thumbnail', () => {
+  const {ch} = channelDir();
+  const long = buildPublishPlan(ch, 'tides');
+  const p = buildPublishPlan(ch, 'tides', {short: {id: '2', title: 'Why the sea bulges'}, video: long.files.video!});
+  assert.deepEqual(p.blockers, []);
+  assert.equal(p.video!.snippet.title, 'Why the sea bulges #Shorts');
+  assert.doesNotMatch(p.video!.snippet.description, /^\d{1,2}:\d{2}\s/m, 'no chapters');
+  assert.match(p.video!.snippet.description, /#Shorts$/);
+  assert.match(p.files.record, /youtube-short-2\.json$/, "the long video's youtube.json is not touched");
+  assert.notEqual(p.files.record, long.files.record);
+  assert.deepEqual(p.steps.map((s) => [s.id, !!s.skip]), [['upload', false], ['thumbnail', true], ['captions', true], ['playlist', true]]);
+});
+
 test('plan: undecided made-for-kids / AI use, a failed standard, gates and bad schedules block', () => {
   const {ch} = channelDir({pack: pack('category: Education'), renderOk: false});
   const b = buildPublishPlan(ch, 'tides', {gates: ['fact check: X']}).blockers.join('\n');

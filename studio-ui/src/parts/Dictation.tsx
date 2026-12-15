@@ -1,119 +1,128 @@
 /**
- * Talk instead of type. Uses the browser's own speech recognition (Chrome, Edge, Safari): free, live text while you speak.
- * Chrome sends the audio to Google's speech service; Safari uses Apple's. Firefox has none: the mic hides and the hint
- * points to macOS dictation (press Fn twice), which works in any box.
- * The language is one setting for the whole studio (profile menu), stored in this browser.
+ * Talk instead of type, with our own speech-to-text: the browser only records the mic; the studio computer turns the
+ * recording into text with Whisper (whisper.cpp, POST /api/transcribe). No audio goes to Google or Apple.
+ *
+ * Recording needs a secure page (https, or the studio computer itself): over the plain-http Wi-Fi link the mic
+ * explains how to use the phone keyboard's mic instead. The language is kept in this browser (Setup).
  */
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {IconButton, Text} from '../ui';
 
-type Rec = {lang: string; continuous: boolean; interimResults: boolean; start(): void; stop(): void; abort(): void;
-  onresult: ((e: {resultIndex: number; results: ArrayLike<ArrayLike<{transcript: string}> & {isFinal: boolean}>}) => void) | null;
-  onerror: ((e: {error: string}) => void) | null; onend: (() => void) | null};
-const Ctor = (): (new () => Rec) | undefined => (globalThis as any).SpeechRecognition ?? (globalThis as any).webkitSpeechRecognition;
-export const speechSupported = () => !!Ctor();
+const secure = () => (globalThis as {isSecureContext?: boolean}).isSecureContext !== false;
+/** This browser can record the mic for the studio. */
+export const speechUsable = () => secure() && !!globalThis.navigator?.mediaDevices?.getUserMedia && typeof globalThis.MediaRecorder !== 'undefined';
+export const NO_SPEECH_HINT = !secure()
+  ? 'The studio\'s mic needs a secure (https) page, and this Wi-Fi link is plain http. Use your keyboard\'s mic instead (iPhone: the mic on the keyboard; Android: the mic on Gboard), or open the studio through Tailscale (vp studio --remote), which is https.'
+  : 'This browser cannot record the mic. Use your keyboard\'s or system dictation instead (Mac: press Fn twice; Windows: Win+H).';
 
 export const DICTATION_LANGS = [
-  {value: 'en-IN', label: 'English (India)'}, {value: 'en-US', label: 'English (US)'},
-  {value: 'hi-IN', label: 'Hindi'}, {value: 'te-IN', label: 'Telugu'},
+  {value: 'auto', label: 'Detect the language'}, {value: 'en', label: 'English'}, {value: 'hi', label: 'Hindi'}, {value: 'te', label: 'Telugu'},
 ];
 const KEY = 'vp-studio-dictation-lang';
-export const getDictationLang = () => { try { return localStorage.getItem(KEY) || 'en-IN'; } catch { return 'en-IN'; } };
+export const getDictationLang = () => { try { const v = localStorage.getItem(KEY) || 'en'; return DICTATION_LANGS.some((l) => l.value === v) ? v : v.split('-')[0]; } catch { return 'en'; } };
 export const setDictationLang = (l: string) => { try { localStorage.setItem(KEY, l); } catch { /* private mode */ } };
 
-const ERRORS: Record<string, string> = {
-  'not-allowed': 'Microphone blocked. Allow it for this site in the browser (address bar, site settings), then try again.',
-  'service-not-allowed': 'Microphone blocked. Allow it for this site in the browser (address bar, site settings), then try again.',
-  'audio-capture': 'No microphone found. Check System Settings › Sound › Input.',
-  network: 'The speech service could not be reached. Chrome sends speech to Google: check the connection, or use macOS dictation (Fn twice).',
-  'language-not-supported': 'This browser cannot recognise that language. Pick another in the profile menu.',
+/** Server side ready? (whisper.cpp and its model on the studio computer). Asked once per page. */
+let readyP: Promise<{ready: boolean; fix?: string; command?: string}> | null = null;
+export const dictationReady = () => (readyP ??= fetch('/api/dictation').then((r) => r.json()).catch(() => ({ready: false, fix: 'The studio server is not answering.'})));
+
+const micError = (e: unknown) => {
+  const n = (e as {name?: string}).name;
+  if (n === 'NotAllowedError' || n === 'SecurityError') return 'Microphone blocked. Allow it for this site in the browser (address bar, site settings), then try again.';
+  if (n === 'NotFoundError') return 'No microphone found. Check System Settings › Sound › Input.';
+  return `The mic did not start: ${(e as Error).message}`;
 };
 
-/** One recording. start() / stop(); onText gets the final words when recording ends (and nothing if nothing was said). */
+type Recording = {mr: MediaRecorder; stream: MediaStream; ctx?: AudioContext; chunks: Blob[]; timer?: number; live?: number; busy?: boolean; ctl?: AbortController};
+
+const post = (blob: Blob, signal?: AbortSignal, live = false) => fetch(`/api/transcribe?lang=${encodeURIComponent(getDictationLang())}${live ? '&live=1' : ''}`, {method: 'POST', headers: {'x-vp-studio': '1', 'content-type': blob.type}, body: blob, signal})
+  .then(async (res) => { const j = await res.json().catch(() => ({})); if (!res.ok) throw new Error(j.error ?? `HTTP ${res.status}`); return String(j.text ?? '').trim(); });
+
+/**
+ * One recording, the way ChatGPT does it. start(); then one of:
+ *   finish('keep')  stop, transcribe, and put the words in the box to edit,
+ *   finish('send')  stop, transcribe, and hand the words back (the box sends them straight away),
+ *   cancel()        stop and drop the recording.
+ * `levels` (0-1, newest last) drive the wave from the real mic. `interim` is the words so far: while recording, the
+ * audio so far is re-transcribed every ~1 s on the studio computer (a small, fast model; the final text uses the big one), so the words appear as you speak.
+ */
 export function useDictation(onText: (text: string) => void) {
-  const rec = useRef<Rec | null>(null);
-  const finals = useRef('');
   const cb = useRef(onText); cb.current = onText;
+  const rec = useRef<Recording | null>(null);
   const [listening, setListening] = useState(false);
-  const [interim, setInterim] = useState('');
+  const [transcribing, setTranscribing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const stop = useCallback(() => rec.current?.stop(), []);
-  const start = useCallback(() => {
-    const C = Ctor();
-    if (!C || rec.current) return;
-    const r = new C();
-    r.lang = getDictationLang(); r.continuous = true; r.interimResults = true;
-    finals.current = ''; setInterim(''); setError(null);
-    r.onresult = (e) => {
-      let live = '';
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const res = e.results[i];
-        if (res.isFinal) finals.current += res[0].transcript; else live += res[0].transcript;
-      }
-      setInterim((finals.current + live).trim());
-    };
-    r.onerror = (e) => { if (e.error !== 'no-speech' && e.error !== 'aborted') setError(ERRORS[e.error] ?? `Dictation stopped: ${e.error}`); };
-    r.onend = () => {
-      rec.current = null; setListening(false); setInterim('');
-      const text = finals.current.replace(/\s+/g, ' ').trim();
-      if (text) cb.current(text);
-    };
+  const [since, setSince] = useState(0);
+  const [levels, setLevels] = useState<number[]>([]);
+  const [interim, setInterim] = useState('');
+
+  const release = () => {
+    const r = rec.current; if (!r) return;
+    clearInterval(r.timer); clearInterval(r.live); r.ctl?.abort(); r.stream.getTracks().forEach((t) => t.stop()); void r.ctx?.close().catch(() => {});
+    rec.current = null; setListening(false); setLevels([]);
+  };
+
+  const start = useCallback(async () => {
+    if (rec.current || transcribing) return;
+    setError(null);
+    if (!speechUsable()) { setError(NO_SPEECH_HINT); return; }
+    const ready = await dictationReady();
+    if (!ready.ready) { setError(`Dictation is not set up on the studio computer yet. ${ready.fix ?? ''} ${ready.command ?? ''} (Setup lists it.)`.trim()); readyP = null; return; }
+    let stream: MediaStream;
+    try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}); } catch (e) { setError(micError(e)); return; }
+    const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find((m) => MediaRecorder.isTypeSupported?.(m));
+    const mr = new MediaRecorder(stream, mime ? {mimeType: mime} : undefined);
+    const chunks: Blob[] = [];
+    mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    const r: Recording = {mr, stream, chunks};
+    // The wave follows the real mic level.
+    try {
+      const ctx = new AudioContext(); const an = ctx.createAnalyser(); an.fftSize = 512;
+      ctx.createMediaStreamSource(stream).connect(an);
+      const buf = new Uint8Array(an.fftSize);
+      r.ctx = ctx;
+      r.timer = window.setInterval(() => {
+        an.getByteTimeDomainData(buf);
+        let peak = 0; for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
+        setLevels((l) => [...l.slice(-63), Math.min(1, peak / 64)]);
+      }, 70);
+    } catch { /* no wave, recording still works */ }
     rec.current = r;
-    try { r.start(); setListening(true); } catch (e) { rec.current = null; setError((e as Error).message); }
-  }, []);
-  useEffect(() => () => rec.current?.abort(), []);
-  return {listening, interim, error, start, stop, supported: speechSupported()};
+    mr.start(250);
+    // Live words: the recording so far, again every ~1 s (one request at a time; Whisper takes about a second).
+    r.live = window.setInterval(async () => {
+      if (r.busy || !r.chunks.length || rec.current !== r) return;
+      r.busy = true; r.ctl = new AbortController();
+      try { const t = await post(new Blob(r.chunks, {type: mr.mimeType || 'audio/webm'}), r.ctl.signal, true); if (rec.current === r && t) setInterim(t); }
+      catch { /* the final pass will tell */ } finally { r.busy = false; }
+    }, 1200);
+    setInterim(''); setSince(Date.now()); setListening(true);
+  }, [transcribing]);
+
+  /** Stop and turn the recording into text on the studio computer. */
+  const finish = useCallback((how: 'keep' | 'send') => new Promise<string>((resolve) => {
+    const r = rec.current;
+    if (!r) { resolve(''); return; }
+    r.mr.onstop = async () => {
+      const type = r.mr.mimeType || 'audio/webm';
+      release();
+      const blob = new Blob(r.chunks, {type});
+      if (blob.size < 1200) { setInterim(''); resolve(''); return; }   // a tap, nothing said
+      setTranscribing(true);
+      try {
+        const text = await post(blob);
+        if (!text) setError('No words heard. Try again a little closer to the mic.');
+        if (how === 'keep' && text) cb.current(text);
+        resolve(text);
+      } catch (e) { setError(`Could not turn the recording into text: ${(e as Error).message}`); resolve(''); }
+      finally { setTranscribing(false); setInterim(''); }
+    };
+    r.mr.stop();
+  }), []);
+
+  const cancel = useCallback(() => { const r = rec.current; if (!r) return; r.mr.onstop = null; try { r.mr.stop(); } catch { /* already stopped */ } release(); setInterim(''); }, []);
+  useEffect(() => () => { const r = rec.current; if (r) { r.mr.onstop = null; try { r.mr.stop(); } catch { /* */ } r.stream.getTracks().forEach((t) => t.stop()); } }, []);
+  return {listening, transcribing, interim, error, since, levels, start, finish, cancel, clearError: () => setError(null), usable: speechUsable()};
 }
 
 /** Adds spoken words to the end of a text: "fix the title" + "and the colour" -> "fix the title and the colour". */
 export const appendSpoken = (text: string, spoken: string) => (text.trim() ? `${text.replace(/\s+$/, '')} ${spoken}` : spoken.charAt(0).toUpperCase() + spoken.slice(1));
-
-/** Mic toggle for a text box: press, talk, press again. Live words show beside it; the final words are appended. */
-export function MicButton({onText, what = 'this box'}: {onText: (spoken: string) => void; what?: string}) {
-  const d = useDictation(onText);
-  if (!d.supported) return null;
-  return (
-    <span className={`st-mic${d.listening ? ' is-live' : ''}`}>
-      <IconButton icon="mic" size="sm" variant={d.listening ? 'primary' : 'ghost'} aria-pressed={d.listening}
-        label={d.listening ? 'Stop dictation' : `Dictate into ${what}`} onClick={d.listening ? d.stop : d.start} />
-      <span className="st-mic-live" aria-live="polite">
-        {d.listening ? <Text variant="caption" tone="secondary">{d.interim || 'Listening… press the mic again to stop'}</Text>
-          : d.error ? <Text variant="caption" className="st-danger">{d.error}</Text> : null}
-      </span>
-    </span>
-  );
-}
-
-/**
- * Hold a key (default V) anywhere on the page except in a text box, talk, release: the words go to onText.
- * For the Scenes and Watch tabs, where talking beats typing most.
- */
-export function useHoldToTalk(onText: (spoken: string) => void, key = 'v') {
-  const d = useDictation(onText);
-  const held = useRef(false);
-  useEffect(() => {
-    if (!d.supported) return;
-    const typing = (e: KeyboardEvent) => !!(e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable]');
-    const down = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== key || e.metaKey || e.ctrlKey || e.altKey || typing(e)) return;
-      e.preventDefault();
-      if (!e.repeat && !held.current) { held.current = true; d.start(); }
-    };
-    const up = (e: KeyboardEvent) => { if (e.key.toLowerCase() === key && held.current) { held.current = false; d.stop(); } };
-    const blur = () => { if (held.current) { held.current = false; d.stop(); } };
-    addEventListener('keydown', down); addEventListener('keyup', up); addEventListener('blur', blur);
-    return () => { removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', blur); };
-  }, [d.supported, d.start, d.stop, key]); // eslint-disable-line react-hooks/exhaustive-deps
-  return d;
-}
-
-/** The floating "listening" pill for hold-to-talk. */
-export function TalkPill({d, target}: {d: ReturnType<typeof useDictation>; target: string}) {
-  if (!d.listening && !d.error) return null;
-  return (
-    <div className={`st-talk${d.error ? ' is-error' : ''}`} role="status" aria-live="polite">
-      {d.listening ? <><span className="st-talk-dot" aria-hidden /> <span><strong>Listening</strong> · {target}. Release V to save.</span>{d.interim && <span className="st-talk-text">{d.interim}</span>}</>
-        : <span>{d.error}</span>}
-    </div>
-  );
-}

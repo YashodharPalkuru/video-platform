@@ -183,7 +183,7 @@ test('server --lan: unpaired devices refused, pairing sets the cookie, the secre
     assert.equal((await get(port, '/api/workspace', dev)).code, 401);
     assert.equal((await get(port, '/pair?code=wrong', dev)).code, 403);
     const paired = await get(port, `/pair?code=${token}`, dev);
-    assert.equal(paired.code, 302);
+    assert.equal(paired.code, 200, "a page that moves on (same-site), not a cross-site redirect");
     const cookie = String((paired.headers['set-cookie'] as string[])[0]).split(';')[0];
     assert.equal(cookie, `${COOKIE}=${token}`);
     const w = await get(port, '/api/workspace', {...dev, cookie});

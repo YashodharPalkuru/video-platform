@@ -8,6 +8,7 @@ channel repo for the video-performance skill. Both use **your own** Google OAuth
 |---|---|---|
 | `vp publish <slug>` | dry run: metadata, files, steps, quota, blockers | none |
 | `vp publish <slug> --upload` | upload + thumbnail + captions + playlist, private | YouTube Data API |
+| `vp publish <slug> --short <id> [--upload]` | a Short from `shorts/cuts.json`: title `<cut title> #Shorts`, the pack's first paragraph, captions burned in (no track, no thumbnail); recorded in `publish/youtube-short-<id>.json` | YouTube Data API |
 | `vp analytics <slug>` / `--all` | metrics, retention, traffic → `videos/<slug>/performance/`, `performance/history.csv` | Analytics + Data API (read-only) |
 | `vp youtube login [--for publish\|analytics\|all]` | sign in (browser) | Google OAuth |
 | `vp youtube status` / `logout [--revoke]` | what is saved / remove it | |
@@ -24,6 +25,10 @@ channel repo for the video-performance skill. Both use **your own** Google OAuth
    `~/.config/video-platform/youtube/client_secret.json` (or point `YOUTUBE_CLIENT_SECRET_FILE` at it). `chmod 600` it.
 5. In the channel repo: `npx vp youtube login`. The browser opens; pick the account that owns the channel.
    Add the printed `youtube.channelId` to `channel.yaml`: from then on publish and analytics refuse any other channel.
+
+From the studio (any device, a phone too): Setup › YouTube account lists these steps, takes the client JSON as an upload,
+and has **Sign in to YouTube**. Google's last page is the studio's own loopback address: on the studio computer it
+finishes by itself; on a phone that page does not load, so copy its address and paste it into Setup.
 
 Tokens: `~/.config/video-platform/youtube/tokens/<account>.json` (mode 600). `<account>` = `channel.yaml youtube.account`,
 else the handle. `VP_CONFIG_DIR` moves the whole folder. Scopes: publish = `youtube.force-ssl` (upload, thumbnail,

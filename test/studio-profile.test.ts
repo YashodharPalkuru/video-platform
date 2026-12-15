@@ -6,8 +6,7 @@ import {existsSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileS
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {KEY_CATALOGUE, keyStatus, readProfile, setChannelKey, writeProfile} from '../src/studio/profile';
-import {RULE_FILE, listSkills, ruleFiles} from '../src/studio/rules';
+import {KEY_CATALOGUE, keyStatus, readModels, readProfile, setChannelKey, writeModels, writeProfile} from '../src/studio/profile';
 import {renderChannel, writeChannel} from '../src/scaffold/channel';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
@@ -56,20 +55,18 @@ test('keys: stored in the channel .env (600), reported as set or missing, never 
   assert.throws(() => setChannelKey(dir, 'PATH', 'x'));
 });
 
-test('rules and skills: CLAUDE.md + playbook editable, skills read-only with their playbook file', () => {
+test('models: defaults when channel.yaml says nothing, saved to explainer:, bad values refused', () => {
   const dir = newChannel();
-  assert.ok(RULE_FILE.test('CLAUDE.md') && RULE_FILE.test('playbook/script.md') && RULE_FILE.test('lessons/a/b.md'));
-  assert.ok(!RULE_FILE.test('channel.yaml') && !RULE_FILE.test('../x.md') && !RULE_FILE.test('playbook/../.env') && !RULE_FILE.test('.env'));
-  const files = ruleFiles(dir).map((f) => f.path);
-  assert.equal(files[0], 'CLAUDE.md');
-  assert.ok(files.includes('playbook/script.md'));
-  const skills = listSkills(repo, dir);
-  const script = skills.find((s) => s.name === 'video-script')!;
-  assert.ok(script.description.length > 20);
-  assert.deepEqual(script.channelFiles, ['playbook/script.md']);
+  const m = readModels(dir);
+  assert.deepEqual([m.chat, m.research, m.story, m.critic, m.images], ['opus', 'sonnet', 'opus', 'sonnet', 'codex']);
+  assert.deepEqual(writeModels(dir, {...m, research: 'haiku', images: 'agy', voice: {id: 'nPczCjzI2devNBz1zQrb', name: 'Brian'}}), []);
+  const y = readFileSync(join(dir, 'channel.yaml'), 'utf8');
+  assert.match(y, /explainer:/); assert.match(y, /research: haiku/); assert.match(y, /Brian/);
+  assert.equal(readModels(dir).images, 'agy');
+  assert.ok(writeModels(dir, {...m, chat: 'codex:gpt-6'}).length > 0, 'the chat keeps a Claude session');
 });
 
-test('server: empty folder → setup checks → new channel → settings, keys, rules', async () => {
+test('server: empty folder → setup checks → new channel → settings, keys, instructions, models', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'vp-ws-'));
   const port = 4400 + Math.floor(Math.random() * 500);
   const srv = spawn(process.execPath, [join(repo, 'cli/vp.mjs'), 'studio', '--workspace', ws, '--port', String(port)], {env: {...process.env, PATH: `${join(process.execPath, '..')}`, GITHUB_PACKAGES_TOKEN: '', STUDIO_CLAUDE_BIN: '/nonexistent/claude'}, stdio: ['ignore', 'pipe', 'pipe']});
@@ -98,18 +95,29 @@ test('server: empty folder → setup checks → new channel → settings, keys, 
     const ch = `${base}/channels/kitchenphysics`;
     const s = await (await fetch(`${ch}/settings`)).json();
     assert.equal(s.profile.handle, '@kitchenphysics');
-    assert.equal(s.installed, false);
+    assert.match(s.instructions, /Engineering|Kitchen Physics/);
+    assert.equal(s.models.chat, 'opus');
     const k = await (await fetch(`${ch}/keys/ELEVENLABS_API_KEY`, {method: 'PUT', headers: h, body: JSON.stringify({value: 'sk_top_secret'})})).json();
     assert.ok(k.keys.find((x: {name: string}) => x.name === 'ELEVENLABS_API_KEY').set);
     assert.ok(!JSON.stringify(await (await fetch(`${ch}/settings`)).json()).includes('sk_top_secret'));
     assert.equal((await fetch(`${ch}/keys/PATH`, {method: 'PUT', headers: h, body: '{"value":"x"}'})).status, 400);
-    assert.equal((await fetch(`${ch}/rules?path=channel.yaml`, {method: 'PUT', headers: h, body: '{"text":"x"}'})).status, 403);
-    assert.equal((await fetch(`${ch}/rules?path=CLAUDE.md`, {method: 'PUT', headers: h, body: JSON.stringify({text: '# Rules\n- Never say smash that'})})).status, 200);
+    assert.equal((await fetch(`${ch}/instructions`, {method: 'PUT', headers: h, body: JSON.stringify({text: '# Rules\n- Never say smash that'})})).status, 200);
     assert.match(readFileSync(join(ws, 'kitchenphysics/CLAUDE.md'), 'utf8'), /smash that/);
     const prof = {...s.profile, audience: {...s.profile.audience, niche: 'cooking science'}};
     assert.equal((await fetch(`${ch}/profile`, {method: 'PUT', headers: h, body: JSON.stringify(prof)})).status, 200);
     assert.equal((await fetch(`${ch}/profile`, {method: 'PUT', headers: h, body: JSON.stringify({...prof, baseLanguage: 'fr'})})).status, 400);
-    const skills = await (await fetch(`${base}/skills?channel=kitchenphysics`)).json();
-    assert.ok(skills.skills.some((x: {name: string}) => x.name === 'video-visuals'));
+    assert.equal((await fetch(`${ch}/models`, {method: 'PUT', headers: h, body: JSON.stringify({...s.models, story: 'sonnet'})})).status, 200);
+    assert.equal((await fetch(`${ch}/models`, {method: 'PUT', headers: h, body: JSON.stringify({...s.models, images: 'dall-e'})})).status, 400);
+    // A new video starts from its first message; without Claude it is refused, and the folder still names the video.
+    const nv = await fetch(`${ch}/videos`, {method: 'POST', headers: h, body: JSON.stringify({text: 'Why do bridges sing in the wind?'})});
+    assert.match((await nv.json()).warning, /Claude/);
+    assert.ok(existsSync(join(ws, 'kitchenphysics/videos/why-do-bridges-sing-in-the-wind/brief.md')));
+    const v = await (await fetch(`${ch}/videos/why-do-bridges-sing-in-the-wind`)).json();
+    assert.equal(v.title, 'Why do bridges sing in the wind?');
+    assert.equal(v.steps[0].state, 'done');
+    assert.equal(v.steps[1].state, 'now');
+    const an = await (await fetch(`${ch}/analytics`)).json();
+    assert.ok(an.videos.some((x: {slug: string}) => x.slug === 'why-do-bridges-sing-in-the-wind'));
+    assert.equal(an.totals.spentThisMonthUsd, 0);
   } finally { srv.kill(); }
 });

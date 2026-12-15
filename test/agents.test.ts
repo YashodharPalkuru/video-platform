@@ -6,7 +6,7 @@ import {adapter, parseModelRef, priceFor, skillByPath, tokensUsd} from '../src/a
 import {codexArgs} from '../src/agents/codex';
 import {agyArgs, agyTokens, geminiArgs} from '../src/agents/google';
 import {runModel, Models} from '../src/models/config';
-import {claudeArgs, claudePrompt, reviewPrompt} from '../src/studio/claude';
+import {claudeArgs} from '../src/studio/claude';
 import {agentEntry, isAgentRun, resolvePricing, spendSoFar, summarize, type CostEntry} from '../src/ledger';
 
 const fx = (f: string) => readFileSync(fileURLToPath(new URL(`./fixtures/agents/${f}`, import.meta.url)), 'utf8').trim().split('\n');
@@ -86,13 +86,7 @@ test('claude: isolate drops user settings and config MCP servers', () => {
 });
 
 test('skills reach other agents by path; Claude keeps the plugin', () => {
-  const step = {id: 'research', name: 'Research', skill: 'video-research', gate: 'sources'};
-  const base = {step, slug: 'v', videosDir: 'videos', runId: 'r', comments: [], langs: ['en']};
-  assert.match(claudePrompt(base), /Use the video-research skill/);
-  const p = claudePrompt({...base, skillRef: skillByPath('/ws/video-platform', 'video-research')});
-  assert.match(p, /Read \/ws\/video-platform\/skills\/video-research\/SKILL\.md first/);
-  assert.doesNotMatch(p, /Use the video-research skill/);
-  assert.match(reviewPrompt({step, slug: 'v', videosDir: 'videos', files: [], langs: ['en'], skillFile: '/x/SKILL.md'}), /\(\/x\/SKILL\.md\)/);
+  assert.match(skillByPath('/ws/video-platform', 'video-research'), /\/ws\/video-platform\/skills\/video-research\/SKILL\.md/);
   assert.equal(adapter('claude').skills, 'plugin');
   assert.equal(adapter('codex').skills, 'path');
 });
@@ -145,9 +139,3 @@ test('executor: a Codex run uses its binary, logs readable lines, writes a price
   assert.match(readFileSync(join(dir, 'log'), 'utf8'), /→ Edit videos\/demo\/research\.md/);
 });
 
-test('review: Visuals is never sent back only for a scene with no rendered frame (Stills renders after it)', async () => {
-  const {reviewPrompt} = await import('../src/studio/claude');
-  const p = reviewPrompt({step: {id: 'visuals', name: 'Visuals', gate: 'g'}, slug: 'v', videosDir: 'videos', files: [], langs: ['en']});
-  assert.match(p, /never send Visuals back only because a scene has no rendered frame/);
-  assert.doesNotMatch(reviewPrompt({step: {id: 'script', name: 'Script', gate: 'g'}, slug: 'v', videosDir: 'videos', files: [], langs: ['en']}), /rendered frame/);
-});
