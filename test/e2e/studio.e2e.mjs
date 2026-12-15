@@ -1477,6 +1477,40 @@ describe('vp studio e2e', {skip}, () => {
       assert.equal(m.status, 1);
       assert.match(m.stdout + m.stderr, /paid: add --confirm/);
     });
+    it('explainer scenes: a shot\'s Remotion scene renders to frames (props: duration and the shot\'s words), and the build plays them as the shot\'s picture', {timeout: 300000}, () => {
+      const shotsF = join(chan, 'videos', SLUG, 'shots.json'), before = readFileSync(shotsF, 'utf8');
+      const proj = join(chan, 'scenes');
+      mkdirSync(join(proj, 'node_modules', '.bin'), {recursive: true}); mkdirSync(join(proj, 'src'), {recursive: true});
+      writeFileSync(join(proj, 'package.json'), '{"name": "scenes", "private": true}');
+      writeFileSync(join(proj, 'src', 'index.ts'), '// fake');
+      // A stand-in remotion: records its arguments, writes 3 pure red frames.
+      writeFileSync(join(proj, 'node_modules', '.bin', 'remotion'), `#!/bin/sh\necho "$@" > "${join(proj, 'args.txt')}"\nmkdir -p "$4"\nfor i in 0 1 2; do ffmpeg -v error -y -f lavfi -i color=c=red:s=1920x1080 -frames:v 1 "$4/element-$i.png"; done\n`, {mode: 0o755});
+      try {
+        const sh = JSON.parse(before);
+        assert.equal(vp('explainer', 'scenes', SLUG).status, 1, 'no shot has a scene yet');
+        sh.shots[0].scene = 'spin';
+        writeFileSync(shotsF, JSON.stringify(sh));
+        const r = vp('explainer', 'scenes', SLUG);
+        assert.equal(r.status, 0, r.stderr + r.stdout);
+        assert.match(r.stdout, /3 frames -> videos\/turbine-blades\/scenes\/spin/);
+        const args = readFileSync(join(proj, 'args.txt'), 'utf8');
+        assert.match(args, /^render src\/index\.ts spin \S+scenes\/spin\.rendering --sequence/);
+        const props = JSON.parse(args.match(/--props=(\{.*\})/)[1]);
+        assert.equal(props.shot, sh.shots[0].id);
+        assert.ok(props.duration > 0 && props.words.length > 1 && props.words.every(([w, t]) => typeof w === 'string' && t >= 0 && t < props.duration));
+        const b = vp('explainer', 'build', SLUG, '--draft');
+        assert.equal(b.status, 0, b.stderr);
+        const px = execFileSync('ffmpeg', ['-v', 'error', '-ss', '0.5', '-i', join(chan, 'out', SLUG, 'en', `${SLUG}-en-draft.mp4`), '-frames:v', '1', '-vf', 'crop=8:8:0:0,scale=1:1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']);
+        assert.ok(px[0] > 200 && px[1] < 60 && px[2] < 60, `the first shot plays the red scene, got ${[...px]}`);
+        sh.shots[0].scene = 'nope';
+        writeFileSync(shotsF, JSON.stringify(sh));
+        assert.match(vp('explainer', 'build', SLUG, '--draft').stderr, /scene nope is not rendered yet/);
+      } finally {
+        writeFileSync(shotsF, before);
+        rmSync(proj, {recursive: true, force: true}); rmSync(join(chan, 'videos', SLUG, 'scenes'), {recursive: true, force: true});
+        rmSync(join(chan, 'out', SLUG, 'en', `${SLUG}-en-draft.mp4`), {force: true});
+      }
+    });
     it('explainer voice is refused without --confirm (nothing spent)', () => {
       const r = vp('explainer', 'voice', SLUG, '--voice', 'nPczCjzI2devNBz1zQrb');
       assert.equal(r.status, 1);

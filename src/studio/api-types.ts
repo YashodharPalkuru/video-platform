@@ -17,8 +17,8 @@ export type PickOption = {id: string; title: string; body?: string; note?: strin
   audit?: number};
 export type ShowItem = {path: string; caption?: string; kind?: 'image' | 'video' | 'audio'};
 /** Long steps Claude hands to the studio instead of waiting on them in its own shell. */
-export type RunTool = 'build' | 'draft' | 'images' | 'shorts' | 'sheet';
-export const RUN_TOOLS: RunTool[] = ['build', 'draft', 'images', 'shorts', 'sheet'];
+export type RunTool = 'build' | 'draft' | 'images' | 'shorts' | 'sheet' | 'scenes';
+export const RUN_TOOLS: RunTool[] = ['build', 'draft', 'images', 'shorts', 'sheet', 'scenes'];
 export type ChatBlock =
   | {kind: 'pick'; step?: string; question?: string; options: PickOption[]; picked?: string}
   | {kind: 'show'; items: ShowItem[]}

@@ -26,7 +26,7 @@ export const directorPrompt = (i: DirectorInput) => {
 };
 
 /** Long renders go to the studio as jobs, so the owner's chat never sits on a sleep. */
-const RUN_RULE = 'Long steps (build, draft, painting images, Shorts, contact sheet) go to the studio: end your message with a run block (a fence: ```run, then {"tool": "build"} on its own line, then ```), never a sleep that waits on a render; the studio tells you when it ends.';
+const RUN_RULE = 'Long steps (build, draft, painting images, rendering 3D scenes, Shorts, contact sheet) go to the studio: end your message with a run block (a fence: ```run, then {"tool": "build"} on its own line, then ```), never a sleep that waits on a render; the studio tells you when it ends.';
 const BLOCK = /```(pick|show|publish|run)[^\n]*\n([\s\S]*?)\n```/g;
 const str = (x: unknown, n = 4000) => (typeof x === 'string' ? x.slice(0, n) : undefined);
 /** Paths stay inside the channel: relative, no "..", no absolute paths (a "../../out/..." render path is allowed one level up to the channel root). */

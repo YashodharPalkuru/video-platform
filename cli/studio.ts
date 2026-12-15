@@ -317,6 +317,7 @@ const runsOf = (slug: string, only?: string): Record<RunTool, {label: string; ar
   images: {label: only ? `Paint images ${only}` : 'Paint the images', args: ['explainer', 'images', slug, ...(only ? ['--only', only] : [])]},
   shorts: {label: 'Cut the Shorts', args: ['explainer', 'shorts', slug, ...(only ? ['--only', only] : [])]},
   sheet: {label: 'Contact sheet', args: ['explainer', 'sheet', slug]},
+  scenes: {label: only ? `Render scenes ${only}` : 'Render 3D scenes', args: ['explainer', 'scenes', slug, ...(only ? ['--only', only] : [])]},
 });
 const firstChars = (p: string, n: number) => { try { const t = readFileSync(p, 'utf8').trim(); return t.length > n ? `${t.slice(0, n).trimEnd()}…` : t; } catch { return undefined; } };
 const stepDetail = (root: string, ch: Channel, slug: string, id: string): StepDetail => {

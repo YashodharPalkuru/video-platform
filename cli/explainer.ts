@@ -11,6 +11,7 @@
  *   vp explainer music <slug>                   the channel's music library (music/library.json): file, length, licence
  *   vp explainer music <slug> --use <file>      the video's soundtrack (music.json): the build uses it, the publish step credits it
  *   vp explainer music <slug> --make "<brief>" [--seconds 180] --confirm   a new instrumental track from ElevenLabs Music (paid)
+ *   vp explainer scenes <slug> [--only a,b]     render shots' 3D scenes (shot "scene": a composition in the channel's Remotion project scenes/) to frames
  *   vp explainer audit <slug> [--round N]       blind audit of the built video: frames + sheets, 3 fresh Claude auditors (your plan), medians
  *   vp explainer build <slug> [--draft]          the video: out/<slug>/<lang>/<slug>-<lang>.mp4 + .srt
  *   vp explainer shorts <slug> [--only <id>]     vertical cuts from shorts/cuts.json: out/<slug>/shorts/
@@ -178,6 +179,48 @@ switch (sub) {
       mkdirSync(dirname(out), {recursive: true});
       py(['short', '--dir', f.dir, '--cut', String(c.id), '--long', f.video, '--out', out]);
     }
+    break;
+  }
+  case 'scenes': {
+    // Each shot with a "scene" is rendered by the channel's Remotion project (scenes/, or channel.yaml explainer.scenes)
+    // to PNG frames the build plays as that shot's picture. The composition gets {shot, duration, words} as props
+    // (words: [word, seconds into the shot]) and should take its length from duration (calculateMetadata).
+    const s = shotList(); needVoice();
+    const only = arg('only')?.split(',').map((x) => x.trim()).filter(Boolean);
+    const todo = s.shots.filter((x) => x.scene && (!only || only.includes(x.id) || only.includes(x.scene!)));
+    if (!todo.length) die(only ? `no shot with a scene matches ${only.join(',')}` : 'no shot has a "scene" yet');
+    const proj = resolve((ch as {explainer?: {scenes?: string}}).explainer?.scenes ?? 'scenes');
+    if (!existsSync(join(proj, 'package.json'))) die(`no Remotion project at ${proj} (package.json): make one there, or set explainer.scenes in channel.yaml`);
+    const bin = join(proj, 'node_modules', '.bin', process.platform === 'win32' ? 'remotion.cmd' : 'remotion');
+    if (!existsSync(bin)) die(`Remotion is not installed in ${proj}: run npm install there once`);
+    const entry = ['src/index.ts', 'src/index.tsx', 'src/index.js'].find((e) => existsSync(join(proj, e))) ?? die(`no src/index.ts in ${proj}`);
+    const times = new Map((readJson(f.times) as [string, number, number][]).map(([id, a, b]) => [id, [a, b] as const]));
+    const words: [string, number][] = [];
+    if (existsSync(f.alignment)) {
+      const al = readJson(f.alignment) as Alignment;
+      let cur = '', t0 = 0;
+      al.characters.forEach((c, i) => {
+        if (/\s/.test(c)) { if (cur) words.push([cur, t0]); cur = ''; return; }
+        if (!cur) t0 = al.character_start_times_seconds[i];
+        cur += c;
+      });
+      if (cur) words.push([cur, t0]);
+    }
+    for (const sh of todo) {
+      const span = times.get(sh.id) ?? die(`shot ${sh.id} has no timing: vp explainer times ${slug}`);
+      const duration = Math.round((span[1] - span[0]) * 1000) / 1000;
+      const props = {shot: sh.id, duration, words: words.filter(([, t]) => t >= span[0] && t < span[1]).map(([w, t]) => [w, Math.round((t - span[0]) * 1000) / 1000])};
+      const out = resolve(f.dir, 'scenes', sh.scene!), tmp = `${out}.rendering`;
+      rmSync(tmp, {recursive: true, force: true});
+      console.log(`== ${sh.scene} (shot ${sh.id}, ${duration.toFixed(1)} s)`);
+      const r = spawnSync(bin, ['render', entry, sh.scene!, tmp, '--sequence', '--image-format=png', '--gl=angle', '--concurrency=4', `--props=${JSON.stringify(props)}`], {cwd: proj, stdio: 'inherit'});
+      if (r.status !== 0) { rmSync(tmp, {recursive: true, force: true}); die(`Remotion could not render ${sh.scene} (exit ${r.status})`); }
+      // Swap in only when the whole render worked: a stopped render keeps the old frames.
+      rmSync(out, {recursive: true, force: true});
+      renameSync(tmp, out);
+      console.log(`  ${readdirSync(out).filter((x) => x.endsWith('.png')).length} frames -> ${relative(process.cwd(), out)}`);
+    }
+    console.log(`ok ${todo.length} scene${todo.length > 1 ? 's' : ''} rendered`);
     break;
   }
   case 'audit': {
