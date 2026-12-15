@@ -8,6 +8,9 @@
  *   vp explainer image <slug> --out <rel.png> --prompt "..." [--ref <rel.png>]...   one image (owner's plan: Codex, or agy per explainer.images)
  *   vp explainer images <slug> [--only <id,id>]  every shot image that is missing (from shots.json picture + look)
  *   vp explainer sheet <slug>                    16-frame contact sheet, for Claude to check before the owner sees it
+ *   vp explainer music <slug>                   the channel's music library (music/library.json): file, length, licence
+ *   vp explainer music <slug> --use <file>      the video's soundtrack (music.json): the build uses it, the publish step credits it
+ *   vp explainer music <slug> --make "<brief>" [--seconds 180] --confirm   a new instrumental track from ElevenLabs Music (paid)
  *   vp explainer build <slug> [--draft]          the video: out/<slug>/<lang>/<slug>-<lang>.mp4 + .srt
  *   vp explainer shorts <slug> [--only <id>]     vertical cuts from shorts/cuts.json: out/<slug>/shorts/
  *   vp explainer setup                           the Python it needs (Pillow), in a private folder
@@ -33,7 +36,7 @@ const [sub, ...rest] = argv;
 const arg = (k: string) => { const i = rest.indexOf(`--${k}`); return i >= 0 ? rest[i + 1] : undefined; };
 const many = (k: string) => rest.flatMap((a, i) => (a === `--${k}` && rest[i + 1] ? [rest[i + 1]] : []));
 const flag = (k: string) => rest.includes(`--${k}`);
-const VALUED = new Set(['--voice', '--out', '--prompt', '--ref', '--only', '--lang']);
+const VALUED = new Set(['--voice', '--out', '--prompt', '--ref', '--only', '--lang', '--use', '--make', '--seconds']);
 const pos = rest.filter((a, i) => !a.startsWith('--') && !VALUED.has(rest[i - 1]));
 const die = (m: string): never => { console.error(m); process.exit(1); };
 const VENV = process.env.VP_EXPLAINER_VENV ?? join(homedir(), '.cache', 'video-platform', 'explainer-py');
@@ -60,7 +63,7 @@ const shotList = () => {
 switch (sub) {
   case 'status': {
     if (!existsSync(f.dir)) die(`no video ${slug} (${f.dir} does not exist)`);
-    const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson') => { const p = f[k]; return existsSync(p) ? readFileSync(p, 'utf8') : undefined; };
+    const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music') => { const p = f[k]; return existsSync(p) ? readFileSync(p, 'utf8') : undefined; };
     const steps = stepViews(f, existsSync, read, (p) => (existsSync(p) ? statSync(p).mtimeMs : 0));
     if (flag('json')) console.log(JSON.stringify(steps, null, 1));
     else for (const s of steps) console.log(`${s.state === 'done' ? '✓' : s.state === 'now' ? '→' : ' '} ${s.name.padEnd(8)} ${s.kind === 'you' ? 'you pick' : 'auto    '} ${s.detail ?? ''}`);
@@ -151,7 +154,10 @@ switch (sub) {
     mkdirSync(dirname(out), {recursive: true});
     // Sounds from channel.yaml `sounds` (files under public/): a bed named music, bed or focus, and a whoosh.
     const sound = (id: string) => { const e = ch.sounds[id]; const file = typeof e === 'string' ? e : e?.file; return file && existsSync(resolve(PUBLIC(), file)) ? resolve(PUBLIC(), file) : undefined; };
-    const music = sound('music') ?? sound('bed') ?? sound('focus'), whoosh = sound('whoosh');
+    // The video's own soundtrack (the Soundtrack step) first; else a channel bed from channel.yaml sounds.
+    const own = existsSync(f.music) ? resolve(readJson(f.music).file) : undefined;
+    if (own && !existsSync(own)) die(`the soundtrack ${own} is missing (music.json): put it back or pick another (vp explainer music ${slug})`);
+    const music = own ?? sound('music') ?? sound('bed') ?? sound('focus'), whoosh = sound('whoosh');
     const t0 = Date.now();
     py(['build', '--dir', f.dir, '--out', out, ...(flag('draft') ? ['--draft'] : ['--srt', f.captions]), ...(music ? ['--music', music] : []), ...(whoosh ? ['--whoosh', whoosh] : [])]);
     appendCostEntry(ledger, {at: new Date().toISOString(), provider: 'render', kind: 'render', slug, lang, scene: flag('draft') ? 'draft' : 'final', seconds: Math.round((Date.now() - t0) / 1000)});
@@ -171,6 +177,52 @@ switch (sub) {
     }
     break;
   }
+  case 'music': {
+    // The library: audio files under music/ with music/library.json saying where each came from and its licence.
+    const lib = resolve('music'), libF = join(lib, 'library.json');
+    type Track = {file: string; title?: string; source?: string; url?: string; licence?: string; credit?: string; mood?: string};
+    const known: Track[] = existsSync(libF) ? (readJson(libF).tracks ?? []) : [];
+    const meta = (file: string) => known.find((t) => t.file === file) ?? {file};
+    const seconds = (p: string) => { const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', p], {encoding: 'utf8'}); return Math.round(Number(r.stdout) || 0); };
+    const use = (file: string) => {
+      const t = meta(file);
+      writeFileSync(f.music, JSON.stringify({file: `music/${file}`, title: t.title ?? basename(file).replace(/\.[^.]+$/, ''), ...(t.source ? {source: t.source} : {}), ...(t.url ? {url: t.url} : {}),
+        ...(t.licence ? {licence: t.licence} : {}), ...(t.credit ? {credit: t.credit} : {}), at: new Date().toISOString()}, null, 1) + '\n');
+      console.log(`ok the soundtrack is music/${file}${t.credit ? ` (credit in the description: ${t.credit})` : ''}`);
+    };
+    if (arg('make') !== undefined) {
+      const brief = arg('make')!.trim();
+      if (!brief) die('--make "<what the music should feel like>"');
+      const secs = Math.min(600, Math.max(30, Number(arg('seconds') ?? 180)));
+      if (!flag('confirm')) die(`a ${secs}-second track from ElevenLabs Music is paid: add --confirm (the studio does this on your click)`);
+      const key = process.env.ELEVENLABS_API_KEY || die('no ELEVENLABS_API_KEY: add it in the studio (Setup, Keys) or the channel .env');
+      const r = await fetch(`${process.env.ELEVENLABS_API_BASE ?? 'https://api.elevenlabs.io'}/v1/music?output_format=mp3_44100_128`, {method: 'POST', headers: {'xi-api-key': key, 'content-type': 'application/json'},
+        body: JSON.stringify({prompt: `${brief}. Instrumental background score for a narrated documentary explainer: steady, no vocals, no sudden drops, loops cleanly.`, music_length_ms: secs * 1000, force_instrumental: true})});
+      if (r.status === 402) die('ElevenLabs says payment required: music needs a paid plan');
+      if (!r.ok) die(`ElevenLabs ${r.status}: ${(await r.text()).slice(0, 300)}`);
+      const file = `made/${slug}-${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}.mp3`;
+      mkdirSync(join(lib, 'made'), {recursive: true});
+      writeFileSync(join(lib, file), Buffer.from(await r.arrayBuffer()));
+      const track: Track = {file, title: `Made for ${slug}: ${brief.slice(0, 60)}`, source: 'ElevenLabs Music', licence: 'ElevenLabs paid plan (generated for this channel)', mood: brief.slice(0, 200)};
+      writeFileSync(libF, JSON.stringify({tracks: [...known, track]}, null, 1) + '\n');
+      appendCostEntry(ledger, {at: new Date().toISOString(), provider: 'elevenlabs', kind: 'music', slug, lang, seconds: secs, model: 'music_v1'});
+      use(file);
+      break;
+    }
+    if (arg('use')) {
+      const file = arg('use')!.replace(/^music\//, '');
+      if (file.includes('..') || !existsSync(join(lib, file))) die(`no music/${file}`);
+      use(file);
+      break;
+    }
+    if (!existsSync(lib)) die('no music/ folder in the channel yet: download tracks into music/ and note each one in music/library.json ({"tracks": [{"file", "title", "source", "url", "licence", "credit"}]})');
+    const files = readdirSync(lib, {recursive: true, encoding: 'utf8'}).filter((x) => /\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(x)).sort();
+    if (!files.length) die('music/ has no audio files yet');
+    const rows = files.map((x) => ({...meta(x), seconds: seconds(join(lib, x))}));
+    if (flag('json')) console.log(JSON.stringify(rows, null, 1));
+    else for (const t of rows) console.log(`${t.file}  ${Math.floor(t.seconds / 60)}:${String(t.seconds % 60).padStart(2, '0')}  ${t.licence ?? '(licence not noted: ask the owner where it came from)'}${t.credit ? `  credit: ${t.credit}` : ''}${t.mood ? `  · ${t.mood}` : ''}`);
+    break;
+  }
   default: die(`vp explainer: unknown "${sub}" (vp explainer --help)`);
 }
 
@@ -179,7 +231,7 @@ function cost(kind: 'voice' | 'audition', chars: number, voice: string) {
   appendCostEntry(ledger, {at: new Date().toISOString(), provider: 'elevenlabs', kind, slug: kind === 'voice' ? slug : 'audition', lang, voice, chars, credits: chars, model: 'eleven_multilingual_v2'});
 }
 async function tts(text: string, voice: string): Promise<{audio_base64: string; alignment: Alignment}> {
-  const key = process.env.ELEVENLABS_API_KEY ?? die('no ELEVENLABS_API_KEY: add it in the studio (Setup, Keys) or the channel .env');
+  const key = process.env.ELEVENLABS_API_KEY || die('no ELEVENLABS_API_KEY: add it in the studio (Setup, Keys) or the channel .env');
   const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}/with-timestamps?output_format=mp3_44100_128`, {
     method: 'POST', headers: {'xi-api-key': key, 'content-type': 'application/json'}, body: JSON.stringify({text, model_id: 'eleven_multilingual_v2'})});
   if (r.status === 402) die('ElevenLabs says payment required: library voices need a paid plan (premade voices work on the free plan)');

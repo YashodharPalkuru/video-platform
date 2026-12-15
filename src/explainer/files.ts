@@ -10,7 +10,7 @@ export const explainerFiles = (videos: string, out: string, slug: string, lang =
     look: `${v}/look.json`, overlays: `${v}/overlays.py`, images: `${v}/images`, prompts: `${v}/images/prompts.tsv`,
     voice: `${v}/voice/voice.mp3`, alignment: `${v}/voice/alignment.json`, times: `${v}/voice/shot-times.json`, voiceJson: `${v}/voice/voice.json`,
     picks: `${v}/picks.json`, pack: `${v}/publish/pack.md`, thumbnail: `${v}/publish/thumbnail.png`, record: `${v}/publish/youtube.json`,
-    cuts: `${v}/shorts/cuts.json`,
+    cuts: `${v}/shorts/cuts.json`, music: `${v}/music.json`,
     video: `${out}/${slug}/${lang}/${slug}-${lang}.mp4`, draft: `${out}/${slug}/${lang}/${slug}-${lang}-draft.mp4`,
     captions: `${out}/${slug}/${lang}/${slug}-${lang}.srt`, sheet: `${out}/${slug}/${lang}/sheet.png`,
     short: (id: string) => `${out}/${slug}/shorts/${slug}-short-${id}.mp4`,

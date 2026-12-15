@@ -182,9 +182,11 @@ function Block({b, i, v, file, zoom, busy, onPick, onPublish, stale: newer, repl
               {o.audio ? <audio src={file(o.audio)} controls preload="none" /> : null}
               {o.note ? <span className="mono sm">{o.note}</span> : null}
               {o.voice && !b.picked && !stale ? <span className="mono sm">Picking makes the full voice (paid)</span> : null}
+              {o.music && !b.picked && !stale ? <span className="mono sm">Picking makes this track with ElevenLabs Music (paid)</span> : null}
               {!b.picked && !stale ? (
                 <button className={`btn${o.recommended ? ' red' : ''}`} disabled={busy || !!sending}
-                  onClick={() => { if (o.voice && !confirm(`Make the full voice with "${o.title}"? This uses your ElevenLabs credits.`)) return; setSending(o.id); onPick(i, o); }}>
+                  onClick={() => { if (o.voice && !confirm(`Make the full voice with "${o.title}"? This uses your ElevenLabs credits.`)) return;
+                    if (o.music && !confirm(`Make a new track with ElevenLabs Music ("${o.title}")? This uses your ElevenLabs credits.`)) return; setSending(o.id); onPick(i, o); }}>
                   {sending === o.id ? 'Sending…' : o.approve ? 'Approve' : 'Pick this'}
                 </button>
               ) : null}
