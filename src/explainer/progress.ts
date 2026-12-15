@@ -4,12 +4,13 @@
  * steps Claude and the tools do alone. Browser-safe: the server passes `has`.
  */
 import type {ExplainerFiles} from './files';
+import {auditLine} from './audit';
 
 export type StepKind = 'you' | 'auto';
 export type ChatStep = {id: string; name: string; kind: StepKind; done: (f: ExplainerFiles, has: Has) => boolean; detail: (f: ExplainerFiles, read: Read) => string | undefined};
 type Has = (path: string) => boolean;
 /** Reads one of the video's files by its key in ExplainerFiles (picks, facts, shots, cuts). */
-type Read = (key: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music') => string | undefined;
+type Read = (key: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop') => string | undefined;
 /** When a file last changed (ms), 0 when missing: a later step made before an earlier one changed is out of date. */
 type Age = (path: string) => number;
 const picked = (read: Read, step: string) => { try { return JSON.parse(read('picks') ?? '{}')[step]; } catch { return undefined; } };
@@ -26,6 +27,7 @@ export const CHAT_STEPS: ChatStep[] = [
   {id: 'images', name: 'Images', kind: 'auto', done: () => false, detail: () => undefined},
   {id: 'build', name: 'Build', kind: 'auto', done: (f, has) => has(f.video) || has(f.draft), detail: () => 'Timing, motion, sound'},
   {id: 'review', name: 'Review', kind: 'you', done: () => false, detail: () => 'Watch and react'},
+  {id: 'audit', name: 'Audit', kind: 'you', done: () => false, detail: (_f, read) => { let l; try { l = JSON.parse(read('auditLoop') ?? ''); } catch { /* none */ } return auditLine(l, !!picked(read, 'audit')?.skipped); }},
   {id: 'publish', name: 'Publish', kind: 'you', done: (f, has) => has(f.record), detail: () => 'Title, thumbnail, upload'},
   {id: 'shorts', name: 'Shorts', kind: 'you', done: (f, has) => has(f.cuts), detail: (_f, read) => { try { return `${JSON.parse(read('cuts') ?? '').cuts.length} cuts`; } catch { return undefined; } }},
 ];
@@ -66,7 +68,7 @@ export const chatStepOf = (messages: {role: string; status?: string; round?: num
 /** What each step is made from. A step redone makes every step after it in this graph out of date. */
 export const STEP_FROM: Record<string, string[]> = {
   topic: [], facts: ['topic'], story: ['facts'], shots: ['story'], voice: ['shots'], look: ['topic'],
-  music: ['story'], images: ['shots', 'look'], build: ['voice', 'images', 'music'], review: ['build'], publish: ['review'], shorts: ['build'],
+  music: ['story'], images: ['shots', 'look'], build: ['voice', 'images', 'music'], review: ['build'], audit: ['review'], publish: ['review'], shorts: ['build'],
 };
 /** Every step that depends on `id`, in rail order. */
 export const downstreamOf = (id: string): string[] => {
@@ -118,6 +120,7 @@ export const stepViews = (f: ExplainerFiles, has: Has, read: Read, age?: Age): S
   return CHAT_STEPS.map((s) => {
     const done = s.id === 'images' ? imgs.length > 0 && imgs.every((i) => has(`${f.dir}/${i}`))
       : s.id === 'review' ? !!picks.review
+      : s.id === 'audit' ? !!picks.audit || has(f.record)
       : s.done(f, has) && !stale.has(s.id);
     const uniq = [...new Set(imgs)];
     const detail = stale.has(s.id) ? (s.id === 'voice' ? 'The script changed: make the voice again' : s.id === 'build' ? 'Changed since the last build: build again' : 'The story changed: redo the shots')

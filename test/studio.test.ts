@@ -10,6 +10,7 @@ import {discover} from '../src/studio/workspace';
 import {claudeArgs, claudeEnv, readStreamLine} from '../src/studio/claude';
 import {directorPrompt, parseDirector, pickMessage, safeRel} from '../src/studio/director';
 import {explainerFiles} from '../src/explainer/files';
+import {auditLine, auditorBrief, median, panelScores, sampleEvery, scoresOf} from '../src/explainer/audit';
 import {chatStepOf, holdAt, narrationKey, railLine, STEP_FROM, stepViews} from '../src/explainer/progress';
 import {ShotList, shotProblems} from '../src/explainer/shots';
 import {shotTimes} from '../src/explainer/timing';
@@ -251,4 +252,29 @@ test('soundtrack: its own step after the look; a soundtrack newer than the build
   assert.equal(b.find((s) => s.id === 'music')!.detail, 'Calm piano');
   assert.equal(b.find((s) => s.id === 'build')!.stale, true);
   assert.deepEqual(STEP_FROM.build, ['voice', 'images', 'music']);
+});
+
+test('audit: scores from the report block, the panel median, frame spacing, the rail line; the step is optional and done when skipped or published', () => {
+  const rep = (n: number) => `Verdict.\n\`\`\`scores\n{"legibility": ${n}, "overall": ${n}, "junk": "x"}\n\`\`\``;
+  assert.deepEqual(scoresOf(rep(7)), {legibility: 7, overall: 7});
+  assert.equal(scoresOf('no block'), undefined);
+  assert.deepEqual(panelScores([rep(5), rep(8), 'none', rep(6)]), {legibility: 6, overall: 6});
+  assert.equal(median([1, 2, 3, 10]), 2.5);
+  assert.equal(sampleEvery(80), 1);
+  assert.equal(sampleEvery(720), 6);
+  assert.equal(auditLine(undefined, true), 'Skipped');
+  assert.equal(auditLine({loops: 2, round: 2, phase: 'fixing', rounds: [{round: 1, overall: 6, scores: {}, reports: [], at: ''}, {round: 2, overall: 7.5, scores: {}, reports: [], at: ''}], at: ''}, false), 'Fixing, loop 2 of 2 · 6.0 → 7.5');
+  assert.match(auditorBrief({seconds: 720, every: 6, frames: 'f', count: 120, sheets: ['s1'], video: 'v.mp4', scratch: 'x', narration: 'n', round: 1}), /one every 6 s[\s\S]*```scores/);
+  const f = explainerFiles('videos', 'out', 'v', 'en');
+  const all = new Set([f.brief, f.facts, f.story, f.shots, f.voice, f.times, f.look, f.music, f.video, `${f.dir}/images/a.png`]);
+  const sh = JSON.stringify({shots: [{id: '1', line: 'a', image: 'images/a.png'}]});
+  const rail = (picks: object) => stepViews(f, (p) => all.has(p), (k) => (k === 'picks' ? JSON.stringify(picks) : k === 'shots' ? sh : undefined));
+  const ids = rail({}).map((s) => s.id);
+  assert.deepEqual(ids.slice(ids.indexOf('review'), ids.indexOf('review') + 3), ['review', 'audit', 'publish']);
+  assert.equal(rail({review: {title: 'ok'}}).find((s) => s.id === 'audit')!.state, 'now');
+  const skipped = rail({review: {title: 'ok'}, audit: {title: 'Skip', skipped: true}}).find((s) => s.id === 'audit')!;
+  assert.equal(skipped.state, 'done');
+  assert.equal(skipped.detail, 'Skipped');
+  all.add(f.record);
+  assert.equal(rail({review: {title: 'ok'}}).find((s) => s.id === 'audit')!.state, 'done');
 });

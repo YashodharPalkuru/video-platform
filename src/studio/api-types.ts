@@ -12,7 +12,9 @@ export type PickOption = {id: string; title: string; body?: string; note?: strin
   /** Soundtrack step: a brief for a new ElevenLabs Music track (picking it makes the paid track). */
   music?: string;
   /** Review step: picking it approves the video as it is. */
-  approve?: boolean};
+  approve?: boolean;
+  /** Audit step: how many loops of blind audit and fixes to run (0 = skip the audit). */
+  audit?: number};
 export type ShowItem = {path: string; caption?: string; kind?: 'image' | 'video' | 'audio'};
 /** Long steps Claude hands to the studio instead of waiting on them in its own shell. */
 export type RunTool = 'build' | 'draft' | 'images' | 'shorts' | 'sheet';

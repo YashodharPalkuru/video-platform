@@ -9,6 +9,8 @@
  *   contains "SLOW"   -> waits 20 s before answering (to test busy / stop)
  *   contains "FAIL"   -> answers with an error result
  *   contains "RUNDRAFT" -> hands a draft build to the studio (a run block)
+ *   an auditor's brief (--output-format text) -> a plain report with a scores block (round 1 scores 6, later rounds 8)
+ *   "Read every report" (an audit round ended) -> fixes, then a run block build
  *   otherwise         -> a short answer with a review pick card (3 options, b recommended)
  */
 import {appendFileSync} from 'node:fs';
@@ -36,6 +38,11 @@ const prompt = stdinMode ? String(first?.message?.content ?? '') : i >= 0 ? args
 const rec = {at: new Date().toISOString(), args, prompt, apiKeyInEnv: !!process.env.ANTHROPIC_API_KEY, authTokenInEnv: !!process.env.ANTHROPIC_AUTH_TOKEN, cwd: process.cwd()};
 if (process.env.FAKE_CLAUDE_LOG) appendFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify(rec) + '\n');
 
+if (args.includes('--output-format') && args[args.indexOf('--output-format') + 1] === 'text' && /auditing a/.test(prompt)) {
+  const n = /This is round [2-9]/.test(prompt) ? 8 : 6;
+  console.log(`Verdict: fine.\n\n| time | issue | severity | fix |\n|---|---|---|---|\n| 3 | label overlaps the blade | high | move the label up |\n\n\`\`\`scores\n{"legibility": ${n}, "overall": ${n}}\n\`\`\``);
+  process.exit(0);
+}
 const resume = args.indexOf('--resume');
 const session = resume >= 0 ? args[resume + 1] : 'fake-session-0001';
 const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
@@ -73,6 +80,7 @@ if (/^CHANNEL_DRAFT/.test(prompt)) await done('Here it is.\n```json\n' + JSON.st
   instructions: '## Who it is for\nCurious adults.\n\n## How we explain\nStart from the real object.'}) + '\n```');
 if (/^INSTRUCTIONS_DRAFT/.test(prompt)) await done('```markdown\n## Who it is for\nRewritten from ' + (/<style_guide/.test(prompt) ? 'the style guides' : 'the brief') + '.\n```');
 if (/^STYLE_GUIDE/.test(prompt)) await done('```markdown\n## At a glance\nA fake study of the example.\n\n## Do this on our channel\n- Open on the object.\n```');
+if (/Read every report/.test(prompt)) await done('Moving the label up in shot 3.\n```run\n{"tool": "build"}\n```');
 if (/RUNDRAFT/.test(prompt)) await done('Building a draft for you.\n```run\n{"tool": "draft"}\n```');
 const pick = {step: 'review', question: 'What should change?', options: [
   {id: 'a', title: 'Slower opening', body: 'Hold the first shot longer.'},
