@@ -78,6 +78,15 @@ search the web and start helpers. It may not commit, push, run anything with `--
 `vp studio --remote` (Tailscale, https, your tailnet login) or `--lan` (same Wi-Fi, paired once by QR code). Setup ›
 Phones and tablets shows the address and code. See [devices.md](devices.md).
 
+## Choosing the voice
+
+At the voice step Claude reads the script, searches the ElevenLabs voice library for narrators that fit (tone,
+pace, accent for your audience) next to your channel's voices and the platform catalogue, and offers five with their
+own samples, best fit first. Searching and the samples cost nothing; samples are kept on this computer
+(`~/.cache/video-platform/voice-previews`) and reused. Ask in the chat for others ("deeper", "an Indian accent") and
+Claude offers five more. Only the full voice, made when you pick, uses credits. From a terminal: `vp voices list`,
+`vp voices find "<what the script needs>"`, `vp voices preview <id>`.
+
 ## A new channel, and learning from example videos
 
 **New channel** starts as a conversation: say (tap the mic) or type what the channel is about, who it is for and what you
