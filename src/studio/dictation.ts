@@ -33,8 +33,11 @@ export const dictationStatus = (): DictationStatus => {
   const bin = whisperBin();
   const model = whisperModel();
   const modelReady = existsSync(model);
-  const install = process.platform === 'darwin' ? 'brew install whisper-cpp' : process.platform === 'win32' ? 'download whisper-bin-x64.zip from github.com/ggml-org/whisper.cpp/releases and put whisper-cli.exe on PATH' : 'build whisper.cpp (github.com/ggml-org/whisper.cpp) and put whisper-cli on PATH';
-  if (!bin) return {ready: false, engine: 'whisper.cpp', bin, model, modelReady, fix: 'Install whisper.cpp, then download the model:', command: `${install} && vp dictation setup`};
+  if (!bin) {
+    if (process.platform === 'darwin') return {ready: false, engine: 'whisper.cpp', bin, model, modelReady, fix: 'Install whisper.cpp (Homebrew), then download the models', command: 'brew install whisper-cpp && vp dictation setup'};
+    if (process.platform === 'win32') return {ready: false, engine: 'whisper.cpp', bin, model, modelReady, fix: 'Download whisper-bin-x64.zip from github.com/ggml-org/whisper.cpp/releases, unzip it, add that folder to PATH, open a new terminal, then download the models', command: 'vp dictation setup'};
+    return {ready: false, engine: 'whisper.cpp', bin, model, modelReady, fix: 'Build whisper.cpp (github.com/ggml-org/whisper.cpp), put whisper-cli on PATH, then download the models', command: 'vp dictation setup'};
+  }
   if (!modelReady) return {ready: false, engine: 'whisper.cpp', bin, model, modelReady, fix: `Download the speech models (about ${WHISPER_MODEL.mb + WHISPER_LIVE.mb} MB) once`, command: 'vp dictation setup'};
   return {ready: true, engine: 'whisper.cpp', bin, model, modelReady};
 };

@@ -349,9 +349,12 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
     const st = claudeNow(!!url.searchParams.get('fresh'));
     const others = (['codex', 'agy'] as const).map((id) => agentStatus(id, WS_DIR));
     const py = existsSync(join(process.env.VP_EXPLAINER_VENV ?? join(process.env.HOME ?? '', '.cache', 'video-platform', 'explainer-py'), 'bin', 'python'));
+    // Commands to copy: `vp` when it is on PATH (installed package), else the way this studio itself was started.
+    const vpCmd = spawnSync(process.platform === 'win32' ? 'where' : 'which', ['vp'], {stdio: 'ignore'}).status === 0 ? 'vp' : `node "${join(PKG, 'cli', 'vp.mjs')}"`;
+    const vpFix = (c?: string) => c?.replace(/\bvp (dictation|explainer) /g, `${vpCmd} $1 `);
     return send(res, 200, {checks: [...machineChecks(st), ...agentChecks(others),
-      (() => { const d = dictationStatus(); return {id: 'dictation', label: 'Dictation (speech-to-text on this computer, whisper.cpp)', ok: d.ready, required: false, detail: d.ready ? 'large-v3-turbo' : undefined, ...(d.ready ? {} : {fix: d.fix, command: d.command})}; })(),
-      {id: 'explainer', label: 'Render engine (Python with Pillow)', ok: py || !!process.env.VP_PYTHON, required: true, ...(py ? {} : {fix: 'Run once in a terminal', command: 'vp explainer setup'})}],
+      (() => { const d = dictationStatus(); return {id: 'dictation', label: 'Dictation (speech-to-text on this computer, whisper.cpp)', ok: d.ready, required: false, detail: d.ready ? 'large-v3-turbo' : undefined, ...(d.ready ? {} : {fix: d.fix, command: vpFix(d.command)})}; })(),
+      {id: 'explainer', label: 'Render engine (Python with Pillow)', ok: py || !!process.env.VP_PYTHON, required: true, ...(py ? {} : {fix: 'Run once in a terminal', command: vpFix('vp explainer setup ')!.trim()})}],
       workspace: WS_DIR, platformVersion: platformPins(PLATFORM).vp_version});
   }
   // The mic: audio from the browser → text, on this computer (whisper.cpp). Nothing leaves the machine.

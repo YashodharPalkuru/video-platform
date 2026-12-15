@@ -282,3 +282,6 @@ button.pic:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
   .composer { padding: 12px 10px 10px 16px; }
 }
 .show video { max-height: 420px; object-fit: contain; background: #000; }
+.cmd { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; max-width: 100%; }
+.cmd code { font-family: 'Space Mono', monospace; font-size: 12px; background: var(--sf2); padding: 4px 8px; border-radius: 6px; overflow-wrap: anywhere; }
+.btn.copy { min-height: 28px; padding: 0 10px; }

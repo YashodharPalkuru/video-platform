@@ -122,7 +122,7 @@ export function Setup({channel}: {channel?: string}) {
             <span className={`dot${c.ok ? '' : c.required ? ' red' : ''}`} style={{marginTop: 7}} />
             <span style={{display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0}}>
               <span>{c.label}{c.detail ? <span className="muted"> · {c.detail}</span> : null}</span>
-              {!c.ok && c.fix ? <span className="muted" style={{fontSize: 13}}>{c.fix.replace(/:\s*$/, '')}{c.command ? <>: <code>{c.command}</code></> : null}</span> : null}
+              {!c.ok && c.fix ? <span className="muted" style={{fontSize: 13}}>{c.fix.replace(/:\s*$/, '')}{c.command ? <>: <span className="cmd"><code>{c.command}</code><CopyBtn text={c.command} /></span></> : null}</span> : null}
             </span>
           </div>
         ))}
@@ -242,4 +242,15 @@ function YouTubeRow({channel, y, remote, onChange}: {channel: string; y: Channel
       )}
     </div>
   );
+}
+
+/** Copies a command to paste in a terminal. */
+function CopyBtn({text}: {text: string}) {
+  const [done, setDone] = useState(false);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(text); }
+    catch { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
+    setDone(true); setTimeout(() => setDone(false), 1500);
+  };
+  return <button className="btn sm ghost copy" onClick={copy} aria-label={`Copy: ${text}`}>{done ? 'Copied' : 'Copy'}</button>;
 }

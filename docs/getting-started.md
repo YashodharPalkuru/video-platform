@@ -26,7 +26,7 @@ sample video.
 
 ## 3. Setup page: fill in what is missing
 
-Setup › This computer lists every check with the command that fixes it:
+Setup › This computer lists every check with the command for your system (Mac or Windows) and a Copy button:
 
 - **ffmpeg** (audio, checks, Shorts): `brew install ffmpeg` / `winget install ffmpeg`
 - **Python 3 + render engine**: `node cli/vp.mjs explainer setup`
