@@ -48,6 +48,17 @@ export class YouTubeApi {
     return {id: c.id, title: c.snippet.title};
   }
 
+  /** The signed-in channel's description, numbers and latest uploads (channels.list + playlistItems.list, 2 units). */
+  async channelDetails(recent = 15): Promise<{id: string; title: string; description: string; subscribers?: number; videoCount?: number; recent: {title: string; description: string; publishedAt: string}[]}> {
+    const j = await this.json(`${DATA}/channels?part=snippet,statistics,contentDetails&mine=true`);
+    const c = j.items?.[0];
+    if (!c) throw new Error('this Google account has no YouTube channel');
+    const up = c.contentDetails?.relatedPlaylists?.uploads;
+    const p = up ? await this.json(`${DATA}/playlistItems?part=snippet&maxResults=${Math.min(50, recent)}&playlistId=${encodeURIComponent(up)}`) : {items: []};
+    return {id: c.id, title: c.snippet.title, description: c.snippet.description ?? '', subscribers: Number(c.statistics?.subscriberCount) || undefined, videoCount: Number(c.statistics?.videoCount) || undefined,
+      recent: (p.items ?? []).map((i: any) => ({title: i.snippet.title, description: i.snippet.description ?? '', publishedAt: i.snippet.publishedAt ?? ''}))};
+  }
+
   /** Starts a resumable upload session (videos.insert); returns the session URL. Keep it to resume after a crash (valid about a week). */
   async startUpload(video: VideoResource, bytes: number, opts: {notifySubscribers: boolean; contentType?: string}) {
     const parts = ['snippet', 'status', ...(video.paidProductPlacementDetails ? ['paidProductPlacementDetails'] : [])].join(',');

@@ -17,7 +17,7 @@
  */
 import {after, before, describe, it} from 'node:test';
 import assert from 'node:assert/strict';
-import {spawn, spawnSync} from 'node:child_process';
+import {execFileSync, spawn, spawnSync} from 'node:child_process';
 import {cpSync, existsSync, realpathSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, readdirSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
@@ -202,7 +202,7 @@ describe('vp studio e2e', {skip}, () => {
     chan = prepare(tmp);
     fakeLog = join(tmp, 'fake-claude.jsonl');
     A = await startStudio(chan, {STUDIO_CLAUDE_BIN: FAKE_CLAUDE, FAKE_CLAUDE_LOG: fakeLog, ANTHROPIC_API_KEY: 'sk-should-be-removed', ELEVENLABS_API_KEY: '', STUDIO_CLAUDE_MODEL: '',
-      STUDIO_WHISPER_BIN: FAKE_WHISPER, STUDIO_WHISPER_MODEL: FAKE_WHISPER});
+      STUDIO_WHISPER_BIN: FAKE_WHISPER, STUDIO_WHISPER_MODEL: FAKE_WHISPER, VP_CONFIG_DIR: join(tmp, 'vp-config')});
     api = mkApi(A.url);
     browser = await launch();
   }, {timeout: 120000});
@@ -1024,6 +1024,47 @@ describe('vp studio e2e', {skip}, () => {
     });
   });
 
+  describe('Channel onboarding with Claude (fake Claude)', () => {
+    it('channel-draft: too short is 400; a brief becomes name, audience and instructions', async () => {
+      assert.equal((await api('POST', '/api/channel-draft', {brief: 'bridges'})).status, 400);
+      const r = await api('POST', '/api/channel-draft', {brief: 'um so a channel about how everyday machines work, for curious adults in India, no engineering background'});
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      assert.equal(r.json.draft.name, 'Machines Up Close');
+      assert.equal(r.json.draft.country, 'IN');
+      assert.equal(r.json.draft.handle, '@machinesupclose');
+      assert.match(r.json.draft.instructions, /Start from the real object/);
+      assert.match(fakeRuns().at(-1).args.join(' '), /--disallowedTools [^ ]*Write/, 'drafts run read-only');
+    });
+    it('vp style add <file>: contact sheets, a guide, the Style references line; the video itself is deleted', async () => {
+      const root = chan;
+      const clip = join(tmp, 'example.mp4');
+      execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=24:duration=12', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=12', '-shortest', '-c:v', 'libx264', '-c:a', 'aac', clip]);
+      const r = spawnSync(process.execPath, [join(REPO, 'cli', 'vp.mjs'), '--channel', root, 'style', 'add', clip, '--id', 'example'],
+        {cwd: root, encoding: 'utf8', env: {...process.env, STUDIO_CLAUDE_BIN: FAKE_CLAUDE, FAKE_CLAUDE_LOG: fakeLog, STUDIO_WHISPER_BIN: FAKE_WHISPER, STUDIO_WHISPER_MODEL: FAKE_WHISPER}, timeout: 180000});
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      const d = join(root, 'style', 'example');
+      assert.match(readFileSync(join(d, 'style.md'), 'utf8'), /A fake study of the example/);
+      assert.ok(readdirSync(d).some((f) => /^sheet-\d+\.jpg$/.test(f)));
+      assert.equal(existsSync(join(d, 'video.mp4')), false, 'the downloaded or copied video is deleted');
+      assert.match(readFileSync(join(root, 'CLAUDE.md'), 'utf8'), /## Style references/);
+      assert.match(fakeRuns().at(-1).prompt, /^STYLE_GUIDE/);
+    });
+    it('settings list the guide; instructions-draft folds it in under "How this channel explains"', async () => {
+      const st = (await api('GET', `/api/channels/${CH}/settings`)).json;
+      assert.deepEqual(st.style.guides.map((g) => g.id), ['example']);
+      const r = await api('POST', `/api/channels/${CH}/instructions-draft`, {});
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      assert.match(r.json.text, /## How this channel explains\n\n### Who it is for\nRewritten from the style guides\./);
+      assert.deepEqual(r.json.sources.styles, ['example']);
+      assert.match(fakeRuns().at(-1).prompt, /<style_guide from="example">/);
+    });
+    it('style: a bad link is 400; reading YouTube needs the connection (409)', async () => {
+      assert.equal((await api('POST', `/api/channels/${CH}/style`, {url: 'not a link'})).status, 400);
+      const y = await api('POST', `/api/channels/${CH}/style`, {youtube: true});
+      assert.ok([409].includes(y.status), JSON.stringify(y.json));
+    });
+  });
+
   describe('UI: Setup', () => {
     it('instructions save to CLAUDE.md (Save is off until you change something)', async () => {
       await page.goto(`${A.url}/#/_setup/${CH}`);
@@ -1262,6 +1303,13 @@ describe('vp studio e2e: empty workspace, New channel', {skip: !pw ? 'playwright
     await p.getByRole('heading', {name: 'New channel'}).waitFor();
     await shot(p, 'new-channel');
   });
+  it('New channel starts as a conversation; without Claude Code the draft says why and keeps the words', async () => {
+    await p.locator('#msg').fill('A channel about bridges and how they stand up, for curious adults in India.');
+    await p.locator('#msg').press('Enter');
+    await p.locator('.toast.err', {hasText: /Claude Code is not signed in/}).waitFor();
+    assert.match(await p.locator('#msg').inputValue(), /bridges/);
+    await p.getByRole('button', {name: 'Fill it in myself'}).click();
+  });
   it('validation: the button needs a name; a bad country is refused with a message', async () => {
     const make = p.getByRole('button', {name: 'Make the channel'});
     assert.equal(await make.isDisabled(), true);
@@ -1275,7 +1323,7 @@ describe('vp studio e2e: empty workspace, New channel', {skip: !pw ? 'playwright
     await p.getByLabel('Country (2 letters, optional)').fill('in');
     await p.getByLabel('YouTube handle (optional)').fill('bridges-explained');
     await p.getByLabel('What it explains').fill('how bridges stand up');
-    await p.getByLabel('Channel instructions (optional) · every video starts from these').fill('Open on a puzzle.');
+    await p.getByLabel('Channel instructions · every video starts from these').fill('Open on a puzzle.');
     await p.getByRole('button', {name: 'Make the channel'}).click();
     await p.waitForURL(/#\/bridges-explained$/, {timeout: 60000});
     await p.getByRole('heading', {name: 'What should the next video explain?'}).waitFor();

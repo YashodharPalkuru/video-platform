@@ -73,9 +73,15 @@ export type ChannelProfile = {
 export type KeyStatus = {name: string; label: string; provider: string; set: boolean; from?: 'channel' | 'shell'; needed: boolean};
 export type Models = {chat: string; research: string; story: string; critic: string; images: 'codex' | 'agy'; voice?: {id: string; name?: string}};
 export type ChannelSettings = {id: string; root: string; profile: ChannelProfile; keys: KeyStatus[]; instructions: string; models: Models;
-  youtube: {connected: boolean; channelTitle?: string; client?: boolean; clientFile?: string}; accounts: {claude: string; codex: string; agy: string}};
+  youtube: {connected: boolean; channelTitle?: string; client?: boolean; clientFile?: string}; accounts: {claude: string; codex: string; agy: string};
+  /** Example videos studied (style/<id>/style.md), the owner's YouTube channel read, and the brief kept from New channel. */
+  style?: {guides: StyleGuideRef[]; youtube: boolean; brief: boolean}};
+export type StyleGuideRef = {id: string; title: string; by?: string; url?: string; file: string};
+export type ChannelDraft = {name: string; handle?: string; niche: string; level: string; country?: string; instructions: string};
 export type NewChannel = {name: string; handle?: string; country?: string; niche?: string; level?: string; languages?: string[]; baseLanguage?: string;
-  owner?: string; madeForKids?: boolean; containsSyntheticMedia?: boolean; folder?: string; instructions?: string};
+  owner?: string; madeForKids?: boolean; containsSyntheticMedia?: boolean; folder?: string; instructions?: string;
+  /** The owner's own description (dictated or typed), kept as brief.md. */
+  brief?: string};
 
 /** Analytics: YouTube numbers (from `vp analytics` files) and what each video cost (the ledger). */
 export type Analytics = {

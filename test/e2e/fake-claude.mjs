@@ -39,6 +39,12 @@ if (/FAIL/.test(prompt)) {
   out({type: 'result', subtype: 'error_during_execution', is_error: true, result: 'Fake failure', session_id: session, total_cost_usd: 0.01});
   process.exit(1);
 }
+// One-off drafts from the studio's onboarding (src/studio/onboard.ts).
+const done = (result) => { out({type: 'result', subtype: 'success', is_error: false, result, session_id: session, total_cost_usd: 0.002}); process.exit(0); };
+if (/^CHANNEL_DRAFT/.test(prompt)) done('Here it is.\n```json\n' + JSON.stringify({name: 'Machines Up Close', handle: '@machinesupclose', niche: 'how everyday machines work', level: 'curious adults, no engineering background', country: 'IN',
+  instructions: '## Who it is for\nCurious adults.\n\n## How we explain\nStart from the real object.'}) + '\n```');
+if (/^INSTRUCTIONS_DRAFT/.test(prompt)) done('```markdown\n## Who it is for\nRewritten from ' + (/<style_guide/.test(prompt) ? 'the style guides' : 'the brief') + '.\n```');
+if (/^STYLE_GUIDE/.test(prompt)) done('```markdown\n## At a glance\nA fake study of the example.\n\n## Do this on our channel\n- Open on the object.\n```');
 const pick = {step: 'review', question: 'What should change?', options: [
   {id: 'a', title: 'Slower opening', body: 'Hold the first shot longer.'},
   {id: 'b', title: 'Approve as is', body: 'Ship it.', recommended: true, approve: true},

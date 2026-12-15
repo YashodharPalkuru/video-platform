@@ -1,6 +1,6 @@
 /** Typed client for the vp studio server (cli/studio.ts). Every write sends x-vp-studio, which the server requires. */
 import type {PanelView} from '../../src/studio/extension';
-import type {PanelRef, Analytics, ChannelProfile, ChannelSettings, ChatState, KeyStatus, Models, NewChannel, RemoteInfo, SetupInfo, ToolJob, VideoView, WorkspaceInfo} from '../../src/studio/api-types';
+import type {ChannelDraft, PanelRef, Analytics, ChannelProfile, ChannelSettings, ChatState, KeyStatus, Models, NewChannel, RemoteInfo, SetupInfo, ToolJob, VideoView, WorkspaceInfo} from '../../src/studio/api-types';
 
 export class ApiError extends Error {}
 const call = async <T>(method: string, url: string, body?: unknown): Promise<T> => {
@@ -19,6 +19,10 @@ export const api = {
   setup: (fresh?: boolean) => call<SetupInfo>('GET', `/api/setup${fresh ? '?fresh=1' : ''}`),
   remote: () => call<RemoteInfo>('GET', '/api/remote'),
   createChannel: (body: NewChannel) => call<{id: string; dir: string; git: boolean}>('POST', '/api/channels', body),
+  channelDraft: (brief: string) => call<{draft: ChannelDraft}>('POST', '/api/channel-draft', {brief}),
+  instructionsDraft: (ch: string, ask?: string) => call<{text: string; sources: {brief: boolean; youtube: boolean; styles: string[]}}>('POST', `${c(ch)}/instructions-draft`, {ask}),
+  studyVideo: (ch: string, url: string) => call<{ok: boolean; job: ToolJob}>('POST', `${c(ch)}/style`, {url}),
+  readYoutubeChannel: (ch: string) => call<{ok: boolean; job: ToolJob}>('POST', `${c(ch)}/style`, {youtube: true}),
   settings: (ch: string) => call<ChannelSettings>('GET', `${c(ch)}/settings`),
   saveProfile: (ch: string, p: ChannelProfile) => call<{profile: ChannelProfile}>('PUT', `${c(ch)}/profile`, p),
   youtubeLogin: (ch: string) => call<{url: string}>('POST', `${c(ch)}/youtube-login`),
