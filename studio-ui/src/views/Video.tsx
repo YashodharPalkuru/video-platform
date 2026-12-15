@@ -2,6 +2,7 @@
  * A video: the step rail (from the files), the conversation with Claude (its pick cards, pictures, the publish card),
  * and "Running for you" (Claude's progress, the tools the studio runs on your click, the video itself).
  */
+import type React from 'react';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import type {ChatBlock, ChatMessage, ChannelSettings, PickOption, ShowItem, StepDetail, ToolJob, VideoView} from '../../../src/studio/api-types';
 import {api} from '../api';
@@ -31,6 +32,9 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
   const [draft, setDraft] = useState('');
   const [sheet, setSheet] = useState<PanelRef | null>(null);
   const [sel, setSel] = useState<string | null>(null);
+  // The right column (Running for you, the step panel): wider by default, resizable by its edge, remembered here.
+  const [laneW, setLaneW] = useState(() => clampLane(Number(localStorage.getItem(LANE_KEY)) || LANE_DEFAULT));
+  useEffect(() => { localStorage.setItem(LANE_KEY, String(laneW)); }, [laneW]);
   const end = useRef<HTMLDivElement>(null);
   const seen = useRef(0);
   const load = useCallback(() => api.video(channel, slug).then((x) => { setV(x); setErr(null); title(x.title); }, (e) => setErr(errText(e))), [channel, slug, title]);
@@ -53,7 +57,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
   const done = v.steps.filter((s) => s.state === 'done' && !s.stale).length;
 
   return (
-    <div className="video">
+    <div className="video" style={{'--lane-w': `${laneW}px`} as React.CSSProperties}>
       <aside className="rail" aria-label="Steps of this video">
         <div className="head"><span className="mono">Progress</span>{round > 1 ? <span className="mono sm round-n">Round {round}</span> : null}</div>
         <div className="progress" role="progressbar" aria-label="Steps done" aria-valuemin={0} aria-valuemax={v.steps.length} aria-valuenow={done}><span style={{width: `${Math.round(done / v.steps.length * 100)}%`}} /></div>
@@ -85,6 +89,17 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
         </div>
       </main>
 
+      <div className="lane-grip" role="separator" aria-orientation="vertical" aria-label="Resize the right panel" tabIndex={0}
+        aria-valuenow={laneW} aria-valuemin={LANE_MIN} aria-valuemax={LANE_MAX}
+        onKeyDown={(e) => { if (e.key === 'ArrowLeft') { e.preventDefault(); setLaneW((w) => clampLane(w + 24)); } if (e.key === 'ArrowRight') { e.preventDefault(); setLaneW((w) => clampLane(w - 24)); } }}
+        onDoubleClick={() => setLaneW(LANE_DEFAULT)}
+        onPointerDown={(e) => {
+          const x0 = e.clientX, w0 = laneW, el = e.currentTarget;
+          el.setPointerCapture(e.pointerId);
+          const move = (m: PointerEvent) => setLaneW(clampLane(w0 + x0 - m.clientX));
+          const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); };
+          el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
+        }} />
       {sel ? <StepPanel key={sel} v={v} channel={channel} slug={slug} step={sel} file={(p) => api.file(channel, p, v.updated)} zoom={setZoom} onClose={() => setSel(null)}
         onRedo={() => act(async () => { await api.redoStep(channel, slug, sel); setSel(null); })}
         onVoice={() => act(async () => { await api.tool(channel, slug, 'voice'); setSel(null); })} /> : null}
@@ -206,6 +221,9 @@ function Publish({b, file, hasVideo, onSend}: {b: Extract<ChatBlock, {kind: 'pub
   );
 }
 const toLocal = (iso: string) => { const d = new Date(iso); return isNaN(+d) ? '' : new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+
+const LANE_KEY = 'studio.laneWidth', LANE_DEFAULT = 400, LANE_MIN = 300, LANE_MAX = 720;
+const clampLane = (w: number) => Math.round(Math.min(LANE_MAX, Math.max(LANE_MIN, w)));
 
 const STATUS: Record<ToolJob['status'], string> = {queued: 'Queued', running: 'Running', done: 'Done', failed: 'Failed', stopped: 'Stopped'};
 

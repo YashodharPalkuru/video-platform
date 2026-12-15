@@ -834,6 +834,19 @@ describe('vp studio e2e', {skip}, () => {
       await panel.getByRole('button', {name: 'Cancel'}).click();
       await panel.getByRole('button', {name: 'Close the step'}).click();
       await page.locator('.lane[aria-label="Running for you"]').waitFor();
+      // the right panel: 400 px by default, resized by dragging (or arrow keys on) its edge, and remembered
+      const lane = page.locator('.lane[aria-label="Running for you"]');
+      assert.equal(Math.round((await lane.boundingBox()).width), 400);
+      const grip = page.getByRole('separator', {name: 'Resize the right panel'});
+      const g = await grip.boundingBox();
+      await page.mouse.move(g.x + 4, g.y + 200); await page.mouse.down(); await page.mouse.move(g.x - 116, g.y + 200, {steps: 5}); await page.mouse.up();
+      assert.equal(Math.round((await lane.boundingBox()).width), 520);
+      await grip.focus(); await page.keyboard.press('ArrowRight');
+      assert.equal(Math.round((await lane.boundingBox()).width), 496);
+      await page.reload(); await lane.waitFor();
+      assert.equal(Math.round((await lane.boundingBox()).width), 496, 'the width is remembered');
+      await grip.dblclick();
+      assert.equal(Math.round((await lane.boundingBox()).width), 400);
     });
     it('markdown: bold, lists, tables, headings under the page outline; raw HTML is text; only web links', async () => {
       const md = page.locator('.claude .md').first();
