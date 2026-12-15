@@ -122,7 +122,7 @@ export function Setup({channel}: {channel?: string}) {
             <span className={`dot${c.ok ? '' : c.required ? ' red' : ''}`} style={{marginTop: 7}} />
             <span style={{display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0}}>
               <span>{c.label}{c.detail ? <span className="muted"> · {c.detail}</span> : null}</span>
-              {!c.ok && c.fix ? <span className="muted" style={{fontSize: 13}}>{c.fix}{c.command ? <>: <code>{c.command}</code></> : null}</span> : null}
+              {!c.ok && c.fix ? <span className="muted" style={{fontSize: 13}}>{c.fix.replace(/:\s*$/, '')}{c.command ? <>: <code>{c.command}</code></> : null}</span> : null}
             </span>
           </div>
         ))}
@@ -132,7 +132,7 @@ export function Setup({channel}: {channel?: string}) {
 
       <section className="panel">
         <h2>Talk instead of type</h2>
-        <p className="muted" style={{margin: 0}}>The mic in the message box uses this browser's own speech recognition. The language is kept in this browser.</p>
+        <p className="muted" style={{margin: 0}}>The mic in the message box records in this browser; this computer turns it into text with Whisper (free, offline, nothing sent to Google or Apple). The language is kept in this browser.</p>
         <div className="kv">
           <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>Dictation language<span className="muted" style={{fontSize: 12}}>{speechUsable() ? 'Turned into text on the studio computer (Whisper), not by the browser' : NO_SPEECH_HINT}</span></span>
           <select className="pill" aria-label="Dictation language" defaultValue={getDictationLang()} onChange={(e) => { setDictationLang(e.target.value); toast('Saved'); }}>
