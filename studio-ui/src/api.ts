@@ -44,6 +44,8 @@ export const api = {
   analytics: (ch: string, video?: string) => call<Analytics>('GET', `${c(ch)}/analytics${video ? `?video=${enc(video)}` : ''}`),
   newVideo: (ch: string, text: string, instructions?: string) => call<{slug: string; warning?: string}>('POST', `${c(ch)}/videos`, {text, instructions, tz: tz()}),
   video: (ch: string, slug: string) => call<VideoView>('GET', v(ch, slug)),
+  sendQueued: (ch: string, slug: string, id: string) => call<ChatState>('POST', `${v(ch, slug)}/chat/queued/${enc(id)}/send`, {}),
+  dropQueued: (ch: string, slug: string, id: string) => call<ChatState>('DELETE', `${v(ch, slug)}/chat/queued/${enc(id)}`),
   chat: (ch: string, slug: string, text: string, about?: string) => call<ChatState>('POST', `${v(ch, slug)}/chat`, {text, about, tz: tz()}),
   stop: (ch: string, slug: string) => call<{ok: boolean}>('POST', `${v(ch, slug)}/chat/stop`, {}),
   pick: (ch: string, slug: string, message: string, block: number, option: string) => call<ChatState>('POST', `${v(ch, slug)}/pick`, {message, block, option}),

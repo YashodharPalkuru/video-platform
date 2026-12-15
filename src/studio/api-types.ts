@@ -27,6 +27,8 @@ export type ChatMessage = {
   progress?: string; trail?: string[];
   /** What Claude did while answering: the owner's words, and the command or file behind it (shown on request). */
   log?: {say: string; cmd?: string}[];
+  /** The owner's message waits for Claude's current answer; it is sent when that answer ends. */
+  queued?: boolean; tz?: string;
   blocks?: ChatBlock[];
   /** The owner pointed at a moment of the video ("0:29"). */
   about?: string;
