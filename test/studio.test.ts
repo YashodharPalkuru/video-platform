@@ -278,3 +278,12 @@ test('audit: scores from the report block, the panel median, frame spacing, the 
   all.add(f.record);
   assert.equal(rail({review: {title: 'ok'}}).find((s) => s.id === 'audit')!.state, 'done');
 });
+
+test('a shot can be a Remotion scene: the id is checked, and an unrendered scene is a problem before the build', () => {
+  const base = {shots: [{id: '1', line: 'a', scene: 'xor-cases'}]};
+  const ok = ShotList.safeParse(base);
+  assert.ok(ok.success);
+  assert.equal(ShotList.safeParse({...base, shots: [{id: '1', line: 'a', scene: '../x'}]}).success, false);
+  assert.deepEqual(shotProblems(ok.data!, () => false), ['shot 1: scene xor-cases is not rendered yet (vp explainer scenes)']);
+  assert.deepEqual(shotProblems(ok.data!, (p) => p === 'scenes/xor-cases'), []);
+});
