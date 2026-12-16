@@ -1,6 +1,6 @@
 /** Typed client for the vp studio server (cli/studio.ts). Every write sends x-vp-studio, which the server requires. */
 import type {PanelView} from '../../src/studio/extension';
-import type {ImagesBoard} from '../../src/studio/api-types';
+import type {ImagesBoard, SeriesSummary, VideoName} from '../../src/studio/api-types';
 import type {ChannelDraft, PanelRef, Analytics, ChannelProfile, ChannelSettings, ChatState, KeyStatus, Models, NewChannel, RemoteInfo, SetupInfo, StepDetail, ToolJob, VideoView, WorkspaceInfo} from '../../src/studio/api-types';
 
 export class ApiError extends Error {}
@@ -43,7 +43,10 @@ export const api = {
   saveInstructions: (ch: string, text: string) => call<{ok: boolean}>('PUT', `${c(ch)}/instructions`, {text}),
   setKey: (ch: string, name: string, value: string) => call<{keys: KeyStatus[]}>('PUT', `${c(ch)}/keys/${enc(name)}`, {value}),
   analytics: (ch: string, video?: string) => call<Analytics>('GET', `${c(ch)}/analytics${video ? `?video=${enc(video)}` : ''}`),
-  newVideo: (ch: string, text: string, instructions?: string) => call<{slug: string; warning?: string}>('POST', `${c(ch)}/videos`, {text, instructions, tz: tz()}),
+  newVideo: (ch: string, text: string, instructions?: string, name?: {title: string; slug: string; series?: string; episode?: number}) => call<{slug: string; warning?: string}>('POST', `${c(ch)}/videos`, {text, instructions, ...name, tz: tz()}),
+  nameVideo: (ch: string, text: string, instructions?: string, series?: string) => call<VideoName>('POST', `${c(ch)}/video-name`, {text, instructions, series}),
+  series: (ch: string) => call<{series: SeriesSummary[]}>('GET', `${c(ch)}/series`),
+  newSeries: (ch: string, title: string) => call<SeriesSummary>('POST', `${c(ch)}/series`, {title}),
   video: (ch: string, slug: string) => call<VideoView>('GET', v(ch, slug)),
   sendQueued: (ch: string, slug: string, id: string) => call<ChatState>('POST', `${v(ch, slug)}/chat/queued/${enc(id)}/send`, {}),
   dropQueued: (ch: string, slug: string, id: string) => call<ChatState>('DELETE', `${v(ch, slug)}/chat/queued/${enc(id)}`),

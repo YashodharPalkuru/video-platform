@@ -141,6 +141,13 @@ export class YouTubeApi {
     return j.id as string;
   }
 
+  /** playlists.insert (50 units): a new playlist on the signed-in channel. Returns its id. */
+  async createPlaylist(title: string, description: string, privacy: 'private' | 'unlisted' | 'public') {
+    const j = await this.json(`${DATA}/playlists?part=snippet,status`, {method: 'POST', headers: {'content-type': 'application/json'},
+      body: JSON.stringify({snippet: {title: title.slice(0, 150), description: description.slice(0, 5000)}, status: {privacyStatus: privacy}})});
+    return j.id as string;
+  }
+
   /** videos.list (1 unit for up to 50 ids): public stats, duration, publish time, privacy. */
   async videos(ids: string[]) {
     if (!ids.length) return [];

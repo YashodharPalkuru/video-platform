@@ -38,6 +38,7 @@ import {appendCostEntry} from '../src/ledger/store';
 import {pythonCmd, venvPython} from '../src/host/os';
 import {agentBin} from '../src/agents/setup';
 import {platformRoot} from '../src/scaffold/channel';
+import {browserReady, ensureScenes, scenesDir} from '../src/scaffold/scenes';
 
 const argv = process.argv.slice(2);
 const [sub, ...rest] = argv;
@@ -230,19 +231,13 @@ switch (sub) {
     copyFileSync(join(dir, use, 'rules.md'), f.formatRules);
     console.log(`${slug}: format ${fm.title}${fm.skip.length ? ` (skips ${fm.skip.join(', ')})` : ''}; rules in ${f.formatRules}`);
     if (fm.scenes) {
-      const proj = resolve((ch as {explainer?: {scenes?: string}}).explainer?.scenes ?? 'scenes');
-      if (!existsSync(join(proj, 'package.json'))) {
-        cpSync(join(dir, use, 'project'), proj, {recursive: true});
-        console.log(`made the channel's scenes project in ${relative(process.cwd(), proj)}/`);
-      }
+      const proj = scenesDir(process.cwd(), ch);
       // The kit is the platform's: copied in when missing, refreshed with --update. Channel pieces go in their own files.
       const kit = join(proj, 'src', 'formats', use);
-      if (!existsSync(kit) || flag('update')) { cpSync(join(dir, use, 'kit'), kit, {recursive: true}); console.log(`${flag('update') ? 'updated' : 'added'} the ${fm.title} kit in ${relative(process.cwd(), kit)}/`); }
-      if (!existsSync(join(proj, 'node_modules', '.bin', process.platform === 'win32' ? 'remotion.cmd' : 'remotion'))) {
-        console.log('installing Remotion in the scenes project (one time, about a minute)');
-        const r = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['install', '--no-audit', '--no-fund'], {cwd: proj, stdio: 'inherit'});
-        if (r.status !== 0) die(`npm install failed in ${proj}: run it there by hand`);
-      }
+      const freshKit = !existsSync(kit) || flag('update');
+      // The project (the format's own when there is none), its packages and Remotion's browser, in one place.
+      try { ensureScenes(proj, {platform: platformRoot(), template: join(dir, use, 'project')}); } catch (e) { die((e as Error).message); }
+      if (freshKit) { cpSync(join(dir, use, 'kit'), kit, {recursive: true}); console.log(`${flag('update') ? 'updated' : 'added'} the ${fm.title} kit in ${relative(process.cwd(), kit)}/`); }
     }
     break;
   }
@@ -254,10 +249,11 @@ switch (sub) {
     const only = arg('only')?.split(',').map((x) => x.trim()).filter(Boolean);
     const todo = s.shots.filter((x) => x.scene && (!only || only.includes(x.id) || only.includes(x.scene!)));
     if (!todo.length) die(only ? `no shot with a scene matches ${only.join(',')}` : 'no shot has a "scene" yet');
-    const proj = resolve((ch as {explainer?: {scenes?: string}}).explainer?.scenes ?? 'scenes');
-    if (!existsSync(join(proj, 'package.json'))) die(`no Remotion project at ${proj} (package.json): make one there, or set explainer.scenes in channel.yaml`);
+    const proj = scenesDir(process.cwd(), ch);
+    if (!existsSync(join(proj, 'package.json'))) die(`no Remotion project at ${proj} (package.json): vp scenes setup makes one, or set explainer.scenes in channel.yaml`);
     const bin = join(proj, 'node_modules', '.bin', process.platform === 'win32' ? 'remotion.cmd' : 'remotion');
-    if (!existsSync(bin)) die(`Remotion is not installed in ${proj}: run npm install there once`);
+    if (!existsSync(bin)) die(`Remotion is not installed in ${proj}: vp scenes setup`);
+    if (!browserReady(proj)) console.log("Remotion's browser is not downloaded yet: this first render downloads it (about 460 MB). vp scenes setup does it ahead.");
     const entry = ['src/index.ts', 'src/index.tsx', 'src/index.js'].find((e) => existsSync(join(proj, e))) ?? die(`no src/index.ts in ${proj}`);
     const times = new Map((readJson(f.times) as [string, number, number][]).map(([id, a, b]) => [id, [a, b] as const]));
     const words: [string, number][] = [];

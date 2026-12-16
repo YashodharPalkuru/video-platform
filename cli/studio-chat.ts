@@ -14,6 +14,7 @@ import {adapter} from '../src/agents';
 import type {ChatMessage, ChatState, RunTool} from '../src/studio/api-types';
 import {directorPrompt, parseDirector} from '../src/studio/director';
 import {writeJson} from '../src/studio/json';
+import {episodesOf, readSeries, readVideoSeries, SERIES_DIR} from '../src/series/series';
 import {stopTree} from '../src/host/os';
 import {appendCostEntry} from '../src/ledger/store';
 import {resultTokens} from '../src/ledger/claude';
@@ -170,7 +171,7 @@ export class StudioChat {
     const files = existsSync(vdir) ? listFiles(vdir) : [];
     const railBefore = this.d.steps?.(c);
     const prompt = directorPrompt({slug: c.slug, videosDir: c.ch.paths.videos, outDir: c.ch.paths.out, platform: this.d.platform, vp: this.d.vp, text, about,
-      first: !s.session, now, timeZone, files, rail: this.d.rail?.(c)});
+      first: !s.session, now, timeZone, files, rail: this.d.rail?.(c), series: s.session ? undefined : seriesOf(c)});
     const ag = adapter('claude');
     const model = this.d.model(c);
     const args = ag.args({prompt, addDirs: [this.d.platform], promptsFlag: cl.promptsFlag, resume: s.session, model, stdin: true});
@@ -283,6 +284,15 @@ export class StudioChat {
 }
 
 /** The video folder's files (relative), skipping bulky folders' contents: what Claude reads first. */
+/** The video's series, for the first prompt: its bible path (relative to the channel) and the episodes before it. */
+const seriesOf = (c: {root: string; ch: Channel; slug: string}) => {
+  const v = readVideoSeries(join(c.root, c.ch.paths.videos, c.slug));
+  if (!v.series) return undefined;
+  let s; try { s = readSeries(c.root, v.series); } catch { return undefined; }
+  if (!s) return undefined;
+  const before = episodesOf(join(c.root, c.ch.paths.videos), s.id).filter((e) => e.slug !== c.slug && (!v.episode || !e.episode || e.episode < v.episode)).map((e) => e.slug);
+  return {id: s.id, title: s.title, ...(v.episode ? {episode: v.episode} : {}), bible: `${SERIES_DIR}/${s.id}/bible.md`, episodes: before};
+};
 const listFiles = (dir: string): string[] => {
   const out: string[] = [];
   for (const e of readdirSync(dir, {withFileTypes: true})) {

@@ -10,6 +10,7 @@ import type {VideoResource} from './api';
 import {QUOTA, categoryId, metadataProblems, LIMITS, type ApiMethod} from './limits';
 import {parsePack} from './pack';
 import {readRecord, type PublishRecord, type UploadRecord} from './record';
+import {readSeries, readVideoSeries, seriesPlaylist, SERIES_DIR} from '../series/series';
 
 export type Step = {id: 'upload' | 'thumbnail' | 'captions' | 'playlist'; method: ApiMethod; detail: string; skip?: string};
 export type PublishPlan = {
@@ -44,6 +45,8 @@ export type PlanOptions = {
    * (no caption track, no thumbnail), and its own record publish/youtube-short-<id>.json so the long video's record is untouched. */
   short?: {id: string; title: string};
   now?: Date;
+  /** The channel folder, where series/ is (default: the working folder, as vp runs in the channel). */
+  root?: string;
 };
 
 export const sha256File = (file: string) => {
@@ -77,6 +80,17 @@ export const buildPublishPlan = (ch: Channel, slug: string, o: PlanOptions = {})
   let video: VideoResource | null = null;
   const d = ch.youtube.defaults;
   let playlist: string | null = d.playlists[lang] ?? d.playlists['*'] ?? null;
+  // An episode of a series goes to the series' playlist (series/<id>/series.yaml), over the channel default.
+  const vs = readVideoSeries(join(ch.paths.videos, slug));
+  if (vs.series) {
+    try {
+      const sr = readSeries(o.root ?? '.', vs.series);
+      const sp = sr && seriesPlaylist(sr, lang);
+      if (sp) playlist = sp;
+      else if (sr) warnings.push(`series "${sr.title}" has no playlist for ${lang} yet: vp series playlist ${sr.id} --create (or --set <id>)`);
+      else warnings.push(`video.json names series "${vs.series}", but ${SERIES_DIR}/${vs.series}/series.yaml is missing`);
+    } catch (e) { blockers.push((e as Error).message); }
+  }
   if (!existsSync(p.pack)) blockers.push(`no publish pack at ${p.pack} (the video-publish skill writes it)`);
   else {
     const pack = parsePack(readFileSync(p.pack, 'utf8'));

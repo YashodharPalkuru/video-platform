@@ -54,7 +54,7 @@ export const stopTree = (child: Pick<ChildProcess, 'pid' | 'kill'>, signal: Node
 };
 
 const psQuote = (s: string) => `'${s.replace(/'/g, "''")}'`;
-const shQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
+export const shQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 
 /**
  * How to open a new terminal window on this computer running `bin args` in `cwd`: [command, args], or null where we
