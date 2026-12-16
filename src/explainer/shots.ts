@@ -83,7 +83,7 @@ export const shotProblems = (s: ShotList, exists: (rel: string) => boolean = () 
   for (const sh of s.shots) {
     if (ids.has(sh.id)) out.push(`shot ${sh.id}: id used twice`);
     ids.add(sh.id);
-    for (const img of [sh.image, sh.reveal?.image]) if (img && img !== 'grid' && !img.startsWith('#') && !exists(img)) out.push(`shot ${sh.id}: ${img} does not exist yet`);
+    for (const img of sh.scene ? [] : [sh.image, sh.reveal?.image]) if (img && img !== 'grid' && !img.startsWith('#') && !exists(img)) out.push(`shot ${sh.id}: ${img} does not exist yet`);
     if (sh.scene && !exists(`scenes/${sh.scene}`)) out.push(`shot ${sh.id}: scene ${sh.scene} is not rendered yet (vp explainer scenes)`);
   }
   return out;

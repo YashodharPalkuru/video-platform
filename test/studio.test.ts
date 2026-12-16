@@ -315,3 +315,13 @@ test('a pick card written with label/detail (or name/description) is still a car
   assert.deepEqual(b.options.map((o) => [o.title, o.body]), [['Yes, postcards', 'Hero and 13 acts.'], ['Flat', 'Keep photos.']]);
   assert.doesNotMatch(r.text, /```/);
 });
+
+test('a video where every shot is a 3D or comic scene needs no painted images: the Images step is done', () => {
+  const f = explainerFiles('videos', 'out', 'v', 'en');
+  const all = new Set([f.brief, f.facts, f.story, f.shots, f.voice, f.times, f.look, f.music]);
+  const sh = (scene?: string) => JSON.stringify({shots: [{id: '1', line: 'a', image: 'images/a.png', ...(scene ? {scene} : {})}]});
+  const im = (x: string) => stepViews(f, (p) => all.has(p), (k) => (k === 'shots' ? x : undefined)).find((s) => s.id === 'images')!;
+  assert.equal(im(sh('spin')).state, 'done');
+  assert.equal(im(sh('spin')).detail, 'Not needed: every shot is a scene');
+  assert.equal(im(sh()).state, 'now');
+});

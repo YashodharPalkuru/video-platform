@@ -117,7 +117,9 @@ export const stepViews = (f: ExplainerFiles, has: Has, read: Read, age?: Age, op
   const stale = staleSteps(f, has, read, age);
   let shots: {image?: string; reveal?: {image: string}; scene?: string}[] = [];
   try { shots = JSON.parse(read('shots') ?? '').shots ?? []; } catch { /* none yet */ }
-  const imgs = shots.flatMap((s) => [s.image, s.reveal?.image]).filter((x): x is string => !!x && x !== 'grid' && !x.startsWith('#'));
+  // A shot that is a 3D or comic scene draws its own picture: its painted image is only an optional backdrop.
+  const imgs = shots.filter((s) => !s.scene).flatMap((s) => [s.image, s.reveal?.image]).filter((x): x is string => !!x && x !== 'grid' && !x.startsWith('#'));
+  const allScenes = shots.length > 0 && shots.every((s) => s.scene);
   const picks = (() => { try { return JSON.parse(read('picks') ?? '{}'); } catch { return {}; } })();
   // 3D: the shots with a scene each have frames (rendered after the voice last changed), and the owner said yes or none.
   const scenes = [...new Set(shots.map((s) => s.scene).filter((x): x is string => !!x))];
@@ -129,7 +131,7 @@ export const stepViews = (f: ExplainerFiles, has: Has, read: Read, age?: Age, op
   return CHAT_STEPS.filter((s) => s.id !== 'scenes' || opts?.scenes).map((s) => {
     const allImgs = imgs.length > 0 && imgs.every((i) => has(`${f.dir}/${i}`));
     // Images: every one painted, then the owner looked through them on the board and said they are good.
-    const done = s.id === 'images' ? allImgs && !!picks.images
+    const done = s.id === 'images' ? allScenes || (allImgs && !!picks.images)
       : s.id === 'review' ? !!picks.review
       : s.id === 'audit' ? !!picks.audit || has(f.record)
       : s.id === 'scenes' ? !!picks.scenes && rendered.length === scenes.length && !stale.has('scenes')
@@ -137,7 +139,7 @@ export const stepViews = (f: ExplainerFiles, has: Has, read: Read, age?: Age, op
     const uniq = [...new Set(imgs)];
     const detail = stale.has(s.id) ? (s.id === 'voice' ? 'The script changed: make the voice again' : s.id === 'build' ? 'Changed since the last build: build again' : s.id === 'scenes' ? 'The voice changed: render the scenes again' : 'The story changed: redo the shots')
       : s.id === 'scenes' ? (scenes.length ? `${rendered.length} of ${scenes.length} scene${scenes.length === 1 ? '' : 's'} rendered` : picks.scenes ? picks.scenes.title : 'Optional: shots in 3D')
-      : s.id === 'images' ? (allImgs ? `${uniq.length} image${uniq.length === 1 ? '' : 's'}${picks.images ? ', approved' : ': review them'}` : uniq.length ? `${uniq.filter((i) => has(`${f.dir}/${i}`)).length} of ${uniq.length} images` : undefined) : s.detail(f, read);
+      : s.id === 'images' ? (allScenes ? 'Not needed: every shot is a scene' : allImgs ? `${uniq.length} image${uniq.length === 1 ? '' : 's'}${picks.images ? ', approved' : ': review them'}` : uniq.length ? `${uniq.filter((i) => has(`${f.dir}/${i}`)).length} of ${uniq.length} images` : undefined) : s.detail(f, read);
     const state = done ? 'done' : now ? 'later' : ((now = true), 'now');
     return {id: s.id, name: s.name, kind: s.kind, state, from: STEP_FROM[s.id] ?? [], ...(detail ? {detail} : {}), ...(stale.has(s.id) ? {stale: true} : {})};
   });
