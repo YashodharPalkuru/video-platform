@@ -152,6 +152,7 @@ switch (sub) {
     }
     for (const sh of s.shots) {
       if (only && !only.includes(sh.id)) continue;
+      if (sh.scene && !only) continue; // a scene draws its own picture: paint its backdrop only when asked by shot id
       for (const img of [sh.image, sh.reveal?.image]) {
         if (!img || img === 'grid' || img.startsWith('#') || existsSync(join(f.dir, img)) || todo.has(img)) continue;
         if (!sh.picture) { console.log(`skip ${img}: shot ${sh.id} has no "picture" to paint from`); continue; }

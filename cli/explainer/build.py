@@ -107,9 +107,10 @@ def background(sh, t, dur):
     if sh.get('scene'):
         # The scene has its own camera: no push. Transparent frames sit on the painted picture (or the dark grid).
         sc = scene_frame(sh['scene'], t)
-        if sc is None: return framed(picture(sh.get('image')), 1.0, 0.5, 0.5)
+        img = sh.get('image') if sh.get('image') and (sh['image'] in ('grid',) or sh['image'].startswith('#') or os.path.exists(D + sh['image'])) else None
+        if sc is None: return framed(picture(img), 1.0, 0.5, 0.5)
         if sc.mode == 'RGB': return sc
-        base = framed(picture(sh.get('image')), 1.0, 0.5, 0.5).convert('RGBA')
+        base = framed(picture(img), 1.0, 0.5, 0.5).convert('RGBA')
         base.alpha_composite(sc)
         return base.convert('RGB')
     m = sh.get('motion') or {}
