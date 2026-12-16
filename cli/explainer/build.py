@@ -305,29 +305,45 @@ def short():
                 u = (t - t0) / max(t1 - t0, 1e-6); u = u * u * (3 - 2 * u)
                 return x0 + (x1 - x0) * u
         return keys[-1][1]
+    # frame "fit": the whole picture (or "box": [x, y, w, h] of it) across the full width, on a plain background
+    # ("bg": [r, g, b]); the hook stays above it for the whole cut and the captions sit below it. Default "crop".
+    fit = cut.get('frame') == 'fit'
+    if fit:
+        bx, by, bw, bh = cut.get('box', [0, 0, W, H])
+        ph = round(VW * bh / bw); py = round((VH - ph) / 2)
+        bg = tuple(cut.get('bg', [14, 20, 36])) + (255,)
+    hook_y = py / 2 if fit else 260
+    cap_y = py + ph + (VH - py - ph) / 2 if fit else VH * 0.72
     out = arg('out'); silent = out + '.video.mp4'; fps = SPEC.get('fps', 30)
     cleanup(silent)
     p = ffmpeg_pipe(silent, VW, VH, fps)
     for i in range(int((b - a) * fps)):
         T = a + i / fps
         im, _ = frame_at(T, cap=False)
-        cw = H * 9 / 16; x0 = min(max(fx_at(T - a) * W - cw / 2, 0), W - cw)
-        v = im.resize((VW, VH), Image.BILINEAR, box=(x0, 0, x0 + cw, H)).convert('RGBA')
+        if fit:
+            v = Image.new('RGBA', (VW, VH), bg)
+            v.paste(im.resize((VW, ph), Image.LANCZOS, box=(bx, by, bx + bw, by + bh)).convert('RGBA'), (0, py))
+        else:
+            cw = H * 9 / 16; x0 = min(max(fx_at(T - a) * W - cw / 2, 0), W - cw)
+            v = im.resize((VW, VH), Image.BILINEAR, box=(x0, 0, x0 + cw, H)).convert('RGBA')
         lay = Image.new('RGBA', (VW, VH), (0, 0, 0, 0)); d = ImageDraw.Draw(lay, 'RGBA')
         f = ImageFont.truetype(_FONT, 72) if _FONT else ImageFont.load_default(72)
-        if cut.get('hook') and T - a < 2.5:
-            hb = d.multiline_textbbox((VW / 2, 260), wrap(cut['hook'], 18), font=f, anchor='mm', align='center')
+        if cut.get('hook') and (fit or T - a < 2.5):
+            hb = d.multiline_textbbox((VW / 2, hook_y), wrap(cut['hook'], 18), font=f, anchor='mm', align='center')
             d.rounded_rectangle([hb[0] - 30, hb[1] - 24, hb[2] + 30, hb[3] + 24], 24, fill=(0, 0, 0, 200))
-            d.multiline_text((VW / 2, 260), wrap(cut['hook'], 18), font=f, fill=(255, 255, 255), anchor='mm', align='center')
-        # captions: the words being said, 3 at a time, big, in the lower third
+            d.multiline_text((VW / 2, hook_y), wrap(cut['hook'], 18), font=f, fill=(255, 255, 255), anchor='mm', align='center')
+        # captions: the words being said, 3 at a time, big, in the lower third (fit: below the picture)
         cur = [w for w in ws if w[1] <= T]
         if cur:
             k = (len(cur) - 1) // 3 * 3; grp = ws[k:k + 3]
             if T <= grp[-1][2] + 0.6:
                 txt = ' '.join(w[0] for w in grp)
-                cb = d.textbbox((VW / 2, VH * 0.72), txt, font=f, anchor='mm')
+                fc = f
+                if _FONT and d.textlength(txt, font=f) > VW - 120:  # long words: shrink so the line stays on screen
+                    fc = ImageFont.truetype(_FONT, max(40, int(72 * (VW - 120) / d.textlength(txt, font=f))))
+                cb = d.textbbox((VW / 2, cap_y), txt, font=fc, anchor='mm')
                 d.rounded_rectangle([cb[0] - 28, cb[1] - 20, cb[2] + 28, cb[3] + 24], 22, fill=(0, 0, 0, 190))
-                d.text((VW / 2, VH * 0.72), txt, font=f, fill=(255, 255, 255), anchor='mm')
+                d.text((VW / 2, cap_y), txt, font=fc, fill=(255, 255, 255), anchor='mm')
         v.alpha_composite(lay); p.stdin.write(v.convert('RGB').tobytes())
     p.stdin.close(); p.wait()
     r = subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', silent, '-ss', f'{a:.2f}', '-t', f'{b - a:.2f}', '-i', arg('long'), '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-shortest', out])
