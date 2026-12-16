@@ -4,6 +4,7 @@
  * A painted layer can be repainted with a note, or taken to Claude in the chat; "Good with all of them" approves the step.
  */
 import {useCallback, useEffect, useState} from 'react';
+import {createPortal} from 'react-dom';
 import type {BoardLayer, BoardShot, ImagesBoard as Board} from '../../../src/studio/api-types';
 import {api} from '../api';
 import {errText} from '../App';
@@ -26,7 +27,7 @@ export function ImagesBoard({channel, slug, updated, file, zoom, onClose, onAsk}
   const act = async (f: () => Promise<unknown>) => { setBusy(true); setErr(''); try { await f(); await load(); } catch (e) { setErr(errText(e)); } finally { setBusy(false); } };
   const painted = b?.shots.flatMap((s) => s.layers.filter((l) => l.paintable)) ?? [];
   const missing = painted.filter((l) => !l.path).length;
-  return (
+  return createPortal(
     <div className="board-wrap" role="dialog" aria-modal="true" aria-label="Review the images">
       <div className="board">
         <header className="board-head">
@@ -87,6 +88,7 @@ export function ImagesBoard({channel, slug, updated, file, zoom, onClose, onAsk}
           ))}
         </ol>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
