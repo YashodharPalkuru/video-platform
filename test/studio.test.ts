@@ -2,7 +2,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -11,7 +11,7 @@ import {claudeArgs, claudeEnv, readStreamLine} from '../src/studio/claude';
 import {directorPrompt, parseDirector, pickMessage, safeRel} from '../src/studio/director';
 import {explainerFiles} from '../src/explainer/files';
 import {auditLine, auditorBrief, median, panelScores, sampleEvery, scoresOf} from '../src/explainer/audit';
-import {chatStepOf, downstreamOf, holdAt, narrationKey, railLine, STEP_FROM, stepViews} from '../src/explainer/progress';
+import {chatStepOf, downstreamOf, holdAt, jobStep, narrationKey, railLine, STEP_FROM, stepViews, withRunning} from '../src/explainer/progress';
 import {ShotList, shotProblems} from '../src/explainer/shots';
 import {shotTimes} from '../src/explainer/timing';
 import {safePath, videoTitle} from '../src/studio/channels';
@@ -324,4 +324,60 @@ test('a video where every shot is a 3D or comic scene needs no painted images: t
   assert.equal(im(sh('spin')).state, 'done');
   assert.equal(im(sh('spin')).detail, 'Not needed: every shot is a scene');
   assert.equal(im(sh()).state, 'now');
+});
+
+test('a video format that skips Look and Images marks them done and shows the 3D step', () => {
+  const f = explainerFiles('videos', 'out', 'v', 'en');
+  const all = new Set([f.brief, f.facts, f.story, f.shots, f.voice, f.times]);
+  const shots = JSON.stringify({shots: [{id: '1', line: 'a', image: 'images/a.png'}]});
+  const fmt = JSON.stringify({id: 'comic', title: 'Comic book', skip: ['look', 'images'], scenes: true});
+  const rail = stepViews(f, (p) => all.has(p), (k) => (k === 'shots' ? shots : k === 'format' ? fmt : undefined));
+  const by = (id: string) => rail.find((s) => s.id === id);
+  assert.equal(by('look')!.state, 'done');
+  assert.equal(by('look')!.detail, 'Not needed: Comic book format');
+  assert.equal(by('images')!.state, 'done');
+  assert.ok(by('scenes'), 'a scene format shows the 3D step even before the channel has a Remotion project');
+  assert.equal(rail.find((s) => s.state === 'now')!.id, 'music');
+  const plain = stepViews(f, (p) => all.has(p), (k) => (k === 'shots' ? shots : undefined));
+  assert.equal(plain.find((s) => s.id === 'look')!.state, 'now');
+  assert.equal(plain.find((s) => s.id === 'scenes'), undefined);
+});
+
+test('a pick option can carry a format id; anything else is dropped', () => {
+  const r = parseDirector('```pick\n{"step":"format","options":[{"title":"Comic","format":"comic"},{"title":"Bad","format":"../x"}]}\n```');
+  const o = (r.blocks[0] as {options: {format?: string}[]}).options;
+  assert.equal(o[0].format, 'comic');
+  assert.equal(o[1].format, undefined);
+});
+
+test('the platform formats: each has format.json and rules.md; the comic kit exports every name its rules list', () => {
+  const dir = join(repo, 'templates', 'formats');
+  const ids = readdirSync(dir);
+  assert.ok(ids.includes('comic') && ids.includes('painted'));
+  for (const id of ids) {
+    const fm = JSON.parse(readFileSync(join(dir, id, 'format.json'), 'utf8'));
+    assert.equal(fm.id, id);
+    assert.ok(fm.title && fm.summary && Array.isArray(fm.skip) && typeof fm.scenes === 'boolean');
+    assert.ok(existsSync(join(dir, id, 'rules.md')));
+  }
+  const kit = readFileSync(join(dir, 'comic', 'kit', 'kit.tsx'), 'utf8') + readFileSync(join(dir, 'comic', 'kit', 'time.tsx'), 'utf8');
+  const rules = readFileSync(join(dir, 'comic', 'rules.md'), 'utf8');
+  const listed = rules.match(/`\.\/formats\/comic\/kit` \(([\s\S]*?)\) and `\.\/formats\/comic\/time` \(([\s\S]*?)\)/)!;
+  for (const name of `${listed[1]}, ${listed[2]}`.replace(/and the page frame/g, ',').split(/[\s,]+/).filter((x) => /^[A-Za-z]\w*$/.test(x))) {
+    assert.match(kit, new RegExp(`export (const|type) [^;]*\\b${name}\\b`), `${name} is listed in rules.md but not exported`);
+  }
+  assert.doesNotMatch(kit, /from '\.\/lib'|three/, 'the kit stands alone');
+});
+
+test('a running job shows on its step: the build, a 3D render, a repaint', () => {
+  assert.equal(jobStep('Build the video'), 'build');
+  assert.equal(jobStep('Render scenes a,b'), 'scenes');
+  assert.equal(jobStep('Render 3D scenes'), 'scenes');
+  assert.equal(jobStep('Repaint images/a.png'), 'images');
+  assert.equal(jobStep('Set up the comic format'), 'topic');
+  const steps = [{id: 'scenes', name: '3D', kind: 'you' as const, state: 'done' as const, from: []}, {id: 'build', name: 'Build', kind: 'auto' as const, state: 'now' as const, stale: true, from: []}];
+  const r = withRunning(steps, [{label: 'Build the video', status: 'running'}, {label: 'Render scenes x', status: 'done'}]);
+  assert.equal(r[1].running, 'Build the video');
+  assert.equal(r[0].running, undefined);
+  assert.equal(withRunning(steps, [{label: 'Render 3D scenes', status: 'queued'}])[0].running, 'Render 3D scenes (queued)');
 });

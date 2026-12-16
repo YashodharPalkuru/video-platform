@@ -11,6 +11,8 @@ export type PickOption = {id: string; title: string; body?: string; note?: strin
   voice?: string;
   /** Soundtrack step: a brief for a new ElevenLabs Music track (picking it makes the paid track). */
   music?: string;
+  /** Format step (start of a video): the video format to use (templates/formats/<id>): picking it sets it up. */
+  format?: string;
   /** Review step: picking it approves the video as it is. */
   approve?: boolean;
   /** Audit step: how many loops of blind audit and fixes to run (0 = skip the audit). */

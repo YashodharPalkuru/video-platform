@@ -1,0 +1,1 @@
+{"id": "comic", "title": "Comic book", "summary": "Every shot is a comic panel Claude draws as code, timed to the voice. No painted images.", "skip": ["look", "images"], "scenes": true}
