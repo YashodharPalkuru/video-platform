@@ -374,10 +374,10 @@ button.pic:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
   .board-n{flex-direction:row;gap:8px;align-items:baseline}
   .board-layers{grid-template-columns:repeat(2,1fr)}
 }
-.rounds{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(300px,1fr);gap:16px;padding:16px 20px;overflow:auto}
-.round{display:flex;flex-direction:column;gap:8px;min-width:0}
-.round video{width:100%;border-radius:6px}
-@media (max-width:900px){.rounds{grid-auto-flow:row;grid-auto-columns:auto}}
+.loop-cols{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(300px,1fr);gap:16px;padding:16px 20px;overflow:auto}
+.loop-col{display:flex;flex-direction:column;gap:8px;min-width:0}
+.loop-col video{width:100%;border-radius:6px}
+@media (max-width:900px){.loop-cols{grid-auto-flow:row;grid-auto-columns:auto}}
 /* Code blocks in Claude's messages (a card Claude wrote in a shape the studio could not read stays as text): wrap, never widen the chat */
 .st-md pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; margin: 0 0 10px; background: var(--sf); padding: 10px 12px; border-radius: 8px; font-size: 12.5px; }
 .st-md pre code { background: none; padding: 0; white-space: inherit; }

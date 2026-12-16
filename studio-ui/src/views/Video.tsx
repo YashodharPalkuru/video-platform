@@ -4,6 +4,7 @@
  */
 import type React from 'react';
 import {useCallback, useEffect, useRef, useState} from 'react';
+import {createPortal} from 'react-dom';
 import type {ChatBlock, ChatMessage, ChannelSettings, PickOption, ShowItem, StepDetail, ToolJob, VideoView} from '../../../src/studio/api-types';
 import {api} from '../api';
 import {errText, useStudio} from '../App';
@@ -408,6 +409,7 @@ function StepPanel({v, channel, slug, step, file, zoom, onClose, onRedo, onVoice
   const [d, setD] = useState<StepDetail | null>(null);
   const [ask, setAsk] = useState(false);
   const [compare, setCompare] = useState(false);
+  useEffect(() => { if (!compare) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setCompare(false); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [compare]);
   const s = v.steps.find((x) => x.id === step);
   useEffect(() => { api.stepDetail(channel, slug, step).then(setD, () => setD(null)); }, [channel, slug, step, v.updated]);
   if (!s) return null;
@@ -427,13 +429,15 @@ function StepPanel({v, channel, slug, step, file, zoom, onClose, onRedo, onVoice
           {d.video ? <video src={file(d.video)} controls preload="metadata" playsInline /> : null}
           {d.videos?.map((p) => <video key={p} src={file(p)} controls preload="metadata" playsInline />)}
           {d.rounds?.length ? <button className="btn inv" onClick={() => setCompare(true)}>Compare the loops side by side</button> : null}
-          {compare && d.rounds ? (
+          {compare && d.rounds ? createPortal(
+            // On the page itself: inside the step panel (a .job box in its own stacking context) it took the panel's styles
+            // and sat under the composer.
             <div className="board-wrap" role="dialog" aria-modal="true" aria-label="Compare the audit loops">
               <div className="board">
                 <header className="board-head"><h2>Audit loops</h2><button className="btn sm ghost" onClick={() => setCompare(false)} aria-label="Close">✕</button></header>
-                <div className="rounds">
+                <div className="loop-cols">
                   {d.rounds.map((r) => (
-                    <section key={r.round} className="round">
+                    <section key={r.round} className="loop-col">
                       <div className="row" style={{justifyContent: 'space-between'}}><b>{r.round === 1 ? 'Before (round 1)' : r.last ? `Final (round ${r.round})` : `After loop ${r.round - 1}`}</b>
                         <span className="mono">{r.overall !== undefined ? `${r.overall.toFixed(1)} / 10` : '–'}</span></div>
                       {r.video ? <video src={file(r.video)} controls preload="metadata" playsInline /> : <span className="muted sm">Video not kept</span>}
@@ -443,7 +447,7 @@ function StepPanel({v, channel, slug, step, file, zoom, onClose, onRedo, onVoice
                   ))}
                 </div>
               </div>
-            </div>) : null}
+            </div>, document.body) : null}
           {step === 'images' ? <button className="btn inv" onClick={onBoard}>Review the images, shot by shot</button> : null}
           {d.images?.length ? <div className="thumbs">{d.images.map((p) => <button key={p} className="pic" aria-label={`Open ${p}`} onClick={() => zoom(file(p))}><img src={file(p)} alt="" loading="lazy" /></button>)}</div> : null}
         </div>
