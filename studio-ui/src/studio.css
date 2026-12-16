@@ -378,3 +378,6 @@ button.pic:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 .round{display:flex;flex-direction:column;gap:8px;min-width:0}
 .round video{width:100%;border-radius:6px}
 @media (max-width:900px){.rounds{grid-auto-flow:row;grid-auto-columns:auto}}
+/* Code blocks in Claude's messages (a card Claude wrote in a shape the studio could not read stays as text): wrap, never widen the chat */
+.st-md pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; margin: 0 0 10px; background: var(--sf); padding: 10px 12px; border-radius: 8px; font-size: 12.5px; }
+.st-md pre code { background: none; padding: 0; white-space: inherit; }

@@ -38,6 +38,8 @@ export const safeRel = (p: unknown): string | undefined => {
   return p;
 };
 const option = (o: any, k: number): PickOption | null => {
+  // Claude sometimes says label/detail (or name/description) for title/body: same card, not raw text.
+  if (o && typeof o === 'object') o = {...o, title: o.title ?? o.label ?? o.name, body: o.body ?? o.detail ?? o.description};
   if (!o || typeof o !== 'object' || !str(o.title)) return null;
   return {id: String(o.id ?? String.fromCharCode(97 + k)).slice(0, 20), title: str(o.title, 120)!, ...(str(o.body) ? {body: str(o.body)} : {}), ...(str(o.note, 300) ? {note: str(o.note, 300)} : {}),
     ...(o.recommended === true ? {recommended: true} : {}), ...(safeRel(o.image) ? {image: safeRel(o.image)} : {}), ...(safeRel(o.audio) ? {audio: safeRel(o.audio)} : {}),
