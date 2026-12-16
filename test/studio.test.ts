@@ -307,3 +307,11 @@ test('3D step: hidden unless the channel has a Remotion project; done when every
   assert.equal(old.stale, true);
   assert.equal(old.detail, 'The voice changed: render the scenes again');
 });
+
+test('a pick card written with label/detail (or name/description) is still a card, not raw text', () => {
+  const r = parseDirector('Which?\n```pick\n{"step":"scenes","question":"Q?","options":[{"label":"Yes, postcards","detail":"Hero and 13 acts."},{"name":"Flat","description":"Keep photos."}]}\n```');
+  assert.equal(r.blocks.length, 1);
+  const b = r.blocks[0] as {options: {title: string; body?: string}[]};
+  assert.deepEqual(b.options.map((o) => [o.title, o.body]), [['Yes, postcards', 'Hero and 13 acts.'], ['Flat', 'Keep photos.']]);
+  assert.doesNotMatch(r.text, /```/);
+});

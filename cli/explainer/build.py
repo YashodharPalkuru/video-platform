@@ -94,9 +94,11 @@ def scene_frame(sid, t):
     if sid not in _scenes:
         p = D + 'scenes/' + sid + '/'
         fr = sorted(p + f for f in os.listdir(p) if f.endswith('.png')) if os.path.isdir(p) else []
-        if not fr: sys.exit(f'shot uses scene "{sid}" but {p} has no frames: run vp explainer scenes')
+        # The review stills show the painted picture until a scene is rendered; only a build needs the frames.
+        if not fr and mode != 'previews': sys.exit(f'shot uses scene "{sid}" but {p} has no frames: run vp explainer scenes')
         _scenes[sid] = fr
     fr = _scenes[sid]
+    if not fr: return None
     im = Image.open(fr[min(int(t * SCENE_FPS), len(fr) - 1)])
     im = im.convert('RGBA') if im.mode in ('RGBA', 'LA', 'P') else im.convert('RGB')
     return im if im.size == (W, H) else im.resize((W, H), Image.BILINEAR)
@@ -105,6 +107,7 @@ def background(sh, t, dur):
     if sh.get('scene'):
         # The scene has its own camera: no push. Transparent frames sit on the painted picture (or the dark grid).
         sc = scene_frame(sh['scene'], t)
+        if sc is None: return framed(picture(sh.get('image')), 1.0, 0.5, 0.5)
         if sc.mode == 'RGB': return sc
         base = framed(picture(sh.get('image')), 1.0, 0.5, 0.5).convert('RGBA')
         base.alpha_composite(sc)
