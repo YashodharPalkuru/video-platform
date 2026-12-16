@@ -83,7 +83,7 @@ export type VideoView = {
   panels?: PanelRef[];
 };
 export type PanelRef = {ext: string; id: string; title: string; order: number};
-export type VideoSummary = {slug: string; title: string; updated: number; now?: string; waiting: boolean; published?: boolean; busy: boolean};
+export type VideoSummary = {slug: string; title: string; series?: {id: string; title: string; episode?: number}; updated: number; now?: string; waiting: boolean; published?: boolean; busy: boolean};
 export type ChannelInfo = {id: string; name: string; handle?: string; error?: string; videos: VideoSummary[]};
 export type ClaudeInfo = {available: boolean; version?: string; auth?: string; note?: string} | null;
 export type WorkspaceInfo = {
@@ -130,3 +130,8 @@ export type Analytics = {
   videos: {slug: string; title: string; views?: number; avgViewPct?: number; costUsd: number; costPer1k?: number; published: boolean}[];
   breakdown: {slug: string; lines: {label: string; detail: string; usd: number}[]} | null;
 };
+
+/** A series in the channel (series/<id>/), as the new-video form lists it. */
+export type SeriesSummary = {id: string; title: string; code: string; episodes: number; next: number; playlist: boolean};
+/** A proposed name for a new video: nothing is written until the owner starts it. */
+export type VideoName = {title: string; slug: string; fromClaude: boolean; series?: string; episode?: number};

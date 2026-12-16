@@ -11,6 +11,7 @@ export const QUOTA = {
   'thumbnails.set': {units: 50, bucket: 'default (10,000/day)'},
   'captions.insert': {units: 400, bucket: 'default (10,000/day)'},
   'playlistItems.insert': {units: 50, bucket: 'default (10,000/day)'},
+  'playlists.insert': {units: 50, bucket: 'default (10,000/day)'},
   'videos.list': {units: 1, bucket: 'default (10,000/day)'},
   'channels.list': {units: 1, bucket: 'default (10,000/day)'},
 } as const;

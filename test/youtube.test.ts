@@ -9,6 +9,7 @@ import {Channel} from '../src/schema/channel';
 import {parsePack} from '../src/youtube/pack';
 import {metadataProblems, tagCost, categoryId} from '../src/youtube/limits';
 import {buildPublishPlan} from '../src/youtube/plan';
+import {createSeries, savePlaylist, setVideoSeries} from '../src/series/series';
 import {executePlan} from '../src/youtube/publish';
 import {readRecord} from '../src/youtube/record';
 import {YouTubeApi, CHUNK} from '../src/youtube/api';
@@ -68,6 +69,19 @@ test('plan: a finished video has no blockers, uploads private, sets every field 
   assert.deepEqual(p.steps.map((s) => [s.id, !!s.skip]), [['upload', false], ['thumbnail', false], ['captions', false], ['playlist', true]]);
   assert.deepEqual(p.quota, {units: 450, uploads: 1});
   assert.equal(buildPublishPlan(ch, 'tides', {privacy: 'unlisted'}).video!.status.privacyStatus, 'unlisted');
+});
+
+test('plan: an episode of a series goes to the series playlist, over the channel default', () => {
+  const {dir, ch} = channelDir({yaml: {youtube: {defaults: {playlists: {'*': 'PLchanneldefault1'}}}}});
+  assert.equal(buildPublishPlan(ch, 'tides', {root: dir}).playlist, 'PLchanneldefault1');
+  const s = createSeries(dir, {title: 'Sea and sky'});
+  setVideoSeries(join(dir, 'videos/tides'), s.id, 1);
+  const p = buildPublishPlan(ch, 'tides', {root: dir});
+  assert.equal(p.playlist, 'PLchanneldefault1');
+  assert.match(p.warnings.join('\n'), /series "Sea and sky" has no playlist for en yet: vp series playlist sea-and-sky --create/);
+  savePlaylist(dir, s.id, 'en', 'PLseriesplaylist1');
+  assert.equal(buildPublishPlan(ch, 'tides', {root: dir}).playlist, 'PLseriesplaylist1');
+  assert.equal(buildPublishPlan(ch, 'tides', {root: dir, lang: 'hi'}).playlist, 'PLchanneldefault1');
 });
 
 test('plan: a Short has its own title and record, no chapters, captions or thumbnail', () => {

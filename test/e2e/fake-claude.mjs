@@ -79,6 +79,7 @@ const done = async (result) => { out({type: 'result', subtype: 'success', is_err
 if (/^CHANNEL_DRAFT/.test(prompt)) await done('Here it is.\n```json\n' + JSON.stringify({name: 'Machines Up Close', handle: '@machinesupclose', niche: 'how everyday machines work', level: 'curious adults, no engineering background', country: 'IN',
   instructions: '## Who it is for\nCurious adults.\n\n## How we explain\nStart from the real object.'}) + '\n```');
 if (/^INSTRUCTIONS_DRAFT/.test(prompt)) await done('```markdown\n## Who it is for\nRewritten from ' + (/<style_guide/.test(prompt) ? 'the style guides' : 'the brief') + '.\n```');
+if (/^VIDEO_NAME/.test(prompt)) { const m = /first message: """([\s\S]*?)"""/.exec(prompt)?.[1].replace(/\s+/g, ' ').trim() ?? 'x'; await done(JSON.stringify({title: `Named: ${m}`, slug: `named ${m}`})); }
 if (/^STYLE_GUIDE/.test(prompt)) await done('```markdown\n## At a glance\nA fake study of the example.\n\n## Do this on our channel\n- Open on the object.\n```');
 if (/Read every report/.test(prompt)) await done('Moving the label up in shot 3.\n```run\n{"tool": "build"}\n```');
 if (/RUNDRAFT/.test(prompt)) await done('Building a draft for you.\n```run\n{"tool": "draft"}\n```');

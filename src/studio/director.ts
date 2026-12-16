@@ -5,7 +5,9 @@
  */
 import {RUN_TOOLS, type ChatBlock, type PickOption} from './api-types';
 
-export type DirectorInput = {slug: string; videosDir: string; outDir: string; platform: string; vp: string; text: string; first: boolean; about?: string; now: string; timeZone?: string; files: string[]; rail?: string};
+export type DirectorInput = {slug: string; videosDir: string; outDir: string; platform: string; vp: string; text: string; first: boolean; about?: string; now: string; timeZone?: string; files: string[]; rail?: string;
+  /** The video is an episode of a series (series/<id>/): its bible is read first and kept true. */
+  series?: {id: string; title: string; episode?: number; bible: string; episodes: string[]}};
 
 /** The first message of a video's session carries the rules; later ones only the owner's words (the session remembers). */
 export const directorPrompt = (i: DirectorInput) => {
@@ -17,6 +19,7 @@ export const directorPrompt = (i: DirectorInput) => {
     `Follow the skill ${i.platform.replace(/\/+$/, '')}/skills/video-explainer/SKILL.md (read it now, and the channel's CLAUDE.md, playbook/ and lessons/). The channel's instructions win over the skill.`,
     `Run the tools as: ${i.vp} explainer <command> ${i.slug} (and ${i.vp} explainer --help). Renders land in ${i.outDir}/${i.slug}/.`,
     `Files already in ${dir}/: ${i.files.join(', ') || 'none (a new video)'}. Continue from the first step that is not done.${i.rail ? ` The studio's rail: ${i.rail}` : ''}`,
+    ...(i.series ? [seriesRule(i.series)] : []),
     'Work until you need the owner, then stop with one short message and, when it is a choice, one pick block. Do the "auto" steps without asking.',
     RUN_RULE,
     'Never spend money, upload, commit or push, and never edit picks.json: the owner\'s clicks in the studio do those.',
@@ -24,6 +27,10 @@ export const directorPrompt = (i: DirectorInput) => {
     `The owner says: ${msg}`,
   ].join('\n\n');
 };
+
+/** An episode keeps the series' hero, format and recurring elements, and adds itself to the story so far. */
+export const seriesRule = (x: NonNullable<DirectorInput['series']>) =>
+  `This video is ${x.episode ? `episode ${x.episode}` : 'an episode'} of the series "${x.title}". Read ${x.bible} before the topic step and keep it true: the same hero, format, recurring elements and rules; build on the story so far and never re-explain what an earlier episode covered.${x.episodes.length ? ` Earlier episodes (videos/<slug>/): ${x.episodes.join(', ')}.` : ''} When the owner approves the final video, add one line for this episode under "Story so far" in the bible (what it explained, where it left off), and propose bible changes the owner asked for as edits there.`;
 
 /** Long renders go to the studio as jobs, so the owner's chat never sits on a sleep. */
 const RUN_RULE = 'Long steps (build, draft, painting images, rendering 3D scenes, Shorts, contact sheet) go to the studio: end your message with a run block (a fence: ```run, then {"tool": "build"} on its own line, then ```), never a sleep that waits on a render; the studio tells you when it ends.';

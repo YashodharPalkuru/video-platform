@@ -827,6 +827,33 @@ describe('vp studio e2e', {skip}, () => {
       assert.equal((await api('POST', `${B()}/videos`, {text: 'x', slug: 'Bad Slug'})).status, 400);
       assert.equal(existsSync(join(chan, 'videos', 'Bad Slug')), false);
     });
+    it('a new video is named by Claude first (nothing written), and can start as the next episode of a series', async () => {
+      await idle();
+      const before = readdirSync(join(chan, 'videos')).length;
+      const n = await api('POST', `${B()}/video-name`, {text: 'Okay I want to make a video about lighthouses'});
+      assert.equal(n.status, 200, JSON.stringify(n.json));
+      assert.deepEqual(n.json, {title: 'Named: Okay I want to make a video about lighthouses', slug: 'named-okay-i-want-to-make', fromClaude: true});
+      assert.equal(readdirSync(join(chan, 'videos')).length, before, 'naming writes nothing');
+      const last = fakeRuns().at(-1);
+      assert.equal(last.args[last.args.indexOf('--model') + 1], 'haiku');
+      const s = await api('POST', `${B()}/series`, {title: 'Lights at sea'});
+      assert.equal(s.status, 200, JSON.stringify(s.json));
+      assert.deepEqual(s.json, {id: 'lights-at-sea', title: 'Lights at sea', code: 'lights', episodes: 0, next: 1, playlist: false});
+      assert.ok(existsSync(join(chan, 'series', 'lights-at-sea', 'bible.md')));
+      const n2 = await api('POST', `${B()}/video-name`, {text: 'How a lighthouse lens works', series: 'lights-at-sea'});
+      assert.equal(n2.json.slug, 'lights-e01-named-how-a-lighthouse-lens-works');
+      assert.equal(n2.json.episode, 1);
+      const r = await api('POST', `${B()}/videos`, {text: 'How a lighthouse lens works', title: 'How a lighthouse lens works', slug: n2.json.slug, series: 'lights-at-sea'});
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      assert.deepEqual(JSON.parse(readFileSync(join(chan, 'videos', r.json.slug, 'video.json'), 'utf8')), {series: 'lights-at-sea', episode: 1});
+      await idle(r.json.slug);
+      assert.match(fakeRuns().at(-1).prompt, /episode 1 of the series "Lights at sea"\. Read series\/lights-at-sea\/bible\.md/);
+      assert.deepEqual((await api('GET', `${B()}/series`)).json.series.find((x) => x.id === 'lights-at-sea'), {id: 'lights-at-sea', title: 'Lights at sea', code: 'lights', episodes: 1, next: 2, playlist: false});
+      assert.equal((await api('POST', `${B()}/video-name`, {text: 'x', series: 'nope'})).status, 404);
+      // the rest of the run sees the channel as before: no extra video or series
+      rmSync(join(chan, 'videos', r.json.slug), {recursive: true, force: true});
+      rmSync(join(chan, 'series'), {recursive: true, force: true});
+    });
     it('a failed step holds the flow: Claude is told to stop and wait, and the message offers Retry', async () => {
       const slug = 'how-does-a-dam-hold-back-a-2';
       await idle(slug);
@@ -893,9 +920,17 @@ describe('vp studio e2e', {skip}, () => {
       assert.equal(await page.locator('#msg').inputValue(), 'How do bridges\ncarry trucks?');
       await page.locator('#notes').fill('For kids at heart.');
       await page.locator('#msg').press('Enter');
+      // Claude names it first; the owner can edit the title and folder, then starts it.
+      await page.getByLabel('Title').waitFor({timeout: 20000});
+      assert.equal(await page.getByLabel('Title').inputValue(), 'Named: How do bridges carry trucks?');
+      assert.equal(await page.locator('#vslug').inputValue(), 'named-how-do-bridges-carry-trucks');
+      await page.locator('#vslug').fill('how-do-bridges-carry-trucks');
+      await page.getByRole('button', {name: 'Start the video'}).click();
       await page.waitForURL(/#\/engineering-explained\/how-do-bridges-carry-trucks$/);
       await page.locator('.claude .md', {hasText: 'Fake answer to:'}).waitFor({timeout: 20000});
-      assert.match(readFileSync(join(chan, 'videos', 'how-do-bridges-carry-trucks', 'brief.md'), 'utf8'), /For kids at heart\./);
+      const brief = readFileSync(join(chan, 'videos', 'how-do-bridges-carry-trucks', 'brief.md'), 'utf8');
+      assert.match(brief, /^# Named: How do bridges carry trucks\?/);
+      assert.match(brief, /For kids at heart\./);
       await idle('how-do-bridges-carry-trucks');
     });
     it('theme toggle switches and persists over a reload', async () => {

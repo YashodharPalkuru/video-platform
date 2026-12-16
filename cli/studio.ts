@@ -15,13 +15,16 @@ import {createServer, IncomingMessage, ServerResponse} from 'node:http';
 import {basename, dirname, extname, join, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {abs, isChannel, loadWorkspace, Workspace, WORKSPACE_FILE, workspaceYaml} from '../src/studio/workspace';
-import {claudeBin, claudeStatus, machineChecks, type ClaudeStatus} from '../src/studio/setup';
+import {claudeBin, claudeStatus, machineChecks, scenesChecks, type ClaudeStatus} from '../src/studio/setup';
+import {scenesDir, scenesState} from '../src/scaffold/scenes';
 import {agentChecks, agentStatus} from '../src/agents/setup';
 import {keyStatus, readModels, readProfile, setChannelKey, writeModels, writeProfile, KEY_CATALOGUE} from '../src/studio/profile';
 import {ChannelAnswers, platformPins, renderChannel, suggestedDir, writeChannel} from '../src/scaffold/channel';
 import type {ImagesBoard, BoardLayer, BoardShot} from '../src/studio/api-types';
 import type {ChannelProfile, ChatBlock, Models, NewChannel, PickOption, VideoSummary, VideoView, StepDetail, RunTool} from '../src/studio/api-types';
 import {listVideos, loadChannelAt, safePath, videoTitle} from '../src/studio/channels';
+import {namePrompt, readName, slugify, SLUG_RE, uniqueSlug} from '../src/studio/naming';
+import {createSeries, episodesOf, listSeries, nextEpisode, readSeries, readVideoSeries, setVideoSeries} from '../src/series/series';
 import {explainerFiles} from '../src/explainer/files';
 import {withRunning, CHAT_STEPS, chatStepOf, downstreamOf, holdAt, railLine, STEP_FROM, stepViews} from '../src/explainer/progress';
 import {auditLine, type AuditLoop} from '../src/explainer/audit';
@@ -479,7 +482,9 @@ const videoSummary = (channel: string, root: string, ch: Channel, slug: string):
   const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop' | 'format') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
   const now = stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p)), {scenes: hasScenes(root, ch)}).find((x) => x.state === 'now');
   const rec = existsSync(at(root, f.record)) ? readRecord(at(root, f.record)).uploads[ch.baseLanguage] : undefined;
-  return {slug, title: videoTitle(at(root, f.dir), slug), updated: Math.max(mtime(at(root, f.dir)), last ? Date.parse(last.at) : 0), ...(now ? {now: now.name} : {}), waiting, busy: chat.busy(c), ...(rec?.videoId ? {published: true} : {})};
+  const vs = readVideoSeries(at(root, f.dir));
+  const sr = vs.series ? (() => { try { return readSeries(root, vs.series!); } catch { return null; } })() : null;
+  return {slug, title: videoTitle(at(root, f.dir), slug), ...(sr ? {series: {id: sr.id, title: sr.title, ...(vs.episode ? {episode: vs.episode} : {})}} : {}), updated: Math.max(mtime(at(root, f.dir)), last ? Date.parse(last.at) : 0), ...(now ? {now: now.name} : {}), waiting, busy: chat.busy(c), ...(rec?.videoId ? {published: true} : {})};
 };
 
 /** The owner picked an option: record it, run the paid part the pick allows, and tell Claude. */
@@ -607,7 +612,8 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
     const py = existsSync(join(process.env.VP_EXPLAINER_VENV ?? join(process.env.HOME ?? '', '.cache', 'video-platform', 'explainer-py'), 'bin', 'python'));
     return send(res, 200, {checks: [...machineChecks(st), ...agentChecks(others),
       (() => { const d = dictationStatus(); return {id: 'dictation', label: 'Dictation (speech-to-text on this computer, whisper.cpp)', ok: d.ready, required: false, detail: d.ready ? 'large-v3-turbo' : undefined, ...(d.ready ? {} : {fix: d.fix, command: d.command})}; })(),
-      {id: 'explainer', label: 'Render engine (Python with Pillow)', ok: py || !!process.env.VP_PYTHON, required: true, ...(py ? {} : {fix: 'Run once in a terminal', command: 'vp explainer setup'})}],
+      {id: 'explainer', label: 'Render engine (Python with Pillow)', ok: py || !!process.env.VP_PYTHON, required: true, ...(py ? {} : {fix: 'Run once in a terminal', command: 'vp explainer setup'})},
+      ...scenesChecks(channels().flatMap((c) => { try { const ch = loadChannelAt(c.root); return [{name: ch.name, root: c.root, scenes: scenesState(scenesDir(c.root, ch))}]; } catch { return []; } }))],
       workspace: WS_DIR, platformVersion: platformPins(PLATFORM).vp_version});
   }
   // The mic: audio from the browser → text, on this computer (whisper.cpp). Nothing leaves the machine.
@@ -770,18 +776,51 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       if (focus && !vids.some((v) => v.slug === focus)) throw new HttpError(404, `no video ${focus}`);
       return send(res, 200, channelAnalytics(root, ch, vids, focus));
     }
-    // New video: the first message names it; Claude takes it from there.
+    // Series in the channel (series/<id>/), for the new-video form and the start page.
+    if (parts[3] === 'series' && !parts[4] && req.method === 'GET') {
+      const vids = join(root, ch.paths.videos);
+      return send(res, 200, {series: listSeries(root).map((x) => ({id: x.id, title: x.title, code: x.code, episodes: episodesOf(vids, x.id).length, next: nextEpisode(vids, x.id), playlist: Object.keys(x.playlists).length > 0}))});
+    }
+    if (parts[3] === 'series' && !parts[4] && req.method === 'POST') {
+      const b = await readBody(req);
+      const t = String(b.title ?? '').trim();
+      if (!t) throw new HttpError(400, 'title: the series name');
+      try { const x = createSeries(root, {title: t.slice(0, 100), ...(typeof b.about === 'string' ? {about: b.about.slice(0, 1000)} : {})}); return send(res, 200, {id: x.id, title: x.title, code: x.code, episodes: 0, next: 1, playlist: false}); }
+      catch (e) { throw new HttpError(400, (e as Error).message); }
+    }
+    // A name for a new video before it exists: Claude proposes a short title, the folder name comes from it. The owner
+    // can edit both; nothing is written. If Claude is not there or fails, the owner's words make the name.
+    if (parts[3] === 'video-name' && req.method === 'POST') {
+      const b = await readBody(req);
+      const text = String(b.text ?? '').trim().slice(0, 4000);
+      if (!text) throw new HttpError(400, 'say what the video should explain');
+      const sr = typeof b.series === 'string' && b.series ? readSeries(root, b.series) : null;
+      if (b.series && !sr) throw new HttpError(404, `no series ${b.series}`);
+      const ask = {text, channel: ch.name, ...(typeof b.instructions === 'string' && b.instructions.trim() ? {instructions: b.instructions} : {}),
+        ...(sr ? {series: {title: sr.title, code: sr.code, episode: nextEpisode(join(root, ch.paths.videos), sr.id)}} : {})};
+      let answer = '';
+      try { answer = await claudeOnce({...claudeRun(root), model: process.env.STUDIO_NAME_MODEL || 'haiku'}, namePrompt(ask), root, [], 60_000); } catch { /* the owner's words name it */ }
+      const n = readName(answer, ask);
+      const slug = uniqueSlug(n.slug, (x) => existsSync(join(root, ch.paths.videos, x)));
+      return send(res, 200, {title: n.title, slug, fromClaude: n.fromClaude, ...(ask.series ? {series: sr!.id, episode: ask.series.episode} : {})});
+    }
+    // New video: the owner's first message, with the name they confirmed (or one made from the message); Claude takes it from there.
     if (parts[3] === 'videos' && !parts[4] && req.method === 'POST') {
       const b = await readBody(req);
       const text = String(b.text ?? '').trim().slice(0, 4000);
       if (!text) throw new HttpError(400, 'say what the video should explain');
-      let slug = String(b.slug ?? '').trim() || text.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').split('-').slice(0, 7).join('-').slice(0, 60) || 'video';
-      for (let n = 2; existsSync(join(root, ch.paths.videos, slug)); n++) slug = `${slug.replace(/-\d+$/, '')}-${n}`;
+      const title = (typeof b.title === 'string' && b.title.trim() ? b.title : text).replace(/\s+/g, ' ').trim().slice(0, 120);
+      const sr = typeof b.series === 'string' && b.series ? readSeries(root, b.series) : null;
+      if (b.series && !sr) throw new HttpError(404, `no series ${b.series}`);
+      const asked = String(b.slug ?? '').trim();
+      if (asked && !SLUG_RE.test(asked)) throw new HttpError(400, 'folder name: lowercase letters, digits and dashes');
+      const slug = uniqueSlug(asked || slugify(title) || 'video', (x) => existsSync(join(root, ch.paths.videos, x)));
       if (!SLUG.test(slug)) throw new HttpError(400, 'bad slug');
       const vdir = join(root, ch.paths.videos, slug);
       mkdirSync(vdir, {recursive: true});
+      if (sr) setVideoSeries(vdir, sr.id, Number.isInteger(b.episode) && (b.episode as number) > 0 ? b.episode as number : nextEpisode(join(root, ch.paths.videos), sr.id));
       const notes = String(b.instructions ?? '').trim().slice(0, 4000);
-      writeFileSync(join(vdir, 'brief.md'), `# ${text.replace(/\s+/g, ' ').slice(0, 120)}\n\n${notes ? `Owner's instructions for this video: ${notes}\n` : ''}`);
+      writeFileSync(join(vdir, 'brief.md'), `# ${title}\n\n${title !== text.replace(/\s+/g, ' ').trim() ? `The owner asked: ${text}\n\n` : ''}${notes ? `Owner's instructions for this video: ${notes}\n` : ''}`);
       const c: Ctx = {channel: parts[2], root, ch, slug};
       try { chat.ask(c, notes ? `${text}\n\nInstructions for this video: ${notes}` : text, undefined, typeof b.tz === 'string' ? b.tz : undefined); }
       catch (e) { chat.note(c, `Claude could not start: ${(e as Error).message}`); return send(res, 200, {ok: true, slug, warning: (e as Error).message}); }
