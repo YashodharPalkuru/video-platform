@@ -29,6 +29,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..', '..');
 const VP = join(REPO, 'cli', 'vp.mjs');
 const FAKE_CLAUDE = join(HERE, 'fake-claude.mjs');
+const FAKE_CODEX = join(HERE, 'fake-codex.mjs');
 const FAKE_WHISPER = join(HERE, 'fake-whisper.mjs');
 const SOURCE = process.env.VP_E2E_CHANNEL ?? '/private/tmp/claude-501/s/686930995136/scratchpad/ws/engineering-explained';
 const SHOTS = process.env.QA_SCREENSHOTS === '1' ? join(REPO, 'docs', 'qa', 'screenshots') : null;
@@ -134,7 +135,7 @@ const prepare = (root) => {
   mkdirSync(join(dst, 'out/studio/chat'), {recursive: true});
   writeFileSync(join(dst, 'out/studio/chat', `${SLUG}.json`), JSON.stringify(seedChat(), null, 1));
   writeFileSync(join(dst, 'videos', SLUG, 'picks.json'), JSON.stringify({topic: {title: 'Turbine blades', at: '2026-12-14T10:00:00Z'}, story: {title: 'Puzzle', at: '2026-12-14T10:20:00Z'},
-    voice: {title: 'Brian', at: '2026-12-14T11:00:00Z'}, look: {title: 'Real to blueprint', at: '2026-12-14T11:30:00Z'}, review: {title: 'Approve as is', at: '2026-12-14T23:15:22Z'}, audit: {title: 'Skip', skipped: true, at: '2026-12-14T23:16:00Z'}}, null, 2));
+    voice: {title: 'Brian', at: '2026-12-14T11:00:00Z'}, look: {title: 'Real to blueprint', at: '2026-12-14T11:30:00Z'}, review: {title: 'Approve as is', at: '2026-12-14T23:15:22Z'}, audit: {title: 'Skip', skipped: true, at: '2026-12-14T23:16:00Z'}, images: {title: 'All images approved', at: '2026-12-14T12:00:00Z'}}, null, 2));
   writeFileSync(join(dst, 'ledger/voice-credits.jsonl'), LEDGER.map((e) => JSON.stringify(e)).join('\n') + '\n');
   writeFileSync(join(dst, 'performance/history.csv'), 'slug,publish_date,format,length_s,topic_type,views_7d,views_28d,impressions_7d,ctr_7d,ret_30s,avd_s,avg_pct,rel_retention,subs_7d,top_traffic_source,thumbnail_variant,notes,lang\n' +
     `${SLUG},2026-12-01,long,80,how,5000,12345,1,1,1,1,41,1,1,search,a,,en\n`);
@@ -208,7 +209,7 @@ describe('vp studio e2e', {skip}, () => {
     tmp = mkdtempSync(join(tmpdir(), 'vp-studio-e2e-'));
     chan = prepare(tmp);
     fakeLog = join(tmp, 'fake-claude.jsonl');
-    A = await startStudio(chan, {STUDIO_CLAUDE_BIN: FAKE_CLAUDE, FAKE_CLAUDE_LOG: fakeLog, ANTHROPIC_API_KEY: 'sk-should-be-removed', ELEVENLABS_API_KEY: '', STUDIO_CLAUDE_MODEL: '',
+    A = await startStudio(chan, {STUDIO_CLAUDE_BIN: FAKE_CLAUDE, FAKE_CLAUDE_LOG: fakeLog, STUDIO_CODEX_BIN: FAKE_CODEX, STUDIO_AGY_BIN: FAKE_CODEX, FAKE_CODEX_LOG: join(tmp, 'codex.jsonl'), ANTHROPIC_API_KEY: 'sk-should-be-removed', ELEVENLABS_API_KEY: '', STUDIO_CLAUDE_MODEL: '',
       STUDIO_WHISPER_BIN: FAKE_WHISPER, STUDIO_WHISPER_MODEL: FAKE_WHISPER, VP_CONFIG_DIR: join(tmp, 'vp-config')});
     api = mkApi(A.url);
     browser = await launch();
@@ -649,6 +650,46 @@ describe('vp studio e2e', {skip}, () => {
       assert.match(job.log.join('\n'), /no ELEVENLABS_API_KEY/);
       await idle();
     });
+    it('image board: every shot in order with its layers and a still; repaint with a note keeps the old one; approving tells Claude to build', {timeout: 240000}, async () => {
+      let b = (await api('GET', `${V()}/images`)).json;
+      const sh = JSON.parse(readFileSync(join(chan, 'videos', SLUG, 'shots.json'), 'utf8')).shots;
+      assert.deepEqual(b.shots.map((x) => x.id), sh.map((x) => x.id));
+      assert.deepEqual(b.shots.map((x) => x.n), sh.map((_, i) => i + 1));
+      assert.equal(b.approved, true);
+      assert.equal(b.ready, true);
+      const first = b.shots[0].layers.find((l) => l.paintable);
+      assert.ok(first.path.endsWith(first.image) && existsSync(join(chan, first.path)));
+      assert.equal((await api('POST', `${V()}/images/previews`, {})).status, 200);
+      await waitFor('stills', async () => { b = (await api('GET', `${V()}/images`)).json; return b.previews?.status === 'done' && b.shots.every((x) => x.preview) && b; }, 120000, 500);
+      assert.ok(existsSync(join(chan, b.shots[0].preview)));
+      assert.equal((await api('POST', `${V()}/images/redo`, {image: '../channel.yaml'})).status, 400);
+      const shotsF = join(chan, 'videos', SLUG, 'shots.json'), shotsBefore = readFileSync(shotsF, 'utf8');
+      const withPic = JSON.parse(shotsBefore); withPic.shots[0].picture = 'A jet engine turbine blade on a workbench.';
+      writeFileSync(shotsF, JSON.stringify(withPic));
+      try {
+      assert.equal((await api('POST', `${V()}/images/redo`, {image: first.image, note: 'make the blade bigger'})).status, 200);
+      await waitFor('repaint', async () => { b = (await api('GET', `${V()}/images`)).json; const l = b.shots[0].layers.find((x) => x.image === first.image); if (l.job?.status === 'failed') assert.fail((await video()).jobs.find((j) => j.id === l.job.id)?.log.join('\n')); return l.job?.status === 'done' && l.earlier?.length && b; }, 60000, 500);
+      writeFileSync(shotsF, shotsBefore);
+      const codex = readFileSync(join(tmp, 'codex.jsonl'), 'utf8');
+      assert.match(codex, /The owner's note on the last version, follow it: make the blade bigger/);
+      assert.ok(existsSync(join(chan, b.shots[0].layers.find((x) => x.image === first.image).earlier[0])));
+      // Back to review: the rail asks for it, and approving on the board tells Claude to go on.
+      const pf = join(chan, 'videos', SLUG, 'picks.json'), picks = JSON.parse(readFileSync(pf, 'utf8'));
+      delete picks.images; writeFileSync(pf, JSON.stringify(picks));
+      await idle();
+      const im = (await video()).steps.find((x) => x.id === 'images');
+      assert.equal(im.state, 'now');
+      assert.match(im.detail, /: review them$/);
+      assert.equal((await api('POST', `${V()}/images/approve`, {})).status, 200);
+      assert.equal(JSON.parse(readFileSync(pf, 'utf8')).images.title, 'All images approved');
+      await waitFor('claude told', async () => fakeRuns().some((r) => /I went through the images on the board and I am good with all of them\. Go on with the build\./.test(r.prompt)));
+      await idle();
+      } finally {
+      writeFileSync(shotsF, shotsBefore);
+      const jd = join(chan, 'out', 'studio', 'jobs');
+      for (const x of readdirSync(jd)) if (/\.json$/.test(x) && /"label": ?"(Shot previews|Repaint [^"]+)"/.test(readFileSync(join(jd, x), 'utf8'))) rmSync(join(jd, x));
+      }
+    });
     it('audit loop: "skip" records the step; 1 loop = auditors, Claude fixes and rebuilds, a last scoring round; the rail and panel show the trend', {timeout: 420000}, async () => {
       const f = join(chan, 'out/studio/chat', `${SLUG}.json`);
       const add = (id, options) => { const st = JSON.parse(readFileSync(f, 'utf8')); st.messages.push({id, role: 'claude', at: new Date().toISOString(), status: 'done', text: 'Audit?', blocks: [{kind: 'pick', step: 'audit', options}]}); writeFileSync(f, JSON.stringify(st)); };
@@ -675,25 +716,30 @@ describe('vp studio e2e', {skip}, () => {
       assert.equal(step.detail, '1 loop: 6.0 → 8.0');
       const d = (await api('GET', `${V()}/steps/audit`)).json;
       assert.match(d.text, /\| \*\*overall\*\* \| 6 \| 8 \|/);
+      assert.deepEqual(d.rounds.map((r) => [r.round, r.overall, !!r.video, !!r.last]), [[1, 6, true, false], [2, 8, true, true]]);
+      assert.ok(existsSync(join(chan, d.rounds[0].video)), 'each round keeps the video it saw');
       // Leave the job lane as the later tests expect it (it shows the latest six).
       const jd = join(chan, 'out', 'studio', 'jobs');
       for (const x of readdirSync(jd)) if (/\.json$/.test(x) && /"label": ?"(Audit round \d|Build the video|Make music)"/.test(readFileSync(join(jd, x), 'utf8'))) rmSync(join(jd, x));
     });
-    it('[BUG-07] a pick refused because Claude is busy is not recorded', async () => {
+    it('several cards in one answer: a pick while Claude answers another is recorded at once and joins that answer', async () => {
       // a fresh waiting card
       const f = join(chan, 'out/studio/chat', `${SLUG}.json`);
       const s = JSON.parse(readFileSync(f, 'utf8'));
       s.messages.push({id: 'c-busy', role: 'claude', at: new Date().toISOString(), status: 'done', text: 'Pick.', blocks: [{kind: 'pick', step: 'shorts', options: [{id: 'a', title: 'Cut A'}, {id: 'b', title: 'Cut B'}]}]});
+      s.messages.push({id: 'c-busy2', role: 'claude', at: new Date().toISOString(), status: 'done', text: 'And this.', blocks: [{kind: 'pick', options: [{id: 'x', title: 'Plain X'}, {id: 'y', title: 'SLOW Y'}]}]});
       writeFileSync(f, JSON.stringify(s));
-      await api('POST', `${V()}/chat`, {text: 'SLOW again'});
+      assert.equal((await api('POST', `${V()}/pick`, {message: 'c-busy2', block: 0, option: 'y'})).status, 200);
+      assert.equal((await video()).busy, true);
       const r = await api('POST', `${V()}/pick`, {message: 'c-busy', block: 0, option: 'a'});
-      await api('POST', `${V()}/chat/stop`, {});
+      assert.equal(r.status, 200, 'the second card is not locked by the first answer');
       await idle();
       const picks = JSON.parse(readFileSync(join(chan, 'videos', SLUG, 'picks.json'), 'utf8'));
-      const card = (await video()).chat.messages.find((m) => m.id === 'c-busy').blocks[0];
-      assert.equal(r.status, 409);
-      assert.equal(picks.shorts, undefined, 'picks.json changed by a refused pick');
-      assert.equal(card.picked, undefined, 'card marked picked by a refused pick');
+      const msgs = (await video()).chat.messages;
+      assert.equal(msgs.find((m) => m.id === 'c-busy').blocks[0].picked, 'a');
+      assert.equal(picks.shorts.title, 'Cut A');
+      assert.equal(picks.pick.title, 'SLOW Y');
+      assert.ok(msgs.some((m) => m.added && /Cut A/.test(m.text)) || msgs.some((m) => m.role === 'claude' && /Also: .*Cut A/s.test(m.text ?? '')), 'the second pick joined the running answer');
     });
     it('publish card: no upload without the final video; title 1-100 characters (validated before anything runs)', async () => {
       const vid = join(chan, 'out', SLUG, 'en', `${SLUG}-en.mp4`);
@@ -903,6 +949,23 @@ describe('vp studio e2e', {skip}, () => {
   });
 
   describe('UI: a video', () => {
+    it('image board in the page: "Review the images" when they wait for you; one row per shot with its still and layers', async () => {
+      const pf = join(chan, 'videos', SLUG, 'picks.json'), before = readFileSync(pf, 'utf8'), picks = JSON.parse(before);
+      delete picks.images; writeFileSync(pf, JSON.stringify(picks));
+      try {
+        await page.goto(`${A.url}/#/${CH}/${SLUG}`);
+        await page.locator('.board-cta button', {hasText: 'Review the images'}).click();
+        const dlg = page.getByRole('dialog', {name: 'Review the images'});
+        await dlg.waitFor();
+        const n = JSON.parse(readFileSync(join(chan, 'videos', SLUG, 'shots.json'), 'utf8')).shots.length;
+        assert.equal(await dlg.locator('.board-shot').count(), n);
+        assert.ok(await dlg.locator('.board-shot').first().locator('.layer img').count() >= 1);
+        await dlg.getByRole('button', {name: 'Change this'}).first().click();
+        await dlg.getByRole('button', {name: 'Repaint'}).waitFor();
+        await page.keyboard.press('Escape');
+        await dlg.waitFor({state: 'detached'});
+      } finally { writeFileSync(pf, before); await page.reload(); }
+    });
     it('rail: 13 steps with states from the files; the waiting step has the red dot; "You pick"/"Auto" labels', async () => {
       await page.goto(`${A.url}/#/${CH}/${SLUG}`);
       await page.locator('.rail .step').first().waitFor();
@@ -1484,7 +1547,7 @@ describe('vp studio e2e', {skip}, () => {
       writeFileSync(join(proj, 'package.json'), '{"name": "scenes", "private": true}');
       writeFileSync(join(proj, 'src', 'index.ts'), '// fake');
       // A stand-in remotion: records its arguments, writes 3 pure red frames.
-      writeFileSync(join(proj, 'node_modules', '.bin', 'remotion'), `#!/bin/sh\necho "$@" > "${join(proj, 'args.txt')}"\nmkdir -p "$4"\nfor i in 0 1 2; do ffmpeg -v error -y -f lavfi -i color=c=red:s=1920x1080 -frames:v 1 "$4/element-$i.png"; done\n`, {mode: 0o755});
+      writeFileSync(join(proj, 'node_modules', '.bin', 'remotion'), `#!/bin/sh\necho "$@" > "${join(proj, 'args.txt')}"\ncase "$(basename "$4")" in *.*) echo "Error: The output directory of the image sequence cannot have an extension." >&2; exit 1;; esac\nmkdir -p "$4"\nfor i in 0 1 2; do ffmpeg -v error -y -f lavfi -i color=c=red:s=1920x1080 -frames:v 1 "$4/element-$i.png"; done\n`, {mode: 0o755});
       try {
         const sh = JSON.parse(before);
         assert.equal(vp('explainer', 'scenes', SLUG).status, 1, 'no shot has a scene yet');
@@ -1494,7 +1557,7 @@ describe('vp studio e2e', {skip}, () => {
         assert.equal(r.status, 0, r.stderr + r.stdout);
         assert.match(r.stdout, /3 frames -> videos\/turbine-blades\/scenes\/spin/);
         const args = readFileSync(join(proj, 'args.txt'), 'utf8');
-        assert.match(args, /^render src\/index\.ts spin \S+scenes\/spin\.rendering --sequence/);
+        assert.match(args, /^render src\/index\.ts spin \S+scenes\/spin-rendering --sequence/);
         const props = JSON.parse(args.match(/--props=(\{.*\})/)[1]);
         assert.equal(props.shot, sh.shots[0].id);
         assert.ok(props.duration > 0 && props.words.length > 1 && props.words.every(([w, t]) => typeof w === 'string' && t >= 0 && t < props.duration));

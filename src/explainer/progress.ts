@@ -24,7 +24,8 @@ export const CHAT_STEPS: ChatStep[] = [
   {id: 'voice', name: 'Voice', kind: 'you', done: (f, has) => has(f.voice) && has(f.times), detail: (_f, read) => picked(read, 'voice')?.title},
   {id: 'look', name: 'Look', kind: 'you', done: (f, has) => has(f.look), detail: (_f, read) => picked(read, 'look')?.title},
   {id: 'music', name: 'Soundtrack', kind: 'you', done: (f, has) => has(f.music), detail: (_f, read) => { try { return JSON.parse(read('music') ?? '').title; } catch { return undefined; } }},
-  {id: 'images', name: 'Images', kind: 'auto', done: () => false, detail: () => undefined},
+  {id: 'images', name: 'Images', kind: 'you', done: () => false, detail: () => undefined},
+  {id: 'scenes', name: '3D', kind: 'you', done: () => false, detail: () => undefined},
   {id: 'build', name: 'Build', kind: 'auto', done: (f, has) => has(f.video) || has(f.draft), detail: () => 'Timing, motion, sound'},
   {id: 'review', name: 'Review', kind: 'you', done: () => false, detail: () => 'Watch and react'},
   {id: 'audit', name: 'Audit', kind: 'you', done: () => false, detail: (_f, read) => { let l; try { l = JSON.parse(read('auditLoop') ?? ''); } catch { /* none */ } return auditLine(l, !!picked(read, 'audit')?.skipped); }},
@@ -68,14 +69,14 @@ export const chatStepOf = (messages: {role: string; status?: string; round?: num
 /** What each step is made from. A step redone makes every step after it in this graph out of date. */
 export const STEP_FROM: Record<string, string[]> = {
   topic: [], facts: ['topic'], story: ['facts'], shots: ['story'], voice: ['shots'], look: ['topic'],
-  music: ['story'], images: ['shots', 'look'], build: ['voice', 'images', 'music'], review: ['build'], audit: ['review'], publish: ['review'], shorts: ['build'],
+  music: ['story'], images: ['shots', 'look'], scenes: ['voice'], build: ['voice', 'images', 'music', 'scenes'], review: ['build'], audit: ['review'], publish: ['review'], shorts: ['build'],
 };
 /** Every step that depends on `id`, in rail order. */
-export const downstreamOf = (id: string): string[] => {
+export const downstreamOf = (id: string, opts?: RailOpts): string[] => {
   const out = new Set<string>();
   const walk = (x: string) => { for (const [k, from] of Object.entries(STEP_FROM)) if (from.includes(x) && !out.has(k)) { out.add(k); walk(k); } };
   walk(id);
-  return CHAT_STEPS.map((s) => s.id).filter((k) => out.has(k));
+  return CHAT_STEPS.map((s) => s.id).filter((k) => out.has(k) && (k !== 'scenes' || opts?.scenes));
 };
 
 /** A short fingerprint of the narration (FNV-1a), stored with the voice so a changed script shows it is out of date. */
@@ -110,21 +111,33 @@ const staleSteps = (f: ExplainerFiles, has: Has, read: Read, age?: Age) => {
  * The rail: done steps, then the first not-done one is "now". Images is done when every shot's image exists; Review
  * when the owner approved it (picks.json review).
  */
-export const stepViews = (f: ExplainerFiles, has: Has, read: Read, age?: Age): StepView[] => {
+/** scenes: the channel has a Remotion project (scenes/ with remotion in package.json); without it the 3D step is hidden. */
+export type RailOpts = {scenes?: boolean};
+export const stepViews = (f: ExplainerFiles, has: Has, read: Read, age?: Age, opts?: RailOpts): StepView[] => {
   const stale = staleSteps(f, has, read, age);
-  let shots: {image?: string; reveal?: {image: string}}[] = [];
+  let shots: {image?: string; reveal?: {image: string}; scene?: string}[] = [];
   try { shots = JSON.parse(read('shots') ?? '').shots ?? []; } catch { /* none yet */ }
   const imgs = shots.flatMap((s) => [s.image, s.reveal?.image]).filter((x): x is string => !!x && x !== 'grid' && !x.startsWith('#'));
   const picks = (() => { try { return JSON.parse(read('picks') ?? '{}'); } catch { return {}; } })();
+  // 3D: the shots with a scene each have frames (rendered after the voice last changed), and the owner said yes or none.
+  const scenes = [...new Set(shots.map((s) => s.scene).filter((x): x is string => !!x))];
+  const rendered = scenes.filter((x) => has(`${f.dir}/scenes/${x}`));
+  if (age && has(f.times) && rendered.some((x) => age(`${f.dir}/scenes/${x}`) + 1000 < age(f.times))) stale.add('scenes');
+  const built = age ? Math.max(has(f.video) ? age(f.video) : 0, has(f.draft) ? age(f.draft) : 0) : 0;
+  if (age && built && rendered.some((x) => age(`${f.dir}/scenes/${x}`) > built + 1000)) stale.add('build');
   let now = false;
-  return CHAT_STEPS.map((s) => {
-    const done = s.id === 'images' ? imgs.length > 0 && imgs.every((i) => has(`${f.dir}/${i}`))
+  return CHAT_STEPS.filter((s) => s.id !== 'scenes' || opts?.scenes).map((s) => {
+    const allImgs = imgs.length > 0 && imgs.every((i) => has(`${f.dir}/${i}`));
+    // Images: every one painted, then the owner looked through them on the board and said they are good.
+    const done = s.id === 'images' ? allImgs && !!picks.images
       : s.id === 'review' ? !!picks.review
       : s.id === 'audit' ? !!picks.audit || has(f.record)
+      : s.id === 'scenes' ? !!picks.scenes && rendered.length === scenes.length && !stale.has('scenes')
       : s.done(f, has) && !stale.has(s.id);
     const uniq = [...new Set(imgs)];
-    const detail = stale.has(s.id) ? (s.id === 'voice' ? 'The script changed: make the voice again' : s.id === 'build' ? 'Changed since the last build: build again' : 'The story changed: redo the shots')
-      : s.id === 'images' ? (uniq.length ? `${uniq.filter((i) => has(`${f.dir}/${i}`)).length} of ${uniq.length} images` : undefined) : s.detail(f, read);
+    const detail = stale.has(s.id) ? (s.id === 'voice' ? 'The script changed: make the voice again' : s.id === 'build' ? 'Changed since the last build: build again' : s.id === 'scenes' ? 'The voice changed: render the scenes again' : 'The story changed: redo the shots')
+      : s.id === 'scenes' ? (scenes.length ? `${rendered.length} of ${scenes.length} scene${scenes.length === 1 ? '' : 's'} rendered` : picks.scenes ? picks.scenes.title : 'Optional: shots in 3D')
+      : s.id === 'images' ? (allImgs ? `${uniq.length} image${uniq.length === 1 ? '' : 's'}${picks.images ? ', approved' : ': review them'}` : uniq.length ? `${uniq.filter((i) => has(`${f.dir}/${i}`)).length} of ${uniq.length} images` : undefined) : s.detail(f, read);
     const state = done ? 'done' : now ? 'later' : ((now = true), 'now');
     return {id: s.id, name: s.name, kind: s.kind, state, from: STEP_FROM[s.id] ?? [], ...(detail ? {detail} : {}), ...(stale.has(s.id) ? {stale: true} : {})};
   });

@@ -12,7 +12,9 @@ export const explainerFiles = (videos: string, out: string, slug: string, lang =
     picks: `${v}/picks.json`, pack: `${v}/publish/pack.md`, thumbnail: `${v}/publish/thumbnail.png`, record: `${v}/publish/youtube.json`,
     cuts: `${v}/shorts/cuts.json`, music: `${v}/music.json`, auditLoop: `${v}/audit/loop.json`,
     video: `${out}/${slug}/${lang}/${slug}-${lang}.mp4`, draft: `${out}/${slug}/${lang}/${slug}-${lang}-draft.mp4`,
-    captions: `${out}/${slug}/${lang}/${slug}-${lang}.srt`, sheet: `${out}/${slug}/${lang}/sheet.png`,
+    captions: `${out}/${slug}/${lang}/${slug}-${lang}.srt`, sheet: `${out}/${slug}/${lang}/sheet.png`, previews: `${out}/${slug}/${lang}/previews`,
+    /** The video each audit round looked at (kept so the loops can be compared). */
+    auditVideo: (round: number) => `${out}/${slug}/${lang}/audit/round-${round}.mp4`,
     short: (id: string) => `${out}/${slug}/shorts/${slug}-short-${id}.mp4`,
   };
 };

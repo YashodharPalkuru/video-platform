@@ -17,6 +17,11 @@ export type PickOption = {id: string; title: string; body?: string; note?: strin
   audit?: number};
 export type ShowItem = {path: string; caption?: string; kind?: 'image' | 'video' | 'audio'};
 /** Long steps Claude hands to the studio instead of waiting on them in its own shell. */
+/** One layer of a shot on the image review board: painted pictures can be repainted; photos, scenes and overlays are shown in place. */
+export type BoardLayer = {kind: 'picture' | 'reveal' | 'scene' | 'photo'; path?: string; image?: string; label: string; paintable: boolean; alsoIn?: string[]; earlier?: string[]; job?: {id: string; status: string}};
+export type BoardShot = {id: string; n: number; line: string; picture?: string; preview?: string; layers: BoardLayer[]};
+/** The Images step's review board: every shot in order with its layers, the composed still, and the owner's approval. */
+export type ImagesBoard = {approved: boolean; ready: boolean; previews?: {id: string; status: string}; shots: BoardShot[]};
 export type RunTool = 'build' | 'draft' | 'images' | 'shorts' | 'sheet' | 'scenes';
 export const RUN_TOOLS: RunTool[] = ['build', 'draft', 'images', 'shorts', 'sheet', 'scenes'];
 export type ChatBlock =
@@ -58,6 +63,8 @@ export type ToolJob = {id: string; slug: string; label: string; command: string;
 export type StepDetail = {id: string; name: string; text?: string; audio?: string; image?: string; video?: string; images?: string[];
   /** The pick that holds now. */
   picked?: string;
+  /** Audit step: each round's video, panel score and what Claude changed after it, to compare the loops. */
+  rounds?: {round: number; video?: string; overall?: number; fixes?: string; last?: boolean}[];
   videos?: string[];
   versions: {title: string; at: string}[]; from: string[]; feeds: string[]; redoes: string[]};
 
