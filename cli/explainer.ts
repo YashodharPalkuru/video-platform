@@ -1,6 +1,7 @@
 /**
  * The explainer tools: the boring, exact work under the studio's chat (Claude decides, these do).
  *   vp explainer status <slug> [--json]          which steps are done (the studio's left rail)
+ *   vp explainer format <slug> [--use <id>] [--update]   the video formats (templates/formats): list, or pick one for this video
  *   vp explainer check <slug>                    shots.json against its schema and files
  *   vp explainer sample "<text>" --voice <id> --out <file.mp3>   a short voice sample (≤ 300 characters)
  *   vp explainer voice <slug> --voice <id> --confirm             the whole story, with word timings (paid)
@@ -22,7 +23,7 @@
  */
 import {shotTimes as timesOf, type Alignment} from '../src/explainer/timing';
 import {spawn, spawnSync} from 'node:child_process';
-import {constants as fsConstants, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
+import {constants as fsConstants, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {basename, dirname, join, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -36,6 +37,7 @@ import {claudeEnv} from '../src/studio/claude';
 import {appendCostEntry} from '../src/ledger/store';
 import {pythonCmd, venvPython} from '../src/host/os';
 import {agentBin} from '../src/agents/setup';
+import {platformRoot} from '../src/scaffold/channel';
 
 const argv = process.argv.slice(2);
 const [sub, ...rest] = argv;
@@ -69,7 +71,7 @@ const shotList = () => {
 switch (sub) {
   case 'status': {
     if (!existsSync(f.dir)) die(`no video ${slug} (${f.dir} does not exist)`);
-    const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop') => { const p = f[k]; return existsSync(p) ? readFileSync(p, 'utf8') : undefined; };
+    const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop' | 'format') => { const p = f[k]; return existsSync(p) ? readFileSync(p, 'utf8') : undefined; };
     const hasScenes = (() => { try { return /"remotion"\s*:/.test(readFileSync(join((ch as {explainer?: {scenes?: string}}).explainer?.scenes ?? 'scenes', 'package.json'), 'utf8')); } catch { return false; } })();
     const steps = stepViews(f, existsSync, read, (p) => (existsSync(p) ? statSync(p).mtimeMs : 0), {scenes: hasScenes});
     if (flag('json')) console.log(JSON.stringify(steps, null, 1));
@@ -207,6 +209,40 @@ switch (sub) {
       const out = f.short(String(c.id));
       mkdirSync(dirname(out), {recursive: true});
       py(['short', '--dir', f.dir, '--cut', String(c.id), '--long', f.video, '--out', out]);
+    }
+    break;
+  }
+  case 'format': {
+    // A video format is a template in the platform (templates/formats/<id>): format.json (which steps it skips, whether
+    // shots are scenes), rules.md (how Claude makes it) and, for scene formats, a drawing kit and a Remotion project.
+    const dir = join(platformRoot(), 'templates', 'formats');
+    const all = readdirSync(dir).filter((d) => existsSync(join(dir, d, 'format.json'))).map((d) => readJson(join(dir, d, 'format.json')) as {id: string; title: string; summary: string; skip: string[]; scenes: boolean});
+    const cur = existsSync(f.format) ? readJson(f.format).id : undefined;
+    const use = arg('use');
+    if (!use) {
+      for (const x of all) console.log(`${x.id === cur ? '*' : ' '} ${x.id.padEnd(10)} ${x.title}: ${x.summary}`);
+      if (!cur) console.log('\n(no format picked for this video: vp explainer format <slug> --use <id>)');
+      break;
+    }
+    const fm = all.find((x) => x.id === use) ?? die(`no format ${use} (formats: ${all.map((x) => x.id).join(', ')})`);
+    mkdirSync(f.dir, {recursive: true});
+    writeFileSync(f.format, JSON.stringify(fm, null, 2) + '\n');
+    copyFileSync(join(dir, use, 'rules.md'), f.formatRules);
+    console.log(`${slug}: format ${fm.title}${fm.skip.length ? ` (skips ${fm.skip.join(', ')})` : ''}; rules in ${f.formatRules}`);
+    if (fm.scenes) {
+      const proj = resolve((ch as {explainer?: {scenes?: string}}).explainer?.scenes ?? 'scenes');
+      if (!existsSync(join(proj, 'package.json'))) {
+        cpSync(join(dir, use, 'project'), proj, {recursive: true});
+        console.log(`made the channel's scenes project in ${relative(process.cwd(), proj)}/`);
+      }
+      // The kit is the platform's: copied in when missing, refreshed with --update. Channel pieces go in their own files.
+      const kit = join(proj, 'src', 'formats', use);
+      if (!existsSync(kit) || flag('update')) { cpSync(join(dir, use, 'kit'), kit, {recursive: true}); console.log(`${flag('update') ? 'updated' : 'added'} the ${fm.title} kit in ${relative(process.cwd(), kit)}/`); }
+      if (!existsSync(join(proj, 'node_modules', '.bin', process.platform === 'win32' ? 'remotion.cmd' : 'remotion'))) {
+        console.log('installing Remotion in the scenes project (one time, about a minute)');
+        const r = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['install', '--no-audit', '--no-fund'], {cwd: proj, stdio: 'inherit'});
+        if (r.status !== 0) die(`npm install failed in ${proj}: run it there by hand`);
+      }
     }
     break;
   }

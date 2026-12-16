@@ -86,7 +86,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
             <span className="n">{s.stale ? '↺' : s.state === 'done' ? <Icon name="check" size={13} /> : i + 1}</span>
             <span className="t">
               <div><span className="name">{s.name}</span><span className="mono sm">{s.stale ? 'Out of date' : s.kind === 'you' ? 'You pick' : 'Auto'}</span></div>
-              {s.detail ? <span className="d">{s.detail}</span> : null}
+              {s.running ? <span className="d run"><span className="dot live" /> {s.running}</span> : s.detail ? <span className="d">{s.detail}</span> : null}
             </span>
             {s.state === 'now' && waitingStep?.kind === 'pick' && (waitingStep.step ?? s.id) === s.id ? <span className="dot red wait" aria-label="waiting for you" /> : null}
           </button>
@@ -191,6 +191,7 @@ function Block({b, i, v, file, zoom, busy, onPick, onPublish, stale: newer, repl
               {o.note ? <span className="mono sm">{o.note}</span> : null}
               {o.voice && !b.picked && !stale ? <span className="mono sm">Picking makes the full voice (paid)</span> : null}
               {o.music && !b.picked && !stale ? <span className="mono sm">Picking makes this track with ElevenLabs Music (paid)</span> : null}
+              {o.format && !b.picked && !stale ? <span className="mono sm">Picking sets up this format for the video</span> : null}
               {o.audit && !b.picked && !stale ? <span className="mono sm">{o.audit} round{o.audit > 1 ? 's' : ''} of fixes, then a last scoring round · 3 auditors each, on your Claude plan</span> : null}
               {!b.picked && !stale ? (
                 <button className={`btn${o.recommended ? ' red' : ''}`} disabled={!!sending}
@@ -413,12 +414,13 @@ function StepPanel({v, channel, slug, step, file, zoom, onClose, onRedo, onVoice
   const s = v.steps.find((x) => x.id === step);
   useEffect(() => { api.stepDetail(channel, slug, step).then(setD, () => setD(null)); }, [channel, slug, step, v.updated]);
   if (!s) return null;
-  const state = s.stale ? 'Out of date' : s.state === 'done' ? 'Done' : s.state === 'now' ? 'Doing now' : 'Later';
+  const state = s.running ? 'Running' : s.stale ? 'Out of date' : s.state === 'done' ? 'Done' : s.state === 'now' ? 'Doing now' : 'Later';
   return (
     <aside className="lane steppanel" aria-label={`Step: ${s.name}`}>
       <div className="row" style={{justifyContent: 'space-between'}}><span className="mono">Step · {state}</span>
         <button className="btn sm ghost" onClick={onClose} aria-label="Close the step">✕</button></div>
       <h2>{s.name}</h2>
+      {s.running ? <div className="job running-now"><span className="dot live" /> <b>{s.running}</b><span className="mono sm">Running now: this step updates when it finishes</span></div> : null}
       {!d ? <span className="muted">Loading…</span> : (<>
         <div className="job"><span className="mono sm">Now</span>
           {d.picked ? <div className="picked"><span className="mono sm">Picked</span><b>{d.picked}</b></div> : null}

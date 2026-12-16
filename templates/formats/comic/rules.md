@@ -1,0 +1,53 @@
+# Format: comic book
+
+Every shot is a comic panel that Claude writes as Remotion code, timed to the voice's words, and `vp explainer scenes`
+renders to frames. No painted images, so the Look and Images steps are skipped. Photos of real people and the
+on-screen tags are still laid on top by the build (overlays.py).
+
+## Order
+Topic → Facts → Story → Shots → Voice → Soundtrack → **Scenes** → Build → Review → Audit → Publish.
+The scenes come after the voice because every beat is timed to a spoken word.
+
+## Scenes, act by act
+1. Give every shot `"scene": "comic-<shot id>"` in shots.json.
+2. Write one file per act in the channel's `scenes/src/` (e.g. `<slug>-a1.tsx`) exporting
+   `export const SCENES: Record<string, React.FC> = {'comic-<shot id>': Comp, ...}`, and add an import line for it in
+   `scenes/src/episodes.ts` (a channel whose scenes project predates the format: register it in its `Root.tsx`).
+3. Render the first act only (`vp explainer scenes <slug> --only id,id`), show the owner frames (a show block), ask a pick
+   on step "scenes". Do the other acts after the owner likes the first.
+4. Render all, then build.
+
+## Code
+- Import the kit, never redraw it: `./formats/comic/kit` (INK, PAPER, PAPER2, NAVY, NAVY2, PAGE, RED, RED_DK, WHITE,
+  SHADOW, LETTER, TYPE, rnd, pop, blink, Defs, Page, Panel, Say, Caption, Cap, capW, Burst, Rays, Streaks, Ball, Sign,
+  Clock, Ribbon, Dial, lerp2, along, P2, and the page frame PX, PY, PW, PH, IW, IH) and `./formats/comic/time` (useT,
+  useWhen, useDuration, clamp, ease, ramp, smooth). Read `formats/comic/example.tsx` first.
+- Each composition renders `<Page>…</Page>` at 1920×1080.
+- Drive every beat with `useWhen()(word, nth, after, fallback)`; the fallback is the second the word is said, from
+  the voice's word times.
+- Deterministic only (no Math.random, no Date). esbuild strips types: one bad import name kills the whole render, so
+  check every name against the kit's exports. SVG ids: only the kit's Defs (dotN, dotI, dotR, dotP, ballShade,
+  topFade, botFade); prefix any new one with the shot id.
+- A channel's own hero or recurring object lives in the channel's own file (e.g. `scenes/src/hero.tsx`), never in the
+  kit; `Ball` is only a stand-in.
+
+## The look
+- Dark page with a faint halftone; cream panels with an 8 px ink border, a cream outline and a hard black drop shadow;
+  halftone shading; heavy condensed hand lettering (Say) with an ink outline and offset shadow; narrator caption boxes
+  (Cap); jagged bursts; speed lines; sound-effect words (CLACK!, WHOOSH!) used sparingly where something happens.
+- Palette: ink, cream, navy, red. No other colours, no glows, no gradients beyond the kit's.
+- Fewer, bigger panels: one big panel (PX, PY, PW, PH), or 2–3 for a comparison.
+- Shots that follow each other keep the same layout, so the cut feels like turning to the next panel.
+- Something moves gently at all times (a slow page zoom, a line drawing itself), with pops landing on spoken words.
+  Calm and readable: an explainer first, a comic second. No travelling particle dots.
+
+## Hard rules (from the first comic episode's audits)
+- On screen: only words and numbers in the shot's line or the video's facts.md. Never invent a number, date or quote.
+- No realistic faces of real people: silhouettes, figures from behind, hands, or their desks and machines. Photos of
+  named people come from `photos/` as cards the build lays on top: read the matching `photo_*` function in
+  overlays.py and keep that area free.
+- Keep x < 330 px clear when the video uses the shelf overlay. Panels live in x 330–1860, y 40–1040.
+- Lettering ≥ 40 px, captions ≥ 44 px. Heavy caps run about 0.58 × size px per character: size every box with capW,
+  keep every word inside its panel and the frame, and never let labels overlap.
+- A shot opens with its panel already in place (no near-black first frame), and content arrives with the cut.
+- Ticks, bars and counts are honest: one tick per unit the voice names, widths in proportion to the values.

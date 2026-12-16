@@ -23,7 +23,7 @@ import type {ImagesBoard, BoardLayer, BoardShot} from '../src/studio/api-types';
 import type {ChannelProfile, ChatBlock, Models, NewChannel, PickOption, VideoSummary, VideoView, StepDetail, RunTool} from '../src/studio/api-types';
 import {listVideos, loadChannelAt, safePath, videoTitle} from '../src/studio/channels';
 import {explainerFiles} from '../src/explainer/files';
-import {CHAT_STEPS, chatStepOf, downstreamOf, holdAt, railLine, STEP_FROM, stepViews} from '../src/explainer/progress';
+import {withRunning, CHAT_STEPS, chatStepOf, downstreamOf, holdAt, railLine, STEP_FROM, stepViews} from '../src/explainer/progress';
 import {auditLine, type AuditLoop} from '../src/explainer/audit';
 import {pickMessage} from '../src/studio/director';
 import {writeJson} from '../src/studio/json';
@@ -270,6 +270,8 @@ const tools = new Tools({platform: PLATFORM, onDone: (j, root, ch) => {
       ? 'Let the owner hear it before anything else: a show block with voice/voice.mp3 (kind audio), then a pick: keep this voice and go on to the look, or try another voice. Wait for their pick.'
       : j.status === 'done' && j.label === 'Make music'
       ? 'Let the owner hear it: a show block with the new track (music.json file, as ../../<file>, kind audio), then a pick: keep it, or another track. Wait for their pick.'
+      : j.status === 'done' && /^Set up the .* format$/.test(j.label)
+      ? 'Read the video\'s format.md now and follow it from here on (it wins over the general steps where they differ). Then carry on with the next step on the rail.'
       : j.status === 'done' && /^Paint (the images|images )/.test(j.label)
       ? 'Look at the new images yourself first; repaint any that is clearly wrong (move it into images/.old/, then a run block images with only that shot). Then say in one or two lines that the images are ready on the Images board (the Images step in the rail: every shot in order with its layers) and wait: the owner approves them there, or asks for changes. Do not build before they approve.'
       : j.status === 'done' && /^Render (3D scenes|scenes )/.test(j.label)
@@ -445,20 +447,20 @@ const stepDetail = (root: string, ch: Channel, slug: string, id: string): StepDe
 };
 const railOf = (root: string, ch: Channel, slug: string) => {
   const f = files(root, ch, slug);
-  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
+  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop' | 'format') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
   return stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p)), {scenes: hasScenes(root, ch)});
 };
 const videoView = (channel: string, root: string, ch: Channel, slug: string): VideoView => {
   const f = files(root, ch, slug);
   if (!existsSync(at(root, f.dir))) throw new HttpError(404, `no video ${slug}`);
   const c: Ctx = {channel, root, ch, slug};
-  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
+  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop' | 'format') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
   const rec = existsSync(at(root, f.record)) ? readRecord(at(root, f.record)).uploads[ch.baseLanguage] : undefined;
   const cuts: {id: string; title?: string; from: number; to: number; uploaded?: string}[] = readJson(at(root, f.cuts))?.cuts ?? [];
   const chatState = chat.view(c);
   return {
     ...(() => { const v = pickedVoice(root, f); return v && existsSync(at(root, f.shots)) ? {voice: v} : {}; })(),
-    slug, title: videoTitle(at(root, f.dir), slug), steps: holdAt(stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p)), {scenes: hasScenes(root, ch)}), chatStepOf(chatState.messages)), chat: chatState,
+    slug, title: videoTitle(at(root, f.dir), slug), steps: withRunning(holdAt(stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p)), {scenes: hasScenes(root, ch)}), chatStepOf(chatState.messages)), tools.list(root, ch, slug)), chat: chatState,
     jobs: tools.list(root, ch, slug), busy: chat.busy(c),
     files: {folder: f.dir, ...(existsSync(at(root, f.video)) ? {video: f.video} : {}), ...(existsSync(at(root, f.draft)) ? {draft: f.draft} : {}),
       ...(existsSync(at(root, f.sheet)) ? {sheet: f.sheet} : {}), ...(existsSync(at(root, f.captions)) ? {captions: f.captions} : {})},
@@ -474,7 +476,7 @@ const videoSummary = (channel: string, root: string, ch: Channel, slug: string):
   const s = chat.get(c);
   const last = [...s.messages].reverse().find((m) => m.role === 'claude');
   const waiting = !!last && last.status === 'done' && !!last.blocks?.some((b) => b.kind === 'pick' && !b.picked);
-  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
+  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop' | 'format') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
   const now = stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p)), {scenes: hasScenes(root, ch)}).find((x) => x.state === 'now');
   const rec = existsSync(at(root, f.record)) ? readRecord(at(root, f.record)).uploads[ch.baseLanguage] : undefined;
   return {slug, title: videoTitle(at(root, f.dir), slug), updated: Math.max(mtime(at(root, f.dir)), last ? Date.parse(last.at) : 0), ...(now ? {now: now.name} : {}), waiting, busy: chat.busy(c), ...(rec?.videoId ? {published: true} : {})};
@@ -524,6 +526,10 @@ const pick = (c: Ctx, msgId: string, blockIndex: number, optionId: string) => {
     writeJson(at(c.root, f.auditLoop), l);
     const job = tools.start({...c, label: 'Audit round 1', args: ['explainer', 'audit', c.slug, '--round', '1']});
     extra = `The studio started the audit loop: ${o.audit} loop${o.audit > 1 ? 's' : ''} (job ${job.id}). The auditors are looking now; you will get their reports. Wait for them.`;
+  }
+  if (o.format) {
+    const job = tools.start({...c, label: `Set up the ${o.format} format`, args: ['explainer', 'format', c.slug, '--use', o.format]});
+    extra = `The studio is setting up the ${o.format} format for this video (job ${job.id}): its rules land in format.md and the rail skips the steps it does not need. Read format.md when it is done and follow it.`;
   }
   if (o.music) {
     const job = tools.start({...c, label: 'Make music', args: ['explainer', 'music', c.slug, '--make', o.music, '--confirm']});
