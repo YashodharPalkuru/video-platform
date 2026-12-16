@@ -11,7 +11,7 @@ import {claudeArgs, claudeEnv, readStreamLine} from '../src/studio/claude';
 import {directorPrompt, parseDirector, pickMessage, safeRel} from '../src/studio/director';
 import {explainerFiles} from '../src/explainer/files';
 import {auditLine, auditorBrief, median, panelScores, sampleEvery, scoresOf} from '../src/explainer/audit';
-import {chatStepOf, holdAt, narrationKey, railLine, STEP_FROM, stepViews} from '../src/explainer/progress';
+import {chatStepOf, downstreamOf, holdAt, narrationKey, railLine, STEP_FROM, stepViews} from '../src/explainer/progress';
 import {ShotList, shotProblems} from '../src/explainer/shots';
 import {shotTimes} from '../src/explainer/timing';
 import {safePath, videoTitle} from '../src/studio/channels';
@@ -251,7 +251,7 @@ test('soundtrack: its own step after the look; a soundtrack newer than the build
   const b = rail((p) => (p === f.music ? 50_000 : 10_000));
   assert.equal(b.find((s) => s.id === 'music')!.detail, 'Calm piano');
   assert.equal(b.find((s) => s.id === 'build')!.stale, true);
-  assert.deepEqual(STEP_FROM.build, ['voice', 'images', 'music']);
+  assert.deepEqual(STEP_FROM.build, ['voice', 'images', 'music', 'scenes']);
 });
 
 test('audit: scores from the report block, the panel median, frame spacing, the rail line; the step is optional and done when skipped or published', () => {
@@ -271,12 +271,13 @@ test('audit: scores from the report block, the panel median, frame spacing, the 
   const rail = (picks: object) => stepViews(f, (p) => all.has(p), (k) => (k === 'picks' ? JSON.stringify(picks) : k === 'shots' ? sh : undefined));
   const ids = rail({}).map((s) => s.id);
   assert.deepEqual(ids.slice(ids.indexOf('review'), ids.indexOf('review') + 3), ['review', 'audit', 'publish']);
-  assert.equal(rail({review: {title: 'ok'}}).find((s) => s.id === 'audit')!.state, 'now');
-  const skipped = rail({review: {title: 'ok'}, audit: {title: 'Skip', skipped: true}}).find((s) => s.id === 'audit')!;
+  assert.equal(rail({review: {title: 'ok'}}).find((s) => s.id === 'images')!.detail, '1 image: review them');
+  assert.equal(rail({images: {title: 'ok'}, review: {title: 'ok'}}).find((s) => s.id === 'audit')!.state, 'now');
+  const skipped = rail({images: {title: 'ok'}, review: {title: 'ok'}, audit: {title: 'Skip', skipped: true}}).find((s) => s.id === 'audit')!;
   assert.equal(skipped.state, 'done');
   assert.equal(skipped.detail, 'Skipped');
   all.add(f.record);
-  assert.equal(rail({review: {title: 'ok'}}).find((s) => s.id === 'audit')!.state, 'done');
+  assert.equal(rail({images: {title: 'ok'}, review: {title: 'ok'}}).find((s) => s.id === 'audit')!.state, 'done');
 });
 
 test('a shot can be a Remotion scene: the id is checked, and an unrendered scene is a problem before the build', () => {
@@ -286,4 +287,23 @@ test('a shot can be a Remotion scene: the id is checked, and an unrendered scene
   assert.equal(ShotList.safeParse({...base, shots: [{id: '1', line: 'a', scene: '../x'}]}).success, false);
   assert.deepEqual(shotProblems(ok.data!, () => false), ['shot 1: scene xor-cases is not rendered yet (vp explainer scenes)']);
   assert.deepEqual(shotProblems(ok.data!, (p) => p === 'scenes/xor-cases'), []);
+});
+
+test('3D step: hidden unless the channel has a Remotion project; done when every scene is rendered and the owner picked; a new voice makes it out of date', () => {
+  const f = explainerFiles('videos', 'out', 'v', 'en');
+  const all = new Set([f.brief, f.facts, f.story, f.shots, f.voice, f.times, f.look, f.music, `${f.dir}/images/a.png`]);
+  const sh = JSON.stringify({shots: [{id: '1', line: 'a', image: 'images/a.png', scene: 'spin'}]});
+  const rail = (picks: object, opts?: {scenes?: boolean}, age?: (p: string) => number) => stepViews(f, (p) => all.has(p), (k) => (k === 'picks' ? JSON.stringify(picks) : k === 'shots' ? sh : undefined), age, opts);
+  assert.equal(rail({}).some((s) => s.id === 'scenes'), false);
+  assert.ok(!downstreamOf('voice').includes('scenes'));
+  assert.ok(downstreamOf('voice', {scenes: true}).includes('scenes'));
+  const on = rail({images: {title: 'ok'}}, {scenes: true});
+  assert.deepEqual(on.map((s) => s.id).slice(7, 10), ['images', 'scenes', 'build']);
+  assert.equal(on.find((s) => s.id === 'scenes')!.state, 'now');
+  assert.equal(on.find((s) => s.id === 'scenes')!.detail, '0 of 1 scene rendered');
+  all.add(`${f.dir}/scenes/spin`);
+  assert.equal(rail({images: {title: 'ok'}, scenes: {title: 'Keep'}}, {scenes: true}).find((s) => s.id === 'scenes')!.state, 'done');
+  const old = rail({images: {title: 'ok'}, scenes: {title: 'Keep'}}, {scenes: true}, (p) => (p === f.times ? 50_000 : 10_000)).find((s) => s.id === 'scenes')!;
+  assert.equal(old.stale, true);
+  assert.equal(old.detail, 'The voice changed: render the scenes again');
 });

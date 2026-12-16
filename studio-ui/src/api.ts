@@ -1,5 +1,6 @@
 /** Typed client for the vp studio server (cli/studio.ts). Every write sends x-vp-studio, which the server requires. */
 import type {PanelView} from '../../src/studio/extension';
+import type {ImagesBoard} from '../../src/studio/api-types';
 import type {ChannelDraft, PanelRef, Analytics, ChannelProfile, ChannelSettings, ChatState, KeyStatus, Models, NewChannel, RemoteInfo, SetupInfo, StepDetail, ToolJob, VideoView, WorkspaceInfo} from '../../src/studio/api-types';
 
 export class ApiError extends Error {}
@@ -55,6 +56,10 @@ export const api = {
   panels: (ch: string) => call<{panels: PanelRef[]; jobs: ToolJob[]}>('GET', `${c(ch)}/panels`),
   panel: (ch: string, p: {ext: string; id: string}, slug?: string) => call<PanelView>('GET', `${slug ? v(ch, slug) : c(ch)}/panels/${enc(p.ext)}/${enc(p.id)}`),
   panelAction: (ch: string, a: {ext: string; panel: string; id: string}, slug?: string) => call<{job: ToolJob}>('POST', `${slug ? v(ch, slug) : c(ch)}/panel-action`, a),
+  imagesBoard: (ch: string, slug: string) => call<ImagesBoard>('GET', `${v(ch, slug)}/images`),
+  imagesPreviews: (ch: string, slug: string) => call<{ok: boolean; job: ToolJob}>('POST', `${v(ch, slug)}/images/previews`, {}),
+  imagesRedo: (ch: string, slug: string, image: string, note: string) => call<{ok: boolean; job: ToolJob}>('POST', `${v(ch, slug)}/images/redo`, {image, note}),
+  imagesApprove: (ch: string, slug: string) => call<{ok: boolean}>('POST', `${v(ch, slug)}/images/approve`, {}),
   stepDetail: (ch: string, slug: string, step: string) => call<StepDetail>('GET', `${v(ch, slug)}/steps/${enc(step)}`),
   redoStep: (ch: string, slug: string, step: string) => call<ChatState>('POST', `${v(ch, slug)}/steps/${enc(step)}/redo`, {}),
   retryJob: (ch: string, id: string) => call<{ok: boolean; job: ToolJob}>('POST', `${c(ch)}/jobs/${enc(id)}/retry`, {}),

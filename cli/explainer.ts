@@ -7,6 +7,8 @@
  *   vp explainer times <slug>                    redo shot timings from the saved voice (free: after editing shot lines' punctuation)
  *   vp explainer image <slug> --out <rel.png> --prompt "..." [--ref <rel.png>]...   one image (owner's plan: Codex, or agy per explainer.images)
  *   vp explainer images <slug> [--only <id,id>]  every shot image that is missing (from shots.json picture + look)
+ *   vp explainer previews <slug> [--only ids]   one still per shot with every layer in place (the studio's image board)
+ *   vp explainer images <slug> --redo <image> --note "<what to change>"   repaint one image (the old one goes to images/.old/)
  *   vp explainer sheet <slug>                    16-frame contact sheet, for Claude to check before the owner sees it
  *   vp explainer music <slug>                   the channel's music library (music/library.json): file, length, licence
  *   vp explainer music <slug> --use <file>      the video's soundtrack (music.json): the build uses it, the publish step credits it
@@ -20,7 +22,7 @@
  */
 import {shotTimes as timesOf, type Alignment} from '../src/explainer/timing';
 import {spawn, spawnSync} from 'node:child_process';
-import {existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
+import {constants as fsConstants, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {basename, dirname, join, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -40,7 +42,7 @@ const [sub, ...rest] = argv;
 const arg = (k: string) => { const i = rest.indexOf(`--${k}`); return i >= 0 ? rest[i + 1] : undefined; };
 const many = (k: string) => rest.flatMap((a, i) => (a === `--${k}` && rest[i + 1] ? [rest[i + 1]] : []));
 const flag = (k: string) => rest.includes(`--${k}`);
-const VALUED = new Set(['--voice', '--out', '--prompt', '--ref', '--only', '--lang', '--use', '--make', '--seconds', '--round']);
+const VALUED = new Set(['--voice', '--out', '--prompt', '--ref', '--only', '--lang', '--use', '--make', '--seconds', '--round', '--redo', '--note']);
 const pos = rest.filter((a, i) => !a.startsWith('--') && !VALUED.has(rest[i - 1]));
 const die = (m: string): never => { console.error(m); process.exit(1); };
 const VENV = process.env.VP_EXPLAINER_VENV ?? join(homedir(), '.cache', 'video-platform', 'explainer-py');
@@ -68,7 +70,8 @@ switch (sub) {
   case 'status': {
     if (!existsSync(f.dir)) die(`no video ${slug} (${f.dir} does not exist)`);
     const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop') => { const p = f[k]; return existsSync(p) ? readFileSync(p, 'utf8') : undefined; };
-    const steps = stepViews(f, existsSync, read, (p) => (existsSync(p) ? statSync(p).mtimeMs : 0));
+    const hasScenes = (() => { try { return /"remotion"\s*:/.test(readFileSync(join((ch as {explainer?: {scenes?: string}}).explainer?.scenes ?? 'scenes', 'package.json'), 'utf8')); } catch { return false; } })();
+    const steps = stepViews(f, existsSync, read, (p) => (existsSync(p) ? statSync(p).mtimeMs : 0), {scenes: hasScenes});
     if (flag('json')) console.log(JSON.stringify(steps, null, 1));
     else for (const s of steps) console.log(`${s.state === 'done' ? '✓' : s.state === 'now' ? '→' : ' '} ${s.name.padEnd(8)} ${s.kind === 'you' ? 'you pick' : 'auto    '} ${s.detail ?? ''}`);
     break;
@@ -128,6 +131,25 @@ switch (sub) {
     const look = existsSync(f.look) ? readJson(f.look) : {};
     const only = arg('only')?.split(',');
     const todo = new Map<string, {prompt: string; refs: string[]}>();
+    const redo = arg('redo');
+    if (redo) {
+      // One image again, with the owner's note: the old one is kept in images/.old/ (the board shows it as earlier).
+      const sh = s.shots.find((x) => x.image === redo || x.reveal?.image === redo) ?? die(`no shot uses ${redo}`);
+      if (!sh.picture) die(`shot ${sh.id} has no "picture" to paint from`);
+      const note = (arg('note') ?? '').trim();
+      const old = join(f.dir, redo);
+      let keep = '';
+      if (existsSync(old)) {
+        keep = join(f.dir, 'images', '.old', `${basename(redo).replace(/\.[^.]+$/, '')}-${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}${redo.match(/\.[^.]+$/)?.[0] ?? '.png'}`);
+        mkdirSync(dirname(keep), {recursive: true});
+        renameSync(old, keep);
+      }
+      const style = redo === sh.reveal?.image ? look.reveal ?? look.style : look.style;
+      try { paint(redo, `${look.prompt ? `${look.prompt} ` : ''}${sh.picture}${note ? ` The owner's note on the last version, follow it: ${note}` : ''}`, [style, ...(sh.refs ?? [])].filter(Boolean)); }
+      catch (e) { if (keep && !existsSync(old)) renameSync(keep, old); die(`✗ ${redo}: ${(e as Error).message} (the old image is back in place)`); }
+      console.log(`ok repainted ${redo}`);
+      break;
+    }
     for (const sh of s.shots) {
       if (only && !only.includes(sh.id)) continue;
       for (const img of [sh.image, sh.reveal?.image]) {
@@ -142,6 +164,12 @@ switch (sub) {
     let failed = 0;
     for (const [img, t] of todo) { try { paint(img, t.prompt, t.refs); } catch (e) { failed++; console.log(`✗ ${img}: ${(e as Error).message}`); } }
     if (failed) die(`${failed} image(s) failed: run again to retry only those`);
+    break;
+  }
+  case 'previews': {
+    shotList(); needVoice();
+    mkdirSync(f.previews, {recursive: true});
+    py(['previews', '--dir', f.dir, '--out-dir', f.previews, '--draft', ...(arg('only') ? ['--only', arg('only')!] : [])]);
     break;
   }
   case 'sheet': {
@@ -210,7 +238,8 @@ switch (sub) {
       const span = times.get(sh.id) ?? die(`shot ${sh.id} has no timing: vp explainer times ${slug}`);
       const duration = Math.round((span[1] - span[0]) * 1000) / 1000;
       const props = {shot: sh.id, duration, words: words.filter(([, t]) => t >= span[0] && t < span[1]).map(([w, t]) => [w, Math.round((t - span[0]) * 1000) / 1000])};
-      const out = resolve(f.dir, 'scenes', sh.scene!), tmp = `${out}.rendering`;
+      // Remotion refuses a sequence folder whose name looks like it has an extension (x.rendering): a plain suffix.
+      const out = resolve(f.dir, 'scenes', sh.scene!), tmp = `${out}-rendering`;
       rmSync(tmp, {recursive: true, force: true});
       console.log(`== ${sh.scene} (shot ${sh.id}, ${duration.toFixed(1)} s)`);
       const r = spawnSync(bin, ['render', entry, sh.scene!, tmp, '--sequence', '--image-format=png', '--gl=angle', '--concurrency=4', `--props=${JSON.stringify(props)}`], {cwd: proj, stdio: 'inherit'});
@@ -234,6 +263,9 @@ switch (sub) {
     const seconds = Number(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f.video], {encoding: 'utf8'}).stdout) || 0;
     if (!seconds) die(`could not read the length of ${f.video}`);
     const every = sampleEvery(seconds);
+    // Keep the video this round saw (a copy-on-write clone where the disk can), so the loops can be watched side by side.
+    mkdirSync(dirname(f.auditVideo(round)), {recursive: true});
+    copyFileSync(f.video, f.auditVideo(round), fsConstants.COPYFILE_FICLONE);
     mkdirSync(frames, {recursive: true});
     for (const x of readdirSync(frames)) if (x.endsWith('.png')) rmSync(join(frames, x));
     const ff = (a: string[]) => { const r = spawnSync('ffmpeg', ['-v', 'error', '-y', ...a], {stdio: 'inherit'}); if (r.status !== 0) die('ffmpeg failed'); };

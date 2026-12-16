@@ -274,6 +274,17 @@ def sheet():
         d.text(((i % cols) * tw + 8, (i // cols) * th + 6), f"shot {sh['id']} · {T:.1f}s", fill=(255, 255, 0))
     out.save(arg('out')); print('done', arg('out'))
 
+def previews():
+    """One still per shot, every layer in place (picture, reveal, scene, overlays, tags), for the image review board."""
+    out = arg('out-dir'); os.makedirs(out, exist_ok=True)
+    only = set(arg('only').split(',')) if arg('only') else None
+    for k, sh in enumerate(shots):
+        if only and str(sh['id']) not in only: continue
+        s, e = spans[k]
+        im, _ = frame_at(s + (e - s) * 0.65, cap=False)
+        im.save(os.path.join(out, f"{sh['id']}.jpg"), quality=82)
+    print('done', out, flush=True)
+
 def short():
     cuts = json.load(open(D + 'shorts/cuts.json'))['cuts']
     cut = next((c for c in cuts if str(c['id']) == arg('cut')), None)
@@ -327,4 +338,4 @@ def wrap(s, n):
         else: line = (line + ' ' + w).strip()
     return '\n'.join(out + [line])
 
-{'build': build, 'sheet': sheet, 'short': short}[mode]()
+{'build': build, 'sheet': sheet, 'short': short, 'previews': previews}[mode]()
