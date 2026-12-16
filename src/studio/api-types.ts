@@ -77,7 +77,8 @@ export type VideoView = {
   /** Files the app shows, relative to the channel root, when they exist. */
   files: {video?: string; draft?: string; sheet?: string; captions?: string; folder: string};
   youtube?: {videoId: string; privacy?: string; publishAt?: string; studio: string; done: string[]};
-  shorts: {id: string; title: string; from: number; to: number; file?: string; uploaded?: string}[];
+  /** uploaded: the YouTube video id once it is up (url: its YouTube Studio page); sending: its upload is running. */
+  shorts: {id: string; title: string; from: number; to: number; file?: string; uploaded?: string; url?: string; sending?: boolean}[];
   updated: number;
   /** Module panels for this video (src/<id>/panel.ts). */
   panels?: PanelRef[];

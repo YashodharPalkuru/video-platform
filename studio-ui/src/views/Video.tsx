@@ -233,6 +233,7 @@ function Publish({b, file, hasVideo, onSend}: {b: Extract<ChatBlock, {kind: 'pub
   const [thumb, setThumb] = useState(b.thumbnails[0]);
   const [when, setWhen] = useState(b.schedule ? toLocal(b.schedule) : '');
   const sent = b.sent;
+  const [clicked, setClicked] = useState(false);
   return (
     <div className="pub">
       <span className="mono">Publish to YouTube</span>
@@ -247,16 +248,40 @@ function Publish({b, file, hasVideo, onSend}: {b: Extract<ChatBlock, {kind: 'pub
       <div className="field"><label className="mono sm" htmlFor="pw">Go public at (optional; empty = stays private for your last look)</label><input id="pw" type="datetime-local" className="input" value={when} onChange={(e) => setWhen(e.target.value)} disabled={!!sent} /></div>
       {sent ? <div className="studio-note"><span className="dot" />Sent {new Date(sent.at).toLocaleString()}{sent.schedule ? `, public at ${new Date(sent.schedule).toLocaleString()}` : ', private'}. Progress is under Running for you.</div> : (
         <div className="row">
-          <button className="btn red" disabled={!hasVideo || !t.trim()} onClick={() => {
+          <button className="btn red" disabled={!hasVideo || !t.trim() || clicked} onClick={() => {
             if (!confirm(when ? `Upload to YouTube now, public at ${new Date(when).toLocaleString()}?` : 'Upload to YouTube now, as a private video?')) return;
+            setClicked(true); setTimeout(() => setClicked(false), 8000);
             onSend({title: t.trim(), description: d, tags: tags.split(',').map((x) => x.trim()).filter(Boolean), thumbnail: thumb, schedule: when ? new Date(when).toISOString() : undefined, playlist: b.playlist});
-          }}>Upload</button>
+          }}>{clicked ? 'Sending…' : 'Upload'}</button>
           {!hasVideo ? <span className="muted" style={{fontSize: 13}}>Build the final video first.</span> : null}
         </div>
       )}
     </div>
   );
 }
+/** One Short in the Shorts box: watch it, pick when it goes public (empty = stays private), upload. */
+function ShortRow({s, href, onUpload}: {s: VideoView['shorts'][number]; href: string; onUpload: (schedule?: string) => Promise<boolean>}) {
+  const [when, setWhen] = useState('');
+  // One click: the button stays off from the click until the studio says the upload finished or failed.
+  const [clicked, setClicked] = useState(false);
+  useEffect(() => { if (!s.sending) setClicked(false); }, [s.sending]);
+  return (
+    <div className="kv">
+      <span>{s.title} <span className="muted">{clock(s.from)}–{clock(s.to)}</span></span>
+      {s.file ? (s.uploaded ? <span className="row"><span className="mono sm">Uploaded</span>{s.url ? <a className="btn sm ghost" href={s.url} target="_blank" rel="noreferrer">Open in YouTube Studio</a> : null}</span>
+        : s.sending || clicked ? <span className="row"><span className="dot live" /><span className="mono sm">Uploading…</span></span>
+        : <span className="row"><a className="btn sm ghost" href={href} target="_blank" rel="noreferrer">Watch</a>
+          <input type="datetime-local" className="input" aria-label={`Go public at (${s.title})`} title="Go public at (optional; empty = stays private)" value={when} onChange={(e) => setWhen(e.target.value)} />
+          <button className="btn sm" onClick={() => {
+            if (!confirm(when ? `Upload "${s.title}" now, public at ${new Date(when).toLocaleString()}?` : `Upload "${s.title}" to YouTube as a private Short?`)) return;
+            setClicked(true);
+            void onUpload(when ? new Date(when).toISOString() : undefined).then((ok) => { if (!ok) setClicked(false); });
+          }}>Upload</button></span>)
+        : <span className="mono sm">Not cut yet</span>}
+    </div>
+  );
+}
+
 const toLocal = (iso: string) => { const d = new Date(iso); return isNaN(+d) ? '' : new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 
 const LANE_KEY = 'studio.laneWidth', LANE_DEFAULT = 400, LANE_MIN = 300, LANE_MAX = 720;
@@ -328,15 +353,8 @@ function Lane({v, channel, slug, act, setAbout, zoom, openPanel, hidden}: {hidde
       {v.shorts.length ? (
         <div className="job">
           <div className="h"><b>Shorts</b></div>
-          {v.shorts.map((s) => (
-            <div key={s.id} className="kv">
-              <span>{s.title} <span className="muted">{clock(s.from)}–{clock(s.to)}</span></span>
-              {s.file ? (s.uploaded ? <span className="mono sm">Uploaded</span>
-                : <span className="row"><a className="btn sm ghost" href={f(s.file)} target="_blank" rel="noreferrer">Watch</a>
-                  <button className="btn sm" onClick={() => { if (confirm(`Upload "${s.title}" to YouTube as a private Short?`)) void act(() => api.tool(channel, slug, 'short-upload', {short: s.id})); }}>Upload</button></span>)
-                : <span className="mono sm">Not cut yet</span>}
-            </div>
-          ))}
+          {v.shorts.map((s) => <ShortRow key={s.id} s={s} href={s.file ? f(s.file) : ''}
+            onUpload={async (schedule) => { let ok = true; await act(() => api.tool(channel, slug, 'short-upload', {short: s.id, ...(schedule ? {schedule} : {})}).catch((e) => { ok = false; throw e; })); return ok; }} />)}
         </div>
       ) : null}
       {v.panels?.length ? (
