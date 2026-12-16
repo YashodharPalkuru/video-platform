@@ -763,6 +763,27 @@ describe('vp studio e2e', {skip}, () => {
       assert.equal((await api('POST', `${V()}/tools/short-upload`, {short: '99'})).status, 404);
       assert.equal((await api('POST', `${V()}/tools/short-upload`, {short: '1'})).status, 404, 'cut 1 has no file');
     });
+    it('an uploaded Short shows as uploaded (from its publish record) and cannot be uploaded again', async () => {
+      const pub = join(chan, 'videos', SLUG, 'publish'), rec = join(pub, 'youtube-short-1.json');
+      const v0 = await video();
+      const cut = v0.shorts.find((x) => x.id === '1');
+      const file = join(chan, cut?.file ?? `out/${SLUG}/shorts/${SLUG}-short-1.mp4`);
+      const hadFile = existsSync(file), hadPub = existsSync(pub);
+      mkdirSync(pub, {recursive: true}); mkdirSync(dirname(file), {recursive: true});
+      if (!hadFile) writeFileSync(file, 'x');
+      writeFileSync(rec, JSON.stringify({uploads: {en: {videoId: 'abcdefghijk', privacy: 'private'}}}));
+      try {
+        const s1 = (await video()).shorts.find((x) => x.id === '1');
+        assert.equal(s1.uploaded, 'abcdefghijk');
+        assert.match(s1.url, /studio\.youtube\.com\/video\/abcdefghijk/);
+        const again = await api('POST', `${V()}/tools/short-upload`, {short: '1'});
+        assert.equal(again.status, 409);
+        assert.match(again.json.error, /already on YouTube/);
+      } finally {
+        rmSync(rec, {force: true}); if (!hadFile) rmSync(file, {force: true}); if (!hadPub) rmSync(pub, {recursive: true, force: true});
+      }
+      assert.equal((await video()).jobs.some((j) => /^Upload/.test(j.label) && j.status !== 'done'), false, 'no upload job was started');
+    });
     it('Draft build runs as a job, writes the draft, refuses a second copy while running, and Claude hears when it ends', async () => {
       await idle();
       const before = fakeRuns().length;

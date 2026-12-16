@@ -469,7 +469,15 @@ const videoView = (channel: string, root: string, ch: Channel, slug: string): Vi
       ...(existsSync(at(root, f.sheet)) ? {sheet: f.sheet} : {}), ...(existsSync(at(root, f.captions)) ? {captions: f.captions} : {})},
     ...(rec?.videoId ? {youtube: {videoId: rec.videoId, privacy: rec.privacy, publishAt: rec.publishAt, studio: studioUrl(rec.videoId),
       done: ['upload', ...(rec.thumbnail ? ['thumbnail'] : []), ...(Object.keys(rec.captions).length ? ['captions'] : []), ...(Object.keys(rec.playlists).length ? ['playlist'] : [])]}} : {}),
-    shorts: cuts.map((x) => ({id: String(x.id), title: x.title ?? `Short ${x.id}`, from: x.from, to: x.to, ...(existsSync(at(root, f.short(String(x.id)))) ? {file: f.short(String(x.id))} : {}), ...(x.uploaded ? {uploaded: x.uploaded} : {})})),
+    // Uploaded: the Short's publish record (publish/youtube-short-<id>.json) has a video id; sending: its upload job runs.
+    shorts: cuts.map((x) => {
+      const id = String(x.id);
+      const rec = readJson(join(root, ch.paths.videos, slug, 'publish', `youtube-short-${id}.json`));
+      const vid = (Object.values(rec?.uploads ?? {}) as {videoId?: string}[]).find((u) => u.videoId)?.videoId;
+      const job = tools.list(root, ch, slug).find((j) => j.label === `Upload Short ${id}` && (j.status === 'running' || j.status === 'queued'));
+      return {id, title: x.title ?? `Short ${id}`, from: x.from, to: x.to, ...(existsSync(at(root, f.short(id))) ? {file: f.short(id)} : {}),
+        ...(vid ? {uploaded: vid, url: `https://studio.youtube.com/video/${vid}/edit`} : x.uploaded ? {uploaded: x.uploaded} : {}), ...(job ? {sending: true} : {})};
+    }),
     updated: Math.max(mtime(at(root, f.dir)), ...chatState.messages.slice(-1).map((m) => Date.parse(m.at))),
   };
 };
@@ -562,6 +570,10 @@ const publish = async (c: Ctx, msgId: string, blockIndex: number, body: {title: 
   const title = String(body.title ?? '').trim(), description = String(body.description ?? '').trim();
   if (!title || title.length > 100) throw new HttpError(400, 'a title of 1-100 characters');
   needYoutube(c.ch);
+  // One upload per video, whichever card it came from: a video already on YouTube is changed in YouTube Studio.
+  const up = (Object.values(readJson(at(c.root, f.record))?.uploads ?? {}) as {videoId?: string}[]).find((u) => u.videoId)?.videoId;
+  if (up) throw new HttpError(409, `this video is already on YouTube (${up}): change its title, thumbnail or schedule in YouTube Studio`);
+  if (tools.list(c.root, c.ch, c.slug).some((j) => j.label === 'Upload to YouTube' && (j.status === 'running' || j.status === 'queued'))) throw new HttpError(409, 'the upload is already running');
   const tags = (Array.isArray(body.tags) ? body.tags : []).map(String).map((t) => t.trim()).filter(Boolean).slice(0, 30);
   const fence = (x: string) => '```\n' + x + '\n```\n';
   mkdirSync(dirname(at(c.root, f.pack)), {recursive: true});
@@ -910,11 +922,11 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
           const id = String(b.short ?? '');
           const cut = (readJson(at(root, f.cuts))?.cuts ?? []).find((x: {id: string}) => String(x.id) === id);
           if (!cut || !existsSync(at(root, f.short(id)))) throw new HttpError(404, 'no such Short (cut it first)');
-          needYoutube(ch);
           if (cut.uploaded) throw new HttpError(409, `Short ${id} is already on YouTube (${cut.uploaded})`);
           const shortRec = readJson(join(root, ch.paths.videos, slug, 'publish', `youtube-short-${id}.json`));
           if (Object.values(shortRec?.uploads ?? {}).some((u) => (u as {videoId?: string}).videoId)) throw new HttpError(409, `Short ${id} is already on YouTube`);
           if (tools.list(root, ch, slug).some((j) => j.label === `Upload Short ${id}` && (j.status === 'done' || j.status === 'running' || j.status === 'queued'))) throw new HttpError(409, `Short ${id} was already sent to YouTube`);
+          needYoutube(ch);
           const schedule = b.schedule && !isNaN(Date.parse(b.schedule)) ? new Date(b.schedule).toISOString() : undefined;
           return send(res, 200, {ok: true, job: tools.start({...c, label: `Upload Short ${id}`, args: ['publish', slug, '--upload', '--short', id, ...(schedule ? ['--schedule', schedule, '--confirm-schedule'] : [])]})});
         }
