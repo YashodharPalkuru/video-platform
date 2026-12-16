@@ -5,12 +5,13 @@
  * owner's words; Claude may edit the channel repo and run vp, but never spends money or uploads (CLAUDE_DENIED), so
  * those happen on the owner's clicks (cli/studio.ts). Answers stream into the file; the app polls it.
  */
+import {randomUUID} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync} from 'node:fs';
 import {join, relative} from 'node:path';
 import type {Channel} from '../src/schema/channel';
 import {adapter} from '../src/agents';
-import type {ChatMessage, ChatState} from '../src/studio/api-types';
+import type {ChatMessage, ChatState, RunTool} from '../src/studio/api-types';
 import {directorPrompt, parseDirector} from '../src/studio/director';
 import {writeJson} from '../src/studio/json';
 import {stopTree} from '../src/host/os';
@@ -28,17 +29,24 @@ type Deps = {
   rail?: (c: Ctx) => string | undefined;
   /** The rail's steps, to notice when an answer took the video back to an earlier step. */
   steps?: (c: Ctx) => {id: string; name: string; state: string}[] | undefined;
+  /** Start a long step as a studio job (Claude's run block): the job's id. Throws when it cannot start. */
+  run?: (c: Ctx, tool: RunTool, only?: string) => string;
 };
 const MAX_MESSAGES = 300;
 /** One answer may take a while: images are 2-3 minutes each. The owner can stop it any time. */
 const TIMEOUT_MS = 60 * 60_000;
 const TRAIL = 8;
+const LOG = 60;
 
 const real = (p: string) => { try { return realpathSync(p); } catch { return p; } };
 
 export class StudioChat {
   private kids = new Map<string, ReturnType<typeof spawn>>();
   private stopped = new Set<string>();
+  /** Videos whose queued message goes as soon as the answer being stopped has ended (Send now). */
+  private sendAfterStop = new Set<string>();
+  /** The running answer's stdin: a message the owner sends while Claude works joins that answer. */
+  private live = new Map<string, {add: (text: string) => boolean; reply: string}>();
   constructor(private d: Deps) {}
 
   private key = (c: Ctx) => `${c.root}|${c.slug}`;
@@ -91,6 +99,59 @@ export class StudioChat {
   /** Change a block of an earlier message (a pick made, the publish card sent). */
   patch(c: Ctx, msgId: string, f: (m: ChatMessage) => void) { this.update(c, msgId, f); return this.get(c); }
 
+  /** A message while Claude answers: it waits at the end of the chat and goes when the answer ends. */
+  queue(c: Ctx, text: string, about?: string, timeZone?: string): ChatState {
+    if (!this.busy(c)) return this.ask(c, text, about, timeZone);
+    // Claude takes it in at its next step and answers it in the same reply; it waits in the queue only if that is not possible.
+    const live = this.live.get(this.key(c));
+    const said = `${about ? `[at ${about}] ` : ''}${text.slice(0, 8000)}`;
+    if (live?.add(`The owner adds, while you work: ${said}`)) {
+      const s = this.get(c);
+      const i = s.messages.findIndex((m) => m.id === live.reply);
+      s.messages.splice(i < 0 ? s.messages.length : i, 0, {id: `y-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, role: 'you', at: new Date().toISOString(), text: text.slice(0, 8000), added: true, ...(about ? {about} : {})});
+      this.save(c, s);
+      return s;
+    }
+    const s = this.get(c);
+    s.messages.push({id: `q-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, role: 'you', at: new Date().toISOString(), text: text.slice(0, 8000),
+      queued: true, ...(about ? {about} : {}), ...(timeZone ? {tz: timeZone} : {})});
+    this.save(c, s);
+    return s;
+  }
+  /** Take a queued message back. */
+  unqueue(c: Ctx, id: string): ChatState {
+    const s = this.get(c);
+    const i = s.messages.findIndex((m) => m.id === id && m.queued);
+    if (i < 0) throw new Error('that message was already sent');
+    s.messages.splice(i, 1);
+    this.save(c, s);
+    return s;
+  }
+  /** Send a queued message now: it goes first; if Claude is answering, that answer is stopped. */
+  sendNow(c: Ctx, id: string): ChatState {
+    const s = this.get(c);
+    const i = s.messages.findIndex((m) => m.id === id && m.queued);
+    if (i < 0) throw new Error('that message was already sent');
+    const [m] = s.messages.splice(i, 1);
+    const firstQ = s.messages.findIndex((x) => x.queued);
+    s.messages.splice(firstQ < 0 ? s.messages.length : firstQ, 0, m);
+    this.save(c, s);
+    if (this.busy(c)) { this.sendAfterStop.add(this.key(c)); this.stop(c); return this.get(c); }
+    this.next(c);
+    return this.get(c);
+  }
+  /** The first queued message goes to Claude. */
+  private next(c: Ctx) {
+    if (this.busy(c)) return;
+    const s = this.get(c);
+    const i = s.messages.findIndex((m) => m.queued);
+    if (i < 0) return;
+    const [m] = s.messages.splice(i, 1);
+    this.save(c, s);
+    try { this.ask(c, m.text, m.about, m.tz); }
+    catch (e) { this.note(c, `The queued message was not sent: ${(e as Error).message}`); s.messages.splice(i, 0, m); }
+  }
+
   /** The owner's message: stored at once; Claude's answer arrives in the same file. */
   ask(c: Ctx, text: string, about?: string, timeZone?: string): ChatState {
     const key = this.key(c);
@@ -112,15 +173,27 @@ export class StudioChat {
       first: !s.session, now, timeZone, files, rail: this.d.rail?.(c)});
     const ag = adapter('claude');
     const model = this.d.model(c);
-    const args = ag.args({prompt, addDirs: [this.d.platform], promptsFlag: cl.promptsFlag, resume: s.session, model});
+    const args = ag.args({prompt, addDirs: [this.d.platform], promptsFlag: cl.promptsFlag, resume: s.session, model, stdin: true});
     let child: ReturnType<typeof spawn>;
     try {
-      child = spawn(cl.bin, args, {cwd: c.root, env: ag.env(process.env), stdio: ['ignore', 'pipe', 'pipe']});
+      child = spawn(cl.bin, args, {cwd: c.root, env: ag.env(process.env), stdio: ['pipe', 'pipe', 'pipe']});
     } catch (e) {
       this.update(c, reply.id, (m) => { m.status = 'failed'; m.text = `Could not start Claude: ${(e as Error).message}`; delete m.progress; });
       return this.get(c);
     }
     this.kids.set(key, child);
+    // Messages go in on stdin: the first one now, the owner's additions while Claude works. Each addition is pending until
+    // Claude echoes it (taken into this answer); stdin closes on a result with nothing pending, which ends the run.
+    const pending = new Set<string>();
+    let closing = false, earlier = '';
+    const write = (t: string, uuid = randomUUID()) => {
+      if (closing || !child.stdin?.writable) return false;
+      child.stdin.write(`${JSON.stringify({type: 'user', uuid, session_id: '', parent_tool_use_id: null, message: {role: 'user', content: t}})}\n`);
+      return true;
+    };
+    child.stdin?.on('error', () => { closing = true; });
+    write(prompt);
+    this.live.set(key, {reply: reply.id, add: (t) => { const u = randomUUID(); if (!write(t, u)) return false; pending.add(u); return true; }});
     const read = ag.parser();
     const timer = setTimeout(() => stopTree(child, 'SIGINT'), TIMEOUT_MS);
     let buf = '', result = '', sid = s.session, failed = false, lastErr = '', cost: number | undefined, tokens: ReturnType<typeof resultTokens>, seenModel: string | undefined;
@@ -132,11 +205,19 @@ export class StudioChat {
         const e = read(line);
         if (e.session) sid = e.session;
         if (e.model) seenModel = e.model;
-        if (e.result !== undefined) { result = e.result; failed = !!e.error; cost = e.costUsd; if (e.tokens) tokens = {tokens: e.tokens, models: e.models ?? []}; }
-        const steps = e.log?.split('\n').filter((l) => l.startsWith('→ ')).map((l) => doing(l.slice(2), vdir, c.root));
+        if (e.replayed) pending.delete(e.replayed);
+        if (e.result !== undefined) {
+          result = e.result; failed = !!e.error; cost = e.costUsd; if (e.tokens) tokens = {tokens: e.tokens, models: e.models ?? []};
+          // An addition Claude had not taken in yet gets a turn of its own: keep this part, wait for that answer.
+          if (pending.size && !failed) { earlier = [earlier, result].filter(Boolean).join('\n\n'); result = ''; }
+          else { closing = true; this.live.delete(key); child.stdin?.end(); }
+        }
+        const raw = e.log?.split('\n').filter((l) => l.startsWith('→ ')).map((l) => l.slice(2)) ?? [];
+        const steps = raw.map((l) => doing(l, vdir, c.root));
+        const log = raw.map((l, k) => ({say: steps[k], cmd: shown(l, vdir, c.root)}));
         // Keep the session id as soon as Claude reports it: a stop or crash mid-answer still continues the same session.
         if (e.session && !s.session) { s.session = e.session; this.saveSession(c, e.session); }
-        if (steps?.length) this.update(c, reply.id, (m) => { m.progress = steps.at(-1); m.trail = [...(m.trail ?? []), ...steps].slice(-TRAIL); });
+        if (steps.length) this.update(c, reply.id, (m) => { m.progress = steps.at(-1); m.trail = [...(m.trail ?? []), ...steps].slice(-TRAIL); m.log = [...(m.log ?? []), ...log].slice(-LOG); });
       }
     });
     child.stderr!.on('data', (b: Buffer) => { lastErr = b.toString().trim().split('\n').at(-1) ?? lastErr; });
@@ -144,6 +225,9 @@ export class StudioChat {
     child.on('close', (code) => {
       clearTimeout(timer);
       this.kids.delete(key);
+      this.live.delete(key);
+      closing = true;
+      if (earlier) result = [earlier, result].filter(Boolean).join('\n\n');
       if (sid) this.saveSession(c, sid);
       if (cost !== undefined || tokens) {
         try {
@@ -153,6 +237,8 @@ export class StudioChat {
       }
       if (failed || code !== 0 || !result) {
         this.update(c, reply.id, (m) => { m.status = 'failed'; m.text = this.stopped.delete(key) ? 'Stopped.' : result || lastErr || `Claude stopped (exit ${code}).`; m.session = sid; delete m.progress; });
+        // After Stop or a failure, queued messages wait for the owner (Send now), unless Send now is what stopped it.
+        if (this.sendAfterStop.delete(key)) setImmediate(() => this.next(c));
         return;
       }
       // The answer took the video back (a step that was done is to do again): a new round starts at that step.
@@ -168,6 +254,15 @@ export class StudioChat {
         if (cost !== undefined) m.costUsd = cost;
         if (seenModel) m.model = seenModel;
       });
+      // A run block: the studio runs the long step as a job and wakes Claude when it ends.
+      const run = blocks.find((b) => b.kind === 'run');
+      if (run?.kind === 'run' && this.d.run) {
+        let job: string | undefined, error: string | undefined;
+        try { job = this.d.run(c, run.tool, run.only); } catch (e) { error = (e as Error).message; }
+        this.update(c, reply.id, (m) => { const b = m.blocks?.find((x) => x.kind === 'run'); if (b?.kind === 'run') { if (job) b.job = job; if (error) b.error = error; } });
+        if (error) this.note(c, `The studio could not start that: ${error}`);
+      }
+      setImmediate(() => this.next(c));
     });
     return this.get(c);
   }
@@ -196,6 +291,12 @@ const listFiles = (dir: string): string[] => {
   }
   return out.slice(0, 60);
 };
+/** The command or file behind a tool call, with the video's and the channel's folders cut from paths. */
+const shown = (line: string, vdir: string, root: string) => {
+  const [tool, ...rest] = line.split(' ');
+  const arg = rest.join(' ').split(`${vdir}/`).join('').split(`${root}/`).join('').trim();
+  return arg ? `${tool === 'Bash' ? '$' : tool} ${arg}`.slice(0, 400) : undefined;
+};
 /** A tool call as the owner reads it: "Painting images/plane.png", not a shell line. */
 const doing = (line: string, vdir: string, root: string) => {
   const [tool, ...rest] = line.split(' ');
@@ -214,7 +315,8 @@ const doing = (line: string, vdir: string, root: string) => {
     if (/\bvp\.mjs\b|\bvp\b/.test(arg)) return `Running vp ${/vp(?:\.mjs)?["']?\s+(?:--channel \S+\s+)?(\w+)/.exec(arg)?.[1] ?? ''}`.trim();
     if (/^\s*(ls|cat|head|tail|find|grep|wc|stat)\b/.test(arg)) return 'Looking through the files';
     if (/ffmpeg|ffprobe/.test(arg)) return 'Checking the video';
-    return 'Running a command';
+    const cmd = arg.split(`${vdir}/`).join('').split(`${root}/`).join('').replace(/\s+/g, ' ').trim();
+    return cmd ? `Running ${cmd.length > 60 ? `${cmd.slice(0, 60)}…` : cmd}` : 'Running a command';
   }
   if (tool === 'Glob' || tool === 'Grep') return 'Looking through the files';
   if (tool === 'TodoWrite') return 'Planning the next steps';

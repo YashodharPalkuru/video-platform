@@ -21,7 +21,7 @@ const flag = (k: string) => rest.includes(`--${k}`);
 const die = (m: string): never => { console.error(`vp voices: ${m}`); process.exit(1); };
 const API = process.env.ELEVENLABS_API_BASE ?? 'https://api.elevenlabs.io';
 const CACHE = process.env.VP_VOICE_PREVIEWS ?? join(homedir(), '.cache', 'video-platform', 'voice-previews');
-const key = () => process.env.ELEVENLABS_API_KEY ?? die('no ELEVENLABS_API_KEY: add it in the studio (Setup, Keys) or the channel .env');
+const key = () => process.env.ELEVENLABS_API_KEY || die('no ELEVENLABS_API_KEY: add it in the studio (Setup, Keys) or the channel .env');
 const get = async (path: string) => {
   const r = await fetch(`${API}${path}`, {headers: {'xi-api-key': key()}});
   if (!r.ok) die(`ElevenLabs ${r.status}: ${(await r.text()).slice(0, 200)}`);

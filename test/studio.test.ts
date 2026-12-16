@@ -2,7 +2,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -10,7 +10,8 @@ import {discover} from '../src/studio/workspace';
 import {claudeArgs, claudeEnv, readStreamLine} from '../src/studio/claude';
 import {directorPrompt, parseDirector, pickMessage, safeRel} from '../src/studio/director';
 import {explainerFiles} from '../src/explainer/files';
-import {narrationKey, railLine, stepViews} from '../src/explainer/progress';
+import {auditLine, auditorBrief, median, panelScores, sampleEvery, scoresOf} from '../src/explainer/audit';
+import {chatStepOf, downstreamOf, holdAt, jobStep, narrationKey, railLine, STEP_FROM, stepViews, withRunning} from '../src/explainer/progress';
 import {ShotList, shotProblems} from '../src/explainer/shots';
 import {shotTimes} from '../src/explainer/timing';
 import {safePath, videoTitle} from '../src/studio/channels';
@@ -85,7 +86,7 @@ test('step rail: done from files, the first missing step is now, review only on 
   assert.equal(v[2].detail, 'Hotter than the metal');
   assert.ok(v.slice(4).every((s) => s.state === 'later'));
   const shots = JSON.stringify({shots: [{id: '1', line: 'a', image: 'images/a.png'}, {id: '2', line: 'b', image: 'images/a.png', reveal: {image: 'images/b.png'}}]});
-  const all = new Set([f.brief, f.facts, f.story, f.shots, f.voice, f.times, f.look, `${f.dir}/images/a.png`, f.draft]);
+  const all = new Set([f.brief, f.facts, f.story, f.shots, f.voice, f.times, f.look, f.music, `${f.dir}/images/a.png`, f.draft]);
   const v2 = stepViews(f, (p) => all.has(p), (k) => (k === 'shots' ? shots : undefined));
   assert.equal(v2.find((s) => s.id === 'images')!.detail, '1 of 2 images');
   assert.equal(v2.find((s) => s.id === 'images')!.state, 'now');
@@ -93,7 +94,7 @@ test('step rail: done from files, the first missing step is now, review only on 
 
 test('going back: a changed script makes the voice out of date, a story newer than the shots redoes the shots', () => {
   const f = explainerFiles('videos', 'out', 'v', 'en');
-  const all = new Set([f.brief, f.facts, f.story, f.shots, f.voice, f.times, f.look]);
+  const all = new Set([f.brief, f.facts, f.story, f.shots, f.voice, f.times, f.look, f.music]);
   const shots = (lines: string[]) => JSON.stringify({shots: lines.map((line, i) => ({id: String(i + 1), line}))});
   const made = (text: string) => JSON.stringify({voice: 'x', chars: text.length, script: narrationKey(text)});
   const rail = (sh: string, vj: string, age?: (p: string) => number) => stepViews(f, (p) => all.has(p), (k) => (k === 'shots' ? sh : k === 'voiceJson' ? vj : undefined), age);
@@ -212,4 +213,171 @@ test('explainer upload gate: sourced facts, a valid shot list, the owner\'s appr
   writeFileSync(join(d, 'storyboard.json'), '{}');
   assert.ok(!isExplainer(d), 'a storyboard video keeps the storyboard gates');
   rmSync(d, {recursive: true});
+});
+
+test('the rail stays on the step the chat is on: a card waiting for a pick, or Claude still answering one', () => {
+  const card = (step: string, picked?: string) => ({role: 'claude', status: 'done', blocks: [{kind: 'pick', step, ...(picked ? {picked} : {})}]});
+  assert.equal(chatStepOf([card('images')]), 'images');
+  assert.equal(chatStepOf([card('images', 'a'), {role: 'you'}, {role: 'claude', status: 'thinking'}]), 'images');
+  assert.equal(chatStepOf([card('images', 'a'), {role: 'you'}, {role: 'claude', status: 'done'}]), undefined, 'answered: the files decide');
+  assert.equal(chatStepOf([card('images'), {role: 'studio', round: 2}]), undefined);
+  const steps = ['images', 'build', 'review'].map((id, k) => ({id, name: id, kind: 'auto' as const, state: (['done', 'now', 'later'] as const)[k], from: []}));
+  const held = holdAt(steps, 'images');
+  assert.deepEqual(held.map((s) => s.state), ['now', 'later', 'later']);
+  assert.equal(held[0].detail, 'With Claude now');
+  assert.deepEqual(holdAt(steps, 'review').map((s) => s.state), ['done', 'now', 'later'], 'a later card never moves the rail forward');
+});
+
+test('run block: a known long step becomes a run block; anything else stays as text', async () => {
+  const {parseDirector} = await import('../src/studio/director');
+  const a = parseDirector('Building.\n```run\n{"tool": "build"}\n```');
+  assert.deepEqual(a.blocks, [{kind: 'run', tool: 'build'}]);
+  assert.equal(a.text, 'Building.');
+  assert.deepEqual(parseDirector('```run\n{"tool": "images", "only": "3,4"}\n```').blocks, [{kind: 'run', tool: 'images', only: '3,4'}]);
+  const bad = parseDirector('```run\n{"tool": "voice"}\n```');
+  assert.equal(bad.blocks.length, 0, 'paid voice is the owner\'s click, never a run block');
+  assert.match(bad.text, /voice/);
+});
+
+test('soundtrack: its own step after the look; a soundtrack newer than the build makes the build out of date', () => {
+  const f = explainerFiles('videos', 'out', 'v', 'en');
+  const all = new Set([f.brief, f.facts, f.story, f.shots, f.voice, f.times, f.look]);
+  const rail = (age?: (p: string) => number) => stepViews(f, (p) => all.has(p), (k) => (k === 'music' ? JSON.stringify({file: 'music/calm.mp3', title: 'Calm piano'}) : undefined), age);
+  const a = rail();
+  assert.deepEqual(a.map((s) => s.id).slice(5, 8), ['look', 'music', 'images']);
+  assert.equal(a.find((s) => s.id === 'music')!.name, 'Soundtrack');
+  assert.equal(a.find((s) => s.id === 'music')!.state, 'now');
+  all.add(f.music); all.add(f.draft);
+  const b = rail((p) => (p === f.music ? 50_000 : 10_000));
+  assert.equal(b.find((s) => s.id === 'music')!.detail, 'Calm piano');
+  assert.equal(b.find((s) => s.id === 'build')!.stale, true);
+  assert.deepEqual(STEP_FROM.build, ['voice', 'images', 'music', 'scenes']);
+});
+
+test('audit: scores from the report block, the panel median, frame spacing, the rail line; the step is optional and done when skipped or published', () => {
+  const rep = (n: number) => `Verdict.\n\`\`\`scores\n{"legibility": ${n}, "overall": ${n}, "junk": "x"}\n\`\`\``;
+  assert.deepEqual(scoresOf(rep(7)), {legibility: 7, overall: 7});
+  assert.equal(scoresOf('no block'), undefined);
+  assert.deepEqual(panelScores([rep(5), rep(8), 'none', rep(6)]), {legibility: 6, overall: 6});
+  assert.equal(median([1, 2, 3, 10]), 2.5);
+  assert.equal(sampleEvery(80), 1);
+  assert.equal(sampleEvery(720), 6);
+  assert.equal(auditLine(undefined, true), 'Skipped');
+  assert.equal(auditLine({loops: 2, round: 2, phase: 'fixing', rounds: [{round: 1, overall: 6, scores: {}, reports: [], at: ''}, {round: 2, overall: 7.5, scores: {}, reports: [], at: ''}], at: ''}, false), 'Fixing, loop 2 of 2 · 6.0 → 7.5');
+  assert.match(auditorBrief({seconds: 720, every: 6, frames: 'f', count: 120, sheets: ['s1'], video: 'v.mp4', scratch: 'x', narration: 'n', round: 1}), /one every 6 s[\s\S]*```scores/);
+  const f = explainerFiles('videos', 'out', 'v', 'en');
+  const all = new Set([f.brief, f.facts, f.story, f.shots, f.voice, f.times, f.look, f.music, f.video, `${f.dir}/images/a.png`]);
+  const sh = JSON.stringify({shots: [{id: '1', line: 'a', image: 'images/a.png'}]});
+  const rail = (picks: object) => stepViews(f, (p) => all.has(p), (k) => (k === 'picks' ? JSON.stringify(picks) : k === 'shots' ? sh : undefined));
+  const ids = rail({}).map((s) => s.id);
+  assert.deepEqual(ids.slice(ids.indexOf('review'), ids.indexOf('review') + 3), ['review', 'audit', 'publish']);
+  assert.equal(rail({review: {title: 'ok'}}).find((s) => s.id === 'images')!.detail, '1 image: review them');
+  assert.equal(rail({images: {title: 'ok'}, review: {title: 'ok'}}).find((s) => s.id === 'audit')!.state, 'now');
+  const skipped = rail({images: {title: 'ok'}, review: {title: 'ok'}, audit: {title: 'Skip', skipped: true}}).find((s) => s.id === 'audit')!;
+  assert.equal(skipped.state, 'done');
+  assert.equal(skipped.detail, 'Skipped');
+  all.add(f.record);
+  assert.equal(rail({images: {title: 'ok'}, review: {title: 'ok'}}).find((s) => s.id === 'audit')!.state, 'done');
+});
+
+test('a shot can be a Remotion scene: the id is checked, and an unrendered scene is a problem before the build', () => {
+  const base = {shots: [{id: '1', line: 'a', scene: 'xor-cases'}]};
+  const ok = ShotList.safeParse(base);
+  assert.ok(ok.success);
+  assert.equal(ShotList.safeParse({...base, shots: [{id: '1', line: 'a', scene: '../x'}]}).success, false);
+  assert.deepEqual(shotProblems(ok.data!, () => false), ['shot 1: scene xor-cases is not rendered yet (vp explainer scenes)']);
+  assert.deepEqual(shotProblems(ok.data!, (p) => p === 'scenes/xor-cases'), []);
+});
+
+test('3D step: hidden unless the channel has a Remotion project; done when every scene is rendered and the owner picked; a new voice makes it out of date', () => {
+  const f = explainerFiles('videos', 'out', 'v', 'en');
+  const all = new Set([f.brief, f.facts, f.story, f.shots, f.voice, f.times, f.look, f.music, `${f.dir}/images/a.png`]);
+  const sh = JSON.stringify({shots: [{id: '1', line: 'a', image: 'images/a.png', scene: 'spin'}]});
+  const rail = (picks: object, opts?: {scenes?: boolean}, age?: (p: string) => number) => stepViews(f, (p) => all.has(p), (k) => (k === 'picks' ? JSON.stringify(picks) : k === 'shots' ? sh : undefined), age, opts);
+  assert.equal(rail({}).some((s) => s.id === 'scenes'), false);
+  assert.ok(!downstreamOf('voice').includes('scenes'));
+  assert.ok(downstreamOf('voice', {scenes: true}).includes('scenes'));
+  const on = rail({images: {title: 'ok'}}, {scenes: true});
+  assert.deepEqual(on.map((s) => s.id).slice(7, 10), ['images', 'scenes', 'build']);
+  assert.equal(on.find((s) => s.id === 'scenes')!.state, 'now');
+  assert.equal(on.find((s) => s.id === 'scenes')!.detail, '0 of 1 scene rendered');
+  all.add(`${f.dir}/scenes/spin`);
+  assert.equal(rail({images: {title: 'ok'}, scenes: {title: 'Keep'}}, {scenes: true}).find((s) => s.id === 'scenes')!.state, 'done');
+  const old = rail({images: {title: 'ok'}, scenes: {title: 'Keep'}}, {scenes: true}, (p) => (p === f.times ? 50_000 : 10_000)).find((s) => s.id === 'scenes')!;
+  assert.equal(old.stale, true);
+  assert.equal(old.detail, 'The voice changed: render the scenes again');
+});
+
+test('a pick card written with label/detail (or name/description) is still a card, not raw text', () => {
+  const r = parseDirector('Which?\n```pick\n{"step":"scenes","question":"Q?","options":[{"label":"Yes, postcards","detail":"Hero and 13 acts."},{"name":"Flat","description":"Keep photos."}]}\n```');
+  assert.equal(r.blocks.length, 1);
+  const b = r.blocks[0] as {options: {title: string; body?: string}[]};
+  assert.deepEqual(b.options.map((o) => [o.title, o.body]), [['Yes, postcards', 'Hero and 13 acts.'], ['Flat', 'Keep photos.']]);
+  assert.doesNotMatch(r.text, /```/);
+});
+
+test('a video where every shot is a 3D or comic scene needs no painted images: the Images step is done', () => {
+  const f = explainerFiles('videos', 'out', 'v', 'en');
+  const all = new Set([f.brief, f.facts, f.story, f.shots, f.voice, f.times, f.look, f.music]);
+  const sh = (scene?: string) => JSON.stringify({shots: [{id: '1', line: 'a', image: 'images/a.png', ...(scene ? {scene} : {})}]});
+  const im = (x: string) => stepViews(f, (p) => all.has(p), (k) => (k === 'shots' ? x : undefined)).find((s) => s.id === 'images')!;
+  assert.equal(im(sh('spin')).state, 'done');
+  assert.equal(im(sh('spin')).detail, 'Not needed: every shot is a scene');
+  assert.equal(im(sh()).state, 'now');
+});
+
+test('a video format that skips Look and Images marks them done and shows the 3D step', () => {
+  const f = explainerFiles('videos', 'out', 'v', 'en');
+  const all = new Set([f.brief, f.facts, f.story, f.shots, f.voice, f.times]);
+  const shots = JSON.stringify({shots: [{id: '1', line: 'a', image: 'images/a.png'}]});
+  const fmt = JSON.stringify({id: 'comic', title: 'Comic book', skip: ['look', 'images'], scenes: true});
+  const rail = stepViews(f, (p) => all.has(p), (k) => (k === 'shots' ? shots : k === 'format' ? fmt : undefined));
+  const by = (id: string) => rail.find((s) => s.id === id);
+  assert.equal(by('look')!.state, 'done');
+  assert.equal(by('look')!.detail, 'Not needed: Comic book format');
+  assert.equal(by('images')!.state, 'done');
+  assert.ok(by('scenes'), 'a scene format shows the 3D step even before the channel has a Remotion project');
+  assert.equal(rail.find((s) => s.state === 'now')!.id, 'music');
+  const plain = stepViews(f, (p) => all.has(p), (k) => (k === 'shots' ? shots : undefined));
+  assert.equal(plain.find((s) => s.id === 'look')!.state, 'now');
+  assert.equal(plain.find((s) => s.id === 'scenes'), undefined);
+});
+
+test('a pick option can carry a format id; anything else is dropped', () => {
+  const r = parseDirector('```pick\n{"step":"format","options":[{"title":"Comic","format":"comic"},{"title":"Bad","format":"../x"}]}\n```');
+  const o = (r.blocks[0] as {options: {format?: string}[]}).options;
+  assert.equal(o[0].format, 'comic');
+  assert.equal(o[1].format, undefined);
+});
+
+test('the platform formats: each has format.json and rules.md; the comic kit exports every name its rules list', () => {
+  const dir = join(repo, 'templates', 'formats');
+  const ids = readdirSync(dir);
+  assert.ok(ids.includes('comic') && ids.includes('painted'));
+  for (const id of ids) {
+    const fm = JSON.parse(readFileSync(join(dir, id, 'format.json'), 'utf8'));
+    assert.equal(fm.id, id);
+    assert.ok(fm.title && fm.summary && Array.isArray(fm.skip) && typeof fm.scenes === 'boolean');
+    assert.ok(existsSync(join(dir, id, 'rules.md')));
+  }
+  const kit = readFileSync(join(dir, 'comic', 'kit', 'kit.tsx'), 'utf8') + readFileSync(join(dir, 'comic', 'kit', 'time.tsx'), 'utf8');
+  const rules = readFileSync(join(dir, 'comic', 'rules.md'), 'utf8');
+  const listed = rules.match(/`\.\/formats\/comic\/kit` \(([\s\S]*?)\) and `\.\/formats\/comic\/time` \(([\s\S]*?)\)/)!;
+  for (const name of `${listed[1]}, ${listed[2]}`.replace(/and the page frame/g, ',').split(/[\s,]+/).filter((x) => /^[A-Za-z]\w*$/.test(x))) {
+    assert.match(kit, new RegExp(`export (const|type) [^;]*\\b${name}\\b`), `${name} is listed in rules.md but not exported`);
+  }
+  assert.doesNotMatch(kit, /from '\.\/lib'|three/, 'the kit stands alone');
+});
+
+test('a running job shows on its step: the build, a 3D render, a repaint', () => {
+  assert.equal(jobStep('Build the video'), 'build');
+  assert.equal(jobStep('Render scenes a,b'), 'scenes');
+  assert.equal(jobStep('Render 3D scenes'), 'scenes');
+  assert.equal(jobStep('Repaint images/a.png'), 'images');
+  assert.equal(jobStep('Set up the comic format'), 'topic');
+  const steps = [{id: 'scenes', name: '3D', kind: 'you' as const, state: 'done' as const, from: []}, {id: 'build', name: 'Build', kind: 'auto' as const, state: 'now' as const, stale: true, from: []}];
+  const r = withRunning(steps, [{label: 'Build the video', status: 'running'}, {label: 'Render scenes x', status: 'done'}]);
+  assert.equal(r[1].running, 'Build the video');
+  assert.equal(r[0].running, undefined);
+  assert.equal(withRunning(steps, [{label: 'Render 3D scenes', status: 'queued'}])[0].running, 'Render 3D scenes (queued)');
 });

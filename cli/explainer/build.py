@@ -87,7 +87,32 @@ def framed(im, z, fx, fy):
     y0 = min(max(fy * im.height - ch / 2, 0), im.height - ch)
     return im.resize((W, H), Image.BILINEAR, box=(x0, y0, x0 + cw, y0 + ch))
 
+SCENE_FPS = 30
+_scenes = {}
+def scene_frame(sid, t):
+    """A shot's rendered scene (vp explainer scenes): PNG frames at 30 fps in scenes/<id>/, held on the last frame."""
+    if sid not in _scenes:
+        p = D + 'scenes/' + sid + '/'
+        fr = sorted(p + f for f in os.listdir(p) if f.endswith('.png')) if os.path.isdir(p) else []
+        # The review stills show the painted picture until a scene is rendered; only a build needs the frames.
+        if not fr and mode != 'previews': sys.exit(f'shot uses scene "{sid}" but {p} has no frames: run vp explainer scenes')
+        _scenes[sid] = fr
+    fr = _scenes[sid]
+    if not fr: return None
+    im = Image.open(fr[min(int(t * SCENE_FPS), len(fr) - 1)])
+    im = im.convert('RGBA') if im.mode in ('RGBA', 'LA', 'P') else im.convert('RGB')
+    return im if im.size == (W, H) else im.resize((W, H), Image.BILINEAR)
+
 def background(sh, t, dur):
+    if sh.get('scene'):
+        # The scene has its own camera: no push. Transparent frames sit on the painted picture (or the dark grid).
+        sc = scene_frame(sh['scene'], t)
+        img = sh.get('image') if sh.get('image') and (sh['image'] in ('grid',) or sh['image'].startswith('#') or os.path.exists(D + sh['image'])) else None
+        if sc is None: return framed(picture(img), 1.0, 0.5, 0.5)
+        if sc.mode == 'RGB': return sc
+        base = framed(picture(img), 1.0, 0.5, 0.5).convert('RGBA')
+        base.alpha_composite(sc)
+        return base.convert('RGB')
     m = sh.get('motion') or {}
     u = t / max(dur, 0.01)
     z0, z1 = m.get('zoom', [1.0, 1.08])  # never a dead still: a slow push by default
@@ -253,6 +278,17 @@ def sheet():
         d.text(((i % cols) * tw + 8, (i // cols) * th + 6), f"shot {sh['id']} · {T:.1f}s", fill=(255, 255, 0))
     out.save(arg('out')); print('done', arg('out'))
 
+def previews():
+    """One still per shot, every layer in place (picture, reveal, scene, overlays, tags), for the image review board."""
+    out = arg('out-dir'); os.makedirs(out, exist_ok=True)
+    only = set(arg('only').split(',')) if arg('only') else None
+    for k, sh in enumerate(shots):
+        if only and str(sh['id']) not in only: continue
+        s, e = spans[k]
+        im, _ = frame_at(s + (e - s) * 0.65, cap=False)
+        im.save(os.path.join(out, f"{sh['id']}.jpg"), quality=82)
+    print('done', out, flush=True)
+
 def short():
     cuts = json.load(open(D + 'shorts/cuts.json'))['cuts']
     cut = next((c for c in cuts if str(c['id']) == arg('cut')), None)
@@ -306,4 +342,4 @@ def wrap(s, n):
         else: line = (line + ' ' + w).strip()
     return '\n'.join(out + [line])
 
-{'build': build, 'sheet': sheet, 'short': short}[mode]()
+{'build': build, 'sheet': sheet, 'short': short, 'previews': previews}[mode]()

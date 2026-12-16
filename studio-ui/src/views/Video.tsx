@@ -4,6 +4,7 @@
  */
 import type React from 'react';
 import {useCallback, useEffect, useRef, useState} from 'react';
+import {createPortal} from 'react-dom';
 import type {ChatBlock, ChatMessage, ChannelSettings, PickOption, ShowItem, StepDetail, ToolJob, VideoView} from '../../../src/studio/api-types';
 import {api} from '../api';
 import {errText, useStudio} from '../App';
@@ -12,6 +13,7 @@ import {Markdown} from '../parts/Markdown';
 import {Icon} from '../icons';
 import {clock} from '../format';
 import {PanelSheet} from '../parts/Panel';
+import {ImagesBoard} from '../parts/ImagesBoard';
 import type {PanelRef} from '../../../src/studio/api-types';
 
 /** Block paths are relative to the video folder; the file API wants them relative to the channel. */
@@ -30,11 +32,28 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
   const [about, setAbout] = useState<string | undefined>();
   const [zoom, setZoom] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const [board, setBoard] = useState(false);
   const [sheet, setSheet] = useState<PanelRef | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   // The right column (Running for you, the step panel): wider by default, resizable by its edge, remembered here.
   const [laneW, setLaneW] = useState(() => clampLane(Number(localStorage.getItem(LANE_KEY)) || LANE_DEFAULT));
   useEffect(() => { localStorage.setItem(LANE_KEY, String(laneW)); }, [laneW]);
+  // On a phone or tablet the steps are a strip: keep the step that is going on in view.
+  const railRef = useRef<HTMLElement>(null);
+  const nowStep = v?.steps.find((x) => x.state === 'now')?.id;
+  useEffect(() => {
+    const r = railRef.current, b = r?.querySelector<HTMLElement>('.step[aria-current]');
+    if (r && b && r.scrollWidth > r.clientWidth) r.scrollLeft = b.offsetLeft - (r.clientWidth - b.offsetWidth) / 2;
+  }, [nowStep]);
+  // On a phone or tablet the progress strip sticks under the header: it needs the header's height.
+  useEffect(() => {
+    const h = document.querySelector('header.top');
+    if (!h) return;
+    const set = () => document.documentElement.style.setProperty('--toph', `${(h as HTMLElement).offsetHeight}px`);
+    set();
+    const o = new ResizeObserver(set); o.observe(h);
+    return () => o.disconnect();
+  }, []);
   const end = useRef<HTMLDivElement>(null);
   const seen = useRef(0);
   const load = useCallback(() => api.video(channel, slug).then((x) => { setV(x); setErr(null); title(x.title); }, (e) => setErr(errText(e))), [channel, slug, title]);
@@ -58,7 +77,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
 
   return (
     <div className="video" style={{'--lane-w': `${laneW}px`} as React.CSSProperties}>
-      <aside className="rail" aria-label="Steps of this video">
+      <aside className="rail" aria-label="Steps of this video" ref={railRef}>
         <div className="head"><span className="mono">Progress</span>{round > 1 ? <span className="mono sm round-n">Round {round}</span> : null}</div>
         <div className="progress" role="progressbar" aria-label="Steps done" aria-valuemin={0} aria-valuemax={v.steps.length} aria-valuenow={done}><span style={{width: `${Math.round(done / v.steps.length * 100)}%`}} /></div>
         {v.steps.map((s, i) => (
@@ -67,7 +86,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
             <span className="n">{s.stale ? '↺' : s.state === 'done' ? <Icon name="check" size={13} /> : i + 1}</span>
             <span className="t">
               <div><span className="name">{s.name}</span><span className="mono sm">{s.stale ? 'Out of date' : s.kind === 'you' ? 'You pick' : 'Auto'}</span></div>
-              {s.detail ? <span className="d">{s.detail}</span> : null}
+              {s.running ? <span className="d run"><span className="dot live" /> {s.running}</span> : s.detail ? <span className="d">{s.detail}</span> : null}
             </span>
             {s.state === 'now' && waitingStep?.kind === 'pick' && (waitingStep.step ?? s.id) === s.id ? <span className="dot red wait" aria-label="waiting for you" /> : null}
           </button>
@@ -80,11 +99,15 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
           {v.chat.messages.map((m, k) => <Message key={m.id} m={m} v={v} file={file} zoom={setZoom} busy={v.busy} replaced={k < lastRound}
             onPick={(i, o) => act(() => api.pick(channel, slug, m.id, i, o.id))}
             onRetry={(id) => act(() => api.retryJob(channel, id))}
+            onQueued={(id, how) => { if (how === 'send' && v.busy && !confirm('Stop Claude\'s answer and send this message now?')) return; void act(() => how === 'send' ? api.sendQueued(channel, slug, id) : api.dropQueued(channel, slug, id)); }}
             onPublish={(i, body) => act(async () => { await api.publish(channel, slug, {message: m.id, block: i, ...body}); toast('Uploading privately to YouTube'); })} />)}
           <div ref={end} />
         </div>
         <div className="bottom">
-          <Composer placeholder={v.busy ? 'Claude is working. Your message goes next…' : 'Message, or say what to change…'} onSend={send} busy={v.busy}
+          {(() => { const im = v.steps.find((x) => x.id === 'images'); return im?.state === 'now' && /review them/.test(im.detail ?? '') ? (
+            <div className="board-cta"><span>The images are ready. Look through them shot by shot before the build.</span>
+              <button className="btn inv sm" onClick={() => setBoard(true)}>Review the images</button></div>) : null; })()}
+          <Composer placeholder={v.busy ? 'Claude is working. Your message joins its answer…' : 'Message, or say what to change…'} onSend={send} busy={v.busy}
             onStop={() => void act(() => api.stop(channel, slug))} model={modelName(settings?.models.chat)} about={about} onClearAbout={() => setAbout(undefined)} value={draft} onValue={setDraft} />
         </div>
       </main>
@@ -100,32 +123,37 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
           const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); };
           el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
         }} />
+      {sel ? <div className="sheet-scrim" onClick={() => setSel(null)} aria-hidden="true" /> : null}
       {sel ? <StepPanel key={sel} v={v} channel={channel} slug={slug} step={sel} file={(p) => api.file(channel, p, v.updated)} zoom={setZoom} onClose={() => setSel(null)}
         onRedo={() => act(async () => { await api.redoStep(channel, slug, sel); setSel(null); })}
-        onVoice={() => act(async () => { await api.tool(channel, slug, 'voice'); setSel(null); })} /> : null}
+        onVoice={() => act(async () => { await api.tool(channel, slug, 'voice'); setSel(null); })} onBoard={() => setBoard(true)} /> : null}
       <Lane hidden={!!sel} v={v} channel={channel} slug={slug} act={act} setAbout={(t) => { setAbout(t); document.getElementById('msg')?.focus(); }} zoom={setZoom} openPanel={setSheet} />
       {sheet ? <PanelSheet channel={channel} slug={slug} p={sheet} onClose={() => setSheet(null)} onRan={() => void load()} /> : null}
+      {board ? <ImagesBoard channel={channel} slug={slug} updated={v.updated} file={(p) => api.file(channel, p, v.updated)} zoom={setZoom} onClose={() => setBoard(false)}
+        onAsk={(t) => { setDraft(t); setBoard(false); setSel(null); setTimeout(() => document.getElementById('msg')?.focus(), 50); }} /> : null}
       {zoom ? <Lightbox src={zoom} onClose={() => setZoom(null)} /> : null}
     </div>
   );
 }
 
-function Message({m, v, file, zoom, busy, onPick, onPublish, onRetry, replaced}: {m: ChatMessage; v: VideoView; file: (p: string) => string; zoom: (u: string) => void; busy: boolean; onRetry: (job: string) => void; replaced?: boolean;
+function Message({m, v, file, zoom, busy, onPick, onPublish, onRetry, onQueued, replaced}: {m: ChatMessage; v: VideoView; file: (p: string) => string; zoom: (u: string) => void; busy: boolean; onRetry: (job: string) => void; onQueued: (id: string, how: 'send' | 'drop') => void; replaced?: boolean;
   onPick: (block: number, o: PickOption) => void; onPublish: (block: number, b: {title: string; description: string; tags: string[]; thumbnail?: string; schedule?: string; playlist?: string}) => void}) {
   const retry = m.job && v.jobs.some((j) => j.id === m.job && j.retry)
     ? <button className="btn sm" style={{marginLeft: 8}} onClick={() => onRetry(m.job!)}>Retry</button> : null;
   if (m.round) return <div className="round-divider" role="separator"><span className="mono">{m.text}</span></div>;
-  if (m.role === 'you') return <div className={`you${replaced ? ' replaced' : ''}`}>{m.about ? <span className="at">{m.about}</span> : null}{m.text}{retry ? <div style={{marginTop: 8}}>{retry}</div> : null}</div>;
+  if (m.role === 'you' && m.queued) return (
+    <div className="you queued">{m.about ? <span className="at">{m.about}</span> : null}{m.text}
+      <div className="q-row"><span className="mono sm">{busy ? 'Queued · goes when Claude finishes' : 'Waiting · not sent yet'}</span>
+        <button className="btn sm" onClick={() => onQueued(m.id, 'send')}>Send now</button>
+        <button className="btn sm ghost" onClick={() => onQueued(m.id, 'drop')}>Remove</button></div>
+    </div>
+  );
+  if (m.role === 'you') return <div className={`you${replaced ? ' replaced' : ''}`}>{m.about ? <span className="at">{m.about}</span> : null}{m.text}{m.added ? <span className="mono sm added">Added while Claude worked</span> : null}{retry ? <div style={{marginTop: 8}}>{retry}</div> : null}</div>;
   if (m.role === 'studio') return <div className="studio-note"><span className="dot" />{m.text}{retry}</div>;
   return (
     <div className={`claude${replaced ? ' replaced' : ''}`}>
       {m.text ? <div className="md"><Markdown text={m.text} /></div> : null}
-      {m.status === 'thinking' ? (
-        <div className="working">
-          <span className="now"><span className="dot live" />{m.progress ?? 'Thinking…'}</span>
-          {m.trail?.length ? <ul>{m.trail.slice(-5).map((t, i) => <li key={i}>{t}</li>)}</ul> : null}
-        </div>
-      ) : null}
+      {m.status === 'thinking' ? <Working m={m} /> : null}
       {m.status === 'failed' ? <div className="failed">This answer stopped. Send a message to carry on.</div> : null}
       {m.blocks?.map((b, i) => <Block key={i} b={b} i={i} v={v} file={file} zoom={zoom} busy={busy} onPick={onPick} onPublish={onPublish}
         replaced={replaced} stale={b.kind === 'pick' && !!b.step && v.chat.messages.slice(v.chat.messages.indexOf(m) + 1).some((x) => x.blocks?.some((y) => y.kind === 'pick' && y.step === b.step))} />)}
@@ -137,6 +165,11 @@ function Block({b, i, v, file, zoom, busy, onPick, onPublish, stale: newer, repl
   onPick: (block: number, o: PickOption) => void; onPublish: (block: number, x: {title: string; description: string; tags: string[]; thumbnail?: string; schedule?: string; playlist?: string}) => void}) {
   const [sending, setSending] = useState<string | null>(null);
   if (b.kind === 'show') return <Show items={b.items} file={file} zoom={zoom} />;
+  if (b.kind === 'run') {
+    const j = v.jobs.find((x) => x.id === b.job);
+    return <div className="studio-note run-note"><span className={`dot${j?.status === 'running' || j?.status === 'queued' ? ' live' : ''}`} />
+      {b.error ? `Could not start ${b.tool}: ${b.error}` : j ? `${j.label} · ${STATUS[j.status]}${j.status === 'running' ? ' · under Running for you' : ''}` : `Starting ${b.tool}…`}</div>;
+  }
   if (b.kind === 'publish') return <Publish b={b} file={file} hasVideo={!!v.files.video} onSend={(x) => onPublish(i, x)} />;
   const letters = 'ABCDEF';
   const stale = newer || replaced;
@@ -157,9 +190,13 @@ function Block({b, i, v, file, zoom, busy, onPick, onPublish, stale: newer, repl
               {o.audio ? <audio src={file(o.audio)} controls preload="none" /> : null}
               {o.note ? <span className="mono sm">{o.note}</span> : null}
               {o.voice && !b.picked && !stale ? <span className="mono sm">Picking makes the full voice (paid)</span> : null}
+              {o.music && !b.picked && !stale ? <span className="mono sm">Picking makes this track with ElevenLabs Music (paid)</span> : null}
+              {o.format && !b.picked && !stale ? <span className="mono sm">Picking sets up this format for the video</span> : null}
+              {o.audit && !b.picked && !stale ? <span className="mono sm">{o.audit} round{o.audit > 1 ? 's' : ''} of fixes, then a last scoring round · 3 auditors each, on your Claude plan</span> : null}
               {!b.picked && !stale ? (
-                <button className={`btn${o.recommended ? ' red' : ''}`} disabled={busy || !!sending}
-                  onClick={() => { if (o.voice && !confirm(`Make the full voice with "${o.title}"? This uses your ElevenLabs credits.`)) return; setSending(o.id); onPick(i, o); }}>
+                <button className={`btn${o.recommended ? ' red' : ''}`} disabled={!!sending}
+                  onClick={() => { if (o.voice && !confirm(`Make the full voice with "${o.title}"? This uses your ElevenLabs credits.`)) return;
+                    if (o.music && !confirm(`Make a new track with ElevenLabs Music ("${o.title}")? This uses your ElevenLabs credits.`)) return; setSending(o.id); onPick(i, o); }}>
                   {sending === o.id ? 'Sending…' : o.approve ? 'Approve' : 'Pick this'}
                 </button>
               ) : null}
@@ -242,7 +279,7 @@ function Lane({v, channel, slug, act, setAbout, zoom, openPanel, hidden}: {hidde
       {v.jobs.slice(0, 6).map((j) => (
         <div key={j.id} className={`job${j.status === 'failed' ? ' failed' : ''}`}>
           <div className="h"><b>{j.label}</b><span className="s"><span className={`dot${j.status === 'running' ? ' live' : j.status === 'failed' ? ' red' : ''}`} /><span className="mono sm">{STATUS[j.status]}</span></span></div>
-          {j.log.length ? <pre>{j.log.slice(-4).join('\n')}</pre> : null}
+          {j.log.length ? <pre>{logTail(j)}</pre> : null}
           {j.status === 'running' ? <button className="btn sm" onClick={() => void act(() => api.stopJob(j.id))}>Stop</button> : null}
           {j.retry ? <button className="btn sm" onClick={() => void act(() => api.retryJob(channel, j.id))}>Retry</button> : null}
         </div>
@@ -312,43 +349,112 @@ function Lane({v, channel, slug, act, setAbout, zoom, openPanel, hidden}: {hidde
 }
 
 /** A picture full size: Escape, a click or the Close button shuts it, and focus goes back where it was. */
+// The picture the owner clicked last: the viewer pages through the pictures next to it (the same card set, shown
+// pictures or step panel), or through all pictures in that column when it stands alone.
+let lastPic: Element | null = null;
+if (typeof document !== 'undefined') document.addEventListener('click', (e) => { const b = (e.target as Element | null)?.closest?.('.pic'); if (b) lastPic = b; }, true);
+const picsNear = (src: string) => {
+  const list = (root: Element | null | undefined) => [...(root?.querySelectorAll('.pic') ?? [])]
+    .map((b) => ({src: b.querySelector('img')?.getAttribute('src') ?? '', label: (b.getAttribute('aria-label') ?? '').replace(/^Open (picture|the [^ ]+ picture|)\s*:?\s*/, '')}))
+    .filter((x) => x.src);
+  let pics = list(lastPic?.closest('.show, .cards, .thumbs'));
+  if (pics.length < 2) pics = list(lastPic?.closest('.work, .lane'));
+  return pics.some((x) => x.src === src) ? pics : [{src, label: ''}];
+};
+
 function Lightbox({src, onClose}: {src: string; onClose: () => void}) {
   const ref = useRef<HTMLButtonElement>(null);
+  const [pics] = useState(() => picsNear(src));
+  const [i, setI] = useState(() => Math.max(0, pics.findIndex((x) => x.src === src)));
+  const n = pics.length;
+  const go = useCallback((d: number) => setI((k) => (k + d + n) % n), [n]);
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null;
     ref.current?.focus();
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      else if (e.key === 'ArrowRight' && n > 1) { e.preventDefault(); go(1); }
+      else if (e.key === 'ArrowLeft' && n > 1) { e.preventDefault(); go(-1); }
+    };
     addEventListener('keydown', k);
     return () => { removeEventListener('keydown', k); back?.focus(); };
-  }, [onClose]);
-  return <div className="lightbox" onClick={onClose} role="dialog" aria-modal="true" aria-label="Picture"><img src={src} alt="" /><button ref={ref} className="btn sm lb-close" onClick={onClose}>Close</button></div>;
+  }, [onClose, go, n]);
+  const stop = (f: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); f(); };
+  return (
+    <div className="lightbox" onClick={onClose} role="dialog" aria-modal="true" aria-label="Picture">
+      <img src={pics[i].src} alt={pics[i].label} />
+      <button ref={ref} className="btn sm lb-close" onClick={onClose}>Close</button>
+      {n > 1 ? (<>
+        <button className="btn lb-nav lb-prev" aria-label="Previous picture" onClick={stop(() => go(-1))}>‹</button>
+        <button className="btn lb-nav lb-next" aria-label="Next picture" onClick={stop(() => go(1))}>›</button>
+        <div className="lb-count mono" aria-live="polite">{i + 1} / {n}{pics[i].label ? ` · ${pics[i].label}` : ''}</div>
+      </>) : null}
+    </div>
+  );
 }
 
 /** A step, opened from the progress rail: what it holds now, earlier versions, and Redo (which says what it touches first). */
-function StepPanel({v, channel, slug, step, file, zoom, onClose, onRedo, onVoice}: {v: VideoView; channel: string; slug: string; step: string; file: (p: string) => string;
-  zoom: (u: string) => void; onClose: () => void; onRedo: () => Promise<void>; onVoice: () => Promise<void>}) {
+/** A job's last lines; a failed one also shows its first error line and the two after it (the cause sits above the tail). */
+function logTail(j: ToolJob) {
+  // eslint-disable-next-line no-control-regex
+  const log = j.log.map((l) => l.replace(/\x1b\[[0-9;]*m/g, ''));
+  const last = log.slice(-4);
+  if (j.status !== 'failed') return last.join('\n');
+  const i = log.findIndex((l) => /\b(Error|error|ERROR)\b[:!]|Traceback|✗/.test(l));
+  const first = i >= 0 && i < log.length - 4 ? log.slice(i, Math.min(i + 3, log.length - 4)) : [];
+  return [...first, ...(first.length ? ['…'] : []), ...last].join('\n');
+}
+
+function StepPanel({v, channel, slug, step, file, zoom, onClose, onRedo, onVoice, onBoard}: {v: VideoView; channel: string; slug: string; step: string; file: (p: string) => string;
+  zoom: (u: string) => void; onClose: () => void; onRedo: () => Promise<void>; onVoice: () => Promise<void>; onBoard: () => void}) {
   const [d, setD] = useState<StepDetail | null>(null);
   const [ask, setAsk] = useState(false);
+  const [compare, setCompare] = useState(false);
+  useEffect(() => { if (!compare) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setCompare(false); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [compare]);
   const s = v.steps.find((x) => x.id === step);
   useEffect(() => { api.stepDetail(channel, slug, step).then(setD, () => setD(null)); }, [channel, slug, step, v.updated]);
   if (!s) return null;
-  const state = s.stale ? 'Out of date' : s.state === 'done' ? 'Done' : s.state === 'now' ? 'Doing now' : 'Later';
+  const state = s.running ? 'Running' : s.stale ? 'Out of date' : s.state === 'done' ? 'Done' : s.state === 'now' ? 'Doing now' : 'Later';
   return (
     <aside className="lane steppanel" aria-label={`Step: ${s.name}`}>
       <div className="row" style={{justifyContent: 'space-between'}}><span className="mono">Step · {state}</span>
         <button className="btn sm ghost" onClick={onClose} aria-label="Close the step">✕</button></div>
       <h2>{s.name}</h2>
+      {s.running ? <div className="job running-now"><span className="dot live" /> <b>{s.running}</b><span className="mono sm">Running now: this step updates when it finishes</span></div> : null}
       {!d ? <span className="muted">Loading…</span> : (<>
         <div className="job"><span className="mono sm">Now</span>
-          {d.text ? <p className="pre">{d.text}</p> : null}
+          {d.picked ? <div className="picked"><span className="mono sm">Picked</span><b>{d.picked}</b></div> : null}
+          {d.text ? <div className="md"><Markdown text={d.text} /></div> : null}
           {d.audio ? <audio src={file(d.audio)} controls preload="none" /> : null}
           {step === 'voice' && s.stale && v.voice ? <button className="btn inv" onClick={() => { if (confirm(`Make the full voice again with "${v.voice!.name}"? This uses your ElevenLabs credits.`)) void onVoice(); }}>Make the voice again</button> : null}
           {d.image ? <button className="pic" aria-label={`Open the ${s.name.toLowerCase()} picture`} onClick={() => zoom(file(d.image!))}><img src={file(d.image)} alt="" /></button> : null}
           {d.video ? <video src={file(d.video)} controls preload="metadata" playsInline /> : null}
+          {d.videos?.map((p) => <video key={p} src={file(p)} controls preload="metadata" playsInline />)}
+          {d.rounds?.length ? <button className="btn inv" onClick={() => setCompare(true)}>Compare the loops side by side</button> : null}
+          {compare && d.rounds ? createPortal(
+            // On the page itself: inside the step panel (a .job box in its own stacking context) it took the panel's styles
+            // and sat under the composer.
+            <div className="board-wrap" role="dialog" aria-modal="true" aria-label="Compare the audit loops">
+              <div className="board">
+                <header className="board-head"><h2>Audit loops</h2><button className="btn sm ghost" onClick={() => setCompare(false)} aria-label="Close">✕</button></header>
+                <div className="loop-cols">
+                  {d.rounds.map((r) => (
+                    <section key={r.round} className="loop-col">
+                      <div className="row" style={{justifyContent: 'space-between'}}><b>{r.round === 1 ? 'Before (round 1)' : r.last ? `Final (round ${r.round})` : `After loop ${r.round - 1}`}</b>
+                        <span className="mono">{r.overall !== undefined ? `${r.overall.toFixed(1)} / 10` : '–'}</span></div>
+                      {r.video ? <video src={file(r.video)} controls preload="metadata" playsInline /> : <span className="muted sm">Video not kept</span>}
+                      <span className="mono sm">{r.last ? 'Scored only' : 'Claude changed after this round'}</span>
+                      {r.fixes ? <div className="md"><Markdown text={r.fixes} /></div> : <span className="muted sm">{r.last ? '' : 'No notes yet'}</span>}
+                    </section>
+                  ))}
+                </div>
+              </div>
+            </div>, document.body) : null}
+          {step === 'images' ? <button className="btn inv" onClick={onBoard}>Review the images, shot by shot</button> : null}
           {d.images?.length ? <div className="thumbs">{d.images.map((p) => <button key={p} className="pic" aria-label={`Open ${p}`} onClick={() => zoom(file(p))}><img src={file(p)} alt="" loading="lazy" /></button>)}</div> : null}
         </div>
         <div className="field"><span className="mono sm">Earlier versions</span>
-          {d.versions.length ? d.versions.slice().reverse().map((x, k) => <span key={k} className="muted" style={{fontSize: 13}}>{x.title} · {new Date(x.at).toLocaleString()}</span>) : <span className="muted" style={{fontSize: 13}}>None yet</span>}
+          {d.versions.length ? <ul className="versions">{d.versions.slice().reverse().map((x, k) => <li key={k}><s>{x.title}</s><span>{new Date(x.at).toLocaleString()}</span></li>)}</ul> : <span className="muted" style={{fontSize: 13}}>None yet</span>}
         </div>
         <div className="field"><span className="mono sm">Made from</span><span style={{fontSize: 13}}>{d.from.length ? d.from.join(', ') : 'Your brief'}</span>
           <span className="mono sm" style={{marginTop: 6}}>Feeds</span><span style={{fontSize: 13}}>{d.feeds.length ? d.feeds.join(', ') : 'Nothing after it'}</span></div>
@@ -362,5 +468,18 @@ function StepPanel({v, channel, slug, step, file, zoom, onClose, onRedo, onVoice
         ) : <button className="btn" onClick={() => setAsk(true)}>Redo this step</button>) : null}
       </>)}
     </aside>
+  );
+}
+
+/** What Claude is doing now, one line; "Details" opens every step with the command or file behind it, and closes again. */
+function Working({m}: {m: ChatMessage}) {
+  const [open, setOpen] = useState(false);
+  const log: {say: string; cmd?: string}[] = m.log ?? (m.trail ?? []).map((say) => ({say}));
+  return (
+    <div className="working">
+      <div className="now"><span className="dot live" /><span className="now-t">{m.progress ?? 'Thinking…'}</span>
+        {log.length ? <button className="btn sm ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide details' : `Details · ${log.length}`}</button> : null}</div>
+      {open ? <ol className="steps-log">{log.map((x, i) => <li key={i}><span>{x.say}</span>{x.cmd ? <code>{x.cmd}</code> : null}</li>)}</ol> : null}
+    </div>
   );
 }

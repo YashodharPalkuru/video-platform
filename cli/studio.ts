@@ -19,10 +19,12 @@ import {claudeBin, claudeStatus, machineChecks, type ClaudeStatus} from '../src/
 import {agentChecks, agentStatus} from '../src/agents/setup';
 import {keyStatus, readModels, readProfile, setChannelKey, writeModels, writeProfile, KEY_CATALOGUE} from '../src/studio/profile';
 import {ChannelAnswers, platformPins, renderChannel, suggestedDir, writeChannel} from '../src/scaffold/channel';
-import type {ChannelProfile, ChatBlock, Models, NewChannel, PickOption, VideoSummary, VideoView, StepDetail} from '../src/studio/api-types';
+import type {ImagesBoard, BoardLayer, BoardShot} from '../src/studio/api-types';
+import type {ChannelProfile, ChatBlock, Models, NewChannel, PickOption, VideoSummary, VideoView, StepDetail, RunTool} from '../src/studio/api-types';
 import {listVideos, loadChannelAt, safePath, videoTitle} from '../src/studio/channels';
 import {explainerFiles} from '../src/explainer/files';
-import {CHAT_STEPS, downstreamOf, railLine, STEP_FROM, stepViews} from '../src/explainer/progress';
+import {withRunning, CHAT_STEPS, chatStepOf, downstreamOf, holdAt, railLine, STEP_FROM, stepViews} from '../src/explainer/progress';
+import {auditLine, type AuditLoop} from '../src/explainer/audit';
 import {pickMessage} from '../src/studio/director';
 import {writeJson} from '../src/studio/json';
 import {channelAnalytics} from '../src/studio/analytics';
@@ -162,6 +164,7 @@ const chat = new StudioChat({
   claude: () => { const st = claudeNow(); return st.available && st.signedIn ? {bin: st.bin ?? claudeBin(WS_DIR), promptsFlag: st.promptsFlag} : null; },
   platform: PLATFORM, vp: VP,
   rail: (c) => { try { return railLine(railOf(c.root, c.ch, c.slug)); } catch { return undefined; } },
+  run: (c, tool, only) => tools.start({...c, label: runsOf(c.slug, only)[tool].label, args: runsOf(c.slug, only)[tool].args}).id,
   steps: (c) => { try { return railOf(c.root, c.ch, c.slug).map((s) => ({id: s.id, name: s.name, state: s.stale ? 'stale' : s.state})); } catch { return undefined; } },
   model: (c) => { const m = readModels(c.root).chat; return process.env.STUDIO_CLAUDE_MODEL || (m === 'account' ? undefined : m.replace(/^claude:/, '')); },
 });
@@ -181,24 +184,102 @@ const withSection = (md: string, body: string, heading = '## How this channel ex
   const next = rest.search(/\n## /);
   return `${md.slice(0, i)}${heading}\n\n${body.trim()}\n${next >= 0 ? rest.slice(next) : ''}`;
 };
+/** The channel has a Remotion project for 3D shots (scenes/, or channel.yaml explainer.scenes): only then the 3D step shows. */
+const hasScenes = (root: string, ch: Channel) => {
+  try { return /"remotion"\s*:/.test(readFileSync(join(root, (ch as {explainer?: {scenes?: string}}).explainer?.scenes ?? 'scenes', 'package.json'), 'utf8')); } catch { return false; }
+};
+/**
+ * What Claude and the chat note see of a job: its last lines, and for a failure also the first error line and the two
+ * after it (a stack or Remotion's message sits above the tail, so "exit 1" alone was all that showed).
+ */
+const jobTail = (j: {status: string; log: string[]}) => {
+  // eslint-disable-next-line no-control-regex
+  const log = j.log.map((l) => l.replace(/\x1b\[[0-9;]*m/g, ''));
+  const last = log.slice(-4);
+  if (j.status !== 'failed') return last.join('\n');
+  const i = log.findIndex((l) => /\b(Error|error|ERROR)\b[:!]|Traceback|✗/.test(l));
+  const first = i >= 0 && i < log.length - 4 ? log.slice(i, Math.min(i + 3, log.length - 4)) : [];
+  return [...first, ...(first.length ? ['…'] : []), ...last].join('\n');
+};
+/**
+ * The audit loop: an audit round ends -> Claude fixes what the auditors agree on and rebuilds (a run block); that build
+ * ends -> the next round starts by itself, until the owner's number of loops (plus one last round that only scores).
+ * Returns true when it handled the job.
+ */
+const auditStep = (c: Ctx, j: {id: string; label: string; status: string; log: string[]; code?: number | null}): boolean => {
+  const f = files(c.root, c.ch, c.slug), lf = at(c.root, f.auditLoop);
+  const l = readJson(lf) as AuditLoop | undefined;
+  if (!l || l.phase === 'done' || l.phase === 'stopped') return false;
+  const tail = jobTail(j);
+  if (/^Audit round \d+$/.test(j.label)) {
+    if (j.status !== 'done') {
+      writeJson(lf, {...readJson(lf), phase: 'stopped'});
+      if (j.status === 'stopped') { chat.note(c, `You stopped the audit loop at round ${l.round}.`); return true; }
+      chat.queue(c, `The studio's job failed: ${j.label} (exit ${j.code}).\n${tail}\nThe audit loop stopped. In one or two sentences, say what went wrong and what the owner can do. Wait for them.`);
+      return true;
+    }
+    const cur = readJson(lf) as AuditLoop;
+    const r = cur.rounds.find((x) => x.round === l.round);
+    const trend = cur.rounds.map((x) => x.overall ?? '?').join(' → ');
+    if (l.round > l.loops) {
+      const picksF = at(c.root, f.picks), picks = readJson(picksF) ?? {};
+      picks.audit = {title: `${l.loops} audit loop${l.loops > 1 ? 's' : ''}: ${trend}`, at: new Date().toISOString()};
+      writeJson(picksF, picks);
+      writeJson(lf, {...cur, phase: 'done'});
+      chat.queue(c, `The studio finished: ${j.label}, the last one (it only scores the final video).\n${tail}\nThe audit loop is done. Overall scores by round (median of the panel): ${trend}. Reports: videos/${c.slug}/audit/round-N/. Show the owner the final video (a show block), the scores per round in a short table, what changed in each loop, and anything the auditors still name that you did not fix and why. Then go on to Publish.`);
+      return true;
+    }
+    writeJson(lf, {...cur, phase: 'fixing'});
+    chat.queue(c, `The studio finished: ${j.label} (loop ${l.round} of ${l.loops}).\n${tail}\nRead every report in videos/${c.slug}/audit/round-${l.round}/ (report-a.md …; summary.json has the panel's medians${r?.overall !== undefined ? `, overall ${r.overall}` : ''}). Fix what at least two auditors name, high severity first; something only one names, fix only if you agree on looking at the frames. Do not ask the owner: this loop is theirs already. Write what you change and what you leave (and why) to videos/${c.slug}/audit/round-${l.round}/fixes.md (a short list), make the changes (shots.json, images with a run block for images if needed), then end with a run block {"tool": "build"}. The next audit round starts by itself when the build ends.`);
+    return true;
+  }
+  if (j.label === 'Build the video' && l.phase === 'fixing') {
+    if (j.status !== 'done') return false;
+    const next = l.round + 1;
+    writeJson(lf, {...l, round: next, phase: 'auditing'});
+    const job = tools.start({...c, label: `Audit round ${next}`, args: ['explainer', 'audit', c.slug, '--round', String(next)]});
+    chat.note(c, `The fixed video is built. ${next > l.loops ? 'Last audit round: it scores the final video' : `Audit loop ${next} of ${l.loops}`}: the auditors are looking (job ${job.id}).`, job.id);
+    return true;
+  }
+  return false;
+};
+
 /** When a tool the owner started finishes, Claude hears about it and carries on (voice made → images, upload done → Shorts). */
 const tools = new Tools({platform: PLATFORM, onDone: (j, root, ch) => {
   const id = channels().find((c) => c.root === root)?.id;
   if (!id || j.slug === CHANNEL_JOBS) return;
   const c: Ctx = {channel: id, root, ch, slug: j.slug};
-  const tail = j.log.slice(-4).join('\n');
+  if (auditStep(c, j)) return;
+  // A repainted image: the stills of the shots that use it are made again for the board.
+  if (j.status === 'done' && j.label.startsWith('Repaint ')) {
+    const img = j.label.slice(8);
+    const ids = (readJson(at(root, files(root, ch, j.slug).shots))?.shots ?? []).filter((s: {image?: string; reveal?: {image: string}}) => s.image === img || s.reveal?.image === img).map((s: {id: string}) => s.id);
+    try { if (ids.length) previewsFor(c, ids); } catch { /* the board shows the old still */ }
+  }
+  // Painted: stills for the board, then the owner reviews before anything is built.
+  if (j.status === 'done' && /^(Paint (the images|images )|Render (3D scenes|scenes ))/.test(j.label)) { try { previewsFor(c); } catch { /* none */ } }
+  const tail = jobTail(j);
   const msg = j.status === 'done' ? `The studio finished: ${j.label}.\n${tail}` : j.status === 'stopped' ? `You stopped: ${j.label}.` : `The studio's job failed: ${j.label} (exit ${j.code}).\n${tail}`;
   // Only steps of the video's own flow wake Claude; a panel's check or dry run, or a job you stopped, just leaves a note.
   const quiet = QUIET.delete(j.id) || j.status === 'stopped';
   const job = j.status === 'done' ? undefined : j.id;
-  if (quiet || chat.busy(c)) { chat.note(c, msg, job); return; }
+  if (quiet) { chat.note(c, msg, job); return; }
   try {
     // A failed step holds the flow: the next step (look, images) needs what this one should have made.
     const next = j.status === 'done' && j.label === 'Full voice'
       ? 'Let the owner hear it before anything else: a show block with voice/voice.mp3 (kind audio), then a pick: keep this voice and go on to the look, or try another voice. Wait for their pick.'
+      : j.status === 'done' && j.label === 'Make music'
+      ? 'Let the owner hear it: a show block with the new track (music.json file, as ../../<file>, kind audio), then a pick: keep it, or another track. Wait for their pick.'
+      : j.status === 'done' && /^Set up the .* format$/.test(j.label)
+      ? 'Read the video\'s format.md now and follow it from here on (it wins over the general steps where they differ). Then carry on with the next step on the rail.'
+      : j.status === 'done' && /^Paint (the images|images )/.test(j.label)
+      ? 'Look at the new images yourself first; repaint any that is clearly wrong (move it into images/.old/, then a run block images with only that shot). Then say in one or two lines that the images are ready on the Images board (the Images step in the rail: every shot in order with its layers) and wait: the owner approves them there, or asks for changes. Do not build before they approve.'
+      : j.status === 'done' && /^Render (3D scenes|scenes )/.test(j.label)
+      ? 'Let the owner see each rendered scene before the build: a show block with a frame from the middle of each (videos/<slug>/scenes/<id>/, kind image; the Images board also shows them in place), then a pick (step "scenes"): keep them, or what to change. Wait for their pick.'
       : j.status === 'done' ? 'Carry on.'
       : 'Stop here: do not start the next step and do not work around it. In one or two sentences, say what went wrong and what the owner can do (fix the cause, then press Retry on this message). Wait for them.';
-    const s = chat.ask(c, `${msg}\n${next}`);
+    // While Claude answers, the report waits in the queue and goes when the answer ends.
+    const s = chat.queue(c, `${msg}\n${next}`);
     const mine = job && [...s.messages].reverse().find((m) => m.role === 'you' && m.text.startsWith(msg));
     if (mine) chat.patch(c, mine.id, (m) => { m.job = job; });
   } catch { chat.note(c, msg, job); }
@@ -260,50 +341,126 @@ const pickedVoice = (root: string, f: ReturnType<typeof files>) => {
   const id = p?.voice ?? made?.voice;
   return typeof id === 'string' && /^[A-Za-z0-9]{10,40}$/.test(id) ? {name: String(p?.title ?? 'the same voice'), id} : undefined;
 };
+const FULL = 60_000;
+/** The long steps the studio runs as jobs: the owner's buttons and Claude's run blocks. */
+const runsOf = (slug: string, only?: string): Record<RunTool, {label: string; args: string[]}> => ({
+  build: {label: 'Build the video', args: ['explainer', 'build', slug]},
+  draft: {label: 'Build a draft', args: ['explainer', 'build', slug, '--draft']},
+  images: {label: only ? `Paint images ${only}` : 'Paint the images', args: ['explainer', 'images', slug, ...(only ? ['--only', only] : [])]},
+  shorts: {label: 'Cut the Shorts', args: ['explainer', 'shorts', slug, ...(only ? ['--only', only] : [])]},
+  sheet: {label: 'Contact sheet', args: ['explainer', 'sheet', slug]},
+  scenes: {label: only ? `Render scenes ${only}` : 'Render 3D scenes', args: ['explainer', 'scenes', slug, ...(only ? ['--only', only] : [])]},
+});
+/**
+ * The image review board: shots in order; each with its painted picture (and reveal), a 3D scene's first frame, and the
+ * photos its overlay functions in overlays.py name (any quoted word that is a file's name under photos/ or images/).
+ */
+const imagesBoard = (c: Ctx): ImagesBoard => {
+  const f = files(c.root, c.ch, c.slug), vdir = at(c.root, f.dir);
+  const shots: {id: string; line: string; picture?: string; image?: string; reveal?: {image: string}; scene?: string; overlay?: string | string[]}[] = readJson(at(c.root, f.shots))?.shots ?? [];
+  const jobs = tools.list(c.root, c.ch, c.slug);
+  const files_ = (d: string): string[] => { try { return readdirSync(join(vdir, d), {recursive: true, encoding: 'utf8'}).filter((x) => /\.(png|jpe?g|webp)$/i.test(x) && !x.split(/[\\/]/).some((p) => p.startsWith('.'))).map((x) => `${d}/${x.replace(/\\/g, '/')}`); } catch { return []; } };
+  const byStem = new Map<string, string>();
+  for (const p of [...files_('photos'), ...files_('images')]) { const stem = basename(p).replace(/\.[^.]+$/, ''); if (!byStem.has(stem)) byStem.set(stem, p); }
+  const old = files_('images/.old').concat((() => { try { return readdirSync(join(vdir, 'images', '.old')).map((x) => `images/.old/${x}`); } catch { return []; } })());
+  let src = '';
+  try { src = readFileSync(join(vdir, 'overlays.py'), 'utf8'); } catch { /* none */ }
+  const body = (fn: string) => { const m = src.match(new RegExp(`^def ${fn}\\b[\\s\\S]*?(?=^\\S)`, 'm')) ?? src.match(new RegExp(`^def ${fn}\\b.*$`, 'm')); return m?.[0] ?? ''; };
+  const users = new Map<string, string[]>();
+  for (const s of shots) for (const p of [s.image, s.reveal?.image]) if (p) users.set(p, [...(users.get(p) ?? []), s.id]);
+  const firstFrame = (id: string) => { const d = `scenes/${id}`; try { const x = readdirSync(join(vdir, d)).filter((y) => y.endsWith('.png')).sort(); return x.length ? `${f.dir}/${d}/${x[Math.floor(x.length / 2)]}` : undefined; } catch { return undefined; } };
+  const painted = (p?: string) => !!p && p !== 'grid' && !p.startsWith('#');
+  const layer = (kind: 'picture' | 'reveal', p: string, id: string): BoardLayer => {
+    const stem = basename(p).replace(/\.[^.]+$/, '');
+    const j = [...jobs].reverse().find((x) => x.label === `Repaint ${p}`);
+    return {kind, image: p, label: kind === 'picture' ? 'Picture' : 'Reveal (dissolves in)', paintable: true, ...(existsSync(join(vdir, p)) ? {path: `${f.dir}/${p}`} : {}),
+      ...((users.get(p) ?? []).length > 1 ? {alsoIn: users.get(p)!.filter((x) => x !== id)} : {}),
+      ...(old.some((o) => basename(o).startsWith(`${stem}-`)) ? {earlier: [...new Set(old.filter((o) => basename(o).startsWith(`${stem}-`)))].sort().reverse().map((o) => `${f.dir}/${o}`)} : {}),
+      ...(j ? {job: {id: j.id, status: j.status}} : {})};
+  };
+  const board = shots.map((s, i): BoardShot => {
+    const layers: BoardLayer[] = [];
+    if (painted(s.image)) layers.push(layer('picture', s.image!, s.id));
+    if (s.reveal && painted(s.reveal.image)) layers.push(layer('reveal', s.reveal.image, s.id));
+    const scenes = [s.scene, ...[s.overlay ?? []].flat().filter((o) => o.startsWith('scene_')).map((o) => o.slice(6).replace(/_/g, '-'))].filter((x): x is string => !!x);
+    for (const id of [...new Set(scenes)]) { const fr = firstFrame(id) ?? firstFrame(id.replace(/-/g, '_')); layers.push({kind: 'scene', label: `3D scene ${id}`, paintable: false, ...(fr ? {path: fr} : {})}); }
+    const named = new Set<string>();
+    for (const o of [s.overlay ?? []].flat()) for (const m of body(o).matchAll(/['"]([\w.-]{2,60})['"]/g)) if (byStem.has(m[1]) && !named.has(m[1])) { named.add(m[1]); layers.push({kind: 'photo', label: m[1], paintable: false, path: `${f.dir}/${byStem.get(m[1])}`}); }
+    const pv = `${f.previews}/${s.id}.jpg`;
+    return {id: s.id, n: i + 1, line: s.line, ...(s.picture ? {picture: s.picture} : {}), ...(existsSync(at(c.root, pv)) ? {preview: pv} : {}), layers};
+  });
+  const all = board.flatMap((b) => b.layers.filter((l) => l.paintable));
+  const pj = [...jobs].reverse().find((x) => x.label === 'Shot previews');
+  return {approved: !!readJson(at(c.root, f.picks))?.images, ready: all.length > 0 && all.every((l) => l.path), ...(pj ? {previews: {id: pj.id, status: pj.status}} : {}), shots: board};
+};
+const previewsFor = (c: Ctx, only?: string[]) => { const j = tools.start({...c, label: 'Shot previews', args: ['explainer', 'previews', c.slug, ...(only?.length ? ['--only', only.join(',')] : [])]}); QUIET.add(j.id); return j; };
+
 const firstChars = (p: string, n: number) => { try { const t = readFileSync(p, 'utf8').trim(); return t.length > n ? `${t.slice(0, n).trimEnd()}…` : t; } catch { return undefined; } };
 const stepDetail = (root: string, ch: Channel, slug: string, id: string): StepDetail => {
   const f = files(root, ch, slug);
   const s = railOf(root, ch, slug).find((x) => x.id === id);
   if (!s) throw new HttpError(404, 'no such step');
   const name = (x: string) => CHAT_STEPS.find((y) => y.id === x)?.name ?? x;
+  const shown = (x: string) => x !== 'scenes' || hasScenes(root, ch);
   const ex = (p: string) => existsSync(at(root, p));
   const shots: {line?: string; image?: string}[] = readJson(at(root, f.shots))?.shots ?? [];
   const look = readJson(at(root, f.look));
   const made = readJson(at(root, f.voiceJson));
   const d: StepDetail = {id, name: s.name, versions: readJson(at(root, `${f.dir}/picks-history.json`))?.[id] ?? [],
-    from: STEP_FROM[id].map(name), feeds: Object.entries(STEP_FROM).filter(([, v]) => v.includes(id)).map(([k]) => name(k)), redoes: downstreamOf(id).map(name)};
+    from: STEP_FROM[id].filter(shown).map(name), feeds: Object.entries(STEP_FROM).filter(([k, v]) => v.includes(id) && shown(k)).map(([k]) => name(k)), redoes: downstreamOf(id, {scenes: hasScenes(root, ch)}).map(name)};
   const picked = readJson(at(root, f.picks))?.[id]?.title;
   const say = (t?: string) => { if (t) d.text = d.text ? `${d.text}\n\n${t}` : t; };
-  if (picked) say(`Picked: ${picked}`);
+  if (picked) d.picked = picked;
   if (s.detail && s.stale) say(s.detail);
-  if (id === 'topic') say(firstChars(at(root, f.brief), 500));
-  if (id === 'facts') say(firstChars(at(root, f.facts), 600));
-  if (id === 'story') say(firstChars(at(root, f.story), 900));
-  if (id === 'shots' && shots.length) say(`${shots.length} shots. First: ${shots.slice(0, 3).map((x) => `"${x.line ?? ''}"`).join(' ')}`);
+  if (id === 'topic') say(firstChars(at(root, f.brief), FULL));
+  if (id === 'facts') say(firstChars(at(root, f.facts), FULL));
+  if (id === 'story') say(firstChars(at(root, f.story), FULL));
+  if (id === 'shots' && shots.length) say(`**${shots.length} shots**\n\n${shots.map((x, k) => `${k + 1}. ${(x.line ?? '').replace(/\s+/g, ' ')}${x.image ? ` _(${x.image.replace(/^images\//, '')})_` : ''}`).join('\n')}`);
   if (id === 'voice' && ex(f.voice)) { d.audio = f.voice; if (made?.chars) say(`Made for ${made.chars.toLocaleString('en')} characters of script.`); }
   if (id === 'look' && look?.style && ex(`${f.dir}/${look.style}`)) d.image = `${f.dir}/${look.style}`;
-  if (id === 'images') d.images = [...new Set(shots.map((x) => x.image).filter((x): x is string => !!x && ex(`${f.dir}/${x}`)))].slice(0, 12).map((x) => `${f.dir}/${x}`);
+  if (id === 'images') d.images = [...new Set(shots.map((x) => x.image).filter((x): x is string => !!x && ex(`${f.dir}/${x}`)))].map((x) => `${f.dir}/${x}`);
   if ((id === 'build' || id === 'review') && (ex(f.video) || ex(f.draft))) d.video = ex(f.video) ? f.video : f.draft;
-  if (id === 'publish') say(firstChars(at(root, f.pack), 500));
-  if (!d.text && !d.audio && !d.image && !d.video && !d.images?.length) say(s.state === 'done' ? (s.detail ?? 'Done') : 'Not made yet.');
+  if (id === 'music' && ex(f.music)) {
+    const mj = readJson(at(root, f.music));
+    if (mj?.file && existsSync(at(root, mj.file))) d.audio = mj.file;
+    say([mj?.title && `**${mj.title}**`, mj?.source && `From: ${mj.source}${mj.url ? ` (${mj.url})` : ''}`, mj?.licence && `Licence: ${mj.licence}`, mj?.credit && `Credit in the description: ${mj.credit}`].filter(Boolean).join('\n\n'));
+  }
+  if (id === 'audit' && ex(f.auditLoop)) {
+    const l = readJson(at(root, f.auditLoop)) as AuditLoop | undefined;
+    if (l?.rounds.length) {
+      const keys = [...new Set(l.rounds.flatMap((r) => Object.keys(r.scores)))].filter((k) => k !== 'overall');
+      say([`${l.loops} loop${l.loops > 1 ? 's' : ''} asked · ${auditLine(l, false)}`,
+        `| | ${l.rounds.map((r) => `Round ${r.round}`).join(' | ')} |\n|---|${l.rounds.map(() => '---').join('|')}|\n| **overall** | ${l.rounds.map((r) => r.overall ?? '–').join(' | ')} |\n${keys.map((k) => `| ${k} | ${l.rounds.map((r) => r.scores[k] ?? '–').join(' | ')} |`).join('\n')}`,
+        ...l.rounds.flatMap((r) => r.reports.slice(0, 1).map((p) => `**Round ${r.round}, auditor A:**\n\n${firstChars(at(root, `${f.dir}/${p}`), 6000) ?? ''}`))].join('\n\n'));
+    } else if (l) say(auditLine(l, false));
+    if (l?.rounds.length) d.rounds = l.rounds.map((r) => ({round: r.round, ...(ex(f.auditVideo(r.round)) ? {video: f.auditVideo(r.round)} : {}), ...(r.overall !== undefined ? {overall: r.overall} : {}),
+      ...(firstChars(at(root, `${f.dir}/audit/round-${r.round}/fixes.md`), 4000) ? {fixes: firstChars(at(root, `${f.dir}/audit/round-${r.round}/fixes.md`), 4000)} : {}), ...(r.round > l.loops ? {last: true} : {})}));
+  }
+  if (id === 'publish') say(firstChars(at(root, f.pack), FULL));
+  if (id === 'shorts') {
+    const cuts: {id: string; from?: number | string; to?: number | string; hook?: string; focus?: string}[] = readJson(at(root, f.cuts))?.cuts ?? [];
+    if (cuts.length) say(`**${cuts.length} Shorts**\n\n${cuts.map((x) => `- **${x.id}** ${x.from ?? ''}${x.to != null ? `–${x.to}` : ''}${x.hook ? `: ${x.hook}` : ''}${x.focus ? ` (${x.focus})` : ''}`).join('\n')}`);
+    d.videos = cuts.map((x) => f.short(String(x.id))).filter(ex);
+  }
+  if (!d.text && !d.audio && !d.image && !d.video && !d.images?.length && !d.videos?.length) say(s.state === 'done' ? (s.detail ?? 'Done') : 'Not made yet.');
   return d;
 };
 const railOf = (root: string, ch: Channel, slug: string) => {
   const f = files(root, ch, slug);
-  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
-  return stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p)));
+  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop' | 'format') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
+  return stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p)), {scenes: hasScenes(root, ch)});
 };
 const videoView = (channel: string, root: string, ch: Channel, slug: string): VideoView => {
   const f = files(root, ch, slug);
   if (!existsSync(at(root, f.dir))) throw new HttpError(404, `no video ${slug}`);
   const c: Ctx = {channel, root, ch, slug};
-  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
+  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop' | 'format') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
   const rec = existsSync(at(root, f.record)) ? readRecord(at(root, f.record)).uploads[ch.baseLanguage] : undefined;
   const cuts: {id: string; title?: string; from: number; to: number; uploaded?: string}[] = readJson(at(root, f.cuts))?.cuts ?? [];
   const chatState = chat.view(c);
   return {
     ...(() => { const v = pickedVoice(root, f); return v && existsSync(at(root, f.shots)) ? {voice: v} : {}; })(),
-    slug, title: videoTitle(at(root, f.dir), slug), steps: stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p))), chat: chatState,
+    slug, title: videoTitle(at(root, f.dir), slug), steps: withRunning(holdAt(stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p)), {scenes: hasScenes(root, ch)}), chatStepOf(chatState.messages)), tools.list(root, ch, slug)), chat: chatState,
     jobs: tools.list(root, ch, slug), busy: chat.busy(c),
     files: {folder: f.dir, ...(existsSync(at(root, f.video)) ? {video: f.video} : {}), ...(existsSync(at(root, f.draft)) ? {draft: f.draft} : {}),
       ...(existsSync(at(root, f.sheet)) ? {sheet: f.sheet} : {}), ...(existsSync(at(root, f.captions)) ? {captions: f.captions} : {})},
@@ -319,8 +476,8 @@ const videoSummary = (channel: string, root: string, ch: Channel, slug: string):
   const s = chat.get(c);
   const last = [...s.messages].reverse().find((m) => m.role === 'claude');
   const waiting = !!last && last.status === 'done' && !!last.blocks?.some((b) => b.kind === 'pick' && !b.picked);
-  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
-  const now = stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p))).find((x) => x.state === 'now');
+  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop' | 'format') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
+  const now = stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p)), {scenes: hasScenes(root, ch)}).find((x) => x.state === 'now');
   const rec = existsSync(at(root, f.record)) ? readRecord(at(root, f.record)).uploads[ch.baseLanguage] : undefined;
   return {slug, title: videoTitle(at(root, f.dir), slug), updated: Math.max(mtime(at(root, f.dir)), last ? Date.parse(last.at) : 0), ...(now ? {now: now.name} : {}), waiting, busy: chat.busy(c), ...(rec?.videoId ? {published: true} : {})};
 };
@@ -338,7 +495,7 @@ const pick = (c: Ctx, msgId: string, blockIndex: number, optionId: string) => {
   if (later.some((x) => x.round)) throw new HttpError(409, 'the video went back to an earlier step after this card: pick on the newer one');
   const o = b.options.find((x) => x.id === optionId);
   if (!o) throw new HttpError(404, 'no such option');
-  if (chat.busy(c)) throw new HttpError(409, 'Claude is still answering. Pick again when it has finished.');
+  // Several cards in one answer: each pick is recorded at once; while Claude answers an earlier one, it joins that answer.
   const f = files(c.root, c.ch, c.slug);
   const picksF = at(c.root, f.picks);
   const picks = readJson(picksF) ?? {};
@@ -352,15 +509,37 @@ const pick = (c: Ctx, msgId: string, blockIndex: number, optionId: string) => {
   }
   picks[step] = {title: o.title, option: o.id, at: new Date().toISOString(), ...(o.voice ? {voice: o.voice} : {})};
   if (o.approve) picks.review = {title: o.title, at: new Date().toISOString()};
+  if (o.audit === 0) picks.audit = {title: o.title, skipped: true, at: new Date().toISOString()};
+  // The Audit step is recorded only when skipped or when its loop ends: "yes, audit" alone leads to the loops question.
+  if (step === 'audit' && o.audit !== 0) delete picks[step];
+  if (o.audit) {
+    if (!existsSync(at(c.root, f.video))) throw new HttpError(409, 'build the final video first');
+    if (tools.list(c.root, c.ch, c.slug).some((j) => j.label.startsWith('Audit round') && (j.status === 'running' || j.status === 'queued'))) throw new HttpError(409, 'an audit is already running');
+  }
   mkdirSync(dirname(picksF), {recursive: true});
   writeJson(picksF, picks);
   chat.patch(c, msgId, (x) => { const bb = x.blocks?.[blockIndex]; if (bb?.kind === 'pick') bb.picked = o.id; });
   let extra: string | undefined;
+  if (o.audit) {
+    const l: AuditLoop = {loops: o.audit, round: 1, phase: 'auditing', rounds: [], at: new Date().toISOString()};
+    mkdirSync(dirname(at(c.root, f.auditLoop)), {recursive: true});
+    writeJson(at(c.root, f.auditLoop), l);
+    const job = tools.start({...c, label: 'Audit round 1', args: ['explainer', 'audit', c.slug, '--round', '1']});
+    extra = `The studio started the audit loop: ${o.audit} loop${o.audit > 1 ? 's' : ''} (job ${job.id}). The auditors are looking now; you will get their reports. Wait for them.`;
+  }
+  if (o.format) {
+    const job = tools.start({...c, label: `Set up the ${o.format} format`, args: ['explainer', 'format', c.slug, '--use', o.format]});
+    extra = `The studio is setting up the ${o.format} format for this video (job ${job.id}): its rules land in format.md and the rail skips the steps it does not need. Read format.md when it is done and follow it.`;
+  }
+  if (o.music) {
+    const job = tools.start({...c, label: 'Make music', args: ['explainer', 'music', c.slug, '--make', o.music, '--confirm']});
+    extra = `The studio is making this track with ElevenLabs Music now (job ${job.id}); it becomes the soundtrack when done. Meanwhile do what does not need it.`;
+  }
   if (o.voice) {
     const job = tools.start({...c, label: 'Full voice', args: ['explainer', 'voice', c.slug, '--voice', o.voice, '--confirm']});
     extra = `The studio is making the full voice with this voice now (job ${job.id}); you will hear when it is done. Meanwhile do what does not need it.`;
   }
-  return chat.ask(c, pickMessage(b.step, o as PickOption, extra));
+  return chat.queue(c, pickMessage(b.step, o as PickOption, extra));
 };
 
 /** Publish card: the owner's edits become publish/pack.md, then the upload runs (private, or scheduled). */
@@ -619,12 +798,38 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
         const a = await panelAction(pctx(slug), await readBody(req));
         try { const job = tools.start({...c, ...a}); QUIET.add(job.id); return send(res, 200, {ok: true, job}); } catch (e) { throw new HttpError(409, (e as Error).message); }
       }
+      if (parts[5] === 'images' && !parts[6] && req.method === 'GET') return send(res, 200, imagesBoard(c));
+      if (parts[5] === 'images' && parts[6] === 'previews' && req.method === 'POST') { try { return send(res, 200, {ok: true, job: previewsFor(c)}); } catch (e) { throw new HttpError(409, (e as Error).message); } }
+      if (parts[5] === 'images' && parts[6] === 'redo' && req.method === 'POST') {
+        const b = await readBody(req);
+        const image = String(b.image ?? ''), note = String(b.note ?? '').trim().slice(0, 1000);
+        const shots: {image?: string; reveal?: {image: string}}[] = readJson(at(root, files(root, ch, slug).shots))?.shots ?? [];
+        if (!/^[\w./-]{1,200}$/.test(image) || image.includes('..') || !shots.some((s) => s.image === image || s.reveal?.image === image) || image === 'grid' || image.startsWith('#')) throw new HttpError(400, 'not a painted image of this video');
+        if (tools.list(root, ch, slug).some((j) => j.label === `Repaint ${image}` && (j.status === 'running' || j.status === 'queued'))) throw new HttpError(409, 'this image is already being repainted');
+        try { const job = tools.start({...c, label: `Repaint ${image}`, args: ['explainer', 'images', slug, '--redo', image, ...(note ? ['--note', note] : [])]}); QUIET.add(job.id); return send(res, 200, {ok: true, job}); }
+        catch (e) { throw new HttpError(409, (e as Error).message); }
+      }
+      if (parts[5] === 'images' && parts[6] === 'approve' && req.method === 'POST') {
+        const bd = imagesBoard(c);
+        if (!bd.ready) throw new HttpError(409, 'some images are not painted yet');
+        const f = files(root, ch, slug), pf = at(root, f.picks), picks = readJson(pf) ?? {};
+        picks.images = {title: 'All images approved', at: new Date().toISOString()};
+        mkdirSync(dirname(pf), {recursive: true});
+        writeJson(pf, picks);
+        try { chat.queue(c, 'I went through the images on the board and I am good with all of them. Go on with the build.'); } catch (e) { chat.note(c, `Images approved. Claude could not start: ${(e as Error).message}`); }
+        return send(res, 200, {ok: true});
+      }
       if (parts[5] === 'chat' && parts[6] === 'stop' && req.method === 'POST') return send(res, 200, {ok: chat.stop(c)});
+      if (parts[5] === 'chat' && parts[6] === 'queued' && parts[7] && (parts[8] === 'send' && req.method === 'POST' || !parts[8] && req.method === 'DELETE')) {
+        try { return send(res, 200, parts[8] === 'send' ? chat.sendNow(c, parts[7]) : chat.unqueue(c, parts[7])); }
+        catch (e) { throw new HttpError(409, (e as Error).message); }
+      }
       if (parts[5] === 'chat' && !parts[6] && req.method === 'POST') {
         const b = await readBody(req);
         const text = String(b.text ?? '').trim();
         if (!text) throw new HttpError(400, 'empty message');
-        try { return send(res, 200, chat.ask(c, text, b.about ? String(b.about).slice(0, 20) : undefined, typeof b.tz === 'string' ? b.tz : undefined)); }
+        // While Claude answers, the message waits in the chat and goes next.
+        try { return send(res, 200, chat.queue(c, text, b.about ? String(b.about).slice(0, 20) : undefined, typeof b.tz === 'string' ? b.tz : undefined)); }
         catch (e) { throw new HttpError(409, (e as Error).message); }
       }
       // The step panel: what a step holds now, its earlier versions, and what redoing it would touch.
@@ -634,7 +839,7 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
         const st = CHAT_STEPS.find((x) => x.id === parts[6]);
         if (!st) throw new HttpError(404, 'no such step');
         if (chat.busy(c)) throw new HttpError(409, 'Claude is still answering. Redo when it has finished.');
-        const after = downstreamOf(st.id).map((id) => CHAT_STEPS.find((x) => x.id === id)!.name);
+        const after = downstreamOf(st.id, {scenes: hasScenes(root, ch)}).map((id) => CHAT_STEPS.find((x) => x.id === id)!.name);
         chat.round(c, st.name);
         try {
           return send(res, 200, chat.ask(c, `Redo the ${st.name.toLowerCase()} step: go back to it and do it again with me.${after.length ? ` Then redo, in order, what depends on it: ${after.join(', ')}.` : ''} Paid steps wait for my click.`));
@@ -654,11 +859,7 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       if (parts[5] === 'tools' && parts[6] && req.method === 'POST') {
         const b = await readBody(req);
         const f = files(root, ch, slug);
-        const runs: Record<string, {label: string; args: string[]}> = {
-          build: {label: 'Build the video', args: ['explainer', 'build', slug]},
-          draft: {label: 'Build a draft', args: ['explainer', 'build', slug, '--draft']},
-          shorts: {label: 'Cut the Shorts', args: ['explainer', 'shorts', slug]},
-        };
+        const runs = runsOf(slug);
         // The voice again with the picked voice, after the script changed (paid: the owner's click).
         if (parts[6] === 'voice') {
           const v = pickedVoice(root, f);
@@ -678,7 +879,7 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
           const schedule = b.schedule && !isNaN(Date.parse(b.schedule)) ? new Date(b.schedule).toISOString() : undefined;
           return send(res, 200, {ok: true, job: tools.start({...c, label: `Upload Short ${id}`, args: ['publish', slug, '--upload', '--short', id, ...(schedule ? ['--schedule', schedule, '--confirm-schedule'] : [])]})});
         }
-        const r = runs[parts[6]];
+        const r = (runs as Record<string, {label: string; args: string[]}>)[parts[6]];
         if (!r) throw new HttpError(404, 'build, draft, shorts, voice or short-upload');
         try { return send(res, 200, {ok: true, job: tools.start({...c, ...r})}); } catch (e) { throw new HttpError(409, (e as Error).message); }
       }

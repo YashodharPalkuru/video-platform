@@ -4,7 +4,7 @@ import type {Adapter} from './types';
 
 export const claude: Adapter = {
   id: 'claude', label: 'Claude Code', bin: 'claude',
-  args: (r) => claudeArgs({prompt: r.prompt, addDirs: r.addDirs, pluginDir: r.pluginDir, resume: r.resume, model: r.model, promptsFlag: !!r.promptsFlag, readOnly: r.readOnly, isolate: r.isolate}),
+  args: (r) => claudeArgs({prompt: r.prompt, addDirs: r.addDirs, pluginDir: r.pluginDir, resume: r.resume, model: r.model, promptsFlag: !!r.promptsFlag, readOnly: r.readOnly, isolate: r.isolate, stdin: r.stdin}),
   env: claudeEnv,
   parser: () => readStreamLine,
   reportsCost: true,

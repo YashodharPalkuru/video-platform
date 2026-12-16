@@ -42,6 +42,12 @@ export const Shot = z.object({
   question: z.string().optional(),
   /** Background: an image in the video folder (images/<name>.png), "grid" (navy blueprint grid) or "#rrggbb". */
   image: z.string().optional(),
+  /**
+   * A 3D or motion-graphics scene: the id of a composition in the channel's Remotion project (scenes/). `vp explainer
+   * scenes` renders it to videos/<slug>/scenes/<id>/ (PNG frames, 30 fps, as long as the shot) and the build plays it
+   * as the shot's picture, over the painted image if the frames are transparent. Tags, flows and overlays draw on top.
+   */
+  scene: z.string().regex(/^[A-Za-z0-9][\w-]{0,59}$/, 'a Remotion composition id (letters, digits, - and _)').optional(),
   /** Reference images for the image prompt besides the picked look (e.g. the hero object's shape). */
   refs: z.array(z.string()).optional(),
   motion: z.object({
@@ -77,7 +83,8 @@ export const shotProblems = (s: ShotList, exists: (rel: string) => boolean = () 
   for (const sh of s.shots) {
     if (ids.has(sh.id)) out.push(`shot ${sh.id}: id used twice`);
     ids.add(sh.id);
-    for (const img of [sh.image, sh.reveal?.image]) if (img && img !== 'grid' && !img.startsWith('#') && !exists(img)) out.push(`shot ${sh.id}: ${img} does not exist yet`);
+    for (const img of sh.scene ? [] : [sh.image, sh.reveal?.image]) if (img && img !== 'grid' && !img.startsWith('#') && !exists(img)) out.push(`shot ${sh.id}: ${img} does not exist yet`);
+    if (sh.scene && !exists(`scenes/${sh.scene}`)) out.push(`shot ${sh.id}: scene ${sh.scene} is not rendered yet (vp explainer scenes)`);
   }
   return out;
 };

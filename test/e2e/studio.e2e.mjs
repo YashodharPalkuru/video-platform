@@ -18,7 +18,7 @@
 import {after, before, describe, it} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync, spawn, spawnSync} from 'node:child_process';
-import {cpSync, existsSync, realpathSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, readdirSync} from 'node:fs';
+import {cpSync, existsSync, realpathSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync, readdirSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
@@ -29,6 +29,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..', '..');
 const VP = join(REPO, 'cli', 'vp.mjs');
 const FAKE_CLAUDE = join(HERE, 'fake-claude.mjs');
+const FAKE_CODEX = join(HERE, 'fake-codex.mjs');
 const FAKE_WHISPER = join(HERE, 'fake-whisper.mjs');
 const SOURCE = process.env.VP_E2E_CHANNEL ?? '/private/tmp/claude-501/s/686930995136/scratchpad/ws/engineering-explained';
 const SHOTS = process.env.QA_SCREENSHOTS === '1' ? join(REPO, 'docs', 'qa', 'screenshots') : null;
@@ -134,13 +135,20 @@ const prepare = (root) => {
   mkdirSync(join(dst, 'out/studio/chat'), {recursive: true});
   writeFileSync(join(dst, 'out/studio/chat', `${SLUG}.json`), JSON.stringify(seedChat(), null, 1));
   writeFileSync(join(dst, 'videos', SLUG, 'picks.json'), JSON.stringify({topic: {title: 'Turbine blades', at: '2026-12-14T10:00:00Z'}, story: {title: 'Puzzle', at: '2026-12-14T10:20:00Z'},
-    voice: {title: 'Brian', at: '2026-12-14T11:00:00Z'}, look: {title: 'Real to blueprint', at: '2026-12-14T11:30:00Z'}, review: {title: 'Approve as is', at: '2026-12-14T23:15:22Z'}}, null, 2));
+    voice: {title: 'Brian', at: '2026-12-14T11:00:00Z'}, look: {title: 'Real to blueprint', at: '2026-12-14T11:30:00Z'}, review: {title: 'Approve as is', at: '2026-12-14T23:15:22Z'}, audit: {title: 'Skip', skipped: true, at: '2026-12-14T23:16:00Z'}, images: {title: 'All images approved', at: '2026-12-14T12:00:00Z'}}, null, 2));
   writeFileSync(join(dst, 'ledger/voice-credits.jsonl'), LEDGER.map((e) => JSON.stringify(e)).join('\n') + '\n');
   writeFileSync(join(dst, 'performance/history.csv'), 'slug,publish_date,format,length_s,topic_type,views_7d,views_28d,impressions_7d,ctr_7d,ret_30s,avd_s,avg_pct,rel_retention,subs_7d,top_traffic_source,thumbnail_variant,notes,lang\n' +
     `${SLUG},2026-12-01,long,80,how,5000,12345,1,1,1,1,41,1,1,search,a,,en\n`);
   // Shorts: one cut has a file (its Upload button must exist and ask first), the others are not cut yet.
   mkdirSync(join(dst, 'out', SLUG, 'shorts'), {recursive: true});
   cpSync(join(dst, 'out', SLUG, 'en', `${SLUG}-en.srt`), join(dst, 'out', SLUG, 'shorts', `${SLUG}-short-2.mp4`));
+  // A music library with one noted track, picked as this video's soundtrack before it was built.
+  mkdirSync(join(dst, 'music'), {recursive: true});
+  spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=220:duration=4', join(dst, 'music', 'calm.wav')]);
+  spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=330:duration=3', join(dst, 'music', 'unknown.wav')]);
+  writeFileSync(join(dst, 'music', 'library.json'), JSON.stringify({tracks: [{file: 'calm.wav', title: 'Calm sine', source: 'YouTube Audio Library', licence: 'YouTube Audio Library, no attribution'}]}));
+  writeFileSync(join(dst, 'videos', SLUG, 'music.json'), JSON.stringify({file: 'music/calm.wav', title: 'Calm sine', source: 'YouTube Audio Library', licence: 'YouTube Audio Library, no attribution'}));
+  utimesSync(join(dst, 'videos', SLUG, 'music.json'), 1e9, 1e9);
   return dst;
 };
 
@@ -201,7 +209,7 @@ describe('vp studio e2e', {skip}, () => {
     tmp = mkdtempSync(join(tmpdir(), 'vp-studio-e2e-'));
     chan = prepare(tmp);
     fakeLog = join(tmp, 'fake-claude.jsonl');
-    A = await startStudio(chan, {STUDIO_CLAUDE_BIN: FAKE_CLAUDE, FAKE_CLAUDE_LOG: fakeLog, ANTHROPIC_API_KEY: 'sk-should-be-removed', ELEVENLABS_API_KEY: '', STUDIO_CLAUDE_MODEL: '',
+    A = await startStudio(chan, {STUDIO_CLAUDE_BIN: FAKE_CLAUDE, FAKE_CLAUDE_LOG: fakeLog, STUDIO_CODEX_BIN: FAKE_CODEX, STUDIO_AGY_BIN: FAKE_CODEX, FAKE_CODEX_LOG: join(tmp, 'codex.jsonl'), ANTHROPIC_API_KEY: 'sk-should-be-removed', ELEVENLABS_API_KEY: '', STUDIO_CLAUDE_MODEL: '',
       STUDIO_WHISPER_BIN: FAKE_WHISPER, STUDIO_WHISPER_MODEL: FAKE_WHISPER, VP_CONFIG_DIR: join(tmp, 'vp-config')});
     api = mkApi(A.url);
     browser = await launch();
@@ -231,7 +239,7 @@ describe('vp studio e2e', {skip}, () => {
     });
     it('video view: rail read from the files matches `vp explainer status --json`', async () => {
       const v = await video();
-      assert.equal(v.steps.length, 11);
+      assert.equal(v.steps.length, 13);
       const cli = spawnSync(process.execPath, [VP, '--channel', chan, 'explainer', 'status', SLUG, '--json'], {cwd: chan, encoding: 'utf8'});
       assert.equal(cli.status, 0, cli.stderr);
       assert.deepEqual(v.steps.map((s) => [s.id, s.state]), JSON.parse(cli.stdout).map((s) => [s.id, s.state]));
@@ -566,14 +574,59 @@ describe('vp studio e2e', {skip}, () => {
       assert.equal((await api('POST', `${V()}/chat`, {text: '   '})).status, 400);
       assert.equal((await api('POST', `${V()}/chat`, {text: 'SLOW answer please'})).status, 200);
       assert.equal((await video()).busy, true);
+      // the line names the command; the log keeps every step with the command behind it
+      await waitFor('progress', async () => /python3/.test((await video()).chat.messages.at(-1).progress ?? ''));
+      const w = (await video()).chat.messages.at(-1);
+      assert.equal(w.progress, 'Running python3 tools/place_photos.py --all');
+      assert.deepEqual(w.log.map((x) => x.cmd), ['$ node vp.mjs --channel . explainer status x', '$ python3 tools/place_photos.py --all']);
+      assert.equal(w.log[0].say, 'Reading where the video is');
+      // a message while Claude works joins that answer; Stop ends the answer
       const second = await api('POST', `${V()}/chat`, {text: 'another'});
-      assert.equal(second.status, 409);
-      assert.match(second.json.error, /still working/);
+      assert.equal(second.status, 200);
+      const added = second.json.messages.find((m) => m.text === 'another');
+      assert.equal(added.added, true);
+      assert.equal(added.queued, undefined);
       assert.equal((await api('POST', `${V()}/chat/stop`, {})).json.ok, true);
       const v = await idle();
-      assert.equal(v.chat.messages.at(-1).status, 'failed');
-      assert.equal(v.chat.messages.at(-1).text, 'Stopped.');
+      const stopped = v.chat.messages.findLast((m) => m.role === 'claude');
+      assert.equal(stopped.status, 'failed');
+      assert.equal(stopped.text, 'Stopped.');
       assert.equal((await api('POST', `${V()}/chat/stop`, {})).json.ok, false, 'nothing to stop');
+    });
+    it('a run block: the studio runs the long step as a job and tells Claude when it ends (no sleeping in the chat)', async () => {
+      await api('POST', `${V()}/chat`, {text: 'RUNDRAFT please'});
+      await waitFor('job reported back', async () => (await video()).chat.messages.some((m) => m.role === 'you' && /^The studio finished: Build a draft/.test(m.text)), 120000);
+      const v = await idle();
+      const asked = v.chat.messages.find((m) => m.role === 'claude' && m.blocks?.some((b) => b.kind === 'run'));
+      const b = asked.blocks.find((x) => x.kind === 'run');
+      assert.equal(b.tool, 'draft');
+      const j = v.jobs.find((x) => x.id === b.job);
+      assert.equal(j.label, 'Build a draft');
+      assert.equal(j.status, 'done');
+      assert.match(fakeRuns().at(-1).prompt, /^The studio finished: Build a draft[\s\S]*Carry on\./);
+    });
+    it('a message sent while Claude works joins the same answer (no waiting); a queued one (after a restart) goes on Send now, or Remove takes it back', async () => {
+      await api('POST', `${V()}/chat`, {text: 'SLOW long one'});
+      await waitFor('working', async () => (await video()).busy);
+      const r = await api('POST', `${V()}/chat`, {text: 'also shorten the title'});
+      assert.equal(r.status, 200);
+      const v = await idle();
+      const reply = v.chat.messages.at(-1);
+      assert.equal(reply.role, 'claude');
+      assert.match(reply.text, /Fake answer to: SLOW long one[\s\S]*Also: The owner adds, while you work: also shorten the title/);
+      assert.deepEqual(v.chat.messages.slice(-3).map((m) => [m.role, m.text.slice(0, 22)]), [['you', 'SLOW long one'], ['you', 'also shorten the title'], ['claude', reply.text.slice(0, 22)]]);
+      assert.equal(fakeRuns().filter((x) => /also shorten/.test(x.prompt)).length, 0, 'no second Claude run');
+      // queued messages left by a restart wait for the owner
+      const f = join(chan, 'out/studio/chat', `${SLUG}.json`);
+      const st = JSON.parse(readFileSync(f, 'utf8'));
+      st.messages.push({id: 'q-left1', role: 'you', at: new Date().toISOString(), text: 'left in the queue', queued: true}, {id: 'q-left2', role: 'you', at: new Date().toISOString(), text: 'drop me', queued: true});
+      writeFileSync(f, JSON.stringify(st));
+      assert.equal((await api('DELETE', `${V()}/chat/queued/q-left2`)).status, 200);
+      assert.equal((await api('DELETE', `${V()}/chat/queued/q-left2`)).status, 409);
+      assert.equal((await api('POST', `${V()}/chat/queued/q-left1/send`, {})).status, 200);
+      await waitFor('sent', async () => fakeRuns().some((x) => /^left in the queue/.test(x.prompt)));
+      const w = await idle();
+      assert.equal(w.chat.messages.some((m) => m.queued), false);
     });
     it('a failed answer is shown as failed', async () => {
       await api('POST', `${V()}/chat`, {text: 'FAIL now'});
@@ -581,21 +634,112 @@ describe('vp studio e2e', {skip}, () => {
       assert.equal(v.chat.messages.at(-1).status, 'failed');
       assert.match(v.chat.messages.at(-1).text, /Fake failure/);
     });
-    it('[BUG-07] a pick refused because Claude is busy is not recorded', async () => {
+    it('soundtrack card: a library track plays from music/; the "make one" option starts the paid Make music job only on the pick', async () => {
+      const f = join(chan, 'out/studio/chat', `${SLUG}.json`);
+      const st = JSON.parse(readFileSync(f, 'utf8'));
+      st.messages.push({id: 'c-music', role: 'claude', at: new Date().toISOString(), status: 'done', text: 'Which soundtrack?', blocks: [{kind: 'pick', step: 'music', options: [
+        {id: 'a', title: 'Calm sine', audio: '../../music/calm.wav'}, {id: 'd', title: 'Make one for this video', music: 'warm, curious, light piano and soft pads, 80 bpm'}]}]});
+      writeFileSync(f, JSON.stringify(st));
+      const card = (await video()).chat.messages.find((m) => m.id === 'c-music').blocks[0];
+      assert.equal(card.options[1].music, 'warm, curious, light piano and soft pads, 80 bpm');
+      assert.equal((await api('GET', `${B()}/file?path=${encodeURIComponent('music/calm.wav')}`)).status, 200);
+      assert.equal((await video()).jobs.filter((j) => j.label === 'Make music').length, 0, 'nothing made before the pick');
+      assert.equal((await api('POST', `${V()}/pick`, {message: 'c-music', block: 0, option: 'd'})).status, 200);
+      const job = await waitFor('make music job', async () => (await video()).jobs.find((j) => j.label === 'Make music' && (j.status === 'failed' || j.status === 'done')), 60000);
+      assert.equal(job.status, 'failed', 'no key in the test: nothing spent');
+      assert.match(job.log.join('\n'), /no ELEVENLABS_API_KEY/);
+      await idle();
+    });
+    it('image board: every shot in order with its layers and a still; repaint with a note keeps the old one; approving tells Claude to build', {timeout: 240000}, async () => {
+      let b = (await api('GET', `${V()}/images`)).json;
+      const sh = JSON.parse(readFileSync(join(chan, 'videos', SLUG, 'shots.json'), 'utf8')).shots;
+      assert.deepEqual(b.shots.map((x) => x.id), sh.map((x) => x.id));
+      assert.deepEqual(b.shots.map((x) => x.n), sh.map((_, i) => i + 1));
+      assert.equal(b.approved, true);
+      assert.equal(b.ready, true);
+      const first = b.shots[0].layers.find((l) => l.paintable);
+      assert.ok(first.path.endsWith(first.image) && existsSync(join(chan, first.path)));
+      assert.equal((await api('POST', `${V()}/images/previews`, {})).status, 200);
+      await waitFor('stills', async () => { b = (await api('GET', `${V()}/images`)).json; return b.previews?.status === 'done' && b.shots.every((x) => x.preview) && b; }, 120000, 500);
+      assert.ok(existsSync(join(chan, b.shots[0].preview)));
+      assert.equal((await api('POST', `${V()}/images/redo`, {image: '../channel.yaml'})).status, 400);
+      const shotsF = join(chan, 'videos', SLUG, 'shots.json'), shotsBefore = readFileSync(shotsF, 'utf8');
+      const withPic = JSON.parse(shotsBefore); withPic.shots[0].picture = 'A jet engine turbine blade on a workbench.';
+      writeFileSync(shotsF, JSON.stringify(withPic));
+      try {
+      assert.equal((await api('POST', `${V()}/images/redo`, {image: first.image, note: 'make the blade bigger'})).status, 200);
+      await waitFor('repaint', async () => { b = (await api('GET', `${V()}/images`)).json; const l = b.shots[0].layers.find((x) => x.image === first.image); if (l.job?.status === 'failed') assert.fail((await video()).jobs.find((j) => j.id === l.job.id)?.log.join('\n')); return l.job?.status === 'done' && l.earlier?.length && b; }, 60000, 500);
+      writeFileSync(shotsF, shotsBefore);
+      const codex = readFileSync(join(tmp, 'codex.jsonl'), 'utf8');
+      assert.match(codex, /The owner's note on the last version, follow it: make the blade bigger/);
+      assert.ok(existsSync(join(chan, b.shots[0].layers.find((x) => x.image === first.image).earlier[0])));
+      // Back to review: the rail asks for it, and approving on the board tells Claude to go on.
+      const pf = join(chan, 'videos', SLUG, 'picks.json'), picks = JSON.parse(readFileSync(pf, 'utf8'));
+      delete picks.images; writeFileSync(pf, JSON.stringify(picks));
+      await idle();
+      const im = (await video()).steps.find((x) => x.id === 'images');
+      assert.equal(im.state, 'now');
+      assert.match(im.detail, /: review them$/);
+      assert.equal((await api('POST', `${V()}/images/approve`, {})).status, 200);
+      assert.equal(JSON.parse(readFileSync(pf, 'utf8')).images.title, 'All images approved');
+      await waitFor('claude told', async () => fakeRuns().some((r) => /I went through the images on the board and I am good with all of them\. Go on with the build\./.test(r.prompt)));
+      await idle();
+      } finally {
+      writeFileSync(shotsF, shotsBefore);
+      const jd = join(chan, 'out', 'studio', 'jobs');
+      for (const x of readdirSync(jd)) if (/\.json$/.test(x) && /"label": ?"(Shot previews|Repaint [^"]+)"/.test(readFileSync(join(jd, x), 'utf8'))) rmSync(join(jd, x));
+      }
+    });
+    it('audit loop: "skip" records the step; 1 loop = auditors, Claude fixes and rebuilds, a last scoring round; the rail and panel show the trend', {timeout: 420000}, async () => {
+      const f = join(chan, 'out/studio/chat', `${SLUG}.json`);
+      const add = (id, options) => { const st = JSON.parse(readFileSync(f, 'utf8')); st.messages.push({id, role: 'claude', at: new Date().toISOString(), status: 'done', text: 'Audit?', blocks: [{kind: 'pick', step: 'audit', options}]}); writeFileSync(f, JSON.stringify(st)); };
+      const picksF = join(chan, 'videos', SLUG, 'picks.json');
+      // "Run the audit" alone does not finish the step (the loops question comes next).
+      add('c-audit-q', [{id: 'yes', title: 'Run the audit'}, {id: 'no', title: 'Skip', audit: 0}]);
+      assert.equal((await api('POST', `${V()}/pick`, {message: 'c-audit-q', block: 0, option: 'yes'})).status, 200);
+      await idle();
+      assert.equal(JSON.parse(readFileSync(picksF, 'utf8')).audit, undefined);
+      add('c-audit-n', [{id: '1', title: '1 loop', audit: 1}, {id: '2', title: '2 loops', audit: 2}]);
+      assert.equal((await api('POST', `${V()}/pick`, {message: 'c-audit-n', block: 0, option: '1'})).status, 200);
+      const done = await waitFor('audit loop done', async () => { const l = JSON.parse(readFileSync(join(chan, 'videos', SLUG, 'audit', 'loop.json'), 'utf8')); return l.phase === 'done' && l; }, 400000, 1000);
+      assert.deepEqual(done.rounds.map((r) => r.overall), [6, 8]);
+      assert.equal(done.rounds[0].reports.length, 3);
+      assert.ok(existsSync(join(chan, 'videos', SLUG, 'audit', 'round-1', 'sheet-1.png')));
+      assert.match(readFileSync(join(chan, 'videos', SLUG, 'audit', 'round-2', 'brief-a.md'), 'utf8'), /This is round 2/);
+      const labels = (await video()).jobs.map((j) => j.label);
+      for (const l of ['Audit round 1', 'Build the video', 'Audit round 2']) assert.ok(labels.includes(l), `${l} in ${labels}`);
+      assert.match(fakeRuns().map((r) => r.prompt).join('\n'), /Read every report[\s\S]*The audit loop is done\. Overall scores by round \(median of the panel\): 6 → 8/);
+      assert.match(JSON.parse(readFileSync(picksF, 'utf8')).audit.title, /1 audit loop: 6 → 8/);
+      await idle();
+      const step = (await video()).steps.find((x) => x.id === 'audit');
+      assert.equal(step.state, 'done');
+      assert.equal(step.detail, '1 loop: 6.0 → 8.0');
+      const d = (await api('GET', `${V()}/steps/audit`)).json;
+      assert.match(d.text, /\| \*\*overall\*\* \| 6 \| 8 \|/);
+      assert.deepEqual(d.rounds.map((r) => [r.round, r.overall, !!r.video, !!r.last]), [[1, 6, true, false], [2, 8, true, true]]);
+      assert.ok(existsSync(join(chan, d.rounds[0].video)), 'each round keeps the video it saw');
+      // Leave the job lane as the later tests expect it (it shows the latest six).
+      const jd = join(chan, 'out', 'studio', 'jobs');
+      for (const x of readdirSync(jd)) if (/\.json$/.test(x) && /"label": ?"(Audit round \d|Build the video|Make music)"/.test(readFileSync(join(jd, x), 'utf8'))) rmSync(join(jd, x));
+    });
+    it('several cards in one answer: a pick while Claude answers another is recorded at once and joins that answer', async () => {
       // a fresh waiting card
       const f = join(chan, 'out/studio/chat', `${SLUG}.json`);
       const s = JSON.parse(readFileSync(f, 'utf8'));
       s.messages.push({id: 'c-busy', role: 'claude', at: new Date().toISOString(), status: 'done', text: 'Pick.', blocks: [{kind: 'pick', step: 'shorts', options: [{id: 'a', title: 'Cut A'}, {id: 'b', title: 'Cut B'}]}]});
+      s.messages.push({id: 'c-busy2', role: 'claude', at: new Date().toISOString(), status: 'done', text: 'And this.', blocks: [{kind: 'pick', options: [{id: 'x', title: 'Plain X'}, {id: 'y', title: 'SLOW Y'}]}]});
       writeFileSync(f, JSON.stringify(s));
-      await api('POST', `${V()}/chat`, {text: 'SLOW again'});
+      assert.equal((await api('POST', `${V()}/pick`, {message: 'c-busy2', block: 0, option: 'y'})).status, 200);
+      assert.equal((await video()).busy, true);
       const r = await api('POST', `${V()}/pick`, {message: 'c-busy', block: 0, option: 'a'});
-      await api('POST', `${V()}/chat/stop`, {});
+      assert.equal(r.status, 200, 'the second card is not locked by the first answer');
       await idle();
       const picks = JSON.parse(readFileSync(join(chan, 'videos', SLUG, 'picks.json'), 'utf8'));
-      const card = (await video()).chat.messages.find((m) => m.id === 'c-busy').blocks[0];
-      assert.equal(r.status, 409);
-      assert.equal(picks.shorts, undefined, 'picks.json changed by a refused pick');
-      assert.equal(card.picked, undefined, 'card marked picked by a refused pick');
+      const msgs = (await video()).chat.messages;
+      assert.equal(msgs.find((m) => m.id === 'c-busy').blocks[0].picked, 'a');
+      assert.equal(picks.shorts.title, 'Cut A');
+      assert.equal(picks.pick.title, 'SLOW Y');
+      assert.ok(msgs.some((m) => m.added && /Cut A/.test(m.text)) || msgs.some((m) => m.role === 'claude' && /Also: .*Cut A/s.test(m.text ?? '')), 'the second pick joined the running answer');
     });
     it('publish card: no upload without the final video; title 1-100 characters (validated before anything runs)', async () => {
       const vid = join(chan, 'out', SLUG, 'en', `${SLUG}-en.mp4`);
@@ -706,11 +850,11 @@ describe('vp studio e2e', {skip}, () => {
       const v = await idle(slug);
       const div = v.chat.messages.find((m) => m.round);
       assert.equal(div.text, 'Round 2 · back to Story');
-      assert.match(fakeRuns().at(-1).prompt, /^Redo the story step: go back to it and do it again with me\. Then redo, in order, what depends on it: Shots, Voice, Images, Build, Review, Publish, Shorts\./);
+      assert.match(fakeRuns().at(-1).prompt, /^Redo the story step: go back to it and do it again with me\. Then redo, in order, what depends on it: Shots, Voice, Soundtrack, Images, Build, Review, Audit, Publish, Shorts\./);
       const d = (await api('GET', `${B()}/videos/${slug}/steps/voice`)).json;
       assert.deepEqual(d.from, ['Shots']);
       assert.deepEqual(d.feeds, ['Build']);
-      assert.deepEqual(d.redoes, ['Build', 'Review', 'Publish', 'Shorts']);
+      assert.deepEqual(d.redoes, ['Build', 'Review', 'Audit', 'Publish', 'Shorts']);
       assert.equal((await api('GET', `${B()}/videos/${slug}/steps/nope`)).status, 404);
     });
     it('[BUG-18] a new video (no shots.json yet) offers only the explainer panels', async () => {
@@ -805,13 +949,30 @@ describe('vp studio e2e', {skip}, () => {
   });
 
   describe('UI: a video', () => {
-    it('rail: 11 steps with states from the files; the waiting step has the red dot; "You pick"/"Auto" labels', async () => {
+    it('image board in the page: "Review the images" when they wait for you; one row per shot with its still and layers', async () => {
+      const pf = join(chan, 'videos', SLUG, 'picks.json'), before = readFileSync(pf, 'utf8'), picks = JSON.parse(before);
+      delete picks.images; writeFileSync(pf, JSON.stringify(picks));
+      try {
+        await page.goto(`${A.url}/#/${CH}/${SLUG}`);
+        await page.locator('.board-cta button', {hasText: 'Review the images'}).click();
+        const dlg = page.getByRole('dialog', {name: 'Review the images'});
+        await dlg.waitFor();
+        const n = JSON.parse(readFileSync(join(chan, 'videos', SLUG, 'shots.json'), 'utf8')).shots.length;
+        assert.equal(await dlg.locator('.board-shot').count(), n);
+        assert.ok(await dlg.locator('.board-shot').first().locator('.layer img').count() >= 1);
+        await dlg.getByRole('button', {name: 'Change this'}).first().click();
+        await dlg.getByRole('button', {name: 'Repaint'}).waitFor();
+        await page.keyboard.press('Escape');
+        await dlg.waitFor({state: 'detached'});
+      } finally { writeFileSync(pf, before); await page.reload(); }
+    });
+    it('rail: 13 steps with states from the files; the waiting step has the red dot; "You pick"/"Auto" labels', async () => {
       await page.goto(`${A.url}/#/${CH}/${SLUG}`);
       await page.locator('.rail .step').first().waitFor();
       const steps = page.locator('.rail .step');
-      assert.equal(await steps.count(), 11);
+      assert.equal(await steps.count(), 13);
       const api_ = await video();
-      for (let i = 0; i < 11; i++) assert.match(await steps.nth(i).getAttribute('class'), new RegExp(`\\b${api_.steps[i].state}\\b`));
+      for (let i = 0; i < 13; i++) assert.match(await steps.nth(i).getAttribute('class'), new RegExp(`\\b${api_.steps[i].state}\\b`));
       const pub = steps.filter({hasText: 'Publish'});
       assert.equal(await pub.getAttribute('aria-current'), 'step');
       await pub.getByLabel('waiting for you').waitFor();
@@ -830,7 +991,7 @@ describe('vp studio e2e', {skip}, () => {
       assert.match(await panel.innerText(), /Made from\s+Shots/i);
       assert.match(await panel.innerText(), /Feeds\s+Build/i);
       await panel.getByRole('button', {name: 'Redo this step'}).click();
-      assert.match(await panel.innerText(), /redone after it, in order: Build, Review, Publish, Shorts/);
+      assert.match(await panel.innerText(), /redone after it, in order: Build, Review, Audit, Publish, Shorts/);
       await panel.getByRole('button', {name: 'Cancel'}).click();
       await panel.getByRole('button', {name: 'Close the step'}).click();
       await page.locator('.lane[aria-label="Running for you"]').waitFor();
@@ -887,6 +1048,27 @@ describe('vp studio e2e', {skip}, () => {
       if (stillOpen) await page.getByRole('dialog', {name: 'Picture'}).click();
       assert.equal(stillOpen, 0, 'Escape did not close the lightbox');
       assert.ok(await img.evaluate((el) => el.tabIndex >= 0 || !!el.closest('button,a')), 'picture is not focusable');
+    });
+    it('the picture viewer pages through the pictures next to it: previous / next buttons, arrow keys, a count', async () => {
+      const pics = page.locator('[data-step="look"] .pic img');
+      const n = await pics.count();
+      assert.ok(n >= 2, `look card set has ${n} pictures`);
+      const srcs = await pics.evaluateAll((els) => els.map((e) => e.getAttribute('src')));
+      await pics.first().click();
+      const dlg = page.getByRole('dialog', {name: 'Picture'});
+      const big = dlg.locator('img');
+      assert.equal(await big.getAttribute('src'), srcs[0]);
+      assert.match(await dlg.locator('.lb-count').innerText(), new RegExp(`^1 / ${n}`));
+      await dlg.getByRole('button', {name: 'Next picture'}).click();
+      assert.equal(await big.getAttribute('src'), srcs[1], 'Next shows the second picture (and does not close)');
+      await page.keyboard.press('ArrowLeft');
+      assert.equal(await big.getAttribute('src'), srcs[0]);
+      await page.keyboard.press('ArrowLeft');
+      assert.equal(await big.getAttribute('src'), srcs[n - 1], 'it wraps around');
+      await dlg.getByRole('button', {name: 'Previous picture'}).click();
+      assert.equal(await big.getAttribute('src'), srcs[n - 2]);
+      await page.keyboard.press('Escape');
+      await dlg.waitFor({state: 'detached'});
     });
     it('a picked card shows "picked", dims the others and has no buttons', async () => {
       const card = page.locator('[data-step="look"]');
@@ -1316,7 +1498,7 @@ describe('vp studio e2e', {skip}, () => {
     it('keyboard: the steps, pick buttons and Analytics rows are buttons/focusable', async () => {
       await page.goto(`${A.url}/#/${CH}/${SLUG}`);
       await page.locator('.rail .step').first().waitFor();
-      assert.equal(await page.locator('.rail button.step').count(), 11);
+      assert.equal(await page.locator('.rail button.step').count(), 13);
       await page.goto(`${A.url}/#/_analytics/${CH}`);
       const row = page.locator('table.t tbody tr').first();
       await row.waitFor();
@@ -1341,6 +1523,56 @@ describe('vp studio e2e', {skip}, () => {
       const t = vp('explainer', 'times', SLUG);
       assert.equal(t.status, 0, t.stderr);
       assert.match(t.stdout, /16 shots timed/);
+    });
+    it('explainer music: the library with licences; --use sets the soundtrack; a track with no licence note says so; --make is paid', () => {
+      const l = vp('explainer', 'music', SLUG);
+      assert.equal(l.status, 0, l.stderr);
+      assert.match(l.stdout, /calm\.wav\s+0:04\s+YouTube Audio Library, no attribution/);
+      assert.match(l.stdout, /unknown\.wav\s+0:03\s+\(licence not noted/);
+      const u = vp('explainer', 'music', SLUG, '--use', 'calm.wav');
+      assert.equal(u.status, 0, u.stderr);
+      const mj = JSON.parse(readFileSync(join(chan, 'videos', SLUG, 'music.json'), 'utf8'));
+      assert.equal(mj.file, 'music/calm.wav');
+      assert.equal(mj.licence, 'YouTube Audio Library, no attribution');
+      utimesSync(join(chan, 'videos', SLUG, 'music.json'), 1e9, 1e9);
+      assert.equal(vp('explainer', 'music', SLUG, '--use', '../channel.yaml').status, 1);
+      const m = vp('explainer', 'music', SLUG, '--make', 'calm piano');
+      assert.equal(m.status, 1);
+      assert.match(m.stdout + m.stderr, /paid: add --confirm/);
+    });
+    it('explainer scenes: a shot\'s Remotion scene renders to frames (props: duration and the shot\'s words), and the build plays them as the shot\'s picture', {timeout: 300000}, () => {
+      const shotsF = join(chan, 'videos', SLUG, 'shots.json'), before = readFileSync(shotsF, 'utf8');
+      const proj = join(chan, 'scenes');
+      mkdirSync(join(proj, 'node_modules', '.bin'), {recursive: true}); mkdirSync(join(proj, 'src'), {recursive: true});
+      writeFileSync(join(proj, 'package.json'), '{"name": "scenes", "private": true}');
+      writeFileSync(join(proj, 'src', 'index.ts'), '// fake');
+      // A stand-in remotion: records its arguments, writes 3 pure red frames.
+      writeFileSync(join(proj, 'node_modules', '.bin', 'remotion'), `#!/bin/sh\necho "$@" > "${join(proj, 'args.txt')}"\ncase "$(basename "$4")" in *.*) echo "Error: The output directory of the image sequence cannot have an extension." >&2; exit 1;; esac\nmkdir -p "$4"\nfor i in 0 1 2; do ffmpeg -v error -y -f lavfi -i color=c=red:s=1920x1080 -frames:v 1 "$4/element-$i.png"; done\n`, {mode: 0o755});
+      try {
+        const sh = JSON.parse(before);
+        assert.equal(vp('explainer', 'scenes', SLUG).status, 1, 'no shot has a scene yet');
+        sh.shots[0].scene = 'spin';
+        writeFileSync(shotsF, JSON.stringify(sh));
+        const r = vp('explainer', 'scenes', SLUG);
+        assert.equal(r.status, 0, r.stderr + r.stdout);
+        assert.match(r.stdout, /3 frames -> videos\/turbine-blades\/scenes\/spin/);
+        const args = readFileSync(join(proj, 'args.txt'), 'utf8');
+        assert.match(args, /^render src\/index\.ts spin \S+scenes\/spin-rendering --sequence/);
+        const props = JSON.parse(args.match(/--props=(\{.*\})/)[1]);
+        assert.equal(props.shot, sh.shots[0].id);
+        assert.ok(props.duration > 0 && props.words.length > 1 && props.words.every(([w, t]) => typeof w === 'string' && t >= 0 && t < props.duration));
+        const b = vp('explainer', 'build', SLUG, '--draft');
+        assert.equal(b.status, 0, b.stderr);
+        const px = execFileSync('ffmpeg', ['-v', 'error', '-ss', '0.5', '-i', join(chan, 'out', SLUG, 'en', `${SLUG}-en-draft.mp4`), '-frames:v', '1', '-vf', 'crop=8:8:0:0,scale=1:1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']);
+        assert.ok(px[0] > 200 && px[1] < 60 && px[2] < 60, `the first shot plays the red scene, got ${[...px]}`);
+        sh.shots[0].scene = 'nope';
+        writeFileSync(shotsF, JSON.stringify(sh));
+        assert.match(vp('explainer', 'build', SLUG, '--draft').stderr, /scene nope is not rendered yet/);
+      } finally {
+        writeFileSync(shotsF, before);
+        rmSync(proj, {recursive: true, force: true}); rmSync(join(chan, 'videos', SLUG, 'scenes'), {recursive: true, force: true});
+        rmSync(join(chan, 'out', SLUG, 'en', `${SLUG}-en-draft.mp4`), {force: true});
+      }
     });
     it('explainer voice is refused without --confirm (nothing spent)', () => {
       const r = vp('explainer', 'voice', SLUG, '--voice', 'nPczCjzI2devNBz1zQrb');

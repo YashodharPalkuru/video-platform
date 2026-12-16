@@ -1,21 +1,29 @@
 /**
  * The explainer tools: the boring, exact work under the studio's chat (Claude decides, these do).
  *   vp explainer status <slug> [--json]          which steps are done (the studio's left rail)
+ *   vp explainer format <slug> [--use <id>] [--update]   the video formats (templates/formats): list, or pick one for this video
  *   vp explainer check <slug>                    shots.json against its schema and files
  *   vp explainer sample "<text>" --voice <id> --out <file.mp3>   a short voice sample (≤ 300 characters)
  *   vp explainer voice <slug> --voice <id> --confirm             the whole story, with word timings (paid)
  *   vp explainer times <slug>                    redo shot timings from the saved voice (free: after editing shot lines' punctuation)
  *   vp explainer image <slug> --out <rel.png> --prompt "..." [--ref <rel.png>]...   one image (owner's plan: Codex, or agy per explainer.images)
  *   vp explainer images <slug> [--only <id,id>]  every shot image that is missing (from shots.json picture + look)
+ *   vp explainer previews <slug> [--only ids]   one still per shot with every layer in place (the studio's image board)
+ *   vp explainer images <slug> --redo <image> --note "<what to change>"   repaint one image (the old one goes to images/.old/)
  *   vp explainer sheet <slug>                    16-frame contact sheet, for Claude to check before the owner sees it
+ *   vp explainer music <slug>                   the channel's music library (music/library.json): file, length, licence
+ *   vp explainer music <slug> --use <file>      the video's soundtrack (music.json): the build uses it, the publish step credits it
+ *   vp explainer music <slug> --make "<brief>" [--seconds 180] --confirm   a new instrumental track from ElevenLabs Music (paid)
+ *   vp explainer scenes <slug> [--only a,b]     render shots' 3D scenes (shot "scene": a composition in the channel's Remotion project scenes/) to frames
+ *   vp explainer audit <slug> [--round N]       blind audit of the built video: frames + sheets, 3 fresh Claude auditors (your plan), medians
  *   vp explainer build <slug> [--draft]          the video: out/<slug>/<lang>/<slug>-<lang>.mp4 + .srt
  *   vp explainer shorts <slug> [--only <id>]     vertical cuts from shorts/cuts.json: out/<slug>/shorts/
  *   vp explainer setup                           the Python it needs (Pillow), in a private folder
  * Files: src/explainer/files.ts. Shot list format: src/explainer/shots.ts. Render engine: cli/explainer/build.py.
  */
 import {shotTimes as timesOf, type Alignment} from '../src/explainer/timing';
-import {spawnSync} from 'node:child_process';
-import {existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync} from 'node:fs';
+import {spawn, spawnSync} from 'node:child_process';
+import {constants as fsConstants, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {basename, dirname, join, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -24,16 +32,19 @@ import {loadEnv} from './env';
 import {explainerFiles} from '../src/explainer/files';
 import {ShotList, shotProblems} from '../src/explainer/shots';
 import {narrationKey, stepViews} from '../src/explainer/progress';
+import {auditorBrief, panelScores, sampleEvery, type AuditLoop} from '../src/explainer/audit';
+import {claudeEnv} from '../src/studio/claude';
 import {appendCostEntry} from '../src/ledger/store';
 import {pythonCmd, venvPython} from '../src/host/os';
 import {agentBin} from '../src/agents/setup';
+import {platformRoot} from '../src/scaffold/channel';
 
 const argv = process.argv.slice(2);
 const [sub, ...rest] = argv;
 const arg = (k: string) => { const i = rest.indexOf(`--${k}`); return i >= 0 ? rest[i + 1] : undefined; };
 const many = (k: string) => rest.flatMap((a, i) => (a === `--${k}` && rest[i + 1] ? [rest[i + 1]] : []));
 const flag = (k: string) => rest.includes(`--${k}`);
-const VALUED = new Set(['--voice', '--out', '--prompt', '--ref', '--only', '--lang']);
+const VALUED = new Set(['--voice', '--out', '--prompt', '--ref', '--only', '--lang', '--use', '--make', '--seconds', '--round', '--redo', '--note']);
 const pos = rest.filter((a, i) => !a.startsWith('--') && !VALUED.has(rest[i - 1]));
 const die = (m: string): never => { console.error(m); process.exit(1); };
 const VENV = process.env.VP_EXPLAINER_VENV ?? join(homedir(), '.cache', 'video-platform', 'explainer-py');
@@ -60,8 +71,9 @@ const shotList = () => {
 switch (sub) {
   case 'status': {
     if (!existsSync(f.dir)) die(`no video ${slug} (${f.dir} does not exist)`);
-    const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson') => { const p = f[k]; return existsSync(p) ? readFileSync(p, 'utf8') : undefined; };
-    const steps = stepViews(f, existsSync, read, (p) => (existsSync(p) ? statSync(p).mtimeMs : 0));
+    const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop' | 'format') => { const p = f[k]; return existsSync(p) ? readFileSync(p, 'utf8') : undefined; };
+    const hasScenes = (() => { try { return /"remotion"\s*:/.test(readFileSync(join((ch as {explainer?: {scenes?: string}}).explainer?.scenes ?? 'scenes', 'package.json'), 'utf8')); } catch { return false; } })();
+    const steps = stepViews(f, existsSync, read, (p) => (existsSync(p) ? statSync(p).mtimeMs : 0), {scenes: hasScenes});
     if (flag('json')) console.log(JSON.stringify(steps, null, 1));
     else for (const s of steps) console.log(`${s.state === 'done' ? '✓' : s.state === 'now' ? '→' : ' '} ${s.name.padEnd(8)} ${s.kind === 'you' ? 'you pick' : 'auto    '} ${s.detail ?? ''}`);
     break;
@@ -121,8 +133,28 @@ switch (sub) {
     const look = existsSync(f.look) ? readJson(f.look) : {};
     const only = arg('only')?.split(',');
     const todo = new Map<string, {prompt: string; refs: string[]}>();
+    const redo = arg('redo');
+    if (redo) {
+      // One image again, with the owner's note: the old one is kept in images/.old/ (the board shows it as earlier).
+      const sh = s.shots.find((x) => x.image === redo || x.reveal?.image === redo) ?? die(`no shot uses ${redo}`);
+      if (!sh.picture) die(`shot ${sh.id} has no "picture" to paint from`);
+      const note = (arg('note') ?? '').trim();
+      const old = join(f.dir, redo);
+      let keep = '';
+      if (existsSync(old)) {
+        keep = join(f.dir, 'images', '.old', `${basename(redo).replace(/\.[^.]+$/, '')}-${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}${redo.match(/\.[^.]+$/)?.[0] ?? '.png'}`);
+        mkdirSync(dirname(keep), {recursive: true});
+        renameSync(old, keep);
+      }
+      const style = redo === sh.reveal?.image ? look.reveal ?? look.style : look.style;
+      try { paint(redo, `${look.prompt ? `${look.prompt} ` : ''}${sh.picture}${note ? ` The owner's note on the last version, follow it: ${note}` : ''}`, [style, ...(sh.refs ?? [])].filter(Boolean)); }
+      catch (e) { if (keep && !existsSync(old)) renameSync(keep, old); die(`✗ ${redo}: ${(e as Error).message} (the old image is back in place)`); }
+      console.log(`ok repainted ${redo}`);
+      break;
+    }
     for (const sh of s.shots) {
       if (only && !only.includes(sh.id)) continue;
+      if (sh.scene && !only) continue; // a scene draws its own picture: paint its backdrop only when asked by shot id
       for (const img of [sh.image, sh.reveal?.image]) {
         if (!img || img === 'grid' || img.startsWith('#') || existsSync(join(f.dir, img)) || todo.has(img)) continue;
         if (!sh.picture) { console.log(`skip ${img}: shot ${sh.id} has no "picture" to paint from`); continue; }
@@ -135,6 +167,12 @@ switch (sub) {
     let failed = 0;
     for (const [img, t] of todo) { try { paint(img, t.prompt, t.refs); } catch (e) { failed++; console.log(`✗ ${img}: ${(e as Error).message}`); } }
     if (failed) die(`${failed} image(s) failed: run again to retry only those`);
+    break;
+  }
+  case 'previews': {
+    shotList(); needVoice();
+    mkdirSync(f.previews, {recursive: true});
+    py(['previews', '--dir', f.dir, '--out-dir', f.previews, '--draft', ...(arg('only') ? ['--only', arg('only')!] : [])]);
     break;
   }
   case 'sheet': {
@@ -151,7 +189,10 @@ switch (sub) {
     mkdirSync(dirname(out), {recursive: true});
     // Sounds from channel.yaml `sounds` (files under public/): a bed named music, bed or focus, and a whoosh.
     const sound = (id: string) => { const e = ch.sounds[id]; const file = typeof e === 'string' ? e : e?.file; return file && existsSync(resolve(PUBLIC(), file)) ? resolve(PUBLIC(), file) : undefined; };
-    const music = sound('music') ?? sound('bed') ?? sound('focus'), whoosh = sound('whoosh');
+    // The video's own soundtrack (the Soundtrack step) first; else a channel bed from channel.yaml sounds.
+    const own = existsSync(f.music) ? resolve(readJson(f.music).file) : undefined;
+    if (own && !existsSync(own)) die(`the soundtrack ${own} is missing (music.json): put it back or pick another (vp explainer music ${slug})`);
+    const music = own ?? sound('music') ?? sound('bed') ?? sound('focus'), whoosh = sound('whoosh');
     const t0 = Date.now();
     py(['build', '--dir', f.dir, '--out', out, ...(flag('draft') ? ['--draft'] : ['--srt', f.captions]), ...(music ? ['--music', music] : []), ...(whoosh ? ['--whoosh', whoosh] : [])]);
     appendCostEntry(ledger, {at: new Date().toISOString(), provider: 'render', kind: 'render', slug, lang, scene: flag('draft') ? 'draft' : 'final', seconds: Math.round((Date.now() - t0) / 1000)});
@@ -171,6 +212,190 @@ switch (sub) {
     }
     break;
   }
+  case 'format': {
+    // A video format is a template in the platform (templates/formats/<id>): format.json (which steps it skips, whether
+    // shots are scenes), rules.md (how Claude makes it) and, for scene formats, a drawing kit and a Remotion project.
+    const dir = join(platformRoot(), 'templates', 'formats');
+    const all = readdirSync(dir).filter((d) => existsSync(join(dir, d, 'format.json'))).map((d) => readJson(join(dir, d, 'format.json')) as {id: string; title: string; summary: string; skip: string[]; scenes: boolean});
+    const cur = existsSync(f.format) ? readJson(f.format).id : undefined;
+    const use = arg('use');
+    if (!use) {
+      for (const x of all) console.log(`${x.id === cur ? '*' : ' '} ${x.id.padEnd(10)} ${x.title}: ${x.summary}`);
+      if (!cur) console.log('\n(no format picked for this video: vp explainer format <slug> --use <id>)');
+      break;
+    }
+    const fm = all.find((x) => x.id === use) ?? die(`no format ${use} (formats: ${all.map((x) => x.id).join(', ')})`);
+    mkdirSync(f.dir, {recursive: true});
+    writeFileSync(f.format, JSON.stringify(fm, null, 2) + '\n');
+    copyFileSync(join(dir, use, 'rules.md'), f.formatRules);
+    console.log(`${slug}: format ${fm.title}${fm.skip.length ? ` (skips ${fm.skip.join(', ')})` : ''}; rules in ${f.formatRules}`);
+    if (fm.scenes) {
+      const proj = resolve((ch as {explainer?: {scenes?: string}}).explainer?.scenes ?? 'scenes');
+      if (!existsSync(join(proj, 'package.json'))) {
+        cpSync(join(dir, use, 'project'), proj, {recursive: true});
+        console.log(`made the channel's scenes project in ${relative(process.cwd(), proj)}/`);
+      }
+      // The kit is the platform's: copied in when missing, refreshed with --update. Channel pieces go in their own files.
+      const kit = join(proj, 'src', 'formats', use);
+      if (!existsSync(kit) || flag('update')) { cpSync(join(dir, use, 'kit'), kit, {recursive: true}); console.log(`${flag('update') ? 'updated' : 'added'} the ${fm.title} kit in ${relative(process.cwd(), kit)}/`); }
+      if (!existsSync(join(proj, 'node_modules', '.bin', process.platform === 'win32' ? 'remotion.cmd' : 'remotion'))) {
+        console.log('installing Remotion in the scenes project (one time, about a minute)');
+        const r = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['install', '--no-audit', '--no-fund'], {cwd: proj, stdio: 'inherit'});
+        if (r.status !== 0) die(`npm install failed in ${proj}: run it there by hand`);
+      }
+    }
+    break;
+  }
+  case 'scenes': {
+    // Each shot with a "scene" is rendered by the channel's Remotion project (scenes/, or channel.yaml explainer.scenes)
+    // to PNG frames the build plays as that shot's picture. The composition gets {shot, duration, words} as props
+    // (words: [word, seconds into the shot]) and should take its length from duration (calculateMetadata).
+    const s = shotList(); needVoice();
+    const only = arg('only')?.split(',').map((x) => x.trim()).filter(Boolean);
+    const todo = s.shots.filter((x) => x.scene && (!only || only.includes(x.id) || only.includes(x.scene!)));
+    if (!todo.length) die(only ? `no shot with a scene matches ${only.join(',')}` : 'no shot has a "scene" yet');
+    const proj = resolve((ch as {explainer?: {scenes?: string}}).explainer?.scenes ?? 'scenes');
+    if (!existsSync(join(proj, 'package.json'))) die(`no Remotion project at ${proj} (package.json): make one there, or set explainer.scenes in channel.yaml`);
+    const bin = join(proj, 'node_modules', '.bin', process.platform === 'win32' ? 'remotion.cmd' : 'remotion');
+    if (!existsSync(bin)) die(`Remotion is not installed in ${proj}: run npm install there once`);
+    const entry = ['src/index.ts', 'src/index.tsx', 'src/index.js'].find((e) => existsSync(join(proj, e))) ?? die(`no src/index.ts in ${proj}`);
+    const times = new Map((readJson(f.times) as [string, number, number][]).map(([id, a, b]) => [id, [a, b] as const]));
+    const words: [string, number][] = [];
+    if (existsSync(f.alignment)) {
+      const al = readJson(f.alignment) as Alignment;
+      let cur = '', t0 = 0;
+      al.characters.forEach((c, i) => {
+        if (/\s/.test(c)) { if (cur) words.push([cur, t0]); cur = ''; return; }
+        if (!cur) t0 = al.character_start_times_seconds[i];
+        cur += c;
+      });
+      if (cur) words.push([cur, t0]);
+    }
+    for (const sh of todo) {
+      const span = times.get(sh.id) ?? die(`shot ${sh.id} has no timing: vp explainer times ${slug}`);
+      const duration = Math.round((span[1] - span[0]) * 1000) / 1000;
+      const props = {shot: sh.id, duration, words: words.filter(([, t]) => t >= span[0] && t < span[1]).map(([w, t]) => [w, Math.round((t - span[0]) * 1000) / 1000])};
+      // Remotion refuses a sequence folder whose name looks like it has an extension (x.rendering): a plain suffix.
+      const out = resolve(f.dir, 'scenes', sh.scene!), tmp = `${out}-rendering`;
+      rmSync(tmp, {recursive: true, force: true});
+      console.log(`== ${sh.scene} (shot ${sh.id}, ${duration.toFixed(1)} s)`);
+      const r = spawnSync(bin, ['render', entry, sh.scene!, tmp, '--sequence', '--image-format=png', '--gl=angle', '--concurrency=4', `--props=${JSON.stringify(props)}`], {cwd: proj, stdio: 'inherit'});
+      if (r.status !== 0) { rmSync(tmp, {recursive: true, force: true}); die(`Remotion could not render ${sh.scene} (exit ${r.status})`); }
+      // Swap in only when the whole render worked: a stopped render keeps the old frames.
+      rmSync(out, {recursive: true, force: true});
+      renameSync(tmp, out);
+      console.log(`  ${readdirSync(out).filter((x) => x.endsWith('.png')).length} frames -> ${relative(process.cwd(), out)}`);
+    }
+    console.log(`ok ${todo.length} scene${todo.length > 1 ? 's' : ''} rendered`);
+    break;
+  }
+  case 'audit': {
+    // One round of the blind audit: sampled frames and sheets of the final video, then fresh auditors (no other context).
+    if (!existsSync(f.video)) die(`no final video yet (${f.video}): build it first`);
+    const s = shotList();
+    const round = Number(arg('round') ?? 1);
+    if (!Number.isInteger(round) || round < 1 || round > 20) die('--round 1-20');
+    const dir = resolve(f.dir, 'audit', `round-${round}`), frames = join(dir, 'frames');
+    const panel = Math.min(5, Math.max(1, Number((ch as {standard?: {audit?: {panel?: number}}}).standard?.audit?.panel ?? 3)));
+    const seconds = Number(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f.video], {encoding: 'utf8'}).stdout) || 0;
+    if (!seconds) die(`could not read the length of ${f.video}`);
+    const every = sampleEvery(seconds);
+    // Keep the video this round saw (a copy-on-write clone where the disk can), so the loops can be watched side by side.
+    mkdirSync(dirname(f.auditVideo(round)), {recursive: true});
+    copyFileSync(f.video, f.auditVideo(round), fsConstants.COPYFILE_FICLONE);
+    mkdirSync(frames, {recursive: true});
+    for (const x of readdirSync(frames)) if (x.endsWith('.png')) rmSync(join(frames, x));
+    const ff = (a: string[]) => { const r = spawnSync('ffmpeg', ['-v', 'error', '-y', ...a], {stdio: 'inherit'}); if (r.status !== 0) die('ffmpeg failed'); };
+    ff(['-i', f.video, '-vf', `fps=1/${every},scale=1280:720`, join(frames, 't%03d.png')]);
+    const count = readdirSync(frames).filter((x) => x.endsWith('.png')).length;
+    const sheets: string[] = [];
+    for (let i = 0; i * 36 < count; i++) {
+      const sh = join(dir, `sheet-${i + 1}.png`);
+      ff(['-start_number', String(i * 36 + 1), '-i', join(frames, 't%03d.png'), '-frames:v', '1', '-vf', 'scale=320:180,tile=6x6', sh]);
+      sheets.push(sh);
+    }
+    console.log(`${count} frames (one every ${every} s), ${sheets.length} sheets -> ${dir}`);
+    const narration = s.shots.map((x) => x.line.trim()).join(' ');
+    const bin = agentBin('claude', resolve('..'));
+    const t0 = Date.now();
+    const runs = await Promise.all(Array.from({length: panel}, (_, i) => {
+      const id = String.fromCharCode(97 + i), scratch = join(dir, `extra-${id}`);
+      const brief = auditorBrief({seconds, every, frames, count, sheets, video: f.video, scratch, narration, round, earlier: round > 1 ? 'yes' : undefined});
+      writeFileSync(join(dir, `brief-${id}.md`), brief);
+      console.log(`  auditor ${id}: looking…`);
+      return new Promise<{id: string; ok: boolean; text: string}>((ok) => {
+        const p = spawn(bin, ['-p', brief, '--output-format', 'text', '--allowedTools', 'Read,Glob,Bash(ffmpeg:*),Bash(ffprobe:*)', '--add-dir', dir], {cwd: dir, env: claudeEnv(process.env)});
+        let out = '', err = '';
+        const kill = setTimeout(() => p.kill('SIGTERM'), 20 * 60_000);
+        p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (err += d));
+        p.on('close', (code) => { clearTimeout(kill); ok({id, ok: code === 0 && !!out.trim(), text: code === 0 ? out.trim() : `${out}\n${err}`.trim()}); });
+        p.on('error', (e) => { clearTimeout(kill); ok({id, ok: false, text: e.message}); });
+      });
+    }));
+    const good = runs.filter((r) => r.ok);
+    for (const r of runs) {
+      if (r.ok) writeFileSync(join(dir, `report-${r.id}.md`), r.text + '\n');
+      console.log(`  auditor ${r.id}: ${r.ok ? 'report written' : `failed: ${r.text.slice(0, 200)}`}`);
+    }
+    if (good.length < Math.min(2, panel)) die(`only ${good.length} of ${panel} auditors answered: nothing to go on`);
+    const scores = panelScores(good.map((r) => r.text));
+    const summary = {round, overall: Number.isFinite(scores.overall) ? scores.overall : undefined, scores, reports: good.map((r) => `audit/round-${round}/report-${r.id}.md`), at: new Date().toISOString()};
+    writeFileSync(join(dir, 'summary.json'), JSON.stringify(summary, null, 1) + '\n');
+    // The loop's record (the studio keeps loops and phase; a CLI run without a loop just adds the round).
+    const loopF = f.auditLoop;
+    const loop: AuditLoop = existsSync(loopF) ? readJson(loopF) : {loops: 0, round, phase: 'done', rounds: [], at: new Date().toISOString()};
+    loop.rounds = [...loop.rounds.filter((r) => r.round !== round), summary].sort((a, b) => a.round - b.round);
+    writeFileSync(loopF, JSON.stringify(loop, null, 1) + '\n');
+    appendCostEntry(ledger, {at: new Date().toISOString(), provider: 'claude-plan', kind: 'audit', slug, lang, scene: `audit round ${round}`, seconds: Math.round((Date.now() - t0) / 1000), usd: 0});
+    console.log(`ok round ${round}: ${good.length} reports, overall ${summary.overall ?? '?'} (median)${Object.entries(scores).filter(([k]) => k !== 'overall').map(([k, v]) => `, ${k} ${v}`).join('')}`);
+    break;
+  }
+  case 'music': {
+    // The library: audio files under music/ with music/library.json saying where each came from and its licence.
+    const lib = resolve('music'), libF = join(lib, 'library.json');
+    type Track = {file: string; title?: string; source?: string; url?: string; licence?: string; credit?: string; mood?: string};
+    const known: Track[] = existsSync(libF) ? (readJson(libF).tracks ?? []) : [];
+    const meta = (file: string) => known.find((t) => t.file === file) ?? {file};
+    const seconds = (p: string) => { const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', p], {encoding: 'utf8'}); return Math.round(Number(r.stdout) || 0); };
+    const use = (file: string) => {
+      const t = meta(file);
+      writeFileSync(f.music, JSON.stringify({file: `music/${file}`, title: t.title ?? basename(file).replace(/\.[^.]+$/, ''), ...(t.source ? {source: t.source} : {}), ...(t.url ? {url: t.url} : {}),
+        ...(t.licence ? {licence: t.licence} : {}), ...(t.credit ? {credit: t.credit} : {}), at: new Date().toISOString()}, null, 1) + '\n');
+      console.log(`ok the soundtrack is music/${file}${t.credit ? ` (credit in the description: ${t.credit})` : ''}`);
+    };
+    if (arg('make') !== undefined) {
+      const brief = arg('make')!.trim();
+      if (!brief) die('--make "<what the music should feel like>"');
+      const secs = Math.min(600, Math.max(30, Number(arg('seconds') ?? 180)));
+      if (!flag('confirm')) die(`a ${secs}-second track from ElevenLabs Music is paid: add --confirm (the studio does this on your click)`);
+      const key = process.env.ELEVENLABS_API_KEY || die('no ELEVENLABS_API_KEY: add it in the studio (Setup, Keys) or the channel .env');
+      const r = await fetch(`${process.env.ELEVENLABS_API_BASE ?? 'https://api.elevenlabs.io'}/v1/music?output_format=mp3_44100_128`, {method: 'POST', headers: {'xi-api-key': key, 'content-type': 'application/json'},
+        body: JSON.stringify({prompt: `${brief}. Instrumental background score for a narrated documentary explainer: steady, no vocals, no sudden drops, loops cleanly.`, music_length_ms: secs * 1000, force_instrumental: true})});
+      if (r.status === 402) die('ElevenLabs says payment required: music needs a paid plan');
+      if (!r.ok) die(`ElevenLabs ${r.status}: ${(await r.text()).slice(0, 300)}`);
+      const file = `made/${slug}-${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}.mp3`;
+      mkdirSync(join(lib, 'made'), {recursive: true});
+      writeFileSync(join(lib, file), Buffer.from(await r.arrayBuffer()));
+      const track: Track = {file, title: `Made for ${slug}: ${brief.slice(0, 60)}`, source: 'ElevenLabs Music', licence: 'ElevenLabs paid plan (generated for this channel)', mood: brief.slice(0, 200)};
+      writeFileSync(libF, JSON.stringify({tracks: [...known, track]}, null, 1) + '\n');
+      appendCostEntry(ledger, {at: new Date().toISOString(), provider: 'elevenlabs', kind: 'music', slug, lang, seconds: secs, model: 'music_v1'});
+      use(file);
+      break;
+    }
+    if (arg('use')) {
+      const file = arg('use')!.replace(/^music\//, '');
+      if (file.includes('..') || !existsSync(join(lib, file))) die(`no music/${file}`);
+      use(file);
+      break;
+    }
+    if (!existsSync(lib)) die('no music/ folder in the channel yet: download tracks into music/ and note each one in music/library.json ({"tracks": [{"file", "title", "source", "url", "licence", "credit"}]})');
+    const files = readdirSync(lib, {recursive: true, encoding: 'utf8'}).filter((x) => /\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(x)).sort();
+    if (!files.length) die('music/ has no audio files yet');
+    const rows = files.map((x) => ({...meta(x), seconds: seconds(join(lib, x))}));
+    if (flag('json')) console.log(JSON.stringify(rows, null, 1));
+    else for (const t of rows) console.log(`${t.file}  ${Math.floor(t.seconds / 60)}:${String(t.seconds % 60).padStart(2, '0')}  ${t.licence ?? '(licence not noted: ask the owner where it came from)'}${t.credit ? `  credit: ${t.credit}` : ''}${t.mood ? `  · ${t.mood}` : ''}`);
+    break;
+  }
   default: die(`vp explainer: unknown "${sub}" (vp explainer --help)`);
 }
 
@@ -179,7 +404,7 @@ function cost(kind: 'voice' | 'audition', chars: number, voice: string) {
   appendCostEntry(ledger, {at: new Date().toISOString(), provider: 'elevenlabs', kind, slug: kind === 'voice' ? slug : 'audition', lang, voice, chars, credits: chars, model: 'eleven_multilingual_v2'});
 }
 async function tts(text: string, voice: string): Promise<{audio_base64: string; alignment: Alignment}> {
-  const key = process.env.ELEVENLABS_API_KEY ?? die('no ELEVENLABS_API_KEY: add it in the studio (Setup, Keys) or the channel .env');
+  const key = process.env.ELEVENLABS_API_KEY || die('no ELEVENLABS_API_KEY: add it in the studio (Setup, Keys) or the channel .env');
   const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}/with-timestamps?output_format=mp3_44100_128`, {
     method: 'POST', headers: {'xi-api-key': key, 'content-type': 'application/json'}, body: JSON.stringify({text, model_id: 'eleven_multilingual_v2'})});
   if (r.status === 402) die('ElevenLabs says payment required: library voices need a paid plan (premade voices work on the free plan)');

@@ -9,12 +9,28 @@ export type {StepView} from '../explainer/progress';
 export type PickOption = {id: string; title: string; body?: string; note?: string; recommended?: boolean; image?: string; audio?: string; video?: string;
   /** Voice step: the ElevenLabs voice this option uses (picking it makes the paid full voice). */
   voice?: string;
+  /** Soundtrack step: a brief for a new ElevenLabs Music track (picking it makes the paid track). */
+  music?: string;
+  /** Format step (start of a video): the video format to use (templates/formats/<id>): picking it sets it up. */
+  format?: string;
   /** Review step: picking it approves the video as it is. */
-  approve?: boolean};
+  approve?: boolean;
+  /** Audit step: how many loops of blind audit and fixes to run (0 = skip the audit). */
+  audit?: number};
 export type ShowItem = {path: string; caption?: string; kind?: 'image' | 'video' | 'audio'};
+/** Long steps Claude hands to the studio instead of waiting on them in its own shell. */
+/** One layer of a shot on the image review board: painted pictures can be repainted; photos, scenes and overlays are shown in place. */
+export type BoardLayer = {kind: 'picture' | 'reveal' | 'scene' | 'photo'; path?: string; image?: string; label: string; paintable: boolean; alsoIn?: string[]; earlier?: string[]; job?: {id: string; status: string}};
+export type BoardShot = {id: string; n: number; line: string; picture?: string; preview?: string; layers: BoardLayer[]};
+/** The Images step's review board: every shot in order with its layers, the composed still, and the owner's approval. */
+export type ImagesBoard = {approved: boolean; ready: boolean; previews?: {id: string; status: string}; shots: BoardShot[]};
+export type RunTool = 'build' | 'draft' | 'images' | 'shorts' | 'sheet' | 'scenes';
+export const RUN_TOOLS: RunTool[] = ['build', 'draft', 'images', 'shorts', 'sheet', 'scenes'];
 export type ChatBlock =
   | {kind: 'pick'; step?: string; question?: string; options: PickOption[]; picked?: string}
   | {kind: 'show'; items: ShowItem[]}
+  /** Claude asks the studio to run a long step as a job (under Running for you); the studio wakes Claude when it ends. */
+  | {kind: 'run'; tool: RunTool; only?: string; job?: string; error?: string}
   | {kind: 'publish'; title: string; description: string; tags: string[]; thumbnails: string[]; playlist?: string; schedule?: string; sent?: {job: string; at: string; schedule?: string}};
 export type ChatMessage = {
   id: string; role: 'you' | 'claude' | 'studio'; at: string; text: string;
@@ -25,6 +41,12 @@ export type ChatMessage = {
   status?: 'thinking' | 'done' | 'failed';
   /** While Claude works: what it is doing now, and the last few things it did. */
   progress?: string; trail?: string[];
+  /** What Claude did while answering: the owner's words, and the command or file behind it (shown on request). */
+  log?: {say: string; cmd?: string}[];
+  /** The owner's message waits for Claude's current answer; it is sent when that answer ends. */
+  queued?: boolean; tz?: string;
+  /** Sent while Claude was working: it joined that answer. */
+  added?: boolean;
   blocks?: ChatBlock[];
   /** The owner pointed at a moment of the video ("0:29"). */
   about?: string;
@@ -41,6 +63,11 @@ export type ToolJob = {id: string; slug: string; label: string; command: string;
 
 /** One step, as the step panel shows it: what it holds now, and the owner's earlier picks for it. */
 export type StepDetail = {id: string; name: string; text?: string; audio?: string; image?: string; video?: string; images?: string[];
+  /** The pick that holds now. */
+  picked?: string;
+  /** Audit step: each round's video, panel score and what Claude changed after it, to compare the loops. */
+  rounds?: {round: number; video?: string; overall?: number; fixes?: string; last?: boolean}[];
+  videos?: string[];
   versions: {title: string; at: string}[]; from: string[]; feeds: string[]; redoes: string[]};
 
 export type VideoView = {
