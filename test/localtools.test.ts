@@ -11,7 +11,10 @@ test('portable Python: a uv build for each supported computer', () => {
   assert.equal(uvAsset('win32', 'x64'), null);
 });
 
-test('everything installs inside the workspace: no system paths, no sudo', () => {
+// Windows has no in-workspace install yet (the start command is macOS and Linux): its Setup keeps the old checks.
+const unix = {skip: process.platform === 'win32' ? 'macOS and Linux only' : false};
+
+test('everything installs inside the workspace: no system paths, no sudo', unix, () => {
   const ws = mkdtempSync(join(tmpdir(), 'ws-'));
   const steps = installSteps(ws, '/opt/node/bin/node', join(ws, '.studio', 'platform'));
   for (const s of steps) {
@@ -24,7 +27,7 @@ test('everything installs inside the workspace: no system paths, no sudo', () =>
   assert.ok(existsSync(join(ws, '.studio', 'tools', 'package.json')));
 });
 
-test('the studio uses the workspace programs first', () => {
+test('the studio uses the workspace programs first', unix, () => {
   const ws = mkdtempSync(join(tmpdir(), 'ws-'));
   assert.equal(toolsEnv(ws, {PATH: '/usr/bin'}).PATH, '/usr/bin');
   const t = join(ws, '.studio', 'tools', 'node_modules');
