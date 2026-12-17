@@ -413,3 +413,11 @@ button.pic:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 .lib-drawer > .scrim { flex: 1; }
 @media (max-width: 900px) { .with-lib > .lib { display: none; } }
 @media (min-width: 901px) { .lib-btn.home { display: none; } }
+
+/* Templates */
+.tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.tpl-card { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; text-decoration: none; }
+.tpl-card:hover { background: var(--sf2); }
+.tpl-pics { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; border-radius: 10px; overflow: hidden; min-height: 60px; align-items: center; }
+.tpl-pics img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
+.tpl-pics.big { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }

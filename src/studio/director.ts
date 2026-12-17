@@ -7,7 +7,9 @@ import {RUN_TOOLS, type ChatBlock, type PickOption} from './api-types';
 
 export type DirectorInput = {slug: string; videosDir: string; outDir: string; platform: string; vp: string; text: string; first: boolean; about?: string; now: string; timeZone?: string; files: string[]; rail?: string;
   /** The video is an episode of a series (series/<id>/): its bible is read first and kept true. */
-  series?: {id: string; title: string; episode?: number; bible: string; episodes: string[]}};
+  series?: {id: string; title: string; episode?: number; bible: string; episodes: string[]};
+  /** The video was started from a template: its copy (videos/<slug>/template.md) is the recipe. */
+  template?: string};
 
 /** The first message of a video's session carries the rules; later ones only the owner's words (the session remembers). */
 export const directorPrompt = (i: DirectorInput) => {
@@ -20,6 +22,7 @@ export const directorPrompt = (i: DirectorInput) => {
     `Run the tools as: ${i.vp} explainer <command> ${i.slug} (and ${i.vp} explainer --help). Renders land in ${i.outDir}/${i.slug}/.`,
     `Files already in ${dir}/: ${i.files.join(', ') || 'none (a new video)'}. Continue from the first step that is not done.${i.rail ? ` The studio's rail: ${i.rail}` : ''}`,
     ...(i.series ? [seriesRule(i.series)] : []),
+    ...(i.template ? [templateRule(i.template)] : []),
     'Work until you need the owner, then stop with one short message and, when it is a choice, one pick block. Do the "auto" steps without asking.',
     RUN_RULE,
     'Never spend money, upload, commit or push, and never edit picks.json: the owner\'s clicks in the studio do those.',
@@ -27,6 +30,10 @@ export const directorPrompt = (i: DirectorInput) => {
     `The owner says: ${msg}`,
   ].join('\n\n');
 };
+
+/** A video made from a template follows it: format, look, voice, music, pacing, structure and rules. */
+export const templateRule = (file: string) =>
+  `This video follows the template in ${file}: read it before the topic step. Use its format, look, voice, music, pacing, structure and rules unless the owner asks otherwise, and offer its choices first in each pick. A series bible, when there is one, wins where the two differ.`;
 
 /** An episode keeps the series' hero, format and recurring elements, and adds itself to the story so far. */
 export const seriesRule = (x: NonNullable<DirectorInput['series']>) =>

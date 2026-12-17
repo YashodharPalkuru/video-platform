@@ -10,6 +10,7 @@ import {Setup} from './views/Setup';
 import {AnalyticsPage} from './views/Analytics';
 import {NewChannel} from './views/NewChannel';
 import {Library} from './parts/Library';
+import {Templates} from './views/Templates';
 import type {StudioInfo} from '../../src/studio/api-types';
 
 type Toast = {text: string; err?: boolean} | null;
@@ -109,6 +110,7 @@ export function App() {
             <a className="brand" href={href({channel: chId})}><span className="dot" /><b>Studio</b></a>
             <nav className="nav" aria-label="Studio">
               <a className="mono" href={href({channel: chId})} aria-current={page === 'videos' ? 'page' : undefined}>Videos</a>
+              <a className="mono" href={href({page: 'templates'})} aria-current={page === 'templates' ? 'page' : undefined}>Templates</a>
               <a className="mono" href={href({page: 'analytics', channel: chId})} aria-current={page === 'analytics' ? 'page' : undefined}>Analytics</a>
               <a className="mono" href={href({page: 'setup', channel: chId})} aria-current={page === 'setup' || page === 'new-channel' ? 'page' : undefined}>Setup</a>
             </nav>
@@ -163,6 +165,7 @@ export function App() {
           : !ws ? <div className="empty">Loading…</div>
           : page === 'setup' ? <Setup channel={chId} />
           : page === 'new-channel' ? <NewChannel />
+          : page === 'templates' ? <Templates id={r.template} from={r.template === '_from' && r.channel && r.slug ? {channel: r.channel, slug: r.slug} : undefined} />
           : page === 'analytics' ? (chId ? <AnalyticsPage channel={chId} /> : <NoChannel />)
           : !chId ? <NoChannel />
           : r.slug ? <Video key={`${chId}/${r.slug}`} channel={chId} slug={r.slug} />

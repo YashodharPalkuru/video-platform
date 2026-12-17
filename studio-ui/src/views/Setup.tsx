@@ -8,6 +8,7 @@ import {api} from '../api';
 import {errText, useStudio} from '../App';
 import {go, href} from '../route';
 import {Icon} from '../icons';
+import {Storage} from '../parts/Storage';
 import {DICTATION_LANGS, getDictationLang, NO_SPEECH_HINT, setDictationLang, speechUsable} from '../parts/Dictation';
 
 const CLAUDE = [{v: 'opus', l: 'Claude Opus'}, {v: 'sonnet', l: 'Claude Sonnet'}, {v: 'haiku', l: 'Claude Haiku'}, {v: 'account', l: 'Claude (your default)'}];
@@ -131,6 +132,8 @@ export function Setup({channel}: {channel?: string}) {
         {setup ? <span className="mono sm" style={{overflowWrap: 'anywhere'}}>video-platform {setup.platformVersion} · {setup.workspace}</span> : null}
         <div><button className="btn sm" onClick={() => api.setup(true).then(setSetup, (e) => toast(errText(e), true))}>Check again</button></div>
       </section>
+
+      <Storage />
 
       <section className="panel">
         <h2>Talk instead of type</h2>
