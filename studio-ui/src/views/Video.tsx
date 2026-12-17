@@ -98,6 +98,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
       </aside>
       <Grip label="Resize the steps" value={railW} min={RAIL_MIN} max={RAIL_MAX} reset={RAIL_DEFAULT} set={(w) => setRailW(clampRail(w))} dir={1} className="rail-grip" />
 
+      <div className="v-title">{v.title}</div>
       <main className="work">
         {v.dropped ? (
           <div className="dropped-bar"><span>Dropped {new Date(v.dropped.at).toLocaleDateString()}{v.dropped.reason ? `: ${v.dropped.reason}` : ''}. It is hidden from Home and the library.</span>
@@ -402,7 +403,7 @@ function StepTools({v, channel, slug, step, act, comment, openPanel, onVoice, fi
         <video ref={player} src={file(movie)} controls preload="metadata" playsInline>{v.files.captions ? <track kind="captions" src={file(v.files.captions)} default /> : null}</video>
         <div className="bar"><button className="btn sm" onClick={() => { const t = player.current?.currentTime ?? 0; player.current?.pause(); comment(clock(t)); }}>Comment at this moment</button></div>
       </div>) : null}
-    {panel('qa') ? <button className="btn sm" style={{alignSelf: 'flex-start'}} onClick={() => openPanel(panel('qa')!)}>Automatic checks (QA)</button> : null}
+    {panel('qa') ? <button className="btn sm" style={{alignSelf: 'flex-start'}} onClick={() => openPanel(panel('qa')!)}>Open the automatic checks (QA)</button> : null}
   </>);
   if (step === 'publish') return v.youtube ? (<>
     <YouTubeCard key={v.youtube.videoId} channel={channel} slug={slug} onOpen={() => setYt(true)} />

@@ -407,7 +407,8 @@ export function Dashboard({channel}: {channel: string}) {
         </section>
         <section className="panel" style={{gap: 12}}>
           <div className="row" style={{justifyContent: 'space-between'}}><h2>Where {month}'s money went</h2><Src>Ledger</Src></div>
-          <div className="stack-bar" role="img" aria-label={`${usd(d.costs.spentUsd)} in total`}>{d.costs.lines.filter((l) => l.usd > 0).map((l, i) => <span key={l.label} style={{width: `${(l.usd / spentMax) * 100}%`, background: ['var(--ink)', 'var(--ink2)', 'var(--line)'][i] ?? 'var(--line)'}} title={`${l.label} ${usd(l.usd)}`} />)}</div>
+          {d.costs.spentUsd > 0 ? null : <span className="muted" style={{fontSize: 14}}>Nothing paid yet this month.</span>}
+          <div className="stack-bar" hidden={!(d.costs.spentUsd > 0)} role="img" aria-label={`${usd(d.costs.spentUsd)} in total`}>{d.costs.lines.filter((l) => l.usd > 0).map((l, i) => <span key={l.label} style={{width: `${(l.usd / spentMax) * 100}%`, background: ['var(--ink)', 'var(--ink2)', 'var(--line)'][i] ?? 'var(--line)'}} title={`${l.label} ${usd(l.usd)}`} />)}</div>
           <div>{d.costs.lines.map((l) => <div key={l.label} className="kv"><span style={{display: 'flex', flexDirection: 'column', gap: 2}}>{l.label}<span className="muted" style={{fontSize: 13}}>{l.detail}</span></span><b className="num">{usd(l.usd)}</b></div>)}</div>
           <span className="muted sm">Claude and images run on your plans, so they show as $0.</span>
         </section>

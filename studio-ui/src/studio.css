@@ -773,3 +773,38 @@ select.input, .setup-body select { appearance: none; -webkit-appearance: none; p
 /* The menu button holds its place on every page, so the wordmark never moves (Home shows the library already). */
 @media (min-width: 901px) { .lib-btn.nav-only { display: flex; } .lib-btn.home { display: flex; visibility: hidden; } }
 .rail .progress, .rail .head { flex: none; }
+/* ---- Audit round 3 ---- */
+/* The chat ends above the composer with a clear fade, never sliced by it. */
+.bottom { padding-top: 36px; background: linear-gradient(transparent, var(--bg) 32px); }
+.work > .bottom::before { display: none; }
+.msgs { padding-bottom: 8px; }
+/* Red means "your turn" too. */
+.lib-v .dot.turn { background: var(--acc); }
+/* The menu button sits in the same place on every page, Home included. */
+@media (min-width: 901px) { .lib-btn.home { visibility: visible; } }
+/* The video's title: in the header on big screens, above the steps below that. */
+.v-title { display: none; }
+@media (max-width: 1199px) {
+  .v-title { display: block; flex: 1 1 100%; order: -1; padding: 12px 16px 0; font: 600 15px/1.35 'Space Grotesk', Inter, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .video > .v-title + * { }
+}
+@media (min-width: 901px) and (max-width: 1199px) { .v-title { position: absolute; left: -9999px; } }
+@media (max-width: 900px) {
+  .rail { scroll-snap-type: x proximity; -webkit-mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 28px), transparent); }
+  .rail .step { scroll-snap-align: center; }
+  .lane.steppanel { padding-bottom: max(28px, env(safe-area-inset-bottom)); }
+}
+/* Popovers and sheets: the card surface in both themes, one shadow. */
+.pop { background: var(--sf); border-color: var(--line); box-shadow: var(--shadow); }
+.run-pop .job { background: var(--sf2); }
+[data-theme="light"] .sheet-scrim, [data-theme="light"] .pop-scrim { background: rgba(0,0,0,.35) !important; }
+@media (min-width: 901px) { [data-theme="light"] .pop-scrim { background: transparent !important; } }
+/* Light theme: stronger secondary marks. */
+[data-theme="light"] { --ls: #6b6b6b; --ink2: #4d4d4d; }
+.step.locked { opacity: .6; }
+/* Text fields inside cards. */
+[data-theme="light"] .card textarea, [data-theme="light"] .todo-row textarea { background: #fff; border-color: var(--line); }
+/* Big monitors: opening a step does not squeeze the steps. */
+@media (min-width: 1600px) { .video.pane-open > .rail { flex-basis: calc(var(--rail-w, 250px) + 60px); } }
+/* Links in tables: underline on hover only. */
+table.t a { text-decoration: none; } table.t a:hover { text-decoration: underline; }

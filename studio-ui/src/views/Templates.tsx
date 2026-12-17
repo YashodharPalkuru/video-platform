@@ -24,7 +24,7 @@ export function Templates({id, from, example, defaultChannel}: {id?: string; fro
           <h1>Templates</h1>
           <p className="muted" style={{margin: 0, maxWidth: 640}}>A template is the recipe for a kind of video: format, look, voice, music, pacing, structure and rules. Every channel here can use it, and New video lets you pick one.</p>
         </div>
-        {!remote && !id?.startsWith('_') ? <a className="btn sm inv" href={href({page: 'templates', template: '_new'})}><Icon name="plus" size={14} /> New template</a> : null}
+        {!remote && !id?.startsWith('_') && !list?.length ? <a className="btn sm inv" href={href({page: 'templates', template: '_new'})}><Icon name="plus" size={14} /> New template</a> : null}
       </div>
       {id === '_new' || id === '_from' || id === '_example' ? <NewTemplate from={id === '_from' ? from : undefined} example={id === '_example' ? example : undefined} channel={defaultChannel} onSaved={(t) => { void load(); go({page: 'templates', template: t.id}); }} />
         : id ? <TemplateView id={id} remote={remote} onSaved={() => void load()} />
