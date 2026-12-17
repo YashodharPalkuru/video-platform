@@ -19,6 +19,7 @@ import {claudeStatus, machineChecks} from '../src/studio/setup';
 import {hostOs, INSTALL} from '../src/host/os';
 import {addWorkspace, readConfig, registerChannel, summarize} from '../src/studio/workspaces';
 import {tailscaleInfo} from '../src/host/remote';
+import {renderSVG} from 'uqr';
 import {serviceState} from '../src/studio/service';
 
 export type SetupJob = {label: string; status: 'running' | 'done' | 'failed'; log: string[]};
@@ -45,6 +46,8 @@ const runJob = (label: string, steps: {cmd: string; args: string[]; cwd?: string
 
 const ghOk = () => spawnSync('gh', ['auth', 'status'], {encoding: 'utf8'}).status === 0;
 
+/** Tailscale's "turn on HTTPS for your tailnet" link, from the last publish that needed it. */
+let enableLink: string | undefined;
 /** The launcher's own details, for switching the service's mode. */
 let ctx: {node: string; vp: string; port: number} | null = null;
 export const setupContext = (c: {node: string; vp: string; port: number}) => { ctx = c; };
@@ -54,7 +57,11 @@ export const tailscaleState = (port: number) => {
   const installed = existsSync('/Applications/Tailscale.app') || spawnSync('tailscale', ['version']).status === 0;
   const ts = installed ? tailscaleInfo(port) : null;
   const svc = serviceState();
-  return {installed, signedIn: !!ts?.online, host: ts?.host, owner: ts?.owner, url: ts?.served, on: !!svc.spec?.remote, service: svc.installed, os: hostOs()};
+  const url = ts?.served;
+  // The QR opens the hosted setup page with the address in its #fragment (never sent to a server): the phone keeps it.
+  const link = url ? `${process.env.VP_STUDIO_SETUP_URL ?? 'https://yashodharpalkuru.github.io/studio-setup/'}#studio=${encodeURIComponent(url)}` : undefined;
+  return {installed, signedIn: !!ts?.online, host: ts?.host, owner: ts?.owner, url, link, qr: link ? renderSVG(link, {border: 2, pixelSize: 5}) : undefined,
+    on: !!svc.spec?.remote, service: svc.installed, os: hostOs(), enable: ts?.served ? undefined : enableLink};
 };
 
 export const setupState = (running: boolean) => {
@@ -95,6 +102,16 @@ export const setupAction = async (what: string, body: Record<string, unknown>, o
     return {repos: JSON.parse(r.stdout)};
   }
   if (what === 'pick') return pickFolder();
+  if (what === 'publish') {
+    if (!ctx) throw new Error('not running under the launcher');
+    const ts = tailscaleInfo(ctx.port);
+    if (!ts?.online) throw new Error('sign in to Tailscale on this computer first');
+    const r = await new Promise<string>((ok) => { const c = spawn(ts.bin, ['serve', '--bg', String(ctx!.port)], {stdio: ['ignore', 'pipe', 'pipe']}); let t = ''; c.stdout.on('data', (d) => (t += d)); c.stderr.on('data', (d) => (t += d)); const k = setTimeout(() => c.kill(), 20000); c.on('exit', () => { clearTimeout(k); ok(t); }); c.on('error', (e) => ok(e.message)); });
+    enableLink = r.match(/https:\/\/login\.tailscale\.com\/f\/serve\S*/)?.[0];
+    const served = tailscaleInfo(ctx.port)?.served;
+    if (served) enableLink = undefined;
+    return {ok: !!served, url: served, enable: enableLink};
+  }
   if (what === 'tailscale') {
     const d = String(body.do);
     if (d === 'get') {
@@ -214,12 +231,13 @@ export const setupPage = () => `<!doctype html>
       const st = !t.installed ? ['', 'Not installed', '<button data-ts="get">Get Tailscale</button>', 'Free; opens the App Store. Then install the Tailscale app on your phone too.']
         : !t.signedIn ? ['no', 'Installed, not signed in', '<button data-ts="open">Open Tailscale to sign in</button>', 'Sign in with Google, GitHub or Apple, and with the same account in the Tailscale app on your phone.']
         : !t.on ? ['', 'Signed in as ' + esc(t.owner || t.host), '<button data-ts="on">Turn on</button>', 'The studio restarts in Tailscale mode and gets an https address that works only on your signed-in devices.']
-        : ['ok', 'On', '<button data-ts="off">Turn off</button>', t.url ? 'Open on your phone: <a href="' + esc(t.url) + '" style="color:inherit"><code>' + esc(t.url) + '</code></a>' : 'On, but not published yet: run <code>tailscale serve --bg 4330</code>'];
-      $('ts').innerHTML = '<div class="row"><span class="dot ' + st[0] + '"></span><div class="grow">' + st[1] + '<div class="sub">' + st[3] + '</div></div>' + ((!t.service && /data-ts="o[nf]/.test(st[2])) ? '<span class="sub">needs the studio service</span>' : st[2]) + '</div>';
+        : t.url ? ['ok', 'On: open it on your other devices', '<button data-ts="off">Turn off</button>', '<a href="' + esc(t.url) + '" style="color:inherit"><code>' + esc(t.url) + '</code></a><br>On a phone or tablet with Tailscale signed in, scan this to open it (the page remembers it):<div style="background:#fff;display:inline-block;padding:6px;border-radius:10px;margin-top:8px">' + (t.qr || '') + '</div>']
+        : ['no', 'On, but the address is not published yet', '<button data-ts="publish">Publish address</button>', t.enable ? 'Tailscale needs HTTPS turned on for your account once: <a href="' + esc(t.enable) + '" target="_blank" style="color:inherit">turn it on here</a>, then press Publish address.' : 'Press Publish address.'];
+      $('ts').innerHTML = '<div class="row"><span class="dot ' + st[0] + '"></span><div class="grow">' + st[1] + '<div class="sub">' + st[3] + '</div></div>' + ((!t.service && /data-ts="(on|off|publish)/.test(st[2])) ? '<span class="sub">needs the studio service</span>' : st[2]) + '</div>';
       document.querySelectorAll('[data-ts]').forEach((b) => b.onclick = async () => {
         if (b.dataset.ts === 'off' && !confirm('Turn off Tailscale mode? Phones go back to the Wi-Fi address.')) return;
         b.disabled = true; $('err').textContent = '';
-        try { const r = await post('tailscale', {do: b.dataset.ts}); if (r.restarting) { b.textContent = 'Restarting…'; await new Promise((ok) => setTimeout(ok, 9000)); } } catch (e) { $('err').textContent = e.message; }
+        try { const r = b.dataset.ts === 'publish' ? await post('publish') : await post('tailscale', {do: b.dataset.ts}); if (r.restarting) { b.textContent = 'Restarting…'; await new Promise((ok) => setTimeout(ok, 9000)); } } catch (e) { $('err').textContent = e.message; }
         load();
       });
     }
