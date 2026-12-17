@@ -1,5 +1,6 @@
 /** The library: the videos of a channel, so any one can be picked up again. Each series (playlist), then the single
- *  videos; within each, and the series among themselves, the most recently used first. Only videos: never folders. */
+ *  videos; within each, the ones in progress first, then the finished ones, each most recently used first; the series by
+ *  their most recently used video. Only videos: never folders. */
 import {useEffect, useState} from 'react';
 import type {SeriesSummary, VideoSummary} from '../../../src/studio/api-types';
 import {api} from '../api';
@@ -19,7 +20,8 @@ export function Library({channel, slug, onPick}: {channel: string; slug?: string
   const all = ch?.videos ?? [];
   const videos = all.filter((v) => !v.dropped);
   const dropped = all.filter((v) => v.dropped).sort((a, b) => (b.dropped!.at > a.dropped!.at ? 1 : -1));
-  const byUse = (a: VideoSummary, b: VideoSummary) => b.updated - a.updated;
+  // Videos being worked on first (most recently used first), finished ones after them.
+  const byUse = (a: VideoSummary, b: VideoSummary) => Number(!!a.done) - Number(!!b.done) || b.updated - a.updated;
   const inSeries = (id: string) => videos.filter((v) => v.series?.id === id).sort(byUse);
   const lastUse = (id: string) => Math.max(0, ...videos.filter((v) => v.series?.id === id).map((v) => v.updated));
   // a series known only from its videos (no series.yaml) still gets its group
@@ -54,8 +56,13 @@ export function Library({channel, slug, onPick}: {channel: string; slug?: string
 
 const Item = ({channel, v, on, ep, onPick}: {channel: string; v: VideoSummary; on: boolean; ep: boolean; onPick?: () => void}) => (
   <a className={`lib-v${on ? ' on' : ''}`} href={href({channel, slug: v.slug})} aria-current={on ? 'page' : undefined} onClick={onPick}>
-    <span className={`dot${v.busy ? ' rec' : v.waiting ? ' turn' : ''}`} aria-hidden />
+    {v.done && !v.busy ? <span className="lib-done" aria-hidden><Icon name="check" size={12} /></span> : <span className={`dot${v.busy ? ' rec' : v.waiting ? ' turn' : ''}`} aria-hidden />}
     <span className="lib-t">{ep && v.series?.episode ? <span className="lib-ep">{v.series.episode}</span> : null}{v.title}</span>
-    <span className={`lib-s${v.busy ? ' rec' : ''}`}>{v.dropped ? 'Dropped' : v.busy ? (v.job ?? 'Working') : v.waiting ? 'Your turn' : v.published ? (v.archived ? 'Published · renders on the drive' : 'Published') : v.now ?? 'Done'}</span>
+    <span className={`lib-s${v.busy ? ' rec' : ''}`}>{v.dropped ? 'Dropped' : v.busy ? (v.job ?? 'Working') : v.done ? doneText(v) : v.waiting ? 'Your turn' : v.now ?? 'Done'}</span>
   </a>
 );
+
+const day = (at?: string) => at ? new Date(at).toLocaleDateString(undefined, {day: 'numeric', month: 'short'}) : '';
+const doneText = (v: VideoSummary) => v.done!.by === 'published'
+  ? `Published${v.done!.at ? ` ${day(v.done!.at)}` : ''}${v.archived ? ' · renders on the drive' : ''}`
+  : `Done ${day(v.done!.at)}`;

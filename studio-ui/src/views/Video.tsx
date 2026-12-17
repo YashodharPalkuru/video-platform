@@ -440,6 +440,8 @@ function Lane({v, channel, slug, act, setAbout, zoom, openPanel, hidden, onClose
           <div className="panel-list">{v.panels.map((p) => <button key={`${p.ext}/${p.id}`} className="btn sm" onClick={() => openPanel(p)}>{p.title}</button>)}</div></div>
       ) : null}
       <div className="files"><a className="btn sm" href={href({page: 'templates', template: '_from', channel, slug})}>Make a template from this video</a></div>
+      {v.youtube?.videoId ? null : <div className="files"><button className="btn sm ghost" onClick={() => void act(() => api.markDone(channel, slug, !v.markedDone))}
+        title={v.markedDone ? 'Back among the videos in progress' : 'Finished without an upload from here: the library shows it as done, after the ones in progress'}>{v.markedDone ? 'Mark not done' : 'Mark done'}</button></div>}
       {v.dropped ? null : (() => {
         const running = v.busy || v.jobs.some((j) => j.status === 'running' || j.status === 'queued');
         return (
