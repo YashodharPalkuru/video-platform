@@ -526,3 +526,24 @@ button.pic:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 /* An answer that ran on a paid API key shows what it cost. */
 .claude .billed { color: var(--ls); margin-top: 6px; }
 .claude .billed.high { color: var(--acc); }
+
+/* Desktop video page: Steps | Details (a step or the tools, only when open) | Chat, left to right. Both edges drag. */
+.rail-grip { display: none; }
+.step.locked { opacity: .45; cursor: not-allowed; }
+.step.locked .n { background: transparent; }
+@media (min-width: 901px) {
+  .video > .rail { order: 0; flex: 0 0 var(--rail-w, 250px); max-width: none; box-sizing: border-box; }
+  .video.pane-closed > .rail { flex-basis: calc(var(--rail-w, 250px) + 60px); }
+  .video > .rail-grip { order: 1; display: block; flex: none; width: 9px; margin: 0 -5px 0 -4px; position: sticky; top: var(--toph, 73px); height: calc(100vh - var(--toph, 73px)); cursor: col-resize; z-index: 5; touch-action: none; }
+  .rail-grip::after { content: ''; position: absolute; left: 4px; top: 0; bottom: 0; width: 1px; }
+  .rail-grip:hover::after, .rail-grip:focus-visible::after { background: var(--ls); width: 2px; }
+  .video > .rail { border-right: 1px solid var(--line); }
+  .video > .lane, .video > .steppanel { order: 2; border-left: none; border-right: 1px solid var(--line); }
+  .video > .lane-grip { order: 3; }
+  .video.pane-closed > .lane-grip { display: none; }
+  .video > .work { order: 4; flex: 1 1 0; min-width: 360px; }
+  .tools-btn { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; margin: 0 0 8px; padding: 0 14px; min-height: 36px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink2); font: inherit; font-size: 13px; cursor: pointer; }
+  .tools-btn.on { background: var(--sf2); color: var(--ink); }
+  .tools-btn.busy { border-color: var(--acc); }
+  .lane .lane-x { display: inline-flex; }
+}
