@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdirSync, mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {join, resolve} from 'node:path';
 import {addWorkspace, expandDir, readConfig, registerChannel, summarize} from '../src/studio/workspaces';
 import {setupPage} from '../cli/studio-setup-page';
 
@@ -22,7 +22,7 @@ test('workspaces: a new folder is made and opened; switching back keeps both; a 
   registerChannel(a, ch);
   assert.deepEqual(summarize(a).channels, [{id: 'my-channel', name: 'My Channel'}]);
   assert.equal(summarize(join(t, 'gone')).exists, false);
-  assert.equal(expandDir('~/x', '/home/me'), '/home/me/x');
+  assert.equal(expandDir('~/x', '/home/me'), resolve('/home/me/x'));
 });
 
 test('the setup page: workspace, channels from GitHub, programs, and Start studio', () => {
