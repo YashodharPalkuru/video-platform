@@ -24,6 +24,8 @@ import {DAILY_UNITS, categoryId, CATEGORY_IDS} from '../src/youtube/limits';
 import {listVideos, safePath, videoTitle} from '../src/studio/channels';
 import {explainerFiles} from '../src/explainer/files';
 import type {YouTubeApi} from '../src/youtube/api';
+import {fetchInsights, insightsStale, weightedAvgPct, type Insights} from '../src/youtube/insights';
+import {channelCosts} from '../src/studio/analytics';
 
 type Http = new (code: number, msg: string) => Error;
 export type YtDeps = {
@@ -282,10 +284,31 @@ export const youtubeRoutes = (d: YtDeps) => {
     const views = videos.reduce((t, v) => t + (v.views ?? 0), 0);
     const reachJob = readJson(join(reachDir, 'job.json'));
     const s = readSuggestions(root, ch);
+    // YouTube Analytics (views per day, watch numbers) for the studio's own uploads, kept for a few hours.
+    const insFile = join(root, ch.paths.performance, 'insights.json');
+    let ins = readJson(insFile) as Insights | undefined; let insightsError: string | undefined;
+    const ids = [...videos].sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? '')).map((v) => v.videoId);
+    const out = videos.filter((v) => v.publishedAt && v.privacy !== 'private');
+    if (live && out.length && insightsStale(ins, out.map((v) => v.videoId))) {
+      const since = out.map((v) => v.publishedAt!.slice(0, 10)).sort()[0];
+      try { ins = await fetchInsights(api(ch, 'analytics'), ids.filter((id) => out.some((v) => v.videoId === id)), since); mkdirSync(dirname(insFile), {recursive: true}); writeFileSync(insFile, JSON.stringify(ins, null, 1) + '\n'); }
+      catch (e) { insightsError = (e as Error).message; }
+    }
+    for (const v of videos) { const x = ins?.videos[v.videoId]; if (x?.avgViewPct !== undefined) Object.assign(v, {avgViewPct: x.avgViewPct}); }
+    const counted = ins ? ins.days.reduce((t, d) => t + d.views, 0) : 0;
+    const costs = channelCosts(root, ch);
+    const up = new Set(videos.map((v) => v.slug));
+    const studio = listVideos(root, ch).filter((slug) => !up.has(slug)).map((slug) => ({slug, title: videoTitle(join(root, ch.paths.videos, slug), slug), costUsd: costs.videos[slug]?.costUsd ?? 0, claudeUsd: costs.videos[slug]?.claudeUsd ?? 0}))
+      .filter((v) => !/\(sample\)\s*$/i.test(v.title));
+    const avg = ins ? weightedAvgPct(ins.videos) : undefined;
     return {
-      totals: {views, ...(hist?.totals.subscribers !== undefined ? {subscribers: hist.totals.subscribers} : {}), ...(hist?.totals.subscribersGained !== undefined ? {subscribersGained: hist.totals.subscribersGained} : {}),
-        ...(imp.impressions ? {impressions: imp.impressions, ctr: +(100 * imp.clicks / imp.impressions).toFixed(2)} : {}), ...(hist?.totals.avgViewPct !== undefined ? {avgViewPct: hist.totals.avgViewPct} : {})},
+      totals: {views, ...(ins?.subscribers !== undefined ? {subscribers: ins.subscribers} : hist?.totals.subscribers !== undefined ? {subscribers: hist.totals.subscribers} : {}),
+        ...(ins ? {subscribersGained: ins.days.reduce((t, d) => t + d.subs, 0)} : {}),
+        ...(imp.impressions ? {impressions: imp.impressions, ctr: +(100 * imp.clicks / imp.impressions).toFixed(2)} : {}), ...(avg !== undefined ? {avgViewPct: avg} : {}),
+        ...(ins ? {minutes: Math.round(ins.days.reduce((t, d) => t + d.minutes, 0))} : {})},
       videos, live, reach: reachJob ? {started: reachJob.createTime ?? null, checkedAt: reachJob.checkedAt ?? null, files: existsSync(reachDir) ? readdirSync(reachDir).filter((x) => x.endsWith('.csv')).length : 0} : null,
+      daily: ins ? {days: ins.days.map((d) => ({day: d.day, views: d.views})), through: ins.through, at: ins.at, notCounted: Math.max(0, views - counted)} : null,
+      ...(insightsError ? {insightsError} : {}), costs, studio,
       ...(s ? {suggestions: s} : {}), suggestionsStale: suggestionsStale(s), ...(rel.error ? {error: rel.error} : {}), quota: quota(ch),
     };
   };
@@ -361,6 +384,7 @@ export const youtubeRoutes = (d: YtDeps) => {
     need(ch);
     if (sub === 'pull' && m === 'POST') {
       // New numbers: `vp analytics --all` as a channel job (Analytics API, its own quota), then the reach reports on the next dashboard load.
+      rmSync(join(root, ch.paths.performance, 'insights.json'), {force: true}); // views per day and watch numbers come fresh on the next load
       send(res, 200, {ok: true, job: d.startJob({channel: parts[2], root, ch, slug: '_channel', label: 'Get YouTube numbers', args: ['analytics', '--all']})}); return true;
     }
     if (sub === 'schedule' && m === 'POST') {

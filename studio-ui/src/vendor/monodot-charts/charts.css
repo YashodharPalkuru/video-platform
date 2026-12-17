@@ -1,0 +1,94 @@
+/* Copied from design-studio (monodot.css chart rules + dist/monodot/web chart tokens) @ 577e355 by scripts/vendor-monodot-charts.mjs. Do not edit here. */
+/* Monodot names the studio calls differently. */
+.md-chart, .md-spark { --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --ink-2: var(--ink2); --font-mono: "Space Mono", ui-monospace, monospace;
+  --type-body-font-size: 16px; --type-body-line-height: 1.5; --type-heading-font-weight: 500; --type-body-s-font-size: 13px; --type-body-s-line-height: 1.45;
+  --type-caption-font-size: 11px; --type-caption-letter-spacing: .02em; --type-heading-font-size: 22px; --type-display-m-font-weight: 500; --radius-sm: 4px; }
+:root, [data-theme="dark"] {
+  --chart-mono-1: #ffffff;
+  --chart-mono-2: #a6a6a6;
+  --chart-mono-3: #6e6e6e;
+  --chart-highlight: #d02a06;
+  --chart-cat-1: #59a0f9;
+  --chart-cat-2: #ca8907;
+  --chart-cat-3: #a557aa;
+  --chart-cat-4: #1b9247;
+  --chart-cat-5: #8264c8;
+  --chart-cat-6: #018d87;
+  --chart-other: #8c8c8c;
+  --chart-seq-1: #2e2e2e;
+  --chart-seq-2: #4a4a4a;
+  --chart-seq-3: #696969;
+  --chart-seq-4: #898989;
+  --chart-seq-5: #ababab;
+  --chart-seq-6: #d1d1d1;
+  --chart-seq-7: #ffffff;
+  --chart-div-neg-3: #f75d59;
+  --chart-div-neg-2: #b54a46;
+  --chart-div-neg-1: #7a3a36;
+  --chart-div-mid: #353535;
+  --chart-div-neg: #f75d59;
+  --chart-div-pos: #4c99f8;
+  --chart-div-pos-1: #2b5180;
+  --chart-div-pos-2: #3772bb;
+  --chart-div-pos-3: #4c99f8;
+  --chart-grid: #262626;
+  --chart-axis: #6b6b6b;
+  --chart-label: #a6a6a6;
+}
+[data-theme="light"] {
+  --chart-mono-1: #000000;
+  --chart-mono-2: #404040;
+  --chart-mono-3: #8c8c8c;
+  --chart-highlight: #d02a06;
+  --chart-cat-1: #337bd0;
+  --chart-cat-2: #ba7e05;
+  --chart-cat-3: #803385;
+  --chart-cat-4: #026a2e;
+  --chart-cat-5: #6040a1;
+  --chart-cat-6: #018d87;
+  --chart-other: #6e6e6e;
+  --chart-seq-1: #e8e8e8;
+  --chart-seq-2: #c4c4c4;
+  --chart-seq-3: #a1a1a1;
+  --chart-seq-4: #808080;
+  --chart-seq-5: #606060;
+  --chart-seq-6: #404040;
+  --chart-seq-7: #1f1f1f;
+  --chart-div-neg-3: #be222a;
+  --chart-div-neg-2: #d67069;
+  --chart-div-neg-1: #eeb3ad;
+  --chart-div-mid: #e8e8e8;
+  --chart-div-neg: #be222a;
+  --chart-div-pos: #0961bb;
+  --chart-div-pos-1: #aac7eb;
+  --chart-div-pos-2: #5d94da;
+  --chart-div-pos-3: #0961bb;
+  --chart-grid: #dedede;
+  --chart-axis: #7a7a7a;
+  --chart-label: #555555;
+}
+.md-chart { margin: 0; display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; container: md-chart / inline-size; }
+.md-chart-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.md-chart-title { font-size: var(--type-body-font-size); line-height: var(--type-body-line-height); font-weight: var(--type-heading-font-weight); display: flex; flex-direction: column; min-width: 0; }
+.md-chart-desc { font-weight: 400; font-size: var(--type-body-s-font-size); line-height: var(--type-body-s-line-height); color: var(--ink-2); }
+.md-chart-toggle { flex: none; }
+.md-chart-plot { width: 100%; min-width: 0; }
+.md-chart-svg { display: block; overflow: visible; }
+.md-chart-svg text, .md-spark text { font-family: var(--font-mono); font-size: var(--type-caption-font-size); letter-spacing: var(--type-caption-letter-spacing); fill: var(--chart-label); }
+.md-chart-svg .md-chart-direct, .md-chart-svg .md-chart-value.is-highlight, .md-chart-svg .md-chart-direct.is-highlight { fill: var(--ink); }
+.md-chart-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-size: var(--type-body-s-font-size); line-height: var(--type-body-s-line-height); color: var(--ink-2); }
+.md-chart-legend li { display: inline-flex; align-items: center; gap: var(--space-2); }
+.md-donut { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5); }
+.md-donut-svg { max-width: 100%; height: auto; flex: none; }
+.md-donut-svg .md-donut-label { text-transform: uppercase; fill: var(--ink-2); }
+.md-donut-svg .md-donut-value { font-family: var(--font-display, var(--font-dot)); font-size: var(--type-heading-font-size); font-weight: var(--type-display-m-font-weight); letter-spacing: 0; fill: var(--ink); }
+.md-donut-legend { list-style: none; margin: 0; padding: 0; max-width: 420px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: var(--space-2) var(--space-3); align-items: center; flex: 1 1 160px; min-width: 0;
+  font-size: var(--type-body-s-font-size); line-height: var(--type-body-s-line-height); }
+.md-donut-legend li { display: contents; }
+.md-donut-name { color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+@container md-chart (max-width: 320px) { .md-donut-legend { grid-template-columns: auto minmax(0, 1fr) auto; } .md-donut-num { display: none; } }
+.md-donut-num, .md-donut-pct { font-variant-numeric: tabular-nums; text-align: right; color: var(--ink-2); }
+.md-donut-legend .is-highlight .md-donut-pct { color: var(--ink); }
+.md-spark { display: inline-block; vertical-align: middle; overflow: visible; }
+.md-spark-fill { display: block; width: 100%; }
+@media (forced-colors: active) { .md-chart-svg path, .md-chart-svg rect, .md-spark path { forced-color-adjust: none; } }

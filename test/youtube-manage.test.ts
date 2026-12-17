@@ -277,8 +277,19 @@ test('studio routes: To do lists cut Shorts and waiting uploads; dashboard, sugg
   assert.deepEqual(t.body.reply.threads.map((x: any) => x.videoTitle), ['Old upload'], 'a comment on an upload the studio did not make still names its video');
   assert.deepEqual(t.body.release[0].items.map((x: any) => x.file ?? null), [null, join('out', 'tides', 'shorts', 'tides-short-1.mp4').replace(/\\/g, '/')], 'the local render to watch, when it is here');
   assert.equal(t.body.upload[0].shorts[0].file, 'out/tides/shorts/tides-short-2.mp4');
+  const month = new Date().toISOString().slice(0, 7);
+  writeFileSync(join(dir, 'l'), [
+    {at: `${month}-01T10:00:00Z`, provider: 'elevenlabs', kind: 'voice', slug: 'tides', chars: 1000, usd: 0.08},
+    {at: `${month}-01T10:01:00Z`, provider: 'anthropic', kind: 'claude', slug: 'tides', session: 'a', apiEquivalentUsd: 2},
+    {at: `${month}-01T10:02:00Z`, provider: 'anthropic', kind: 'claude', slug: 'tides', session: 'a', apiEquivalentUsd: 5},
+  ].map((x) => JSON.stringify(x)).join('\n') + '\n');
+  for (const [slug, title] of [['draft', 'A draft'], ['hello', 'hello (sample)']]) { mkdirSync(join(dir, 'videos', slug), {recursive: true}); writeFileSync(join(dir, 'videos', slug, 'brief.md'), `# ${title}\n`); }
   const d = await run('GET', ['api', 'channels', 'c', 'youtube', 'dashboard']);
   assert.equal(d.body.videos.length, 2);
+  assert.deepEqual([d.body.costs.videos.tides.costUsd, d.body.costs.videos.tides.claudeUsd, d.body.costs.videos.tides.claudeRuns, d.body.costs.videos.tides.voiceChars], [0.08, 5, 2, 1000], 'Claude value is the session total, not 2 + 5');
+  assert.equal(d.body.costs.spentUsd, 0.08);
+  assert.deepEqual(d.body.studio.map((v: any) => v.title), ['A draft'], 'never-uploaded videos, without the sample');
+  assert.equal(d.body.daily, null, 'nothing public yet: no Analytics call');
   assert.equal(d.body.suggestionsStale, true);
   const s = await run('POST', ['api', 'channels', 'c', 'youtube', 'suggest']);
   assert.equal(s.body.channel[0].action, 'release');

@@ -159,8 +159,13 @@ export type YtToDo = ToDo & {connected: boolean; error?: string; quota: Quota};
 export type YtDashVideo = {slug: string; kind: 'video' | 'short'; title: string; videoId: string; lang: string; shortId?: string; privacy?: string; publishAt?: string; publishedAt?: string;
   views?: number; thumbnail?: string; file?: string; impressions?: number; ctr?: number; days?: number; avgViewPct?: number};
 export type YtDashboard = {
-  totals: {views: number; subscribers?: number; subscribersGained?: number; impressions?: number; ctr?: number; avgViewPct?: number};
+  totals: {views: number; subscribers?: number; subscribersGained?: number; impressions?: number; ctr?: number; avgViewPct?: number; minutes?: number};
   videos: YtDashVideo[]; live: boolean; reach: {started: string | null; checkedAt: string | null; files: number} | null;
+  /** YouTube Analytics views per day (final up to `through`); notCounted = live views Analytics has not counted yet. */
+  daily: {days: {day: string; views: number}[]; through: string | null; at: string; notCounted: number} | null; insightsError?: string;
+  costs: {month: string; spentUsd: number; claudeUsd: number; lines: {label: string; detail: string; usd: number}[];
+    videos: Record<string, {costUsd: number; claudeUsd: number; claudeRuns: number; voiceUsd: number; voiceChars: number; musicUsd: number; images: number; imagesUsd: number; renderMin: number; otherUsd: number}>};
+  studio: {slug: string; title: string; costUsd: number; claudeUsd: number}[];
   suggestions?: Suggestions; suggestionsStale: boolean; error?: string; quota: Quota;
 };
 export type YtNumbers = {slug: string; title: string; day?: number; metrics?: Record<string, number>; retention?: {ratio: number; t: number; watch: number; relative?: number}[];
