@@ -1,7 +1,7 @@
 /**
  * Studio panels for YouTube: what was uploaded (videos/<slug>/publish/youtube.json), the latest analytics pulls
  * (videos/<slug>/performance/), and buttons for `vp publish` (dry run first, upload behind a confirm) and
- * `vp analytics`. Uploads are always private or unlisted: the owner makes a video public in YouTube Studio.
+ * `vp analytics`. Uploads are always private or unlisted: the owner makes a video public from the studio (Manage on YouTube, Releases).
  */
 import {existsSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';

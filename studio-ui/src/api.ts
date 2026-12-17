@@ -3,7 +3,21 @@ import type {PanelView} from '../../src/studio/extension';
 import type {AiKeyInfo, ImagesBoard, SeriesSummary, StorageInfo, Template, TemplateSummary, VideoName} from '../../src/studio/api-types';
 import type {ChannelDraft, PanelRef, Analytics, ChannelProfile, ChannelSettings, ChatState, KeyStatus, Models, NewChannel, RemoteInfo, SetupInfo, StepDetail, ToolJob, VideoView, WorkspaceInfo, StudioInfo} from '../../src/studio/api-types';
 
+import type {LiveVideo, ReleaseRow, Thread, TodoItem, Chapter, VideoEdits, Reach} from '../../src/youtube/manage';
+
 export class ApiError extends Error {}
+export type Quota = {day: string; units: number; uploads: number; left: {units: number; uploads: number}; limit: number};
+export type YtUpload = {lang: string; videoId: string; studio: string; live?: LiveVideo; state: {privacy: string; publishAt?: string; publishedAt?: string; stale?: boolean};
+  differences?: {field: string; youtube: string; studio: string}[]; captions: Record<string, string>; localized: Record<string, {at: string}>; todo: TodoItem[]; thumbnailSet?: string};
+export type YtVideoTab = {slug: string; connected: boolean; error?: string; quota: Quota; categories: {id: string; name: string}[]; uploads: YtUpload[];
+  pack: {title: string; description: string; tags: string[]} | null; languages: {lang: string; base: boolean; title?: string; description?: string; subtitles: boolean; render: boolean; dub?: string}[]; thumbnails: string[]};
+export type YtListed = LiveVideo & {studio?: {slug: string; shortId?: string}; seconds?: number};
+export type YtPlaylist = {id: string; title: string; description: string; privacy: string; count: number; thumbnail?: string};
+export type YtItem = {id: string; videoId: string; title: string; position: number; privacy?: string; thumbnail?: string};
+export type YtChannel = {id: string; title: string; handle?: string; description: string; keywords: string; country: string; defaultLanguage: string; trailer: string; banner?: string; avatar?: string; subscribers?: number; videos?: number; todo: TodoItem[]; quota: Quota};
+export type YtThread = Thread & {videoTitle: string; needsReply: boolean};
+export type YtBulk = {done: string[]; failed: {videoId: string; error: string}[]; quota: Quota};
+export type {LiveVideo, ReleaseRow, TodoItem, Chapter, VideoEdits, Reach};
 const call = async <T>(method: string, url: string, body?: unknown): Promise<T> => {
   const r = await fetch(url, {method, headers: body === undefined ? {'x-vp-studio': '1'} : {'content-type': 'application/json', 'x-vp-studio': '1'}, body: body === undefined ? undefined : JSON.stringify(body)});
   const j = await r.json().catch(() => ({error: `${r.status} ${r.statusText}`}));
@@ -83,6 +97,50 @@ export const api = {
   redoStep: (ch: string, slug: string, step: string) => call<ChatState>('POST', `${v(ch, slug)}/steps/${enc(step)}/redo`, {}),
   retryJob: (ch: string, id: string) => call<{ok: boolean; job: ToolJob}>('POST', `${c(ch)}/jobs/${enc(id)}/retry`, {}),
   stopJob: (id: string) => call<{ok: boolean}>('POST', `/api/jobs/${enc(id)}/stop`, {}),
+  yt: {
+    quota: (ch: string) => call<Quota>('GET', `${c(ch)}/youtube/quota`),
+    releases: (ch: string, live = true) => call<{rows: ReleaseRow[]; error?: string; quota: Quota}>('GET', `${c(ch)}/youtube/releases${live ? '' : '?live=0'}`),
+    schedule: (ch: string, items: {videoId: string; publishAt?: string | null; privacy?: 'private' | 'unlisted' | 'public'}[]) =>
+      call<{done: {videoId: string; privacy: string; publishAt?: string}[]; failed: {videoId: string; error: string}[]; quota: Quota}>('POST', `${c(ch)}/youtube/schedule`, {items}),
+    stagger: (ch: string, start: string, count: number, everyHours: number, firstAfterHours: number) => call<{times: string[]}>('POST', `${c(ch)}/youtube/stagger`, {start, count, everyHours, firstAfterHours}),
+    uploads: (ch: string, page?: string) => call<{items: YtListed[]; next?: string; total?: number; quota: Quota}>('GET', `${c(ch)}/youtube/uploads${page ? `?page=${enc(page)}` : ''}`),
+    bulk: (ch: string, ids: string[], action: 'private' | 'unlisted' | 'public' | 'playlist' | 'delete', extra: {playlistId?: string; confirm?: string} = {}) => call<YtBulk>('POST', `${c(ch)}/youtube/bulk`, {ids, action, ...extra}),
+    playlists: (ch: string) => call<{playlists: YtPlaylist[]; quota: Quota}>('GET', `${c(ch)}/youtube/playlists`),
+    newPlaylist: (ch: string, p: {title: string; description: string; privacy: string}) => call<{id: string}>('POST', `${c(ch)}/youtube/playlists`, p),
+    savePlaylist: (ch: string, id: string, p: {title: string; description: string; privacy: string}) => call<{ok: true}>('PUT', `${c(ch)}/youtube/playlists/${enc(id)}`, p),
+    deletePlaylist: (ch: string, id: string) => call<{ok: true}>('DELETE', `${c(ch)}/youtube/playlists/${enc(id)}?confirm=yes`),
+    items: (ch: string, id: string) => call<{items: YtItem[]; quota: Quota}>('GET', `${c(ch)}/youtube/playlists/${enc(id)}/items`),
+    addItem: (ch: string, id: string, videoId: string) => call<{id: string}>('POST', `${c(ch)}/youtube/playlists/${enc(id)}/items`, {videoId}),
+    moveItem: (ch: string, item: string, playlistId: string, videoId: string, position: number) => call<{ok: true}>('PUT', `${c(ch)}/youtube/playlist-items/${enc(item)}`, {playlistId, videoId, position}),
+    removeItem: (ch: string, item: string) => call<{ok: true}>('DELETE', `${c(ch)}/youtube/playlist-items/${enc(item)}`),
+    channel: (ch: string) => call<YtChannel>('GET', `${c(ch)}/youtube/channel`),
+    saveChannel: (ch: string, b: Partial<Pick<YtChannel, 'description' | 'keywords' | 'country' | 'defaultLanguage' | 'trailer'>>) => call<{ok: true; quota: Quota}>('PUT', `${c(ch)}/youtube/channel`, b),
+    image: async (ch: string, what: 'banner' | 'watermark', file: File) => {
+      const r = await fetch(`${c(ch)}/youtube/${what}`, {method: 'PUT', headers: {'x-vp-studio': '1', 'content-type': file.type || 'image/png'}, body: file});
+      const j = await r.json().catch(() => ({error: `${r.status}`}));
+      if (!r.ok || j.error) throw new ApiError(j.error ?? `${r.status}`);
+      return j as {ok: true; quota: Quota};
+    },
+    removeWatermark: (ch: string) => call<{ok: true}>('DELETE', `${c(ch)}/youtube/watermark`),
+    comments: (ch: string, o: {status?: string; video?: string; page?: string} = {}) => call<{threads: YtThread[]; next?: string; me: string; quota: Quota}>('GET', `${c(ch)}/youtube/comments?${new URLSearchParams(Object.entries(o).filter(([, x]) => x) as [string, string][])}`),
+    draftReply: (ch: string, b: {text: string; author?: string; videoTitle?: string; context?: string}) => call<{text: string}>('POST', `${c(ch)}/youtube/comments/draft`, b),
+    reply: (ch: string, id: string, text: string) => call<{id: string; quota: Quota}>('POST', `${c(ch)}/youtube/comments/${enc(id)}/reply`, {text}),
+    moderate: (ch: string, ids: string[], status: 'published' | 'rejected') => call<{ok: true}>('POST', `${c(ch)}/youtube/comments/moderate`, {ids, status}),
+    deleteComment: (ch: string, id: string) => call<{ok: true}>('DELETE', `${c(ch)}/youtube/comments/${enc(id)}`),
+    live: (ch: string) => call<{videos: {id: string; title: string; privacy: string; publishedAt?: string; stats: {views?: number; likes?: number; comments?: number}}[]; at: string; quota: Quota}>('GET', `${c(ch)}/youtube/live`),
+    reach: (ch: string) => call<{job: {id: string; createTime: string; checkedAt?: string} | null; videos: Record<string, Reach>; files: number}>('GET', `${c(ch)}/youtube/reach`),
+    fetchReach: (ch: string) => call<{job: {id: string; createTime: string} | null; videos: Record<string, Reach>; files: number; added: number; waiting: boolean}>('POST', `${c(ch)}/youtube/reach`, {}),
+    video: (ch: string, slug: string) => call<YtVideoTab>('GET', `${v(ch, slug)}/youtube`),
+    save: (ch: string, slug: string, edits: VideoEdits, lang?: string) => call<{live: LiveVideo; quota: Quota}>('PUT', `${v(ch, slug)}/youtube`, {edits, ...(lang ? {lang} : {})}),
+    thumbnail: (ch: string, slug: string, file: string, lang?: string) => call<{ok: true}>('POST', `${v(ch, slug)}/youtube/thumbnail`, {file, ...(lang ? {lang} : {})}),
+    captions: (ch: string, slug: string) => call<{done: string[]; failed?: {lang: string; error: string}[]; note?: string}>('POST', `${v(ch, slug)}/youtube/captions`, {}),
+    translation: (ch: string, slug: string, lang: string, title: string, description: string) => call<{ok: true}>('PUT', `${v(ch, slug)}/youtube/translation`, {lang, title, description}),
+    draftTranslation: (ch: string, slug: string, lang: string) => call<{title: string; description: string}>('POST', `${v(ch, slug)}/youtube/translation-draft`, {lang}),
+    sendTranslations: (ch: string, slug: string) => call<{done: string[]}>('POST', `${v(ch, slug)}/youtube/translations`, {}),
+    chapters: (ch: string, slug: string) => call<{chapters: Chapter[]; description: string}>('POST', `${v(ch, slug)}/youtube/chapters`, {}),
+    todo: (ch: string, slug: string, id: string, done: boolean, lang?: string) => call<{ok: true}>('POST', `${v(ch, slug)}/youtube/todo`, {id, done, ...(lang ? {lang} : {})}),
+    dub: (ch: string, slug: string, lang: string) => call<{job: ToolJob}>('POST', `${v(ch, slug)}/youtube/dub`, {lang}),
+  },
   /** URL of a channel file (images, audio, video: served with Range support). */
   file: (ch: string, path: string, bust?: number | string) => `${c(ch)}/file?path=${enc(path)}${bust ? `&t=${bust}` : ''}`,
 };

@@ -28,7 +28,7 @@ export const executePlan = async (plan: PublishPlan, api: YouTubeApi, ch: Channe
   if (resume) u = prev;
   else {
     if (prev?.videoId) rec.previous.push({...prev, lang: plan.lang});
-    u = {sha256: plan.sha256.video, file: plan.files.video, bytes: statSync(plan.files.video).size, channelId: me.id, privacy: plan.video.status.privacyStatus, publishAt: plan.video.status.publishAt, captions: {}, playlists: {}};
+    u = {sha256: plan.sha256.video, file: plan.files.video, bytes: statSync(plan.files.video).size, channelId: me.id, privacy: plan.video.status.privacyStatus === 'public' ? 'private' : plan.video.status.privacyStatus, publishAt: plan.video.status.publishAt, captions: {}, playlists: {}};
   }
   const done: string[] = []; const skipped: string[] = [];
 

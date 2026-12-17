@@ -67,7 +67,7 @@ const print = (p: PublishPlan) => {
     console.log(`description  ${Buffer.byteLength(v.snippet.description)} / 5000 bytes, ${v.snippet.description.split('\n').filter((l) => /^\d{1,2}:\d{2}\s/.test(l)).length} chapters`);
     console.log(`tags         ${v.snippet.tags.length}`);
     console.log(`privacy      ${v.status.privacyStatus}${v.status.publishAt ? ` → public at ${v.status.publishAt}` : ''}`);
-    console.log(`category     ${v.snippet.categoryId} · language ${v.snippet.defaultLanguage} · made for kids ${v.status.selfDeclaredMadeForKids ? 'yes' : 'no'} · AI use ${v.status.containsSyntheticMedia ? 'yes' : 'no'} · paid promotion ${v.paidProductPlacementDetails ? 'yes' : 'no'}`);
+    console.log(`category     ${v.snippet.categoryId} · language ${v.snippet.defaultLanguage} · made for kids ${v.status.selfDeclaredMadeForKids ? 'yes' : 'no'} · AI use ${v.status.containsSyntheticMedia ? 'yes' : 'no'} · paid promotion ${v.paidProductPlacementDetails?.hasPaidProductPlacement ? 'yes' : 'no'}`);
   }
   console.log('\nsteps');
   for (const s of p.steps) console.log(`  ${s.skip ? 'skip' : 'run '}  ${s.id.padEnd(9)} ${s.skip ?? s.detail}${s.skip ? '' : `  (${QUOTA[s.method].units} unit${QUOTA[s.method].units > 1 ? 's' : ''}, ${QUOTA[s.method].bucket})`}`);
@@ -89,4 +89,4 @@ const res = await executePlan(plan, apiFor(ch, 'publish'), ch, (s) => console.lo
   if (pct !== last) { last = pct; process.stdout.write(`${pct}% `); if (pct === 100) process.stdout.write('\n'); }
 }).catch((e: Error) => { console.error(`\npublish stopped: ${e.message}`); process.exit(1); });
 if (flag('json')) console.log(JSON.stringify({...res, record: plan.files.record}, null, 1));
-else console.log(`\ndone: ${res.done.join(', ') || 'nothing new'} · video ${res.videoId} (${plan.video?.status.privacyStatus})\ncheck it, then publish in Studio: ${studioUrl(res.videoId)}\nrecord: ${plan.files.record}`);
+else console.log(`\ndone: ${res.done.join(', ') || 'nothing new'} · video ${res.videoId} (${plan.video?.status.privacyStatus})\ncheck it, then schedule or publish it from the studio (YouTube › Releases) or YouTube Studio: ${studioUrl(res.videoId)}\nrecord: ${plan.files.record}`);

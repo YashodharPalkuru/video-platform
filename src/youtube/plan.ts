@@ -42,7 +42,7 @@ export type PlanOptions = {
   /** An explainer from the studio chat: no visual-standard result (the owner's review approves it; see src/explainer/gate.ts). */
   explainer?: boolean;
   /** A Short cut from the video (shorts/cuts.json): its own title and short description from the pack, captions burned in
-   * (no caption track, no thumbnail), and its own record publish/youtube-short-<id>.json so the long video's record is untouched. */
+   * (no caption track; a thumbnail only from thumbnail-short-<id>.png), and its own record publish/youtube-short-<id>.json so the long video's record is untouched. */
   short?: {id: string; title: string};
   now?: Date;
   /** The channel folder, where series/ is (default: the working folder, as vp runs in the channel). */
@@ -118,7 +118,8 @@ export const buildPublishPlan = (ch: Channel, slug: string, o: PlanOptions = {})
     video = {
       snippet: {title: pack.title, description: pack.description, tags: pack.tags, categoryId: cat ?? '', defaultLanguage: language, defaultAudioLanguage: language},
       status: {privacyStatus: privacy, ...(o.publishAt ? {publishAt: new Date(o.publishAt).toISOString()} : {}), selfDeclaredMadeForKids: s.madeForKids ?? false, containsSyntheticMedia: s.containsSyntheticMedia ?? true, license: s.license, embeddable: s.embeddable},
-      ...(s.paidPromotion ? {paidProductPlacementDetails: {hasPaidProductPlacement: true}} : {}),
+      // Always explicit: since 2026-11-16 an upload without it is not declared free of paid placement (revision history).
+      paidProductPlacementDetails: {hasPaidProductPlacement: !!s.paidPromotion},
     };
   }
 
@@ -132,7 +133,8 @@ export const buildPublishPlan = (ch: Channel, slug: string, o: PlanOptions = {})
     if (existsSync(p.renderJson)) { const r = JSON.parse(readFileSync(p.renderJson, 'utf8')); if (r.ok === false) blockers.push(`render broke the visual standard: ${(r.fails ?? []).join('; ')} (${p.renderJson})`); }
     else if (!o.explainer) blockers.push(`no visual standard result at ${p.renderJson} (vp render writes it)`);
   }
-  const thumb: string | null = o.short ? null : o.thumbnail ?? p.thumbnail;
+  // Shorts take a custom thumbnail too since 2026-11-03: --thumbnail, or publish/thumbnail-short-<id>.png when it exists.
+  const thumb: string | null = o.short ? o.thumbnail ?? first(...['png', 'jpg', 'jpeg'].map((e) => join(ch.paths.videos, slug, 'publish', `thumbnail-short-${o.short!.id}.${e}`))) : o.thumbnail ?? p.thumbnail;
   if (!thumb) { if (!o.short) warnings.push(`no thumbnail (put it at ${join(ch.paths.videos, slug, 'publish')}/thumbnail.png or thumbnail.${lang}.png)`); }
   else if (!existsSync(thumb)) blockers.push(`thumbnail not found: ${thumb}`);
   else if (statSync(thumb).size > LIMITS.thumbnailBytes) blockers.push('thumbnail over 50 MB');
@@ -150,12 +152,12 @@ export const buildPublishPlan = (ch: Channel, slug: string, o: PlanOptions = {})
   const reuse = existing && !o.newUpload ? existing : null;
   if (reuse && sha256.video && reuse.sha256 !== sha256.video)
     blockers.push(`youtube.json already has a ${lang} upload (${reuse.videoId ?? 'unfinished'}) of a different file. Replace the file in Studio, or pass --new-upload to upload a second video.`);
-  if (reuse?.videoId && video && (o.privacy || o.publishAt)) warnings.push('the video is already uploaded: privacy and schedule changes are made in Studio, not by vp publish');
+  if (reuse?.videoId && video && (o.privacy || o.publishAt)) warnings.push('the video is already uploaded: change privacy and schedule in the studio (YouTube › Releases), not with vp publish');
 
   const steps: Step[] = [
     {id: 'upload', method: 'videos.insert', detail: !videoFile || !video ? 'blocked (see below)' : `${videoFile} as ${video.status.privacyStatus}${o.publishAt ? `, public at ${o.publishAt}` : ''}`,
       skip: reuse?.videoId ? `already uploaded: ${reuse.videoId}` : undefined},
-    {id: 'thumbnail', method: 'thumbnails.set', detail: thumb ?? '-', skip: o.short ? 'YouTube picks a Short\'s frame' : !thumb ? 'no thumbnail' : reuse?.thumbnail?.sha256 === sha256.thumbnail ? 'same thumbnail already set' : undefined},
+    {id: 'thumbnail', method: 'thumbnails.set', detail: thumb ?? '-', skip: !thumb ? (o.short ? 'no Short thumbnail (YouTube picks a frame)' : 'no thumbnail') : reuse?.thumbnail?.sha256 === sha256.thumbnail ? 'same thumbnail already set' : undefined},
     {id: 'captions', method: 'captions.insert', detail: captions ? `${captions} (${lang})` : '-', skip: o.short ? 'captions are burned into the Short' : !captions ? 'no captions file' : reuse?.captions[lang]?.sha256 === sha256.captions ? 'same captions already uploaded' : undefined},
     {id: 'playlist', method: 'playlistItems.insert', detail: playlist ?? '-', skip: !playlist ? 'no playlist set' : reuse?.playlists[playlist] ? 'already in playlist' : undefined},
   ];

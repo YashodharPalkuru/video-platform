@@ -47,6 +47,7 @@ import {dictationStatus, transcribe} from '../src/studio/dictation';
 import {channelDraftPrompt, channelMaterial, claudeOnce, instructionsPrompt, jsonFrom, markdownFrom, toDraft} from '../src/studio/onboard';
 import {randomBytes} from 'node:crypto';
 import {accountFor} from './youtube-session';
+import {youtubeRoutes} from './studio-youtube';
 import {checkAccess, lanAddresses, lanToken, lanTokenFile, pairCookie, pairOk, serveCommand, tailscaleInfo, type RemoteMode, type TailscaleInfo} from '../src/host/remote';
 import {isInside} from '../src/host/os';
 import {renderSVG, renderUnicodeCompact} from 'uqr';
@@ -622,9 +623,9 @@ const publish = async (c: Ctx, msgId: string, blockIndex: number, body: {title: 
   const title = String(body.title ?? '').trim(), description = String(body.description ?? '').trim();
   if (!title || title.length > 100) throw new HttpError(400, 'a title of 1-100 characters');
   needYoutube(c.ch);
-  // One upload per video, whichever card it came from: a video already on YouTube is changed in YouTube Studio.
+  // One upload per video, whichever card it came from: a video already on YouTube is changed with Manage on YouTube.
   const up = (Object.values(readJson(at(c.root, f.record))?.uploads ?? {}) as {videoId?: string}[]).find((u) => u.videoId)?.videoId;
-  if (up) throw new HttpError(409, `this video is already on YouTube (${up}): change its title, thumbnail or schedule in YouTube Studio`);
+  if (up) throw new HttpError(409, `this video is already on YouTube (${up}): change its title, thumbnail or release time with Manage on YouTube on this page`);
   if (tools.list(c.root, c.ch, c.slug).some((j) => j.label === 'Upload to YouTube' && (j.status === 'running' || j.status === 'queued'))) throw new HttpError(409, 'the upload is already running');
   const tags = (Array.isArray(body.tags) ? body.tags : []).map(String).map((t) => t.trim()).filter(Boolean).slice(0, 30);
   const fence = (x: string) => '```\n' + x + '\n```\n';
@@ -634,9 +635,12 @@ const publish = async (c: Ctx, msgId: string, blockIndex: number, body: {title: 
   const schedule = body.schedule && !isNaN(Date.parse(body.schedule)) ? new Date(body.schedule).toISOString() : undefined;
   const job = tools.start({...c, label: 'Upload to YouTube', args: ['publish', c.slug, '--upload', '--video', f.video, ...(thumb ? ['--thumbnail', relative(c.root, thumb)] : []), ...(schedule ? ['--schedule', schedule, '--confirm-schedule'] : [])]});
   chat.patch(c, msgId, (x) => { const bb = x.blocks?.[blockIndex]; if (bb?.kind === 'publish') { Object.assign(bb, {title, description, tags}); bb.sent = {job: job.id, at: new Date().toISOString(), ...(schedule ? {schedule} : {})}; } });
-  chat.note(c, schedule ? `Uploading privately; YouTube makes it public at ${schedule}.` : 'Uploading privately. You make it public in YouTube Studio after a last look.');
+  chat.note(c, schedule ? `Uploading privately; YouTube makes it public at ${schedule}.` : 'Uploading privately. After a last look, set its release time or make it public from Manage on YouTube (or the YouTube › Releases page).');
   return job;
 };
+
+/** YouTube after the upload: the video's YouTube tab, Releases, All uploads, Playlists, Channel, Comments, Reach. */
+const yt = youtubeRoutes({HttpError, send, readBody, claude: (root, prompt) => claudeOnce(claudeRun(root), prompt, root), startJob: (o) => tools.start(o)});
 
 const route = async (req: IncomingMessage, res: ServerResponse, client: {remote: boolean; who?: string}) => {
   const url = new URL(req.url ?? '/', 'http://localhost');
@@ -1027,6 +1031,8 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       catch (e) { chat.note(c, `Claude could not start: ${(e as Error).message}`); return send(res, 200, {ok: true, slug, warning: (e as Error).message}); }
       return send(res, 200, {ok: true, slug});
     }
+    if (parts[3] === 'youtube' && parts[4] && await yt.channel(req, res, url, parts, root, ch)) return;
+    if (parts[3] === 'videos' && parts[4] && parts[5] === 'youtube' && await yt.video(req, res, parts, root, ch, parts[2], parts[4])) return;
     if (parts[3] === 'videos' && parts[4] && parts[5] === 'archive' && req.method === 'POST') {
       if (client.remote) throw new HttpError(403, 'archiving is done on the studio computer');
       const b = await readBody(req);
