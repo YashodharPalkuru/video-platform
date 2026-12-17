@@ -402,7 +402,10 @@ button.pic:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 .lib-n { margin-left: auto; color: var(--ink3, var(--ink2)); }
 .lib-v { display: grid; grid-template-columns: 10px 1fr; column-gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; text-decoration: none; }
 .lib-v .dot { width: 6px; height: 6px; background: var(--line); }
-.lib-v .dot.red { background: var(--acct); }
+.lib-v .dot.turn { background: var(--ink); }
+.lib-v .dot.rec { width: 8px; height: 8px; background: var(--acc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 25%, transparent); animation: recpulse 1.2s ease-in-out infinite; }
+.lib-s.rec { color: var(--acct); }
+@media (prefers-reduced-motion: reduce) { .lib-v .dot.rec { animation: none; } }
 .lib-v.on { background: var(--sf2); }
 .lib-t { font-size: 14px; line-height: 19px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .lib-ep { display: inline-block; min-width: 18px; margin-right: 6px; color: var(--ink2); font-variant-numeric: tabular-nums; }
