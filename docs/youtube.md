@@ -17,10 +17,12 @@ channel repo for the video-performance skill. Both use **your own** Google OAuth
 ## One-time setup (about 15 minutes, per Google account)
 
 1. [Google Cloud console](https://console.cloud.google.com/) → new project (e.g. `my-video-uploads`).
-2. **APIs & Services → Library**: enable **YouTube Data API v3** and **YouTube Analytics API**.
-3. **Google Auth Platform → Branding / Audience**: user type **External**, publishing status **Testing**, add your
-   Google account under **Test users**. (Testing allows up to 100 test users and no verification; refresh tokens
-   then expire after **7 days**, so `vp youtube login` again weekly, or publish the app for personal use.)
+2. **APIs & Services → Library**: enable **YouTube Data API v3**, **YouTube Analytics API** and **YouTube Reporting API**
+   (the last one only for impressions and click-through rate).
+3. **Google Auth Platform → Branding / Audience**: user type **External**, add your Google account under **Test users**,
+   then **Publish app** (status *In production*). In *Testing*, refresh tokens expire after **7 days** and you sign in
+   again weekly. Published but unverified is fine for your own account: Google shows an "unverified app" screen at
+   sign-in (Advanced → Continue) and allows up to 100 users.
 4. **Clients → Create client → Desktop app**. Download the JSON and save it as
    `~/.config/video-platform/youtube/client_secret.json` (or point `YOUTUBE_CLIENT_SECRET_FILE` at it). `chmod 600` it.
 5. In the channel repo: `npx vp youtube login`. The browser opens; pick the account that owns the channel.

@@ -17,12 +17,19 @@ export const UploadRecord = z.object({
   session: z.string().optional(),
   sessionStartedAt: z.string().optional(),
   videoId: z.string().optional(),
+  /** At upload (vp publish never uploads public). Later changes from the studio are in `live`. */
   privacy: z.enum(['private', 'unlisted']),
   publishAt: z.string().optional(),
   uploadedAt: z.string().optional(),
   thumbnail: z.object({file: z.string(), sha256: z.string(), at: z.string()}).optional(),
   captions: z.record(z.string(), z.object({id: z.string(), file: z.string(), sha256: z.string(), at: z.string()})).default({}),
   playlists: z.record(z.string(), z.object({itemId: z.string(), at: z.string()})).default({}),
+  /** What the studio last saw or set on YouTube after the upload (privacy can be public here; vp publish never sets it). */
+  live: z.object({privacy: z.enum(['private', 'unlisted', 'public']), publishAt: z.string().optional(), at: z.string()}).optional(),
+  /** "Do in YouTube" items the owner ticked (id -> when): things no API can do (src/youtube/manage.ts TODO_ITEMS). */
+  todo: z.record(z.string(), z.string()).optional(),
+  /** Translated titles and descriptions sent (language -> when and the pack file's hash). */
+  localized: z.record(z.string(), z.object({sha256: z.string(), at: z.string()})).optional(),
 });
 export type UploadRecord = z.infer<typeof UploadRecord>;
 

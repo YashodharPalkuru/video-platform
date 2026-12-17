@@ -67,7 +67,7 @@ const print = (p: PublishPlan) => {
     console.log(`description  ${Buffer.byteLength(v.snippet.description)} / 5000 bytes, ${v.snippet.description.split('\n').filter((l) => /^\d{1,2}:\d{2}\s/.test(l)).length} chapters`);
     console.log(`tags         ${v.snippet.tags.length}`);
     console.log(`privacy      ${v.status.privacyStatus}${v.status.publishAt ? ` → public at ${v.status.publishAt}` : ''}`);
-    console.log(`category     ${v.snippet.categoryId} · language ${v.snippet.defaultLanguage} · made for kids ${v.status.selfDeclaredMadeForKids ? 'yes' : 'no'} · AI use ${v.status.containsSyntheticMedia ? 'yes' : 'no'} · paid promotion ${v.paidProductPlacementDetails ? 'yes' : 'no'}`);
+    console.log(`category     ${v.snippet.categoryId} · language ${v.snippet.defaultLanguage} · made for kids ${v.status.selfDeclaredMadeForKids ? 'yes' : 'no'} · AI use ${v.status.containsSyntheticMedia ? 'yes' : 'no'} · paid promotion ${v.paidProductPlacementDetails?.hasPaidProductPlacement ? 'yes' : 'no'}`);
   }
   console.log('\nsteps');
   for (const s of p.steps) console.log(`  ${s.skip ? 'skip' : 'run '}  ${s.id.padEnd(9)} ${s.skip ?? s.detail}${s.skip ? '' : `  (${QUOTA[s.method].units} unit${QUOTA[s.method].units > 1 ? 's' : ''}, ${QUOTA[s.method].bucket})`}`);

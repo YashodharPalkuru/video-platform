@@ -211,8 +211,8 @@ function YouTubeRow({channel, y, remote, onChange}: {channel: string; y: Channel
         <>
           <ol className="muted" style={{fontSize: 13, lineHeight: 1.6, margin: 0, paddingLeft: 18, overflowWrap: 'anywhere'}}>
             <li>Open the <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">Google Cloud console</a> and make a new project.</li>
-            <li>Enable <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noreferrer">YouTube Data API v3</a> and <a href="https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com" target="_blank" rel="noreferrer">YouTube Analytics API</a>.</li>
-            <li><a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noreferrer">Google Auth Platform</a>: External, Testing, and add your Google account as a test user.</li>
+            <li>Enable <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noreferrer">YouTube Data API v3</a> , <a href="https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com" target="_blank" rel="noreferrer">YouTube Analytics API</a> and <a href="https://console.cloud.google.com/apis/library/youtubereporting.googleapis.com" target="_blank" rel="noreferrer">YouTube Reporting API</a> (impressions and click rate).</li>
+            <li><a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noreferrer">Google Auth Platform</a>: External, add your Google account as a test user, then press <b>Publish app</b> (In production). Left in Testing, the sign-in expires every 7 days.</li>
             <li><a href="https://console.cloud.google.com/auth/clients/create" target="_blank" rel="noreferrer">Create a client</a> of type Desktop app and download its JSON.</li>
             <li>Upload that file here.</li>
           </ol>
@@ -236,6 +236,7 @@ function YouTubeRow({channel, y, remote, onChange}: {channel: string; y: Channel
               </div>
             </div>
           ) : null}
+          <span className="muted" style={{fontSize: 12, lineHeight: 1.5}}>Sign-in stops working after a week? Your Google app is still in Testing: open <a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noreferrer">Google Auth Platform › Audience</a>, press Publish app, then sign in again here. Google shows an "unverified app" warning for your own app: choose Advanced › Continue.</span>
           <label className="muted" style={{fontSize: 12, cursor: 'pointer', alignSelf: 'flex-start'}}>Replace the Google client<input type="file" accept=".json,application/json" hidden onChange={(e) => void upload(e.target.files?.[0])} /></label>
         </>
       )}
