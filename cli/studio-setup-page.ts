@@ -8,6 +8,8 @@
  *   POST /__launcher/workspace    {dir}: add (made if missing) and open it next
  *   POST /__launcher/clone        {repo: "owner/name"}: into the current workspace, listed in workspace.yaml, npm install
  *   POST /__launcher/install      {id}: one of the setup checks' install commands
+ *   POST /__launcher/tailscale    {do: get | open | on | off}: the App Store page, the app (to sign in), the service in
+ *                                 Tailscale mode published with tailscale serve (on), or back to Wi-Fi mode (off)
  *   POST /__launcher/pick         this computer's own folder picker (Finder; zenity on Linux): {dir} or {cancelled}
  */
 import {spawn, spawnSync} from 'node:child_process';
@@ -16,6 +18,8 @@ import {join} from 'node:path';
 import {claudeStatus, machineChecks} from '../src/studio/setup';
 import {hostOs, INSTALL} from '../src/host/os';
 import {addWorkspace, readConfig, registerChannel, summarize} from '../src/studio/workspaces';
+import {tailscaleInfo} from '../src/host/remote';
+import {serviceState} from '../src/studio/service';
 
 export type SetupJob = {label: string; status: 'running' | 'done' | 'failed'; log: string[]};
 let job: SetupJob | null = null;
@@ -41,12 +45,24 @@ const runJob = (label: string, steps: {cmd: string; args: string[]; cwd?: string
 
 const ghOk = () => spawnSync('gh', ['auth', 'status'], {encoding: 'utf8'}).status === 0;
 
+/** The launcher's own details, for switching the service's mode. */
+let ctx: {node: string; vp: string; port: number} | null = null;
+export const setupContext = (c: {node: string; vp: string; port: number}) => { ctx = c; };
+
+/** Tailscale on this computer: installed, signed in, and the studio's https address on your tailnet if published. */
+export const tailscaleState = (port: number) => {
+  const installed = existsSync('/Applications/Tailscale.app') || spawnSync('tailscale', ['version']).status === 0;
+  const ts = installed ? tailscaleInfo(port) : null;
+  const svc = serviceState();
+  return {installed, signedIn: !!ts?.online, host: ts?.host, owner: ts?.owner, url: ts?.served, on: !!svc.spec?.remote, service: svc.installed, os: hostOs()};
+};
+
 export const setupState = (running: boolean) => {
   const c = readConfig();
   const st = claudeStatus(c.current);
   const checks = machineChecks(st).filter((k) => k.id !== 'packages-token' && k.id !== 'voice')
     .map((k) => ({...k, install: !k.ok && (INSTALLABLE as readonly string[]).includes(k.id) && hostOs() !== 'win32' && !(k.id === 'node')}));
-  return {current: c.current, workspaces: c.workspaces.map(summarize), checks, job, running, gh: ghOk(), brew: hostOs() !== 'darwin' || spawnSync('brew', ['--version']).status === 0};
+  return {current: c.current, workspaces: c.workspaces.map(summarize), checks, job, running, tailscale: ctx ? tailscaleState(ctx.port) : null, gh: ghOk(), brew: hostOs() !== 'darwin' || spawnSync('brew', ['--version']).status === 0};
 };
 
 /** The computer's own folder picker: a browser page cannot see paths, but the launcher runs here. Never blocks the
@@ -79,6 +95,26 @@ export const setupAction = async (what: string, body: Record<string, unknown>, o
     return {repos: JSON.parse(r.stdout)};
   }
   if (what === 'pick') return pickFolder();
+  if (what === 'tailscale') {
+    const d = String(body.do);
+    if (d === 'get') {
+      if (hostOs() !== 'darwin') throw new Error('install it in a terminal: curl -fsSL https://tailscale.com/install.sh | sh, then sudo tailscale up');
+      spawn('open', ['macappstore://apps.apple.com/app/tailscale/id1475387142'], {stdio: 'ignore', detached: true}).unref();
+      return {ok: true};
+    }
+    if (d === 'open') { spawn(hostOs() === 'darwin' ? 'open' : 'xdg-open', hostOs() === 'darwin' ? ['-a', 'Tailscale'] : ['https://login.tailscale.com'], {stdio: 'ignore', detached: true}).unref(); return {ok: true}; }
+    if (d === 'on' || d === 'off') {
+      if (!ctx) throw new Error('not running under the launcher');
+      if (d === 'on' && !tailscaleState(ctx.port).signedIn) throw new Error('sign in to Tailscale on this computer first');
+      const w = await busy();
+      if (w) throw new Error(`The studio is working (${w}): wait for it to finish first.`);
+      // The service is replaced (with this launcher in it), so the switch runs on its own, outside this process group.
+      const args = [ctx.vp, 'studio', 'service', 'install', '--port', String(ctx.port), d === 'on' ? '--remote' : '--lan'];
+      spawn('/bin/sh', ['-c', 'sleep 1; exec "$0" "$@"', ctx.node, ...args], {stdio: 'ignore', detached: true, env: process.env}).unref();
+      return {ok: true, restarting: true};
+    }
+    throw new Error('get, open, on or off');
+  }
   if (what === 'workspace') {
     const dir = typeof body.dir === 'string' && body.dir.trim() ? body.dir : null;
     if (!dir) throw new Error('give a folder, for example ~/Video Studio');
@@ -148,6 +184,7 @@ export const setupPage = () => `<!doctype html>
   <section><h2>2 · Channels in this workspace</h2><div class="card" id="ch"></div>
     <div class="row" style="border:0" id="clone"></div></section>
   <section><h2>3 · Programs the studio needs</h2><div class="card" id="checks"></div></section>
+<section id="s-ts" hidden><h2>4 · Open it from anywhere (optional)</h2><div class="card" id="ts"></div></section>
   <section id="jobbox" hidden><h2 id="jobh">Running</h2><pre id="log"></pre></section>
   <p class="sub">After the studio starts: sign in to Claude, add your ElevenLabs key and connect YouTube in the studio's Setup page.</p>
   <p class="err" id="err"></p>
@@ -171,6 +208,21 @@ export const setupPage = () => `<!doctype html>
     document.querySelectorAll('[data-inst]').forEach((b) => b.onclick = () => act('install', {id: b.dataset.inst}));
     $('jobbox').hidden = !s.job;
     if (s.job) { $('jobh').textContent = s.job.label + (s.job.status === 'running' ? ' · running' : s.job.status === 'done' ? ' · done' : ' · failed'); const l = $('log'); const end = l.scrollTop + l.clientHeight >= l.scrollHeight - 8; l.textContent = s.job.log.join('\\n'); if (end) l.scrollTop = l.scrollHeight; }
+
+    const t = s.tailscale; $('s-ts').hidden = !t;
+    if (t) {
+      const st = !t.installed ? ['', 'Not installed', '<button data-ts="get">Get Tailscale</button>', 'Free; opens the App Store. Then install the Tailscale app on your phone too.']
+        : !t.signedIn ? ['no', 'Installed, not signed in', '<button data-ts="open">Open Tailscale to sign in</button>', 'Sign in with Google, GitHub or Apple, and with the same account in the Tailscale app on your phone.']
+        : !t.on ? ['', 'Signed in as ' + esc(t.owner || t.host), '<button data-ts="on">Turn on</button>', 'The studio restarts in Tailscale mode and gets an https address that works only on your signed-in devices.']
+        : ['ok', 'On', '<button data-ts="off">Turn off</button>', t.url ? 'Open on your phone: <a href="' + esc(t.url) + '" style="color:inherit"><code>' + esc(t.url) + '</code></a>' : 'On, but not published yet: run <code>tailscale serve --bg 4330</code>'];
+      $('ts').innerHTML = '<div class="row"><span class="dot ' + st[0] + '"></span><div class="grow">' + st[1] + '<div class="sub">' + st[3] + '</div></div>' + ((!t.service && /data-ts="o[nf]/.test(st[2])) ? '<span class="sub">needs the studio service</span>' : st[2]) + '</div>';
+      document.querySelectorAll('[data-ts]').forEach((b) => b.onclick = async () => {
+        if (b.dataset.ts === 'off' && !confirm('Turn off Tailscale mode? Phones go back to the Wi-Fi address.')) return;
+        b.disabled = true; $('err').textContent = '';
+        try { const r = await post('tailscale', {do: b.dataset.ts}); if (r.restarting) { b.textContent = 'Restarting…'; await new Promise((ok) => setTimeout(ok, 9000)); } } catch (e) { $('err').textContent = e.message; }
+        load();
+      });
+    }
     const needed = s.checks.filter((k) => k.required && !k.ok && k.id !== 'claude-login');
     $('go').innerHTML = s.running ? '<button class="main" onclick="location.href=\\'/\\'">Open studio</button>' : '<button class="main" id="start"' + (cur && !needed.length ? '' : ' disabled title="Add a workspace and install what is required first"') + '>Start studio</button>';
     if ($('start')) $('start').onclick = async () => { $('start').disabled = true; $('start').textContent = 'Starting…'; await act('start'); location.href = '/'; };

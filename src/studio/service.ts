@@ -91,7 +91,7 @@ export const serviceState = (os = process.platform): ServiceState => {
     const r = run('launchctl', ['print', `${domain()}/${SERVICE_LABEL}`]);
     const xml = readFileSync(f, 'utf8');
     const num = (k: string) => Number(xml.match(new RegExp(`<string>--${k}</string>\\s*<string>(\\d+)</string>`))?.[1]) || undefined;
-    return {supported: true, installed: true, running: r.ok && /state = running/.test(r.out), file: f, spec: {port: num('port'), lan: xml.includes('<string>--lan</string>')}};
+    return {supported: true, installed: true, running: r.ok && /state = running/.test(r.out), file: f, spec: {port: num('port'), lan: xml.includes('<string>--lan</string>'), remote: xml.includes('<string>--remote</string>')}};
   }
   if (os === 'linux') {
     const f = unitFile();

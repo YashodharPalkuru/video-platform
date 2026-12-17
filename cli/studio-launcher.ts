@@ -19,7 +19,7 @@ import {join} from 'node:path';
 import {RESTART_CODE, SERVICE_ENV} from '../src/studio/service';
 import {hostName, isLoopbackAddr} from '../src/host/remote';
 import {configFile, readConfig} from '../src/studio/workspaces';
-import {setupAction, setupPage, setupState} from './studio-setup-page';
+import {setupAction, setupContext, setupPage, setupState} from './studio-setup-page';
 import {dirname} from 'node:path';
 
 /** Set in the studio's environment when it runs behind the launcher: the path of the launcher's controls. */
@@ -81,6 +81,7 @@ export const runLauncher = (o: {node: string; vp: string; port: number; lan: boo
   /** The workspace the studio opens: the one picked on the setup page. */
   const ws = () => { const c = readConfig().current; return c && existsSync(c) ? c : undefined; };
   const inner = innerPort(o.port), secret = randomBytes(18).toString('base64url');
+  setupContext({node: o.node, vp: o.vp, port: o.port});
   const log = join(dirname(configFile()), 'studio.log');
   mkdirSync(dirname(log), {recursive: true});
   const out = createWriteStream(log, {flags: 'a'});
@@ -148,7 +149,7 @@ export const runLauncher = (o: {node: string; vp: string; port: number; lan: boo
       if (what === 'state' && req.method === 'GET') return json(200, setupState(!!child));
       try {
         if (what === 'repos' && req.method === 'GET') return json(200, await setupAction('repos', {}, async () => {}));
-        if (req.method === 'POST' && ['workspace', 'clone', 'install', 'pick'].includes(what)) {
+        if (req.method === 'POST' && ['workspace', 'clone', 'install', 'pick', 'tailscale'].includes(what)) {
           let raw = ''; for await (const c of req) { raw += c; if (raw.length > 1e5) throw new Error('too large'); }
           const body = raw ? JSON.parse(raw) : {};
           // Another workspace: the studio opens it now if it was running (it asks first in the page if work is running).

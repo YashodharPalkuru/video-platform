@@ -27,5 +27,5 @@ test('workspaces: a new folder is made and opened; switching back keeps both; a 
 
 test('the setup page: workspace, channels from GitHub, programs, and Start studio', () => {
   const p = setupPage();
-  for (const s of ['1 · Workspace', '2 · Channels in this workspace', '3 · Programs the studio needs', "/__launcher/state", 'Start studio']) assert.ok(p.includes(s), s);
+  for (const s of ['1 · Workspace', '2 · Channels in this workspace', '3 · Programs the studio needs', '4 · Open it from anywhere', 'Get Tailscale', 'Turn on', "/__launcher/state", 'Start studio']) assert.ok(p.includes(s), s);
 });
