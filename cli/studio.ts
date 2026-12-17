@@ -371,6 +371,7 @@ const runsOf = (slug: string, only?: string): Record<RunTool, {label: string; ar
   shorts: {label: 'Cut the Shorts', args: ['explainer', 'shorts', slug, ...(only ? ['--only', only] : [])]},
   sheet: {label: 'Contact sheet', args: ['explainer', 'sheet', slug]},
   scenes: {label: only ? `Render scenes ${only}` : 'Render 3D scenes', args: ['explainer', 'scenes', slug, ...(only ? ['--only', only] : [])]},
+  'end-card': {label: 'Add the end card', args: ['explainer', 'end-card', slug]},
 });
 /**
  * The image review board: shots in order; each with its painted picture (and reveal), a 3D scene's first frame, and the
