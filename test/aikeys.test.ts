@@ -20,7 +20,7 @@ test('API key mode: stored owner-only, never returned, and passed to the tool wi
   assert.throws(() => setAiKey(ws, 'anthropic', 'key'), /paste a Claude API key/);
   assert.throws(() => setAiKey(ws, 'anthropic', 'key', 'sk-proj-' + 'y'.repeat(40)), /start with sk-ant-/);
   setAiKey(ws, 'anthropic', 'key', KEY);
-  assert.equal(statSync(keysFile(ws)).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal(statSync(keysFile(ws)).mode & 0o777, 0o600); // Windows has no Unix modes
   assert.ok(!JSON.stringify(aiKeyStatus(ws)).includes(KEY));
   assert.deepEqual(aiKeyStatus(ws)[0], {...aiKeyStatus(ws)[0], mode: 'key', keySet: true});
   const env = applyAiKeys(ws, {});
