@@ -3,8 +3,10 @@
  *   vp explainer status <slug> [--json]          which steps are done (the studio's left rail)
  *   vp explainer format <slug> [--use <id>] [--update]   the video formats (templates/formats): list, or pick one for this video
  *   vp explainer check <slug>                    shots.json against its schema and files
- *   vp explainer sample "<text>" --voice <id> --out <file.mp3>   a short voice sample (≤ 300 characters)
- *   vp explainer voice <slug> --voice <id> --confirm             the whole story, with word timings (paid)
+ *   vp explainer sample "<text>" --voice <id> --out <file.mp3> [--model eleven_v4 --voice-lang te]   a short voice sample (≤ 300 characters)
+ *   vp explainer voice <slug> --voice <id> --confirm             the whole story, with word timings (paid). Model and
+ *       language: video.json {"voice": {"model", "lang"}} (default Multilingual v2); a shot's "cue" ("[curious]") is
+ *       sent before its line as an emotion tag (Eleven v3/v4), never shown
  *   vp explainer times <slug>                    redo shot timings from the saved voice (free: after editing shot lines' punctuation)
  *   vp explainer image <slug> --out <rel.png> --prompt "..." [--ref <rel.png>]...   one image (owner's plan: Codex, or agy per explainer.images)
  *   vp explainer images <slug> [--only <id,id>]  every shot image that is missing (from shots.json picture + look)
@@ -47,7 +49,7 @@ const [sub, ...rest] = argv;
 const arg = (k: string) => { const i = rest.indexOf(`--${k}`); return i >= 0 ? rest[i + 1] : undefined; };
 const many = (k: string) => rest.flatMap((a, i) => (a === `--${k}` && rest[i + 1] ? [rest[i + 1]] : []));
 const flag = (k: string) => rest.includes(`--${k}`);
-const VALUED = new Set(['--voice', '--out', '--prompt', '--ref', '--only', '--lang', '--use', '--make', '--seconds', '--round', '--redo', '--note']);
+const VALUED = new Set(['--voice', '--out', '--prompt', '--ref', '--only', '--lang', '--use', '--make', '--seconds', '--round', '--redo', '--note', '--model', '--voice-lang']);
 const pos = rest.filter((a, i) => !a.startsWith('--') && !VALUED.has(rest[i - 1]));
 const die = (m: string): never => { console.error(m); process.exit(1); };
 const VENV = process.env.VP_EXPLAINER_VENV ?? join(homedir(), '.cache', 'video-platform', 'explainer-py');
@@ -117,16 +119,19 @@ switch (sub) {
     const voice = arg('voice') ?? (existsSync(f.voiceJson) ? readJson(f.voiceJson).voice : undefined) ?? die('--voice <ElevenLabs voice id> (or voice/voice.json from the Voice pick)');
     const s = shotList();
     const text = s.shots.map((x) => x.line.trim()).join(' ');
-    if (!flag('confirm')) die(`the whole story is ${text.length} characters of paid ElevenLabs voice: add --confirm (the studio does this when you pick the voice)`);
-    const r = await tts(text, voice);
+    // What is sent: each line with its optional emotion cue ("[curious]") in front. The cue steers the delivery on
+    // models with audio tags (Eleven v3/v4); timing still finds the line itself, and the staleness key stays the lines.
+    const spoken = s.shots.map((x) => (x.cue ? `${x.cue} ` : '') + x.line.trim()).join(' ');
+    if (!flag('confirm')) die(`the whole story is ${spoken.length} characters of paid ElevenLabs voice: add --confirm (the studio does this when you pick the voice)`);
+    const r = await tts(spoken, voice);
     mkdirSync(dirname(f.voice), {recursive: true});
     writeFileSync(f.voice, Buffer.from(r.audio_base64, 'base64'));
     writeFileSync(f.alignment, JSON.stringify(r.alignment));
     writeFileSync(f.voiceJson, JSON.stringify({voice, chars: text.length, script: narrationKey(text), at: new Date().toISOString()}, null, 1) + '\n');
     const times = (() => { try { return timesOf(r.alignment, s.shots); } catch (e) { return die(`${(e as Error).message} (the voice is saved; fix shots.json, then: vp explainer times ${slug})`); } })();
     writeFileSync(f.times, JSON.stringify(times, null, 1) + '\n');
-    cost('voice', text.length, voice);
-    console.log(`ok ${times.length} shots, ${times.at(-1)![2].toFixed(1)} s of voice`);
+    cost('voice', spoken.length, voice);
+    console.log(`ok ${times.length} shots, ${times.at(-1)![2].toFixed(1)} s of voice (${voiceModel().model})`);
     break;
   }
   case 'times': {
@@ -416,13 +421,24 @@ switch (sub) {
 }
 
 function needVoice() { if (!existsSync(f.times)) die(`no voice timing yet (${f.times}): pick the voice first (vp explainer voice)`); }
+/**
+ * The voice model and spoken language. Per video: video.json {"voice": {"model": "eleven_v4", "lang": "te"}} (a
+ * Telugu video in an English channel); else --model / --voice-lang; else Multilingual v2, which detects the language
+ * itself but does not support every language (Telugu among them). language_code goes only to models that take it.
+ */
+function voiceModel(): {model: string; lang?: string} {
+  const v = (() => { try { return (readJson(join(f.dir, 'video.json')) as {voice?: {model?: string; lang?: string}}).voice ?? {}; } catch { return {}; } })();
+  return {model: arg('model') ?? v.model ?? 'eleven_multilingual_v2', lang: arg('voice-lang') ?? v.lang};
+}
 function cost(kind: 'voice' | 'audition', chars: number, voice: string) {
-  appendCostEntry(ledger, {at: new Date().toISOString(), provider: 'elevenlabs', kind, slug: kind === 'voice' ? slug : 'audition', lang, voice, chars, credits: chars, model: 'eleven_multilingual_v2'});
+  appendCostEntry(ledger, {at: new Date().toISOString(), provider: 'elevenlabs', kind, slug: kind === 'voice' ? slug : 'audition', lang, voice, chars, credits: chars, model: voiceModel().model});
 }
 async function tts(text: string, voice: string): Promise<{audio_base64: string; alignment: Alignment}> {
   const key = process.env.ELEVENLABS_API_KEY || die('no ELEVENLABS_API_KEY: add it in the studio (Setup, Keys) or the channel .env');
+  const {model, lang: vlang} = voiceModel();
+  const body = model.startsWith('eleven_multilingual_v2') || !vlang ? {text, model_id: model} : {text, model_id: model, language_code: vlang};
   const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}/with-timestamps?output_format=mp3_44100_128`, {
-    method: 'POST', headers: {'xi-api-key': key, 'content-type': 'application/json'}, body: JSON.stringify({text, model_id: 'eleven_multilingual_v2'})});
+    method: 'POST', headers: {'xi-api-key': key, 'content-type': 'application/json'}, body: JSON.stringify(body)});
   if (r.status === 402) die('ElevenLabs says payment required: library voices need a paid plan (premade voices work on the free plan)');
   if (!r.ok) die(`ElevenLabs ${r.status}: ${(await r.text()).slice(0, 300)}`);
   return r.json() as never;
