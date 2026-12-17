@@ -66,6 +66,12 @@ const entryFor = (root: string, ch: Channel, videoId: string) => {
   for (const r of recordsOf(root, ch)) for (const [lang, u] of Object.entries(r.rec.uploads)) if (u.videoId === videoId) return {...r, lang};
   return null;
 };
+/** The local render of a video (per language) or Short, channel-relative, when it is on this computer. */
+const renderOf = (root: string, ch: Channel, slug: string, lang: string, shortId?: string) => {
+  const f = explainerFiles(ch.paths.videos, ch.paths.out, slug, lang);
+  const p = shortId ? f.short(shortId) : f.video;
+  return existsSync(join(root, p)) ? p : undefined;
+};
 const noteLive = (root: string, ch: Channel, live: LiveVideo) => {
   const e = entryFor(root, ch, live.id);
   if (!e) return;
@@ -107,6 +113,7 @@ export const youtubeRoutes = (d: YtDeps) => {
     for (const slug of [...new Set(recs.map((r) => r.slug))]) for (const c of cuts(slug)) {
       if (!rows.some((x) => x.slug === slug && x.shortId === String(c.id))) rows.push({key: `${slug}/${c.id}/-`, slug, kind: 'short', lang: ch.baseLanguage, shortId: String(c.id), title: String(c.title ?? `Short ${c.id}`)});
     }
+    for (const r of rows) { const f = renderOf(root, ch, r.slug, r.lang, r.shortId); if (f) r.file = f; }
     const t = (slug: string) => { try { return statSync(join(root, ch.paths.videos, slug)).mtimeMs; } catch { return 0; } };
     rows.sort((a, b) => t(b.slug) - t(a.slug) || a.slug.localeCompare(b.slug) || (a.kind === 'video' ? -1 : b.kind === 'video' ? 1 : (a.shortId ?? '').localeCompare(b.shortId ?? '', undefined, {numeric: true})));
     return {rows, ...(error ? {error} : {}), quota: quota(ch)};
@@ -232,7 +239,7 @@ export const youtubeRoutes = (d: YtDeps) => {
         && !jobs.some((j) => j.label === `Upload Short ${c.id}` && j.status === 'done'))
         .map((c) => {
           const seconds = Number(c.to) - Number(c.from);
-          return {id: String(c.id), title: String(c.title ?? `Short ${c.id}`), ...(seconds > 0 ? {seconds: Math.round(seconds)} : {}),
+          return {id: String(c.id), title: String(c.title ?? `Short ${c.id}`), file: f.short(String(c.id)), ...(seconds > 0 ? {seconds: Math.round(seconds)} : {}),
             ...(jobs.some((j) => j.label === `Upload Short ${c.id}` && (j.status === 'running' || j.status === 'queued')) ? {sending: true} : {})};
         });
       return {slug, title: videoTitle(join(root, ch.paths.videos, slug), slug), shorts};
@@ -244,8 +251,13 @@ export const youtubeRoutes = (d: YtDeps) => {
       try {
         const y = api(ch); const me = await y.myChannel();
         const r = await y.commentThreads({channelId: me.id, status: 'published', max: 50});
-        const titles = new Map(rel.rows.filter((x) => x.videoId).map((x) => [x.videoId!, x.title]));
-        threads = r.items.map((t) => threadOf(t, me.id)).map((t) => ({...t, videoTitle: titles.get(t.videoId ?? '') ?? ''}));
+        // Which video each comment is on: the studio's own uploads first, then YouTube for the rest (older uploads), 1 unit per 50.
+        const known = new Map<string, {title: string; thumbnail?: string; file?: string}>(rel.rows.filter((x) => x.videoId).map((x) => [x.videoId!, {title: x.title, thumbnail: x.thumbnail, file: x.file}]));
+        const list = r.items.map((t) => threadOf(t, me.id));
+        const missing = [...new Set(list.map((t) => t.videoId).filter((x): x is string => !!x && !known.has(x)))];
+        if (missing.length) for (const v of await y.videos(missing).catch(() => [])) { const l = liveOf(v); known.set(l.id, {title: l.title, thumbnail: l.thumbnail}); }
+        threads = list.map((t) => { const k = known.get(t.videoId ?? '');
+          return {...t, videoTitle: k?.title ?? '', ...(k?.thumbnail ? {videoThumb: k.thumbnail} : {}), ...(k?.file ? {videoFile: k.file} : {})}; });
       } catch (e) { replyError = (e as Error).message; }
     }
     return {...toDo({rows: rel.rows, cut, uploads, threads, ...(replyError ? {replyError} : {}), multiLanguage: ch.languages.length > 1, prefs: readPrefs(root, ch)}),
@@ -263,7 +275,7 @@ export const youtubeRoutes = (d: YtDeps) => {
     const videos = uploaded.map((r) => {
       const re = agg.get(r.videoId!); const h = r.kind === 'video' ? hist?.videos.find((x) => x.slug === r.slug) : undefined;
       return {slug: r.slug, kind: r.kind, title: r.title, videoId: r.videoId!, lang: r.lang, ...(r.shortId ? {shortId: r.shortId} : {}), privacy: r.privacy, ...(r.publishAt ? {publishAt: r.publishAt} : {}),
-        ...(r.publishedAt ? {publishedAt: r.publishedAt} : {}), ...(r.views !== undefined ? {views: r.views} : {}), ...(r.thumbnail ? {thumbnail: r.thumbnail} : {}),
+        ...(r.publishedAt ? {publishedAt: r.publishedAt} : {}), ...(r.views !== undefined ? {views: r.views} : {}), ...(r.thumbnail ? {thumbnail: r.thumbnail} : {}), ...(r.file ? {file: r.file} : {}),
         ...(re ? reachOf(re) : {}), ...(h?.avgViewPct !== undefined ? {avgViewPct: h.avgViewPct} : {})};
     });
     const imp = [...agg.values()].reduce((t, x) => ({impressions: t.impressions + x.impressions, clicks: t.clicks + x.clicks}), {impressions: 0, clicks: 0});

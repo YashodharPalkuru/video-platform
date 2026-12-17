@@ -252,12 +252,14 @@ test('studio routes: To do lists cut Shorts and waiting uploads; dashboard, sugg
   writeFileSync(join(dir, 'videos/tides/shorts/cuts.json'), JSON.stringify({cuts: [{id: '1', title: 'One', from: 0, to: 40}, {id: '2', title: 'Two', from: 50, to: 95}, {id: '3', title: 'Three (not rendered)', from: 100, to: 130}]}));
   mkdirSync(join(dir, 'out/tides/shorts'), {recursive: true});
   for (const id of ['1', '2']) writeFileSync(join(dir, `out/tides/shorts/tides-short-${id}.mp4`), 'x');
-  const yt = fakeYouTube({videos: [{...raw(), id: 'vvvvvvvvvvv'}, {...raw(), id: 'sssssssssss'}]});
+  const yt = fakeYouTube({videos: [{...raw(), id: 'vvvvvvvvvvv'}, {...raw(), id: 'sssssssssss'}, {...raw(), id: 'ooooooooooo', snippet: {...raw().snippet, title: 'Old upload'}}]});
+  const thread = {id: 'Ugx1', snippet: {videoId: 'ooooooooooo', totalReplyCount: 0, topLevelComment: {id: 'Ugx1', snippet: {videoId: 'ooooooooooo', authorDisplayName: '@v', textOriginal: 'Is this still true?', publishedAt: '2026-12-17T10:00:00Z', likeCount: 0}}}};
+  const f = (async (u: any, init: any = {}) => new URL(String(u)).pathname === '/youtube/v3/commentThreads' ? new Response(JSON.stringify({items: [thread]}), {status: 200}) : yt.f(u, init)) as typeof fetch;
   const sent: {code: number; body: any}[] = [];
   const prompts: string[] = [];
   const routes = youtubeRoutes({HttpError: Http as any, send: (_r, code, body) => { sent.push({code, body}); }, readBody: async (req) => { let s = ''; for await (const c of req) s += c; return s ? JSON.parse(s) : {}; },
     claude: async (_root, p) => { prompts.push(p); return '{"channel":[{"text":"Release the Short","why":"0 views yet","action":"release"}],"videos":{"tides":[{"text":"Keep intros short","why":"drop at 0:42","action":"lesson"}]}}'; },
-    startJob: () => ({}), jobs: () => [], api: () => new YouTubeApi(yt.f, async () => 't', 0, (m) => spend('t', m))});
+    startJob: () => ({}), jobs: () => [], api: () => new YouTubeApi(f, async () => 't', 0, (m) => spend('t', m))});
   mkdirSync(join(process.env.VP_CONFIG_DIR, 'tokens'), {recursive: true});
   writeFileSync(join(process.env.VP_CONFIG_DIR, 'client_secret.json'), JSON.stringify({installed: {client_id: 'x.apps.googleusercontent.com'}}));
   writeFileSync(join(process.env.VP_CONFIG_DIR, 'tokens', 't.json'), JSON.stringify({accessToken: 'a', expiresAt: 0, scopes: []}));
@@ -272,6 +274,9 @@ test('studio routes: To do lists cut Shorts and waiting uploads; dashboard, sugg
   assert.equal(t.code, 200, JSON.stringify(t.body));
   assert.deepEqual(t.body.release[0].items.map((x: any) => x.videoId), ['vvvvvvvvvvv', 'sssssssssss']);
   assert.deepEqual(t.body.upload[0].shorts.map((x: any) => [x.id, x.seconds]), [['2', 45]], 'Short 1 is on YouTube, Short 3 has no render');
+  assert.deepEqual(t.body.reply.threads.map((x: any) => x.videoTitle), ['Old upload'], 'a comment on an upload the studio did not make still names its video');
+  assert.deepEqual(t.body.release[0].items.map((x: any) => x.file ?? null), [null, join('out', 'tides', 'shorts', 'tides-short-1.mp4').replace(/\\/g, '/')], 'the local render to watch, when it is here');
+  assert.equal(t.body.upload[0].shorts[0].file, 'out/tides/shorts/tides-short-2.mp4');
   const d = await run('GET', ['api', 'channels', 'c', 'youtube', 'dashboard']);
   assert.equal(d.body.videos.length, 2);
   assert.equal(d.body.suggestionsStale, true);

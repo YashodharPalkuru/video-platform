@@ -186,6 +186,8 @@ export const todoFor = (videoId: string, done: Record<string, string> = {}, shor
 export type ReleaseRow = {
   key: string; slug: string; kind: 'video' | 'short'; lang: string; shortId?: string; title: string;
   videoId?: string; privacy?: Privacy; publishAt?: string; publishedAt?: string; views?: number; thumbnail?: string;
+  /** The local render (channel-relative), to watch it in the studio before acting. */
+  file?: string;
   /** Uploaded but YouTube's copy was not read (quota or offline): the record's last known state. */
   stale?: boolean;
 };
@@ -242,14 +244,14 @@ export const needsReply = (t: Thread) => !t.mine && !(t.replies.length && t.repl
 
 // ---- To do: everything on the channel that needs the owner, in one list ------------------------------------------
 
-export type ShortToUpload = {id: string; title: string; seconds?: number; sending?: boolean};
+export type ShortToUpload = {id: string; title: string; seconds?: number; sending?: boolean; file?: string};
 export type ToDoInput = {
   rows: ReleaseRow[];
   /** Per video: its cut Shorts with a rendered file and no upload yet. */
   cut: {slug: string; title: string; shorts: ShortToUpload[]}[];
   /** Uploaded long videos (one per language), with their "Do in YouTube" ticks. */
   uploads: {slug: string; lang: string; videoId: string; title: string; todo?: Record<string, string>; uploadedAt?: string}[];
-  threads?: (Thread & {videoTitle?: string})[];
+  threads?: (Thread & {videoTitle?: string; videoThumb?: string; videoFile?: string})[];
   replyError?: string;
   multiLanguage: boolean;
   now?: number;
@@ -269,7 +271,7 @@ export const todoKey = {
 export type ToDo = {
   release: {slug: string; title: string; items: ReleaseRow[]}[];
   upload: {slug: string; title: string; shorts: ShortToUpload[]}[];
-  reply: {count: number; threads: (Thread & {videoTitle?: string})[]; error?: string};
+  reply: {count: number; threads: (Thread & {videoTitle?: string; videoThumb?: string; videoFile?: string})[]; error?: string};
   inYouTube: {slug: string; videoId: string; title: string; lang: string; item: TodoItem}[];
   upcoming: ReleaseRow[];
   count: number;
