@@ -1104,7 +1104,7 @@ const remoteView = (remote: boolean) => {
   const qr = (u: string) => renderSVG(u, {border: 2, pixelSize: 6});
   if (MODE.kind === 'tailscale') {
     const u = TS?.served ?? `https://${MODE.host}`;
-    return {mode: 'tailscale', url: u, served: !!TS?.served, command: TS?.served ? undefined : serveCommand(LISTEN_PORT), users: MODE.users, qr: qr(u)};
+    return {mode: 'tailscale', url: u, served: !!TS?.served, command: TS?.served ? undefined : serveCommand(LISTEN_PORT), users: MODE.users, qr: qr(`${process.env.VP_STUDIO_SETUP_URL ?? 'https://yashodharpalkuru.github.io/studio-setup/'}#${new URLSearchParams({studio: u, ...(MODE.users[0] ? {account: MODE.users[0]} : {})})}`)}; // the setup page opens the studio, or shows how to join Tailscale
   }
   if (MODE.kind === 'lan') {
     const urls = lanAddresses().map((a) => `http://${a}:${LISTEN_PORT}`);
