@@ -36,6 +36,9 @@ export const Shot = z.object({
   id: z.string().regex(/^[\w-]+$/),
   /** The exact words of the script this shot covers (voice timing finds them in the spoken text). */
   line: z.string().min(1),
+  /** An emotion or delivery cue for the voice, sent before the line on models with audio tags (Eleven v3/v4), e.g.
+   *  "[curious]" or "[warm, slowly]". Spoken as a direction, never shown on screen or in subtitles. */
+  cue: z.string().regex(/^\[[^\[\]]{1,60}\]$/, 'one tag in square brackets, e.g. [curious]').optional(),
   /** What the picture shows, for the image prompt (one image per shot, same hero object everywhere). */
   picture: z.string().optional(),
   /** The viewer's question at this moment. */
