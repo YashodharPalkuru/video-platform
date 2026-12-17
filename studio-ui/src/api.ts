@@ -22,7 +22,8 @@ export const api = {
   template: (id: string) => call<Template>('GET', `/api/templates/${encodeURIComponent(id)}`),
   saveTemplate: (id: string, text: string) => call<Template>('PUT', `/api/templates/${encodeURIComponent(id)}`, {text}),
   newTemplate: (text: string, video?: {channel: string; slug: string}) => call<Template>('POST', '/api/templates', {text, video}),
-  draftTemplate: (o: {brief?: string; template?: string; channel?: string; style?: string; video?: {channel: string; slug: string}}) => call<{text: string}>('POST', '/api/templates/draft', o),
+  draftTemplate: (o: {video?: {channel: string; slug: string}; example?: {channel: string; style: string}}) => call<{text: string}>('POST', '/api/templates/draft', o),
+  talkTemplate: (messages: {role: 'you' | 'claude'; text: string}[], base?: {template?: string; channel?: string; style?: string}) => call<{reply: string; template?: string}>('POST', '/api/templates/talk', {messages, ...base}),
   templateFile: (id: string, p: string) => `/api/templates/${encodeURIComponent(id)}/file?p=${encodeURIComponent(p)}`,
   storage: () => call<StorageInfo>('GET', '/api/storage'),
   setStorage: (dir: string | null, auto?: boolean) => call<StorageInfo>('PUT', '/api/storage', {dir, auto}),
@@ -33,11 +34,11 @@ export const api = {
   createChannel: (body: NewChannel) => call<{id: string; dir: string; git: boolean}>('POST', '/api/channels', body),
   channelDraft: (brief: string) => call<{draft: ChannelDraft}>('POST', '/api/channel-draft', {brief}),
   instructionsDraft: (ch: string, ask?: string) => call<{text: string; sources: {brief: boolean; youtube: boolean; styles: string[]}}>('POST', `${c(ch)}/instructions-draft`, {ask}),
-  studyVideo: (ch: string, url: string) => call<{ok: boolean; job: ToolJob}>('POST', `${c(ch)}/style`, {url}),
+  studyVideo: (ch: string, url: string, id?: string) => call<{ok: boolean; job: ToolJob}>('POST', `${c(ch)}/style`, {url, id}),
   /** An example video from this device; `onProgress` gets 0-1 while it uploads. */
-  uploadStyleVideo: (ch: string, file: File, onProgress?: (f: number) => void) => new Promise<{ok: boolean; job: ToolJob}>((resolve, reject) => {
+  uploadStyleVideo: (ch: string, file: File, onProgress?: (f: number) => void, id?: string) => new Promise<{ok: boolean; job: ToolJob}>((resolve, reject) => {
     const x = new XMLHttpRequest();
-    x.open('PUT', `${c(ch)}/style-upload?name=${enc(file.name)}`);
+    x.open('PUT', `${c(ch)}/style-upload?name=${enc(file.name)}${id ? `&id=${enc(id)}` : ''}`);
     x.setRequestHeader('x-vp-studio', '1');
     x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress?.(e.loaded / e.total); };
     x.onload = () => { let j: any = {}; try { j = JSON.parse(x.responseText); } catch { /* */ } x.status < 300 && !j.error ? resolve(j) : reject(new ApiError(j.error ?? `${x.status}`)); };

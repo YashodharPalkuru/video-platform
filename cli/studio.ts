@@ -34,7 +34,7 @@ import {writeJson} from '../src/studio/json';
 import {channelAnalytics} from '../src/studio/analytics';
 import {StudioChat, type Ctx} from './studio-chat';
 import {archiveNote, drives, freeSpace, planArchive} from '../src/archive/archive';
-import {copyPreviews, draftFromVideoPrompt, draftFromWordsPrompt, listTemplates, markdownOnly, readTemplate, saveTemplate, templateFile, templateId, useTemplate, videoMaterial, videoTemplate} from '../src/templates/templates';
+import {copyPreviews, draftFromExamplePrompt, draftFromVideoPrompt, talkPrompt, templateFrom, type TalkMsg, listTemplates, markdownOnly, readTemplate, saveTemplate, templateFile, templateId, useTemplate, videoMaterial, videoTemplate} from '../src/templates/templates';
 import {bibleFile} from '../src/series/series';
 import {readConfig as readStudioConfig, setArchive} from '../src/studio/workspaces';
 import {Tools} from './studio-tools';
@@ -669,9 +669,21 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
   if (parts[1] === 'templates') {
     const id = parts[2];
     if (!id && req.method === 'GET') return send(res, 200, {templates: listTemplates(WS_DIR)});
+    const SKILL = join(PLATFORM, 'skills', 'video-template', 'SKILL.md');
+    const baseOf = (b: Record<string, unknown>) => {
+      const base: {label: string; text: string}[] = [];
+      if (typeof b.template === 'string' && b.template) { const t = readTemplate(WS_DIR, b.template); if (t) base.push({label: `the template "${t.title}"`, text: t.text}); }
+      if (typeof b.style === 'string' && typeof b.channel === 'string') {
+        const {root} = channelById(b.channel);
+        const f = join(root, 'style', b.style.replace(/[^\w.-]/g, ''), 'style.md');
+        if (existsSync(f)) base.push({label: `the style guide learned from an example video (${b.style})`, text: readFileSync(f, 'utf8')});
+      }
+      return base;
+    };
+    // 1. from a finished video (its chat and files), 2. from an example video the studio studied (style/<id>/)
     if (id === 'draft' && req.method === 'POST') {
       const b = await readBody(req);
-      let prompt: string, cwd = WS_DIR;
+      let prompt: string, cwd: string;
       if (b.video && typeof b.video === 'object') {
         const v = b.video as {channel?: string; slug?: string};
         const {root, ch} = channelById(String(v.channel ?? ''));
@@ -680,22 +692,29 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
         const vdir = join(root, ch.paths.videos, slug);
         if (!existsSync(vdir)) throw new HttpError(404, `no video ${slug}`);
         const vs = readVideoSeries(vdir);
-        prompt = draftFromVideoPrompt({title: videoTitle(vdir, slug), material: videoMaterial({root, vdir, chatFile: join(root, ch.paths.out, 'studio', 'chat', `${slug}.json`), ...(vs.series ? {bible: bibleFile(root, vs.series)} : {})})});
+        prompt = draftFromVideoPrompt({skill: SKILL, title: videoTitle(vdir, slug), material: videoMaterial({root, vdir, chatFile: join(root, ch.paths.out, 'studio', 'chat', `${slug}.json`), ...(vs.series ? {bible: bibleFile(root, vs.series)} : {})})});
         cwd = root;
-      } else {
-        const brief = typeof b.brief === 'string' ? b.brief.trim() : '';
-        if (brief.length < 10) throw new HttpError(400, 'say what kind of video the template is for (a sentence or two)');
-        const base: {label: string; text: string}[] = [];
-        if (typeof b.template === 'string' && b.template) { const t = readTemplate(WS_DIR, b.template); if (t) base.push({label: `the template "${t.title}"`, text: t.text}); }
-        if (typeof b.style === 'string' && typeof b.channel === 'string') {
-          const {root} = channelById(b.channel);
-          const f = join(root, 'style', b.style.replace(/[^\w.-]/g, ''), 'style.md');
-          if (existsSync(f)) base.push({label: `the style guide learned from an example video (${b.style})`, text: readFileSync(f, 'utf8')});
-        }
-        prompt = draftFromWordsPrompt({brief, base});
-      }
-      const text = await claudeOnce(claudeRun(), prompt, cwd).catch((e) => { throw new HttpError(502, (e as Error).message); });
+      } else if (b.example && typeof b.example === 'object') {
+        const e = b.example as {channel?: string; style?: string};
+        const {root} = channelById(String(e.channel ?? ''));
+        const sid = String(e.style ?? '').replace(/[^\w.-]/g, '');
+        const dir = join(root, 'style', sid);
+        if (!sid || !existsSync(join(dir, 'style.md'))) throw new HttpError(404, 'that example video has not been studied yet');
+        const title = (() => { try { return String(JSON.parse(readFileSync(join(dir, 'source.json'), 'utf8')).title ?? sid); } catch { return sid; } })();
+        prompt = draftFromExamplePrompt({skill: SKILL, dir: `style/${sid}`, title});
+        cwd = root;
+      } else throw new HttpError(400, 'draft from a video or an example video');
+      const text = await claudeOnce(claudeRun(), prompt, cwd, [PLATFORM]).catch((e) => { throw new HttpError(502, (e as Error).message); });
       return send(res, 200, {text: markdownOnly(text)});
+    }
+    // 3. by conversation: Claude asks a few questions at a time, then writes it
+    if (id === 'talk' && req.method === 'POST') {
+      const b = await readBody(req);
+      const messages = (Array.isArray(b.messages) ? b.messages : []).filter((m: TalkMsg) => m && (m.role === 'you' || m.role === 'claude') && typeof m.text === 'string').slice(-40) as TalkMsg[];
+      if (!messages.length || messages.at(-1)!.role !== 'you') throw new HttpError(400, 'say something first');
+      const reply = await claudeOnce(claudeRun(), talkPrompt({skill: SKILL, messages, base: baseOf(b)}), WS_DIR, [PLATFORM]).catch((e) => { throw new HttpError(502, (e as Error).message); });
+      const t = templateFrom(reply);
+      return send(res, 200, {reply: t ? reply.replace(/```template\n[\s\S]*?```/, '').trim() || 'Here it is: review it below.' : reply.trim(), ...(t ? {template: t} : {})});
     }
     if (!id && req.method === 'POST') {
       if (client.remote) throw new HttpError(403, 'templates are made on the studio computer');
@@ -862,7 +881,8 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
         await new Promise<void>((r, j) => out.end((e?: Error | null) => (e ? j(e) : r())));
       } catch (e) { out.destroy(); rmSync(file, {force: true}); throw e; }
       if (n < 1000) { rmSync(file, {force: true}); throw new HttpError(400, 'the upload was empty'); }
-      const id = name.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'example';
+      const asked = url.searchParams.get('id') ?? '';
+      const id = /^[a-z0-9][a-z0-9-]{0,47}$/.test(asked) ? asked : name.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'example';
       return send(res, 200, {ok: true, job: tools.start({channel: parts[2], root, ch, slug: CHANNEL_JOBS, label: 'Study an example video', args: ['style', 'add', relative(root, file), '--id', id, '--remove-source']})});
     }
     if (parts[3] === 'style' && req.method === 'POST') {
@@ -870,7 +890,8 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       const src = typeof b.url === 'string' ? b.url.trim() : '';
       if (b.youtube === true) { needYoutube(ch); return send(res, 200, {ok: true, job: tools.start({channel: parts[2], root, ch, slug: CHANNEL_JOBS, label: 'Read my YouTube channel', args: ['style', 'youtube']})}); }
       if (!/^https?:\/\/\S+$/.test(src)) throw new HttpError(400, 'url: a link to the example video (YouTube or any page yt-dlp can read)');
-      return send(res, 200, {ok: true, job: tools.start({channel: parts[2], root, ch, slug: CHANNEL_JOBS, label: 'Study an example video', args: ['style', 'add', src]})});
+      const sid = typeof b.id === 'string' && /^[a-z0-9][a-z0-9-]{0,47}$/.test(b.id) ? b.id : undefined;
+      return send(res, 200, {ok: true, job: tools.start({channel: parts[2], root, ch, slug: CHANNEL_JOBS, label: 'Study an example video', args: ['style', 'add', src, ...(sid ? ['--id', sid] : [])]})});
     }
     if (parts[3] === 'keys' && parts[4] && req.method === 'PUT') {
       if (!KEY_CATALOGUE.some((k) => k.name === parts[4])) throw new HttpError(400, `unknown key ${parts[4]}`);

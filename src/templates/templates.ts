@@ -122,17 +122,23 @@ from: <where it came from, e.g. "made from the video <slug>" or "written with Cl
 ## What the owner liked and turned down
 (concrete choices from the picks and the chat, and why)`;
 
-export const draftFromWordsPrompt = (o: {brief: string; base?: {label: string; text: string}[]}) => `You write a TEMPLATE for explainer videos: a reusable recipe a future video's Claude reads before making a video of this kind. The owner described what they want:
+/** By conversation: Claude asks a few questions at a time, then writes the template in a ```template fence. */
+export type TalkMsg = {role: 'you' | 'claude'; text: string};
+export const talkPrompt = (o: {skill: string; messages: TalkMsg[]; base?: {label: string; text: string}[]}) => `Read the skill ${o.skill} (the method; follow "3. By conversation" and "The template"). You are helping the owner write a video template in the studio app, by conversation.
+${(o.base ?? []).map((b) => `\nThe owner wants to start from ${b.label}:\n<base>\n${b.text.slice(0, 12000)}\n</base>\n`).join('')}
+The conversation so far:
+<conversation>
+${o.messages.map((m) => `${m.role === 'you' ? 'OWNER' : 'YOU'}: ${m.text.slice(0, 4000)}`).join('\n\n').slice(-30000)}
+</conversation>
 
-<owner>
-${o.brief.slice(0, 6000)}
-</owner>
-${(o.base ?? []).map((b) => `\nUse this as a starting point (${b.label}):\n<base>\n${b.text.slice(0, 12000)}\n</base>\n`).join('')}
-Write the template as Markdown in exactly this shape, every section filled with concrete, usable choices (numbers, colours, names), short sentences, no filler. Do not invent facts about specific topics: a template is about the kind of video, not one topic.
+Reply to the owner. Either ask the next two or three questions (plain words, short, each with a default they can accept), or, when you have enough or they asked you to write it, write the whole template inside a fence that starts with \`\`\`template and ends with \`\`\`, after one short line saying it is ready to review. Never both.`;
 
-${SECTIONS}
+export const templateFrom = (reply: string) => reply.match(/```template\n([\s\S]*?)```/)?.[1]?.trim();
 
-Answer with the Markdown only, starting with ---.`;
+/** From an example video the studio studied (vp style add): its contact sheets, transcript and style notes. */
+export const draftFromExamplePrompt = (o: {skill: string; dir: string; title: string}) => `Read the skill ${o.skill} (the method; follow "2. From an example video" and "The template"). The studio studied an example video, "${o.title}", into ${o.dir}/: look at EVERY contact sheet image there (sheet-*.jpg), read transcript.txt, style.md and source.json. Work out how the video was made and write the template for making videos of that kind, borrowing techniques and never the creator's identity.
+
+Answer with the template Markdown only, starting with ---.`;
 
 /** What a finished video leaves behind, for drafting a template from it. */
 export function videoMaterial(o: {root: string; vdir: string; chatFile?: string; bible?: string}) {
@@ -156,7 +162,7 @@ export function videoMaterial(o: {root: string; vdir: string; chatFile?: string;
   }
   return parts.join('\n\n');
 }
-export const draftFromVideoPrompt = (o: {title: string; material: string}) => `You write a TEMPLATE for explainer videos: a reusable recipe a future video's Claude reads before making a video of this kind. The owner finished the video "${o.title}" and liked the result. Below is everything it left behind: the owner's words and picks in the chat (including what they turned down), the story, shots, look, voice and music choices.
+export const draftFromVideoPrompt = (o: {skill: string; title: string; material: string}) => `Read the skill ${o.skill} (the method; follow "1. From a finished video" and "The template"). You write a TEMPLATE for explainer videos: a reusable recipe a future video's Claude reads before making a video of this kind. The owner finished the video "${o.title}" and liked the result. Below is everything it left behind: the owner's words and picks in the chat (including what they turned down), the story, shots, look, voice and music choices.
 
 ${o.material}
 

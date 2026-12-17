@@ -1,0 +1,71 @@
+---
+name: video-template
+description: Write a video template (the reusable recipe for a kind of video: format, look, voice, music, pacing, structure, rules) from a finished video's chat and files, from an example video someone else made, or from a conversation with the owner.
+---
+
+# Video template
+
+A **template** is the recipe for a *kind* of video, so the next video on a different topic comes out the same way. It is not about one topic. Templates live in the workspace, `templates/<id>/template.md` (plus `previews/`), so every channel can use them. A video started from one gets its own copy, `videos/<slug>/template.md`, and its Claude reads it before the topic step (see video-explainer).
+
+Output: one Markdown file, exactly the shape under **The template**, every section filled with concrete choices.
+
+## Channel context
+
+Templates are workspace-wide, but read the channel you start from (`channel.yaml`, `CLAUDE.md`, `playbook/`) so the template does not fight it. When the channel and a template differ, the template describes the kind of video and the channel keeps its own audience, languages and rules.
+
+## Three ways in
+
+### 1. From a finished video (its chat)
+The owner liked how a video turned out. Read, in the video folder: `brief.md`, `story.md`, `shots.json`, `format.md`/`format.json`, `look.json`, `ink.json`, `music.json`, `picks.json`, `picks-history.json`, `voice/`, the series bible if it is an episode, and **the studio chat** (`out/studio/chat/<slug>.json`): every message, every pick card, what was chosen and **what was turned down, and why**. Turned-down options are as useful as picks. Note when the owner changed direction mid-way (for example, stills first, then 3D, then comic): the template starts where they ended up. Look at a few rendered frames (`videos/<slug>/scenes/<shot>/*.png`) to describe the look as it really is, not as planned.
+
+### 2. From an example video (someone else's)
+The studio studies it first (`vp style add <link|file>`): `style/<id>/` holds contact sheets (`sheet-*.jpg`, frames across the whole video), `transcript.txt` and `style.md` (structure, hook, script, voice, look, sound, pace). Look at **every** contact sheet. Work out how it was made: the format (live action, stock footage, motion graphics, 2D or 3D animation, whiteboard, comic, screen recording), the shot types and how often they change, the type and colour, the narrator's delivery and pace (words per minute from the transcript and duration), how music sits under the voice, the structure (hook, acts, recap, ending) with rough timings.
+Borrow **techniques**, never identity: no characters, mascots, logos, catchphrases, names, intros or music that belong to the creator. Say in **Rules** what not to copy. When the video's method is unclear from the frames, say so rather than guess.
+
+### 3. By conversation
+Ask the owner, **two or three questions at a time**, in plain words, offering a default for each so they can just say yes:
+1. What kind of video, for whom, and how long?
+2. What it looks like: a format (comic panels, paper collage, blueprint, 3D, stock footage, whiteboard), colours, lettering. An example video or a template to start from?
+3. The voice: calm or energetic, which narrator, how fast?
+4. Music and sound: mood, how loud under the voice, sound effects or none.
+5. The structure: how it opens (a contradiction, a question, a cold open on a number), acts, recap, how it ends.
+6. Rules: anything it must always or never do.
+Stop asking when you have enough for every section (usually two or three rounds), or when the owner says to write it. Then write the template; missing answers get sensible defaults, marked "(default)".
+
+## The template
+
+```
+---
+title: <a short name for this kind of video>
+summary: <one sentence: what a video made from this template is like>
+from: <made from the video "<title>" | learned from an example video "<title>" | written with the owner>
+---
+# <title>
+
+## What kind of video
+## Format
+(the visual format and its grammar; how one shot is built)
+## Look
+(palette with hex values, lettering and type, grounds and textures, layouts, recurring visual devices)
+## Voice
+(narrator by name and provider if known, delivery, words per minute, reading level)
+## Music and sound
+(mood, level under the voice, sound effects)
+## Pacing and length
+(target length, seconds per shot, how fast ideas land)
+## Structure
+(the beats in order with rough timings: open, question, acts, recap, ending)
+## Shots
+(the shot types that work, roughly how many, how they vary)
+## Rules
+(always / never; the facts rule; what not to copy from an example)
+## What the owner liked and turned down
+(concrete choices and the reason, when known)
+```
+
+## Checklist
+- [ ] Every section filled; numbers, hex colours, names and lengths, not adjectives.
+- [ ] Nothing about one topic: no facts, numbers or story from the source video.
+- [ ] From an example video: techniques only; the creator's identity stays theirs (named in Rules).
+- [ ] From a chat: the final direction, with turned-down options and reasons.
+- [ ] Short sentences, no filler. The owner reviews and edits it before it is saved.

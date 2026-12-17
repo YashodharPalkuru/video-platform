@@ -421,3 +421,10 @@ button.pic:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 .tpl-pics { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; border-radius: 10px; overflow: hidden; min-height: 60px; align-items: center; }
 .tpl-pics img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
 .tpl-pics.big { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.tpl-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.tpl-mode { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: none; color: inherit; font: inherit; cursor: pointer; }
+.tpl-mode.on { border-color: var(--ink); background: var(--sf2); }
+.tpl-mode span { font-size: 13px; }
+.tpl-msg { padding: 10px 14px; border-radius: 14px; max-width: 760px; }
+.tpl-msg.you { background: var(--sf2); align-self: flex-end; }
+.tpl-msg.claude { border: 1px solid var(--line); }

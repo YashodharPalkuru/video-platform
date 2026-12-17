@@ -165,7 +165,7 @@ export function App() {
           : !ws ? <div className="empty">Loading…</div>
           : page === 'setup' ? <Setup channel={chId} />
           : page === 'new-channel' ? <NewChannel />
-          : page === 'templates' ? <Templates id={r.template} from={r.template === '_from' && r.channel && r.slug ? {channel: r.channel, slug: r.slug} : undefined} />
+          : page === 'templates' ? <Templates id={r.template} from={r.template === '_from' && r.channel && r.slug ? {channel: r.channel, slug: r.slug} : undefined} example={r.template === '_example' && r.channel && r.slug ? {channel: r.channel, style: r.slug} : undefined} defaultChannel={chId} />
           : page === 'analytics' ? (chId ? <AnalyticsPage channel={chId} /> : <NoChannel />)
           : !chId ? <NoChannel />
           : r.slug ? <Video key={`${chId}/${r.slug}`} channel={chId} slug={r.slug} />

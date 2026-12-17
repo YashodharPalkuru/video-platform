@@ -305,7 +305,7 @@ function StyleRow({channel, s, onChange}: {channel: string; s: ChannelSettings; 
       {g?.guides.length || g?.youtube ? (
         <div className="files">
           {g.youtube ? <a href={api.file(channel, 'style/youtube-channel.md')} target="_blank" rel="noreferrer">Your YouTube channel</a> : null}
-          {g.guides.map((x) => <a key={x.id} href={api.file(channel, x.file)} target="_blank" rel="noreferrer">{x.title}{x.by ? ` · ${x.by}` : ''}</a>)}
+          {g.guides.map((x) => <span key={x.id} style={{display: 'inline-flex', gap: 8, alignItems: 'center'}}><a href={api.file(channel, x.file)} target="_blank" rel="noreferrer">{x.title}{x.by ? ` · ${x.by}` : ''}</a><a className="btn sm ghost" href={href({page: 'templates', template: '_example', channel, slug: x.id})}>Make a template from it</a></span>)}
         </div>
       ) : null}
       {g?.guides.length || g?.youtube ? <span className="muted" style={{fontSize: 13}}>Then press <b>Rewrite with Claude</b> above to fold them into the instructions.</span> : null}
