@@ -1,5 +1,5 @@
-/** The library: the videos of a channel, so any one can be picked up again. Recent first, then each series (playlist)
- *  in episode order, then the single videos. Only videos: never folders. */
+/** The library: the videos of a channel, so any one can be picked up again. Each series (playlist), then the single
+ *  videos; within each, and the series among themselves, the most recently used first. Only videos: never folders. */
 import {useEffect, useState} from 'react';
 import type {SeriesSummary, VideoSummary} from '../../../src/studio/api-types';
 import {api} from '../api';
@@ -7,7 +7,6 @@ import {useStudio} from '../App';
 import {go, href} from '../route';
 import {Icon} from '../icons';
 
-const RECENT = 5;
 
 export function Library({channel, slug, onPick}: {channel: string; slug?: string; onPick?: () => void}) {
   const {ws} = useStudio();
@@ -20,17 +19,19 @@ export function Library({channel, slug, onPick}: {channel: string; slug?: string
   const all = ch?.videos ?? [];
   const videos = all.filter((v) => !v.dropped);
   const dropped = all.filter((v) => v.dropped).sort((a, b) => (b.dropped!.at > a.dropped!.at ? 1 : -1));
-  const recent = [...videos].sort((a, b) => b.updated - a.updated).slice(0, RECENT);
-  const inSeries = (id: string) => videos.filter((v) => v.series?.id === id).sort((a, b) => (a.series?.episode ?? 999) - (b.series?.episode ?? 999) || a.title.localeCompare(b.title));
+  const byUse = (a: VideoSummary, b: VideoSummary) => b.updated - a.updated;
+  const inSeries = (id: string) => videos.filter((v) => v.series?.id === id).sort(byUse);
+  const lastUse = (id: string) => Math.max(0, ...videos.filter((v) => v.series?.id === id).map((v) => v.updated));
   // a series known only from its videos (no series.yaml) still gets its group
   const groups = [...series.map((x) => ({id: x.id, title: x.title})), ...[...new Set(videos.map((v) => v.series?.id).filter((x): x is string => !!x && !series.some((s) => s.id === x)))].map((id) => ({id, title: videos.find((v) => v.series?.id === id)!.series!.title}))];
-  const single = videos.filter((v) => !v.series).sort((a, b) => b.updated - a.updated);
+  groups.sort((a, b) => lastUse(b.id) - lastUse(a.id));
+  const single = videos.filter((v) => !v.series).sort(byUse);
   const Group = ({id, title, list, count}: {id: string; title: string; list: VideoSummary[]; count?: boolean}) => (
     <section className="lib-g">
       <button className="lib-h mono" aria-expanded={!shut[id]} onClick={() => setShut({...shut, [id]: !shut[id]})}>
         <span className={`lib-caret${shut[id] ? ' shut' : ''}`}><Icon name="down" size={12} /></span>{title}{count ? <span className="lib-n">{list.length}</span> : null}
       </button>
-      {shut[id] ? null : list.length ? list.map((v) => <Item key={v.slug} channel={channel} v={v} on={v.slug === slug} ep={id !== 'recent' && id !== 'single' && id !== 'dropped'} onPick={onPick} />)
+      {shut[id] ? null : list.length ? list.map((v) => <Item key={v.slug} channel={channel} v={v} on={v.slug === slug} ep={id !== 'single' && id !== 'dropped'} onPick={onPick} />)
         : <span className="lib-empty">No videos yet</span>}
     </section>
   );
@@ -43,9 +44,9 @@ export function Library({channel, slug, onPick}: {channel: string; slug?: string
       ) : <span className="mono lib-chname">{ch?.name ?? channel}</span>}
       <a className="lib-set" href={href({page: 'channel', channel})} onClick={onPick} title="This channel's instructions, YouTube and audience">Channel settings</a>
       <a className="lib-new" href={href({channel})} onClick={onPick} aria-current={!slug ? 'page' : undefined}><Icon name="plus" size={14} /> New video</a>
-      {videos.length ? <Group id="recent" title="Recent" list={recent} /> : <span className="lib-empty">No videos yet. Start one with New video.</span>}
+      {videos.length ? null : <span className="lib-empty">No videos yet. Start one with New video.</span>}
       {groups.map((g) => <Group key={g.id} id={g.id} title={g.title} list={inSeries(g.id)} count />)}
-      {single.length && groups.length ? <Group id="single" title="Single videos" list={single} count /> : null}
+      {single.length ? <Group id="single" title={groups.length ? 'Single videos' : 'Videos'} list={single} count /> : null}
       {dropped.length ? <Group id="dropped" title="Dropped" list={dropped} count /> : null}
     </nav>
   );
