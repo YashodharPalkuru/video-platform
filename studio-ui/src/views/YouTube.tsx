@@ -175,7 +175,7 @@ function Releases({channel, onQuota}: {channel: string; onQuota: (q: Quota) => v
               {g.main.length === 0 ? <tr key={`${slug}-h`} style={{cursor: 'default'}}><td colSpan={4}><a href={href({channel, slug})}>{slug}</a> <span className="muted" style={{fontSize: 12}}>main video not uploaded</span></td></tr> : null}
               {g.shorts.map((r) => <Row key={r.key} r={r} child />)}
               {g.shorts.some((s) => s.videoId && s.privacy !== 'public') ? (
-                <tr key={`${slug}-spread`} style={{cursor: 'default'}}><td colSpan={4} style={{paddingLeft: 28}}>
+                <tr key={`${slug}-spread`} style={{cursor: 'default'}}><td colSpan={4}>
                   {spread === slug ? (
                     <span className="row" style={{gap: 8, flexWrap: 'wrap', alignItems: 'center', fontSize: 13}}>
                       First Short <input className="input" type="number" min={0} max={720} value={first} onChange={(e) => setFirst(Number(e.target.value))} style={{width: 72, padding: '6px 8px'}} aria-label="Hours after the video" /> h after the video, then one every
@@ -183,7 +183,7 @@ function Releases({channel, onQuota}: {channel: string; onQuota: (q: Quota) => v
                       <button className="btn sm inv" onClick={() => void doSpread(slug, g.main[0])}>Fill times</button>
                       <button className="btn sm ghost" onClick={() => setSpread(null)}>Close</button>
                     </span>
-                  ) : <button className="btn sm ghost" onClick={() => setSpread(slug)}>Spread these Shorts over the days after the video…</button>}
+                  ) : <button className="btn sm" onClick={() => setSpread(slug)}>Spread these Shorts over the days after the video…</button>}
                 </td></tr>
               ) : null}
             </Fragment>))}

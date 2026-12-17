@@ -840,3 +840,42 @@ input[type="datetime-local"].input { color-scheme: light dark; background: var(-
 @media (max-width: 380px) { .chip-name { display: none; } }
 /* Setup chips: labels centred. */
 .setup-nav a { display: inline-flex; align-items: center; }
+/* ---- Audit round 5 ---- */
+@media (max-width: 767px) { .top:has(.top-actions) .chip-name { display: none; } .top-l, .top-r { min-width: 0; } .top-actions .pill-btn { padding: 0 12px; } }
+/* Video title and where you are, above the steps on phones and tablets. */
+.v-title { display: none; }
+@media (max-width: 1199px) {
+  .v-title { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px 4px; }
+  .v-title .t { font: 600 15px/1.3 'Space Grotesk', Inter, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (min-width: 901px) { .v-title { display: none !important; } }
+@media (max-width: 900px) { .v-title { position: sticky; top: var(--toph, 0px); z-index: 9; background: var(--bg); } .rail { top: calc(var(--toph, 0px) + 56px); } }
+.step.earlier .n { border-style: solid; font-size: 13px; }
+/* Disabled is clearly off. */
+.btn:disabled, .btn.inv:disabled, .btn.red:disabled { opacity: .45; border-color: transparent; background: var(--sf2); color: var(--ink2); }
+/* Raised popovers in dark too. */
+[data-theme="dark"] .pop, :root:not([data-theme="light"]) .pop { background: #1a1a1a; border-color: #333; box-shadow: 0 16px 40px rgba(0,0,0,.7); }
+.run-pop .job { background: var(--bg); }
+.lane.steppanel .job { background: var(--sf2); }
+/* Header icon buttons: one style. */
+.top-r > .round.more, .lib-btn, .top-actions .round.sm { width: 40px; height: 40px; border: 1px solid var(--line); color: var(--ink); }
+@media (pointer: coarse) { .top-r > .round.more, .lib-btn, .top-actions .round.sm, .top-actions .pill-btn { width: 44px; height: 44px; } .top-actions .pill-btn { width: auto; } }
+/* Home sits centred again; templates' new tile is compact; dashboard cards keep their own height. */
+@media (min-width: 1500px) { .with-lib .start { align-items: center; padding-left: 24px; } }
+.tpl-card.tpl-new { min-height: 0; align-self: start; padding: 20px; gap: 6px; }
+.page > .row:first-child h1 + p { margin-top: 4px !important; }
+.dash-two { align-items: start; }
+@media (max-width: 1100px) { .dash table.t th:nth-child(n+6), .dash table.t td:nth-child(n+6) { display: none; } }
+/* Page headings on phones. */
+@media (max-width: 600px) { .page h1 { font-size: 32px; line-height: 38px; } .page { gap: 20px; } }
+/* Setup: intro text below the row labels in size. */
+.setup-body .panel > p { font-size: 14px; color: var(--ink2); }
+.setup-body select.pill:disabled { opacity: 1; color: var(--ink); cursor: default; }
+/* Schedule on phones: labelled rows. */
+@media (max-width: 700px) {
+  table.t.stack td:nth-child(2)::before { content: 'State · '; font: 11px 'Space Mono', monospace; text-transform: uppercase; letter-spacing: .08em; color: var(--ink2); }
+  table.t.stack td:nth-child(3):not(:empty)::before { content: 'Release'; display: block; font: 11px 'Space Mono', monospace; text-transform: uppercase; letter-spacing: .08em; color: var(--ink2); margin-bottom: 4px; }
+  table.t.stack td:nth-child(2) { display: flex; gap: 6px; align-items: baseline; }
+}
+/* Shimmer without the stray edge. */
+.shimmer { border-color: var(--line) !important; background-clip: padding-box; }

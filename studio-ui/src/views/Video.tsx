@@ -90,10 +90,10 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
           <button key={s.id} className={`step ${s.stale ? 'stale' : s.state}${sel === s.id ? ' sel' : ''}${locked ? ' locked' : ''}${earlier ? ' earlier' : ''}`} onClick={() => { if (locked) return; setSel(sel === s.id ? null : s.id); }}
             aria-disabled={locked || undefined} title={locked && after ? `Opens after ${after.name}` : undefined}
             aria-current={s.state === 'now' ? 'step' : undefined} aria-expanded={locked ? undefined : sel === s.id}>
-            <span className="n">{s.stale ? '↺' : s.state === 'done' ? <Icon name="check" size={13} /> : i + 1}</span>
+            <span className="n">{s.stale || earlier ? '↺' : s.state === 'done' ? <Icon name="check" size={13} /> : i + 1}</span>
             <span className="t">
               <div><span className="name">{s.name}</span><span className="mono sm">{s.stale ? 'Out of date' : s.kind === 'you' ? 'You pick' : 'Auto'}</span></div>
-              {s.running ? <span className="d run"><span className="dot live" /> {s.running}</span> : locked && after ? <span className="d">Opens after {after.name}</span> : earlier ? <span className="d">Done before · redo after {v.steps[v.steps.findIndex((x) => x.state !== 'done' || x.stale)]?.name}</span> : s.detail ? <span className="d">{s.detail}</span> : null}
+              {s.running ? <span className="d run"><span className="dot live" /> {s.running}</span> : locked && after ? <span className="d">Opens after {after.name}</span> : earlier ? <span className="d">Redo after {v.steps[v.steps.findIndex((x) => x.state !== 'done' || x.stale)]?.name}</span> : s.detail ? <span className="d">{s.detail}</span> : null}
             </span>
             {s.state === 'now' && waitingStep?.kind === 'pick' && (waitingStep.step ?? s.id) === s.id ? <span className="dot red wait" aria-label="waiting for you" /> : null}
           </button>
@@ -101,7 +101,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
       </aside>
       <Grip label="Resize the steps" value={railW} min={RAIL_MIN} max={RAIL_MAX} reset={RAIL_DEFAULT} set={(w) => setRailW(clampRail(w))} dir={1} className="rail-grip" />
 
-      <div className="v-title">{v.title}</div>
+      <div className="v-title"><span className="t">{v.title}</span><span className="mono sm">Step {(() => { const k = v.steps.findIndex((x) => x.state !== 'done' || x.stale); return k < 0 ? v.steps.length : k + 1; })()} of {v.steps.length}{round > 1 ? ` · Round ${round}` : ''}</span></div>
       <main className="work">
         {v.dropped ? (
           <div className="dropped-bar"><span>Dropped {new Date(v.dropped.at).toLocaleDateString()}{v.dropped.reason ? `: ${v.dropped.reason}` : ''}. It is hidden from Home and the library.</span>
@@ -543,7 +543,8 @@ function StepPanel({v, channel, slug, step, file, zoom, onClose, onRedo, onVoice
   const s = v.steps.find((x) => x.id === step);
   useEffect(() => { api.stepDetail(channel, slug, step).then(setD, () => setD(null)); }, [channel, slug, step, v.updated]);
   if (!s) return null;
-  const state = s.running ? 'Running' : s.stale ? 'Out of date' : s.state === 'done' ? 'Done' : s.state === 'now' ? 'Doing now' : 'Later';
+  const openAt = v.steps.findIndex((x) => x.state !== 'done' || x.stale), at = v.steps.indexOf(s);
+  const state = s.running ? 'Running' : s.stale ? 'Out of date' : s.state === 'done' && openAt >= 0 && at > openAt ? `Redo after ${v.steps[openAt].name}` : s.state === 'done' ? 'Done' : s.state === 'now' ? 'Doing now' : 'Later';
   return (
     <aside className="lane steppanel" aria-label={`Step: ${s.name}`}>
       <div className="row" style={{justifyContent: 'space-between'}}><span className="mono">Step · {state}</span>
