@@ -10,6 +10,9 @@
  *   POST /__launcher/install      {id}: one of the setup checks' install commands
  *   POST /__launcher/tailscale    {do: get | open | on | off}: the App Store page, the app (to sign in), the service in
  *                                 Tailscale mode published with tailscale serve (on), or back to Wi-Fi mode (off)
+ *   POST /__launcher/remove       {dir}: off the list (files stay)
+ *   POST /__launcher/awake        {on}: keep this computer awake while on power
+ *   POST /__launcher/check-update the platform's new commits;  POST /__launcher/update: pull, npm install, restart
  *   POST /__launcher/pick         this computer's own folder picker (Finder; zenity on Linux): {dir} or {cancelled}
  */
 import {spawn, spawnSync} from 'node:child_process';
@@ -17,7 +20,10 @@ import {existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {claudeStatus, machineChecks} from '../src/studio/setup';
 import {hostOs, INSTALL} from '../src/host/os';
-import {addWorkspace, readConfig, registerChannel, summarize} from '../src/studio/workspaces';
+import {addWorkspace, readConfig, registerChannel, removeWorkspace, setKeepAwake, summarize} from '../src/studio/workspaces';
+import {dirname} from 'node:path';
+import {SERVICE_LABEL} from '../src/studio/service';
+import {userInfo} from 'node:os';
 import {tailscaleInfo} from '../src/host/remote';
 import {renderSVG} from 'uqr';
 import {serviceState} from '../src/studio/service';
@@ -49,8 +55,26 @@ const ghOk = () => spawnSync('gh', ['auth', 'status'], {encoding: 'utf8'}).statu
 /** Tailscale's "turn on HTTPS for your tailnet" link, from the last publish that needed it. */
 let enableLink: string | undefined;
 /** The launcher's own details, for switching the service's mode. */
-let ctx: {node: string; vp: string; port: number} | null = null;
-export const setupContext = (c: {node: string; vp: string; port: number}) => { ctx = c; };
+type Ctx = {node: string; vp: string; port: number; applyAwake?: () => void};
+let ctx: Ctx | null = null;
+export const setupContext = (c: Ctx) => { ctx = c; };
+/** The platform checkout the studio runs from (a git clone: Update pulls it). */
+const platformDir = () => (ctx ? dirname(dirname(ctx.vp)) : undefined);
+const git = (dir: string, ...a: string[]) => spawnSync('git', ['-C', dir, ...a], {encoding: 'utf8', timeout: 30000});
+const platformState = () => {
+  const dir = platformDir();
+  if (!dir || !existsSync(join(dir, '.git'))) return {dir, git: false};
+  const head = git(dir, 'log', '-1', '--format=%h|%cI|%s').stdout.trim().split('|');
+  const branch = git(dir, 'rev-parse', '--abbrev-ref', 'HEAD').stdout.trim();
+  const dirty = git(dir, 'status', '--porcelain', '--untracked-files=no').stdout.trim().length > 0;
+  return {dir, git: true, version: head[0], date: head[1], subject: head[2], branch, dirty};
+};
+/** On power, this computer is kept from sleeping (caffeinate -s), so phones reach the studio; on battery it sleeps. */
+export const awakeState = () => {
+  if (hostOs() !== 'darwin') return {supported: false};
+  const batt = spawnSync('pmset', ['-g', 'batt'], {encoding: 'utf8'}).stdout ?? '';
+  return {supported: true, on: readConfig().keepAwake !== false, power: /AC Power/.test(batt) ? 'ac' : /Battery Power/.test(batt) ? 'battery' : 'unknown'};
+};
 
 /** Tailscale on this computer: installed, signed in, and the studio's https address on your tailnet if published. */
 export const tailscaleState = (port: number) => {
@@ -72,7 +96,7 @@ export const setupState = (running: boolean) => {
   const st = claudeStatus(c.current);
   const checks = machineChecks(st).filter((k) => k.id !== 'packages-token' && k.id !== 'voice')
     .map((k) => ({...k, install: !k.ok && (INSTALLABLE as readonly string[]).includes(k.id) && hostOs() !== 'win32' && !(k.id === 'node')}));
-  return {current: c.current, workspaces: c.workspaces.map(summarize), checks, job, running, tailscale: ctx ? tailscaleState(ctx.port) : null, gh: ghOk(), brew: hostOs() !== 'darwin' || spawnSync('brew', ['--version']).status === 0};
+  return {current: c.current, workspaces: c.workspaces.map(summarize), checks, job, running, platform: platformState(), awake: awakeState(), tailscale: ctx ? tailscaleState(ctx.port) : null, gh: ghOk(), brew: hostOs() !== 'darwin' || spawnSync('brew', ['--version']).status === 0};
 };
 
 /** The computer's own folder picker: a browser page cannot see paths, but the launcher runs here. Never blocks the
@@ -105,6 +129,38 @@ export const setupAction = async (what: string, body: Record<string, unknown>, o
     return {repos: JSON.parse(r.stdout)};
   }
   if (what === 'pick') return pickFolder();
+  if (what === 'remove') {
+    const dir = typeof body.dir === 'string' ? body.dir : '';
+    if (readConfig().current === dir) { const w = await busy(); if (w) throw new Error(`The studio is working (${w}): wait for it to finish first.`); }
+    if (removeWorkspace(dir)) await onSwitch();
+    return {ok: true};
+  }
+  if (what === 'awake') { setKeepAwake(!!body.on); ctx?.applyAwake?.(); return {ok: true, awake: awakeState()}; }
+  if (what === 'check-update') {
+    const p = platformState();
+    if (!p.git || !p.dir) throw new Error('this platform copy is not a git clone: update it with the install command');
+    const f = git(p.dir, 'fetch', '--quiet', 'origin');
+    if (f.status !== 0) throw new Error(`could not reach GitHub: ${(f.stderr || '').trim().split('\n').pop()}`);
+    const log = git(p.dir, 'log', '--format=%h %s', 'HEAD..@{u}').stdout.trim();
+    const items = log ? log.split('\n') : [];
+    return {behind: items.length, items: items.slice(0, 8), dirty: p.dirty};
+  }
+  if (what === 'update') {
+    const p = platformState();
+    if (!p.git || !p.dir) throw new Error('this platform copy is not a git clone: update it with the install command');
+    if (p.dirty) throw new Error(`${p.dir} has local changes: update it by hand`);
+    const w = await busy();
+    if (w) throw new Error(`The studio is working (${w}): wait for it to finish first.`);
+    runJob('Update the studio', [{cmd: 'git', args: ['-C', p.dir, 'pull', '--ff-only']}, {cmd: 'npm', args: ['install', '--no-audit', '--no-fund'], cwd: p.dir}], () => {
+      // The launcher itself is new code too: the service starts it again (detached, so this process can go).
+      // Only when this launcher is the service's: otherwise just the studio restarts (the launcher's new code applies at its next start).
+      const svc = {installed: process.env.VP_STUDIO_SERVICE === '1'};
+      if (svc.installed && hostOs() === 'darwin') spawn('/bin/sh', ['-c', `sleep 2; launchctl kickstart -k gui/${userInfo().uid}/${SERVICE_LABEL}`], {stdio: 'ignore', detached: true}).unref();
+      else if (svc.installed) spawn('/bin/sh', ['-c', `sleep 2; systemctl --user restart ${SERVICE_LABEL}.service`], {stdio: 'ignore', detached: true}).unref();
+      else void onSwitch();
+    });
+    return {ok: true, restarting: true};
+  }
   if (what === 'publish') {
     if (!ctx) throw new Error('not running under the launcher');
     const ts = tailscaleInfo(ctx.port);
@@ -205,6 +261,7 @@ export const setupPage = () => `<!doctype html>
     <div class="row" style="border:0" id="clone"></div></section>
   <section><h2>3 · Programs the studio needs</h2><div class="card" id="checks"></div></section>
 <section id="s-ts" hidden><h2>4 · Open it from anywhere (optional)</h2><div class="card" id="ts"></div></section>
+<section id="s-sys" hidden><h2>5 · This computer</h2><div class="card" id="sys"></div></section>
   <section id="jobbox" hidden><h2 id="jobh">Running</h2><pre id="log"></pre></section>
   <p class="sub">After the studio starts: sign in to Claude, add your ElevenLabs key and connect YouTube in the studio's Setup page.</p>
   <p class="err" id="err"></p>
@@ -214,11 +271,11 @@ export const setupPage = () => `<!doctype html>
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const post = async (what, body) => { const r = await fetch('/__launcher/' + what, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body || {})}); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status); return j; };
   const act = async (what, body) => { $('err').textContent = ''; try { await post(what, body); } catch (e) { $('err').textContent = e.message; } load(); };
-  let repos = null;
+  let upd = null, repos = null;
   async function load() {
     const s = await (await fetch('/__launcher/state', {cache: 'no-store'})).json();
     const cur = s.workspaces.find((w) => w.dir === s.current);
-    $('ws').innerHTML = s.workspaces.length ? s.workspaces.map((w) => '<div class="row"><span class="dot ' + (w.dir === s.current ? 'ok' : '') + '"></span><div class="grow"><div class="' + (w.dir === s.current ? 'on' : '') + '">' + esc(w.name) + (w.exists ? '' : ' <span class="err">(folder missing)</span>') + '</div><div class="sub">' + esc(w.dir) + ' · ' + (w.channels.length ? w.channels.map((c) => esc(c.name)).join(', ') : 'no channels yet') + '</div></div>' + (w.dir === s.current ? '<span class="sub">open</span>' : '<button data-ws="' + esc(w.dir) + '">Open this</button>') + '</div>').join('') : '<div class="row sub">No workspace yet. Add a folder below: an empty one is fine.</div>';
+    $('ws').innerHTML = s.workspaces.length ? s.workspaces.map((w) => '<div class="row"><span class="dot ' + (w.dir === s.current ? 'ok' : '') + '"></span><div class="grow"><div class="' + (w.dir === s.current ? 'on' : '') + '">' + esc(w.name) + (w.exists ? '' : ' <span class="err">(folder missing)</span>') + '</div><div class="sub">' + esc(w.dir) + ' · ' + (w.channels.length ? w.channels.map((c) => esc(c.name)).join(', ') : 'no channels yet') + '</div></div>' + (w.dir === s.current ? '<span class="sub">open</span>' : '<button data-ws="' + esc(w.dir) + '">Open this</button>') + ' <button data-rm="' + esc(w.dir) + '" title="Take it off the list">Remove</button>'+ '</div>').join('') : '<div class="row sub">No workspace yet. Add a folder below: an empty one is fine.</div>';
     document.querySelectorAll('[data-ws]').forEach((b) => b.onclick = () => act('workspace', {dir: b.dataset.ws}));
     $('ch').innerHTML = cur ? (cur.channels.length ? cur.channels.map((c) => '<div class="row"><span class="dot ok"></span><div class="grow">' + esc(c.name) + '<div class="sub">' + esc(c.id) + '</div></div></div>').join('') : '<div class="row sub">None yet. Clone a channel repo from GitHub below, or start the studio and make a New channel.</div>') : '<div class="row sub">Add a workspace first.</div>';
     $('clone').innerHTML = !cur ? '' : !s.gh ? '<span class="sub">To clone from GitHub, sign in once in a terminal: <code>gh auth login</code> (install it with <code>brew install gh</code>).</span>' : repos ? '<select id="repo" style="flex:1;padding:10px;border-radius:999px;background:transparent;color:inherit;border:1px solid var(--line)">' + repos.map((r) => '<option value="' + esc(r.nameWithOwner) + '">' + esc(r.nameWithOwner) + ' (' + esc(r.visibility.toLowerCase()) + ')</option>').join('') + '</select><button id="doclone">Clone into ' + esc(cur.name) + '</button>' : '<button id="list">Clone a channel from GitHub…</button>';
@@ -244,6 +301,25 @@ export const setupPage = () => `<!doctype html>
         load();
       });
     }
+
+    $('s-sys').hidden = !s.platform && !s.awake;
+    { const rows = [];
+      const a = s.awake;
+      if (a && a.supported) rows.push('<div class="row"><span class="dot ' + (a.on ? 'ok' : '') + '"></span><div class="grow">Keep this computer awake while plugged in<div class="sub">' + (a.on ? 'On: phones reach the studio whenever this computer is on power. On battery it sleeps as usual' + (a.power === 'battery' ? ' (on battery now).' : '.') : 'Off: when it sleeps, the studio is unreachable from phones.') + '</div></div><button data-awake="' + (a.on ? '0' : '1') + '">' + (a.on ? 'Turn off' : 'Turn on') + '</button></div>');
+      const p = s.platform;
+      if (p && p.git) rows.push('<div class="row"><span class="dot ok"></span><div class="grow">Studio version ' + esc(p.version) + '<div class="sub">' + esc(p.subject) + ' · ' + esc(new Date(p.date).toLocaleDateString()) + (upd ? (upd.behind ? '<br><b>' + upd.behind + ' update' + (upd.behind > 1 ? 's' : '') + ':</b> ' + upd.items.map((i) => esc(i.replace(/^[0-9a-f]+ /, ''))).join(' · ') : '<br>Up to date.') : '') + '</div></div>' + (upd && upd.behind ? '<button data-upd="go"' + (s.job && s.job.status === 'running' ? ' disabled' : '') + '>Update now</button>' : '<button data-upd="check">Check for updates</button>') + '</div>');
+      $('sys').innerHTML = rows.join('');
+    }
+    document.querySelectorAll('[data-awake]').forEach((b) => b.onclick = () => act('awake', {on: b.dataset.awake === '1'}));
+    document.querySelectorAll('[data-upd]').forEach((b) => b.onclick = async () => {
+      b.disabled = true; $('err').textContent = '';
+      try {
+        if (b.dataset.upd === 'check') { b.textContent = 'Checking…'; upd = await post('check-update'); }
+        else { if (!confirm('Update the studio now? It restarts when the update is installed.')) { b.disabled = false; return; } await post('update'); upd = null; }
+      } catch (e) { $('err').textContent = e.message; }
+      load();
+    });
+    document.querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => { if (confirm('Take ' + b.dataset.rm + ' off the list? Its files stay where they are.')) act('remove', {dir: b.dataset.rm}); });
     const needed = s.checks.filter((k) => k.required && !k.ok && k.id !== 'claude-login');
     $('go').innerHTML = s.running ? '<button class="main" onclick="location.href=\\'/\\'">Open studio</button>' : '<button class="main" id="start"' + (cur && !needed.length ? '' : ' disabled title="Add a workspace and install what is required first"') + '>Start studio</button>';
     if ($('start')) $('start').onclick = async () => { $('start').disabled = true; $('start').textContent = 'Starting…'; await act('start'); location.href = '/'; };

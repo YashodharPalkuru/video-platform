@@ -82,7 +82,14 @@ export const runLauncher = (o: {node: string; vp: string; port: number; lan: boo
   /** The workspace the studio opens: the one picked on the setup page. */
   const ws = () => { const c = readConfig().current; return c && existsSync(c) ? c : undefined; };
   const inner = innerPort(o.port), secret = randomBytes(18).toString('base64url');
-  setupContext({node: o.node, vp: o.vp, port: o.port});
+  // Keep this computer awake while on power (caffeinate -s ends with this process; on battery macOS sleeps as usual).
+  let awake: ChildProcess | null = null;
+  const applyAwake = () => {
+    const want = process.platform === 'darwin' && readConfig().keepAwake !== false;
+    if (want && !awake) { awake = spawn('caffeinate', ['-s', '-w', String(process.pid)], {stdio: 'ignore'}); awake.on('exit', () => { awake = null; }); say('keeping this computer awake while on power'); }
+    if (!want && awake) { awake.kill(); awake = null; say('this computer may sleep again'); }
+  };
+  setupContext({node: o.node, vp: o.vp, port: o.port, applyAwake});
   const log = join(dirname(configFile()), 'studio.log');
   mkdirSync(dirname(log), {recursive: true});
   const out = createWriteStream(log, {flags: 'a'});
@@ -150,7 +157,7 @@ export const runLauncher = (o: {node: string; vp: string; port: number; lan: boo
       if (what === 'state' && req.method === 'GET') return json(200, setupState(!!child));
       try {
         if (what === 'repos' && req.method === 'GET') return json(200, await setupAction('repos', {}, async () => {}));
-        if (req.method === 'POST' && ['workspace', 'clone', 'install', 'pick', 'tailscale', 'publish'].includes(what)) {
+        if (req.method === 'POST' && ['workspace', 'clone', 'install', 'pick', 'tailscale', 'publish', 'remove', 'awake', 'check-update', 'update'].includes(what)) {
           let raw = ''; for await (const c of req) { raw += c; if (raw.length > 1e5) throw new Error('too large'); }
           const body = raw ? JSON.parse(raw) : {};
           // Another workspace: the studio opens it now if it was running (it asks first in the page if work is running).
@@ -187,7 +194,7 @@ export const runLauncher = (o: {node: string; vp: string; port: number; lan: boo
     res.on('close', () => up.destroy());
     req.pipe(up);
   });
-  server.listen(o.port, o.lan ? '0.0.0.0' : '127.0.0.1', () => { say(`launcher on http://localhost:${o.port} (the studio runs behind it on ${inner})`); if (o.autostart) start(); });
+  server.listen(o.port, o.lan ? '0.0.0.0' : '127.0.0.1', () => { say(`launcher on http://localhost:${o.port} (the studio runs behind it on ${inner})`); applyAwake(); if (o.autostart) start(); });
   server.on('error', (e) => { say(`launcher could not listen on ${o.port}: ${(e as Error).message}`); process.exit(1); });
   for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, async () => { say(`launcher: ${sig}`); await stop(); process.exit(0); });
 };
