@@ -7,27 +7,28 @@
 import {spawn} from 'node:child_process';
 import {existsSync, readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {claudeArgs, claudeEnv, readStreamLine} from './claude';
+import {claudeArgs, claudeEnv, readStreamLine, type StreamEvent} from './claude';
 
 export type ClaudeRun = {bin: string; promptsFlag?: boolean; model?: string};
 
 /** One read-only Claude run → its final answer. */
-export const claudeOnce = (run: ClaudeRun, prompt: string, cwd: string, addDirs: string[] = [], timeoutMs = 6 * 60_000) =>
+export const claudeOnce = (run: ClaudeRun, prompt: string, cwd: string, addDirs: string[] = [], timeoutMs = 6 * 60_000,
+  opts: {research?: boolean; onResult?: (e: StreamEvent) => void} = {}) =>
   new Promise<string>((resolve, reject) => {
-    const args = claudeArgs({prompt, addDirs, promptsFlag: !!run.promptsFlag, readOnly: true, ...(run.model ? {model: run.model} : {})});
+    const args = claudeArgs({prompt, addDirs, promptsFlag: !!run.promptsFlag, readOnly: true, ...(opts.research ? {research: true} : {}), ...(run.model ? {model: run.model} : {})});
     const child = spawn(run.bin, args, {cwd, env: claudeEnv(process.env), stdio: ['ignore', 'pipe', 'pipe']});
     let buf = '', result: string | undefined, failed = false, err = '';
     const t = setTimeout(() => child.kill('SIGINT'), timeoutMs);
     child.stdout.on('data', (b: Buffer) => {
       buf += b.toString();
       const lines = buf.split('\n'); buf = lines.pop() ?? '';
-      for (const l of lines) { const e = readStreamLine(l); if (e.result !== undefined) { result = e.result; failed = !!e.error; } }
+      for (const l of lines) { const e = readStreamLine(l); if (e.result !== undefined) { result = e.result; failed = !!e.error; opts.onResult?.(e); } }
     });
     child.stderr.on('data', (b: Buffer) => { err = b.toString().trim().split('\n').at(-1) ?? err; });
     child.on('error', (e) => { clearTimeout(t); reject(new Error(`could not start Claude: ${e.message}`)); });
     child.on('close', (code) => {
       clearTimeout(t);
-      if (buf.trim()) { const e = readStreamLine(buf); if (e.result !== undefined) { result = e.result; failed = !!e.error; } }
+      if (buf.trim()) { const e = readStreamLine(buf); if (e.result !== undefined) { result = e.result; failed = !!e.error; opts.onResult?.(e); } }
       if (result === undefined || failed) reject(new Error(`Claude did not answer${result ? `: ${result.slice(0, 200)}` : err ? `: ${err}` : ` (exit ${code})`}`));
       else resolve(result);
     });

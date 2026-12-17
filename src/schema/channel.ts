@@ -299,6 +299,20 @@ export const Channel = z.object({
       perVideo: z.number().positive().optional(),
     }).optional(),
   }).default({perRun: 8000, perMonth: 25000, auditionChars: 200}),
+  /**
+   * Video ideas on the studio's home page (`vp ideas scout`, src/ideas): run times on this computer's clock (default
+   * 08:00 once a day), how many ideas to keep, the Claude model (default: the channel's research model), topics and news
+   * sites to start from, and whether news ideas are wanted (a kids or devotional channel may say no).
+   */
+  ideas: z.object({
+    enabled: z.boolean().default(true),
+    times: z.array(z.string().regex(/^([01]?\d|2[0-3]):[0-5]\d$/, 'HH:MM, 24-hour')).max(6).optional(),
+    count: z.number().int().min(1).max(12).default(5),
+    model: z.string().optional(),
+    topics: z.array(z.string()).default([]),
+    sources: z.array(z.string()).default([]),
+    news: z.boolean().default(true),
+  }).optional(),
   /** How the cost ledger turns usage into money (`vp ledger`). Omitted = platform defaults (src/ledger/prices.ts, dated). */
   costs: z.object({
     /** USD per unit, per provider: {elevenlabs: {credit: 0.00008}, google: {char: 0.000016}, render: {minute: 0}}. */

@@ -5,6 +5,7 @@ import {api} from './api';
 import {go, href, useRoute} from './route';
 import {Icon} from './icons';
 import {Start} from './views/Start';
+import {IdeaTalk} from './views/IdeaTalk';
 import {Video} from './views/Video';
 import {ChannelPage, Setup} from './views/Setup';
 import {AnalyticsPage} from './views/Analytics';
@@ -149,7 +150,7 @@ export function App() {
               </div>
             ) : null}
             <nav className="nav" aria-label="Studio">
-              <a className="mono" href={href({channel: chId})} aria-current={page === 'videos' ? 'page' : undefined}>Videos</a>
+              <a className="mono" href={href({channel: chId})} aria-current={page === 'videos' || page === 'idea' ? 'page' : undefined}>Videos</a>
               <a className="mono" href={href({page: 'templates'})} aria-current={page === 'templates' ? 'page' : undefined}>Templates</a>
               <a className="mono" href={href({page: 'youtube', channel: chId})} aria-current={page === 'youtube' ? 'page' : undefined}>YouTube</a>
               <a className="mono" href={href({page: 'analytics', channel: chId})} aria-current={page === 'analytics' ? 'page' : undefined}>Analytics</a>
@@ -178,6 +179,7 @@ export function App() {
         {err && ws ? <div className="offline" role="alert"><span className="dot" />{downText} {startBtn ?? (going && going !== 'stop' ? null : <>Start it again with <code>vp studio</code>.</>)}</div> : null}
         {err && !ws ? <div className="page"><h1>{going === 'stop' ? 'The studio is stopped' : 'The studio server is not answering'}</h1>{startBtn ? <p>{startBtn}</p> : <p className="muted">{err === 'stopped' ? '' : `${err}. `}Start it again with <code>vp studio</code>.</p>}</div>
           : !ws ? <div className="empty">Loading…</div>
+          : page === 'idea' ? (chId && r.slug ? <IdeaTalk channel={chId} id={r.slug} /> : <NoChannel />)
           : page === 'setup' ? <Setup channel={chId} />
           : page === 'channel' ? <ChannelPage channel={chId} />
           : page === 'new-channel' ? <NewChannel />
@@ -190,7 +192,7 @@ export function App() {
         {lib && chId && ws ? <div className="lib-drawer" onKeyDown={(e) => e.key === 'Escape' && setLib(false)}>
           <div className="drawer-body">
             <nav className="drawer-nav" aria-label="Studio">
-              <a href={href({channel: chId})} aria-current={page === 'videos' ? 'page' : undefined} onClick={() => setLib(false)}>Videos</a>
+              <a href={href({channel: chId})} aria-current={page === 'videos' || page === 'idea' ? 'page' : undefined} onClick={() => setLib(false)}>Videos</a>
               <a href={href({page: 'templates'})} aria-current={page === 'templates' ? 'page' : undefined} onClick={() => setLib(false)}>Templates</a>
               <a href={href({page: 'youtube', channel: chId})} aria-current={page === 'youtube' ? 'page' : undefined} onClick={() => setLib(false)}>YouTube</a>
               <a href={href({page: 'analytics', channel: chId})} aria-current={page === 'analytics' ? 'page' : undefined} onClick={() => setLib(false)}>Analytics</a>

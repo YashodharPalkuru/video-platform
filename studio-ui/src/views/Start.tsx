@@ -1,7 +1,11 @@
-/** Start page: what should the next video explain? One message starts a video; Claude takes it from there. */
-import {useEffect, useState} from 'react';
+/**
+ * Home: Claude's ideas for the next video (scouted once a day, 8:00 by default: series due, news, numbers, comments), each one a click
+ * from the naming card. Or the owner's own idea in the composer below. One message starts a video; Claude takes it from there.
+ */
+import {useCallback, useEffect, useRef, useState} from 'react';
 import type {ChannelSettings, SeriesSummary, TemplateSummary, VideoName, VideoSummary} from '../../../src/studio/api-types';
-import {api} from '../api';
+import {api, type IdeaView, type IdeasView} from '../api';
+import {IdeaCard, ideaTag} from '../parts/IdeaCard';
 import {errText, useStudio} from '../App';
 import {Composer, modelName} from '../parts/Composer';
 import {go, href} from '../route';
@@ -28,26 +32,63 @@ export function Start({channel}: {channel: string}) {
     if (last?.template && templates.some((t) => t.id === last.template)) setTpl(last.template);
   };
   // The owner's message waiting for its name: Claude proposes a title and folder name, the owner edits and starts.
-  const [pending, setPending] = useState<{text: string; name: VideoName | null; slugEdited?: boolean} | null>(null);
+  const [pending, setPending] = useState<{text: string; name: VideoName | null; slugEdited?: boolean; idea?: string} | null>(null);
+  const [ideas, setIdeas] = useState<IdeasView | null>(null);
+  const [show, setShow] = useState<'new' | 'saved' | 'dropped'>('new');
+  const [acting, setActing] = useState(false);
+  const loadIdeas = useCallback(() => api.ideas(channel).then(setIdeas, () => setIdeas(null)), [channel]);
+  useEffect(() => { setShow('new'); void loadIdeas(); }, [loadIdeas]);
+  // While a scout runs (Scout now, or a run time), look again every few seconds.
+  useEffect(() => { if (!ideas?.running) return; const t = setInterval(() => void loadIdeas(), 5000); return () => clearInterval(t); }, [ideas?.running, loadIdeas]);
+  const nameRef = useRef<HTMLDivElement>(null);
   const [starting, setStarting] = useState(false);
   useEffect(() => { title(undefined); api.settings(channel).then(setSettings, () => setSettings(null)); api.series(channel).then((r) => setSeries(r.series), () => setSeries([])); }, [channel, title]);
-  const propose = async (t: string) => {
-    setPending({text: t, name: null});
-    try { const n = await api.nameVideo(channel, t, notes.trim() || undefined, inSeries || undefined); setPending((p) => (p && p.text === t ? {text: t, name: n} : p)); }
-    catch (e) { setPending(null); setText(t); toast(errText(e), true); }
+  const propose = async (t: string, from?: {idea: string; series?: string; title?: string}) => {
+    const sr = from ? from.series ?? '' : inSeries;
+    if (from) { if (sr) pickSeries(sr); else setInSeries(''); }
+    setPending({text: t, name: null, ...(from ? {idea: from.idea} : {})});
+    setTimeout(() => nameRef.current?.scrollIntoView({behavior: 'smooth', block: 'center'}), 50);
+    try {
+      let n = await api.nameVideo(channel, t, notes.trim() || undefined, sr || undefined);
+      // Without Claude the name falls back to the words sent: for an idea, that is its title, not the whole pitch.
+      if (from?.title && !n.fromClaude) {
+        const x = series.find((y) => y.id === n.series);
+        n = {...n, title: from.title, slug: (x && n.episode ? seriesSlug(x.code, n.episode, from.title) : slugify(from.title, 6)) || n.slug};
+      }
+      setPending((p) => (p && p.text === t ? {...p, name: n} : p));
+    }
+    catch (e) { setPending(null); if (!from) setText(t); toast(errText(e), true); }
+  };
+  const startIdea = (i: IdeaView) => void propose(i.start, {idea: i.id, title: i.title, ...(i.series ? {series: i.series.id} : {})});
+  // "Start video" on the Talk it through page comes back here with the idea to start.
+  useEffect(() => {
+    if (!ideas) return;
+    const id = sessionStorage.getItem('vp-start-idea'); if (!id) return;
+    sessionStorage.removeItem('vp-start-idea');
+    const i = ideas.ideas.find((x) => x.id === id); if (i) startIdea(i);
+  }, [ideas]); // eslint-disable-line react-hooks/exhaustive-deps
+  const act = async (i: IdeaView, action: 'save' | 'unsave' | 'drop' | 'restore', reason?: string) => {
+    setActing(true);
+    try {
+      setIdeas(await api.ideaAction(channel, i.id, action, reason));
+      if (action === 'drop') toast(`Dropped${reason ? `: ${reason}` : ''}. The next scout reads this; Dropped can restore it.`);
+    } catch (e) { toast(errText(e), true); } finally { setActing(false); }
+  };
+  const scoutNow = async () => {
+    try { setIdeas(await api.scoutIdeas(channel)); toast('Scouting ideas: this takes a few minutes. You can keep working.'); } catch (e) { toast(errText(e), true); }
   };
   const start = async () => {
     if (!pending?.name) return;
     setStarting(true);
     try {
       const n = pending.name;
-      const r = await api.newVideo(channel, pending.text, notes.trim() || undefined, {title: n.title.trim(), slug: n.slug.trim(), ...(n.series ? {series: n.series, episode: n.episode} : {}), ...(tpl ? {template: tpl} : {})});
+      const r = await api.newVideo(channel, pending.text, notes.trim() || undefined, {title: n.title.trim(), slug: n.slug.trim(), ...(n.series ? {series: n.series, episode: n.episode} : {}), ...(tpl ? {template: tpl} : {}), ...(pending.idea ? {idea: pending.idea} : {})});
       if (r.warning) toast(r.warning, true);
       reload();
       go({channel, slug: r.slug});
     } catch (e) { toast(errText(e), true); } finally { setStarting(false); }
   };
-  const back = () => { if (pending) setText(pending.text); setPending(null); };
+  const back = () => { if (pending && !pending.idea) setText(pending.text); setPending(null); };
   const [newSeries, setNewSeries] = useState<string | null>(null);
   const addSeries = async () => {
     const t = newSeries?.trim();
@@ -55,40 +96,83 @@ export function Start({channel}: {channel: string}) {
     try { const x = await api.newSeries(channel, t); setSeries((s) => [...s, x]); setInSeries(x.id); setNewSeries(null); toast(`Series "${x.title}" made: its bible is series/${x.id}/bible.md`); } catch (e) { toast(errText(e), true); }
   };
   const videos = (ch?.videos ?? []).filter((v) => !v.dropped);
+  const all = ideas?.ideas ?? [];
+  const waiting = all.filter((i) => i.status === 'new');
+  const saved = all.filter((i) => i.status === 'saved');
+  const dropped = all.filter((i) => i.status === 'dropped');
+  const list = show === 'saved' ? saved : show === 'dropped' ? dropped : waiting;
+  const seriesTitle = (id: string) => ideas?.series.find((x) => x.id === id)?.title ?? series.find((x) => x.id === id)?.title;
+  const dueOf = (id: string) => { const d = ideas?.series.find((x) => x.id === id)?.dueAt; return d ? new Date(d).toLocaleDateString(undefined, {day: 'numeric', month: 'short'}) : undefined; };
+  const time = (iso: string) => new Date(iso).toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'});
+  const status = [ch?.name ?? channel, 'ideas', ideas?.last ? `${ideas.last.ok ? 'scouted' : 'last scout failed'} ${time(ideas.last.at)}` : 'not scouted yet', ideas?.next ? `next ${time(ideas.next)}` : 'scout off'].join(' · ');
+  const NUM = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
+  const withIdeas = !!ideas && (waiting.length > 0 || saved.length > 0 || !!ideas.last || ideas.running);
+  const heading = show === 'saved' ? `${NUM[saved.length] ?? saved.length} saved idea${saved.length === 1 ? '' : 's'}`
+    : show === 'dropped' ? `${NUM[dropped.length] ?? dropped.length} dropped idea${dropped.length === 1 ? '' : 's'}`
+    : waiting.length ? `${NUM[waiting.length] ?? waiting.length} idea${waiting.length === 1 ? '' : 's'} for the next video`
+    : ideas?.running ? 'Looking for ideas…' : 'What should the next video explain?';
+  const toggle = (v: 'saved' | 'dropped') => setShow(show === v ? 'new' : v);
   return (
     <main className="start">
       <div className="start-in">
         <div className="hero">
-          <span className="mono">{ch?.name ?? channel} · new video</span>
-          <h1>What should the next video explain?</h1>
-          <p>Say it in your own words. I do the research and the busy work, and stop whenever a choice needs your eye.</p>
+          <span className="mono">{withIdeas ? status : `${ch?.name ?? channel} · new video`}</span>
+          <h1>{withIdeas ? heading : 'What should the next video explain?'}</h1>
+          <p>{withIdeas
+            ? (show === 'dropped' ? 'The next scout reads why you dropped these and stays away from them. Restore one to bring it back.'
+              : 'From your series, your numbers and this week\'s news. Start one, talk it through with me, or say your own below.')
+            : 'Say it in your own words, or let me scout ideas from your series, your numbers and the news. I stop whenever a choice needs your eye.'}</p>
+          {ideas ? (
+            <div className="row" style={{gap: 8}}>
+              <button className="btn sm" disabled={ideas.running} onClick={() => void scoutNow()}>{ideas.running ? 'Scouting…' : 'Scout now'}</button>
+              {saved.length || show === 'saved' ? <button className="btn sm ghost" aria-pressed={show === 'saved'} onClick={() => toggle('saved')}>Saved ({saved.length})</button> : null}
+              {dropped.length || show === 'dropped' ? <button className="btn sm ghost" aria-pressed={show === 'dropped'} onClick={() => toggle('dropped')}>Dropped ({dropped.length})</button> : null}
+              {show !== 'new' ? <button className="btn sm ghost" onClick={() => setShow('new')}>Back to new ideas</button> : null}
+            </div>
+          ) : null}
         </div>
-        {ws?.claude && !ws.claude.available ? <p className="failed">Claude Code is not set up on this computer yet. <a href={href({page: 'setup', channel})}>Open Setup</a>.</p> : null}
-        {ch ? (
-          <div className="row" style={{gap: 8, alignItems: 'center', flexWrap: 'wrap'}}>
-            <label className="mono" htmlFor="series">Series</label>
-            <select id="series" className="pill" value={inSeries} disabled={!!pending} onChange={(e) => (e.target.value === '+' ? setNewSeries('') : pickSeries(e.target.value))}>
-              <option value="">None (a single video)</option>
-              {series.map((x) => <option key={x.id} value={x.id}>{x.title} · episode {x.next}</option>)}
-              <option value="+">New series…</option>
-            </select>
-            <label className="mono" htmlFor="tpl" style={{marginLeft: 12}}>Template</label>
-            <select id="tpl" className="pill" value={tpl} disabled={!!pending} onChange={(e) => (e.target.value === '+' ? go({page: 'templates', template: '_new'}) : setTpl(e.target.value))}>
-              <option value="">None</option>
-              {templates.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
-              <option value="+">New template…</option>
-            </select>
-            {newSeries !== null ? (<>
-              <input className="input" aria-label="New series name" placeholder="AI, from the name to now" autoFocus value={newSeries} style={{width: 260}}
-                onChange={(e) => setNewSeries(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void addSeries(); if (e.key === 'Escape') setNewSeries(null); }} />
-              <button className="btn sm inv" disabled={!newSeries.trim()} onClick={() => void addSeries()}>Create</button>
-              <button className="btn sm ghost" onClick={() => setNewSeries(null)}>Cancel</button>
-            </>) : null}
+        {ideas?.running ? <div className="scouting" role="status"><span className="dot live" /><span>Claude is reading your channel and this week's news ({ideas.model}). A few minutes; new ideas replace the waiting ones.</span></div> : null}
+        {ideas?.last && !ideas.last.ok && !ideas.running ? <p className="failed">The last scout failed: {ideas.last.error ?? 'no answer'}. The next run time tries again, or press Scout now.</p> : null}
+        {list.length ? (
+          <div className="ideas">
+            {list.map((i, k) => (
+              <IdeaCard key={i.id} idea={i} num={show === 'new' ? k + 1 : undefined} busy={acting || !!pending}
+                tag={ideaTag(i, i.series ? seriesTitle(i.series.id) : undefined, i.series && show === 'new' ? dueOf(i.series.id) : undefined)}
+                onStart={() => startIdea(i)} onTalk={() => go({page: 'idea', channel, slug: i.id})}
+                onSave={() => void act(i, i.status === 'saved' ? 'unsave' : 'save')}
+                onDrop={(r) => void act(i, 'drop', r)} onRestore={() => void act(i, 'restore')} />
+            ))}
           </div>
         ) : null}
+        {ws?.claude && !ws.claude.available ? <p className="failed">Claude Code is not set up on this computer yet. <a href={href({page: 'setup', channel})}>Open Setup</a>.</p> : null}
+        <div className="group" ref={nameRef}>
+          {withIdeas ? <span className="mono">Or your own idea</span> : null}
+          {ch ? (
+            <div className="row" style={{gap: 8, alignItems: 'center', flexWrap: 'wrap'}}>
+              <label className="mono" htmlFor="series">Series</label>
+              <select id="series" className="pill" value={inSeries} disabled={!!pending} onChange={(e) => (e.target.value === '+' ? setNewSeries('') : pickSeries(e.target.value))}>
+                <option value="">None (a single video)</option>
+                {series.map((x) => <option key={x.id} value={x.id}>{x.title} · episode {x.next}</option>)}
+                <option value="+">New series…</option>
+              </select>
+              <label className="mono" htmlFor="tpl" style={{marginLeft: 12}}>Template</label>
+              <select id="tpl" className="pill" value={tpl} disabled={!!pending} onChange={(e) => (e.target.value === '+' ? go({page: 'templates', template: '_new'}) : setTpl(e.target.value))}>
+                <option value="">None</option>
+                {templates.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+                <option value="+">New template…</option>
+              </select>
+              {newSeries !== null ? (<>
+                <input className="input" aria-label="New series name" placeholder="AI, from the name to now" autoFocus value={newSeries} style={{width: 260}}
+                  onChange={(e) => setNewSeries(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void addSeries(); if (e.key === 'Escape') setNewSeries(null); }} />
+                <button className="btn sm inv" disabled={!newSeries.trim()} onClick={() => void addSeries()}>Create</button>
+                <button className="btn sm ghost" onClick={() => setNewSeries(null)}>Cancel</button>
+              </>) : null}
+            </div>
+          ) : null}
+        </div>
         {pending ? (
           <div className="panel" aria-live="polite">
-            <span className="mono">Name this video</span>
+            <span className="mono">Name this video{pending.idea ? ' · from an idea' : ''}</span>
             {!pending.name ? <span className="muted">Claude is naming it…</span> : (<>
               <div className="field">
                 <label className="mono sm" htmlFor="vtitle">Title</label>
@@ -113,20 +197,21 @@ export function Start({channel}: {channel: string}) {
             </>)}
           </div>
         ) : (
-          <Composer placeholder="Why don't jet engine turbine blades melt?" onSend={propose} model={modelName(settings?.models.chat)} autoFocus value={text} onValue={setText} />
+          <Composer placeholder="Why don't jet engine turbine blades melt?" onSend={(t) => propose(t)} model={modelName(settings?.models.chat)} autoFocus={!withIdeas} value={text} onValue={setText} />
         )}
         <div className="group">
           <label className="mono" htmlFor="notes">Instructions for this video (optional)</label>
           <textarea id="notes" className="notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)}
             placeholder="Adults who like how things work. Start from the real thing and zoom inside. Keep it under 90 seconds." />
         </div>
-        <div className="group">
-          <span className="mono">Or start from one of these</span>
-          <div className="sugg">
-            {STARTERS.map((s) => <button key={s} onClick={() => setText(s)}>{s}</button>)}
-            <button onClick={() => void propose('Suggest three topics for this channel that would make great explainers.')}>Suggest topics for my channel</button>
+        {!withIdeas ? (
+          <div className="group">
+            <span className="mono">Or start from one of these</span>
+            <div className="sugg">
+              {STARTERS.map((s) => <button key={s} onClick={() => setText(s)}>{s}</button>)}
+            </div>
           </div>
-        </div>
+        ) : null}
         {videos.length ? (
           <div className="recent">
             <span className="mono">Recent</span>

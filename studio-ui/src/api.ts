@@ -1,5 +1,6 @@
 /** Typed client for the vp studio server (cli/studio.ts). Every write sends x-vp-studio, which the server requires. */
 import type {PanelView} from '../../src/studio/extension';
+import type {Idea, ScoutRun} from '../../src/ideas/ideas';
 import type {AiKeyInfo, ImagesBoard, SeriesSummary, StorageInfo, Template, TemplateSummary, VideoName} from '../../src/studio/api-types';
 import type {ChannelDraft, PanelRef, Analytics, ChannelProfile, ChannelSettings, ChatState, KeyStatus, Models, NewChannel, RemoteInfo, SetupInfo, StepDetail, ToolJob, VideoView, WorkspaceInfo, StudioInfo} from '../../src/studio/api-types';
 
@@ -25,6 +26,10 @@ const call = async <T>(method: string, url: string, body?: unknown): Promise<T> 
   if (!r.ok || j?.error) throw new ApiError(j?.error ?? `${r.status}`);
   return j as T;
 };
+/** An idea as the studio shows it (src/ideas/ideas.ts), with the text that starts a video from it. */
+export type IdeaView = Idea & {start: string};
+export type IdeasView = {enabled: boolean; times: string[]; model: string; count: number; ideas: IdeaView[]; last: ScoutRun | null; next: string | null; running: boolean;
+  series: {id: string; title: string; next: number; lastAt?: string; dueAt?: string; daysLeft?: number; about?: string}[]};
 const enc = encodeURIComponent;
 const tz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; } };
 const c = (ch: string) => `/api/channels/${enc(ch)}`;
@@ -74,7 +79,11 @@ export const api = {
   saveInstructions: (ch: string, text: string) => call<{ok: boolean}>('PUT', `${c(ch)}/instructions`, {text}),
   setKey: (ch: string, name: string, value: string) => call<{keys: KeyStatus[]}>('PUT', `${c(ch)}/keys/${enc(name)}`, {value}),
   analytics: (ch: string, video?: string) => call<Analytics>('GET', `${c(ch)}/analytics${video ? `?video=${enc(video)}` : ''}`),
-  newVideo: (ch: string, text: string, instructions?: string, name?: {title: string; slug: string; series?: string; episode?: number; template?: string}) => call<{slug: string; warning?: string}>('POST', `${c(ch)}/videos`, {text, instructions, ...name, tz: tz()}),
+  ideas: (ch: string) => call<IdeasView>('GET', `${c(ch)}/ideas`),
+  scoutIdeas: (ch: string) => call<IdeasView>('POST', `${c(ch)}/ideas/scout`, {}),
+  ideaAction: (ch: string, id: string, action: 'save' | 'unsave' | 'drop' | 'restore', reason?: string) => call<IdeasView>('POST', `${c(ch)}/ideas/${enc(id)}`, {action, ...(reason ? {reason} : {})}),
+  talkIdea: (ch: string, id: string, text: string) => call<{reply: string; changed: boolean; idea: IdeaView}>('POST', `${c(ch)}/ideas/${enc(id)}/talk`, {text}),
+  newVideo: (ch: string, text: string, instructions?: string, name?: {title: string; slug: string; series?: string; episode?: number; template?: string; idea?: string}) => call<{slug: string; warning?: string}>('POST', `${c(ch)}/videos`, {text, instructions, ...name, tz: tz()}),
   nameVideo: (ch: string, text: string, instructions?: string, series?: string) => call<VideoName>('POST', `${c(ch)}/video-name`, {text, instructions, series}),
   series: (ch: string) => call<{series: SeriesSummary[]}>('GET', `${c(ch)}/series`),
   newSeries: (ch: string, title: string) => call<SeriesSummary>('POST', `${c(ch)}/series`, {title}),
