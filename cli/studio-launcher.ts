@@ -8,7 +8,8 @@
  * The studio's own Restart and Stop exit it with RESTART_CODE (start it again) or 0 (leave it stopped). A studio that
  * crashes is started again after a short wait (not more than 5 times in 2 minutes).
  * Which workspace it opens, and the setup before the first start, are on its setup page (cli/studio-setup-page.ts).
- *   vp studio launcher [--workspace <dir>] [--port 4330] [--lan] [--no-autostart]
+ * --remote (Tailscale): this computer only, `tailscale serve` publishes the address to your tailnet over https.
+ *   vp studio launcher [--workspace <dir>] [--port 4330] [--lan | --remote] [--no-autostart]
  */
 import {spawn, type ChildProcess} from 'node:child_process';
 import {createWriteStream, existsSync, mkdirSync} from 'node:fs';
@@ -76,7 +77,7 @@ export const launcherPage = (o: {running: boolean; starting: boolean; port: numb
 </body></html>
 `;
 
-export const runLauncher = (o: {node: string; vp: string; port: number; lan: boolean; autostart: boolean}) => {
+export const runLauncher = (o: {node: string; vp: string; port: number; lan: boolean; remote?: boolean; autostart: boolean}) => {
   /** The workspace the studio opens: the one picked on the setup page. */
   const ws = () => { const c = readConfig().current; return c && existsSync(c) ? c : undefined; };
   const inner = innerPort(o.port), secret = randomBytes(18).toString('base64url');
@@ -98,7 +99,7 @@ export const runLauncher = (o: {node: string; vp: string; port: number; lan: boo
     const workspace = ws();
     if (child || !workspace) return;
     ready = false; startedAt = new Date().toISOString();
-    const args = [o.vp, 'studio', '--workspace', workspace, '--port', String(inner), ...(o.lan ? ['--lan'] : [])];
+    const args = [o.vp, 'studio', '--workspace', workspace, '--port', String(inner), ...(o.lan ? ['--lan'] : o.remote ? ['--remote'] : [])];
     say(`starting the studio: ${args.slice(1).join(' ')}`);
     const viaService = process.env[SERVICE_ENV] === '1';
     const c = spawn(o.node, args, {cwd: workspace, env: {...process.env, [SERVICE_ENV]: '1', [LAUNCHER_ENV]: LAUNCHER_PATH, [PROXY_ENV]: secret, [PUBLIC_PORT_ENV]: String(o.port)}, stdio: viaService ? ['ignore', 'inherit', 'inherit'] : ['ignore', 'pipe', 'pipe']});

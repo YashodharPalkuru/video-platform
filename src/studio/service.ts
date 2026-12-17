@@ -2,7 +2,7 @@
  * The studio as a background service on this computer (macOS: a launchd agent in ~/Library/LaunchAgents; Linux: a
  * systemd user unit). The service keeps the studio's launcher running (cli/studio-launcher.ts): it holds the studio's
  * address, starts the studio at login behind it, and shows Start studio there when the studio is stopped.
- *   vp studio service install [--workspace <dir>] [--port 4330] [--lan]
+ *   vp studio service install [--workspace <dir>] [--port 4330] [--lan | --remote]
  *   vp studio service status | start | stop | uninstall
  */
 import {spawnSync} from 'node:child_process';
@@ -16,12 +16,12 @@ export const SERVICE_ENV = 'VP_STUDIO_SERVICE';
 /** Exit code the studio uses to ask the service to start it again. */
 export const RESTART_CODE = 75;
 
-export type ServiceSpec = {node: string; vp: string; workspace: string; port: number; lan: boolean; path: string; log: string};
+export type ServiceSpec = {node: string; vp: string; workspace: string; port: number; lan: boolean; remote?: boolean; path: string; log: string};
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 /** The service runs the launcher, which runs the studio. The workspace is the one picked on the start page (studio.json):
     `workspace` is only the folder it runs in. */
-export const studioArgs = (s: ServiceSpec) => [s.vp, 'studio', 'launcher', '--port', String(s.port), ...(s.lan ? ['--lan'] : [])];
+export const studioArgs = (s: ServiceSpec) => [s.vp, 'studio', 'launcher', '--port', String(s.port), ...(s.lan ? ['--lan'] : s.remote ? ['--remote'] : [])];
 
 /** launchd agent: the launcher runs at login and always (it is tiny; the studio's own Stop leaves only the launcher). */
 export const launchdPlist = (s: ServiceSpec) => `<?xml version="1.0" encoding="UTF-8"?>

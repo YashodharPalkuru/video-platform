@@ -76,7 +76,7 @@ One command in Terminal sets up a Mac or Linux computer:
 curl -fsSL https://yashodharpalkuru.github.io/studio-setup/install.sh | bash
 ```
 
-It installs Homebrew (macOS; it asks for your password), Node.js 22, git and the GitHub CLI, puts the platform in `~/video-platform`, installs its packages and the background service, and opens http://localhost:4330. That page (also **Workspaces and setup** in the studio's power menu, on this computer) does the rest:
+It installs Homebrew (macOS; it asks for your password), Node.js 22, git and the GitHub CLI, signs you in to GitHub, puts the platform in `~/video-platform`, installs its packages and the background service, and opens http://localhost:4330. It offers Tailscale too, so phones and laptops reach the studio from anywhere (only your signed-in devices): then the service runs with `--remote` and publishes the address with `tailscale serve`. That page (also **Workspaces and setup** in the studio's power menu, on this computer) does the rest:
 
 1. **Workspace**: add a folder (made if it is not there) or open one you used before. The list is kept in `~/.config/video-platform/studio.json`. Opening another while the studio runs restarts it there, unless Claude or a job is working.
 2. **Channels**: clone a channel repo from your GitHub (`gh auth login` once), which also runs its npm install and lists it in `workspace.yaml`.

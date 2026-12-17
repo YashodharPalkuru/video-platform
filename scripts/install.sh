@@ -46,8 +46,28 @@ fi
 say "Installing its packages"
 (cd "$VP_HOME" && npm install --no-audit --no-fund)
 
+# Optional: reach the studio from your phone or laptop anywhere, privately (Tailscale: only your signed-in devices).
+MODE=""
+ts_bin() { command -v tailscale 2>/dev/null || { [ -x /Applications/Tailscale.app/Contents/MacOS/Tailscale ] && echo /Applications/Tailscale.app/Contents/MacOS/Tailscale; }; }
+ANS="${VP_TAILSCALE:-}"
+if [ -z "$ANS" ] && [ -r /dev/tty ]; then
+  printf '\nOpen the studio from your phone anywhere, privately, with Tailscale? [y/N] '; read -r ANS </dev/tty || ANS=n
+fi
+if [ "${ANS:-n}" = "y" ] || [ "${ANS:-n}" = "Y" ]; then
+  if [ -z "$(ts_bin)" ]; then
+    say "Installing Tailscale (it may ask for your password)"
+    if [ "$(uname)" = "Darwin" ]; then brew install --cask tailscale-app; else curl -fsSL https://tailscale.com/install.sh | sh; fi
+  fi
+  if [ "$(uname)" = "Darwin" ]; then open -a Tailscale || true; fi
+  say "Sign in to Tailscale (in its app or the browser), and in the Tailscale app on your phone with the same account"
+  [ "$(uname)" = "Darwin" ] || sudo "$(ts_bin)" up || true
+  for i in $(seq 1 120); do "$(ts_bin)" status >/dev/null 2>&1 && break; sleep 5; done
+  if "$(ts_bin)" status >/dev/null 2>&1; then MODE="--remote"; else echo "Not signed in yet: later, run  node $VP_HOME/cli/vp.mjs studio service install --remote"; fi
+fi
+[ -z "$MODE" ] && [ -n "${VP_LAN:-}" ] && MODE="--lan"
+
 say "Starting the studio as a background service"
-node "$VP_HOME/cli/vp.mjs" studio service install --port "$VP_PORT" ${VP_LAN:+--lan}
+node "$VP_HOME/cli/vp.mjs" studio service install --port "$VP_PORT" $MODE
 sleep 3
 URL="http://localhost:$VP_PORT"
 say "Done. Back on the setup page (or open $URL): pick a workspace, get your channels, Start studio."
