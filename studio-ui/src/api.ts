@@ -155,7 +155,7 @@ export const api = {
 
 export type YtToDo = ToDo & {connected: boolean; error?: string; quota: Quota};
 export type YtDashVideo = {slug: string; kind: 'video' | 'short'; title: string; videoId: string; lang: string; shortId?: string; privacy?: string; publishAt?: string; publishedAt?: string;
-  views?: number; thumbnail?: string; impressions?: number; ctr?: number; days?: number; avgViewPct?: number};
+  views?: number; thumbnail?: string; file?: string; impressions?: number; ctr?: number; days?: number; avgViewPct?: number};
 export type YtDashboard = {
   totals: {views: number; subscribers?: number; subscribersGained?: number; impressions?: number; ctr?: number; avgViewPct?: number};
   videos: YtDashVideo[]; live: boolean; reach: {started: string | null; checkedAt: string | null; files: number} | null;

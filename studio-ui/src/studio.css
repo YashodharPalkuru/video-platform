@@ -557,6 +557,7 @@ button.pic:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .todo-acts { width: 100%; justify-content: stretch; }
   .todo-acts .btn { flex: 1; min-height: 44px; }
   .bar-row { grid-template-columns: 100px 1fr auto; }
+}
 /* Desktop video page: Steps | Details (a step or the tools, only when open) | Chat, left to right. Both edges drag. */
 .rail-grip { display: none; }
 .step.locked { opacity: .45; cursor: not-allowed; }
@@ -577,3 +578,14 @@ button.pic:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .tools-btn.busy { border-color: var(--acc); }
   .lane .lane-x { display: inline-flex; }
 }
+/* Watch before acting (YouTube tab) */
+.thumb-btn { position: relative; padding: 0; border: none; background: none; cursor: pointer; flex: none; border-radius: 6px; line-height: 0; }
+.thumb-btn .todo-thumb { display: block; }
+.thumb-btn .thumb-play { position: absolute; inset: 0; margin: auto; width: 22px; height: 22px; }
+.thumb-btn .thumb-play circle { fill: rgba(0,0,0,.55); } .thumb-btn .thumb-play path { fill: #fff; }
+.thumb-btn:hover .thumb-play circle { fill: var(--acc); }
+.watch-bg { position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.watch { width: min(960px, 100%); max-height: 100%; background: var(--sf); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.watch.vertical { width: min(420px, 100%); }
+.watch-media { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; background: #000; max-height: calc(100vh - 160px); }
+.watch.vertical .watch-media { aspect-ratio: 9 / 16; }

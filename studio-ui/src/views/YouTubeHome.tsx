@@ -3,7 +3,7 @@
  * upload cut Shorts, answer comments, the few steps only YouTube Studio can do, what is scheduled). "Dashboard" is
  * how the channel and each video are doing, with Claude's suggestions. Everything else lives under More.
  */
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode} from 'react';
 import {api, type ReleaseRow, type Suggestion, type YtDashboard, type YtNumbers, type YtThread, type YtToDo} from '../api';
 import {errText, useStudio} from '../App';
 import {href} from '../route';
@@ -37,6 +37,58 @@ const useBusy = () => {
   }, [toast]);
   return {busy, run};
 };
+
+
+// ---- Watch before acting: the local render when it is here, else YouTube's player ---------------------------------
+
+export type WatchItem = {title: string; file?: string; videoId?: string; vertical?: boolean};
+const WatchCtx = createContext<(w: WatchItem) => void>(() => {});
+export const useWatch = () => useContext(WatchCtx);
+
+function Watch({channel, w, onClose}: {channel: string; w: WatchItem; onClose: () => void}) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const [yt, setYt] = useState(!w.file);
+  useEffect(() => {
+    const back = document.activeElement as HTMLElement | null; ref.current?.focus();
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    addEventListener('keydown', k); return () => { removeEventListener('keydown', k); back?.focus(); };
+  }, [onClose]);
+  return (
+    <div className="watch-bg" onClick={onClose} role="presentation">
+      <div className={`watch${w.vertical ? ' vertical' : ''}`} role="dialog" aria-modal="true" aria-label={`Watch ${w.title}`} onClick={(e) => e.stopPropagation()}>
+        <div className="row" style={{justifyContent: 'space-between', gap: 8, flexWrap: 'nowrap'}}>
+          <b style={{minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{w.title}</b>
+          <button ref={ref} className="btn sm ghost" onClick={onClose}>Close</button>
+        </div>
+        {!yt && w.file ? <video className="watch-media" src={api.file(channel, w.file)} controls autoPlay playsInline />
+          : w.videoId ? <iframe className="watch-media" src={`https://www.youtube-nocookie.com/embed/${w.videoId}?autoplay=1&rel=0`} title={w.title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
+          : <span className="muted">No render on this computer yet.</span>}
+        <div className="row muted sm" style={{gap: 8}}>
+          {w.file && w.videoId ? <button className="btn sm ghost" onClick={() => setYt(!yt)}>{yt ? 'Play the file on this computer' : 'Play the YouTube copy'}</button> : null}
+          {yt && w.videoId ? <span>A private video plays here only if this browser is signed in to your YouTube account.</span> : null}
+          {w.videoId ? <a className="btn sm ghost" href={`https://www.youtube.com/watch?v=${w.videoId}`} target="_blank" rel="noreferrer">Open on YouTube <Icon name="ext" size={13} /></a> : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+/** Wraps the YouTube page: any thumbnail can open the player. */
+export function WatchHost({channel, children}: {channel: string; children: ReactNode}) {
+  const [w, setW] = useState<WatchItem | null>(null);
+  return <WatchCtx.Provider value={setW}>{children}{w ? <Watch channel={channel} w={w} onClose={() => setW(null)} /> : null}</WatchCtx.Provider>;
+}
+/** A thumbnail that plays the video: YouTube's picture, or a plain tile for a render not uploaded yet. */
+export function Thumb({w, src}: {w: WatchItem; src?: string}) {
+  const watch = useWatch();
+  const tile = src ? <img className={`todo-thumb${w.vertical ? ' short' : ''}`} src={src} alt="" /> : <span className={`todo-thumb${w.vertical ? ' short' : ''}`} aria-hidden="true" />;
+  if (!w.file && !w.videoId) return tile;
+  return (
+    <button className="thumb-btn" onClick={(e) => { e.stopPropagation(); watch(w); }} aria-label={`Watch ${w.title}`} title="Watch">
+      {tile}
+      <svg className="thumb-play" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" /><path d="M10 8l6 4-6 4z" /></svg>
+    </button>
+  );
+}
 
 // ---- To do --------------------------------------------------------------------------------------------------------
 
@@ -81,7 +133,7 @@ function ReleaseRowView({channel, r, reload, skip}: {channel: string; r: Release
   const [at, setAt] = useState<string | null>(null);
   return (
     <div className="todo-row">
-      {r.thumbnail ? <img className={`todo-thumb${r.kind === 'short' ? ' short' : ''}`} src={r.thumbnail} alt="" /> : <span className={`todo-thumb${r.kind === 'short' ? ' short' : ''}`} aria-hidden="true" />}
+      <Thumb w={{title: r.title, file: r.file, videoId: r.videoId, vertical: r.kind === 'short'}} src={r.thumbnail} />
       <div className="todo-what"><b>{r.title}</b><span className="muted sm">{r.kind === 'short' ? 'Short' : 'Video'}{r.lang ? ` · ${r.lang}` : ''} · private, not scheduled</span></div>
       {at !== null ? (
         <span className="todo-acts">
@@ -140,7 +192,7 @@ function UploadGroup({channel, g, reload, skip, off}: {channel: string; g: YtToD
         <OffBtn section="upload" off={off} /><a className="btn sm ghost" href={href({channel, slug: g.slug})}>Open the video</a></header>
       {g.shorts.map((s) => (
         <div key={s.id} className="todo-row">
-          <span className="todo-thumb short" aria-hidden="true" />
+          <Thumb w={{title: s.title, file: s.file, vertical: true}} />
           <div className="todo-what"><b>{s.title}</b><span className="muted sm">Short {s.id}{s.seconds ? ` · ${secs(s.seconds)}` : ''}{s.sending ? ' · uploading…' : ''}</span></div>
           {s.sending ? null : <span className="todo-acts"><button className="btn sm ghost" onClick={() => skip(todoKey.upload(g.slug, s.id), `"${s.title}"`)}>Skip</button></span>}
         </div>
@@ -171,7 +223,7 @@ function Replies({channel, r, reload, skip, off}: {channel: string; r: YtToDo['r
   const [k, setK] = useState(0);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const asked = useRef(new Set<string>());
-  const list = r.threads as (YtThread & {videoTitle?: string})[];
+  const list = r.threads as (YtThread & {videoTitle?: string; videoThumb?: string; videoFile?: string})[];
   const t = list[Math.min(k, list.length - 1)];
   // Claude drafts the comment on screen, once; the owner edits and sends.
   useEffect(() => {
@@ -188,7 +240,11 @@ function Replies({channel, r, reload, skip, off}: {channel: string; r: YtToDo['r
       {r.error ? <p className="failed" style={{padding: '0 16px'}}>Comments could not be read: {r.error}</p> : null}
       {t ? (
         <div className="todo-row" style={{flexDirection: 'column', alignItems: 'stretch'}}>
-          <span className="muted sm">{t.author} on {t.videoTitle || 'a video'} · {when(t.at)}</span>
+          <div className="row" style={{gap: 10, flexWrap: 'nowrap'}}>
+            <Thumb w={{title: t.videoTitle || 'The video', file: t.videoFile, videoId: t.videoId}} src={t.videoThumb} />
+            <span className="todo-what"><span className="muted sm">Comment on</span><b>{t.videoTitle || t.videoId}</b></span>
+          </div>
+          <span className="muted sm">{t.author} · {when(t.at)}</span>
           <div>{t.text}</div>
           <label className="muted sm" htmlFor={`rp-${t.id}`}>{busy === 'd' && !draft[t.id] ? 'Claude is drafting…' : 'Your reply (Claude\'s draft: edit before sending)'}</label>
           <textarea id={`rp-${t.id}`} className="input" rows={3} value={draft[t.id] ?? ''} onChange={(e) => setDraft((d) => ({...d, [t.id]: e.target.value}))} />
@@ -317,7 +373,7 @@ export function Dashboard({channel}: {channel: string}) {
               <tbody>
                 {d.videos.map((v) => (
                   <tr key={v.videoId} style={v.kind === 'short' ? {cursor: 'default'} : undefined} onClick={() => { if (v.kind === 'video') location.hash = href({page: 'youtube', channel, slug: `v.${v.slug}`}); }}>
-                    <td>{v.kind === 'video' ? <a href={href({page: 'youtube', channel, slug: `v.${v.slug}`})} onClick={(e) => e.stopPropagation()}>{v.title}</a> : v.title}<span className="muted sm">{v.kind === 'short' ? ' · Short' : ''}{v.lang ? ` · ${v.lang}` : ''}</span></td>
+                    <td><span className="row" style={{gap: 10, flexWrap: 'nowrap'}}><Thumb w={{title: v.title, file: v.file, videoId: v.videoId, vertical: v.kind === 'short'}} src={v.thumbnail} /><span>{v.kind === 'video' ? <a href={href({page: 'youtube', channel, slug: `v.${v.slug}`})} onClick={(e) => e.stopPropagation()}>{v.title}</a> : v.title}<span className="muted sm">{v.kind === 'short' ? ' · Short' : ''}{v.lang ? ` · ${v.lang}` : ''}</span></span></span></td>
                     <td className="muted">{v.privacy === 'public' ? `Public${v.publishedAt ? ` · ${new Date(v.publishedAt).toLocaleDateString()}` : ''}` : v.publishAt ? `Scheduled · ${when(v.publishAt)}` : v.privacy ?? '—'}</td>
                     <td>{v.views !== undefined ? count(v.views) : '—'}</td><td>{v.impressions !== undefined ? count(v.impressions) : '—'}</td><td>{pct(v.ctr)}</td><td>{pct(v.avgViewPct)}</td>
                   </tr>

@@ -9,7 +9,7 @@ import {errText, useStudio} from '../App';
 import {href} from '../route';
 import {count} from '../format';
 import {Icon} from '../icons';
-import {Dashboard, ToDoView, VideoNumbers} from './YouTubeHome';
+import {Dashboard, Thumb, ToDoView, VideoNumbers, WatchHost} from './YouTubeHome';
 
 /** Under More: everything the owner rarely needs. To do and Dashboard are the YouTube page's own tabs. */
 const MORE = [
@@ -57,6 +57,7 @@ export function YouTubePage({channel, tab}: {channel: string; tab?: string}) {
   const tabLink = (id: string, label: React.ReactNode, on: boolean) =>
     <a key={id} href={href({page: 'youtube', channel, slug: id})} aria-current={on ? 'page' : undefined}>{label}</a>;
   return (
+    <WatchHost channel={channel}>
     <main className="page wide">
       <div className="group">
         <h1>YouTube</h1>
@@ -81,6 +82,7 @@ export function YouTubePage({channel, tab}: {channel: string; tab?: string}) {
             : <Comments channel={channel} onQuota={setQ} />}
         </>)}
     </main>
+    </WatchHost>
   );
 }
 
@@ -133,7 +135,7 @@ function Releases({channel, onQuota}: {channel: string; onQuota: (q: Quota) => v
       <tr style={{cursor: 'default'}}>
         <td style={{paddingLeft: child ? 28 : 8}}>
           <div style={{display: 'flex', gap: 10, alignItems: 'center'}}>
-            {r.thumbnail ? <img src={r.thumbnail} alt="" width={child ? 40 : 64} style={{borderRadius: 6, aspectRatio: child ? '9/16' : '16/9', objectFit: 'cover'}} /> : null}
+            <Thumb w={{title: r.title, file: r.file, videoId: r.videoId, vertical: r.kind === 'short'}} src={r.thumbnail} />
             <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>
               <a href={href({channel, slug: r.slug})}>{r.title}</a>
               <span className="muted" style={{fontSize: 12}}>{r.kind === 'short' ? `Short ${r.shortId}` : 'Video'} · {r.lang}{r.views !== undefined ? ` · ${count(r.views)} views` : ''}</span>
