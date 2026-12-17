@@ -1186,7 +1186,8 @@ const setupRemote = (port: number) => {
   const showQr = (u: string) => console.log(renderUnicodeCompact(u, {border: 1}).split('\n').map((l) => `    ${l}`).join('\n'));
   if (WANT === 'tailscale') {
     TS = flag('ts-host') ? {bin: 'tailscale', host: String(flag('ts-host')).toLowerCase(), owner: undefined, online: true} : tailscaleInfo(port);
-    const users = [...many('allow-user'), ...(TS?.owner ? [TS.owner] : [])];
+    // --allow-user on the command line, plus allowUsers in the studio's config (kept when the service is reinstalled).
+    const users = [...new Set([...many('allow-user'), ...(readStudioConfig().allowUsers ?? []), ...(TS?.owner ? [TS.owner] : [])])];
     if (!TS) { console.log('  --remote: Tailscale not found or not signed in. Install it on this computer and your phone, sign in to both, then restart.'); return; }
     if (!users.length) { console.log('  --remote: could not read your tailnet login: pass --allow-user <your login>'); return; }
     MODE = {kind: 'tailscale', host: TS.host, users};
