@@ -8,6 +8,7 @@
  *   vp studio --remote                phones/tablets over Tailscale (https, your tailnet login): src/host/remote.ts
  *      [--allow-user <login>]...      tailnet logins allowed besides this computer's owner
  *   vp studio --lan [--new-pairing]   phones on the same Wi-Fi, paired once by QR code (plain http: trusted network)
+ *   vp studio service install|status|start|stop|uninstall   run it as a background service (src/studio/service.ts)
  */
 import {spawnSync} from 'node:child_process';
 import {chmodSync, createReadStream, createWriteStream, existsSync, readdirSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
@@ -47,8 +48,13 @@ import type {Channel} from '../src/schema/channel';
 import {MODULES} from '../src/modules.gen';
 import {extensionProblem, type PanelContext, type StudioExtension} from '../src/studio/extension';
 import {pathToFileURL} from 'node:url';
+import {spawn} from 'node:child_process';
+import {RESTART_CODE, SERVICE_ENV, serviceState} from '../src/studio/service';
+import {LAUNCHER_ENV, PROXY_ENV, PUBLIC_PORT_ENV} from './studio-launcher';
 
 const args = process.argv.slice(2);
+// vp studio launcher | service ...: the launcher page and the background service, without starting this studio.
+if (args[0] === 'launcher' || args[0] === 'service') { await import('./studio-service-cli'); await new Promise(() => {}); }
 const flag = (n: string) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : undefined; };
 const DIR = resolve(flag('workspace') ?? '.');
 const PORT = Number(flag('port') ?? process.env.STUDIO_PORT ?? 4318);
@@ -56,7 +62,10 @@ const has = (n: string) => args.includes(`--${n}`);
 const many = (n: string) => args.flatMap((a, i) => (a === `--${n}` && args[i + 1] ? [args[i + 1]] : []));
 const WANT: 'local' | 'tailscale' | 'lan' = has('lan') ? 'lan' : has('remote') ? 'tailscale' : 'local';
 if (has('lan') && has('remote')) { console.error('vp studio: pick one of --remote (Tailscale) and --lan'); process.exit(2); }
-const HOST = WANT === 'lan' ? '0.0.0.0' : '127.0.0.1';
+// Behind the launcher (cli/studio-launcher.ts), which holds the public address: this computer only, and the visitor's
+// address comes in x-vp-peer, trusted only with the launcher's secret.
+const PROXY = process.env[PROXY_ENV];
+const HOST = WANT === 'lan' && !PROXY ? '0.0.0.0' : '127.0.0.1';
 let MODE: RemoteMode = {kind: 'local'};
 let TS: TailscaleInfo | null = null;
 let LISTEN_PORT = PORT;
@@ -618,6 +627,19 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
     });
   }
   if (parts[1] === 'remote' && req.method === 'GET') return send(res, 200, remoteView(client.remote));
+  // The studio itself: how long it has run, whether it is this computer's service, and Restart / Stop.
+  if (parts[1] === 'studio' && !parts[2] && req.method === 'GET') return send(res, 200, studioInfo());
+  if (parts[1] === 'studio' && (parts[2] === 'restart' || parts[2] === 'stop') && req.method === 'POST') {
+    const b = await readBody(req);
+    const info = studioInfo();
+    // Only on this computer: a phone has no way to start it again (the launcher answers on this computer only).
+    if (parts[2] === 'stop' && client.remote) throw new HttpError(403, 'Stop works on the studio computer only: from a phone you could not start it again. Use Restart.');
+    if (info.working && !b.force) throw new HttpError(409, `Claude is answering or a job is running (${info.working}): wait for it, or stop it first`);
+    if (parts[2] === 'restart' && !info.canRestart) throw new HttpError(409, 'this studio cannot restart itself here: stop it and start it again with vp studio');
+    send(res, 200, {ok: true, action: parts[2]});
+    setTimeout(() => quit(parts[2] as 'restart' | 'stop'), 300);
+    return;
+  }
   if (parts[1] === 'setup' && req.method === 'GET') {
     const st = claudeNow(!!url.searchParams.get('fresh'));
     const others = (['codex', 'agy'] as const).map((id) => agentStatus(id, WS_DIR));
@@ -958,7 +980,8 @@ const remoteView = (remote: boolean) => {
 const server = createServer(async (req, res) => {
   try {
     const tsLogin = req.headers['tailscale-user-login'];
-    const access = checkAccess({host: req.headers.host, remoteAddress: req.socket.remoteAddress, tsLogin: typeof tsLogin === 'string' ? tsLogin : undefined, cookie: req.headers.cookie}, MODE);
+    const peer = PROXY && req.headers['x-vp-proxy'] === PROXY && typeof req.headers['x-vp-peer'] === 'string' ? req.headers['x-vp-peer'] : req.socket.remoteAddress;
+    const access = checkAccess({host: req.headers.host, remoteAddress: peer, tsLogin: typeof tsLogin === 'string' ? tsLogin : undefined, cookie: req.headers.cookie}, MODE);
     if (!access.ok && MODE.kind === 'lan' && req.method === 'GET' && (req.url ?? '').startsWith('/pair?')) {
       const code = new URL(req.url ?? '/', 'http://x').searchParams.get('code');
       if (!pairOk(code, MODE)) return send(res, 403, '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Not paired</title><p>This pairing code is not valid any more. Scan the QR code again on the studio computer (Setup, Phones and tablets).</p>', 'text/html; charset=utf-8');
@@ -979,7 +1002,7 @@ const server = createServer(async (req, res) => {
   }
 });
 server.on('listening', () => {
-  const port = (server.address() as {port: number}).port;
+  const port = PROXY && process.env[PUBLIC_PORT_ENV] ? Number(process.env[PUBLIC_PORT_ENV]) : (server.address() as {port: number}).port;
   LISTEN_PORT = port;
   console.log(`vp studio: http://localhost:${port}`);
   setupRemote(port);
@@ -1018,4 +1041,29 @@ const listen = (port: number, tries: number) => {
   server.listen(port, HOST);
 };
 listen(PORT, flag('port') ? 0 : 10);
+/** What the studio page shows about the studio itself. */
+const STARTED = new Date().toISOString();
+function studioInfo() {
+  const svc = serviceState();
+  const asService = process.env[SERVICE_ENV] === '1';
+  const working = [chat.busyAny() ? 'Claude' : '', tools.active ? `${tools.active} job${tools.active > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ');
+  return {pid: process.pid, startedAt: STARTED, port: LISTEN_PORT, asService, service: {supported: svc.supported, installed: svc.installed}, ...(process.env[LAUNCHER_ENV] ? {launcher: process.env[LAUNCHER_ENV]} : {}),
+    canRestart: asService || process.platform !== 'win32', ...(working ? {working} : {})};
+}
+/** Restart: under the service, exit with RESTART_CODE and it starts the studio again; otherwise start a copy that
+    waits for the port to be free. Stop: exit cleanly (the service leaves it stopped). */
+function quit(how: 'restart' | 'stop') {
+  console.log(`vp studio: ${how} from the page`);
+  if (how === 'restart' && process.env[SERVICE_ENV] !== '1') {
+    const log = join(WS_DIR, '.studio.log');
+    const out = createWriteStream(log, {flags: 'a'});
+    out.on('open', (fd) => {
+      spawn('/bin/sh', ['-c', 'sleep 2; exec "$0" "$@"', process.execPath, process.env.VP_BIN ?? fileURLToPath(new URL('./vp.mjs', import.meta.url)), 'studio', ...args], {detached: true, stdio: ['ignore', fd, fd], cwd: process.cwd(), env: process.env}).unref();
+      server.close(); setTimeout(() => process.exit(0), 500);
+    });
+    return;
+  }
+  server.close();
+  setTimeout(() => process.exit(how === 'restart' ? RESTART_CODE : 0), 500);
+}
 for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => { console.log(`vp studio: ${sig}, stopping`); server.close(); setTimeout(() => process.exit(0), 1500); });
