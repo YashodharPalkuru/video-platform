@@ -120,11 +120,11 @@ export function Setup({channel}: {channel?: string}) {
         {!remote ? <span className="muted">…</span> : remote.mode === 'local' ? (
           <span className="muted">Only this computer can open the studio now. To use it from your phone, restart it with <code>{remote.commands.remote}</code> (Tailscale, safest) or <code>{remote.commands.lan}</code> (same Wi-Fi).</span>
         ) : remote.mode === 'tailscale' ? (
-          <div className="cols"><div><div className="kv"><span>Address</span><a href={remote.url}>{remote.url}</a></div>{remote.command ? <p className="muted">Publish it once: <code>{remote.command}</code></p> : null}</div>
-            <div dangerouslySetInnerHTML={{__html: remote.qr}} style={{background: '#fff', borderRadius: 12, padding: 8, width: 'fit-content'}} /></div>
+          <div className="cols"><div><div className="kv"><span>Address</span><a href={remote.url}>{remote.url}</a></div><p className="muted" style={{fontSize: 13}}>Scan with your phone's camera. It opens the studio, or, if the phone isn't on Tailscale yet, shows how to join with this account.</p>{remote.command ? <p className="muted">Publish it once: <code>{remote.command}</code></p> : null}</div>
+            <div className="qr" dangerouslySetInnerHTML={{__html: remote.qr}} /></div>
         ) : (
           <div className="cols"><div>{remote.urls.map((u) => <div key={u} className="kv"><span>Wi-Fi</span><span className="muted">{u}</span></div>)}<p className="muted">Scan the code with your phone's camera to pair it.</p></div>
-            {remote.qr ? <div dangerouslySetInnerHTML={{__html: remote.qr}} style={{background: '#fff', borderRadius: 12, padding: 8, width: 'fit-content'}} /> : null}</div>
+            {remote.qr ? <div className="qr" dangerouslySetInnerHTML={{__html: remote.qr}} /> : null}</div>
         )}
       </section>
     </main>
