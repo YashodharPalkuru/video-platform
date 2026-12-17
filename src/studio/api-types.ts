@@ -51,6 +51,8 @@ export type ChatMessage = {
   /** The owner pointed at a moment of the video ("0:29"). */
   about?: string;
   session?: string; costUsd?: number; model?: string;
+  /** Ran on an API key (paid per use), not the owner's plan: the answer shows its cost. */
+  billed?: boolean;
 };
 /** sessionRoot: the channel folder the session belongs to; a chat copied to another folder starts a new session there. */
 export type ChatState = {version: 2; slug: string; messages: ChatMessage[]; session?: string; sessionRoot?: string};
@@ -150,3 +152,6 @@ export type StorageInfo = {
 /** Templates (workspace level, templates/<id>/template.md). */
 export type TemplateSummary = {id: string; title: string; summary: string; updated: number; previews: string[]; from?: string};
 export type Template = TemplateSummary & {text: string};
+
+/** Setup › Keys and accounts: plan or API key for each AI company (never the key itself). */
+export type AiKeyInfo = {id: 'anthropic' | 'openai' | 'google'; label: string; plan: string; console: string; mode: 'plan' | 'key'; keySet: boolean};
