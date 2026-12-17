@@ -57,6 +57,7 @@ export function Setup({channel}: {channel?: string}) {
           {SECTIONS.map(([k, t]) => <a key={k} href={`#/_setup${channel ? `/${encodeURIComponent(channel)}` : ''}`} aria-current={sec === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setSec(k); localStorage.setItem('setup-section', k); }}>{t}</a>)}
         </nav>
         <div className="setup-body">
+          {!s && (sec === 'models' || sec === 'keys') ? <section className="panel"><span className="muted"><span className="dot live" /> Loading…</span></section> : null}
 
       {sec === 'models' ? (<>
       {s ? (
@@ -306,30 +307,41 @@ function StyleRow({channel, s, onChange}: {channel: string; s: ChannelSettings; 
 }
 
 /** One channel's own settings: instructions, YouTube, audience, and the example videos it learned from. */
+const CH_SECTIONS = [['profile', 'Profile and YouTube'], ['instructions', 'Instructions'], ['examples', 'Example videos'], ['folder', 'Folder']] as const;
+type ChSec = typeof CH_SECTIONS[number][0];
+
+/** One channel's own settings, with the same left menu as Setup: profile and YouTube, instructions, example videos, folder. */
 export function ChannelPage({channel}: {channel?: string}) {
   const {ws, toast, title} = useStudio();
   const [s, setS] = useState<ChannelSettings | null>(null);
   const [instr, setInstr] = useState('');
   const [saving, setSaving] = useState(false);
+  const [sec, setSec] = useState<ChSec>('profile');
   const name = ws?.channels.find((c) => c.id === channel)?.name ?? channel ?? 'Channel';
   useEffect(() => { title(name); }, [title, name]);
   useEffect(() => { if (!channel) return; setS(null); api.settings(channel).then((x) => { setS(x); setInstr(x.instructions); }, (e) => toast(errText(e), true)); }, [channel, toast]);
+  const reload = () => api.settings(channel!).then(setS, () => {});
   return (
     <main className="page">
-      <h1>{name}</h1>
-      <section className="panel">
-        <p className="muted" style={{margin: 0}}>This channel's instructions, YouTube account and audience. Every video in it starts from these, and you can add notes per video.</p>
-        {s ? (<>
-          <div className="cols">
-            <div>
-              <YouTubeRow channel={channel!} y={s.youtube} remote={!!ws?.client?.remote} onChange={() => api.settings(channel!).then(setS, () => {})} />
+      <div className="group"><h1>{name}</h1><span className="mono sm">Channel settings · every video in this channel starts from these</span></div>
+      <div className="setup-wrap">
+        <nav className="setup-nav" aria-label="Channel settings sections">
+          {CH_SECTIONS.map(([k, t]) => <a key={k} href={`#/_channel/${encodeURIComponent(channel ?? '')}`} aria-current={sec === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setSec(k); }}>{t}</a>)}
+        </nav>
+        <div className="setup-body">
+          {!s ? <section className="panel"><span className="muted"><span className="dot live" /> Loading this channel…</span></section>
+          : sec === 'profile' ? (
+            <section className="panel">
+              <h2>Profile and YouTube</h2>
+              <YouTubeRow channel={channel!} y={s.youtube} remote={!!ws?.client?.remote} onChange={() => void reload()} />
               <div className="kv"><span>Audience</span><span className="muted">{[s.profile.audience.niche, s.profile.audience.level, s.profile.audience.country].filter(Boolean).join(' · ') || '—'}</span></div>
               <div className="kv"><span>Language</span><span className="muted">{s.profile.baseLanguage}</span></div>
-              <div className="kv"><span>Folder</span><span className="muted" style={{overflowWrap: 'anywhere'}}>{s.root}</span></div>
-            </div>
-            <div className="field">
-              <label className="mono sm" htmlFor="instr">Channel instructions · CLAUDE.md, every video starts from this</label>
-              <textarea id="instr" className="input" style={{minHeight: 220, fontSize: 14}} value={instr} onChange={(e) => setInstr(e.target.value)} />
+            </section>
+          ) : sec === 'instructions' ? (
+            <section className="panel">
+              <h2>Instructions</h2>
+              <p className="muted" style={{margin: 0}}>What Claude reads before every video in this channel: voice, audience, look and rules. Saved as the channel's CLAUDE.md.</p>
+              <textarea id="instr" aria-label="Channel instructions" className="input" style={{minHeight: 360, fontSize: 14}} value={instr} onChange={(e) => setInstr(e.target.value)} />
               <div className="row">
                 <button className="btn sm inv" disabled={saving || instr === s.instructions} onClick={async () => {
                   setSaving(true);
@@ -337,12 +349,18 @@ export function ChannelPage({channel}: {channel?: string}) {
                 }}>Save instructions</button>
                 <RewriteBtn channel={channel!} onText={(t) => { setInstr(t); toast('Claude rewrote the instructions: read them, then Save'); }} />
               </div>
-            </div>
-          </div>
-          <StyleRow channel={channel!} s={s} onChange={() => api.settings(channel!).then(setS, () => {})} />
-        </>) : channel ? <span className="muted">Loading…</span> : null}
-      </section>
-
+            </section>
+          ) : sec === 'examples' ? (
+            <section className="panel"><StyleRow channel={channel!} s={s} onChange={() => void reload()} /></section>
+          ) : (
+            <section className="panel">
+              <h2>Folder</h2>
+              <div className="kv"><span>On this computer</span><span className="muted" style={{overflowWrap: 'anywhere'}}>{s.root}</span></div>
+              <p className="muted" style={{margin: 0, fontSize: 13}}>The channel is a git repository: its instructions, scripts and choices are saved there. Renders stay out of git.</p>
+            </section>
+          )}
+        </div>
+      </div>
     </main>
   );
 }

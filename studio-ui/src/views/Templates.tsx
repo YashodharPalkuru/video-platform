@@ -18,13 +18,13 @@ export function Templates({id, from, example, defaultChannel}: {id?: string; fro
   useEffect(() => { title('Templates'); void load(); }, [title]);
   const remote = !!ws?.client?.remote;
   return (
-    <main className="page">
+    <main className="page wide">
       <div className="row" style={{justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 12}}>
         <div style={{display: 'flex', flexDirection: 'column', gap: 8}}>
           <h1>Templates</h1>
           <p className="muted" style={{margin: 0, maxWidth: 640}}>A template is the recipe for a kind of video: format, look, voice, music, pacing, structure and rules. Every channel here can use it, and New video lets you pick one.</p>
         </div>
-        {!remote ? <a className="btn sm inv" href={href({page: 'templates', template: '_new'})}><Icon name="plus" size={14} /> New template</a> : null}
+        {!remote && !id?.startsWith('_') ? <a className="btn sm inv" href={href({page: 'templates', template: '_new'})}><Icon name="plus" size={14} /> New template</a> : null}
       </div>
       {id === '_new' || id === '_from' || id === '_example' ? <NewTemplate from={id === '_from' ? from : undefined} example={id === '_example' ? example : undefined} channel={defaultChannel} onSaved={(t) => { void load(); go({page: 'templates', template: t.id}); }} />
         : id ? <TemplateView id={id} remote={remote} onSaved={() => void load()} />

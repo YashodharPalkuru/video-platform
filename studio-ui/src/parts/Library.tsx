@@ -38,8 +38,8 @@ export function Library({channel, slug, onPick}: {channel: string; slug?: string
           {chans.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
       ) : <span className="mono lib-chname">{ch?.name ?? channel}</span>}
-      <a className="lib-set" href={href({page: 'channel', channel})} onClick={onPick}>Channel settings</a>
-      <a className="lib-new" href={href({channel})} onClick={onPick}><Icon name="plus" size={14} /> New video</a>
+      <a className="lib-set" href={href({page: 'channel', channel})} onClick={onPick} title="This channel's instructions, YouTube and audience">Channel settings</a>
+      <a className="lib-new" href={href({channel})} onClick={onPick} aria-current={!slug ? 'page' : undefined}><Icon name="plus" size={14} /> New video</a>
       {videos.length ? <Group id="recent" title="Recent" list={recent} /> : <span className="lib-empty">No videos yet. Start one with New video.</span>}
       {groups.map((g) => <Group key={g.id} id={g.id} title={g.title} list={inSeries(g.id)} count />)}
       {single.length && groups.length ? <Group id="single" title="Single videos" list={single} count /> : null}

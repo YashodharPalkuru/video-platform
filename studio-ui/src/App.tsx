@@ -33,23 +33,33 @@ export function App() {
   const [theme, setTheme] = useState(store.get(THEME) === 'light' ? 'light' : 'dark');
   const [open, setOpen] = useState(false);
   const [power, setPower] = useState<StudioInfo | null>(null);
+  const [info, setInfo] = useState<StudioInfo | null>(null);
   const [going, setGoing] = useState<'restart' | 'stop' | 'start' | null>(null);
   // the launcher (the always-on page that starts the studio): remembered, so Start studio works while the studio is down
   const [launcher, setLauncher] = useState<string | null>(store.get(LAUNCHER));
   useEffect(() => {
     if (!power) return;
-    const off = (e: MouseEvent) => { if (!(e.target as Element).closest('.menu, .power')) setPower(null); };
+    const off = (e: MouseEvent) => { if (!(e.target as Element).closest('.menu, .more')) setPower(null); };
     document.addEventListener('mousedown', off); return () => document.removeEventListener('mousedown', off);
   }, [power]);
   // the channel menu closes on a click anywhere else
   useEffect(() => {
     if (!open) return;
     const off = (e: MouseEvent) => { if (!(e.target as Element).closest('.menu, .chip')) setOpen(false); };
+    // the channel menu also lists the workspaces (this computer only)
+    api.studio().then((s) => { setInfo(s); if (s.launcher && !ws?.client?.remote) fetch(`${s.launcher}/workspaces`).then((r) => r.json()).then(setSpaces, () => setSpaces(null)); }, () => {});
     document.addEventListener('mousedown', off); return () => document.removeEventListener('mousedown', off);
   }, [open]);
   const [title, setTitle] = useState<string | undefined>();
   // the library drawer (on a video's page and on narrow screens; beside the Videos page on wide ones)
   const [lib, setLib] = useState(false);
+  // Sticky things (library, steps, side menus, drawers) sit under the header: they read its real height.
+  useEffect(() => {
+    const h = document.querySelector('header.top') as HTMLElement | null;
+    if (!h) return;
+    const set = () => document.documentElement.style.setProperty('--toph', `${h.offsetHeight}px`);
+    set(); const o = new ResizeObserver(set); o.observe(h); return () => o.disconnect();
+  }, []);
   useEffect(() => { setLib(false); }, [r.slug, r.channel, r.page]);
   // workspaces, from the launcher (this computer only): switch without going to the setup page
   const [spaces, setSpaces] = useState<{current?: string; workspaces: {dir: string; name: string}[]} | null>(null);
@@ -59,15 +69,12 @@ export function App() {
   const openPower = () => {
     if (power) return setPower(null);
     api.studio().then((s) => {
-      setPower(s);
-      if (s.launcher) {
-        store.set(LAUNCHER, s.launcher); setLauncher(s.launcher);
-        if (!ws?.client?.remote) fetch(`${s.launcher}/workspaces`).then((r) => r.json()).then(setSpaces, () => setSpaces(null));
-      }
+      setPower(s); setInfo(s);
+      if (s.launcher) { store.set(LAUNCHER, s.launcher); setLauncher(s.launcher); }
     }, (e) => toastFn(errText(e), true));
   };
   const switchTo = async (dir: string) => {
-    const s = power; setPower(null);
+    const s = info; setOpen(false);
     if (s?.working) return toastFn(`The studio is working (${s.working}): switch when it is done.`, true);
     try {
       const r = await fetch(`${s?.launcher}/workspace`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({dir})});
@@ -108,38 +115,48 @@ export function App() {
       <div className="app">
         <header className="top">
           <div className="top-l">
-            {chId && (page === 'videos') ? <button className={`round lib-btn${r.slug ? "" : " home"}`} onClick={() => setLib(!lib)} aria-expanded={lib} aria-label="Library: all videos" title="All videos"><Icon name="library" /></button> : null}
-            <a className="brand" href={href({channel: chId})}><span className="dot" /><b>Studio</b></a>
+            {chId ? <button className={`round lib-btn${page === 'videos' ? '' : ' nav-only'}${page === 'videos' && !r.slug ? ' home' : ''}`} onClick={() => setLib(!lib)} aria-expanded={lib} aria-label="Menu and all videos" title="All videos"><Icon name="library" /></button> : null}
+            <a className="brand" href={href({channel: chId})} aria-label="Studio home"><span className="dot" /><b>Studio</b></a>
+            {chans.length ? (
+              <div className="chip-wrap">
+                <button className="chip" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu" aria-label={`Channel: ${ch?.name ?? 'none'}`}>
+                  <span className="avatar">{(ch?.name ?? '?').charAt(0).toUpperCase()}</span><span className="chip-name">{ch?.name ?? 'Channel'}</span> <Icon name="down" size={14} />
+                </button>
+                {open ? (
+                  <div className="menu ch-menu" role="menu" onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
+                    <div className="mono sm" style={{cursor: 'default'}}>Channels</div>
+                    {chans.map((c) => {
+                      const waiting = c.videos.filter((x) => x.waiting).length;
+                      return (
+                        <button key={c.id} role="menuitem" className={c.id === chId ? 'on' : ''} onClick={() => { setOpen(false); go({channel: c.id}); }}>
+                          {c.name} {c.id === chId ? <Icon name="check" size={14} /> : waiting ? <span className="muted" style={{fontSize: 12}}>{waiting} waiting</span> : null}
+                        </button>
+                      );
+                    })}
+                    <a className="sep" role="menuitem" href={href({page: 'channel', channel: chId})} onClick={() => setOpen(false)}>{ch?.name ?? 'Channel'} settings</a>
+                    <a role="menuitem" href={href({page: 'new-channel'})} onClick={() => setOpen(false)}><Icon name="plus" size={14} /> New channel</a>
+                    {spaces && spaces.workspaces.length > 1 && !ws?.client?.remote ? (<>
+                      <div className="mono sm sep" style={{cursor: 'default'}}>Workspace</div>
+                      {spaces.workspaces.map((w) => (
+                        <button key={w.dir} role="menuitem" className={w.dir === spaces.current ? 'on' : ''} title={w.dir} onClick={() => (w.dir === spaces.current ? setOpen(false) : void switchTo(w.dir))}>
+                          {w.name} {w.dir === spaces.current ? <Icon name="check" size={14} /> : null}
+                        </button>
+                      ))}
+                    </>) : null}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
             <nav className="nav" aria-label="Studio">
               <a className="mono" href={href({channel: chId})} aria-current={page === 'videos' ? 'page' : undefined}>Videos</a>
               <a className="mono" href={href({page: 'templates'})} aria-current={page === 'templates' ? 'page' : undefined}>Templates</a>
               <a className="mono" href={href({page: 'analytics', channel: chId})} aria-current={page === 'analytics' ? 'page' : undefined}>Analytics</a>
-              <a className="mono" href={href({page: 'setup', channel: chId})} aria-current={page === 'setup' || page === 'new-channel' ? 'page' : undefined}>Setup</a>
+              <a className="mono" href={href({page: 'setup', channel: chId})} aria-current={page === 'setup' ? 'page' : undefined}>Setup</a>
             </nav>
           </div>
           {r.slug && title ? <span className="top-title">{title}</span> : null}
           <div className="top-r">
-            {chans.length ? (
-              <button className="chip" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu">
-                <span className="avatar">{(ch?.name ?? '?').charAt(0).toUpperCase()}</span><span className="chip-name">{ch?.name ?? 'Channel'}</span> <Icon name="down" size={14} />
-              </button>
-            ) : null}
-            {open ? (
-              <div className="menu" role="menu" onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
-                <div className="mono sm" style={{cursor: 'default'}}>Your channels</div>
-                {chans.map((c) => {
-                  const waiting = c.videos.filter((x) => x.waiting).length;
-                  return (
-                    <button key={c.id} role="menuitem" className={c.id === chId ? 'on' : ''} onClick={() => { setOpen(false); go({channel: c.id}); }}>
-                      {c.name} {c.id === chId ? <Icon name="check" size={14} /> : waiting ? <span className="muted" style={{fontSize: 12}}>{waiting} waiting</span> : null}
-                    </button>
-                  );
-                })}
-                <a className="sep" role="menuitem" href={href({page: 'channel', channel: chId})} onClick={() => setOpen(false)}>{ch?.name ?? 'Channel'} settings</a>
-                <a role="menuitem" href={href({page: 'new-channel'})} onClick={() => setOpen(false)}><Icon name="plus" size={14} /> New channel</a>
-              </div>
-            ) : null}
-            <button className="round power" onClick={openPower} aria-expanded={!!power} aria-haspopup="menu" aria-label="Studio server: restart or stop" title="Restart or stop the studio"><Icon name="power" /></button>
+            <button className="round more" onClick={openPower} aria-expanded={!!power} aria-haspopup="menu" aria-label="Studio: theme, restart or stop" title="Theme, restart or stop the studio"><Icon name="power" /></button>
             {power ? (
               <div className="menu power-menu" role="menu" onKeyDown={(e) => e.key === 'Escape' && setPower(null)}>
                 <div className="mono sm" style={{cursor: 'default', flexDirection: 'column', alignItems: 'flex-start', gap: 4}}>
@@ -147,20 +164,12 @@ export function App() {
                   {power.working ? <span style={{color: 'var(--acct)'}}>Working now: {power.working}</span> : null}
                   {!power.launcher ? <span className="muted" style={{textTransform: 'none', letterSpacing: 0}}>Tip: run <code>vp studio service install</code> once, so it starts at login and has a Start page.</span> : null}
                 </div>
-                {spaces && spaces.workspaces.length > 1 && !ws?.client?.remote ? (<>
-                  <div className="mono sm" style={{cursor: 'default'}}>Workspace</div>
-                  {spaces.workspaces.map((w) => (
-                    <button key={w.dir} role="menuitem" className={w.dir === spaces.current ? 'on' : ''} title={w.dir} onClick={() => (w.dir === spaces.current ? setPower(null) : void switchTo(w.dir))}>
-                      {w.name} {w.dir === spaces.current ? <Icon name="check" size={14} /> : null}
-                    </button>
-                  ))}
-                </>) : null}
-                {power.launcher && !ws?.client?.remote ? <a role="menuitem" className={spaces && spaces.workspaces.length > 1 ? 'sep' : ''} href={`${power.launcher}/setup`}>Workspaces and setup</a> : null}
-                {power.canRestart ? <button role="menuitem" onClick={() => act('restart')}>Restart studio</button> : null}
+                <button role="menuitem" onClick={() => { setTheme(theme === 'dark' ? 'light' : 'dark'); setPower(null); }}>{theme === 'dark' ? 'Light theme' : 'Dark theme'} <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={16} /></button>
+                {power.launcher && !ws?.client?.remote ? <a role="menuitem" href={`${power.launcher}/setup`}>Workspaces and setup</a> : null}
+                {power.canRestart ? <button role="menuitem" className="sep" onClick={() => act('restart')}>Restart studio</button> : null}
                 {ws?.client?.remote ? <span className="muted sm" style={{cursor: 'default'}}>Stop is on the studio computer only, so a phone can't leave it stopped.</span> : <button role="menuitem" onClick={() => act('stop')}>Stop studio</button>}
               </div>
             ) : null}
-            <button className="round" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
           </div>
         </header>
         {ws?.disk && ws.disk.free < LOW_DISK && !err ? <div className="offline" role="alert"><span className="dot" />Only {(ws.disk.free / 1e9).toFixed(1)} GB left on this computer. Renders stop when it fills. <a href={href({page: 'setup', channel: chId})}>Free space in Setup › Storage</a></div> : null}
@@ -175,7 +184,17 @@ export function App() {
           : !chId ? <NoChannel />
           : r.slug ? <Video key={`${chId}/${r.slug}`} channel={chId} slug={r.slug} />
           : <div className="with-lib"><Library channel={chId} /><Start channel={chId} /></div>}
-        {lib && chId && ws ? <div className="lib-drawer" onKeyDown={(e) => e.key === 'Escape' && setLib(false)}><Library channel={chId} slug={r.slug} onPick={() => setLib(false)} /><div className="scrim" onClick={() => setLib(false)} /></div> : null}
+        {lib && chId && ws ? <div className="lib-drawer" onKeyDown={(e) => e.key === 'Escape' && setLib(false)}>
+          <div className="drawer-body">
+            <nav className="drawer-nav" aria-label="Studio">
+              <a href={href({channel: chId})} aria-current={page === 'videos' ? 'page' : undefined} onClick={() => setLib(false)}>Videos</a>
+              <a href={href({page: 'templates'})} aria-current={page === 'templates' ? 'page' : undefined} onClick={() => setLib(false)}>Templates</a>
+              <a href={href({page: 'analytics', channel: chId})} aria-current={page === 'analytics' ? 'page' : undefined} onClick={() => setLib(false)}>Analytics</a>
+              <a href={href({page: 'setup', channel: chId})} aria-current={page === 'setup' ? 'page' : undefined} onClick={() => setLib(false)}>Setup</a>
+            </nav>
+            <Library channel={chId} slug={r.slug} onPick={() => setLib(false)} />
+          </div>
+          <div className="scrim" onClick={() => setLib(false)} /></div> : null}
         {toast ? <div className={`toast${toast.err ? ' err' : ''}`} role="status">{toast.text}</div> : null}
       </div>
     </Ctx.Provider>
