@@ -6,7 +6,7 @@ import {launcherPage} from '../cli/studio-launcher';
 const spec: ServiceSpec = {node: '/usr/local/bin/node', vp: '/x/cli/vp.mjs', workspace: '/w/My Studio', port: 4330, lan: true, path: '/usr/bin:/bin', log: '/w/.studio.log'};
 
 test('the service runs the launcher on the studio address, which runs the studio with the same workspace, port and --lan', () => {
-  assert.deepEqual(studioArgs(spec), ['/x/cli/vp.mjs', 'studio', 'launcher', '--workspace', '/w/My Studio', '--port', '4330', '--lan']);
+  assert.deepEqual(studioArgs(spec), ['/x/cli/vp.mjs', 'studio', 'launcher', '--port', '4330', '--lan']);
   const p = launchdPlist(spec);
   assert.match(p, /<key>Label<\/key><string>com\.video-platform\.studio<\/string>/);
   assert.match(p, /<key>RunAtLoad<\/key><true\/>/);
@@ -15,7 +15,7 @@ test('the service runs the launcher on the studio address, which runs the studio
   assert.match(p, /VP_STUDIO_SERVICE/);
   const u = systemdUnit(spec);
   assert.match(u, /Restart=always/);
-  assert.match(u, /"\/w\/My Studio"/);
+  assert.match(u, /WorkingDirectory=\/w\/My Studio/);
   assert.match(launcherScript(spec, 'darwin'), /open "http:\/\/localhost:4330"/);
 });
 

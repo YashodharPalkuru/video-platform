@@ -19,8 +19,9 @@ export const RESTART_CODE = 75;
 export type ServiceSpec = {node: string; vp: string; workspace: string; port: number; lan: boolean; path: string; log: string};
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-/** The service runs the launcher, which runs the studio. */
-export const studioArgs = (s: ServiceSpec) => [s.vp, 'studio', 'launcher', '--workspace', s.workspace, '--port', String(s.port), ...(s.lan ? ['--lan'] : [])];
+/** The service runs the launcher, which runs the studio. The workspace is the one picked on the start page (studio.json):
+    `workspace` is only the folder it runs in. */
+export const studioArgs = (s: ServiceSpec) => [s.vp, 'studio', 'launcher', '--port', String(s.port), ...(s.lan ? ['--lan'] : [])];
 
 /** launchd agent: the launcher runs at login and always (it is tiny; the studio's own Stop leaves only the launcher). */
 export const launchdPlist = (s: ServiceSpec) => `<?xml version="1.0" encoding="UTF-8"?>
