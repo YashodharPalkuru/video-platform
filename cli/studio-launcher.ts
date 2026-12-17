@@ -18,7 +18,7 @@ import {randomBytes} from 'node:crypto';
 import {join} from 'node:path';
 import {RESTART_CODE, SERVICE_ENV} from '../src/studio/service';
 import {hostName, isLoopbackAddr} from '../src/host/remote';
-import {configFile, readConfig} from '../src/studio/workspaces';
+import {configFile, readConfig, summarize} from '../src/studio/workspaces';
 import {setupAction, setupContext, setupPage, setupState} from './studio-setup-page';
 import {dirname} from 'node:path';
 
@@ -155,6 +155,7 @@ export const runLauncher = (o: {node: string; vp: string; port: number; lan: boo
       if (!here || (req.headers.origin && !hosted && !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.origin))) return json(403, {error: 'only on the studio computer'});
       if (what === 'setup' && req.method === 'GET') { res.writeHead(200, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'}); return res.end(setupPage()); }
       if (what === 'state' && req.method === 'GET') return json(200, setupState(!!child));
+      if (what === 'workspaces' && req.method === 'GET') { const c = readConfig(); return json(200, {current: c.current, workspaces: c.workspaces.map(summarize)}); }
       try {
         if (what === 'repos' && req.method === 'GET') return json(200, await setupAction('repos', {}, async () => {}));
         if (req.method === 'POST' && ['workspace', 'clone', 'install', 'pick', 'tailscale', 'publish', 'remove', 'awake', 'check-update', 'update'].includes(what)) {
