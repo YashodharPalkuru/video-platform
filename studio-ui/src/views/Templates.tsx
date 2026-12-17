@@ -186,7 +186,7 @@ function Example({channel, onStudied}: {channel?: string; onStudied: (e: {channe
   return (
     <div style={{display: 'flex', flexDirection: 'column', gap: 10}}>
       <div className="row" style={{gap: 8, flexWrap: 'wrap'}}>
-        <input className="input" style={{flex: '1 1 260px'}} placeholder="https://www.youtube.com/watch?v=…" value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Example video link" />
+        <input className="input" style={{flex: '1 1 260px'}} placeholder="A YouTube, Instagram, TikTok, X or Vimeo link" value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Example video link" />
         <button className="btn sm inv" disabled={!/^https?:\/\//.test(url.trim())} onClick={() => void go((id) => api.studyVideo(channel, url.trim(), id))}>Study it</button>
         <label className={`btn sm${up !== null ? ' busy' : ''}`} aria-disabled={up !== null}>
           {up !== null ? `Uploading ${Math.round(up * 100)}%` : 'Upload a video'}
