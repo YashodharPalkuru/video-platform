@@ -15,6 +15,7 @@ import {AI_PROVIDERS, aiKeyStatus, applyAiKeys, removeAiKey, setAiKey, type AiPr
 import {chmodSync, createReadStream, createWriteStream, existsSync, readdirSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {createServer, IncomingMessage, ServerResponse} from 'node:http';
 import {basename, dirname, extname, isAbsolute, join, relative, resolve} from 'node:path';
+import {hostOs} from '../src/host/os';
 import {fileURLToPath} from 'node:url';
 import {abs, isChannel, loadWorkspace, Workspace, WORKSPACE_FILE, workspaceYaml} from '../src/studio/workspace';
 import {claudeBin, claudeStatus, machineChecks, scenesChecks, type ClaudeStatus} from '../src/studio/setup';
@@ -189,7 +190,7 @@ const chat = new StudioChat({
 });
 /** Claude for one-off drafts (new channel, instructions): the chat's model, read-only. */
 const claudeRun = (root?: string) => {
-  const cl = claudeNow(); if (!cl.available || !cl.signedIn) throw new HttpError(409, 'Claude Code is not signed in on this computer: see Setup');
+  const cl = claudeNow(); if (!cl.available || !cl.signedIn) throw new HttpError(409, 'Claude is not signed in: open Setup › Keys and accounts and press Sign in to Claude');
   const m = root ? readModels(root).chat : 'account';
   const model = process.env.STUDIO_CLAUDE_MODEL || (m === 'account' ? undefined : m.replace(/^claude:/, ''));
   return {bin: cl.bin ?? claudeBin(WS_DIR), promptsFlag: cl.promptsFlag, ...(model ? {model} : {})};
@@ -787,6 +788,20 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
     applyAiKeys(WS_DIR);
     claudeNow(true);
     return send(res, 200, {providers: aiKeyStatus(WS_DIR)});
+  }
+  // Sign in to Claude from Setup: Claude Code's own sign-in, in a Terminal window on the studio computer (it opens the
+  // browser there). The page then checks again until it is signed in.
+  if (parts[1] === 'claude-login' && req.method === 'POST') {
+    const st = claudeNow(true);
+    if (!st.available) throw new HttpError(409, 'Claude Code is not installed yet: press Install everything on the studio setup page');
+    if (st.signedIn) return send(res, 200, {ok: true, signedIn: true});
+    if (hostOs() !== 'darwin') throw new HttpError(409, `On the studio computer, run in a terminal: "${st.bin}" auth login`);
+    const f = join(WS_DIR, '.studio', 'claude-sign-in.command');
+    mkdirSync(dirname(f), {recursive: true});
+    writeFileSync(f, `#!/bin/sh\n# Made by the studio's Setup: Claude Code's own sign-in (your Claude plan).\nclear\necho "Signing in to Claude for the studio. A browser opens: sign in, then come back to the studio."\n"${st.bin}" auth login\necho\necho "Done. You can close this window."\n`);
+    chmodSync(f, 0o755);
+    spawnSync('open', ['-a', 'Terminal', f]);
+    return send(res, 200, {ok: true, opened: true});
   }
   if (parts[1] === 'setup' && req.method === 'GET') {
     const st = claudeNow(!!url.searchParams.get('fresh'));

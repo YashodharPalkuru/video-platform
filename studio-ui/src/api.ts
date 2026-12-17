@@ -32,6 +32,7 @@ export const api = {
   aiKeys: () => call<{providers: AiKeyInfo[]}>('GET', '/api/ai-keys'),
   setAiKey: (id: AiKeyInfo['id'], mode: AiKeyInfo['mode'], key?: string) => call<{providers: AiKeyInfo[]}>('PUT', `/api/ai-keys/${id}`, {mode, ...(key ? {key} : {})}),
   removeAiKey: (id: AiKeyInfo['id']) => call<{providers: AiKeyInfo[]}>('DELETE', `/api/ai-keys/${id}`),
+  claudeLogin: () => call<{ok: boolean; signedIn?: boolean; opened?: boolean}>('POST', '/api/claude-login'),
   setup: (fresh?: boolean) => call<SetupInfo>('GET', `/api/setup${fresh ? '?fresh=1' : ''}`),
   remote: () => call<RemoteInfo>('GET', '/api/remote'),
   createChannel: (body: NewChannel) => call<{id: string; dir: string; git: boolean}>('POST', '/api/channels', body),
