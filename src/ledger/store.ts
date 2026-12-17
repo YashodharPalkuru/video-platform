@@ -2,8 +2,10 @@
 import {appendFileSync, existsSync, mkdirSync, readFileSync} from 'node:fs';
 import {dirname} from 'node:path';
 import {parseCostLedger, type CostEntry} from './entry';
+import {perRunClaude} from './claude';
 
-export const readCostLedger = (file: string): CostEntry[] => (existsSync(file) ? parseCostLedger(readFileSync(file, 'utf8')).entries : []);
+/** Every line, with old studio-chat running totals turned into each answer's own share (perRunClaude). */
+export const readCostLedger = (file: string): CostEntry[] => (existsSync(file) ? perRunClaude(parseCostLedger(readFileSync(file, 'utf8')).entries) : []);
 
 /** Append one entry. A queue job id from VP_QUEUE_JOB is added so queue reports can attribute the cost. */
 export const appendCostEntry = (file: string, e: CostEntry, env: Record<string, string | undefined> = process.env) => {

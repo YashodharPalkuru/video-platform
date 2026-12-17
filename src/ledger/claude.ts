@@ -33,11 +33,32 @@ export const resultTokens = (m: any): {tokens: Tokens; models: string[]} | undef
 
 /** This run's own share of a (possibly resumed) session's totals, given the ledger so far. */
 export const runShare = (entries: CostEntry[], session: string | undefined, totalUsd: number, total: Tokens): {usd: number; tokens: Tokens} => {
-  const prev = session ? [...entries].reverse().find((e) => e.provider === 'claude' && e.session === session && e.sessionUsd !== undefined) : undefined;
+  const prev = session ? [...entries].reverse().find((e) => e.kind === 'claude' && e.session === session && e.sessionUsd !== undefined) : undefined;
   if (!prev || totalUsd < (prev.sessionUsd ?? 0)) return {usd: totalUsd, tokens: total};
   const p = prev.sessionTokens ?? zeroTokens();
   const d = (a: number, b: number) => Math.max(0, a - b);
   return {usd: Math.max(0, totalUsd - (prev.sessionUsd ?? 0)), tokens: {input: d(total.input, p.input), output: d(total.output, p.output), cacheRead: d(total.cacheRead, p.cacheRead), cacheWrite: d(total.cacheWrite, p.cacheWrite)}};
+};
+
+/**
+ * Studio chat lines written before 17 Dec 2026 (provider 'anthropic', no sessionUsd) hold the session's RUNNING total
+ * in apiEquivalentUsd and tokens, so adding them up counted every earlier answer again (one 26-answer chat showed $230
+ * for $14). This turns each such line into its own share and keeps the total as sessionUsd/sessionTokens, like
+ * claudeEntry writes today. Lines that already carry sessionUsd pass through. readCostLedger applies it on read.
+ */
+export const perRunClaude = (entries: CostEntry[]): CostEntry[] => {
+  const last = new Map<string, {usd: number; tokens: Tokens}>();
+  const d = (a: number, b: number) => Math.max(0, a - b);
+  return entries.map((e) => {
+    if (e.kind !== 'claude' || !e.session) return e;
+    if (e.sessionUsd !== undefined) { last.set(e.session, {usd: e.sessionUsd, tokens: e.sessionTokens ?? zeroTokens()}); return e; }
+    if (e.provider !== 'anthropic' || e.apiEquivalentUsd === undefined) return e;
+    const usd = e.apiEquivalentUsd, tk = e.tokens ?? zeroTokens(), p = last.get(e.session);
+    last.set(e.session, {usd, tokens: tk});
+    const own = !p || usd < p.usd ? {usd, tokens: tk}
+      : {usd: usd - p.usd, tokens: {input: d(tk.input, p.tokens.input), output: d(tk.output, p.tokens.output), cacheRead: d(tk.cacheRead, p.tokens.cacheRead), cacheWrite: d(tk.cacheWrite, p.tokens.cacheWrite)}};
+    return {...e, apiEquivalentUsd: +own.usd.toFixed(6), ...(e.tokens ? {tokens: own.tokens} : {}), sessionUsd: usd, ...(e.tokens ? {sessionTokens: tk} : {})};
+  });
 };
 
 /** The ledger line for one Claude run. */

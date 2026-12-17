@@ -57,3 +57,49 @@ export const channelAnalytics = (root: string, ch: Channel, videos: {slug: strin
     daily: [], videos: list, breakdown,
   };
 };
+
+/** Money and Claude use for the dashboard: this month's spend by kind, and per video what it cost and Claude's API value. */
+export type ChannelCosts = {
+  month: string; spentUsd: number; claudeUsd: number;
+  lines: {label: string; detail: string; usd: number}[];
+  /** Per video, all time: total paid, Claude's API value, and what the paid part was for. */
+  videos: Record<string, {costUsd: number; claudeUsd: number; claudeRuns: number; voiceUsd: number; voiceChars: number; musicUsd: number; images: number; imagesUsd: number; renderMin: number; otherUsd: number}>;
+};
+export const channelCosts = (root: string, ch: Channel, now = new Date()): ChannelCosts => {
+  const pricing = resolvePricing(ch.costs ?? {});
+  const entries = readCostLedger(join(root, ch.paths.ledger)); // Claude lines already per answer (perRunClaude)
+  const agent = (e: CostEntry) => e.kind === 'claude' || e.kind === 'agent';
+  const usd = (e: CostEntry) => (agent(e) ? 0 : costOf(e, pricing.prices).usd);
+  const month = now.toISOString().slice(0, 7);
+  const inMonth = entries.filter((e) => e.at.startsWith(month));
+  const sum = (xs: CostEntry[]) => +xs.reduce((t, e) => t + usd(e), 0).toFixed(2);
+  const of = (f: (e: CostEntry) => boolean) => inMonth.filter(f);
+  const voice = of((e) => !agent(e) && e.provider === 'elevenlabs' && (e.kind === 'voice' || e.kind === 'audition'));
+  const music = of((e) => !agent(e) && e.provider === 'elevenlabs' && e.kind === 'music');
+  const images = of((e) => e.kind === 'image');
+  const render = of((e) => e.kind === 'render');
+  const known = new Set([...voice, ...music, ...images, ...render]);
+  const other = of((e) => !agent(e) && !known.has(e));
+  const mins = (xs: CostEntry[]) => { const m = Math.round(xs.reduce((t, e) => t + (e.seconds ?? 0), 0) / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
+  const n = (x: number, one: string) => `${x} ${one}${x === 1 ? '' : 's'}`;
+  const lines = [
+    {label: 'ElevenLabs voice', detail: `${voice.reduce((t, e) => t + (e.chars ?? 0), 0).toLocaleString('en-US')} characters · ${n(voice.length, 'take')}`, usd: sum(voice)},
+    ...(music.length ? [{label: 'ElevenLabs music', detail: `${n(music.length, 'track')} · ${mins(music)}`, usd: sum(music)}] : []),
+    {label: 'Images', detail: `${n(images.length, 'image')}${sum(images) ? '' : ` on your ${ch.explainer?.images === 'agy' ? 'Google (Gemini)' : 'ChatGPT'} plan`}`, usd: sum(images)},
+    {label: 'Rendering', detail: `This computer · ${mins(render)}`, usd: sum(render)},
+    ...(sum(other) ? [{label: 'Other', detail: n(other.length, 'line'), usd: sum(other)}] : []),
+  ];
+  const videos: ChannelCosts['videos'] = {};
+  for (const e of entries) {
+    const v = (videos[e.slug] ??= {costUsd: 0, claudeUsd: 0, claudeRuns: 0, voiceUsd: 0, voiceChars: 0, musicUsd: 0, images: 0, imagesUsd: 0, renderMin: 0, otherUsd: 0});
+    if (agent(e)) { v.claudeUsd += e.apiEquivalentUsd ?? 0; v.claudeRuns++; continue; }
+    const u = usd(e); v.costUsd += u;
+    if (e.provider === 'elevenlabs' && (e.kind === 'voice' || e.kind === 'audition')) { v.voiceUsd += u; v.voiceChars += e.chars ?? 0; }
+    else if (e.provider === 'elevenlabs' && e.kind === 'music') v.musicUsd += u;
+    else if (e.kind === 'image') { v.images++; v.imagesUsd += u; }
+    else if (e.kind === 'render') v.renderMin += (e.seconds ?? 0) / 60;
+    else v.otherUsd += u;
+  }
+  for (const v of Object.values(videos)) for (const k of Object.keys(v) as (keyof typeof v)[]) v[k] = k === 'renderMin' ? Math.round(v[k]) : +v[k].toFixed(2);
+  return {month, spentUsd: sum(inMonth), claudeUsd: +inMonth.filter(agent).reduce((t, e) => t + (e.apiEquivalentUsd ?? 0), 0).toFixed(2), lines, videos};
+};
