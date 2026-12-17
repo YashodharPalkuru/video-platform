@@ -19,7 +19,7 @@ import {readRecord, writeRecord, studioUrl, type PublishRecord} from '../src/you
 import {parsePack} from '../src/youtube/pack';
 import {publishPaths, sha256File} from '../src/youtube/plan';
 import {costOf, quotaLeft, quotaProblem, readQuota} from '../src/youtube/quota';
-import {addReach, differences, isoSeconds, liveOf, needsReply, reachOf, REACH_REPORT, releaseState, scheduleProblem, toDo, parseSuggestions, suggestionsStale, type Suggestions, staggerTimes, threadOf, tidyChapters, todoFor, updateBody, withChapters, type Chapter, type LiveVideo, type ReleaseRow, type VideoEdits} from '../src/youtube/manage';
+import {addReach, differences, isoSeconds, liveOf, needsReply, reachOf, REACH_REPORT, releaseState, scheduleProblem, toDo, changePrefs, parseSuggestions, suggestionsStale, type Suggestions, type ToDoPrefs, staggerTimes, threadOf, tidyChapters, todoFor, updateBody, withChapters, type Chapter, type LiveVideo, type ReleaseRow, type VideoEdits} from '../src/youtube/manage';
 import {DAILY_UNITS, categoryId, CATEGORY_IDS} from '../src/youtube/limits';
 import {listVideos, safePath, videoTitle} from '../src/studio/channels';
 import {explainerFiles} from '../src/explainer/files';
@@ -215,6 +215,10 @@ export const youtubeRoutes = (d: YtDeps) => {
   const suggestionsFile = (root: string, ch: Channel) => join(root, ch.paths.performance, 'suggestions.json');
   const readSuggestions = (root: string, ch: Channel): Suggestions | undefined => readJson(suggestionsFile(root, ch));
 
+  /** The owner's To do choices (skipped items, sections turned off): local studio state, not in git. */
+  const prefsFile = (root: string, ch: Channel) => join(root, ch.paths.out, 'studio', 'youtube-todo.json');
+  const readPrefs = (root: string, ch: Channel): ToDoPrefs => { const j = readJson(prefsFile(root, ch)); return {skipped: j?.skipped ?? {}, off: Array.isArray(j?.off) ? j.off : []}; };
+
   /** The To do list (GET youtube/todo): about 3 units (videos.list, channels.list, commentThreads.list). */
   const todoList = async (root: string, ch: Channel, live: boolean) => {
     const rel = await releases(root, ch, live);
@@ -244,7 +248,7 @@ export const youtubeRoutes = (d: YtDeps) => {
         threads = r.items.map((t) => threadOf(t, me.id)).map((t) => ({...t, videoTitle: titles.get(t.videoId ?? '') ?? ''}));
       } catch (e) { replyError = (e as Error).message; }
     }
-    return {...toDo({rows: rel.rows, cut, uploads, threads, ...(replyError ? {replyError} : {}), multiLanguage: ch.languages.length > 1}),
+    return {...toDo({rows: rel.rows, cut, uploads, threads, ...(replyError ? {replyError} : {}), multiLanguage: ch.languages.length > 1, prefs: readPrefs(root, ch)}),
       connected: live, ...(rel.error ? {error: rel.error} : {}), quota: quota(ch)};
   };
 
@@ -319,6 +323,16 @@ export const youtubeRoutes = (d: YtDeps) => {
     if (sub === 'quota' && m === 'GET') { send(res, 200, quota(ch)); return true; }
     if (sub === 'releases' && m === 'GET') { send(res, 200, await releases(root, ch, url.searchParams.get('live') !== '0' && (() => { try { need(ch); return true; } catch { return false; } })())); return true; }
     if (sub === 'todo' && m === 'GET') { send(res, 200, await todoList(root, ch, connected(ch))); return true; }
+    if (sub === 'todo' && m === 'POST') {
+      // Skip one item (it stays off the list), show skipped ones again, or turn a whole section off or on.
+      const b = await readBody(req);
+      let p: ToDoPrefs;
+      try { p = changePrefs(readPrefs(root, ch), {...(typeof b.skip === 'string' ? {skip: b.skip} : {}), ...(b.unskipAll === true ? {unskipAll: true} : {}),
+        ...(typeof b.section === 'string' ? {section: b.section, on: b.on === true} : {})}); } catch (e) { throw new HttpError(400, (e as Error).message); }
+      mkdirSync(dirname(prefsFile(root, ch)), {recursive: true});
+      writeFileSync(prefsFile(root, ch), JSON.stringify(p, null, 2) + '\n');
+      send(res, 200, p); return true;
+    }
     if (sub === 'dashboard' && m === 'GET') { send(res, 200, await dashboard(root, ch, connected(ch))); return true; }
     if (sub === 'lesson' && m === 'POST') {
       // A suggestion the owner keeps: one dated line in lessons/youtube.md, which the skills read for the next video.

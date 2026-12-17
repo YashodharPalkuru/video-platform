@@ -10,6 +10,15 @@ import {href} from '../route';
 import {count} from '../format';
 import {Icon} from '../icons';
 import {fromLocal, toLocal, when} from './YouTube';
+import {todoKey} from '../../../src/youtube/manage';
+import type {ToDoSection} from '../api';
+
+type Skip = (key: string, what: string) => void;
+type Off = (section: ToDoSection) => void;
+const SECTION_NAMES: Record<ToDoSection, string> = {release: 'Release', upload: 'Upload', reply: 'Comments', inYouTube: 'Do in YouTube'};
+/** A section's own switch, in its header: the whole kind of to-do goes away until turned on below the list. */
+const OffBtn = ({section, off}: {section: ToDoSection; off: Off}) =>
+  <button className="btn sm ghost" style={{marginLeft: 'auto'}} title={`Stop showing ${SECTION_NAMES[section]} in To do`} onClick={() => off(section)}>Turn off</button>;
 
 /** Tomorrow at 18:00 on this device: the default first release time. */
 const tomorrowEvening = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(18, 0, 0, 0); return d.toISOString(); };
@@ -41,6 +50,10 @@ export function ToDoView({channel, onCount}: {channel: string; onCount?: (n: num
     if (!t?.upload.some((g) => g.shorts.some((s) => s.sending))) return;
     const id = setInterval(() => void load(), 5000); return () => clearInterval(id);
   }, [t, load]);
+  const {toast} = useStudio();
+  const pref = (b: Parameters<typeof api.yt.todoPrefs>[1], ok: string) => api.yt.todoPrefs(channel, b).then(() => { toast(ok); return load(); }, (e) => toast(errText(e), true));
+  const skip: Skip = (key, what) => void pref({skip: key}, `Skipped ${what}`);
+  const off: Off = (section) => { if (confirm(`Stop showing ${SECTION_NAMES[section]} in To do? You can turn it back on at the bottom of the list.`)) void pref({section, on: false}, `${SECTION_NAMES[section]} turned off`); };
   if (err) return <p className="failed">{err}</p>;
   if (!t) return <div className="empty">Loading…</div>;
   return (
@@ -48,16 +61,22 @@ export function ToDoView({channel, onCount}: {channel: string; onCount?: (n: num
       {!t.connected ? <div className="panel"><b>YouTube is not connected</b><span className="muted">Releases, comments and numbers need your YouTube sign-in.</span><a className="btn sm" href={href({page: 'setup'})}>Open Setup</a></div> : null}
       {t.error ? <p className="failed">YouTube did not answer: {t.error}. The list shows what the studio last knew.</p> : null}
       {t.count === 0 && !t.upcoming.length ? <div className="panel"><b>Nothing needs you</b><span className="muted">New Shorts to release, comments to answer and YouTube-only steps show up here.</span></div> : null}
-      {t.release.map((g) => <ReleaseGroup key={g.slug} channel={channel} g={g} reload={load} />)}
-      {t.upload.map((g) => <UploadGroup key={g.slug} channel={channel} g={g} reload={load} />)}
-      {t.reply.count || t.reply.error ? <Replies channel={channel} r={t.reply} reload={load} /> : null}
-      {t.inYouTube.length ? <InYouTube channel={channel} items={t.inYouTube} reload={load} /> : null}
+      {t.release.map((g) => <ReleaseGroup key={g.slug} channel={channel} g={g} reload={load} skip={skip} off={off} />)}
+      {t.upload.map((g) => <UploadGroup key={g.slug} channel={channel} g={g} reload={load} skip={skip} off={off} />)}
+      {t.reply.count || t.reply.error ? <Replies channel={channel} r={t.reply} reload={load} skip={skip} off={off} /> : null}
+      {t.inYouTube.length ? <InYouTube channel={channel} items={t.inYouTube} reload={load} skip={skip} off={off} /> : null}
       {t.upcoming.length ? <ComingUp channel={channel} rows={t.upcoming} reload={load} /> : null}
+      {t.skipped || t.off.length ? (
+        <div className="row muted sm" style={{gap: 8}}>
+          {t.skipped ? <>{t.skipped} skipped <button className="btn sm ghost" onClick={() => void pref({unskipAll: true}, 'Skipped items are back')}>Show them again</button></> : null}
+          {t.off.map((x) => <span key={x} className="row" style={{gap: 4}}>{SECTION_NAMES[x]} is off <button className="btn sm ghost" onClick={() => void pref({section: x, on: true}, `${SECTION_NAMES[x]} back in To do`)}>Turn on</button></span>)}
+        </div>
+      ) : null}
     </div>
   );
 }
 
-function ReleaseRowView({channel, r, reload}: {channel: string; r: ReleaseRow; reload: () => void}) {
+function ReleaseRowView({channel, r, reload, skip}: {channel: string; r: ReleaseRow; reload: () => void; skip: Skip}) {
   const {busy, run} = useBusy();
   const [at, setAt] = useState<string | null>(null);
   return (
@@ -73,6 +92,7 @@ function ReleaseRowView({channel, r, reload}: {channel: string; r: ReleaseRow; r
         </span>
       ) : (
         <span className="todo-acts">
+          <button className="btn sm ghost" onClick={() => skip(todoKey.release(r.videoId!), `"${r.title}"`)}>Skip</button>
           <button className="btn sm" onClick={() => setAt(toLocal(tomorrowEvening()))}>Schedule…</button>
           <button className="btn sm red" disabled={busy !== null} onClick={() => { if (!confirm(`Make "${r.title}" public now?`)) return; void run('p', () => api.yt.schedule(channel, [{videoId: r.videoId!, privacy: 'public'}]), 'Public on YouTube').then((ok) => ok && reload()); }}>
             {busy === 'p' ? 'Publishing…' : 'Publish now'}</button>
@@ -82,14 +102,15 @@ function ReleaseRowView({channel, r, reload}: {channel: string; r: ReleaseRow; r
   );
 }
 
-function ReleaseGroup({channel, g, reload}: {channel: string; g: YtToDo['release'][number]; reload: () => void}) {
+function ReleaseGroup({channel, g, reload, skip, off}: {channel: string; g: YtToDo['release'][number]; reload: () => void; skip: Skip; off: Off}) {
   const {busy, run} = useBusy();
   const [spread, setSpread] = useState<string | null>(null);
   const shorts = g.items.filter((x) => x.kind === 'short');
   return (
     <section className="todo-group">
       <header><b>Release</b><span className="muted">{g.items.length} waiting · {g.title}</span>
-        {shorts.length > 1 && spread === null ? <button className="btn sm" style={{marginLeft: 'auto'}} onClick={() => setSpread(toLocal(tomorrowEvening()))}>Spread the Shorts: one a day</button> : null}
+        <OffBtn section="release" off={off} />
+        {shorts.length > 1 && spread === null ? <button className="btn sm" onClick={() => setSpread(toLocal(tomorrowEvening()))}>Spread the Shorts: one a day</button> : null}
       </header>
       {spread !== null ? (
         <div className="todo-row">
@@ -103,12 +124,12 @@ function ReleaseGroup({channel, g, reload}: {channel: string; g: YtToDo['release
           </span>
         </div>
       ) : null}
-      {g.items.map((r) => <ReleaseRowView key={r.key} channel={channel} r={r} reload={reload} />)}
+      {g.items.map((r) => <ReleaseRowView key={r.key} channel={channel} r={r} reload={reload} skip={skip} />)}
     </section>
   );
 }
 
-function UploadGroup({channel, g, reload}: {channel: string; g: YtToDo['upload'][number]; reload: () => void}) {
+function UploadGroup({channel, g, reload, skip, off}: {channel: string; g: YtToDo['upload'][number]; reload: () => void; skip: Skip; off: Off}) {
   const {busy, run} = useBusy();
   const [how, setHow] = useState<'private' | 'spread'>('private');
   const [first, setFirst] = useState(toLocal(tomorrowEvening()));
@@ -116,11 +137,12 @@ function UploadGroup({channel, g, reload}: {channel: string; g: YtToDo['upload']
   return (
     <section className="todo-group">
       <header><b>Upload</b><span className="muted">{g.shorts.length} Short{g.shorts.length === 1 ? '' : 's'} of “{g.title}” {g.shorts.length === 1 ? 'is' : 'are'} cut, not on YouTube</span>
-        <a className="btn sm ghost" style={{marginLeft: 'auto'}} href={href({channel, slug: g.slug})}>Open the video</a></header>
+        <OffBtn section="upload" off={off} /><a className="btn sm ghost" href={href({channel, slug: g.slug})}>Open the video</a></header>
       {g.shorts.map((s) => (
         <div key={s.id} className="todo-row">
           <span className="todo-thumb short" aria-hidden="true" />
           <div className="todo-what"><b>{s.title}</b><span className="muted sm">Short {s.id}{s.seconds ? ` · ${secs(s.seconds)}` : ''}{s.sending ? ' · uploading…' : ''}</span></div>
+          {s.sending ? null : <span className="todo-acts"><button className="btn sm ghost" onClick={() => skip(todoKey.upload(g.slug, s.id), `"${s.title}"`)}>Skip</button></span>}
         </div>
       ))}
       {waiting.length ? (
@@ -144,7 +166,7 @@ function UploadGroup({channel, g, reload}: {channel: string; g: YtToDo['upload']
   );
 }
 
-function Replies({channel, r, reload}: {channel: string; r: YtToDo['reply']; reload: () => void}) {
+function Replies({channel, r, reload, skip, off}: {channel: string; r: YtToDo['reply']; reload: () => void; skip: Skip; off: Off}) {
   const {busy, run} = useBusy();
   const [k, setK] = useState(0);
   const [draft, setDraft] = useState<Record<string, string>>({});
@@ -162,7 +184,7 @@ function Replies({channel, r, reload}: {channel: string; r: YtToDo['reply']; rel
   }, [t, channel, run]);
   return (
     <section className="todo-group">
-      <header><b>Reply</b><span className="muted">{r.count} comment{r.count === 1 ? '' : 's'} need an answer · Claude drafts each one, you send it</span></header>
+      <header><b>Reply</b><span className="muted">{r.count} comment{r.count === 1 ? '' : 's'} need an answer · Claude drafts each one, you send it</span><OffBtn section="reply" off={off} /></header>
       {r.error ? <p className="failed" style={{padding: '0 16px'}}>Comments could not be read: {r.error}</p> : null}
       {t ? (
         <div className="todo-row" style={{flexDirection: 'column', alignItems: 'stretch'}}>
@@ -173,7 +195,8 @@ function Replies({channel, r, reload}: {channel: string; r: YtToDo['reply']; rel
           <div className="todo-acts" style={{justifyContent: 'flex-start'}}>
             <button className="btn sm red" disabled={busy !== null || !(draft[t.id] ?? '').trim()} onClick={() => void run('s', () => api.yt.reply(channel, t.id, draft[t.id]), 'Reply posted').then((ok) => { if (ok) { setK(0); reload(); } })}>Send reply</button>
             <button className="btn sm" disabled={busy !== null} onClick={() => { asked.current.delete(t.id); setDraft((d) => ({...d, [t.id]: ''})); }}>Draft again</button>
-            <button className="btn sm ghost" disabled={list.length < 2} onClick={() => setK((x) => (x + 1) % list.length)}>Skip</button>
+            <button className="btn sm ghost" onClick={() => { setK(0); skip(todoKey.reply(t.threadId), 'the comment'); }}>Skip</button>
+            {list.length > 1 ? <button className="btn sm ghost" onClick={() => setK((x) => (x + 1) % list.length)}>Next</button> : null}
             <a className="btn sm ghost" href={`https://www.youtube.com/watch?v=${t.videoId}&lc=${t.id}`} target="_blank" rel="noreferrer">Heart or pin <Icon name="ext" size={13} /></a>
             <span className="muted sm" style={{marginLeft: 'auto'}}>{Math.min(k, list.length - 1) + 1} of {list.length}</span>
           </div>
@@ -183,15 +206,16 @@ function Replies({channel, r, reload}: {channel: string; r: YtToDo['reply']; rel
   );
 }
 
-function InYouTube({channel, items, reload}: {channel: string; items: YtToDo['inYouTube']; reload: () => void}) {
+function InYouTube({channel, items, reload, skip, off}: {channel: string; items: YtToDo['inYouTube']; reload: () => void; skip: Skip; off: Off}) {
   const {busy, run} = useBusy();
   return (
     <section className="todo-group">
-      <header><b>Do in YouTube</b><span className="muted">YouTube has no API for these</span></header>
+      <header><b>Do in YouTube</b><span className="muted">YouTube has no API for these</span><OffBtn section="inYouTube" off={off} /></header>
       {items.map((x) => (
         <div key={`${x.videoId}-${x.item.id}`} className="todo-row">
           <div className="todo-what"><b>{x.item.label}</b><span className="muted sm">{x.title}{x.lang ? ` · ${x.lang}` : ''} · {x.item.why}</span></div>
           <span className="todo-acts">
+            <button className="btn sm ghost" onClick={() => skip(todoKey.inYouTube(x.videoId, x.item.id), `"${x.item.label}"`)}>Skip</button>
             <a className="btn sm" href={x.item.url} target="_blank" rel="noreferrer">Open in YouTube <Icon name="ext" size={13} /></a>
             <button className="btn sm" disabled={busy !== null} onClick={() => void run(x.item.id, () => api.yt.tick(channel, x.slug, x.item.id, true, x.lang), 'Done').then((ok) => ok && reload())}>Mark done</button>
           </span>

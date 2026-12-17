@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {Readable} from 'node:stream';
 import {Channel} from '../src/schema/channel';
-import {addReach, chapterBlock, differences, liveOf, needsReply, reachOf, scheduleProblem, staggerTimes, threadOf, tidyChapters, todoFor, updateBody, withChapters, toDo, parseSuggestions, suggestionsStale} from '../src/youtube/manage';
+import {addReach, chapterBlock, differences, liveOf, needsReply, reachOf, scheduleProblem, staggerTimes, threadOf, tidyChapters, todoFor, updateBody, withChapters, toDo, parseSuggestions, suggestionsStale, changePrefs, todoKey} from '../src/youtube/manage';
 import {parseDirector} from '../src/studio/director';
 import {chapterProblems} from '../src/youtube/limits';
 import {quotaDay, quotaProblem, readQuota, spend} from '../src/youtube/quota';
@@ -211,6 +211,15 @@ test('To do: waiting uploads by video, cut Shorts, comments to answer, recent Yo
   assert.deepEqual(t.inYouTube.map((x) => x.item.id), ['settings'], 'end screen ticked, cards optional, audio tracks only with more languages, old videos left out');
   assert.equal(t.count, 1 + 2 + 1 + 1);
   assert.ok(toDo({rows, now, multiLanguage: true, cut: [], uploads: [{slug: 'a', lang: 'en', videoId: 'v1', title: 'Ep1'}]}).inYouTube.some((x) => x.item.id === 'audio-tracks'));
+  // Skip one item of each kind, then turn comments off as a whole
+  let p = {skipped: {}, off: []} as Parameters<typeof changePrefs>[0];
+  for (const k of [todoKey.release('s1'), todoKey.upload('b', '1'), todoKey.inYouTube('v1', 'settings')]) p = changePrefs(p, {skip: k});
+  p = changePrefs(p, {section: 'reply'});
+  const s = toDo({rows, now, multiLanguage: false, prefs: p, cut: [{slug: 'b', title: 'Quantum', shorts: [{id: '1', title: 'Q1'}, {id: '2', title: 'Q2'}]}],
+    uploads: [{slug: 'a', lang: 'en', videoId: 'v1', title: 'Ep1', uploadedAt: '2026-12-16T00:00:00Z', todo: {'end-screen': 'x'}}], threads: [thread('t1', false)]});
+  assert.deepEqual([s.release.length, s.upload[0].shorts.map((x) => x.id), s.inYouTube.length, s.reply.count, s.skipped, s.off, s.count], [0, ['2'], 0, 0, 3, ['reply'], 1]);
+  assert.equal(toDo({rows, now, multiLanguage: false, prefs: changePrefs(p, {unskipAll: true, section: 'reply', on: true}), cut: [], uploads: [], threads: [thread('t1', false)]}).count, 2, 'skips cleared, comments back');
+  assert.throws(() => changePrefs(p, {skip: 'x:../../etc'}));
 });
 
 test('suggestions: only known videos and actions survive; stale after a day', () => {
