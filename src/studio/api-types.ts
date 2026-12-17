@@ -31,6 +31,8 @@ export type ChatBlock =
   | {kind: 'show'; items: ShowItem[]}
   /** Claude asks the studio to run a long step as a job (under Running for you); the studio wakes Claude when it ends. */
   | {kind: 'run'; tool: RunTool; only?: string; job?: string; error?: string}
+  /** Claude offers the video's cut Shorts for upload; the owner picks which and when, and the click uploads them. */
+  | {kind: 'shorts'; ids?: string[]}
   | {kind: 'publish'; title: string; description: string; tags: string[]; thumbnails: string[]; playlist?: string; schedule?: string; sent?: {job: string; at: string; schedule?: string}};
 export type ChatMessage = {
   id: string; role: 'you' | 'claude' | 'studio'; at: string; text: string;

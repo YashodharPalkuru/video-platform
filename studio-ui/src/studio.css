@@ -526,3 +526,35 @@ button.pic:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 /* An answer that ran on a paid API key shows what it cost. */
 .claude .billed { color: var(--ls); margin-top: 6px; }
 .claude .billed.high { color: var(--acc); }
+
+/* YouTube: To do and Dashboard (views/YouTubeHome.tsx) */
+.todo, .dash { display: flex; flex-direction: column; gap: 16px; }
+.todo-group { background: var(--sf); border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; }
+.todo-group > header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.todo-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+.todo-row:last-child { border-bottom: none; }
+.todo-what { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.todo-what label { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; }
+.todo-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
+.todo-acts .input, .todo-what .input { width: auto; padding: 6px 10px; font-size: 14px; }
+.todo-thumb { width: 64px; height: 36px; border-radius: 6px; background: var(--sf2); object-fit: cover; flex: none; }
+.todo-thumb.short { width: 28px; height: 50px; }
+.muted.sm, .sm.muted { font-size: 12px; }
+.tip { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.dash-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.dash-two { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+.dash-two > :first-child { flex: 3 1 420px; min-width: 0; }
+.dash-two > :last-child { flex: 2 1 300px; min-width: 0; }
+.bar-row { display: grid; grid-template-columns: 140px 1fr auto; gap: 10px; align-items: center; font-size: 14px; }
+.bar-row .bar { height: 10px; border-radius: 5px; background: var(--ink); }
+.yt-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.yt-tabs a { padding: 10px 12px; text-decoration: none; color: var(--ink2); border-bottom: 2px solid transparent; display: inline-flex; gap: 6px; align-items: center; }
+.yt-tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--ink); }
+.yt-count { background: var(--acc); color: var(--onacc); border-radius: 999px; padding: 0 7px; font-size: 12px; line-height: 18px; }
+@media (max-width: 860px) {
+  .dash-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .todo-row { padding: 12px 14px; }
+  .todo-acts { width: 100%; justify-content: stretch; }
+  .todo-acts .btn { flex: 1; min-height: 44px; }
+  .bar-row { grid-template-columns: 100px 1fr auto; }
+}

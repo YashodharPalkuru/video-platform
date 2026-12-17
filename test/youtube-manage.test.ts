@@ -2,12 +2,13 @@
 // studio routes against a scripted YouTube (no network).
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, mkdirSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {Readable} from 'node:stream';
 import {Channel} from '../src/schema/channel';
-import {addReach, chapterBlock, differences, liveOf, needsReply, reachOf, scheduleProblem, staggerTimes, threadOf, tidyChapters, todoFor, updateBody, withChapters} from '../src/youtube/manage';
+import {addReach, chapterBlock, differences, liveOf, needsReply, reachOf, scheduleProblem, staggerTimes, threadOf, tidyChapters, todoFor, updateBody, withChapters, toDo, parseSuggestions, suggestionsStale} from '../src/youtube/manage';
+import {parseDirector} from '../src/studio/director';
 import {chapterProblems} from '../src/youtube/limits';
 import {quotaDay, quotaProblem, readQuota, spend} from '../src/youtube/quota';
 import {readRecord, writeRecord} from '../src/youtube/record';
@@ -187,4 +188,90 @@ test('studio routes: schedule a video and its Short, refuse past times, captions
   const del = await run('POST', ['api', 'channels', 'c', 'youtube', 'bulk'], {ids: ['vvvvvvvvvvv'], action: 'delete', confirm: 'yes'});
   assert.equal(del.code, 400, 'delete needs the typed confirm');
   assert.ok(readQuota('t').units >= 50 * 2 + 800, 'calls were counted');
+});
+
+test('To do: waiting uploads by video, cut Shorts, comments to answer, recent YouTube-only steps, what is scheduled', () => {
+  const now = Date.parse('2026-12-17T12:00:00Z');
+  const rows = [
+    {key: 'a/main/en', slug: 'a', kind: 'video' as const, lang: 'en', title: 'Ep1', videoId: 'v1', privacy: 'public' as const},
+    {key: 'a/1/en', slug: 'a', kind: 'short' as const, lang: 'en', shortId: '1', title: 'CPU vs GPU', videoId: 's1', privacy: 'private' as const},
+    {key: 'a/2/en', slug: 'a', kind: 'short' as const, lang: 'en', shortId: '2', title: 'Move 37', videoId: 's2', privacy: 'private' as const, publishAt: '2026-12-20T13:00:00Z'},
+    {key: 'a/3/-', slug: 'a', kind: 'short' as const, lang: 'en', shortId: '3', title: 'Not up'},
+  ];
+  const thread = (id: string, mineLast: boolean) => ({id, threadId: id, videoId: 'v1', author: 'x', text: 'q?', at: '', likes: 0, mine: false, replyCount: mineLast ? 1 : 0,
+    replies: mineLast ? [{id: `${id}.r`, threadId: id, author: 'me', text: 'a', at: '', likes: 0, mine: true}] : []});
+  const t = toDo({rows, now, multiLanguage: false,
+    cut: [{slug: 'b', title: 'Quantum', shorts: [{id: '1', title: 'Q1'}, {id: '2', title: 'Q2'}]}, {slug: 'c', title: 'None', shorts: []}],
+    uploads: [{slug: 'a', lang: 'en', videoId: 'v1', title: 'Ep1', uploadedAt: '2026-12-16T00:00:00Z', todo: {'end-screen': 'x'}}, {slug: 'old', lang: 'en', videoId: 'v0', title: 'Old', uploadedAt: '2026-09-01T00:00:00Z'}],
+    threads: [thread('t1', false), thread('t2', true)]});
+  assert.deepEqual(t.release.map((g) => [g.slug, g.title, g.items.map((x) => x.videoId)]), [['a', 'Ep1', ['s1']]], 'private and not scheduled only');
+  assert.deepEqual(t.upcoming.map((x) => x.videoId), ['s2']);
+  assert.deepEqual(t.upload.map((g) => g.slug), ['b']);
+  assert.deepEqual(t.reply.threads.map((x) => x.id), ['t1'], 'answered threads are done');
+  assert.deepEqual(t.inYouTube.map((x) => x.item.id), ['settings'], 'end screen ticked, cards optional, audio tracks only with more languages, old videos left out');
+  assert.equal(t.count, 1 + 2 + 1 + 1);
+  assert.ok(toDo({rows, now, multiLanguage: true, cut: [], uploads: [{slug: 'a', lang: 'en', videoId: 'v1', title: 'Ep1'}]}).inYouTube.some((x) => x.item.id === 'audio-tracks'));
+});
+
+test('suggestions: only known videos and actions survive; stale after a day', () => {
+  const s = parseSuggestions('Here: {"channel":[{"text":"Publish the Shorts","why":"48% from Shorts","action":"release"},{"text":"x","action":"hack"}],' +
+    '"videos":{"a":[{"text":"Try thumbnail B","why":"CTR 2.1%","action":"thumbnail"}],"made-up":[{"text":"no"}]}}', ['a'], '2026-12-17T00:00:00Z');
+  assert.deepEqual(s.channel.map((x) => x.action), ['release', 'none']);
+  assert.deepEqual(Object.keys(s.videos), ['a']);
+  assert.equal(s.videos.a[0].slug, 'a');
+  assert.throws(() => parseSuggestions('no json', ['a']));
+  assert.equal(suggestionsStale(s, Date.parse('2026-12-17T20:00:00Z')), false);
+  assert.equal(suggestionsStale(s, Date.parse('2026-12-18T01:00:00Z')), true);
+});
+
+test('chat: a shorts block becomes the upload card, never an upload', () => {
+  const p = parseDirector('Cut 3 Shorts.\n\n```shorts\n{"ids": ["1", "3", "../x"]}\n```');
+  assert.equal(p.text, 'Cut 3 Shorts.');
+  assert.deepEqual(p.blocks, [{kind: 'shorts', ids: ['1', '3']}]);
+  assert.deepEqual(parseDirector('```shorts\n{}\n```').blocks, [{kind: 'shorts'}]);
+});
+
+test('studio routes: To do lists cut Shorts and waiting uploads; dashboard, suggestions and lessons', async () => {
+  process.env.VP_CONFIG_DIR = mkdtempSync(join(tmpdir(), 'vp-rt-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vp-studio-todo-'));
+  const ch = Channel.parse({version: 1, name: 'T', languages: ['en'], paths: {videos: 'videos', out: 'out', ledger: 'l', lessons: 'lessons', performance: 'perf'}});
+  const pub = join(dir, 'videos/tides/publish'); mkdirSync(pub, {recursive: true});
+  const up = (videoId: string) => ({version: 1 as const, uploads: {en: {sha256: 'x', file: 'f', bytes: 1, videoId, privacy: 'private' as const, captions: {}, playlists: {}}}, previous: []});
+  writeRecord(join(pub, 'youtube.json'), up('vvvvvvvvvvv'));
+  writeRecord(join(pub, 'youtube-short-1.json'), up('sssssssssss'));
+  mkdirSync(join(dir, 'videos/tides/shorts'), {recursive: true});
+  writeFileSync(join(dir, 'videos/tides/shorts/cuts.json'), JSON.stringify({cuts: [{id: '1', title: 'One', from: 0, to: 40}, {id: '2', title: 'Two', from: 50, to: 95}, {id: '3', title: 'Three (not rendered)', from: 100, to: 130}]}));
+  mkdirSync(join(dir, 'out/tides/shorts'), {recursive: true});
+  for (const id of ['1', '2']) writeFileSync(join(dir, `out/tides/shorts/tides-short-${id}.mp4`), 'x');
+  const yt = fakeYouTube({videos: [{...raw(), id: 'vvvvvvvvvvv'}, {...raw(), id: 'sssssssssss'}]});
+  const sent: {code: number; body: any}[] = [];
+  const prompts: string[] = [];
+  const routes = youtubeRoutes({HttpError: Http as any, send: (_r, code, body) => { sent.push({code, body}); }, readBody: async (req) => { let s = ''; for await (const c of req) s += c; return s ? JSON.parse(s) : {}; },
+    claude: async (_root, p) => { prompts.push(p); return '{"channel":[{"text":"Release the Short","why":"0 views yet","action":"release"}],"videos":{"tides":[{"text":"Keep intros short","why":"drop at 0:42","action":"lesson"}]}}'; },
+    startJob: () => ({}), jobs: () => [], api: () => new YouTubeApi(yt.f, async () => 't', 0, (m) => spend('t', m))});
+  mkdirSync(join(process.env.VP_CONFIG_DIR, 'tokens'), {recursive: true});
+  writeFileSync(join(process.env.VP_CONFIG_DIR, 'client_secret.json'), JSON.stringify({installed: {client_id: 'x.apps.googleusercontent.com'}}));
+  writeFileSync(join(process.env.VP_CONFIG_DIR, 'tokens', 't.json'), JSON.stringify({accessToken: 'a', expiresAt: 0, scopes: []}));
+  const run = async (method: string, parts: string[], body?: unknown) => {
+    const req = Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))]) as any; req.method = method; req.headers = {};
+    try {
+      const ok = parts[3] === 'videos' ? await routes.video(req, {} as any, parts, dir, ch, 'c', parts[4]) : await routes.channel(req, {} as any, new URL('http://x/'), parts, dir, ch);
+      assert.ok(ok); return sent.at(-1)!;
+    } catch (e) { return {code: (e as Http).code, body: {error: (e as Error).message}}; }
+  };
+  const t = await run('GET', ['api', 'channels', 'c', 'youtube', 'todo']);
+  assert.equal(t.code, 200, JSON.stringify(t.body));
+  assert.deepEqual(t.body.release[0].items.map((x: any) => x.videoId), ['vvvvvvvvvvv', 'sssssssssss']);
+  assert.deepEqual(t.body.upload[0].shorts.map((x: any) => [x.id, x.seconds]), [['2', 45]], 'Short 1 is on YouTube, Short 3 has no render');
+  const d = await run('GET', ['api', 'channels', 'c', 'youtube', 'dashboard']);
+  assert.equal(d.body.videos.length, 2);
+  assert.equal(d.body.suggestionsStale, true);
+  const s = await run('POST', ['api', 'channels', 'c', 'youtube', 'suggest']);
+  assert.equal(s.body.channel[0].action, 'release');
+  assert.match(prompts[0], /tides/);
+  const n = await run('GET', ['api', 'channels', 'c', 'videos', 'tides', 'youtube', 'numbers']);
+  assert.equal(n.body.suggestions[0].text, 'Keep intros short');
+  const l = await run('POST', ['api', 'channels', 'c', 'youtube', 'lesson'], {text: 'Keep intros short', slug: 'tides'});
+  assert.equal(l.body.file, join('lessons', 'youtube.md'));
+  assert.match(readFileSync(join(dir, 'lessons/youtube.md'), 'utf8'), /\(tides\): Keep intros short/);
 });
