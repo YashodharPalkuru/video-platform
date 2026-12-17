@@ -30,10 +30,11 @@ let py: string | null | undefined;
  */
 export const pythonCmd = (env = process.env): string | null => {
   if (env.VP_PYTHON) return env.VP_PYTHON;
-  if (py !== undefined) return py;
+  const own = env === process.env;
+  if (own && py !== undefined) return py;
   for (const c of hostOs() === 'win32' ? ['python', 'py', 'python3'] : ['python3', 'python']) {
-    const r = spawnSync(c, ['--version'], {encoding: 'utf8', timeout: 8000});
-    if (r.status === 0 && /Python 3/.test(`${r.stdout}${r.stderr}`)) return (py = c);
+    const r = spawnSync(c, ['--version'], {encoding: 'utf8', timeout: 8000, env});
+    if (r.status === 0 && /Python 3/.test(`${r.stdout}${r.stderr}`)) return own ? (py = c) : c;
   }
   return null; // not cached: Setup "Check again" finds a Python installed meanwhile
 };

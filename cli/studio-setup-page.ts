@@ -19,6 +19,7 @@ import {spawn, spawnSync} from 'node:child_process';
 import {existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {claudeStatus, machineChecks} from '../src/studio/setup';
+import {installSteps, linkTools, localState, toolsEnv} from '../src/studio/localtools';
 import {hostOs, INSTALL} from '../src/host/os';
 import {addWorkspace, readConfig, registerChannel, removeWorkspace, setKeepAwake, summarize} from '../src/studio/workspaces';
 import {dirname} from 'node:path';
@@ -33,7 +34,7 @@ let job: SetupJob | null = null;
 
 const INSTALLABLE = ['ffmpeg', 'python', 'claude', 'git', 'node'] as const;
 
-const runJob = (label: string, steps: {cmd: string; args: string[]; cwd?: string}[], after?: () => void) => {
+const runJob = (label: string, steps: {cmd: string; args: string[]; cwd?: string; env?: NodeJS.ProcessEnv; label?: string}[], after?: () => void) => {
   if (job?.status === 'running') throw new Error(`wait: ${job.label} is running`);
   const j: SetupJob = {label, status: 'running', log: []};
   job = j;
@@ -41,8 +42,8 @@ const runJob = (label: string, steps: {cmd: string; args: string[]; cwd?: string
   const next = (i: number) => {
     if (i >= steps.length) { try { after?.(); j.status = 'done'; } catch (e) { add((e as Error).message); j.status = 'failed'; } return; }
     const s = steps[i];
-    add(`$ ${[s.cmd, ...s.args].join(' ')}`);
-    const c = spawn(s.cmd, s.args, {cwd: s.cwd, env: {...process.env, NONINTERACTIVE: '1', HOMEBREW_NO_AUTO_UPDATE: '1'}, stdio: ['ignore', 'pipe', 'pipe']});
+    add(s.label ? `▸ ${s.label}` : `$ ${[s.cmd, ...s.args].join(' ')}`);
+    const c = spawn(s.cmd, s.args, {cwd: s.cwd, env: {...process.env, ...s.env, NONINTERACTIVE: '1', HOMEBREW_NO_AUTO_UPDATE: '1'}, stdio: ['ignore', 'pipe', 'pipe']});
     c.stdout.on('data', (d) => add(String(d))); c.stderr.on('data', (d) => add(String(d)));
     c.on('error', (e) => { add(e.message); j.status = 'failed'; });
     c.on('exit', (code) => { if (code === 0) next(i + 1); else { add(`exit ${code}`); j.status = 'failed'; } });
@@ -87,16 +88,17 @@ export const tailscaleState = (port: number) => {
   if (ts) { try { const s = JSON.parse(spawnSync(ts.bin, ['status', '--json'], {encoding: 'utf8', timeout: 8000}).stdout); const pic = String(s?.User?.[String(s?.Self?.UserID)]?.ProfilePicURL ?? ''); via = /googleusercontent/.test(pic) ? 'Google' : /githubusercontent|github\.com/.test(pic) ? 'GitHub' : /apple/.test(pic) ? 'Apple' : /microsoft|live\.com/.test(pic) ? 'Microsoft' : undefined; } catch { /* unknown */ } }
   // The QR opens the hosted setup page with the address in its #fragment (never sent to a server): the phone keeps it.
   const link = url ? `${process.env.VP_STUDIO_SETUP_URL ?? 'https://yashodharpalkuru.github.io/studio-setup/'}#${new URLSearchParams({studio: url, ...(ts?.owner ? {account: ts.owner} : {}), ...(via ? {via} : {})})}` : undefined;
-  return {installed, signedIn: !!ts?.online, host: ts?.host, owner: ts?.owner, via, url, link, qr: link ? renderSVG(link, {border: 2, pixelSize: 5}) : undefined,
+  return {getQr: ts?.online ? undefined : renderSVG('https://tailscale.com/download', {border: 2, pixelSize: 4}), installed, signedIn: !!ts?.online, host: ts?.host, owner: ts?.owner, via, url, link, qr: link ? renderSVG(link, {border: 2, pixelSize: 5}) : undefined,
     on: !!svc.spec?.remote, service: svc.installed, os: hostOs(), enable: ts?.served ? undefined : enableLink};
 };
 
 export const setupState = (running: boolean) => {
   const c = readConfig();
-  const st = claudeStatus(c.current);
-  const checks = machineChecks(st).filter((k) => k.id !== 'packages-token' && k.id !== 'voice')
+  const env = c.current ? toolsEnv(c.current) : process.env;
+  const st = claudeStatus(c.current, env);
+  const checks = machineChecks(st, env).filter((k) => k.id !== 'packages-token' && k.id !== 'voice')
     .map((k) => ({...k, install: !k.ok && (INSTALLABLE as readonly string[]).includes(k.id) && hostOs() !== 'win32' && !(k.id === 'node')}));
-  return {current: c.current, workspaces: c.workspaces.map(summarize), checks, job, running, platform: platformState(), awake: awakeState(), tailscale: ctx ? tailscaleState(ctx.port) : null, gh: ghOk(), brew: hostOs() !== 'darwin' || spawnSync('brew', ['--version']).status === 0};
+  return {current: c.current, workspaces: c.workspaces.map(summarize), checks, job, local: c.current ? localState(c.current) : null, running, platform: platformState(), awake: awakeState(), tailscale: ctx ? tailscaleState(ctx.port) : null, gh: ghOk(), brew: hostOs() !== 'darwin' || spawnSync('brew', ['--version']).status === 0};
 };
 
 /** The computer's own folder picker: a browser page cannot see paths, but the launcher runs here. Never blocks the
@@ -129,6 +131,14 @@ export const setupAction = async (what: string, body: Record<string, unknown>, o
     return {repos: JSON.parse(r.stdout)};
   }
   if (what === 'pick') return pickFolder();
+  // Every program the studio needs, into this workspace's .studio/ folder: user level, no admin password.
+  if (what === 'install-all') {
+    const ws = readConfig().current;
+    if (!ws) throw new Error('pick a workspace folder first');
+    const w = await busy(); if (w) throw new Error(`The studio is working (${w}): install when it is done.`);
+    runJob('Install everything into this workspace', installSteps(ws, ctx?.node ?? process.execPath, platformDir()), () => { linkTools(ws, ctx?.node ?? process.execPath); void onSwitch(); });
+    return {ok: true, job};
+  }
   if (what === 'remove') {
     const dir = typeof body.dir === 'string' ? body.dir : '';
     if (readConfig().current === dir) { const w = await busy(); if (w) throw new Error(`The studio is working (${w}): wait for it to finish first.`); }
@@ -254,16 +264,16 @@ export const setupPage = () => `<!doctype html>
   .on { font-weight: 600; }
 </style></head>
 <body><main>
-  <div class="top"><h1>Studio setup</h1><div id="go"></div></div>
-  <section><h2>1 · Workspace</h2><div class="card" id="ws"><div class="row sub">Checking this computer…</div></div>
-    <div class="row" style="border:0"><button id="pick">Choose folder…</button><input id="dir" placeholder="or type one, for example ~/Video Studio"><button id="add">Add and open</button></div></section>
-  <section><h2>2 · Channels in this workspace</h2><div class="card" id="ch"></div>
-    <div class="row" style="border:0" id="clone"></div></section>
-  <section><h2>3 · Programs the studio needs</h2><div class="card" id="checks"></div></section>
-<section id="s-ts" hidden><h2>4 · Open it from anywhere (optional)</h2><div class="card" id="ts"></div></section>
-<section id="s-sys" hidden><h2>5 · This computer</h2><div class="card" id="sys"></div></section>
+  <div class="top"><div><h1>Studio setup</h1><div class="sub">Where the studio runs, its workspace, and the programs it needs. Then open it.</div></div><div id="go"></div></div>
+  <section><h2>Machine</h2><div class="card"><div class="row"><span class="dot ok"></span><div class="grow"><span class="on">This computer</span><div class="sub">The studio runs here.</div></div><span class="sub">selected</span></div>
+    <div class="row"><span class="dot"></span><div class="grow">A cloud machine<div class="sub">Your own server, reached over SSH. Coming later.</div></div><button disabled>Add</button></div></div></section>
+  <section><h2>1 · Studio workspace</h2><div class="card" id="ws"><div class="row sub">Checking this computer…</div></div>
+    <div class="row" style="border:0"><button id="pick">Choose folder…</button><input id="dir" placeholder="or type one, for example ~/Video Studio"><button id="add">Use this folder</button></div></section>
+  <section><h2>2 · Programs</h2><div class="card" id="checks"></div><div class="row" style="border:0;flex-wrap:wrap" id="all"></div></section>
   <section id="jobbox" hidden><h2 id="jobh">Running</h2><pre id="log"></pre></section>
-  <p class="sub">After the studio starts: sign in to Claude, add your ElevenLabs key and connect YouTube in the studio's Setup page.</p>
+  <section id="s-ts" hidden><h2>3 · Other devices (optional)</h2><div class="card" id="ts"></div></section>
+  <section id="s-sys" hidden><h2>This computer</h2><div class="card" id="sys"></div></section>
+  <p class="sub">Inside the studio: make or open a channel, connect YouTube, and add your ElevenLabs key in Setup.</p>
   <p class="err" id="err"></p>
 </main>
 <script>
@@ -275,21 +285,23 @@ export const setupPage = () => `<!doctype html>
   async function load() {
     const s = await (await fetch('/__launcher/state', {cache: 'no-store'})).json();
     const cur = s.workspaces.find((w) => w.dir === s.current);
-    $('ws').innerHTML = s.workspaces.length ? s.workspaces.map((w) => '<div class="row"><span class="dot ' + (w.dir === s.current ? 'ok' : '') + '"></span><div class="grow"><div class="' + (w.dir === s.current ? 'on' : '') + '">' + esc(w.name) + (w.exists ? '' : ' <span class="err">(folder missing)</span>') + '</div><div class="sub">' + esc(w.dir) + ' · ' + (w.channels.length ? w.channels.map((c) => esc(c.name)).join(', ') : 'no channels yet') + '</div></div>' + (w.dir === s.current ? '<span class="sub">open</span>' : '<button data-ws="' + esc(w.dir) + '">Open this</button>') + ' <button data-rm="' + esc(w.dir) + '" title="Take it off the list">Remove</button>'+ '</div>').join('') : '<div class="row sub">No workspace yet. Add a folder below: an empty one is fine.</div>';
+    $('ws').innerHTML = s.workspaces.length ? s.workspaces.map((w) => '<div class="row"><span class="dot ' + (w.dir === s.current ? 'ok' : '') + '"></span><div class="grow"><div class="' + (w.dir === s.current ? 'on' : '') + '">' + esc(w.name) + (w.exists ? '' : ' <span class="err">(folder missing)</span>') + '</div><div class="sub">' + esc(w.dir) + '</div></div>' + (w.dir === s.current ? '<span class="sub">open</span>' : '<button data-ws="' + esc(w.dir) + '">Open this</button>') + ' <button data-rm="' + esc(w.dir) + '" title="Take it off the list">Remove</button>'+ '</div>').join('') : '<div class="row sub">No workspace yet. Add a folder below: an empty one is fine.</div>';
     document.querySelectorAll('[data-ws]').forEach((b) => b.onclick = () => act('workspace', {dir: b.dataset.ws}));
-    $('ch').innerHTML = cur ? (cur.channels.length ? cur.channels.map((c) => '<div class="row"><span class="dot ok"></span><div class="grow">' + esc(c.name) + '<div class="sub">' + esc(c.id) + '</div></div></div>').join('') : '<div class="row sub">None yet. Clone a channel repo from GitHub below, or start the studio and make a New channel.</div>') : '<div class="row sub">Add a workspace first.</div>';
-    $('clone').innerHTML = !cur ? '' : !s.gh ? '<span class="sub">To clone from GitHub, sign in once in a terminal: <code>gh auth login</code> (install it with <code>brew install gh</code>).</span>' : repos ? '<select id="repo" style="flex:1;padding:10px;border-radius:999px;background:transparent;color:inherit;border:1px solid var(--line)">' + repos.map((r) => '<option value="' + esc(r.nameWithOwner) + '">' + esc(r.nameWithOwner) + ' (' + esc(r.visibility.toLowerCase()) + ')</option>').join('') + '</select><button id="doclone">Clone into ' + esc(cur.name) + '</button>' : '<button id="list">Clone a channel from GitHub…</button>';
-    if ($('list')) $('list').onclick = async () => { try { repos = (await (await fetch('/__launcher/repos')).json()).repos || []; } catch (e) { $('err').textContent = e.message; } load(); };
-    if ($('doclone')) $('doclone').onclick = () => act('clone', {repo: $('repo').value});
-    $('checks').innerHTML = s.checks.map((k) => '<div class="row"><span class="dot ' + (k.ok ? 'ok' : k.required ? 'no' : '') + '"></span><div class="grow">' + esc(k.label) + (k.required ? '' : ' <span class="sub">(optional)</span>') + '<div class="sub">' + esc(k.ok ? k.detail : (k.fix || '') + (k.command ? ' ' : '')) + (k.ok || !k.command ? '' : '<code>' + esc(k.command) + '</code>') + '</div></div>' + (k.install ? '<button data-inst="' + esc(k.id) + '"' + (s.job && s.job.status === 'running' ? ' disabled' : '') + '>Install</button>' : '') + '</div>').join('') + (s.brew ? '' : '<div class="row sub">Homebrew is missing, so the Install buttons for ffmpeg and Python will not work: run the install command again in a terminal.</div>');
-    document.querySelectorAll('[data-inst]').forEach((b) => b.onclick = () => act('install', {id: b.dataset.inst}));
+    $('checks').innerHTML = s.checks.map((k) => '<div class="row"><span class="dot ' + (k.ok ? 'ok' : k.required ? 'no' : '') + '"></span><div class="grow">' + esc(k.label) + (k.required ? '' : ' <span class="sub">(optional)</span>') + '<div class="sub">' + esc(k.ok ? k.detail : (k.fix || '') + (k.command ? ' ' : '')) + (k.ok || !k.command ? '' : '<code>' + esc(k.command) + '</code>') + '</div></div>' + (k.ok && ['git', 'ffmpeg', 'claude', 'python', 'node'].includes(k.id) ? '<span class="sub">' + (s.local && s.local[k.id] ? 'in this workspace' : 'on this computer') + '</span>' : '') + '</div>').join('');
+    { const L = s.local, busy = s.job && s.job.status === 'running';
+      const have = L && L.git && L.ffmpeg && L.claude && L.python;
+      $('all').innerHTML = !cur ? '<span class="sub">Pick a workspace folder first.</span>'
+        : '<button class="main" id="install"' + (busy ? ' disabled' : '') + '>' + (have ? 'Reinstall everything' : 'Install everything') + '</button><span class="sub grow">git, Python with the render engine, FFmpeg and Claude Code go into <code>' + esc(L ? L.dir : '.studio') + '</code>. Nothing goes on the rest of this computer and no admin password is asked. Delete that folder to remove them.</span>';
+      if ($('install')) $('install').onclick = () => act('install-all');
+    }
     $('jobbox').hidden = !s.job;
     if (s.job) { $('jobh').textContent = s.job.label + (s.job.status === 'running' ? ' · running' : s.job.status === 'done' ? ' · done' : ' · failed'); const l = $('log'); const end = l.scrollTop + l.clientHeight >= l.scrollHeight - 8; l.textContent = s.job.log.join('\\n'); if (end) l.scrollTop = l.scrollHeight; }
 
     const t = s.tailscale; $('s-ts').hidden = !t;
     if (t) {
-      const st = !t.installed ? ['', 'Not installed', '<button data-ts="get">Get Tailscale</button>', 'Free; opens the App Store. Then install the Tailscale app on your phone too.']
-        : !t.signedIn ? ['no', 'Installed, not signed in', '<button data-ts="open">Open Tailscale to sign in</button>', 'Sign in with Google, GitHub or Apple, and with the same account in the Tailscale app on your phone.']
+      const phone = t.getQr ? '<br>On your phone, scan this to get the Tailscale app:<div style="background:#fff;display:inline-block;padding:6px;border-radius:10px;margin-top:8px">' + t.getQr + '</div>' : '';
+      const st = !t.installed ? ['', 'Not installed', '<button data-ts="get">Get Tailscale</button>', 'Free. It lets your phone and other computers open this studio privately, from anywhere. It is a system app, so it installs from the App Store rather than into the workspace.' + phone]
+        : !t.signedIn ? ['no', 'Installed, not signed in', '<button data-ts="open">Open Tailscale to sign in</button>', 'Sign in with Google, GitHub or Apple, and with the same account in the Tailscale app on your phone.' + phone]
         : !t.on ? ['', 'Signed in as ' + esc(t.owner || t.host), '<button data-ts="on">Turn on</button>', 'The studio restarts in Tailscale mode and gets an https address that works only on your signed-in devices.']
         : t.url ? ['ok', 'On: open it on your other devices', '<button data-ts="off">Turn off</button>', '<a href="' + esc(t.url) + '" style="color:inherit"><code>' + esc(t.url) + '</code></a><br>On a phone or tablet with Tailscale signed in, scan this to open it (the page remembers it):<div style="background:#fff;display:inline-block;padding:6px;border-radius:10px;margin-top:8px">' + (t.qr || '') + '</div>']
         : ['no', 'On, but the address is not published yet', '<button data-ts="publish">Publish address</button>', t.enable ? 'Tailscale needs HTTPS turned on for your account once: <a href="' + esc(t.enable) + '" target="_blank" style="color:inherit">turn it on here</a>, then press Publish address.' : 'Press Publish address.'];
@@ -321,7 +333,7 @@ export const setupPage = () => `<!doctype html>
     });
     document.querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => { if (confirm('Take ' + b.dataset.rm + ' off the list? Its files stay where they are.')) act('remove', {dir: b.dataset.rm}); });
     const needed = s.checks.filter((k) => k.required && !k.ok && k.id !== 'claude-login');
-    $('go').innerHTML = s.running ? '<button class="main" onclick="location.href=\\'/\\'">Open studio</button>' : '<button class="main" id="start"' + (cur && !needed.length ? '' : ' disabled title="Add a workspace and install what is required first"') + '>Start studio</button>';
+    $('go').innerHTML = s.running ? '<button class="main" onclick="location.href=\\'/\\'">Open the studio</button>' : '<button class="main" id="start"' + (cur && !needed.length ? '' : ' disabled title="Add a workspace and install what is required first"') + '>Start studio</button>';
     if ($('start')) $('start').onclick = async () => { $('start').disabled = true; $('start').textContent = 'Starting…'; await act('start'); location.href = '/'; };
     clearTimeout(window.t); window.t = setTimeout(load, s.job && s.job.status === 'running' ? 1200 : 5000);
   }
