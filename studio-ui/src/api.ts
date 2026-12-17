@@ -3,8 +3,8 @@ import type {PanelView} from '../../src/studio/extension';
 import type {AiKeyInfo, ImagesBoard, SeriesSummary, StorageInfo, Template, TemplateSummary, VideoName} from '../../src/studio/api-types';
 import type {ChannelDraft, PanelRef, Analytics, ChannelProfile, ChannelSettings, ChatState, KeyStatus, Models, NewChannel, RemoteInfo, SetupInfo, StepDetail, ToolJob, VideoView, WorkspaceInfo, StudioInfo} from '../../src/studio/api-types';
 
-import type {LiveVideo, ReleaseRow, Thread, TodoItem, Chapter, VideoEdits, Reach, ToDo, Suggestions, Suggestion} from '../../src/youtube/manage';
-export type {ToDo, Suggestions, Suggestion};
+import type {LiveVideo, ReleaseRow, Thread, TodoItem, Chapter, VideoEdits, Reach, ToDo, ToDoSection, Suggestions, Suggestion} from '../../src/youtube/manage';
+export type {ToDo, ToDoSection, Suggestions, Suggestion};
 
 export class ApiError extends Error {}
 export type Quota = {day: string; units: number; uploads: number; left: {units: number; uploads: number}; limit: number};
@@ -101,6 +101,7 @@ export const api = {
   yt: {
     quota: (ch: string) => call<Quota>('GET', `${c(ch)}/youtube/quota`),
     todo: (ch: string) => call<YtToDo>('GET', `${c(ch)}/youtube/todo`),
+    todoPrefs: (ch: string, b: {skip?: string; unskipAll?: boolean; section?: ToDoSection; on?: boolean}) => call<{skipped: Record<string, string>; off: ToDoSection[]}>('POST', `${c(ch)}/youtube/todo`, b),
     dashboard: (ch: string) => call<YtDashboard>('GET', `${c(ch)}/youtube/dashboard`),
     suggest: (ch: string) => call<Suggestions>('POST', `${c(ch)}/youtube/suggest`, {}),
     lesson: (ch: string, text: string, slug?: string) => call<{ok: true; file: string}>('POST', `${c(ch)}/youtube/lesson`, {text, ...(slug ? {slug} : {})}),

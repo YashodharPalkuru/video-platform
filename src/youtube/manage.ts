@@ -253,6 +253,18 @@ export type ToDoInput = {
   replyError?: string;
   multiLanguage: boolean;
   now?: number;
+  /** The owner's choices: items skipped (by todoKey) and sections turned off. */
+  prefs?: ToDoPrefs;
+};
+export const TODO_SECTIONS = ['release', 'upload', 'reply', 'inYouTube'] as const;
+export type ToDoSection = (typeof TODO_SECTIONS)[number];
+export type ToDoPrefs = {skipped: Record<string, string>; off: ToDoSection[]};
+/** One key per To do item, so a skip survives reloads: a release by YouTube id, a cut Short, a comment thread, a YouTube-only step. */
+export const todoKey = {
+  release: (videoId: string) => `r:${videoId}`,
+  upload: (slug: string, shortId: string) => `u:${slug}/${shortId}`,
+  reply: (threadId: string) => `c:${threadId}`,
+  inYouTube: (videoId: string, item: string) => `y:${videoId}/${item}`,
 };
 export type ToDo = {
   release: {slug: string; title: string; items: ReleaseRow[]}[];
@@ -261,6 +273,8 @@ export type ToDo = {
   inYouTube: {slug: string; videoId: string; title: string; lang: string; item: TodoItem}[];
   upcoming: ReleaseRow[];
   count: number;
+  /** Items the owner skipped that would otherwise show, and the sections turned off. */
+  skipped: number; off: ToDoSection[];
 };
 /** Days a published video's "Do in YouTube" items stay on the list; older ones only show on the video's own page. */
 export const TODO_DAYS = 30;
@@ -271,21 +285,33 @@ export const TODO_DAYS = 30;
  */
 export const toDo = (i: ToDoInput): ToDo => {
   const now = i.now ?? Date.now();
-  const waiting = i.rows.filter((r) => r.videoId && r.privacy === 'private' && !r.publishAt);
+  const skip = i.prefs?.skipped ?? {}; const off = new Set(i.prefs?.off ?? []);
+  let skipped = 0;
+  const keep = (k: string) => (skip[k] ? (skipped++, false) : true);
+  const waiting = off.has('release') ? [] : i.rows.filter((r) => r.videoId && r.privacy === 'private' && !r.publishAt && keep(todoKey.release(r.videoId)));
   const release: ToDo['release'] = [];
   for (const r of waiting) {
     const g = release.find((x) => x.slug === r.slug) ?? (release.push({slug: r.slug, title: i.rows.find((x) => x.slug === r.slug && x.kind === 'video')?.title ?? r.slug, items: []}), release[release.length - 1]);
     g.items.push(r);
   }
   const upcoming = i.rows.filter((r) => r.videoId && r.publishAt && Date.parse(r.publishAt) > now).sort((a, b) => Date.parse(a.publishAt!) - Date.parse(b.publishAt!));
-  const upload = i.cut.filter((c) => c.shorts.length);
+  const upload = off.has('upload') ? [] : i.cut.map((c) => ({...c, shorts: c.shorts.filter((s) => keep(todoKey.upload(c.slug, s.id)))})).filter((c) => c.shorts.length);
   const want = new Set(['end-screen', 'settings', ...(i.multiLanguage ? ['audio-tracks'] : [])]);
-  const inYouTube = i.uploads
+  const inYouTube = off.has('inYouTube') ? [] : i.uploads
     .filter((u) => !u.uploadedAt || now - Date.parse(u.uploadedAt) < TODO_DAYS * 86_400_000)
-    .flatMap((u) => todoFor(u.videoId, u.todo).filter((t) => want.has(t.id) && !t.done).map((item) => ({slug: u.slug, videoId: u.videoId, title: u.title, lang: u.lang, item})));
-  const threads = (i.threads ?? []).filter(needsReply);
-  const reply = {count: threads.length, threads, ...(i.replyError ? {error: i.replyError} : {})};
-  return {release, upload, reply, inYouTube, upcoming, count: waiting.length + upload.reduce((n, c) => n + c.shorts.length, 0) + threads.length + inYouTube.length};
+    .flatMap((u) => todoFor(u.videoId, u.todo).filter((t) => want.has(t.id) && !t.done && keep(todoKey.inYouTube(u.videoId, t.id))).map((item) => ({slug: u.slug, videoId: u.videoId, title: u.title, lang: u.lang, item})));
+  const threads = off.has('reply') ? [] : (i.threads ?? []).filter((t) => needsReply(t) && keep(todoKey.reply(t.threadId)));
+  const reply = {count: threads.length, threads, ...(i.replyError && !off.has('reply') ? {error: i.replyError} : {})};
+  return {release, upload, reply, inYouTube, upcoming, skipped, off: [...off],
+    count: waiting.length + upload.reduce((n, c) => n + c.shorts.length, 0) + threads.length + inYouTube.length};
+};
+/** A skip or a section switch from the studio, applied to the saved choices. */
+export const changePrefs = (p: ToDoPrefs, c: {skip?: string; unskipAll?: boolean; section?: ToDoSection; on?: boolean}, at = new Date().toISOString()): ToDoPrefs => {
+  const skipped = c.unskipAll ? {} : {...p.skipped};
+  if (c.skip) { if (!/^[rucy]:[\w./-]{1,120}$/.test(c.skip)) throw new Error('bad item'); skipped[c.skip] = at; }
+  let off = [...p.off];
+  if (c.section) { if (!TODO_SECTIONS.includes(c.section)) throw new Error('bad section'); off = c.on ? off.filter((x) => x !== c.section) : [...new Set([...off, c.section])]; }
+  return {skipped, off};
 };
 
 // ---- Suggestions: what Claude would change, from the numbers ------------------------------------------------------
