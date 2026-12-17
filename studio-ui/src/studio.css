@@ -432,3 +432,4 @@ button.pic:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 .tpl-msg.you { background: var(--sf2); align-self: flex-end; }
 .tpl-msg.claude { border: 1px solid var(--line); }
 .lib-set { padding: 0 10px; font-size: 13px; color: var(--ink2); text-decoration: none; } .lib-set:hover { color: var(--ink); }
+.qr { background: #fff; border-radius: 12px; padding: 8px; width: 200px; max-width: 100%; box-sizing: border-box; } .qr svg { display: block; width: 100%; height: auto; }
