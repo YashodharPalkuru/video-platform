@@ -7,7 +7,10 @@ import {createContext, useCallback, useContext, useEffect, useRef, useState, typ
 import {api, type ReleaseRow, type Suggestion, type YtDashboard, type YtNumbers, type YtThread, type YtToDo} from '../api';
 import {errText, useStudio} from '../App';
 import {href} from '../route';
-import {count} from '../format';
+import {ago, count, usd} from '../format';
+import {AreaChart} from '../vendor/monodot-charts/charts.js';
+import '../vendor/monodot-charts/charts.css';
+import {ChannelTools} from './Analytics';
 import {Icon} from '../icons';
 import {fromLocal, toLocal, when} from './YouTube';
 import {todoKey} from '../../../src/youtube/manage';
@@ -326,11 +329,19 @@ function SuggestionCard({channel, s, slug}: {channel: string; s: Suggestion; slu
   );
 }
 
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const shortDay = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, {day: 'numeric', month: 'short', timeZone: 'UTC'});
+/** "From YouTube, live" / "Your cost ledger": where a number comes from and how fresh it is. */
+const Src = ({lag, children}: {lag?: boolean; children: ReactNode}) => <span className="src"><i className={lag ? 'lag' : undefined} />{children}</span>;
+
 export function Dashboard({channel}: {channel: string}) {
   const {busy, run} = useBusy();
   const [d, setD] = useState<YtDashboard | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => api.yt.dashboard(channel).then((x) => { setD(x); setErr(null); return x; }, (e) => { setErr(errText(e)); return null; }), [channel]);
+  const [range, setRange] = useState<28 | 90 | 0>(28);
+  const [list, setList] = useState<'yt' | 'studio'>('yt');
+  const [loadedAt, setLoadedAt] = useState(0);
+  const load = useCallback(() => api.yt.dashboard(channel).then((x) => { setD(x); setErr(null); setLoadedAt(Date.now()); return x; }, (e) => { setErr(errText(e)); return null; }), [channel]);
   const suggest = useCallback(() => run('sg', async () => { await api.yt.suggest(channel); await load(); }), [channel, load, run]);
   useEffect(() => {
     void load().then((x) => {
@@ -342,19 +353,64 @@ export function Dashboard({channel}: {channel: string}) {
   if (err) return <p className="failed">{err}</p>;
   if (!d) return <div className="empty">Loading…</div>;
   const tot = d.totals;
+  const vids = d.videos.filter((v) => v.kind === 'video');
+  const pub = d.videos.filter((v) => v.privacy === 'public');
+  const top = [...d.videos].sort((a, b) => (b.views ?? 0) - (a.views ?? 0))[0];
+  const nextShort = d.videos.filter((v) => v.kind === 'short' && v.publishAt).map((v) => v.publishAt!).sort()[0];
+  const month = MONTHS[Number(d.costs.month.slice(5, 7)) - 1] ?? d.costs.month;
+  const headline = !tot.views ? (pub.length ? 'Published. No views counted yet.' : 'Nothing public on YouTube yet.')
+    : top && top.views && top.views < tot.views ? `${count(tot.views)} views so far. ${count(top.views)} of them are on “${top.title}”.` : `${count(tot.views)} views so far.`;
+  const days = d.daily ? (range ? d.daily.days.slice(-range) : d.daily.days) : [];
+  const bars = [...d.videos].sort((a, b) => (b.views ?? 0) - (a.views ?? 0)).slice(0, 8);
+  const most = Math.max(1, ...bars.map((v) => v.views ?? 0));
+  const spentMax = Math.max(0.0001, d.costs.spentUsd);
   return (
     <div className="dash">
+      <h2 className="dash-head">{headline}</h2>
       <div className="stats dash-stats">
-        <div className="stat"><span className="mono sm">Views</span><b>{count(tot.views)}</b><span className="muted sm">all uploads, live</span></div>
-        <div className="stat"><span className="mono sm">Subscribers</span><b>{tot.subscribers !== undefined ? count(tot.subscribers) : '—'}</b><span className="muted sm">{tot.subscribersGained !== undefined ? `+${tot.subscribersGained} in 28 days` : 'after Get new numbers'}</span></div>
-        <div className="stat"><span className="mono sm">Impressions</span><b>{tot.impressions !== undefined ? count(tot.impressions) : '—'}</b><span className="muted sm">{d.reach ? 'thumbnail shown' : 'not started yet'}</span></div>
-        <div className="stat"><span className="mono sm">Click rate</span><b>{pct(tot.ctr)}</b><span className="muted sm">of impressions</span></div>
-        <div className="stat"><span className="mono sm">Avg watched</span><b>{pct(tot.avgViewPct)}</b><span className="muted sm">of each video</span></div>
+        <div className="stat hot"><span className="mono sm">Views</span><b>{count(tot.views)}</b>
+          <span className="muted sm">{pub.length} public{nextShort ? ` · next Short ${when(nextShort)}` : ''}{tot.subscribers !== undefined ? ` · ${count(tot.subscribers)} subscribers` : ''}</span>
+          <Src>{d.live ? `Live from YouTube${loadedAt ? ` · ${ago(loadedAt)}` : ''}` : 'YouTube not connected'}</Src></div>
+        <div className="stat"><span className="mono sm">Average watched</span><b>{tot.avgViewPct !== undefined ? `${tot.avgViewPct}%` : '—'}</b>
+          <span className="muted sm">{tot.avgViewPct !== undefined ? 'of each video, weighted by views' : 'YouTube Analytics has this about 2 days after publish'}</span>
+          <Src lag>{d.daily?.through ? `YouTube Analytics, up to ${shortDay(d.daily.through)}` : 'YouTube Analytics'}</Src></div>
+        <div className="stat"><span className="mono sm">Spent in {month}</span><b>{usd(d.costs.spentUsd)}</b>
+          <span className="muted sm">{d.costs.lines.filter((l) => l.usd > 0).map((l) => l.label.replace('ElevenLabs ', '')).join(' and ') || 'Nothing paid yet'}</span>
+          <Src>Your cost ledger</Src></div>
+        <div className="stat"><span className="mono sm">Claude work, API value</span><b>{usd(d.costs.claudeUsd)}</b>
+          <span className="muted sm">In {month}, on your Claude plan, so not billed</span><Src>Your cost ledger</Src></div>
       </div>
       <div className="row" style={{gap: 8, flexWrap: 'wrap', alignItems: 'center'}}>
         <button className="btn sm" disabled={busy !== null || !d.live} onClick={() => void run('n', async () => { await api.yt.pull(channel); await api.yt.fetchReach(channel).catch(() => null); await load(); }, 'Getting new numbers: watch time arrives in a minute, impressions a day after you start them')}>
           {busy === 'n' ? 'Working…' : 'Get new numbers'}</button>
         <span className="muted sm">{d.reach ? `Impressions and click rate lag 1-2 days${d.reach.checkedAt ? ` · checked ${when(d.reach.checkedAt)}` : ''}.` : 'Impressions and click rate start the first time you get new numbers, then arrive a day later.'}</span>
+      </div>
+      <section className="panel" style={{gap: 12}}>
+        <div className="row" style={{justifyContent: 'space-between', gap: 8, flexWrap: 'wrap'}}>
+          <h2>Views per day</h2>
+          <div className="seg" role="group" aria-label="Range">{([[28, '28 days'], [90, '90 days'], [0, 'Since launch']] as const).map(([k, l]) => <button key={k} className={`btn sm${range === k ? ' on' : ''}`} aria-pressed={range === k} onClick={() => setRange(k)}>{l}</button>)}</div>
+        </div>
+        {days.length > 1 ? <AreaChart title={<span className="sr">Views per day</span>} table={false} data={days} x="day" xFormat={shortDay} series={[{key: 'views', label: 'Views'}]} format={(v) => count(Math.round(v))} height={220} markers={false} />
+          : <span className="muted">{d.insightsError ? `YouTube Analytics did not answer: ${d.insightsError}` : days.length === 1 ? `${shortDay(days[0].day)}: ${count(days[0].views)} views. The line starts once YouTube Analytics has two days.` : 'YouTube Analytics has no days for these videos yet. It usually starts 2 days after the first video is public.'}</span>}
+        <div className="row" style={{gap: 14, flexWrap: 'wrap'}}>
+          <Src lag>{d.daily?.through ? `YouTube Analytics, final up to ${shortDay(d.daily.through)}` : 'YouTube Analytics'}</Src>
+          {d.daily?.notCounted ? <span className="src"><i className="hot" />{count(d.daily.notCounted)} live views are not in Analytics yet</span> : null}
+        </div>
+      </section>
+      <div className="dash-two">
+        <section className="panel" style={{gap: 12}}>
+          <div className="row" style={{justifyContent: 'space-between'}}><h2>Views by video</h2><Src>Live</Src></div>
+          {bars.length ? <div className="hbars">{bars.map((v, i) => (
+            <div key={v.videoId} className={`hbar${i === 0 && v.views ? ' lead' : ''}`}><span className="t" title={v.title}>{v.kind === 'short' ? 'Short · ' : ''}{v.title}</span>
+              <span className="track"><span className="fill" style={{width: `${((v.views ?? 0) / most) * 100}%`}} /></span><span className="v">{count(v.views ?? 0)}</span></div>))}</div>
+            : <span className="muted">Nothing on YouTube yet.</span>}
+        </section>
+        <section className="panel" style={{gap: 12}}>
+          <div className="row" style={{justifyContent: 'space-between'}}><h2>Where {month}'s money went</h2><Src>Ledger</Src></div>
+          <div className="stack-bar" role="img" aria-label={`${usd(d.costs.spentUsd)} in total`}>{d.costs.lines.filter((l) => l.usd > 0).map((l, i) => <span key={l.label} style={{width: `${(l.usd / spentMax) * 100}%`, background: ['var(--ink)', 'var(--ink2)', 'var(--line)'][i] ?? 'var(--line)'}} title={`${l.label} ${usd(l.usd)}`} />)}</div>
+          <div>{d.costs.lines.map((l) => <div key={l.label} className="kv"><span style={{display: 'flex', flexDirection: 'column', gap: 2}}>{l.label}<span className="muted" style={{fontSize: 13}}>{l.detail}</span></span><b className="num">{usd(l.usd)}</b></div>)}</div>
+          <span className="muted sm">Claude and images run on your plans, so they show as $0.</span>
+        </section>
       </div>
       <section className="panel" style={{gap: 12}}>
         <div className="row" style={{justifyContent: 'space-between', gap: 8, flexWrap: 'wrap'}}>
@@ -365,25 +421,74 @@ export function Dashboard({channel}: {channel: string}) {
           : <span className="muted">{busy === 'sg' ? 'Reading the numbers…' : 'No suggestions yet. They come once a day, or when you ask.'}</span>}
       </section>
       <section className="panel" style={{gap: 8}}>
-        <h2>Each video</h2>
-        {d.videos.length === 0 ? <span className="muted">Nothing on YouTube yet.</span> : (
+        <div className="row" style={{justifyContent: 'space-between', gap: 8, flexWrap: 'wrap'}}>
+          <h2>Each video</h2>
+          <div className="seg" role="group" aria-label="Show">
+            <button className={`btn sm${list === 'yt' ? ' on' : ''}`} aria-pressed={list === 'yt'} onClick={() => setList('yt')}>On YouTube ({d.videos.length})</button>
+            <button className={`btn sm${list === 'studio' ? ' on' : ''}`} aria-pressed={list === 'studio'} onClick={() => setList('studio')}>Still in the studio ({d.studio.length})</button>
+          </div>
+        </div>
+        {list === 'yt' ? (d.videos.length === 0 ? <span className="muted">Nothing on YouTube yet.</span> : (
           <div style={{overflowX: 'auto'}}>
             <table className="t">
-              <thead><tr><th>Video</th><th>State</th><th>Views</th><th>Impressions</th><th>Click rate</th><th>Watched</th></tr></thead>
+              <thead><tr><th>Video</th><th>State</th><th className="num">Views</th><th className="num">Avg watched</th><th className="num">Click rate</th><th className="num">Cost to make</th><th className="num">Claude value</th></tr></thead>
               <tbody>
-                {d.videos.map((v) => (
+                {d.videos.map((v) => { const c = v.kind === 'video' ? d.costs.videos[v.slug] : undefined; const out = v.privacy === 'public'; return (
                   <tr key={v.videoId} style={v.kind === 'short' ? {cursor: 'default'} : undefined} onClick={() => { if (v.kind === 'video') location.hash = href({page: 'youtube', channel, slug: `v.${v.slug}`}); }}>
                     <td><span className="row" style={{gap: 10, flexWrap: 'nowrap'}}><Thumb w={{title: v.title, file: v.file, videoId: v.videoId, vertical: v.kind === 'short'}} src={v.thumbnail} /><span>{v.kind === 'video' ? <a href={href({page: 'youtube', channel, slug: `v.${v.slug}`})} onClick={(e) => e.stopPropagation()}>{v.title}</a> : v.title}<span className="muted sm">{v.kind === 'short' ? ' · Short' : ''}{v.lang ? ` · ${v.lang}` : ''}</span></span></span></td>
-                    <td className="muted">{v.privacy === 'public' ? `Public${v.publishedAt ? ` · ${new Date(v.publishedAt).toLocaleDateString()}` : ''}` : v.publishAt ? `Scheduled · ${when(v.publishAt)}` : v.privacy ?? '—'}</td>
-                    <td>{v.views !== undefined ? count(v.views) : '—'}</td><td>{v.impressions !== undefined ? count(v.impressions) : '—'}</td><td>{pct(v.ctr)}</td><td>{pct(v.avgViewPct)}</td>
-                  </tr>
-                ))}
+                    <td>{out ? <span className="badge pub">Public</span> : v.publishAt ? <span className="badge">{when(v.publishAt)}</span> : <span className="badge">{v.privacy ?? '—'}</span>}</td>
+                    <td className="num">{v.views !== undefined ? count(v.views) : '—'}</td>
+                    <td className="num">{v.avgViewPct !== undefined ? pct(v.avgViewPct) : <span className="muted">{out ? 'in ~2 days' : '—'}</span>}</td>
+                    <td className="num">{v.ctr !== undefined ? pct(v.ctr) : <span className="muted">{out ? (d.reach ? 'in 1-2 days' : 'not started') : '—'}</span>}</td>
+                    <td className="num">{c ? usd(c.costUsd) : <span className="muted">—</span>}</td>
+                    <td className="num muted">{c ? usd(c.claudeUsd) : '—'}</td>
+                  </tr>); })}
               </tbody>
             </table>
           </div>
-        )}
+        )) : (d.studio.length === 0 ? <span className="muted">Every video is on YouTube.</span> : (
+          <div style={{overflowX: 'auto'}}>
+            <table className="t">
+              <thead><tr><th>Video</th><th className="num">Cost so far</th><th className="num">Claude value</th></tr></thead>
+              <tbody>{d.studio.map((v) => (
+                <tr key={v.slug} onClick={() => { location.hash = href({channel, slug: v.slug}); }}><td><a href={href({channel, slug: v.slug})} onClick={(e) => e.stopPropagation()}>{v.title}</a></td><td className="num">{usd(v.costUsd)}</td><td className="num muted">{usd(v.claudeUsd)}</td></tr>))}</tbody>
+            </table>
+          </div>
+        ))}
+        {list === 'yt' && vids.length ? <span className="muted sm">Click a thumbnail to watch. Click a video to open its numbers.</span> : null}
       </section>
+      <MoneyPerVideo d={d} />
+      <ChannelTools channel={channel} />
     </div>
+  );
+}
+
+/** Where each video's money went (all time): the old Analytics breakdown, one row per video, in a drawer. */
+function MoneyPerVideo({d}: {d: YtDashboard}) {
+  const titles = new Map<string, string>([...d.studio.map((v) => [v.slug, v.title] as const), ...d.videos.filter((v) => v.kind === 'video').map((v) => [v.slug, v.title] as const)]);
+  const rows = [...titles].filter(([slug]) => d.costs.videos[slug]).map(([slug, title]) => ({slug, title, ...d.costs.videos[slug]})).sort((a, b) => b.costUsd - a.costUsd || b.claudeUsd - a.claudeUsd);
+  if (!rows.length) return null;
+  const cell = (x: number, note?: string) => (x > 0.004 ? usd(x) : note ? <span className="muted">{note}</span> : <span className="muted">$0</span>);
+  return (
+    <details className="panel">
+      <summary><h2 style={{display: 'inline'}}>Where each video's money went</h2></summary>
+      <div style={{overflowX: 'auto'}}>
+        <table className="t">
+          <thead><tr><th>Video</th><th className="num">Voice</th><th className="num">Music</th><th className="num">Images</th><th className="num">Rendering</th><th className="num">Paid in total</th><th className="num">Claude (API value)</th></tr></thead>
+          <tbody>{rows.map((r) => (
+            <tr key={r.slug} style={{cursor: 'default'}}>
+              <td>{r.title}</td>
+              <td className="num">{cell(r.voiceUsd)}{r.voiceChars ? <span className="muted sm"> · {r.voiceChars.toLocaleString('en-US')} chars</span> : null}</td>
+              <td className="num">{cell(r.musicUsd)}</td>
+              <td className="num">{cell(r.imagesUsd, r.images ? `${r.images} on your plan` : undefined)}</td>
+              <td className="num muted">{r.renderMin ? `${r.renderMin} min` : '—'}</td>
+              <td className="num"><b>{usd(r.costUsd)}</b></td>
+              <td className="num muted">{usd(r.claudeUsd)}{r.claudeRuns ? ` · ${r.claudeRuns} answers` : ''}</td>
+            </tr>))}</tbody>
+        </table>
+      </div>
+      <span className="muted sm">All time, from your cost ledger. Claude and images on your plans are not billed; the Claude column is what the same work would cost on the API.</span>
+    </details>
   );
 }
 

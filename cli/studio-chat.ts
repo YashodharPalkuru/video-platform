@@ -17,8 +17,8 @@ import {directorPrompt, parseDirector} from '../src/studio/director';
 import {writeJson} from '../src/studio/json';
 import {episodesOf, readSeries, readVideoSeries, SERIES_DIR} from '../src/series/series';
 import {stopTree} from '../src/host/os';
-import {appendCostEntry} from '../src/ledger/store';
-import {resultTokens} from '../src/ledger/claude';
+import {appendCostEntry, readCostLedger} from '../src/ledger/store';
+import {resultTokens, runShare, zeroTokens} from '../src/ledger/claude';
 
 export type Ctx = {channel: string; root: string; ch: Channel; slug: string};
 type Deps = {
@@ -232,10 +232,15 @@ export class StudioChat {
       closing = true;
       if (earlier) result = [earlier, result].filter(Boolean).join('\n\n');
       if (sid) this.saveSession(c, sid);
+      // Claude reports the SESSION's total so far: the ledger keeps this answer's own share (and the total beside it).
+      let own: number | undefined = cost;
       if (cost !== undefined || tokens) {
         try {
-          appendCostEntry(join(c.root, c.ch.paths.ledger), {at: new Date().toISOString(), provider: 'anthropic', kind: 'claude', slug: c.slug, model: seenModel, session: sid,
-            ...(tokens ? {tokens: tokens.tokens} : {}), ...(cost !== undefined ? {apiEquivalentUsd: cost} : {}), note: 'studio chat'});
+          const file = join(c.root, c.ch.paths.ledger);
+          const share = runShare(sid ? readCostLedger(file) : [], sid, cost ?? 0, tokens?.tokens ?? zeroTokens());
+          if (cost !== undefined) own = +share.usd.toFixed(6);
+          appendCostEntry(file, {at: new Date().toISOString(), provider: 'anthropic', kind: 'claude', slug: c.slug, model: seenModel, session: sid,
+            ...(tokens ? {tokens: share.tokens, sessionTokens: tokens.tokens} : {}), ...(cost !== undefined ? {apiEquivalentUsd: own, sessionUsd: cost} : {}), note: 'studio chat'});
         } catch { /* the ledger is a record, not a gate */ }
       }
       if (failed || code !== 0 || !result) {
@@ -254,7 +259,7 @@ export class StudioChat {
       this.update(c, reply.id, (m) => {
         m.text = answer; m.session = sid; m.status = 'done'; delete m.progress;
         if (blocks.length) m.blocks = blocks;
-        if (cost !== undefined) m.costUsd = cost;
+        if (own !== undefined) m.costUsd = own;
         if (onKey('anthropic')) m.billed = true;
         if (seenModel) m.model = seenModel;
       });

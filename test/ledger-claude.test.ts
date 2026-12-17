@@ -64,3 +64,21 @@ test('executor: a Claude run writes its tokens and API-equivalent cost to the le
   const lines = readFileSync(ledger, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   assert.deepEqual(lines.map((l) => [l.provider, l.kind, l.slug, l.scene, l.job]), [['claude', 'claude', 'v', 'script', 'v.script'], ['claude', 'claude', 'v', 'script', 'v.script']]);
 });
+
+test('perRunClaude: old studio-chat lines (running session totals) become each answer\'s own share', async () => {
+  const {perRunClaude} = await import('../src/ledger/claude');
+  const tk = (o: number) => ({input: 10, output: o, cacheRead: 0, cacheWrite: 0});
+  const rows = [
+    {at: '2026-12-17T10:00:00Z', provider: 'anthropic', kind: 'claude', slug: 'p', session: 's1', apiEquivalentUsd: 1.29, tokens: tk(100)},
+    {at: '2026-12-17T10:05:00Z', provider: 'anthropic', kind: 'claude', slug: 'p', session: 's1', apiEquivalentUsd: 5, tokens: tk(300)},
+    {at: '2026-12-17T10:06:00Z', provider: 'anthropic', kind: 'claude', slug: 'q', session: 's2', apiEquivalentUsd: 2, tokens: tk(50)},
+    {at: '2026-12-17T10:09:00Z', provider: 'anthropic', kind: 'claude', slug: 'p', session: 's1', apiEquivalentUsd: 14.11, tokens: tk(400)},
+    // a line written by today's code: already its own share
+    {at: '2026-12-17T10:10:00Z', provider: 'anthropic', kind: 'claude', slug: 'p', session: 's1', apiEquivalentUsd: 0.89, sessionUsd: 15, tokens: tk(10), sessionTokens: tk(410)},
+  ] as Parameters<typeof perRunClaude>[0];
+  const out = perRunClaude(rows);
+  assert.deepEqual(out.map((e) => e.apiEquivalentUsd), [1.29, 3.71, 2, 9.11, 0.89]);
+  assert.equal(+out.filter((e) => e.slug === 'p').reduce((t, e) => t + (e.apiEquivalentUsd ?? 0), 0).toFixed(2), 15, 'protein adds up to the last total');
+  assert.deepEqual(out.map((e) => e.tokens?.output), [100, 200, 50, 100, 10]);
+  assert.equal(out[3].sessionUsd, 14.11);
+});
