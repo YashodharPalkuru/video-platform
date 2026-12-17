@@ -84,7 +84,7 @@ export type VideoView = {
   panels?: PanelRef[];
 };
 export type PanelRef = {ext: string; id: string; title: string; order: number};
-export type VideoSummary = {slug: string; title: string; series?: {id: string; title: string; episode?: number}; updated: number; now?: string; waiting: boolean; published?: boolean; busy: boolean; archived?: boolean; template?: string};
+export type VideoSummary = {slug: string; title: string; series?: {id: string; title: string; episode?: number}; updated: number; now?: string; waiting: boolean; published?: boolean; busy: boolean; job?: string; archived?: boolean; template?: string};
 export type ChannelInfo = {id: string; name: string; handle?: string; error?: string; videos: VideoSummary[]};
 export type ClaudeInfo = {available: boolean; version?: string; auth?: string; note?: string} | null;
 export type WorkspaceInfo = {

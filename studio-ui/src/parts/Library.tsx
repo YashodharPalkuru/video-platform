@@ -49,8 +49,8 @@ export function Library({channel, slug, onPick}: {channel: string; slug?: string
 
 const Item = ({channel, v, on, ep, onPick}: {channel: string; v: VideoSummary; on: boolean; ep: boolean; onPick?: () => void}) => (
   <a className={`lib-v${on ? ' on' : ''}`} href={href({channel, slug: v.slug})} aria-current={on ? 'page' : undefined} onClick={onPick}>
-    <span className={`dot${v.waiting ? ' red' : v.busy ? ' live' : ''}`} aria-hidden />
+    <span className={`dot${v.busy ? ' rec' : v.waiting ? ' turn' : ''}`} aria-hidden />
     <span className="lib-t">{ep && v.series?.episode ? <span className="lib-ep">{v.series.episode}</span> : null}{v.title}</span>
-    <span className="lib-s">{v.waiting ? 'Your turn' : v.busy ? 'Working' : v.published ? (v.archived ? 'Published · renders on the drive' : 'Published') : v.now ?? 'Done'}</span>
+    <span className={`lib-s${v.busy ? ' rec' : ''}`}>{v.busy ? (v.job ?? 'Working') : v.waiting ? 'Your turn' : v.published ? (v.archived ? 'Published · renders on the drive' : 'Published') : v.now ?? 'Done'}</span>
   </a>
 );
