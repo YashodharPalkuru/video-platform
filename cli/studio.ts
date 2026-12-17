@@ -27,7 +27,7 @@ import type {ImagesBoard, BoardLayer, BoardShot} from '../src/studio/api-types';
 import type {ChannelProfile, ChatBlock, Models, NewChannel, PickOption, VideoSummary, VideoView, StepDetail, RunTool} from '../src/studio/api-types';
 import {listVideos, loadChannelAt, safePath, videoTitle} from '../src/studio/channels';
 import {namePrompt, readName, slugify, SLUG_RE, uniqueSlug} from '../src/studio/naming';
-import {createSeries, episodesOf, listSeries, nextEpisode, readSeries, readVideoSeries, setVideoSeries} from '../src/series/series';
+import {createSeries, episodesOf, listSeries, nextEpisode, readSeries, readDropped, readVideoSeries, setDropped, setVideoSeries} from '../src/series/series';
 import {explainerFiles} from '../src/explainer/files';
 import {withRunning, CHAT_STEPS, chatStepOf, downstreamOf, holdAt, railLine, STEP_FROM, stepViews} from '../src/explainer/progress';
 import {auditLine, type AuditLoop} from '../src/explainer/audit';
@@ -480,7 +480,9 @@ const videoView = (channel: string, root: string, ch: Channel, slug: string): Vi
   const rec = existsSync(at(root, f.record)) ? readRecord(at(root, f.record)).uploads[ch.baseLanguage] : undefined;
   const cuts: {id: string; title?: string; from: number; to: number; uploaded?: string}[] = readJson(at(root, f.cuts))?.cuts ?? [];
   const chatState = chat.view(c);
+  const dropped = readDropped(at(root, f.dir));
   return {
+    ...(dropped ? {dropped} : {}),
     ...(() => { const v = pickedVoice(root, f); return v && existsSync(at(root, f.shots)) ? {voice: v} : {}; })(),
     slug, title: videoTitle(at(root, f.dir), slug), steps: withRunning(holdAt(stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p)), {scenes: hasScenes(root, ch)}), chatStepOf(chatState.messages)), tools.list(root, ch, slug)), chat: chatState,
     jobs: tools.list(root, ch, slug), busy: chat.busy(c),
@@ -545,7 +547,8 @@ const videoSummary = (channel: string, root: string, ch: Channel, slug: string):
   const rec = existsSync(at(root, f.record)) ? readRecord(at(root, f.record)).uploads[ch.baseLanguage] : undefined;
   const vs = readVideoSeries(at(root, f.dir));
   const sr = vs.series ? (() => { try { return readSeries(root, vs.series!); } catch { return null; } })() : null;
-  return {slug, title: videoTitle(at(root, f.dir), slug), ...(sr ? {series: {id: sr.id, title: sr.title, ...(vs.episode ? {episode: vs.episode} : {})}} : {}), updated: Math.max(mtime(at(root, f.dir)), last ? Date.parse(last.at) : 0), ...(now ? {now: now.name} : {}), waiting, ...(() => { const j = tools.list(root, ch, slug).find((x) => x.status === 'running' || x.status === 'queued'); const b = chat.busy(c); return {busy: b || !!j, ...(j ? {job: j.label} : b ? {job: 'Claude is working'} : {})}; })(), ...(rec?.videoId ? {published: true} : {}), ...(archiveNote(root, ch.paths.videos, slug) ? {archived: true} : {}), ...((() => { const t = videoTemplate(at(root, f.dir)); return t ? {template: t} : {}; })())};
+  const dropped = readDropped(at(root, f.dir));
+  return {...(dropped ? {dropped} : {}), slug, title: videoTitle(at(root, f.dir), slug), ...(sr ? {series: {id: sr.id, title: sr.title, ...(vs.episode ? {episode: vs.episode} : {})}} : {}), updated: Math.max(mtime(at(root, f.dir)), last ? Date.parse(last.at) : 0), ...(now ? {now: now.name} : {}), waiting, ...(() => { const j = tools.list(root, ch, slug).find((x) => x.status === 'running' || x.status === 'queued'); const b = chat.busy(c); return {busy: b || !!j, ...(j ? {job: j.label} : b ? {job: 'Claude is working'} : {})}; })(), ...(rec?.videoId ? {published: true} : {}), ...(archiveNote(root, ch.paths.videos, slug) ? {archived: true} : {}), ...((() => { const t = videoTemplate(at(root, f.dir)); return t ? {template: t} : {}; })())};
 };
 
 /** The owner picked an option: record it, run the paid part the pick allows, and tell Claude. */
@@ -1035,6 +1038,21 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
     }
     if (parts[3] === 'youtube' && parts[4] && await yt.channel(req, res, url, parts, root, ch)) return;
     if (parts[3] === 'videos' && parts[4] && parts[5] === 'youtube' && await yt.video(req, res, parts, root, ch, parts[2], parts[4])) return;
+    // Drop an idea the owner gave up on (hidden, files kept), or restore it. Not while anything runs on it.
+    if (parts[3] === 'videos' && parts[4] && parts[5] === 'drop' && req.method === 'POST') {
+      const slug = parts[4];
+      if (!SLUG.test(slug)) throw new HttpError(400, 'bad video name');
+      const vdir = at(root, files(root, ch, slug).dir);
+      if (!existsSync(vdir)) throw new HttpError(404, `no video ${slug}`);
+      const b = await readBody(req), on = b.on !== false;
+      if (on) {
+        const sum = videoSummary(parts[2], root, ch, slug);
+        if (sum.busy) throw new HttpError(409, `${sum.job ?? 'Something is running'} on this video: drop it when that is done`);
+      }
+      const reason = typeof b.reason === 'string' ? b.reason.trim().slice(0, 300) : '';
+      setDropped(vdir, on ? {at: new Date().toISOString(), ...(reason ? {reason} : {})} : null);
+      return send(res, 200, {ok: true});
+    }
     if (parts[3] === 'videos' && parts[4] && parts[5] === 'archive' && req.method === 'POST') {
       if (client.remote) throw new HttpError(403, 'archiving is done on the studio computer');
       const b = await readBody(req);

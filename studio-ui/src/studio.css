@@ -589,3 +589,4 @@ button.pic:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .watch.vertical { width: min(420px, 100%); }
 .watch-media { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; background: #000; max-height: calc(100vh - 160px); }
 .watch.vertical .watch-media { aspect-ratio: 9 / 16; }
+.dropped-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: space-between; padding: 10px 14px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--sf2); font-size: 14px; color: var(--ink2); }

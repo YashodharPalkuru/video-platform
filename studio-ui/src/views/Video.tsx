@@ -13,7 +13,7 @@ import {Composer, modelName} from '../parts/Composer';
 import {Markdown} from '../parts/Markdown';
 import {Icon} from '../icons';
 import {clock} from '../format';
-import {href, useRoute} from '../route';
+import {go, href, useRoute} from '../route';
 import {PanelSheet} from '../parts/Panel';
 import {ImagesBoard} from '../parts/ImagesBoard';
 import type {PanelRef} from '../../../src/studio/api-types';
@@ -100,6 +100,10 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
       <Grip label="Resize the steps" value={railW} min={RAIL_MIN} max={RAIL_MAX} reset={RAIL_DEFAULT} set={(w) => setRailW(clampRail(w))} dir={1} className="rail-grip" />
 
       <main className="work">
+        {v.dropped ? (
+          <div className="dropped-bar"><span>Dropped {new Date(v.dropped.at).toLocaleDateString()}{v.dropped.reason ? `: ${v.dropped.reason}` : ''}. It is hidden from Home and the library.</span>
+            <button className="btn sm" onClick={() => void act(() => api.drop(channel, slug, false))}>Restore</button></div>
+        ) : null}
         <div className="msgs" aria-live="polite">
           {v.chat.messages.length === 0 ? <div className="claude muted">Say what this video should explain and I'll start.</div> : null}
           {v.chat.messages.map((m, k) => <Message key={m.id} m={m} v={v} file={file} zoom={setZoom} busy={v.busy} replaced={k < lastRound}
@@ -436,6 +440,13 @@ function Lane({v, channel, slug, act, setAbout, zoom, openPanel, hidden, onClose
           <div className="panel-list">{v.panels.map((p) => <button key={`${p.ext}/${p.id}`} className="btn sm" onClick={() => openPanel(p)}>{p.title}</button>)}</div></div>
       ) : null}
       <div className="files"><a className="btn sm" href={href({page: 'templates', template: '_from', channel, slug})}>Make a template from this video</a></div>
+      {v.dropped ? null : (() => {
+        const running = v.busy || v.jobs.some((j) => j.status === 'running' || j.status === 'queued');
+        return (
+          <div className="files"><button className="btn sm ghost" disabled={running} title={running ? 'Something is running on this video: drop it when that is done' : 'Hide it from Home and the library. Every file stays; Restore brings it back.'}
+            onClick={() => { const r = prompt('Drop this idea? It leaves Home and the library (files stay; the Dropped list can restore it).\n\nWhy, in a few words (optional, helps topic ideas skip it):'); if (r === null) return; void act(async () => { await api.drop(channel, slug, true, r.trim() || undefined); go({channel}); }); }}>Drop idea</button></div>
+        );
+      })()}
       <div className="files"><span className="mono sm">Folder</span><a href={api.file(channel, `${v.files.folder}/brief.md`)} target="_blank" rel="noreferrer">{v.files.folder}/</a></div>
     </aside>
   );

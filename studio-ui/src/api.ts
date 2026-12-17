@@ -95,6 +95,8 @@ export const api = {
   imagesRedo: (ch: string, slug: string, image: string, note: string) => call<{ok: boolean; job: ToolJob}>('POST', `${v(ch, slug)}/images/redo`, {image, note}),
   imagesApprove: (ch: string, slug: string) => call<{ok: boolean}>('POST', `${v(ch, slug)}/images/approve`, {}),
   stepDetail: (ch: string, slug: string, step: string) => call<StepDetail>('GET', `${v(ch, slug)}/steps/${enc(step)}`),
+  /** Drop an idea (hidden from home and the library, files kept) or restore it (on: false). */
+  drop: (ch: string, slug: string, on: boolean, reason?: string) => call<{ok: boolean}>('POST', `${v(ch, slug)}/drop`, {on, ...(reason ? {reason} : {})}),
   redoStep: (ch: string, slug: string, step: string) => call<ChatState>('POST', `${v(ch, slug)}/steps/${enc(step)}/redo`, {}),
   retryJob: (ch: string, id: string) => call<{ok: boolean; job: ToolJob}>('POST', `${c(ch)}/jobs/${enc(id)}/retry`, {}),
   stopJob: (id: string) => call<{ok: boolean}>('POST', `/api/jobs/${enc(id)}/stop`, {}),

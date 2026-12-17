@@ -84,11 +84,15 @@ export type VideoView = {
   /** uploaded: the YouTube video id once it is up (url: its YouTube Studio page); sending: its upload is running. */
   shorts: {id: string; title: string; from: number; to: number; file?: string; uploaded?: string; url?: string; sending?: boolean}[];
   updated: number;
+  /** The owner dropped this idea: the page offers Restore. */
+  dropped?: {at: string; reason?: string};
   /** Module panels for this video (src/<id>/panel.ts). */
   panels?: PanelRef[];
 };
 export type PanelRef = {ext: string; id: string; title: string; order: number};
-export type VideoSummary = {slug: string; title: string; series?: {id: string; title: string; episode?: number}; updated: number; now?: string; waiting: boolean; published?: boolean; busy: boolean; job?: string; archived?: boolean; template?: string};
+export type VideoSummary = {slug: string; title: string; series?: {id: string; title: string; episode?: number}; updated: number; now?: string; waiting: boolean; published?: boolean; busy: boolean; job?: string; archived?: boolean; template?: string;
+  /** The owner dropped this idea (hidden from home and the library's lists; files kept). `archived` above is renders on a drive. */
+  dropped?: {at: string; reason?: string}};
 export type ChannelInfo = {id: string; name: string; handle?: string; error?: string; videos: VideoSummary[]};
 export type ClaudeInfo = {available: boolean; version?: string; auth?: string; note?: string} | null;
 export type WorkspaceInfo = {

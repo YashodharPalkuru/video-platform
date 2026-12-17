@@ -54,7 +54,7 @@ export function Start({channel}: {channel: string}) {
     if (!t) return;
     try { const x = await api.newSeries(channel, t); setSeries((s) => [...s, x]); setInSeries(x.id); setNewSeries(null); toast(`Series "${x.title}" made: its bible is series/${x.id}/bible.md`); } catch (e) { toast(errText(e), true); }
   };
-  const videos = ch?.videos ?? [];
+  const videos = (ch?.videos ?? []).filter((v) => !v.dropped);
   return (
     <main className="start">
       <div className="start-in">

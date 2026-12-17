@@ -50,6 +50,27 @@ export const readVideoSeries = (vdir: string): VideoSeries => {
   } catch { return {}; }
 };
 
+/**
+ * An idea the owner dropped: video.json {"dropped": {"at", "reason"}}. Hidden from the home page and the library's lists
+ * (a Dropped group keeps it reachable); every file stays. Not the same as archiving renders to a drive (src/archive).
+ * Idea scouting reads the reason so it does not suggest the topic again.
+ */
+export type Dropped = {at: string; reason?: string};
+export const readDropped = (vdir: string): Dropped | undefined => {
+  try {
+    const a = JSON.parse(readFileSync(join(vdir, 'video.json'), 'utf8'))?.dropped;
+    return a && typeof a.at === 'string' ? {at: a.at, ...(typeof a.reason === 'string' && a.reason ? {reason: a.reason} : {})} : undefined;
+  } catch { return undefined; }
+};
+/** Drop (with an optional reason) or restore (null); the rest of video.json stays. */
+export const setDropped = (vdir: string, s: Dropped | null) => {
+  const f = join(vdir, 'video.json');
+  const cur = existsSync(f) ? (() => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return {}; } })() : {};
+  delete cur.dropped;
+  mkdirSync(vdir, {recursive: true});
+  writeFileSync(f, JSON.stringify({...cur, ...(s ? {dropped: s} : {})}, null, 2) + '\n');
+};
+
 /** Puts a video in a series (or takes it out with series null); the rest of video.json stays. */
 export const setVideoSeries = (vdir: string, series: string | null, episode?: number) => {
   const f = join(vdir, 'video.json');

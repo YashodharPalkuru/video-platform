@@ -127,7 +127,7 @@ export function App() {
                   <div className="menu ch-menu" role="menu" onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
                     <div className="mono sm" style={{cursor: 'default'}}>Channels</div>
                     {chans.map((c) => {
-                      const waiting = c.videos.filter((x) => x.waiting).length;
+                      const waiting = c.videos.filter((x) => x.waiting && !x.dropped).length;
                       return (
                         <button key={c.id} role="menuitem" className={c.id === chId ? 'on' : ''} onClick={() => { setOpen(false); go({channel: c.id}); }}>
                           {c.name} {c.id === chId ? <Icon name="check" size={14} /> : waiting ? <span className="muted" style={{fontSize: 12}}>{waiting} waiting</span> : null}
