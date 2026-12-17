@@ -108,7 +108,9 @@ export const installService = (s: ServiceSpec, os = process.platform): string[] 
     mkdirSync(dirname(f), {recursive: true});
     if (existsSync(f)) run('launchctl', ['bootout', `${domain()}/${SERVICE_LABEL}`]);
     writeFileSync(f, launchdPlist(s));
-    const r = run('launchctl', ['bootstrap', domain(), f]);
+    // bootout returns before launchd has let go of the old one: bootstrap then fails (5: Input/output error) for a moment.
+    let r = run('launchctl', ['bootstrap', domain(), f]);
+    for (let i = 0; i < 20 && !r.ok && !/already/i.test(r.out); i++) { spawnSync('sleep', ['0.5']); r = run('launchctl', ['bootstrap', domain(), f]); }
     if (!r.ok && !/already/i.test(r.out)) throw new Error(`launchctl could not load ${f}: ${r.out}`);
     said.push(`installed ${f}: the studio now starts at login and comes back if it stops by itself`);
   } else if (os === 'linux') {
