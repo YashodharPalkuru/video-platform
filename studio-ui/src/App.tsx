@@ -157,6 +157,7 @@ export function App() {
           </div>
           {r.slug && !r.page && title ? <span className="top-title">{title}</span> : null}
           <div className="top-r">
+            {r.slug && !r.page ? <div id="top-actions" className="top-actions" /> : null}
             <button className="round more" onClick={openPower} aria-expanded={!!power} aria-haspopup="menu" aria-label="Studio: theme, restart or stop" title="Theme, restart or stop the studio"><Icon name="power" /></button>
             {power ? (
               <div className="menu power-menu" role="menu" onKeyDown={(e) => e.key === 'Escape' && setPower(null)}>

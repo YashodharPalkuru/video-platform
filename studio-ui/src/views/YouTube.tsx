@@ -170,7 +170,7 @@ function Releases({channel, onQuota}: {channel: string; onQuota: (q: Quota) => v
       </div>
       {err ? <span className="failed" style={{fontSize: 13}}>YouTube did not answer ({err}); showing the last known state.</span> : null}
       <div style={{overflowX: 'auto'}}>
-        <table className="t">
+        <table className="t stack">
           <thead><tr><th>Video</th><th>State</th><th>Release time</th><th /></tr></thead>
           <tbody>
             {groups.map(([slug, g]) => (<Fragment key={slug}>

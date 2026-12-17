@@ -636,3 +636,103 @@ details.panel:not([open]) { gap: 0; }
 @media (max-width: 860px) { .dash-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px; } }
 @media (max-width: 420px) { .dash-stats { grid-template-columns: minmax(0, 1fr); } }
 .lib-done { flex: none; width: 14px; height: 14px; border-radius: 50%; display: inline-grid; place-items: center; color: var(--ok, #3a9a5b); }
+
+/* Video header actions (Watch, Running, ⋯): the video's things that are not one step's. */
+.top-actions { display: flex; align-items: center; gap: 8px; }
+.pill-btn { height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; max-width: 260px; }
+.pill-btn .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill-btn.busy { border-color: var(--acc); }
+.pill-btn.bad { border-color: var(--acc); color: var(--acct); }
+.pill-btn.on, .round.on { background: var(--sf2); }
+.top-actions .round.sm { width: 40px; height: 40px; border-color: var(--line); }
+.pop-scrim { position: fixed; inset: 0; z-index: 30; }
+.pop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 31; background: var(--sf); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.run-pop { width: min(440px, calc(100vw - 24px)); max-height: 70vh; overflow-y: auto; }
+.run-pop .job { background: var(--sf2); }
+.menu-pop { width: 260px; padding: 6px; gap: 0; }
+.menu-pop > a, .menu-pop > button { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; text-align: left; font-size: 14px; color: var(--ink); text-decoration: none; cursor: pointer; }
+.menu-pop > a:hover, .menu-pop > button:hover:not(:disabled) { background: var(--sf2); }
+.menu-pop > button:disabled { opacity: .45; cursor: not-allowed; }
+.menu-pop .danger { color: var(--acct); }
+.menu-pop hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+.watch-box { width: min(1040px, 100%); background: var(--sf); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; margin: auto; }
+.watch-box video { width: 100%; max-height: 72vh; border-radius: 10px; background: #000; }
+@media (max-width: 900px) {
+  .top-actions .pill-btn .lbl { max-width: 96px; }
+  .top-actions .watch-btn .lbl { display: none; }
+  .pop-scrim { background: rgba(0,0,0,.55); }
+  .pop { position: fixed; top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 80vh; border-radius: 20px 20px 0 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .menu-pop { width: auto; }
+}
+
+/* ---- Final UI pass (3 design audits, Dec 2026): one red signal, one frame, full-height panes, tablet overlay ---- */
+/* Red only for what is waiting or running: everything else neutral. */
+.brand .dot { background: var(--ink); }
+.rail .round-n, .menu-pop .danger { color: var(--ink2); }
+.steppanel .picked { border-left-color: var(--ink); }
+.stat.hot b { color: var(--ink); }
+.hbar.lead .fill, .meter-studio { background: var(--ink); }
+.btn.red { background: var(--inv); border-color: var(--inv); color: var(--oninv); }
+.btn:disabled, .btn.red:disabled, .btn.inv:disabled { opacity: .4; cursor: not-allowed; filter: none; }
+/* One page frame for Templates, YouTube and Setup. */
+.page, .page.wide { max-width: 1200px; }
+/* Header: one row, nav centred on the wordmark; power is a quiet icon. */
+.top { flex-wrap: nowrap; }
+.top-l { flex-wrap: nowrap; min-width: 0; }
+.nav { align-items: center; }
+.nav a { display: inline-flex; align-items: center; min-height: 40px; }
+.top-r > .round.more { border-color: transparent; color: var(--ink2); }
+.top-r > .round.more:hover { color: var(--ink); background: var(--sf2); }
+@media (max-width: 1199px) { .top-title { display: none; } .top-l { gap: 18px; } .top-actions .pill-btn .lbl { max-width: 120px; } }
+/* Panes run the full height, so their edges never stop half way. */
+@media (min-width: 901px) {
+  .video > .rail, .video > .steppanel { height: calc(100vh - var(--toph, 73px)); max-height: none; }
+  .step.sel { background: var(--sf2); box-shadow: none; outline: 0; }
+  .steppanel > .btn, .steppanel > button.btn { align-self: flex-start; }
+}
+/* Laptop and tablet widths: the step opens over the chat (no third column squeezing it). */
+@media (min-width: 901px) and (max-width: 1279px) {
+  .video > .steppanel { position: fixed; right: 0; top: var(--toph, 73px); bottom: 0; width: min(460px, 56vw); z-index: 41; background: var(--sf); box-shadow: var(--shadow); border-left: 1px solid var(--line); }
+  .video > .steppanel .job { background: var(--bg); }
+  .video .sheet-scrim { display: block; position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.45); }
+  .video > .lane-grip { display: none; }
+  .video.pane-open > .rail { flex-basis: calc(var(--rail-w, 250px) + 60px); }
+}
+/* Chat text: tables and file names that read cleanly at any width. */
+.claude .md table { display: block; overflow-x: auto; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+.claude .md th { text-align: left; font-weight: 600; }
+.claude .md th, .claude .md td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.claude .md td code, .claude .md th code { white-space: nowrap; }
+/* Popovers and sheets sit above the page. */
+.pop { background: var(--sf2); border-color: var(--ls); box-shadow: 0 16px 40px rgba(0,0,0,.6); }
+.run-pop .job { background: var(--sf); }
+.pop-head { display: none; }
+@media (max-width: 900px) {
+  .pop { padding: 8px 16px max(16px, env(safe-area-inset-bottom)); }
+  .pop::before { content: ''; align-self: center; width: 36px; height: 4px; border-radius: 2px; background: var(--ls); margin: 4px 0 4px; flex: none; }
+  .pop-head { display: flex; justify-content: space-between; align-items: center; }
+  .menu-pop > a, .menu-pop > button { min-height: 48px; }
+}
+/* Phone step strip: padded, so the first step is not against the edge. */
+@media (max-width: 900px) { .rail { padding: 8px 16px; scroll-padding-inline: 16px; } }
+/* Templates: the same filled cards as everywhere else. */
+.tpl-card { background: var(--sf); border-color: transparent; }
+.tpl-card p { font-size: 14px; line-height: 1.5; }
+/* YouTube: release times as cards on phones; empty money bar hidden. */
+@media (max-width: 700px) {
+  table.t.stack thead { display: none; }
+  table.t.stack, table.t.stack tbody { display: block; }
+  table.t.stack tr { display: flex; flex-direction: column; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  table.t.stack td { display: block; border: 0; padding: 0 !important; }
+  table.t.stack td .row { flex-wrap: wrap; }
+}
+table.t th { white-space: nowrap; }
+/* Selects: a chevron like the rest of the app, one width. */
+select.input, .setup-body select { appearance: none; -webkit-appearance: none; padding-right: 34px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a6a6a6' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+.setup-body select { min-width: 220px; }
+@media (max-width: 600px) { .setup-body select { width: 100%; min-width: 0; } }
+/* Text areas inside cards use the input surface, not a black hole. */
+.card textarea, .todo-row textarea { background: var(--sf2); border-color: var(--line); }
+/* Phone header: the wordmark instead of a lone dot. */
+@media (max-width: 767px) { .brand b { display: inline; font-size: 16px; } .brand .dot { display: none; } .top { padding: 10px 12px; gap: 8px; } .top-l { gap: 10px; } }
+@media (max-width: 380px) { .brand b { display: none; } .brand .dot { display: inline-block; } }
