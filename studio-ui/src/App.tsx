@@ -116,6 +116,7 @@ export function App() {
                   {power.working ? <span style={{color: 'var(--acct)'}}>Working now: {power.working}</span> : null}
                   {!power.launcher ? <span className="muted" style={{textTransform: 'none', letterSpacing: 0}}>Tip: run <code>vp studio service install</code> once, so it starts at login and has a Start page.</span> : null}
                 </div>
+                {power.launcher && !ws?.client?.remote ? <a role="menuitem" href={`${power.launcher}/setup`}>Workspaces and setup</a> : null}
                 {power.canRestart ? <button role="menuitem" onClick={() => act('restart')}>Restart studio</button> : null}
                 {ws?.client?.remote ? <span className="muted sm" style={{cursor: 'default'}}>Stop is on the studio computer only, so a phone can't leave it stopped.</span> : <button role="menuitem" onClick={() => act('stop')}>Stop studio</button>}
               </div>

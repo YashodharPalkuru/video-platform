@@ -7,15 +7,19 @@
  *   POST /__launcher/start | stop | restart  from this computer only
  * The studio's own Restart and Stop exit it with RESTART_CODE (start it again) or 0 (leave it stopped). A studio that
  * crashes is started again after a short wait (not more than 5 times in 2 minutes).
- *   vp studio launcher --workspace <dir> [--port 4330] [--lan] [--no-autostart]
+ * Which workspace it opens, and the setup before the first start, are on its setup page (cli/studio-setup-page.ts).
+ *   vp studio launcher [--workspace <dir>] [--port 4330] [--lan] [--no-autostart]
  */
 import {spawn, type ChildProcess} from 'node:child_process';
-import {createWriteStream} from 'node:fs';
+import {createWriteStream, existsSync, mkdirSync} from 'node:fs';
 import {createServer, request} from 'node:http';
 import {randomBytes} from 'node:crypto';
 import {join} from 'node:path';
 import {RESTART_CODE, SERVICE_ENV} from '../src/studio/service';
 import {hostName, isLoopbackAddr} from '../src/host/remote';
+import {configFile, readConfig} from '../src/studio/workspaces';
+import {setupAction, setupPage, setupState} from './studio-setup-page';
+import {dirname} from 'node:path';
 
 /** Set in the studio's environment when it runs behind the launcher: the path of the launcher's controls. */
 export const LAUNCHER_ENV = 'VP_STUDIO_LAUNCHER';
@@ -50,6 +54,7 @@ export const launcherPage = (o: {running: boolean; starting: boolean; port: numb
   <div class="state"><span class="dot${o.starting ? ' on' : ''}"></span><span id="s">${o.starting ? 'Starting…' : o.running ? 'Running' : 'Stopped'}</span></div>
   ${o.here ? `<button id="go"${o.starting ? ' disabled' : ''}>${o.starting ? 'Starting…' : 'Start studio'}</button>` : '<p>Start it on the studio computer: open this address there and press Start studio. This page opens the studio once it runs.</p>'}
   ${o.lastExit ? `<p>Last stop: ${o.lastExit}</p>` : ''}
+  ${o.here ? '<p><a href="/__launcher/setup" style="color:inherit">Workspaces and setup</a></p>' : ''}
   ${o.here ? `<p>This address is always here while this computer is on: the studio when it runs, this page when it is stopped. Log: <code>${o.log}</code></p>` : ''}
 </main>
 <script>
@@ -69,9 +74,12 @@ export const launcherPage = (o: {running: boolean; starting: boolean; port: numb
 </body></html>
 `;
 
-export const runLauncher = (o: {node: string; vp: string; workspace: string; port: number; lan: boolean; autostart: boolean}) => {
+export const runLauncher = (o: {node: string; vp: string; port: number; lan: boolean; autostart: boolean}) => {
+  /** The workspace the studio opens: the one picked on the setup page. */
+  const ws = () => { const c = readConfig().current; return c && existsSync(c) ? c : undefined; };
   const inner = innerPort(o.port), secret = randomBytes(18).toString('base64url');
-  const log = join(o.workspace, '.studio.log');
+  const log = join(dirname(configFile()), 'studio.log');
+  mkdirSync(dirname(log), {recursive: true});
   const out = createWriteStream(log, {flags: 'a'});
   // The service sends this process's output to the same log, so write each line once.
   const say = (m: string) => { const l = `[launcher ${new Date().toISOString()}] ${m}\n`; if (process.env[SERVICE_ENV] === '1') process.stdout.write(l); else { out.write(l); process.stdout.write(l); } };
@@ -85,12 +93,13 @@ export const runLauncher = (o: {node: string; vp: string; workspace: string; por
   const watchReady = async () => { for (let i = 0; i < 120 && child && !ready; i++) { if (await probe()) { ready = true; say(`studio ready on port ${o.port}`); return; } await new Promise((r) => setTimeout(r, 500)); } };
 
   const start = () => {
-    if (child) return;
+    const workspace = ws();
+    if (child || !workspace) return;
     ready = false; startedAt = new Date().toISOString();
-    const args = [o.vp, 'studio', '--workspace', o.workspace, '--port', String(inner), ...(o.lan ? ['--lan'] : [])];
+    const args = [o.vp, 'studio', '--workspace', workspace, '--port', String(inner), ...(o.lan ? ['--lan'] : [])];
     say(`starting the studio: ${args.slice(1).join(' ')}`);
     const viaService = process.env[SERVICE_ENV] === '1';
-    const c = spawn(o.node, args, {cwd: o.workspace, env: {...process.env, [SERVICE_ENV]: '1', [LAUNCHER_ENV]: LAUNCHER_PATH, [PROXY_ENV]: secret, [PUBLIC_PORT_ENV]: String(o.port)}, stdio: viaService ? ['ignore', 'inherit', 'inherit'] : ['ignore', 'pipe', 'pipe']});
+    const c = spawn(o.node, args, {cwd: workspace, env: {...process.env, [SERVICE_ENV]: '1', [LAUNCHER_ENV]: LAUNCHER_PATH, [PROXY_ENV]: secret, [PUBLIC_PORT_ENV]: String(o.port)}, stdio: viaService ? ['ignore', 'inherit', 'inherit'] : ['ignore', 'pipe', 'pipe']});
     if (!viaService) { c.stdout?.pipe(out, {end: false}); c.stderr?.pipe(out, {end: false}); }
     child = c;
     c.on('exit', (code, sig) => {
@@ -120,10 +129,26 @@ export const runLauncher = (o: {node: string; vp: string; workspace: string; por
     const json = (code: number, v: unknown) => { res.writeHead(code, {'content-type': 'application/json', 'cache-control': 'no-store'}); res.end(JSON.stringify(v)); };
     if (url.pathname.startsWith(`${LAUNCHER_PATH}/`)) {
       const what = url.pathname.slice(LAUNCHER_PATH.length + 1);
-      if (what === 'status' && req.method === 'GET') return json(200, {running: !!child, starting: !!child && !ready, ready, port: o.port, pid: child?.pid, startedAt, lastExit});
-      if (req.method !== 'POST') return json(404, {error: 'status, start, stop or restart'});
+      if (what === 'status' && req.method === 'GET') return json(200, {running: !!child, starting: !!child && !ready, ready, port: o.port, pid: child?.pid, startedAt, lastExit, workspace: ws() ?? null});
       if (!here || (req.headers.origin && !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.origin))) return json(403, {error: 'only on the studio computer'});
-      if (what === 'start') { crashes = []; start(); return json(200, {ok: true}); }
+      if (what === 'setup' && req.method === 'GET') { res.writeHead(200, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'}); return res.end(setupPage()); }
+      if (what === 'state' && req.method === 'GET') return json(200, setupState(!!child));
+      try {
+        if (what === 'repos' && req.method === 'GET') return json(200, await setupAction('repos', {}, async () => {}));
+        if (req.method === 'POST' && ['workspace', 'clone', 'install'].includes(what)) {
+          let raw = ''; for await (const c of req) { raw += c; if (raw.length > 1e5) throw new Error('too large'); }
+          const body = raw ? JSON.parse(raw) : {};
+          // Another workspace: the studio opens it now if it was running (it asks first in the page if work is running).
+          const busy = () => new Promise<string | undefined>((ok) => {
+            if (!ready) return ok(undefined);
+            const r = request({host: '127.0.0.1', port: inner, path: '/api/studio', headers: {'x-vp-studio': '1'}, timeout: 3000}, (res) => { let t = ''; res.on('data', (c) => (t += c)); res.on('end', () => { try { ok(JSON.parse(t).working); } catch { ok(undefined); } }); });
+            r.on('error', () => ok(undefined)); r.end();
+          });
+          return json(200, await setupAction(what, body, async () => { if (child) { say(`workspace: ${ws()}`); await stop(); start(); } }, busy));
+        }
+      } catch (e) { return json(400, {error: (e as Error).message}); }
+      if (req.method !== 'POST') return json(404, {error: 'status, setup, state, start, stop or restart'});
+      if (what === 'start') { crashes = []; if (!ws()) return json(409, {error: 'add a workspace first'}); start(); return json(200, {ok: true}); }
       if (what === 'stop') { await stop(); return json(200, {ok: true}); }
       if (what === 'restart') { await stop(); start(); return json(200, {ok: true}); }
       return json(404, {error: 'start, stop or restart'});
@@ -133,6 +158,7 @@ export const runLauncher = (o: {node: string; vp: string; workspace: string; por
       res.writeHead(503, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'});
       res.end(launcherPage({running: !!child, starting: !!child && !ready, port: o.port, lastExit, log, here}));
     };
+    if (!ws() && here && !url.pathname.startsWith('/api/')) { res.writeHead(200, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'}); return res.end(setupPage()); }
     if (!ready) return down();
     // Through to the studio, with the visitor's address (its access rules use it) under the secret only the studio knows.
     const headers = {...req.headers};

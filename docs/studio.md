@@ -68,6 +68,22 @@ vp studio service install --workspace <dir> --port 4330 [--lan]
 
 The service (macOS: a launchd agent; Linux: a systemd user unit) runs a small **launcher** at login that holds the studio's address (here 4330) and runs the studio behind it on a private port (4330 + 10000), passing every request through. While the studio runs, the address is the studio; while it is stopped, the same address shows **Start studio** on this computer (phones see that it is stopped: Stop is on the studio computer only). The studio page's own banner has Start studio too, on this computer. A studio that crashes is started again; Stop leaves it stopped. Also `vp studio service status | start | stop | restart | uninstall`, and a "Video Studio" launcher on the Desktop.
 
+### A new computer
+
+One command in Terminal sets up a Mac or Linux computer:
+
+```
+curl -fsSL https://raw.githubusercontent.com/YashodharPalkuru/video-platform/main/scripts/install.sh | bash
+```
+
+It installs Homebrew (macOS; it asks for your password), Node.js 22, git and the GitHub CLI, puts the platform in `~/video-platform`, installs its packages and the background service, and opens http://localhost:4330. That page (also **Workspaces and setup** in the studio's power menu, on this computer) does the rest:
+
+1. **Workspace**: add a folder (made if it is not there) or open one you used before. The list is kept in `~/.config/video-platform/studio.json`. Opening another while the studio runs restarts it there, unless Claude or a job is working.
+2. **Channels**: clone a channel repo from your GitHub (`gh auth login` once), which also runs its npm install and lists it in `workspace.yaml`.
+3. **Programs**: what the studio needs, with Install for ffmpeg, Python and Claude Code.
+
+Then Start studio, and in the studio's Setup: sign in to Claude, add the ElevenLabs key, connect YouTube.
+
 ## Claude and billing
 
 The studio runs Claude Code headless (`claude -p`) on your machine, signed in with your Claude plan. `--bare` is
