@@ -71,7 +71,8 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
   const waitingStep = lastClaude?.status === 'done' ? lastClaude.blocks?.find((b) => b.kind === 'pick' && !b.picked) : undefined;
   const lastRound = v.chat.messages.map((m) => !!m.round).lastIndexOf(true);
   const round = v.chat.messages.filter((m) => m.round).length + 1;
-  const done = v.steps.filter((s) => s.state === 'done' && !s.stale).length;
+  // Steps behind the current one: the bar and "Step N of M" agree.
+  const done = (() => { const k = v.steps.findIndex((x) => x.state !== 'done' || x.stale); return k < 0 ? v.steps.length : k; })();
   const comment = (t: string) => { setAbout(t); setTimeout(() => document.getElementById('msg')?.focus(), 50); };
 
   return (

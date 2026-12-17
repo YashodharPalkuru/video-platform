@@ -21,7 +21,7 @@ type Off = (section: ToDoSection) => void;
 const SECTION_NAMES: Record<ToDoSection, string> = {release: 'Release', upload: 'Upload', reply: 'Comments', inYouTube: 'Do in YouTube'};
 /** A section's own switch, in its header: the whole kind of to-do goes away until turned on below the list. */
 const OffBtn = ({section, off}: {section: ToDoSection; off: Off}) =>
-  <button className="btn sm ghost" style={{marginLeft: 'auto'}} title={`Stop showing ${SECTION_NAMES[section]} in To do`} onClick={() => off(section)}>Turn off</button>;
+  <button className="btn sm ghost" style={{marginLeft: 'auto'}} title={`Stop showing ${SECTION_NAMES[section]} in To do`} onClick={() => off(section)}>Hide</button>;
 
 /** Tomorrow at 18:00 on this device: the default first release time. */
 const tomorrowEvening = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(18, 0, 0, 0); return d.toISOString(); };
@@ -250,10 +250,11 @@ function Replies({channel, r, reload, skip, off}: {channel: string; r: YtToDo['r
           <span className="muted sm">{t.author} · {when(t.at)}</span>
           <div>{t.text}</div>
           <label className="muted sm" htmlFor={`rp-${t.id}`}>{busy === 'd' && !draft[t.id] ? <span className="row" style={{gap: 6, display: 'inline-flex'}}><span className="dot live" />Claude is drafting…</span> : 'Your reply (Claude\'s draft: edit before sending)'}</label>
-          <textarea id={`rp-${t.id}`} className={`input${busy === 'd' && !draft[t.id] ? ' shimmer' : ''}`} rows={3} value={draft[t.id] ?? ''} onChange={(e) => setDraft((d) => ({...d, [t.id]: e.target.value}))} />
+          <textarea id={`rp-${t.id}`} className={`input${busy === 'd' && !draft[t.id] ? ' shimmer' : ''}`} rows={3} placeholder={busy === 'd' && !draft[t.id] ? 'Claude is writing a reply…' : ''} value={draft[t.id] ?? ''} onChange={(e) => setDraft((d) => ({...d, [t.id]: e.target.value}))} />
           <div className="todo-acts" style={{justifyContent: 'flex-start'}}>
+            {busy === 'd' && !draft[t.id] ? null : <>
             <button className="btn sm red" disabled={busy !== null || !(draft[t.id] ?? '').trim()} onClick={() => void run('s', () => api.yt.reply(channel, t.id, draft[t.id]), 'Reply posted').then((ok) => { if (ok) { setK(0); reload(); } })}>Send reply</button>
-            <button className="btn sm" disabled={busy !== null} onClick={() => { asked.current.delete(t.id); setDraft((d) => ({...d, [t.id]: ''})); }}>Draft again</button>
+            <button className="btn sm" disabled={busy !== null} onClick={() => { asked.current.delete(t.id); setDraft((d) => ({...d, [t.id]: ''})); }}>Draft again</button></>}
             <button className="btn sm ghost" onClick={() => { setK(0); skip(todoKey.reply(t.threadId), 'the comment'); }}>Skip</button>
             {list.length > 1 ? <button className="btn sm ghost" onClick={() => setK((x) => (x + 1) % list.length)}>Next</button> : null}
             <a className="btn sm ghost" href={`https://www.youtube.com/watch?v=${t.videoId}&lc=${t.id}`} target="_blank" rel="noreferrer">Heart or pin <Icon name="ext" size={13} /></a>

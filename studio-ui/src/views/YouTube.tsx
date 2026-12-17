@@ -91,6 +91,7 @@ function Releases({channel, onQuota}: {channel: string; onQuota: (q: Quota) => v
   const [err, setErr] = useState<string | null>(null);
   const [edit, setEdit] = useState<Record<string, string>>({}); // videoId -> datetime-local value ('' = cancel)
   const [busy, setBusy] = useState(false);
+  const [pick, setPick] = useState<Record<string, boolean>>({});
   const [spread, setSpread] = useState<string | null>(null);
   const [every, setEvery] = useState(24); const [first, setFirst] = useState(24);
   const load = useCallback(() => api.yt.releases(channel).then((r) => { setRows(r.rows); setErr(r.error ?? null); onQuota(r.quota); }, (e) => setErr(errText(e))), [channel]);
@@ -141,15 +142,20 @@ function Releases({channel, onQuota}: {channel: string; onQuota: (q: Quota) => v
         </td>
         <td>{canSchedule && r.publishAt && r.privacy === 'private' ? <span className="mono sm muted">Scheduled</span> : <StateBadge privacy={r.privacy} publishAt={r.publishAt} stale={r.stale} />}</td>
         <td>
-          {canSchedule ? (
+          {canSchedule && !(v! in edit) && !pick[v!] ? (
+            <span style={{display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'nowrap'}}>
+              <span style={{fontSize: 13, whiteSpace: 'nowrap'}}>{r.publishAt && r.privacy === 'private' ? when(r.publishAt) : 'Not set'}</span>
+              <button className="btn sm ghost" onClick={() => setPick((x) => ({...x, [v!]: true}))}>{r.publishAt && r.privacy === 'private' ? 'Change' : 'Set time'}</button>
+            </span>
+          ) : canSchedule ? (
             <span style={{display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'nowrap'}}>
               <input type="datetime-local" className="input" style={{padding: '6px 8px', fontSize: 13, width: 'auto'}} value={val} aria-label={`Release time for ${r.title}`}
                 onChange={(e) => setEdit((x) => ({...x, [v!]: e.target.value}))} />
-              {r.publishAt && r.privacy === 'private' ? <button className="btn sm ghost" title="Cancel the schedule (stays private)" onClick={() => setEdit((x) => ({...x, [v!]: ''}))}>Cancel</button> : null}
             </span>
           ) : r.privacy === 'public' ? <span className="muted" style={{fontSize: 13}}>{when(r.publishedAt)}</span> : <span className="muted" style={{fontSize: 13}}>Upload from the video page</span>}
         </td>
         <td style={{textAlign: 'right', whiteSpace: 'nowrap'}}>
+          {canSchedule && r.publishAt && r.privacy === 'private' ? <button className="btn sm ghost" title="Cancel the schedule (stays private)" onClick={() => setEdit((x) => ({...x, [v!]: ''}))}>Cancel release</button> : null}
           {v && r.privacy !== 'public' ? <button className="btn sm" disabled={busy} onClick={() => goPublic(r)}>Go public now</button> : null}
           {v ? <a className="btn sm ghost" href={`https://studio.youtube.com/video/${v}/edit`} target="_blank" rel="noreferrer" title="Open in YouTube Studio"><Icon name="ext" size={13} /></a> : null}
         </td>

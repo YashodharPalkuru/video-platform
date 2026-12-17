@@ -910,3 +910,26 @@ input[type="datetime-local"].input { color-scheme: light dark; background: var(-
 .tpl-card.tpl-new { align-self: stretch; justify-content: center; }
 .rail-title { display: none; }
 @media (min-width: 901px) and (max-width: 1199px) { .rail-title { display: block; padding: 4px 12px 10px; font: 600 16px/1.3 'Space Grotesk', Inter, sans-serif; flex: none; } }
+/* ---- Audit round 7 ---- */
+/* The header (and its menus) sits above the chat. */
+.top { z-index: 45; }
+/* Tablet: the video's title at the top of the steps, never cut. */
+.rail-title { height: auto !important; max-height: none !important; overflow: visible !important; line-height: 1.35; white-space: normal; }
+/* Popovers: no dim behind them on larger screens, in either theme; a clear edge instead. */
+@media (min-width: 901px) { .pop-scrim, [data-theme="light"] .pop-scrim { background: transparent !important; } }
+/* Dashboard: cards keep their own height. */
+.dash-two { align-items: start !important; }
+/* Templates: a full-width grid; the new tile is a compact row. */
+.tpl-grid { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)) !important; }
+.tpl-card.tpl-new { align-self: start !important; min-height: 0 !important; }
+/* Setup: the selected section is solid. */
+[data-theme="light"] .setup-nav a.on, [data-theme="light"] .setup-nav button.on, [data-theme="light"] .setup-nav [aria-current="page"] { background: var(--ink) !important; color: var(--bg) !important; }
+/* Phone: a lighter video header; Turn off stays on the section's row; the step strip shows it scrolls. */
+@media (max-width: 900px) {
+  body:has(.video) .top .brand b { display: none; }
+  .rail { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%); scroll-padding-inline: 40px; }
+  .yt-tabs, .setup-nav { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+  .sec-h, .todo-sec > .row:first-child { flex-wrap: nowrap !important; }
+}
+.yt-shimmer, textarea.shimmer::placeholder { color: var(--ink2); }
+@media (max-width: 900px) { .todo-group > header { display: flex; flex-wrap: nowrap !important; align-items: baseline; gap: 8px; } .todo-group > header > .muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
