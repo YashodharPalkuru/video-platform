@@ -58,9 +58,12 @@ export const tailscaleState = (port: number) => {
   const ts = installed ? tailscaleInfo(port) : null;
   const svc = serviceState();
   const url = ts?.served;
+  // Which account and sign-in the other devices must use: the same as this computer's (from Tailscale's own status).
+  let via: string | undefined;
+  if (ts) { try { const s = JSON.parse(spawnSync(ts.bin, ['status', '--json'], {encoding: 'utf8', timeout: 8000}).stdout); const pic = String(s?.User?.[String(s?.Self?.UserID)]?.ProfilePicURL ?? ''); via = /googleusercontent/.test(pic) ? 'Google' : /githubusercontent|github\.com/.test(pic) ? 'GitHub' : /apple/.test(pic) ? 'Apple' : /microsoft|live\.com/.test(pic) ? 'Microsoft' : undefined; } catch { /* unknown */ } }
   // The QR opens the hosted setup page with the address in its #fragment (never sent to a server): the phone keeps it.
-  const link = url ? `${process.env.VP_STUDIO_SETUP_URL ?? 'https://yashodharpalkuru.github.io/studio-setup/'}#studio=${encodeURIComponent(url)}` : undefined;
-  return {installed, signedIn: !!ts?.online, host: ts?.host, owner: ts?.owner, url, link, qr: link ? renderSVG(link, {border: 2, pixelSize: 5}) : undefined,
+  const link = url ? `${process.env.VP_STUDIO_SETUP_URL ?? 'https://yashodharpalkuru.github.io/studio-setup/'}#${new URLSearchParams({studio: url, ...(ts?.owner ? {account: ts.owner} : {}), ...(via ? {via} : {})})}` : undefined;
+  return {installed, signedIn: !!ts?.online, host: ts?.host, owner: ts?.owner, via, url, link, qr: link ? renderSVG(link, {border: 2, pixelSize: 5}) : undefined,
     on: !!svc.spec?.remote, service: svc.installed, os: hostOs(), enable: ts?.served ? undefined : enableLink};
 };
 
