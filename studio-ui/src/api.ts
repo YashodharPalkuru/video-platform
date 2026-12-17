@@ -1,6 +1,6 @@
 /** Typed client for the vp studio server (cli/studio.ts). Every write sends x-vp-studio, which the server requires. */
 import type {PanelView} from '../../src/studio/extension';
-import type {ImagesBoard, SeriesSummary, VideoName} from '../../src/studio/api-types';
+import type {ImagesBoard, SeriesSummary, StorageInfo, Template, TemplateSummary, VideoName} from '../../src/studio/api-types';
 import type {ChannelDraft, PanelRef, Analytics, ChannelProfile, ChannelSettings, ChatState, KeyStatus, Models, NewChannel, RemoteInfo, SetupInfo, StepDetail, ToolJob, VideoView, WorkspaceInfo, StudioInfo} from '../../src/studio/api-types';
 
 export class ApiError extends Error {}
@@ -18,6 +18,15 @@ const v = (ch: string, slug: string) => `${c(ch)}/videos/${enc(slug)}`;
 export const api = {
   workspace: () => call<WorkspaceInfo>('GET', '/api/workspace'),
   studio: () => call<StudioInfo>('GET', '/api/studio'),
+  templates: () => call<{templates: TemplateSummary[]}>('GET', '/api/templates'),
+  template: (id: string) => call<Template>('GET', `/api/templates/${encodeURIComponent(id)}`),
+  saveTemplate: (id: string, text: string) => call<Template>('PUT', `/api/templates/${encodeURIComponent(id)}`, {text}),
+  newTemplate: (text: string, video?: {channel: string; slug: string}) => call<Template>('POST', '/api/templates', {text, video}),
+  draftTemplate: (o: {brief?: string; template?: string; channel?: string; style?: string; video?: {channel: string; slug: string}}) => call<{text: string}>('POST', '/api/templates/draft', o),
+  templateFile: (id: string, p: string) => `/api/templates/${encodeURIComponent(id)}/file?p=${encodeURIComponent(p)}`,
+  storage: () => call<StorageInfo>('GET', '/api/storage'),
+  setStorage: (dir: string | null, auto?: boolean) => call<StorageInfo>('PUT', '/api/storage', {dir, auto}),
+  archive: (ch: string, slug: string, restore?: boolean) => call<{ok: boolean; job: ToolJob}>('POST', `/api/channels/${encodeURIComponent(ch)}/videos/${encodeURIComponent(slug)}/archive`, {restore}),
   studioAction: (what: 'restart' | 'stop', force?: boolean) => call<{ok: boolean}>('POST', `/api/studio/${what}`, {force}),
   setup: (fresh?: boolean) => call<SetupInfo>('GET', `/api/setup${fresh ? '?fresh=1' : ''}`),
   remote: () => call<RemoteInfo>('GET', '/api/remote'),
@@ -45,7 +54,7 @@ export const api = {
   saveInstructions: (ch: string, text: string) => call<{ok: boolean}>('PUT', `${c(ch)}/instructions`, {text}),
   setKey: (ch: string, name: string, value: string) => call<{keys: KeyStatus[]}>('PUT', `${c(ch)}/keys/${enc(name)}`, {value}),
   analytics: (ch: string, video?: string) => call<Analytics>('GET', `${c(ch)}/analytics${video ? `?video=${enc(video)}` : ''}`),
-  newVideo: (ch: string, text: string, instructions?: string, name?: {title: string; slug: string; series?: string; episode?: number}) => call<{slug: string; warning?: string}>('POST', `${c(ch)}/videos`, {text, instructions, ...name, tz: tz()}),
+  newVideo: (ch: string, text: string, instructions?: string, name?: {title: string; slug: string; series?: string; episode?: number; template?: string}) => call<{slug: string; warning?: string}>('POST', `${c(ch)}/videos`, {text, instructions, ...name, tz: tz()}),
   nameVideo: (ch: string, text: string, instructions?: string, series?: string) => call<VideoName>('POST', `${c(ch)}/video-name`, {text, instructions, series}),
   series: (ch: string) => call<{series: SeriesSummary[]}>('GET', `${c(ch)}/series`),
   newSeries: (ch: string, title: string) => call<SeriesSummary>('POST', `${c(ch)}/series`, {title}),

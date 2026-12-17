@@ -1,15 +1,17 @@
 /** Hash routes, so a reload or a shared link lands on the same place: #/<channel>/<video>, #/_setup, #/_analytics. */
 import {useEffect, useState} from 'react';
 
-export type Route = {channel?: string; slug?: string; page?: 'setup' | 'analytics' | 'new-channel'};
+export type Route = {channel?: string; slug?: string; page?: 'setup' | 'analytics' | 'new-channel' | 'templates'; template?: string};
 const parse = (): Route => {
-  const [a, b] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+  const [a, b, c, d] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+  // #/_templates, #/_templates/<id>, #/_templates/_new, #/_templates/_from/<channel>/<video>
+  if (a === '_templates') return b === '_from' ? {page: 'templates', template: '_from', channel: c, slug: d} : {page: 'templates', template: b || undefined};
   if (a === '_setup') return {page: 'setup', channel: b || undefined};
   if (a === '_analytics') return {page: 'analytics', channel: b || undefined};
   if (a === '_new') return {page: 'new-channel'};
   return {channel: a || undefined, slug: b || undefined};
 };
-export const href = (r: Route) => '#/' + (r.page ? [r.page === 'new-channel' ? '_new' : `_${r.page}`, r.channel] : [r.channel, r.slug]).filter(Boolean).map((x) => encodeURIComponent(x!)).join('/');
+export const href = (r: Route) => '#/' + (r.page === 'templates' ? ['_templates', r.template, ...(r.template === '_from' ? [r.channel, r.slug] : [])] : r.page ? [r.page === 'new-channel' ? '_new' : `_${r.page}`, r.channel] : [r.channel, r.slug]).filter(Boolean).map((x) => encodeURIComponent(x!)).join('/');
 export const go = (r: Route) => { if (location.hash !== href(r)) location.hash = href(r); };
 export const useRoute = () => {
   const [r, set] = useState(parse);
