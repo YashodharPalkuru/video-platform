@@ -3,7 +3,8 @@ import type {PanelView} from '../../src/studio/extension';
 import type {AiKeyInfo, ImagesBoard, SeriesSummary, StorageInfo, Template, TemplateSummary, VideoName} from '../../src/studio/api-types';
 import type {ChannelDraft, PanelRef, Analytics, ChannelProfile, ChannelSettings, ChatState, KeyStatus, Models, NewChannel, RemoteInfo, SetupInfo, StepDetail, ToolJob, VideoView, WorkspaceInfo, StudioInfo} from '../../src/studio/api-types';
 
-import type {LiveVideo, ReleaseRow, Thread, TodoItem, Chapter, VideoEdits, Reach} from '../../src/youtube/manage';
+import type {LiveVideo, ReleaseRow, Thread, TodoItem, Chapter, VideoEdits, Reach, ToDo, Suggestions, Suggestion} from '../../src/youtube/manage';
+export type {ToDo, Suggestions, Suggestion};
 
 export class ApiError extends Error {}
 export type Quota = {day: string; units: number; uploads: number; left: {units: number; uploads: number}; limit: number};
@@ -99,6 +100,12 @@ export const api = {
   stopJob: (id: string) => call<{ok: boolean}>('POST', `/api/jobs/${enc(id)}/stop`, {}),
   yt: {
     quota: (ch: string) => call<Quota>('GET', `${c(ch)}/youtube/quota`),
+    todo: (ch: string) => call<YtToDo>('GET', `${c(ch)}/youtube/todo`),
+    dashboard: (ch: string) => call<YtDashboard>('GET', `${c(ch)}/youtube/dashboard`),
+    suggest: (ch: string) => call<Suggestions>('POST', `${c(ch)}/youtube/suggest`, {}),
+    lesson: (ch: string, text: string, slug?: string) => call<{ok: true; file: string}>('POST', `${c(ch)}/youtube/lesson`, {text, ...(slug ? {slug} : {})}),
+    pull: (ch: string) => call<{ok: true; job: ToolJob}>('POST', `${c(ch)}/youtube/pull`, {}),
+    numbers: (ch: string, slug: string) => call<YtNumbers>('GET', `${v(ch, slug)}/youtube/numbers`),
     releases: (ch: string, live = true) => call<{rows: ReleaseRow[]; error?: string; quota: Quota}>('GET', `${c(ch)}/youtube/releases${live ? '' : '?live=0'}`),
     schedule: (ch: string, items: {videoId: string; publishAt?: string | null; privacy?: 'private' | 'unlisted' | 'public'}[]) =>
       call<{done: {videoId: string; privacy: string; publishAt?: string}[]; failed: {videoId: string; error: string}[]; quota: Quota}>('POST', `${c(ch)}/youtube/schedule`, {items}),
@@ -138,9 +145,21 @@ export const api = {
     draftTranslation: (ch: string, slug: string, lang: string) => call<{title: string; description: string}>('POST', `${v(ch, slug)}/youtube/translation-draft`, {lang}),
     sendTranslations: (ch: string, slug: string) => call<{done: string[]}>('POST', `${v(ch, slug)}/youtube/translations`, {}),
     chapters: (ch: string, slug: string) => call<{chapters: Chapter[]; description: string}>('POST', `${v(ch, slug)}/youtube/chapters`, {}),
-    todo: (ch: string, slug: string, id: string, done: boolean, lang?: string) => call<{ok: true}>('POST', `${v(ch, slug)}/youtube/todo`, {id, done, ...(lang ? {lang} : {})}),
+    tick: (ch: string, slug: string, id: string, done: boolean, lang?: string) => call<{ok: true}>('POST', `${v(ch, slug)}/youtube/todo`, {id, done, ...(lang ? {lang} : {})}),
     dub: (ch: string, slug: string, lang: string) => call<{job: ToolJob}>('POST', `${v(ch, slug)}/youtube/dub`, {lang}),
   },
   /** URL of a channel file (images, audio, video: served with Range support). */
   file: (ch: string, path: string, bust?: number | string) => `${c(ch)}/file?path=${enc(path)}${bust ? `&t=${bust}` : ''}`,
 };
+
+export type YtToDo = ToDo & {connected: boolean; error?: string; quota: Quota};
+export type YtDashVideo = {slug: string; kind: 'video' | 'short'; title: string; videoId: string; lang: string; shortId?: string; privacy?: string; publishAt?: string; publishedAt?: string;
+  views?: number; thumbnail?: string; impressions?: number; ctr?: number; days?: number; avgViewPct?: number};
+export type YtDashboard = {
+  totals: {views: number; subscribers?: number; subscribersGained?: number; impressions?: number; ctr?: number; avgViewPct?: number};
+  videos: YtDashVideo[]; live: boolean; reach: {started: string | null; checkedAt: string | null; files: number} | null;
+  suggestions?: Suggestions; suggestionsStale: boolean; error?: string; quota: Quota;
+};
+export type YtNumbers = {slug: string; title: string; day?: number; metrics?: Record<string, number>; retention?: {ratio: number; t: number; watch: number; relative?: number}[];
+  traffic?: {source: string; views: number; minutes: number}[]; signals?: {dips?: {at: number; to: number; drop: number; scene?: string}[]; ret30?: number | null; topSource?: string | null};
+  reach?: Reach; suggestions: Suggestion[]};

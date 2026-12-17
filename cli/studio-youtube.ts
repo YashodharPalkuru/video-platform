@@ -19,9 +19,10 @@ import {readRecord, writeRecord, studioUrl, type PublishRecord} from '../src/you
 import {parsePack} from '../src/youtube/pack';
 import {publishPaths, sha256File} from '../src/youtube/plan';
 import {costOf, quotaLeft, quotaProblem, readQuota} from '../src/youtube/quota';
-import {addReach, differences, isoSeconds, liveOf, needsReply, reachOf, REACH_REPORT, releaseState, scheduleProblem, staggerTimes, threadOf, tidyChapters, todoFor, updateBody, withChapters, type Chapter, type LiveVideo, type ReleaseRow, type VideoEdits} from '../src/youtube/manage';
+import {addReach, differences, isoSeconds, liveOf, needsReply, reachOf, REACH_REPORT, releaseState, scheduleProblem, toDo, parseSuggestions, suggestionsStale, type Suggestions, staggerTimes, threadOf, tidyChapters, todoFor, updateBody, withChapters, type Chapter, type LiveVideo, type ReleaseRow, type VideoEdits} from '../src/youtube/manage';
 import {DAILY_UNITS, categoryId, CATEGORY_IDS} from '../src/youtube/limits';
 import {listVideos, safePath, videoTitle} from '../src/studio/channels';
+import {explainerFiles} from '../src/explainer/files';
 import type {YouTubeApi} from '../src/youtube/api';
 
 type Http = new (code: number, msg: string) => Error;
@@ -35,6 +36,10 @@ export type YtDeps = {
   startJob: (o: {channel: string; root: string; ch: Channel; slug: string; label: string; args: string[]}) => unknown;
   /** Tests swap the network. */
   api?: (ch: Channel, purpose: 'publish' | 'analytics') => YouTubeApi;
+  /** A video's studio jobs, to show a Short whose upload is already running. */
+  jobs?: (root: string, ch: Channel, slug: string) => {label: string; status: string}[];
+  /** Channel-wide numbers from `vp analytics` (performance/history.csv), for the dashboard. */
+  history?: (root: string, ch: Channel) => {totals: {subscribers?: number; subscribersGained?: number; views28d?: number; avgViewPct?: number}; videos: {slug: string; views?: number; avgViewPct?: number}[]};
 };
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
@@ -206,11 +211,132 @@ export const youtubeRoutes = (d: YtDeps) => {
       `curious not clickbait, no numbering, no emoji, in the video's language. Answer with JSON only: {"chapters":[{"at":0,"title":"..."}]}`;
   };
 
+  const connected = (ch: Channel) => { try { need(ch); return true; } catch { return false; } };
+  const suggestionsFile = (root: string, ch: Channel) => join(root, ch.paths.performance, 'suggestions.json');
+  const readSuggestions = (root: string, ch: Channel): Suggestions | undefined => readJson(suggestionsFile(root, ch));
+
+  /** The To do list (GET youtube/todo): about 3 units (videos.list, channels.list, commentThreads.list). */
+  const todoList = async (root: string, ch: Channel, live: boolean) => {
+    const rel = await releases(root, ch, live);
+    const recs = recordsOf(root, ch);
+    const cut = listVideos(root, ch).map((slug) => {
+      const f = explainerFiles(ch.paths.videos, ch.paths.out, slug, ch.baseLanguage);
+      const cuts: any[] = readJson(join(root, f.cuts))?.cuts ?? [];
+      const jobs = d.jobs?.(root, ch, slug) ?? [];
+      const shorts = cuts.filter((c) => !c.uploaded && existsSync(join(root, f.short(String(c.id))))
+        && !recs.some((r) => r.slug === slug && r.shortId === String(c.id) && Object.values(r.rec.uploads).some((u) => u.videoId))
+        && !jobs.some((j) => j.label === `Upload Short ${c.id}` && j.status === 'done'))
+        .map((c) => {
+          const seconds = Number(c.to) - Number(c.from);
+          return {id: String(c.id), title: String(c.title ?? `Short ${c.id}`), ...(seconds > 0 ? {seconds: Math.round(seconds)} : {}),
+            ...(jobs.some((j) => j.label === `Upload Short ${c.id}` && (j.status === 'running' || j.status === 'queued')) ? {sending: true} : {})};
+        });
+      return {slug, title: videoTitle(join(root, ch.paths.videos, slug), slug), shorts};
+    });
+    const uploads = recs.filter((r) => !r.shortId).flatMap((r) => Object.entries(r.rec.uploads).filter(([, u]) => u.videoId)
+      .map(([lang, u]) => ({slug: r.slug, lang, videoId: u.videoId!, title: rel.rows.find((x) => x.videoId === u.videoId)?.title ?? r.slug, ...(u.todo ? {todo: u.todo} : {}), ...(u.uploadedAt ? {uploadedAt: u.uploadedAt} : {})})));
+    let threads: any[] = []; let replyError: string | undefined;
+    if (live) {
+      try {
+        const y = api(ch); const me = await y.myChannel();
+        const r = await y.commentThreads({channelId: me.id, status: 'published', max: 50});
+        const titles = new Map(rel.rows.filter((x) => x.videoId).map((x) => [x.videoId!, x.title]));
+        threads = r.items.map((t) => threadOf(t, me.id)).map((t) => ({...t, videoTitle: titles.get(t.videoId ?? '') ?? ''}));
+      } catch (e) { replyError = (e as Error).message; }
+    }
+    return {...toDo({rows: rel.rows, cut, uploads, threads, ...(replyError ? {replyError} : {}), multiLanguage: ch.languages.length > 1}),
+      connected: live, ...(rel.error ? {error: rel.error} : {}), quota: quota(ch)};
+  };
+
+  /** The dashboard (GET youtube/dashboard): live views, impressions and click rate, watch numbers, Claude's suggestions. */
+  const dashboard = async (root: string, ch: Channel, live: boolean) => {
+    const rel = await releases(root, ch, live);
+    const hist = d.history?.(root, ch);
+    const reachDir = join(root, ch.paths.performance, 'reach');
+    const agg = new Map<string, {impressions: number; clicks: number; days: Set<string>}>();
+    if (existsSync(reachDir)) for (const f of readdirSync(reachDir).filter((x) => x.endsWith('.csv')).sort()) addReach(agg, readFileSync(join(reachDir, f), 'utf8'));
+    const uploaded = rel.rows.filter((r) => r.videoId);
+    const videos = uploaded.map((r) => {
+      const re = agg.get(r.videoId!); const h = r.kind === 'video' ? hist?.videos.find((x) => x.slug === r.slug) : undefined;
+      return {slug: r.slug, kind: r.kind, title: r.title, videoId: r.videoId!, lang: r.lang, ...(r.shortId ? {shortId: r.shortId} : {}), privacy: r.privacy, ...(r.publishAt ? {publishAt: r.publishAt} : {}),
+        ...(r.publishedAt ? {publishedAt: r.publishedAt} : {}), ...(r.views !== undefined ? {views: r.views} : {}), ...(r.thumbnail ? {thumbnail: r.thumbnail} : {}),
+        ...(re ? reachOf(re) : {}), ...(h?.avgViewPct !== undefined ? {avgViewPct: h.avgViewPct} : {})};
+    });
+    const imp = [...agg.values()].reduce((t, x) => ({impressions: t.impressions + x.impressions, clicks: t.clicks + x.clicks}), {impressions: 0, clicks: 0});
+    const views = videos.reduce((t, v) => t + (v.views ?? 0), 0);
+    const reachJob = readJson(join(reachDir, 'job.json'));
+    const s = readSuggestions(root, ch);
+    return {
+      totals: {views, ...(hist?.totals.subscribers !== undefined ? {subscribers: hist.totals.subscribers} : {}), ...(hist?.totals.subscribersGained !== undefined ? {subscribersGained: hist.totals.subscribersGained} : {}),
+        ...(imp.impressions ? {impressions: imp.impressions, ctr: +(100 * imp.clicks / imp.impressions).toFixed(2)} : {}), ...(hist?.totals.avgViewPct !== undefined ? {avgViewPct: hist.totals.avgViewPct} : {})},
+      videos, live, reach: reachJob ? {started: reachJob.createTime ?? null, checkedAt: reachJob.checkedAt ?? null, files: existsSync(reachDir) ? readdirSync(reachDir).filter((x) => x.endsWith('.csv')).length : 0} : null,
+      ...(s ? {suggestions: s} : {}), suggestionsStale: suggestionsStale(s), ...(rel.error ? {error: rel.error} : {}), quota: quota(ch),
+    };
+  };
+
+  /** Claude reads the numbers and writes up to 3 suggestions for the channel and per video (POST youtube/suggest). */
+  const suggest = async (root: string, ch: Channel) => {
+    const dash = await dashboard(root, ch, connected(ch));
+    const slugs = [...new Set(dash.videos.map((v) => v.slug))];
+    const perVideo = slugs.map((slug) => {
+      const dir = join(root, ch.paths.videos, slug, 'performance');
+      const last = existsSync(dir) ? readdirSync(dir).filter((f) => /^d\d+-[\w-]+\.json$/.test(f) && f.endsWith(`-${ch.baseLanguage}.json`)).sort((a, b) => Number(a.slice(1).split('-')[0]) - Number(b.slice(1).split('-')[0])).pop() : undefined;
+      const a = last ? readJson(join(dir, last)) : undefined;
+      return {slug, ...(a ? {day: a.day, metrics: a.metrics, signals: a.signals, traffic: (a.traffic ?? []).slice(0, 5)} : {})};
+    });
+    const lessons = (() => { try { return readFileSync(join(root, ch.paths.lessons, 'youtube.md'), 'utf8').slice(-3000); } catch { return ''; } })();
+    const prompt = `You coach the owner of the YouTube channel "${ch.name}". From the numbers below, suggest what to change. ` +
+      `Each suggestion: one concrete change ("text", under 120 characters), the number behind it ("why", under 160 characters, quote the number), ` +
+      `and "action": "thumbnail" (try another thumbnail), "release" (publish or space out waiting Shorts), "lesson" (a rule for future scripts or edits), or "none". ` +
+      `Only suggest what the numbers support; with too little data (under about 100 views or no reach data yet) say so in one "none" suggestion instead of guessing. ` +
+      `Do not repeat a lesson the owner already kept.\nAt most 3 for the channel and 3 per video. Answer with JSON only: {"channel":[...],"videos":{"<slug>":[...]}} using these slugs only: ${slugs.join(', ')}.\n\n` +
+      `Channel totals: ${JSON.stringify(dash.totals)}\nVideos and Shorts (views live; impressions and ctr % from the reach report): ${JSON.stringify(dash.videos.map(({thumbnail: _t, ...v}) => v))}\n` +
+      `Per-video analytics (retention signals, drops, traffic): ${JSON.stringify(perVideo).slice(0, 12000)}\nLessons already kept:\n${lessons || 'none'}\nNow: ${now()}.`;
+    const answer = await d.claude(root, prompt).catch((e) => { throw new HttpError(502, (e as Error).message); });
+    let s: Suggestions;
+    try { s = parseSuggestions(answer, slugs); } catch (e) { throw new HttpError(502, (e as Error).message); }
+    mkdirSync(dirname(suggestionsFile(root, ch)), {recursive: true});
+    writeFileSync(suggestionsFile(root, ch), JSON.stringify(s, null, 2) + '\n');
+    return s;
+  };
+
+  /** One video's numbers (GET videos/<slug>/youtube/numbers): the latest `vp analytics` file, reach and suggestions. */
+  const numbers = (root: string, ch: Channel, slug: string) => {
+    const dir = join(root, ch.paths.videos, slug, 'performance');
+    const last = existsSync(dir) ? readdirSync(dir).filter((f) => new RegExp(`^d\\d+-${ch.baseLanguage}\\.json$`).test(f)).sort((a, b) => Number(a.slice(1).split('-')[0]) - Number(b.slice(1).split('-')[0])).pop() : undefined;
+    const a = last ? readJson(join(dir, last)) : undefined;
+    const ids = recordsOf(root, ch).filter((r) => r.slug === slug && !r.shortId).flatMap((r) => Object.values(r.rec.uploads).map((u) => u.videoId).filter(Boolean));
+    const reachDir = join(root, ch.paths.performance, 'reach');
+    const agg = new Map<string, {impressions: number; clicks: number; days: Set<string>}>();
+    if (existsSync(reachDir)) for (const f of readdirSync(reachDir).filter((x) => x.endsWith('.csv')).sort()) addReach(agg, readFileSync(join(reachDir, f), 'utf8'));
+    const re = ids.map((id) => agg.get(id!)).find(Boolean);
+    return {slug, title: videoTitle(join(root, ch.paths.videos, slug), slug), ...(a ? {day: a.day, metrics: a.metrics ?? {}, retention: a.retention ?? [], traffic: a.traffic ?? [], signals: a.signals ?? {}} : {}),
+      ...(re ? {reach: reachOf(re)} : {}), suggestions: readSuggestions(root, ch)?.videos[slug] ?? []};
+  };
+
   const channel = async (req: IncomingMessage, res: ServerResponse, url: URL, parts: string[], root: string, ch: Channel): Promise<boolean> => {
     const sub = parts[4]; const m = req.method;
     if (sub === 'quota' && m === 'GET') { send(res, 200, quota(ch)); return true; }
     if (sub === 'releases' && m === 'GET') { send(res, 200, await releases(root, ch, url.searchParams.get('live') !== '0' && (() => { try { need(ch); return true; } catch { return false; } })())); return true; }
+    if (sub === 'todo' && m === 'GET') { send(res, 200, await todoList(root, ch, connected(ch))); return true; }
+    if (sub === 'dashboard' && m === 'GET') { send(res, 200, await dashboard(root, ch, connected(ch))); return true; }
+    if (sub === 'lesson' && m === 'POST') {
+      // A suggestion the owner keeps: one dated line in lessons/youtube.md, which the skills read for the next video.
+      const b = await readBody(req);
+      const text = String(b.text ?? '').replace(/\s+/g, ' ').trim();
+      if (!text || text.length > 600) throw new HttpError(400, 'a lesson of 1-600 characters');
+      const file = join(root, ch.paths.lessons, 'youtube.md');
+      mkdirSync(dirname(file), {recursive: true});
+      const head = existsSync(file) ? readFileSync(file, 'utf8') : '# Lessons from YouTube numbers\n\nKept from the studio\'s suggestions. Newest last.\n';
+      writeFileSync(file, `${head.replace(/\n*$/, '\n')}- ${now().slice(0, 10)}${b.slug && SLUG.test(String(b.slug)) ? ` (${b.slug})` : ''}: ${text}\n`);
+      send(res, 200, {ok: true, file: relative(root, file)}); return true;
+    }
+    if (sub === 'suggest' && m === 'POST') { send(res, 200, await suggest(root, ch)); return true; }
     need(ch);
+    if (sub === 'pull' && m === 'POST') {
+      // New numbers: `vp analytics --all` as a channel job (Analytics API, its own quota), then the reach reports on the next dashboard load.
+      send(res, 200, {ok: true, job: d.startJob({channel: parts[2], root, ch, slug: '_channel', label: 'Get YouTube numbers', args: ['analytics', '--all']})}); return true;
+    }
     if (sub === 'schedule' && m === 'POST') {
       const b = await readBody(req);
       const items = Array.isArray(b.items) ? b.items : [];
@@ -429,6 +555,7 @@ export const youtubeRoutes = (d: YtDeps) => {
     if (!existsSync(join(root, ch.paths.videos, slug))) throw new HttpError(404, `no video ${slug}`);
     const sub = parts[6]; const m = req.method;
     if (!sub && m === 'GET') { send(res, 200, await videoTab(root, ch, slug)); return true; }
+    if (sub === 'numbers' && m === 'GET') { send(res, 200, numbers(root, ch, slug)); return true; }
     need(ch);
     if (!sub && m === 'PUT') {
       const b = await readBody(req);

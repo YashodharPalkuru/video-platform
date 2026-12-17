@@ -169,7 +169,7 @@ export function YouTubeSheet({channel, slug, onClose}: {channel: string; slug: s
               : <span className="muted" style={{fontSize: 13}}>Only one language in channel.yaml.</span>}
           </section>
 
-          <TodoPanel items={u.todo} onTick={(id, done) => void go('todo', () => api.yt.todo(channel, slug, id, done, u.lang), done ? 'Ticked' : 'Unticked')} />
+          <TodoPanel items={u.todo} onTick={(id, done) => void go('todo', () => api.yt.tick(channel, slug, id, done, u.lang), done ? 'Ticked' : 'Unticked')} />
         </>)}
       </div>
     </div>

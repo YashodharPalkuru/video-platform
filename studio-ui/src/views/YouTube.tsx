@@ -9,12 +9,14 @@ import {errText, useStudio} from '../App';
 import {href} from '../route';
 import {count} from '../format';
 import {Icon} from '../icons';
+import {Dashboard, ToDoView, VideoNumbers} from './YouTubeHome';
 
-const TABS = [
-  {id: 'releases', label: 'Releases'}, {id: 'uploads', label: 'All uploads'}, {id: 'playlists', label: 'Playlists'},
-  {id: 'channel', label: 'Channel page'}, {id: 'comments', label: 'Comments'},
+/** Under More: everything the owner rarely needs. To do and Dashboard are the YouTube page's own tabs. */
+const MORE = [
+  {id: 'releases', label: 'Release schedule'}, {id: 'uploads', label: 'All uploads'}, {id: 'playlists', label: 'Playlists'},
+  {id: 'channel', label: 'Channel page'}, {id: 'comments', label: 'All comments'},
 ] as const;
-type Tab = (typeof TABS)[number]['id'];
+type More = (typeof MORE)[number]['id'];
 
 /** ISO time → the value a datetime-local input shows (this device's time zone), and back. */
 export const toLocal = (iso?: string) => {
@@ -44,26 +46,40 @@ export const StateBadge = ({privacy, publishAt, stale}: {privacy?: string; publi
 
 export function YouTubePage({channel, tab}: {channel: string; tab?: string}) {
   const {title} = useStudio();
-  const t: Tab = (TABS.find((x) => x.id === tab)?.id ?? 'releases');
+  const more = MORE.find((x) => x.id === tab)?.id as More | undefined;
+  const video = tab?.startsWith('v.') ? tab.slice(2) : undefined;
+  const t = more ? 'more' : video || tab === 'dashboard' ? 'dashboard' : tab === 'more' ? 'more' : 'todo';
   const [q, setQ] = useState<Quota | null>(null);
+  const [n, setN] = useState<number | null>(null);
   useEffect(() => { title('YouTube'); }, [title]);
-  useEffect(() => { api.yt.quota(channel).then(setQ, () => setQ(null)); }, [channel, t]);
+  useEffect(() => { api.yt.quota(channel).then(setQ, () => setQ(null)); }, [channel, tab]);
+  useEffect(() => { if (t !== 'todo') api.yt.todo(channel).then((x) => setN(x.count), () => setN(null)); }, [channel, t]);
+  const tabLink = (id: string, label: React.ReactNode, on: boolean) =>
+    <a key={id} href={href({page: 'youtube', channel, slug: id})} aria-current={on ? 'page' : undefined}>{label}</a>;
   return (
     <main className="page wide">
       <div className="group">
         <h1>YouTube</h1>
-        <span className="muted" style={{fontSize: 14}}>Your channel, managed from here. Changes go straight to YouTube.</span>
       </div>
-      <div className="tabs" role="tablist">
-        {TABS.map((x) => <a key={x.id} role="tab" className="mono" aria-selected={x.id === t} href={href({page: 'youtube', channel, slug: x.id})}
-          style={{padding: '10px 12px', textDecoration: 'none', borderBottom: x.id === t ? '2px solid var(--ink)' : '2px solid transparent', color: x.id === t ? 'var(--ink)' : undefined}}>{x.label}</a>)}
-      </div>
-      <QuotaLine q={q} />
-      {t === 'releases' ? <Releases channel={channel} onQuota={setQ} />
-        : t === 'uploads' ? <Uploads channel={channel} onQuota={setQ} />
-        : t === 'playlists' ? <Playlists channel={channel} />
-        : t === 'channel' ? <ChannelPage channel={channel} onQuota={setQ} />
-        : <Comments channel={channel} onQuota={setQ} />}
+      <nav className="yt-tabs" aria-label="YouTube">
+        {tabLink('todo', <>To do{n ? <span className="yt-count">{n}</span> : null}</>, t === 'todo')}
+        {tabLink('dashboard', 'Dashboard', t === 'dashboard')}
+        {tabLink('more', 'More', t === 'more')}
+      </nav>
+      {t === 'todo' ? <ToDoView channel={channel} onCount={setN} />
+        : video ? <VideoNumbers channel={channel} slug={video} />
+        : t === 'dashboard' ? <Dashboard channel={channel} />
+        : (<>
+          <div className="seg" role="group" aria-label="More">
+            {MORE.map((x) => <a key={x.id} className={`btn sm${x.id === (more ?? 'releases') ? ' on' : ''}`} href={href({page: 'youtube', channel, slug: x.id})} aria-current={x.id === (more ?? 'releases') ? 'page' : undefined}>{x.label}</a>)}
+          </div>
+          <QuotaLine q={q} />
+          {(more ?? 'releases') === 'releases' ? <Releases channel={channel} onQuota={setQ} />
+            : more === 'uploads' ? <Uploads channel={channel} onQuota={setQ} />
+            : more === 'playlists' ? <Playlists channel={channel} />
+            : more === 'channel' ? <ChannelPage channel={channel} onQuota={setQ} />
+            : <Comments channel={channel} onQuota={setQ} />}
+        </>)}
     </main>
   );
 }

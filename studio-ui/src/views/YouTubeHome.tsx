@@ -1,0 +1,365 @@
+/**
+ * YouTube, action first. "To do" is everything on the channel that needs the owner (release a waiting Short or video,
+ * upload cut Shorts, answer comments, the few steps only YouTube Studio can do, what is scheduled). "Dashboard" is
+ * how the channel and each video are doing, with Claude's suggestions. Everything else lives under More.
+ */
+import {useCallback, useEffect, useRef, useState} from 'react';
+import {api, type ReleaseRow, type Suggestion, type YtDashboard, type YtNumbers, type YtThread, type YtToDo} from '../api';
+import {errText, useStudio} from '../App';
+import {href} from '../route';
+import {count} from '../format';
+import {Icon} from '../icons';
+import {fromLocal, toLocal, when} from './YouTube';
+
+/** Tomorrow at 18:00 on this device: the default first release time. */
+const tomorrowEvening = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(18, 0, 0, 0); return d.toISOString(); };
+/** n release times, one a day at the same hour, starting at `start`. */
+const daily = (start: string, n: number) => Array.from({length: n}, (_, k) => new Date(Date.parse(start) + k * 86_400_000).toISOString());
+const secs = (s?: number) => (s === undefined ? '' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`);
+const pct = (x?: number | null) => (x === undefined || x === null ? '—' : `${x}%`);
+
+/** One studio call at a time per row: the button shows Working… and errors become a toast. */
+const useBusy = () => {
+  const {toast} = useStudio();
+  const [busy, setBusy] = useState<string | null>(null);
+  const run = useCallback(async (key: string, f: () => Promise<unknown>, ok?: string) => {
+    setBusy(key);
+    try { await f(); if (ok) toast(ok); return true; } catch (e) { toast(errText(e), true); return false; } finally { setBusy(null); }
+  }, [toast]);
+  return {busy, run};
+};
+
+// ---- To do --------------------------------------------------------------------------------------------------------
+
+export function ToDoView({channel, onCount}: {channel: string; onCount?: (n: number) => void}) {
+  const [t, setT] = useState<YtToDo | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const load = useCallback(() => api.yt.todo(channel).then((x) => { setT(x); setErr(null); onCount?.(x.count); }, (e) => setErr(errText(e))), [channel, onCount]);
+  useEffect(() => { void load(); }, [load]);
+  // A Short that is uploading moves to Release when its job ends.
+  useEffect(() => {
+    if (!t?.upload.some((g) => g.shorts.some((s) => s.sending))) return;
+    const id = setInterval(() => void load(), 5000); return () => clearInterval(id);
+  }, [t, load]);
+  if (err) return <p className="failed">{err}</p>;
+  if (!t) return <div className="empty">Loading…</div>;
+  return (
+    <div className="todo">
+      {!t.connected ? <div className="panel"><b>YouTube is not connected</b><span className="muted">Releases, comments and numbers need your YouTube sign-in.</span><a className="btn sm" href={href({page: 'setup'})}>Open Setup</a></div> : null}
+      {t.error ? <p className="failed">YouTube did not answer: {t.error}. The list shows what the studio last knew.</p> : null}
+      {t.count === 0 && !t.upcoming.length ? <div className="panel"><b>Nothing needs you</b><span className="muted">New Shorts to release, comments to answer and YouTube-only steps show up here.</span></div> : null}
+      {t.release.map((g) => <ReleaseGroup key={g.slug} channel={channel} g={g} reload={load} />)}
+      {t.upload.map((g) => <UploadGroup key={g.slug} channel={channel} g={g} reload={load} />)}
+      {t.reply.count || t.reply.error ? <Replies channel={channel} r={t.reply} reload={load} /> : null}
+      {t.inYouTube.length ? <InYouTube channel={channel} items={t.inYouTube} reload={load} /> : null}
+      {t.upcoming.length ? <ComingUp channel={channel} rows={t.upcoming} reload={load} /> : null}
+    </div>
+  );
+}
+
+function ReleaseRowView({channel, r, reload}: {channel: string; r: ReleaseRow; reload: () => void}) {
+  const {busy, run} = useBusy();
+  const [at, setAt] = useState<string | null>(null);
+  return (
+    <div className="todo-row">
+      {r.thumbnail ? <img className={`todo-thumb${r.kind === 'short' ? ' short' : ''}`} src={r.thumbnail} alt="" /> : <span className={`todo-thumb${r.kind === 'short' ? ' short' : ''}`} aria-hidden="true" />}
+      <div className="todo-what"><b>{r.title}</b><span className="muted sm">{r.kind === 'short' ? 'Short' : 'Video'}{r.lang ? ` · ${r.lang}` : ''} · private, not scheduled</span></div>
+      {at !== null ? (
+        <span className="todo-acts">
+          <label className="sr" htmlFor={`at-${r.key}`}>Release time</label>
+          <input id={`at-${r.key}`} className="input" type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} />
+          <button className="btn sm red" disabled={!at || busy !== null} onClick={() => void run('s', () => api.yt.schedule(channel, [{videoId: r.videoId!, publishAt: fromLocal(at)}]), `Scheduled for ${when(fromLocal(at))}`).then((ok) => ok && reload())}>Save</button>
+          <button className="btn sm ghost" onClick={() => setAt(null)}>Cancel</button>
+        </span>
+      ) : (
+        <span className="todo-acts">
+          <button className="btn sm" onClick={() => setAt(toLocal(tomorrowEvening()))}>Schedule…</button>
+          <button className="btn sm red" disabled={busy !== null} onClick={() => { if (!confirm(`Make "${r.title}" public now?`)) return; void run('p', () => api.yt.schedule(channel, [{videoId: r.videoId!, privacy: 'public'}]), 'Public on YouTube').then((ok) => ok && reload()); }}>
+            {busy === 'p' ? 'Publishing…' : 'Publish now'}</button>
+        </span>
+      )}
+    </div>
+  );
+}
+
+function ReleaseGroup({channel, g, reload}: {channel: string; g: YtToDo['release'][number]; reload: () => void}) {
+  const {busy, run} = useBusy();
+  const [spread, setSpread] = useState<string | null>(null);
+  const shorts = g.items.filter((x) => x.kind === 'short');
+  return (
+    <section className="todo-group">
+      <header><b>Release</b><span className="muted">{g.items.length} waiting · {g.title}</span>
+        {shorts.length > 1 && spread === null ? <button className="btn sm" style={{marginLeft: 'auto'}} onClick={() => setSpread(toLocal(tomorrowEvening()))}>Spread the Shorts: one a day</button> : null}
+      </header>
+      {spread !== null ? (
+        <div className="todo-row">
+          <div className="todo-what"><b>One Short a day</b><span className="muted sm">{shorts.length} Shorts, the first at this time, then one every 24 hours.</span></div>
+          <span className="todo-acts">
+            <label className="sr" htmlFor={`sp-${g.slug}`}>First release</label>
+            <input id={`sp-${g.slug}`} className="input" type="datetime-local" value={spread} onChange={(e) => setSpread(e.target.value)} />
+            <button className="btn sm red" disabled={!spread || busy !== null} onClick={() => void run('sp', () => api.yt.schedule(channel, shorts.map((s, k) => ({videoId: s.videoId!, publishAt: daily(fromLocal(spread), shorts.length)[k]}))),
+              `${shorts.length} Shorts scheduled, one a day`).then((ok) => ok && reload())}>Schedule {shorts.length}</button>
+            <button className="btn sm ghost" onClick={() => setSpread(null)}>Cancel</button>
+          </span>
+        </div>
+      ) : null}
+      {g.items.map((r) => <ReleaseRowView key={r.key} channel={channel} r={r} reload={reload} />)}
+    </section>
+  );
+}
+
+function UploadGroup({channel, g, reload}: {channel: string; g: YtToDo['upload'][number]; reload: () => void}) {
+  const {busy, run} = useBusy();
+  const [how, setHow] = useState<'private' | 'spread'>('private');
+  const [first, setFirst] = useState(toLocal(tomorrowEvening()));
+  const waiting = g.shorts.filter((s) => !s.sending);
+  return (
+    <section className="todo-group">
+      <header><b>Upload</b><span className="muted">{g.shorts.length} Short{g.shorts.length === 1 ? '' : 's'} of “{g.title}” {g.shorts.length === 1 ? 'is' : 'are'} cut, not on YouTube</span>
+        <a className="btn sm ghost" style={{marginLeft: 'auto'}} href={href({channel, slug: g.slug})}>Open the video</a></header>
+      {g.shorts.map((s) => (
+        <div key={s.id} className="todo-row">
+          <span className="todo-thumb short" aria-hidden="true" />
+          <div className="todo-what"><b>{s.title}</b><span className="muted sm">Short {s.id}{s.seconds ? ` · ${secs(s.seconds)}` : ''}{s.sending ? ' · uploading…' : ''}</span></div>
+        </div>
+      ))}
+      {waiting.length ? (
+        <div className="todo-row">
+          <fieldset className="todo-what" style={{border: 'none', margin: 0, padding: 0}}>
+            <legend className="sr">After the upload</legend>
+            <label><input type="radio" name={`how-${g.slug}`} checked={how === 'private'} onChange={() => setHow('private')} /> Keep private: release them from this list later</label>
+            <label><input type="radio" name={`how-${g.slug}`} checked={how === 'spread'} onChange={() => setHow('spread')} /> Schedule one a day, the first at
+              <input className="input" type="datetime-local" aria-label="First release" value={first} disabled={how !== 'spread'} onChange={(e) => setFirst(e.target.value)} style={{marginLeft: 8}} /></label>
+          </fieldset>
+          <span className="todo-acts">
+            <button className="btn sm red" disabled={busy !== null || (how === 'spread' && !first)} onClick={() => void run('u', async () => {
+              const times = how === 'spread' ? daily(fromLocal(first), waiting.length) : [];
+              for (const [k, s] of waiting.entries()) await api.tool(channel, g.slug, 'short-upload', {short: s.id, ...(times[k] ? {schedule: times[k]} : {})});
+            }, `Uploading ${waiting.length} Short${waiting.length === 1 ? '' : 's'} (private)`).then(() => reload())}>
+              {busy === 'u' ? 'Starting…' : `Upload ${waiting.length} Short${waiting.length === 1 ? '' : 's'}`}</button>
+          </span>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function Replies({channel, r, reload}: {channel: string; r: YtToDo['reply']; reload: () => void}) {
+  const {busy, run} = useBusy();
+  const [k, setK] = useState(0);
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const asked = useRef(new Set<string>());
+  const list = r.threads as (YtThread & {videoTitle?: string})[];
+  const t = list[Math.min(k, list.length - 1)];
+  // Claude drafts the comment on screen, once; the owner edits and sends.
+  useEffect(() => {
+    if (!t || asked.current.has(t.id)) return;
+    asked.current.add(t.id);
+    void run('d', async () => {
+      const x = await api.yt.draftReply(channel, {text: t.text, author: t.author, videoTitle: t.videoTitle, context: t.replies.map((y) => `${y.mine ? 'Channel' : y.author}: ${y.text}`).join('\n')});
+      setDraft((d) => ({...d, [t.id]: d[t.id] || x.text}));
+    });
+  }, [t, channel, run]);
+  return (
+    <section className="todo-group">
+      <header><b>Reply</b><span className="muted">{r.count} comment{r.count === 1 ? '' : 's'} need an answer · Claude drafts each one, you send it</span></header>
+      {r.error ? <p className="failed" style={{padding: '0 16px'}}>Comments could not be read: {r.error}</p> : null}
+      {t ? (
+        <div className="todo-row" style={{flexDirection: 'column', alignItems: 'stretch'}}>
+          <span className="muted sm">{t.author} on {t.videoTitle || 'a video'} · {when(t.at)}</span>
+          <div>{t.text}</div>
+          <label className="muted sm" htmlFor={`rp-${t.id}`}>{busy === 'd' && !draft[t.id] ? 'Claude is drafting…' : 'Your reply (Claude\'s draft: edit before sending)'}</label>
+          <textarea id={`rp-${t.id}`} className="input" rows={3} value={draft[t.id] ?? ''} onChange={(e) => setDraft((d) => ({...d, [t.id]: e.target.value}))} />
+          <div className="todo-acts" style={{justifyContent: 'flex-start'}}>
+            <button className="btn sm red" disabled={busy !== null || !(draft[t.id] ?? '').trim()} onClick={() => void run('s', () => api.yt.reply(channel, t.id, draft[t.id]), 'Reply posted').then((ok) => { if (ok) { setK(0); reload(); } })}>Send reply</button>
+            <button className="btn sm" disabled={busy !== null} onClick={() => { asked.current.delete(t.id); setDraft((d) => ({...d, [t.id]: ''})); }}>Draft again</button>
+            <button className="btn sm ghost" disabled={list.length < 2} onClick={() => setK((x) => (x + 1) % list.length)}>Skip</button>
+            <a className="btn sm ghost" href={`https://www.youtube.com/watch?v=${t.videoId}&lc=${t.id}`} target="_blank" rel="noreferrer">Heart or pin <Icon name="ext" size={13} /></a>
+            <span className="muted sm" style={{marginLeft: 'auto'}}>{Math.min(k, list.length - 1) + 1} of {list.length}</span>
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function InYouTube({channel, items, reload}: {channel: string; items: YtToDo['inYouTube']; reload: () => void}) {
+  const {busy, run} = useBusy();
+  return (
+    <section className="todo-group">
+      <header><b>Do in YouTube</b><span className="muted">YouTube has no API for these</span></header>
+      {items.map((x) => (
+        <div key={`${x.videoId}-${x.item.id}`} className="todo-row">
+          <div className="todo-what"><b>{x.item.label}</b><span className="muted sm">{x.title}{x.lang ? ` · ${x.lang}` : ''} · {x.item.why}</span></div>
+          <span className="todo-acts">
+            <a className="btn sm" href={x.item.url} target="_blank" rel="noreferrer">Open in YouTube <Icon name="ext" size={13} /></a>
+            <button className="btn sm" disabled={busy !== null} onClick={() => void run(x.item.id, () => api.yt.tick(channel, x.slug, x.item.id, true, x.lang), 'Done').then((ok) => ok && reload())}>Mark done</button>
+          </span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function ComingUp({channel, rows, reload}: {channel: string; rows: ReleaseRow[]; reload: () => void}) {
+  const {busy, run} = useBusy();
+  const [edit, setEdit] = useState<Record<string, string>>({});
+  return (
+    <section className="todo-group">
+      <header><b>Coming up</b><span className="muted">scheduled releases</span></header>
+      {rows.map((r) => (
+        <div key={r.key} className="todo-row">
+          <div className="todo-what"><b>{r.title}</b><span className="muted sm">{r.kind === 'short' ? 'Short' : 'Video'} · {when(r.publishAt)}</span></div>
+          <span className="todo-acts">
+            {edit[r.key] !== undefined ? (<>
+              <input className="input" type="datetime-local" aria-label="New release time" value={edit[r.key]} onChange={(e) => setEdit((x) => ({...x, [r.key]: e.target.value}))} />
+              <button className="btn sm red" disabled={!edit[r.key] || busy !== null} onClick={() => void run(r.key, () => api.yt.schedule(channel, [{videoId: r.videoId!, publishAt: fromLocal(edit[r.key])}]), 'Release time changed').then((ok) => ok && reload())}>Save</button>
+              <button className="btn sm ghost" onClick={() => setEdit((x) => { const y = {...x}; delete y[r.key]; return y; })}>Back</button>
+            </>) : (<>
+              <button className="btn sm" onClick={() => setEdit((x) => ({...x, [r.key]: toLocal(r.publishAt)}))}>Change</button>
+              <button className="btn sm ghost" disabled={busy !== null} onClick={() => void run(r.key, () => api.yt.schedule(channel, [{videoId: r.videoId!, publishAt: null}]), 'Schedule cancelled: it stays private').then((ok) => ok && reload())}>Cancel release</button>
+            </>)}
+          </span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+// ---- Dashboard ----------------------------------------------------------------------------------------------------
+
+/** What a suggestion's button does: open the video (thumbnail), go to To do (release), keep it as a lesson. */
+function SuggestionCard({channel, s, slug}: {channel: string; s: Suggestion; slug?: string}) {
+  const {busy, run} = useBusy();
+  const [kept, setKept] = useState(false);
+  const target = s.slug ?? slug;
+  return (
+    <div className="tip">
+      <div>{s.text}</div>
+      {s.why ? <span className="muted sm">{s.why}</span> : null}
+      <span className="todo-acts" style={{justifyContent: 'flex-start'}}>
+        {s.action === 'thumbnail' && target ? <a className="btn sm" href={href({channel, slug: target})}>Change the thumbnail</a> : null}
+        {s.action === 'release' ? <a className="btn sm" href={href({page: 'youtube', channel, slug: 'todo'})}>Go to To do</a> : null}
+        {s.action === 'lesson' ? <button className="btn sm" disabled={kept || busy !== null} onClick={() => void run('l', () => api.yt.lesson(channel, s.text, target), 'Kept in lessons/youtube.md: the next scripts read it').then((ok) => ok && setKept(true))}>{kept ? 'Kept as a lesson' : 'Keep as a lesson'}</button> : null}
+      </span>
+    </div>
+  );
+}
+
+export function Dashboard({channel}: {channel: string}) {
+  const {busy, run} = useBusy();
+  const [d, setD] = useState<YtDashboard | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const load = useCallback(() => api.yt.dashboard(channel).then((x) => { setD(x); setErr(null); return x; }, (e) => { setErr(errText(e)); return null; }), [channel]);
+  const suggest = useCallback(() => run('sg', async () => { await api.yt.suggest(channel); await load(); }), [channel, load, run]);
+  useEffect(() => {
+    void load().then((x) => {
+      // Suggestions refresh by themselves at most once a day (one Claude call), and only with something to read.
+      const key = `vp-yt-suggest-${channel}-${new Date().toISOString().slice(0, 10)}`;
+      if (x && x.suggestionsStale && x.live && x.videos.length && !sessionStorage.getItem(key)) { sessionStorage.setItem(key, '1'); void suggest(); }
+    });
+  }, [channel]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (err) return <p className="failed">{err}</p>;
+  if (!d) return <div className="empty">Loading…</div>;
+  const tot = d.totals;
+  return (
+    <div className="dash">
+      <div className="stats dash-stats">
+        <div className="stat"><span className="mono sm">Views</span><b>{count(tot.views)}</b><span className="muted sm">all uploads, live</span></div>
+        <div className="stat"><span className="mono sm">Subscribers</span><b>{tot.subscribers !== undefined ? count(tot.subscribers) : '—'}</b><span className="muted sm">{tot.subscribersGained !== undefined ? `+${tot.subscribersGained} in 28 days` : 'after Get new numbers'}</span></div>
+        <div className="stat"><span className="mono sm">Impressions</span><b>{tot.impressions !== undefined ? count(tot.impressions) : '—'}</b><span className="muted sm">{d.reach ? 'thumbnail shown' : 'not started yet'}</span></div>
+        <div className="stat"><span className="mono sm">Click rate</span><b>{pct(tot.ctr)}</b><span className="muted sm">of impressions</span></div>
+        <div className="stat"><span className="mono sm">Avg watched</span><b>{pct(tot.avgViewPct)}</b><span className="muted sm">of each video</span></div>
+      </div>
+      <div className="row" style={{gap: 8, flexWrap: 'wrap', alignItems: 'center'}}>
+        <button className="btn sm" disabled={busy !== null || !d.live} onClick={() => void run('n', async () => { await api.yt.pull(channel); await api.yt.fetchReach(channel).catch(() => null); await load(); }, 'Getting new numbers: watch time arrives in a minute, impressions a day after you start them')}>
+          {busy === 'n' ? 'Working…' : 'Get new numbers'}</button>
+        <span className="muted sm">{d.reach ? `Impressions and click rate lag 1-2 days${d.reach.checkedAt ? ` · checked ${when(d.reach.checkedAt)}` : ''}.` : 'Impressions and click rate start the first time you get new numbers, then arrive a day later.'}</span>
+      </div>
+      <section className="panel" style={{gap: 12}}>
+        <div className="row" style={{justifyContent: 'space-between', gap: 8, flexWrap: 'wrap'}}>
+          <h2>Claude suggests</h2>
+          <button className="btn sm ghost" disabled={busy !== null || !d.videos.length} onClick={() => void suggest()}>{busy === 'sg' ? 'Claude is reading the numbers…' : d.suggestions ? `Ask again · last ${when(d.suggestions.at)}` : 'Ask Claude'}</button>
+        </div>
+        {d.suggestions?.channel.length ? d.suggestions.channel.map((s, i) => <SuggestionCard key={i} channel={channel} s={s} />)
+          : <span className="muted">{busy === 'sg' ? 'Reading the numbers…' : 'No suggestions yet. They come once a day, or when you ask.'}</span>}
+      </section>
+      <section className="panel" style={{gap: 8}}>
+        <h2>Each video</h2>
+        {d.videos.length === 0 ? <span className="muted">Nothing on YouTube yet.</span> : (
+          <div style={{overflowX: 'auto'}}>
+            <table className="t">
+              <thead><tr><th>Video</th><th>State</th><th>Views</th><th>Impressions</th><th>Click rate</th><th>Watched</th></tr></thead>
+              <tbody>
+                {d.videos.map((v) => (
+                  <tr key={v.videoId} style={v.kind === 'short' ? {cursor: 'default'} : undefined} onClick={() => { if (v.kind === 'video') location.hash = href({page: 'youtube', channel, slug: `v.${v.slug}`}); }}>
+                    <td>{v.kind === 'video' ? <a href={href({page: 'youtube', channel, slug: `v.${v.slug}`})} onClick={(e) => e.stopPropagation()}>{v.title}</a> : v.title}<span className="muted sm">{v.kind === 'short' ? ' · Short' : ''}{v.lang ? ` · ${v.lang}` : ''}</span></td>
+                    <td className="muted">{v.privacy === 'public' ? `Public${v.publishedAt ? ` · ${new Date(v.publishedAt).toLocaleDateString()}` : ''}` : v.publishAt ? `Scheduled · ${when(v.publishAt)}` : v.privacy ?? '—'}</td>
+                    <td>{v.views !== undefined ? count(v.views) : '—'}</td><td>{v.impressions !== undefined ? count(v.impressions) : '—'}</td><td>{pct(v.ctr)}</td><td>{pct(v.avgViewPct)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+// ---- One video's numbers ------------------------------------------------------------------------------------------
+
+function Retention({r, dips}: {r: NonNullable<YtNumbers['retention']>; dips: NonNullable<NonNullable<YtNumbers['signals']>['dips']>}) {
+  if (r.length < 2) return <span className="muted">No retention curve yet: YouTube has it a day or two after the video is public.</span>;
+  const W = 560, H = 200, P = 28, end = r[r.length - 1].t || 1, top = Math.max(1, ...r.map((p) => p.watch));
+  const x = (t: number) => P + ((W - 2 * P) * t) / end, y = (w: number) => H - P - ((H - 2 * P) * w) / top;
+  const at = (t: number) => r.reduce((b, p) => (Math.abs(p.t - t) < Math.abs(b.t - t) ? p : b), r[0]);
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Audience retention, ${Math.round(r[r.length - 1].watch * 100)}% at the end`} style={{width: '100%', height: 'auto'}}>
+      <line x1={P} y1={H - P} x2={W - P} y2={H - P} stroke="var(--line)" /><line x1={P} y1={P} x2={P} y2={H - P} stroke="var(--line)" />
+      <polyline fill="none" stroke="var(--ink)" strokeWidth={2} points={r.map((p) => `${x(p.t)},${y(p.watch)}`).join(' ')} />
+      {dips.slice(0, 3).map((d, i) => { const p = at(d.at); return <g key={i}><circle cx={x(p.t)} cy={y(p.watch)} r={5} fill="var(--acc)" /><text x={x(p.t) + 8} y={y(p.watch) - 8} fontSize={12} fill="var(--ink2)">{secs(d.at)} drop {d.drop} pts{d.scene ? ` (${d.scene})` : ''}</text></g>; })}
+      <text x={P} y={H - 8} fontSize={11} fill="var(--ink2)">0:00</text><text x={W - P - 30} y={H - 8} fontSize={11} fill="var(--ink2)">{secs(end)}</text>
+      <text x={2} y={P + 4} fontSize={11} fill="var(--ink2)">{Math.round(top * 100)}%</text>
+    </svg>
+  );
+}
+
+export function VideoNumbers({channel, slug}: {channel: string; slug: string}) {
+  const [n, setN] = useState<YtNumbers | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { api.yt.numbers(channel, slug).then(setN, (e) => setErr(errText(e))); }, [channel, slug]);
+  if (err) return <p className="failed">{err}</p>;
+  if (!n) return <div className="empty">Loading…</div>;
+  const m = n.metrics ?? {}; const top = Math.max(1, ...(n.traffic ?? []).map((t) => t.views));
+  return (
+    <div className="dash">
+      <div className="row" style={{gap: 12, flexWrap: 'wrap', alignItems: 'center'}}>
+        <a href={href({page: 'youtube', channel, slug: 'dashboard'})}>← Dashboard</a>
+        <h2 style={{margin: 0}}>{n.title}</h2>
+        <a className="btn sm" style={{marginLeft: 'auto'}} href={href({channel, slug})}>Open the video</a>
+      </div>
+      <div className="stats dash-stats">
+        <div className="stat"><span className="mono sm">Views</span><b>{m.views !== undefined ? count(m.views) : '—'}</b><span className="muted sm">{n.day ? `day ${n.day}` : 'after Get new numbers'}</span></div>
+        <div className="stat"><span className="mono sm">Watch time</span><b>{m.estimatedMinutesWatched !== undefined ? `${(m.estimatedMinutesWatched / 60).toFixed(1)} h` : '—'}</b></div>
+        <div className="stat"><span className="mono sm">Watched</span><b>{pct(m.averageViewPercentage !== undefined ? Math.round(m.averageViewPercentage) : undefined)}</b><span className="muted sm">on average</span></div>
+        <div className="stat"><span className="mono sm">Impressions</span><b>{n.reach ? count(n.reach.impressions) : '—'}</b></div>
+        <div className="stat"><span className="mono sm">Click rate</span><b>{pct(n.reach?.ctr)}</b></div>
+      </div>
+      <div className="dash-two">
+        <section className="panel" style={{gap: 10}}>
+          <h2>How many keep watching</h2>
+          <Retention r={n.retention ?? []} dips={n.signals?.dips ?? []} />
+          <h2 style={{marginTop: 8}}>Where viewers came from</h2>
+          {(n.traffic ?? []).length ? (n.traffic ?? []).slice(0, 6).map((t) => (
+            <div key={t.source} className="bar-row"><span>{t.source.replace(/_/g, ' ').toLowerCase()}</span><span className="bar" style={{width: `${(70 * t.views) / top}%`}} /><span className="muted sm">{count(t.views)}</span></div>
+          )) : <span className="muted">Not yet.</span>}
+        </section>
+        <section className="panel" style={{gap: 12}}>
+          <h2>Claude suggests</h2>
+          {n.suggestions.length ? n.suggestions.map((s, i) => <SuggestionCard key={i} channel={channel} s={s} slug={slug} />) : <span className="muted">Nothing for this video yet. Ask from the Dashboard.</span>}
+        </section>
+      </div>
+    </div>
+  );
+}

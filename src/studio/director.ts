@@ -15,7 +15,7 @@ export type DirectorInput = {slug: string; videosDir: string; outDir: string; pl
 export const directorPrompt = (i: DirectorInput) => {
   const dir = `${i.videosDir}/${i.slug}`;
   const msg = i.about ? `[at ${i.about}] ${i.text}` : i.text;
-  if (!i.first) return `${msg}\n\n(Now ${i.now}${i.timeZone ? `, owner's time zone ${i.timeZone}` : ''}. Files in ${dir}/: ${i.files.join(', ') || 'none'}.${i.rail ? ` The studio's rail: ${i.rail}` : ''} ${RUN_RULE})`;
+  if (!i.first) return `${msg}\n\n(Now ${i.now}${i.timeZone ? `, owner's time zone ${i.timeZone}` : ''}. Files in ${dir}/: ${i.files.join(', ') || 'none'}.${i.rail ? ` The studio's rail: ${i.rail}` : ''} ${RUN_RULE} ${SHORTS_RULE})`;
   return [
     `You are making the video "${i.slug}" with its owner, in the studio app. You are in the channel repo; the video folder is ${dir}/.`,
     `Follow the skill ${i.platform.replace(/\/+$/, '')}/skills/video-explainer/SKILL.md (read it now, and the channel's CLAUDE.md, playbook/ and lessons/). The channel's instructions win over the skill.`,
@@ -25,6 +25,7 @@ export const directorPrompt = (i: DirectorInput) => {
     ...(i.template ? [templateRule(i.template)] : []),
     'Work until you need the owner, then stop with one short message and, when it is a choice, one pick block. Do the "auto" steps without asking.',
     RUN_RULE,
+    SHORTS_RULE,
     'Never spend money, upload, commit or push, and never edit picks.json: the owner\'s clicks in the studio do those.',
     `Now ${i.now}${i.timeZone ? `, owner's time zone ${i.timeZone}` : ''}.`,
     `The owner says: ${msg}`,
@@ -40,8 +41,10 @@ export const seriesRule = (x: NonNullable<DirectorInput['series']>) =>
   `This video is ${x.episode ? `episode ${x.episode}` : 'an episode'} of the series "${x.title}". Read ${x.bible} before the topic step and keep it true: the same hero, format, recurring elements and rules; build on the story so far and never re-explain what an earlier episode covered.${x.episodes.length ? ` Earlier episodes (videos/<slug>/): ${x.episodes.join(', ')}.` : ''} When the owner approves the final video, add one line for this episode under "Story so far" in the bible (what it explained, where it left off), and propose bible changes the owner asked for as edits there.`;
 
 /** Long renders go to the studio as jobs, so the owner's chat never sits on a sleep. */
+/** "Upload the Shorts": the studio's upload card, never an upload by Claude. */
+export const SHORTS_RULE = 'When the owner asks to upload or release the Shorts (after they are cut), end your message with a shorts block (```shorts, then {} or {"ids": ["1", "3"]}, then ```): the studio shows an upload card where the owner picks which and when. Never upload yourself.';
 const RUN_RULE = 'Long steps (build, draft, painting images, rendering 3D scenes, Shorts, contact sheet) go to the studio: end your message with a run block (a fence: ```run, then {"tool": "build"} on its own line, then ```), never a sleep that waits on a render; the studio tells you when it ends.';
-const BLOCK = /```(pick|show|publish|run)[^\n]*\n([\s\S]*?)\n```/g;
+const BLOCK = /```(pick|show|publish|run|shorts)[^\n]*\n([\s\S]*?)\n```/g;
 const str = (x: unknown, n = 4000) => (typeof x === 'string' ? x.slice(0, n) : undefined);
 /** Paths stay inside the channel: relative, no "..", no absolute paths (a "../../out/..." render path is allowed one level up to the channel root). */
 export const safeRel = (p: unknown): string | undefined => {
@@ -74,6 +77,9 @@ export const parseDirector = (answer: string): {text: string; blocks: ChatBlock[
       const items = (Array.isArray(j.items) ? j.items : []).flatMap((x: any) => { const p = safeRel(x?.path); return p ? [{path: p, ...(str(x.caption, 120) ? {caption: str(x.caption, 120)} : {}), ...(['image', 'video', 'audio'].includes(x.kind) ? {kind: x.kind} : {})}] : []; }).slice(0, 24);
       if (!items.length) return whole;
       blocks.push({kind: 'show', items});
+    } else if (kind === 'shorts') {
+      const ids = Array.isArray(j.ids) ? j.ids.map(String).filter((x: string) => /^[\w-]{1,20}$/.test(x)).slice(0, 20) : [];
+      if (!blocks.some((b) => b.kind === 'shorts')) blocks.push({kind: 'shorts', ...(ids.length ? {ids} : {})});
     } else if (kind === 'run') {
       if (!RUN_TOOLS.includes(j.tool)) return whole;
       const only = typeof j.only === 'string' && /^[\w,.-]{1,200}$/.test(j.only) ? j.only : undefined;

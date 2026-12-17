@@ -640,7 +640,9 @@ const publish = async (c: Ctx, msgId: string, blockIndex: number, body: {title: 
 };
 
 /** YouTube after the upload: the video's YouTube tab, Releases, All uploads, Playlists, Channel, Comments, Reach. */
-const yt = youtubeRoutes({HttpError, send, readBody, claude: (root, prompt) => claudeOnce(claudeRun(root), prompt, root), startJob: (o) => tools.start(o)});
+const yt = youtubeRoutes({HttpError, send, readBody, claude: (root, prompt) => claudeOnce(claudeRun(root), prompt, root), startJob: (o) => tools.start(o),
+  jobs: (root, ch, slug) => tools.list(root, ch, slug),
+  history: (root, ch) => channelAnalytics(root, ch, listVideos(root, ch).map((slug) => ({slug, title: slug, published: existsSync(join(root, ch.paths.videos, slug, 'publish', 'youtube.json'))})))});
 
 const route = async (req: IncomingMessage, res: ServerResponse, client: {remote: boolean; who?: string}) => {
   const url = new URL(req.url ?? '/', 'http://localhost');

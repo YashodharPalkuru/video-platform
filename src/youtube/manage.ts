@@ -239,3 +239,79 @@ export const threadOf = (t: any, me?: string): Thread => ({
 });
 /** A thread still needs the owner when the channel has not replied after the last comment from someone else. */
 export const needsReply = (t: Thread) => !t.mine && !(t.replies.length && t.replies[t.replies.length - 1].mine);
+
+// ---- To do: everything on the channel that needs the owner, in one list ------------------------------------------
+
+export type ShortToUpload = {id: string; title: string; seconds?: number; sending?: boolean};
+export type ToDoInput = {
+  rows: ReleaseRow[];
+  /** Per video: its cut Shorts with a rendered file and no upload yet. */
+  cut: {slug: string; title: string; shorts: ShortToUpload[]}[];
+  /** Uploaded long videos (one per language), with their "Do in YouTube" ticks. */
+  uploads: {slug: string; lang: string; videoId: string; title: string; todo?: Record<string, string>; uploadedAt?: string}[];
+  threads?: (Thread & {videoTitle?: string})[];
+  replyError?: string;
+  multiLanguage: boolean;
+  now?: number;
+};
+export type ToDo = {
+  release: {slug: string; title: string; items: ReleaseRow[]}[];
+  upload: {slug: string; title: string; shorts: ShortToUpload[]}[];
+  reply: {count: number; threads: (Thread & {videoTitle?: string})[]; error?: string};
+  inYouTube: {slug: string; videoId: string; title: string; lang: string; item: TodoItem}[];
+  upcoming: ReleaseRow[];
+  count: number;
+};
+/** Days a published video's "Do in YouTube" items stay on the list; older ones only show on the video's own page. */
+export const TODO_DAYS = 30;
+/**
+ * The To do list: uploads waiting for a release (private, not scheduled), cut Shorts not on YouTube, comments that need
+ * a reply, and what only YouTube Studio can do for recent long videos (end screen, settings, audio tracks when the
+ * channel has more languages; cards are optional so they stay off the list). Scheduled releases are "Coming up".
+ */
+export const toDo = (i: ToDoInput): ToDo => {
+  const now = i.now ?? Date.now();
+  const waiting = i.rows.filter((r) => r.videoId && r.privacy === 'private' && !r.publishAt);
+  const release: ToDo['release'] = [];
+  for (const r of waiting) {
+    const g = release.find((x) => x.slug === r.slug) ?? (release.push({slug: r.slug, title: i.rows.find((x) => x.slug === r.slug && x.kind === 'video')?.title ?? r.slug, items: []}), release[release.length - 1]);
+    g.items.push(r);
+  }
+  const upcoming = i.rows.filter((r) => r.videoId && r.publishAt && Date.parse(r.publishAt) > now).sort((a, b) => Date.parse(a.publishAt!) - Date.parse(b.publishAt!));
+  const upload = i.cut.filter((c) => c.shorts.length);
+  const want = new Set(['end-screen', 'settings', ...(i.multiLanguage ? ['audio-tracks'] : [])]);
+  const inYouTube = i.uploads
+    .filter((u) => !u.uploadedAt || now - Date.parse(u.uploadedAt) < TODO_DAYS * 86_400_000)
+    .flatMap((u) => todoFor(u.videoId, u.todo).filter((t) => want.has(t.id) && !t.done).map((item) => ({slug: u.slug, videoId: u.videoId, title: u.title, lang: u.lang, item})));
+  const threads = (i.threads ?? []).filter(needsReply);
+  const reply = {count: threads.length, threads, ...(i.replyError ? {error: i.replyError} : {})};
+  return {release, upload, reply, inYouTube, upcoming, count: waiting.length + upload.reduce((n, c) => n + c.shorts.length, 0) + threads.length + inYouTube.length};
+};
+
+// ---- Suggestions: what Claude would change, from the numbers ------------------------------------------------------
+
+export type SuggestAction = 'thumbnail' | 'release' | 'lesson' | 'none';
+export type Suggestion = {text: string; why: string; action: SuggestAction; slug?: string};
+export type Suggestions = {at: string; channel: Suggestion[]; videos: Record<string, Suggestion[]>};
+const ACTIONS: SuggestAction[] = ['thumbnail', 'release', 'lesson', 'none'];
+const tip = (x: any, slugs: Set<string>): Suggestion | null => {
+  if (!x || typeof x.text !== 'string' || !x.text.trim()) return null;
+  const slug = typeof x.slug === 'string' && slugs.has(x.slug) ? x.slug : undefined;
+  return {text: x.text.trim().slice(0, 300), why: String(x.why ?? '').trim().slice(0, 300), action: ACTIONS.includes(x.action) ? x.action : 'none', ...(slug ? {slug} : {})};
+};
+/** Claude's answer → suggestions; anything it made up (a video that is not the channel's, an unknown action) is dropped. */
+export const parseSuggestions = (answer: string, slugs: string[], at = new Date().toISOString()): Suggestions => {
+  let j: any;
+  try { j = JSON.parse(answer.match(/\{[\s\S]*\}/)?.[0] ?? ''); } catch { throw new Error('Claude did not answer with suggestions'); }
+  const ok = new Set(slugs);
+  const channel = (Array.isArray(j.channel) ? j.channel : []).map((x: any) => tip(x, ok)).filter(Boolean).slice(0, 3) as Suggestion[];
+  const videos: Record<string, Suggestion[]> = {};
+  for (const [slug, list] of Object.entries(j.videos ?? {})) {
+    if (!ok.has(slug) || !Array.isArray(list)) continue;
+    const t = list.map((x: any) => tip({...x, slug}, ok)).filter(Boolean).slice(0, 3) as Suggestion[];
+    if (t.length) videos[slug] = t;
+  }
+  return {at, channel, videos};
+};
+/** Suggestions are made at most once a day unless the owner asks again. */
+export const suggestionsStale = (s: Suggestions | undefined, now = Date.now()) => !s || now - Date.parse(s.at) > 86_400_000;

@@ -13,7 +13,7 @@ import {Composer, modelName} from '../parts/Composer';
 import {Markdown} from '../parts/Markdown';
 import {Icon} from '../icons';
 import {clock} from '../format';
-import {href} from '../route';
+import {href, useRoute} from '../route';
 import {PanelSheet} from '../parts/Panel';
 import {ImagesBoard} from '../parts/ImagesBoard';
 import type {PanelRef} from '../../../src/studio/api-types';
@@ -173,6 +173,7 @@ function Block({b, i, v, file, zoom, busy, onPick, onPublish, stale: newer, repl
       {b.error ? `Could not start ${b.tool}: ${b.error}` : j ? `${j.label} · ${STATUS[j.status]}${j.status === 'running' ? ' · under Running for you' : ''}` : `Starting ${b.tool}…`}</div>;
   }
   if (b.kind === 'publish') return <Publish b={b} file={file} hasVideo={!!v.files.video} onSend={(x) => onPublish(i, x)} />;
+  if (b.kind === 'shorts') return <ShortsCard v={v} ids={b.ids} stale={!!(newer || replaced)} />;
   const letters = 'ABCDEF';
   const stale = newer || replaced;
   return (
@@ -280,6 +281,54 @@ function ShortRow({s, href, onUpload}: {s: VideoView['shorts'][number]; href: st
             void onUpload(when ? new Date(when).toISOString() : undefined).then((ok) => { if (!ok) setClicked(false); });
           }}>Upload</button></span>)
         : <span className="mono sm">Not cut yet</span>}
+    </div>
+  );
+}
+
+/** "Upload the Shorts" in the chat: the owner picks which, and keep private or one a day; the click uploads them. */
+function ShortsCard({v, ids, stale}: {v: VideoView; ids?: string[]; stale: boolean}) {
+  const {channel} = useRoute();
+  const {toast} = useStudio();
+  const ready = v.shorts.filter((s) => s.file && (!ids || ids.includes(s.id)));
+  const open = ready.filter((s) => !s.uploaded && !s.sending);
+  const [pick, setPick] = useState<Set<string>>(() => new Set(open.map((s) => s.id)));
+  const [how, setHow] = useState<'private' | 'spread'>('private');
+  const [first, setFirst] = useState(() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(18, 0, 0, 0); return toLocal(d.toISOString()); });
+  const [busy, setBusy] = useState(false);
+  if (!ready.length) return <div className="studio-note"><span className="dot" />No cut Shorts to upload yet: cut them first.</div>;
+  const chosen = open.filter((s) => pick.has(s.id));
+  return (
+    <div className="group shorts-card" style={{border: '1px solid var(--line)', borderRadius: 12, padding: 12}}>
+      <b>Upload {open.length ? `${open.length} Short${open.length === 1 ? '' : 's'}` : 'Shorts'} to YouTube</b>
+      {ready.map((s) => (
+        <label key={s.id} className="row" style={{justifyContent: 'space-between'}}>
+          <span className="row" style={{gap: 8}}>
+            <input type="checkbox" disabled={!!s.uploaded || s.sending || stale} checked={!!s.uploaded || s.sending || pick.has(s.id)}
+              onChange={(e) => setPick((p) => { const n = new Set(p); if (e.target.checked) n.add(s.id); else n.delete(s.id); return n; })} />
+            {s.title}
+          </span>
+          <span className="muted" style={{fontSize: 12}}>{s.uploaded ? 'On YouTube' : s.sending ? 'Uploading…' : `${clock(s.from)}–${clock(s.to)}`}</span>
+        </label>
+      ))}
+      {open.length && !stale ? (<>
+        <fieldset style={{border: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6}}>
+          <legend className="muted" style={{fontSize: 12, padding: 0}}>After the upload</legend>
+          <label className="row" style={{gap: 6}}><input type="radio" name={`how-${v.slug}`} checked={how === 'private'} onChange={() => setHow('private')} /> Keep private: release from YouTube › To do</label>
+          <label className="row" style={{gap: 6}}><input type="radio" name={`how-${v.slug}`} checked={how === 'spread'} onChange={() => setHow('spread')} /> One a day, the first at
+            <input className="input" type="datetime-local" aria-label="First release" style={{width: 'auto', padding: '4px 8px'}} value={first} disabled={how !== 'spread'} onChange={(e) => setFirst(e.target.value)} /></label>
+        </fieldset>
+        <div className="row">
+          <button className="btn sm red" disabled={busy || !chosen.length || !channel || (how === 'spread' && !first)} onClick={async () => {
+            setBusy(true);
+            try {
+              const t0 = how === 'spread' ? Date.parse(new Date(first).toISOString()) : 0;
+              for (const [k, s] of chosen.entries()) await api.tool(channel!, v.slug, 'short-upload', {short: s.id, ...(t0 ? {schedule: new Date(t0 + k * 86_400_000).toISOString()} : {})});
+              toast(`Uploading ${chosen.length} Short${chosen.length === 1 ? '' : 's'}: they show in YouTube › To do when done`);
+            } catch (e) { toast(errText(e), true); } finally { setBusy(false); }
+          }}>{busy ? 'Starting…' : `Upload ${chosen.length} Short${chosen.length === 1 ? '' : 's'}`}</button>
+          <span className="muted" style={{fontSize: 12}}>Uses {chosen.length} of YouTube's 100 uploads a day</span>
+        </div>
+      </>) : null}
     </div>
   );
 }
