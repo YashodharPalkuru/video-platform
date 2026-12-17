@@ -47,6 +47,7 @@ import {dictationStatus, transcribe} from '../src/studio/dictation';
 import {channelDraftPrompt, channelMaterial, claudeOnce, instructionsPrompt, jsonFrom, markdownFrom, toDraft} from '../src/studio/onboard';
 import {randomBytes} from 'node:crypto';
 import {accountFor} from './youtube-session';
+import {youtubeRoutes} from './studio-youtube';
 import {checkAccess, lanAddresses, lanToken, lanTokenFile, pairCookie, pairOk, serveCommand, tailscaleInfo, type RemoteMode, type TailscaleInfo} from '../src/host/remote';
 import {isInside} from '../src/host/os';
 import {renderSVG, renderUnicodeCompact} from 'uqr';
@@ -637,6 +638,9 @@ const publish = async (c: Ctx, msgId: string, blockIndex: number, body: {title: 
   return job;
 };
 
+/** YouTube after the upload: the video's YouTube tab, Releases, All uploads, Playlists, Channel, Comments, Reach. */
+const yt = youtubeRoutes({HttpError, send, readBody, claude: (root, prompt) => claudeOnce(claudeRun(root), prompt, root), startJob: (o) => tools.start(o)});
+
 const route = async (req: IncomingMessage, res: ServerResponse, client: {remote: boolean; who?: string}) => {
   const url = new URL(req.url ?? '/', 'http://localhost');
   const p = url.pathname;
@@ -1026,6 +1030,8 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       catch (e) { chat.note(c, `Claude could not start: ${(e as Error).message}`); return send(res, 200, {ok: true, slug, warning: (e as Error).message}); }
       return send(res, 200, {ok: true, slug});
     }
+    if (parts[3] === 'youtube' && parts[4] && await yt.channel(req, res, url, parts, root, ch)) return;
+    if (parts[3] === 'videos' && parts[4] && parts[5] === 'youtube' && await yt.video(req, res, parts, root, ch, parts[2], parts[4])) return;
     if (parts[3] === 'videos' && parts[4] && parts[5] === 'archive' && req.method === 'POST') {
       if (client.remote) throw new HttpError(403, 'archiving is done on the studio computer');
       const b = await readBody(req);
