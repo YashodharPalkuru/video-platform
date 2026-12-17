@@ -10,7 +10,8 @@ import {discover, isChannel, loadWorkspace, WORKSPACE_FILE, workspaceYaml, abs} 
 /** keepAwake: this computer does not sleep while on power (the studio stays reachable from phones). Default on. */
 /** archive: where finished videos' renders go (a drive), and whether a published video goes there by itself. */
 export type ArchiveConfig = {dir: string; auto?: boolean};
-export type StudioConfig = {current?: string; workspaces: string[]; keepAwake?: boolean; archive?: ArchiveConfig};
+/** allowUsers: other Tailscale logins that may open the studio in --remote mode (this computer's owner always may). */
+export type StudioConfig = {current?: string; workspaces: string[]; keepAwake?: boolean; archive?: ArchiveConfig; allowUsers?: string[]};
 export const configFile = (home = homedir()) => process.env.VP_STUDIO_CONFIG ?? join(home, '.config', 'video-platform', 'studio.json');
 
 export const readConfig = (file = configFile()): StudioConfig => {
@@ -18,12 +19,13 @@ export const readConfig = (file = configFile()): StudioConfig => {
     const c = JSON.parse(readFileSync(file, 'utf8'));
     const ws = Array.isArray(c.workspaces) ? c.workspaces.filter((d: unknown): d is string => typeof d === 'string') : [];
     return {current: typeof c.current === 'string' ? c.current : undefined, workspaces: ws, ...(typeof c.keepAwake === 'boolean' ? {keepAwake: c.keepAwake} : {}),
-      ...(c.archive && typeof c.archive.dir === 'string' ? {archive: {dir: c.archive.dir, auto: !!c.archive.auto}} : {})};
+      ...(c.archive && typeof c.archive.dir === 'string' ? {archive: {dir: c.archive.dir, auto: !!c.archive.auto}} : {}),
+      ...(Array.isArray(c.allowUsers) ? {allowUsers: c.allowUsers.filter((u: unknown): u is string => typeof u === 'string' && u.includes('@'))} : {})};
   } catch { return {workspaces: []}; }
 };
 export const writeConfig = (c: StudioConfig, file = configFile()) => {
   mkdirSync(dirname(file), {recursive: true});
-  writeFileSync(file, `${JSON.stringify({current: c.current, workspaces: [...new Set(c.workspaces)], ...(c.keepAwake !== undefined ? {keepAwake: c.keepAwake} : {}), ...(c.archive ? {archive: c.archive} : {})}, null, 2)}\n`);
+  writeFileSync(file, `${JSON.stringify({current: c.current, workspaces: [...new Set(c.workspaces)], ...(c.keepAwake !== undefined ? {keepAwake: c.keepAwake} : {}), ...(c.archive ? {archive: c.archive} : {}), ...(c.allowUsers?.length ? {allowUsers: c.allowUsers} : {})}, null, 2)}\n`);
 };
 
 /** `~/x` and relative paths, from the start page's text box. */
