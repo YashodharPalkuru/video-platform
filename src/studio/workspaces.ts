@@ -7,19 +7,20 @@ import {homedir} from 'node:os';
 import {basename, dirname, join, resolve} from 'node:path';
 import {discover, isChannel, loadWorkspace, WORKSPACE_FILE, workspaceYaml, abs} from './workspace';
 
-export type StudioConfig = {current?: string; workspaces: string[]};
+/** keepAwake: this computer does not sleep while on power (the studio stays reachable from phones). Default on. */
+export type StudioConfig = {current?: string; workspaces: string[]; keepAwake?: boolean};
 export const configFile = (home = homedir()) => process.env.VP_STUDIO_CONFIG ?? join(home, '.config', 'video-platform', 'studio.json');
 
 export const readConfig = (file = configFile()): StudioConfig => {
   try {
     const c = JSON.parse(readFileSync(file, 'utf8'));
     const ws = Array.isArray(c.workspaces) ? c.workspaces.filter((d: unknown): d is string => typeof d === 'string') : [];
-    return {current: typeof c.current === 'string' ? c.current : undefined, workspaces: ws};
+    return {current: typeof c.current === 'string' ? c.current : undefined, workspaces: ws, ...(typeof c.keepAwake === 'boolean' ? {keepAwake: c.keepAwake} : {})};
   } catch { return {workspaces: []}; }
 };
 export const writeConfig = (c: StudioConfig, file = configFile()) => {
   mkdirSync(dirname(file), {recursive: true});
-  writeFileSync(file, `${JSON.stringify({current: c.current, workspaces: [...new Set(c.workspaces)]}, null, 2)}\n`);
+  writeFileSync(file, `${JSON.stringify({current: c.current, workspaces: [...new Set(c.workspaces)], ...(c.keepAwake !== undefined ? {keepAwake: c.keepAwake} : {})}, null, 2)}\n`);
 };
 
 /** `~/x` and relative paths, from the start page's text box. */
@@ -32,9 +33,18 @@ export const addWorkspace = (dirIn: string, file = configFile()) => {
   if (!existsSync(dir)) mkdirSync(dir, {recursive: true});
   if (!loadWorkspace(dir) && !isChannel(dir)) writeFileSync(join(dir, WORKSPACE_FILE), workspaceYaml({...discover(dir), extensions: []}));
   const c = readConfig(file);
-  writeConfig({current: dir, workspaces: [...c.workspaces.filter((w) => w !== dir), dir]}, file);
+  writeConfig({...c, current: dir, workspaces: [...c.workspaces.filter((w) => w !== dir), dir]}, file);
   return dir;
 };
+
+/** Takes a folder off the list (its files stay). The open one moves to the newest remaining. */
+export const removeWorkspace = (dir: string, file = configFile()) => {
+  const c = readConfig(file);
+  const rest = c.workspaces.filter((w) => w !== dir);
+  writeConfig({...c, workspaces: rest, current: c.current === dir ? rest[rest.length - 1] : c.current}, file);
+  return c.current === dir;
+};
+export const setKeepAwake = (on: boolean, file = configFile()) => writeConfig({...readConfig(file), keepAwake: on}, file);
 
 /** Adds a channel repo now in the workspace to its workspace.yaml. */
 export const registerChannel = (ws: string, channelDir: string) => {
