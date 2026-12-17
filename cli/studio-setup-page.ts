@@ -96,7 +96,7 @@ export const setupState = (running: boolean) => {
   const c = readConfig();
   const env = c.current ? toolsEnv(c.current) : process.env;
   const st = claudeStatus(c.current, env);
-  const checks = machineChecks(st, env).filter((k) => k.id !== 'packages-token' && k.id !== 'voice')
+  const checks = machineChecks(st, env).filter((k) => k.id !== 'packages-token' && k.id !== 'voice' && k.id !== 'claude-login')
     .map((k) => ({...k, install: !k.ok && (INSTALLABLE as readonly string[]).includes(k.id) && hostOs() !== 'win32' && !(k.id === 'node')}));
   return {current: c.current, workspaces: c.workspaces.map(summarize), checks, job, local: c.current ? localState(c.current) : null, running, platform: platformState(), awake: awakeState(), tailscale: ctx ? tailscaleState(ctx.port) : null, gh: ghOk(), brew: hostOs() !== 'darwin' || spawnSync('brew', ['--version']).status === 0};
 };
