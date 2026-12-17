@@ -90,6 +90,8 @@ export type ClaudeInfo = {available: boolean; version?: string; auth?: string; n
 export type WorkspaceInfo = {
   dir: string; channels: ChannelInfo[]; claude: ClaudeInfo;
   client?: {remote: boolean; who?: string; os: string};
+  /** This computer's disk, where the workspace is. */
+  disk?: {free: number; size: number};
 };
 /** The studio server itself (GET /api/studio): Restart and Stop in the header. `launcher` is the always-on page that starts it. */
 export type StudioInfo = {pid: number; startedAt: string; port: number; asService: boolean; service: {supported: boolean; installed: boolean}; launcher?: string; canRestart: boolean; working?: string};

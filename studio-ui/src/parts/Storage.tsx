@@ -30,7 +30,8 @@ export function Storage() {
       <h2>Storage</h2>
       <p className="muted" style={{margin: 0}}>Finished videos' renders are big and can be made again, so they can live on a drive. Archive moves them there (each file checked first) and leaves a note; music and voice stay on this computer and get a copy on the drive. Bring back copies them home again.</p>
       {!st ? <span className="muted">Measuring…</span> : (<>
-        <div className="kv"><span>This computer</span><span className="muted">{st.here ? `${size(st.here.free)} free of ${size(st.here.size)}` : '?'}{total ? ` · renders that can move: ${size(total)}` : ''}</span></div>
+        {st.here ? <Meter label="This computer" space={st.here} studio={total} /> : null}
+        {a?.present && a.space && !(st.here && a.space.size === st.here.size && a.space.free === st.here.free) ? <Meter label="Archive drive" space={a.space} /> : null}
         <div className="kv" style={{alignItems: 'flex-start'}}>
           <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>Archive to{a ? <span className="muted" style={{fontSize: 12}}>{a.present ? `${size(a.space?.free ?? 0)} free there` : 'Not plugged in: archiving waits for it'}</span> : null}</span>
           <span style={{display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-end', minWidth: 0, flex: 1}}>
@@ -63,5 +64,22 @@ export function Storage() {
         </div>
       </>)}
     </section>
+  );
+}
+
+/** Used and free space as one bar; on this computer, the part that is the studio's movable renders is shown in red. */
+function Meter({label, space, studio}: {label: string; space: {free: number; size: number}; studio?: number}) {
+  const used = space.size - space.free;
+  const pct = (n: number) => `${Math.max(0, Math.min(100, (n / space.size) * 100))}%`;
+  const low = space.free < 10e9;
+  return (
+    <div className="meter">
+      <div className="meter-top"><span>{label}</span><span className={low ? 'meter-low' : 'muted'}>{size(space.free)} free of {size(space.size)}{low ? ' · low' : ''}</span></div>
+      <div className="meter-bar" role="img" aria-label={`${label}: ${size(used)} used, ${size(space.free)} free`}>
+        <span className="meter-used" style={{width: pct(used - (studio ?? 0))}} />
+        {studio ? <span className="meter-studio" style={{width: pct(studio)}} /> : null}
+      </div>
+      {studio ? <span className="muted" style={{fontSize: 12}}><span className="meter-key" /> Renders that can move to the drive: {size(studio)}. A full 1080p render of a 6-minute video takes about 8 GB; the studio checks before each render and stops it from starting if it won't fit.</span> : null}
+    </div>
   );
 }

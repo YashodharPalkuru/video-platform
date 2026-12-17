@@ -23,6 +23,8 @@ const CH = 'vp-studio-channel';
 const LAUNCHER = 'vp-studio-launcher-path';
 const store = {get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } }};
 
+/** Below this, the studio warns on every page: a full 1080p render is about 8 GB. */
+const LOW_DISK = 10e9;
 export function App() {
   const r = useRoute();
   const [ws, setWs] = useState<WorkspaceInfo | null>(null);
@@ -161,6 +163,7 @@ export function App() {
             <button className="round" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
           </div>
         </header>
+        {ws?.disk && ws.disk.free < LOW_DISK && !err ? <div className="offline" role="alert"><span className="dot" />Only {(ws.disk.free / 1e9).toFixed(1)} GB left on this computer. Renders stop when it fills. <a href={href({page: 'setup', channel: chId})}>Free space in Setup › Storage</a></div> : null}
         {err && ws ? <div className="offline" role="alert"><span className="dot" />{downText} {startBtn ?? (going && going !== 'stop' ? null : <>Start it again with <code>vp studio</code>.</>)}</div> : null}
         {err && !ws ? <div className="page"><h1>{going === 'stop' ? 'The studio is stopped' : 'The studio server is not answering'}</h1>{startBtn ? <p>{startBtn}</p> : <p className="muted">{err === 'stopped' ? '' : `${err}. `}Start it again with <code>vp studio</code>.</p>}</div>
           : !ws ? <div className="empty">Loading…</div>

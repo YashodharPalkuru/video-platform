@@ -654,8 +654,9 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
   }
   if (parts[1] === 'workspace' && req.method === 'GET') {
     const st = claudeNow();
+    const disk = freeSpace(WS_DIR);
     return send(res, 200, {
-      dir: WS_DIR,
+      dir: WS_DIR, ...(disk ? {disk} : {}),
       channels: channels().map((c) => {
         try { const ch = loadChannelAt(c.root); return {id: c.id, name: ch.name, handle: ch.handle, videos: listVideos(c.root, ch).map((v) => videoSummary(c.id, c.root, ch, v)).sort((a, b) => b.updated - a.updated)}; }
         catch (e) { return {id: c.id, name: c.id, error: (e as Error).message, videos: []}; }
