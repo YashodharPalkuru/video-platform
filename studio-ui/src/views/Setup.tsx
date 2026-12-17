@@ -1,6 +1,6 @@
 /**
- * Setup: channels (instructions = the channel's CLAUDE.md, YouTube, audience), who does what (models per role),
- * keys and accounts, this computer (what the studio needs installed), phones and tablets.
+ * Setup: settings for the studio and this computer: models per role, keys and accounts, what the studio needs
+ * installed, dictation, phones and tablets. ChannelPage: one channel's instructions, YouTube, audience, example videos.
  */
 import {useEffect, useRef, useState} from 'react';
 import type {ChannelSettings, Models, RemoteInfo, SetupInfo, ToolJob} from '../../../src/studio/api-types';
@@ -48,37 +48,6 @@ export function Setup({channel}: {channel?: string}) {
   return (
     <main className="page">
       <h1>Setup</h1>
-
-      <section className="panel">
-        <h2>Channels</h2>
-        <p className="muted" style={{margin: 0}}>Each channel has its own instructions, voice and look. A video inherits them, and you can add notes per video.</p>
-        <div className="row">
-          {chans.map((c) => <button key={c.id} className={`btn sm${c.id === channel ? ' inv' : ''}`} onClick={() => go({page: 'setup', channel: c.id})}>{c.name}</button>)}
-          <a className="btn sm" href={href({page: 'new-channel'})}><Icon name="plus" size={14} /> New channel</a>
-        </div>
-        {s ? (<>
-          <div className="cols">
-            <div>
-              <YouTubeRow channel={channel!} y={s.youtube} remote={!!ws?.client?.remote} onChange={() => api.settings(channel!).then(setS, () => {})} />
-              <div className="kv"><span>Audience</span><span className="muted">{[s.profile.audience.niche, s.profile.audience.level, s.profile.audience.country].filter(Boolean).join(' · ') || '—'}</span></div>
-              <div className="kv"><span>Language</span><span className="muted">{s.profile.baseLanguage}</span></div>
-              <div className="kv"><span>Folder</span><span className="muted" style={{overflowWrap: 'anywhere'}}>{s.root}</span></div>
-            </div>
-            <div className="field">
-              <label className="mono sm" htmlFor="instr">Channel instructions · CLAUDE.md, every video starts from this</label>
-              <textarea id="instr" className="input" style={{minHeight: 220, fontSize: 14}} value={instr} onChange={(e) => setInstr(e.target.value)} />
-              <div className="row">
-                <button className="btn sm inv" disabled={saving || instr === s.instructions} onClick={async () => {
-                  setSaving(true);
-                  try { await api.saveInstructions(channel!, instr); setS({...s, instructions: instr}); toast('Instructions saved'); } catch (e) { toast(errText(e), true); } finally { setSaving(false); }
-                }}>Save instructions</button>
-                <RewriteBtn channel={channel!} onText={(t) => { setInstr(t); toast('Claude rewrote the instructions: read them, then Save'); }} />
-              </div>
-            </div>
-          </div>
-          <StyleRow channel={channel!} s={s} onChange={() => api.settings(channel!).then(setS, () => {})} />
-        </>) : channel ? <span className="muted">Loading…</span> : null}
-      </section>
 
       {s ? (
         <section className="panel">
@@ -310,5 +279,47 @@ function StyleRow({channel, s, onChange}: {channel: string; s: ChannelSettings; 
       ) : null}
       {g?.guides.length || g?.youtube ? <span className="muted" style={{fontSize: 13}}>Then press <b>Rewrite with Claude</b> above to fold them into the instructions.</span> : null}
     </div>
+  );
+}
+
+/** One channel's own settings: instructions, YouTube, audience, and the example videos it learned from. */
+export function ChannelPage({channel}: {channel?: string}) {
+  const {ws, toast, title} = useStudio();
+  const [s, setS] = useState<ChannelSettings | null>(null);
+  const [instr, setInstr] = useState('');
+  const [saving, setSaving] = useState(false);
+  const name = ws?.channels.find((c) => c.id === channel)?.name ?? channel ?? 'Channel';
+  useEffect(() => { title(name); }, [title, name]);
+  useEffect(() => { if (!channel) return; setS(null); api.settings(channel).then((x) => { setS(x); setInstr(x.instructions); }, (e) => toast(errText(e), true)); }, [channel, toast]);
+  return (
+    <main className="page">
+      <h1>{name}</h1>
+      <section className="panel">
+        <p className="muted" style={{margin: 0}}>This channel's instructions, YouTube account and audience. Every video in it starts from these, and you can add notes per video.</p>
+        {s ? (<>
+          <div className="cols">
+            <div>
+              <YouTubeRow channel={channel!} y={s.youtube} remote={!!ws?.client?.remote} onChange={() => api.settings(channel!).then(setS, () => {})} />
+              <div className="kv"><span>Audience</span><span className="muted">{[s.profile.audience.niche, s.profile.audience.level, s.profile.audience.country].filter(Boolean).join(' · ') || '—'}</span></div>
+              <div className="kv"><span>Language</span><span className="muted">{s.profile.baseLanguage}</span></div>
+              <div className="kv"><span>Folder</span><span className="muted" style={{overflowWrap: 'anywhere'}}>{s.root}</span></div>
+            </div>
+            <div className="field">
+              <label className="mono sm" htmlFor="instr">Channel instructions · CLAUDE.md, every video starts from this</label>
+              <textarea id="instr" className="input" style={{minHeight: 220, fontSize: 14}} value={instr} onChange={(e) => setInstr(e.target.value)} />
+              <div className="row">
+                <button className="btn sm inv" disabled={saving || instr === s.instructions} onClick={async () => {
+                  setSaving(true);
+                  try { await api.saveInstructions(channel!, instr); setS({...s, instructions: instr}); toast('Instructions saved'); } catch (e) { toast(errText(e), true); } finally { setSaving(false); }
+                }}>Save instructions</button>
+                <RewriteBtn channel={channel!} onText={(t) => { setInstr(t); toast('Claude rewrote the instructions: read them, then Save'); }} />
+              </div>
+            </div>
+          </div>
+          <StyleRow channel={channel!} s={s} onChange={() => api.settings(channel!).then(setS, () => {})} />
+        </>) : channel ? <span className="muted">Loading…</span> : null}
+      </section>
+
+    </main>
   );
 }

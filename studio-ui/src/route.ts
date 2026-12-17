@@ -1,12 +1,13 @@
 /** Hash routes, so a reload or a shared link lands on the same place: #/<channel>/<video>, #/_setup, #/_analytics. */
 import {useEffect, useState} from 'react';
 
-export type Route = {channel?: string; slug?: string; page?: 'setup' | 'analytics' | 'new-channel' | 'templates'; template?: string};
+export type Route = {channel?: string; slug?: string; page?: 'setup' | 'analytics' | 'new-channel' | 'channel' | 'templates'; template?: string};
 const parse = (): Route => {
   const [a, b, c, d] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
   // #/_templates, #/_templates/<id>, #/_templates/_new, #/_templates/_from/<channel>/<video>
   if (a === '_templates') return b === '_from' || b === '_example' ? {page: 'templates', template: b, channel: c, slug: d} : {page: 'templates', template: b || undefined};
   if (a === '_setup') return {page: 'setup', channel: b || undefined};
+  if (a === '_channel') return {page: 'channel', channel: b || undefined};
   if (a === '_analytics') return {page: 'analytics', channel: b || undefined};
   if (a === '_new') return {page: 'new-channel'};
   return {channel: a || undefined, slug: b || undefined};

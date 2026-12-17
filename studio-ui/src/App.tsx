@@ -6,7 +6,7 @@ import {go, href, useRoute} from './route';
 import {Icon} from './icons';
 import {Start} from './views/Start';
 import {Video} from './views/Video';
-import {Setup} from './views/Setup';
+import {ChannelPage, Setup} from './views/Setup';
 import {AnalyticsPage} from './views/Analytics';
 import {NewChannel} from './views/NewChannel';
 import {Library} from './parts/Library';
@@ -133,7 +133,8 @@ export function App() {
                     </button>
                   );
                 })}
-                <a className="sep" role="menuitem" href={href({page: 'new-channel'})} onClick={() => setOpen(false)}><Icon name="plus" size={14} /> New channel</a>
+                <a className="sep" role="menuitem" href={href({page: 'channel', channel: chId})} onClick={() => setOpen(false)}>{ch?.name ?? 'Channel'} settings</a>
+                <a role="menuitem" href={href({page: 'new-channel'})} onClick={() => setOpen(false)}><Icon name="plus" size={14} /> New channel</a>
               </div>
             ) : null}
             <button className="round power" onClick={openPower} aria-expanded={!!power} aria-haspopup="menu" aria-label="Studio server: restart or stop" title="Restart or stop the studio"><Icon name="power" /></button>
@@ -164,6 +165,7 @@ export function App() {
         {err && !ws ? <div className="page"><h1>{going === 'stop' ? 'The studio is stopped' : 'The studio server is not answering'}</h1>{startBtn ? <p>{startBtn}</p> : <p className="muted">{err === 'stopped' ? '' : `${err}. `}Start it again with <code>vp studio</code>.</p>}</div>
           : !ws ? <div className="empty">Loading…</div>
           : page === 'setup' ? <Setup channel={chId} />
+          : page === 'channel' ? <ChannelPage channel={chId} />
           : page === 'new-channel' ? <NewChannel />
           : page === 'templates' ? <Templates id={r.template} from={r.template === '_from' && r.channel && r.slug ? {channel: r.channel, slug: r.slug} : undefined} example={r.template === '_example' && r.channel && r.slug ? {channel: r.channel, style: r.slug} : undefined} defaultChannel={chId} />
           : page === 'analytics' ? (chId ? <AnalyticsPage channel={chId} /> : <NoChannel />)
