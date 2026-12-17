@@ -11,7 +11,7 @@
  *
  * Tailscale is the one thing that can't live here: it is a system app by design, so it stays an optional step.
  */
-import {chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {arch, platform} from 'node:os';
 import {delimiter, dirname, join} from 'node:path';
 
@@ -53,18 +53,18 @@ export const installSteps = (ws: string, node = process.execPath, platformDir?: 
   for (const d of [tools(ws), uvDir(ws), binDir(ws)]) mkdirSync(d, {recursive: true});
   const pkg = join(tools(ws), 'package.json');
   if (!existsSync(pkg)) writeFileSync(pkg, `${JSON.stringify({name: 'studio-tools', private: true, description: 'Programs this studio workspace runs (see .studio/bin).'}, null, 2)}\n`);
-  const uvEnv = {UV_PYTHON_INSTALL_DIR: pyDir(ws), UV_CACHE_DIR: join(studioDir(ws), 'cache', 'uv'), UV_NO_MODIFY_PATH: '1'};
+  const uvEnv = {UV_PYTHON_INSTALL_DIR: pyDir(ws), UV_CACHE_DIR: join(studioDir(ws), 'cache', 'uv'), UV_NO_MODIFY_PATH: '1', UV_PYTHON_BIN_DIR: join(uvDir(ws), 'bin'), UV_TOOL_DIR: join(uvDir(ws), 'tools'), UV_TOOL_BIN_DIR: join(uvDir(ws), 'bin')};
   const uv = join(uvDir(ws), 'uv');
   return [
     {label: 'git, FFmpeg and Claude Code', cmd: npm, args: ['install', '--no-audit', '--no-fund', ...Object.entries(PACKAGES).map(([k, v]) => `${k}@${v}`)], cwd: tools(ws),
       env: {npm_config_cache: join(studioDir(ws), 'cache', 'npm')}},
     {label: 'Python installer (uv)', cmd: '/bin/sh', args: ['-c', `curl -fsSL "https://github.com/astral-sh/uv/releases/latest/download/${asset}.tar.gz" | tar -xz -C "${uvDir(ws)}" --strip-components 1`]},
-    {label: 'Python 3.12', cmd: uv, args: ['python', 'install', '3.12'], env: uvEnv},
+    {label: 'Python 3.12', cmd: uv, args: ['python', 'install', '--no-bin', '3.12'], env: uvEnv},
     {label: 'Render engine (Pillow)', cmd: uv, args: ['venv', '--python', '3.12', '--allow-existing', venvDir(ws)], env: uvEnv},
     {label: 'Render engine (Pillow)', cmd: uv, args: ['pip', 'install', '--python', join(venvDir(ws), 'bin', 'python'), 'pillow>=10'], env: uvEnv},
     // The start command downloads the studio without git: with git here now, make it a clone so Update can pull.
     ...(platformDir && !existsSync(join(platformDir, '.git')) ? [{label: 'Studio updates (git)', cmd: '/bin/sh', args: ['-c', [
-      'set -e', `G="${join(tools(ws), 'node_modules', 'dugite', 'git')}"`, 'export GIT_EXEC_PATH="$G/libexec/git-core"', 'g() { "$G/bin/git" -C "$P" "$@"; }',
+      'set -e', `G="${join(tools(ws), 'node_modules', 'dugite', 'git')}"`, 'export GIT_EXEC_PATH="$G/libexec/git-core" GIT_TEMPLATE_DIR="$G/share/git-core/templates"', 'g() { "$G/bin/git" -C "$P" "$@"; }',
       `P="${platformDir}"`, 'g init -q', `g remote add origin ${PLATFORM_REPO} 2>/dev/null || true`, 'g fetch -q --depth 50 origin main', 'g reset -q origin/main', 'g branch -q -M main', 'g branch -q -u origin/main'].join('\n')]}] : []),
   ];
 };
@@ -74,6 +74,10 @@ const script = (f: string, body: string) => { writeFileSync(f, `#!/bin/sh\n# Mad
 /** After the steps: one launcher script per program in .studio/bin. */
 export const linkTools = (ws: string, node = process.execPath) => {
   const b = binDir(ws), t = join(tools(ws), 'node_modules');
+  // Keep only this computer's ffprobe (the package ships every platform's, ~300 MB) and drop the download caches.
+  const fpb = join(t, 'ffprobe-static', 'bin');
+  if (existsSync(fpb)) for (const o of readdirSync(fpb)) { if (o !== platform()) rmSync(join(fpb, o), {recursive: true, force: true}); else for (const a of readdirSync(join(fpb, o))) if (a !== arch()) rmSync(join(fpb, o, a), {recursive: true, force: true}); }
+  rmSync(join(studioDir(ws), 'cache'), {recursive: true, force: true});
   mkdirSync(b, {recursive: true});
   const nodeBin = dirname(node);
   for (const n of ['node', 'npm', 'npx']) if (existsSync(join(nodeBin, n))) script(join(b, n), `exec "${join(nodeBin, n)}" "$@"`);
