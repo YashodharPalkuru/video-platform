@@ -23,12 +23,12 @@ export function AnalyticsPage({channel}: {channel: string}) {
   const hasViews = a.totals.views28d !== undefined;
   const picked = a.videos.find((v) => v.slug === a.breakdown?.slug);
   return (
-    <main className="page">
+    <main className="page wide">
       <div className="group">
         <h1>Analytics · {a.channel}</h1>
-        <span className="mono sm">{hasViews ? 'From YouTube (vp analytics) and your bills' : 'Costs from your bills. Views appear after vp analytics runs for a published video.'}</span>
+        <span className="mono sm">{hasViews ? 'Views from YouTube, costs from your bills' : 'Costs from your bills. Views show up about a day after a video is published.'}</span>
       </div>
-      <div className="cols">
+      <div className="stats">
         <div className="stat"><span className="mono sm">Views, 28 days</span><b>{count(a.totals.views28d)}</b></div>
         <div className="stat"><span className="mono sm">Avg watched</span><b>{a.totals.avgViewPct !== undefined ? `${a.totals.avgViewPct}%` : '—'}</b><span className="muted" style={{fontSize: 13}}>of each video</span></div>
         <div className="stat"><span className="mono sm">Spent this month</span><b>{usd(a.totals.spentThisMonthUsd)}</b><span className="muted" style={{fontSize: 13}}>{a.totals.videosThisMonth} video{a.totals.videosThisMonth === 1 ? '' : 's'} made</span></div>
@@ -37,7 +37,7 @@ export function AnalyticsPage({channel}: {channel: string}) {
         <h2>Each video: how it did, and what it cost</h2>
         {a.videos.length === 0 ? <span className="muted">No videos yet.</span> : (
           <div style={{overflowX: 'auto'}}>
-            <table className="t">
+            <table className="t first-sticky">
               <thead><tr><th>Video</th><th className="num">Views</th><th className="num">Avg watched</th><th className="num">Cost to make</th><th className="num">Per 1k views</th></tr></thead>
               <tbody>
                 {a.videos.map((v) => (

@@ -36,6 +36,8 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
   const [board, setBoard] = useState(false);
   const [sheet, setSheet] = useState<PanelRef | null>(null);
   const [sel, setSel] = useState<string | null>(null);
+  // phone and tablet: the right lane (jobs, tools, YouTube) opens as a sheet from the Tools button
+  const [tools, setTools] = useState(false);
   // The right column (Running for you, the step panel): wider by default, resizable by its edge, remembered here.
   const [laneW, setLaneW] = useState(() => clampLane(Number(localStorage.getItem(LANE_KEY)) || LANE_DEFAULT));
   useEffect(() => { localStorage.setItem(LANE_KEY, String(laneW)); }, [laneW]);
@@ -46,15 +48,6 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
     const r = railRef.current, b = r?.querySelector<HTMLElement>('.step[aria-current]');
     if (r && b && r.scrollWidth > r.clientWidth) r.scrollLeft = b.offsetLeft - (r.clientWidth - b.offsetWidth) / 2;
   }, [nowStep]);
-  // On a phone or tablet the progress strip sticks under the header: it needs the header's height.
-  useEffect(() => {
-    const h = document.querySelector('header.top');
-    if (!h) return;
-    const set = () => document.documentElement.style.setProperty('--toph', `${(h as HTMLElement).offsetHeight}px`);
-    set();
-    const o = new ResizeObserver(set); o.observe(h);
-    return () => o.disconnect();
-  }, []);
   const end = useRef<HTMLDivElement>(null);
   const seen = useRef(0);
   const load = useCallback(() => api.video(channel, slug).then((x) => { setV(x); setErr(null); title(x.title); }, (e) => setErr(errText(e))), [channel, slug, title]);
@@ -77,7 +70,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
   const done = v.steps.filter((s) => s.state === 'done' && !s.stale).length;
 
   return (
-    <div className="video" style={{'--lane-w': `${laneW}px`} as React.CSSProperties}>
+    <div className={`video${tools ? ' tools-open' : ''}`} style={{'--lane-w': `${laneW}px`} as React.CSSProperties}>
       <aside className="rail" aria-label="Steps of this video" ref={railRef}>
         <div className="head"><span className="mono">Progress</span>{round > 1 ? <span className="mono sm round-n">Round {round}</span> : null}</div>
         <div className="progress" role="progressbar" aria-label="Steps done" aria-valuemin={0} aria-valuemax={v.steps.length} aria-valuenow={done}><span style={{width: `${Math.round(done / v.steps.length * 100)}%`}} /></div>
@@ -105,6 +98,10 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
           <div ref={end} />
         </div>
         <div className="bottom">
+          {(() => { const n = v.jobs.filter((j) => j.status === 'running' || j.status === 'queued').length; return (
+            <button className={`tools-btn${n ? ' busy' : ''}`} onClick={() => setTools(true)} aria-expanded={tools}>
+              {n ? <span className="dot live" /> : null}{n ? `Running · ${n}` : 'Tools, files and YouTube'}
+            </button>); })()}
           {(() => { const im = v.steps.find((x) => x.id === 'images'); return im?.state === 'now' && /review them/.test(im.detail ?? '') ? (
             <div className="board-cta"><span>The images are ready. Look through them shot by shot before the build.</span>
               <button className="btn inv sm" onClick={() => setBoard(true)}>Review the images</button></div>) : null; })()}
@@ -128,7 +125,8 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
       {sel ? <StepPanel key={sel} v={v} channel={channel} slug={slug} step={sel} file={(p) => api.file(channel, p, v.updated)} zoom={setZoom} onClose={() => setSel(null)}
         onRedo={() => act(async () => { await api.redoStep(channel, slug, sel); setSel(null); })}
         onVoice={() => act(async () => { await api.tool(channel, slug, 'voice'); setSel(null); })} onBoard={() => setBoard(true)} /> : null}
-      <Lane hidden={!!sel} v={v} channel={channel} slug={slug} act={act} setAbout={(t) => { setAbout(t); document.getElementById('msg')?.focus(); }} zoom={setZoom} openPanel={setSheet} />
+      {tools && !sel ? <div className="sheet-scrim tools-scrim" onClick={() => setTools(false)} aria-hidden="true" /> : null}
+      <Lane hidden={!!sel} onClose={() => setTools(false)} v={v} channel={channel} slug={slug} act={act} setAbout={(t) => { setAbout(t); document.getElementById('msg')?.focus(); }} zoom={setZoom} openPanel={setSheet} />
       {sheet ? <PanelSheet channel={channel} slug={slug} p={sheet} onClose={() => setSheet(null)} onRan={() => void load()} /> : null}
       {board ? <ImagesBoard channel={channel} slug={slug} updated={v.updated} file={(p) => api.file(channel, p, v.updated)} zoom={setZoom} onClose={() => setBoard(false)}
         onAsk={(t) => { setDraft(t); setBoard(false); setSel(null); setTimeout(() => document.getElementById('msg')?.focus(), 50); }} /> : null}
@@ -290,14 +288,14 @@ const clampLane = (w: number) => Math.round(Math.min(LANE_MAX, Math.max(LANE_MIN
 
 const STATUS: Record<ToolJob['status'], string> = {queued: 'Queued', running: 'Running', done: 'Done', failed: 'Failed', stopped: 'Stopped'};
 
-function Lane({v, channel, slug, act, setAbout, zoom, openPanel, hidden}: {hidden?: boolean; v: VideoView; channel: string; slug: string; act: (f: () => Promise<unknown>) => Promise<void>; setAbout: (t: string) => void; zoom: (u: string) => void; openPanel: (p: PanelRef) => void}) {
+function Lane({v, channel, slug, act, setAbout, zoom, openPanel, hidden, onClose}: {hidden?: boolean; onClose?: () => void; v: VideoView; channel: string; slug: string; act: (f: () => Promise<unknown>) => Promise<void>; setAbout: (t: string) => void; zoom: (u: string) => void; openPanel: (p: PanelRef) => void}) {
   const player = useRef<HTMLVideoElement>(null);
   const movie = v.files.video ?? v.files.draft;
   const thinking = [...v.chat.messages].reverse().find((m) => m.role === 'claude' && m.status === 'thinking');
   const f = (p: string) => api.file(channel, p, v.updated);
   return (
     <aside className="lane" aria-label="Running for you" hidden={hidden}>
-      <div style={{padding: '0 4px 4px'}}><span className="mono">Running for you</span></div>
+      <div className="lane-head" style={{padding: '0 4px 4px'}}><span className="mono">Running for you</span><button className="round sm lane-x" onClick={onClose} aria-label="Close"><Icon name="x" size={16} /></button></div>
       {thinking ? (
         <div className="job"><div className="h"><b>Claude</b><span className="s"><span className="dot live" /><span className="mono sm">Working</span></span></div>
           <span className="muted" style={{fontSize: 12}}>{thinking.progress ?? 'Thinking…'}</span></div>

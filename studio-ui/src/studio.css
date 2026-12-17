@@ -1,7 +1,7 @@
 /* Studio in Monodot: monochrome, one red signal (the thing waiting for you), Inter for reading, Space Grotesk for the
    wordmark, Space Mono for labels. Tokens match the design-studio Monodot set; dark is the default. */
 :root, [data-theme="dark"] {
-  --bg: #000; --sf: #111; --sf2: #1e1e1e; --ink: #fff; --ink2: #a6a6a6; --line: #262626; --ls: #6b6b6b;
+  --bg: #000; --sf: #111; --sf2: #1e1e1e; --ink: #fff; --ink2: #a6a6a6; --line: #262626; --ls: #808080;
   --acc: #d02a06; --onacc: #fff; --acct: #ff5438; --inv: #fff; --oninv: #000; --shadow: 0 24px 48px rgba(0,0,0,.45);
   color-scheme: dark;
 }
@@ -249,10 +249,10 @@ table.panel-t tbody tr { cursor: default; }
 .panel-list { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* Focus: the message box shows it on its frame */
-.composer:focus-within { border-color: var(--fg); box-shadow: 0 0 0 2px var(--fg); }
+.composer:focus-within { border-color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
 button.pic { display: block; width: 100%; padding: 0; border: none; background: none; cursor: zoom-in; border-radius: 16px; }
 button.pic img { display: block; width: 100%; }
-button.pic:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+button.pic:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .lightbox .lb-close { position: fixed; top: 16px; right: 16px; }
 .offline { display: flex; align-items: center; gap: 8px; padding: 10px 24px; font-size: 14px; background: var(--sf2); border-bottom: 1px solid var(--acc); overflow-wrap: anywhere; }
 .offline .dot { background: var(--acc); }
@@ -451,3 +451,70 @@ button.pic:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
   .setup-nav a { white-space: nowrap; border: 1px solid var(--line); border-radius: 999px; }
 }
 .qr { background: #fff; border-radius: 12px; padding: 8px; width: 200px; max-width: 100%; box-sizing: border-box; } .qr svg { display: block; width: 100%; height: auto; }
+
+/* ---- Design audit (phone 390, tablet 820, laptop 1440, monitor 2560) ---- */
+/* Sticky things sit under the header's real height (--toph, measured in App). */
+.rail, .lane { top: var(--toph, 73px); max-height: calc(100vh - var(--toph, 73px)); }
+.lane-grip { top: var(--toph, 73px); height: calc(100vh - var(--toph, 73px)); }
+.lib { top: var(--toph, 61px); max-height: calc(100vh - var(--toph, 61px)); }
+.lib-drawer { inset: var(--toph, 61px) 0 0 0; }
+.setup-nav { top: calc(var(--toph, 73px) + 16px); }
+/* Header: brand, then the channel (it sets the scope of what follows), then the pages. */
+.chip-wrap { position: relative; }
+.ch-menu { left: 0; right: auto; top: 52px; }
+.power-menu { right: 0; top: 52px; }
+.menu > .mono.sep { justify-content: flex-start; }
+.drawer-body { display: flex; flex-direction: column; width: min(300px, 86vw); height: 100%; overflow-y: auto; background: var(--bg); box-shadow: 0 0 40px rgba(0,0,0,.3); }
+.drawer-body .lib { position: static; max-height: none; height: auto; width: auto; box-shadow: none; border-right: 0; overflow: visible; }
+.drawer-nav { display: none; }
+.lib-btn.nav-only { display: none; }
+.lib-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.lib-set { padding: 4px 10px 8px; }
+.lib-new[aria-current="page"] { background: var(--sf2); }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+/* Readable line length */
+.page p, .panel > p, .group > .mono { max-width: 72ch; }
+/* Nothing under 12 px */
+.step .n, table.t th { font-size: 12px; }
+.avatar { font-size: 11px; width: 20px; height: 20px; }
+/* Tools lane: in the page on laptops, a sheet on phones and tablets */
+.tools-btn, .lane-x { display: none; }
+.lane-head { display: flex; justify-content: space-between; align-items: center; }
+@media (max-width: 900px) {
+  .tools-btn { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; margin: 0 0 8px; padding: 0 16px; min-height: 44px; border-radius: 999px; border: 1px solid var(--line); background: var(--sf); color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+  .tools-btn.busy { border-color: var(--acc); }
+  .video .lane:not(.steppanel) { display: none; }
+  .video.tools-open .lane:not(.steppanel):not([hidden]) { display: flex; position: fixed; left: 0; right: 0; bottom: 0; top: auto; max-height: 84vh; max-width: none; z-index: 41; background: var(--sf);
+    border: none; border-top: 1px solid var(--ls); border-radius: 20px 20px 0 0; box-shadow: var(--shadow); overflow-y: auto; overscroll-behavior: contain; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); }
+  .video.tools-open .lane .job { background: var(--bg); }
+  .lane-x { display: flex; width: 44px; height: 44px; }
+  .rail .progress { display: block; }
+}
+/* Tablet: the library sits beside the Videos page from 768 px */
+@media (min-width: 768px) and (max-width: 900px) { .with-lib > .lib { display: flex; width: 240px; } .lib-btn.home { display: none; } }
+/* Phone: the pages move into the menu drawer, so the header never overlaps. */
+@media (max-width: 767px) {
+  .nav { display: none; }
+  .lib-btn, .lib-btn.nav-only, .lib-btn.home { display: flex; }
+  .drawer-nav { display: flex; flex-direction: column; gap: 2px; padding: 12px; border-bottom: 1px solid var(--line); }
+  .drawer-nav a { padding: 12px; min-height: 44px; box-sizing: border-box; border-radius: 10px; text-decoration: none; font-size: 16px; }
+  .drawer-nav a[aria-current="page"] { background: var(--sf2); }
+  .top-title { display: none; }
+  .stats { gap: 8px; }
+  .stat { padding: 14px; }
+  .stat b { font-size: 22px; }
+  .stat .muted { display: none; }
+  table.t.first-sticky th:first-child, table.t.first-sticky td:first-child { position: sticky; left: 0; background: var(--sf); z-index: 1; min-width: 140px; }
+  .start .row:has(> .pill) { flex-direction: column; align-items: stretch; }
+}
+/* Touch screens: 44 px targets */
+@media (pointer: coarse) {
+  .btn.sm, .pill, .nav a, .setup-nav a, .tabs button, .chip, .lib-v, .lib-new, .lib-set, .menu > * { min-height: 44px; box-sizing: border-box; }
+  .top-r .round, .lib-btn { width: 44px; height: 44px; }
+}
+/* Big monitors: use the room */
+@media (min-width: 1920px) {
+  .msgs, .work > .bottom { max-width: 900px; }
+  .rail { max-width: 300px; }
+  .page.wide { max-width: 1440px; }
+}
