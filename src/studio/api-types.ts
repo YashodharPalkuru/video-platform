@@ -91,6 +91,8 @@ export type WorkspaceInfo = {
   dir: string; channels: ChannelInfo[]; claude: ClaudeInfo;
   client?: {remote: boolean; who?: string; os: string};
 };
+/** The studio server itself (GET /api/studio): Restart and Stop in the header. `launcher` is the always-on page that starts it. */
+export type StudioInfo = {pid: number; startedAt: string; port: number; asService: boolean; service: {supported: boolean; installed: boolean}; launcher?: string; canRestart: boolean; working?: string};
 
 /** Setup > Phones and tablets (GET /api/remote). `pair` and `qr` for Wi-Fi go only to the studio computer itself. */
 export type RemoteInfo =

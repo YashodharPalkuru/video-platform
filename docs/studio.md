@@ -56,6 +56,18 @@ studio-ui (React)  ──HTTP──>  cli/studio.ts  ──spawn──>  claude 
 - Claude's format (in `src/studio/director.ts`, tested): fenced `pick`, `show` and `publish` blocks with JSON
   inside, paths relative to the video folder. A malformed block is shown as text, so nothing is lost.
 
+## Starting and stopping the studio
+
+The power button in the studio's header shows how long the studio has run and has **Restart studio** and **Stop studio**. If Claude is answering or a job is running, it asks first, because a restart stops that work.
+
+A stopped page cannot start its own server, so install the studio once as this computer's background service:
+
+```
+vp studio service install --workspace <dir> --port 4330 [--lan]
+```
+
+The service (macOS: a launchd agent; Linux: a systemd user unit) runs a small **launcher** at login on http://localhost:4329. Bookmark it: while the studio runs it opens the studio, and while it is stopped it shows **Start studio**. The studio page's own banner has Start studio too, on this computer. A studio that crashes is started again; Stop leaves it stopped. Also `vp studio service status | start | stop | restart | uninstall`, and a "Video Studio" launcher on the Desktop.
+
 ## Claude and billing
 
 The studio runs Claude Code headless (`claude -p`) on your machine, signed in with your Claude plan. `--bare` is

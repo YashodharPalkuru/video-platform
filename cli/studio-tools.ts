@@ -17,6 +17,8 @@ const MAX_LOG = 60;
 
 export class Tools {
   private kids = new Map<string, ReturnType<typeof spawn>>();
+  /** Jobs running or queued now, in any channel: a restart would stop them. */
+  get active() { return this.kids.size; }
   constructor(private o: {platform: string; onDone?: (j: ToolJob, root: string, ch: Channel) => void}) {}
 
   private dir = (root: string, ch: Channel) => join(root, ch.paths.out, 'studio', 'jobs');
