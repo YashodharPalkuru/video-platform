@@ -26,8 +26,12 @@ export const CLAUDE_DENIED = ['Bash(git push*)', 'Bash(git commit*)', 'Bash(*--f
 /** Read-only tools for a run that judges and never edits. */
 export const REVIEW_TOOLS = ['Read', 'Glob', 'Grep', 'Bash(ls *)', 'Bash(cat *)', 'Bash(ffprobe *)'];
 export const REVIEW_DENIED = ['Edit', 'Write', 'NotebookEdit', 'Bash(git *)', ...CLAUDE_DENIED];
+/** Read-only plus the web: a run that researches and answers (video ideas), never edits. */
+export const RESEARCH_TOOLS = [...REVIEW_TOOLS, 'WebSearch', 'WebFetch'];
 
 export type ClaudeArgsInput = {prompt: string; stdin?: boolean; addDirs: string[]; pluginDir?: string; resume?: string; model?: string; promptsFlag: boolean; readOnly?: boolean;
+  /** With readOnly: the web too (WebSearch, WebFetch). */
+  research?: boolean;
   /** Only what the studio passes: no user settings (their plugins, hooks), no MCP servers from config files (channel.yaml agents.isolate). */
   isolate?: boolean};
 export const claudeArgs = (i: ClaudeArgsInput) => [
@@ -35,7 +39,7 @@ export const claudeArgs = (i: ClaudeArgsInput) => [
   ...(i.stdin ? ['-p', '--input-format', 'stream-json', '--replay-user-messages'] : ['-p', i.prompt]),
   '--output-format', 'stream-json', '--verbose',
   '--permission-mode', i.readOnly ? 'default' : 'acceptEdits',
-  '--allowedTools', (i.readOnly ? REVIEW_TOOLS : CLAUDE_TOOLS).join(','),
+  '--allowedTools', (i.readOnly ? (i.research ? RESEARCH_TOOLS : REVIEW_TOOLS) : CLAUDE_TOOLS).join(','),
   '--disallowedTools', (i.readOnly ? REVIEW_DENIED : CLAUDE_DENIED).join(','),
   ...(i.promptsFlag ? ['--permission-prompts', 'none'] : []),
   ...i.addDirs.flatMap((d) => ['--add-dir', d]),

@@ -196,6 +196,21 @@ export const runLauncher = (o: {node: string; vp: string; port: number; lan: boo
     res.on('close', () => up.destroy());
     req.pipe(up);
   });
+  // The idea scout's run times, for every channel of the workspace, whether the studio runs or not. `--if-due` makes
+  // each check cheap (no Claude unless a run time passed); a missed time (asleep, off) runs once at the next check.
+  let scouting: ChildProcess | null = null;
+  const scoutTick = () => {
+    const workspace = ws();
+    if (scouting || !workspace) return;
+    const c = spawn(o.node, [o.vp, 'ideas', 'scout', '--all', '--if-due', '--workspace', workspace], {cwd: workspace, env: toolsEnv(workspace), stdio: ['ignore', 'pipe', 'pipe']});
+    scouting = c;
+    const lines: string[] = [];
+    c.stdout?.on('data', (b) => lines.push(String(b))); c.stderr?.on('data', (b) => lines.push(String(b)));
+    c.on('exit', () => { scouting = null; const t = lines.join('').split('\n').filter((l) => l.trim() && !l.includes('skipped (not due yet)')); if (t.length) say(`ideas: ${t.join(' | ')}`); });
+    c.on('error', () => { scouting = null; });
+  };
+  setTimeout(scoutTick, 90e3).unref();
+  setInterval(scoutTick, 10 * 60e3).unref();
   server.listen(o.port, o.lan ? '0.0.0.0' : '127.0.0.1', () => { say(`launcher on http://localhost:${o.port} (the studio runs behind it on ${inner})`); applyAwake(); if (o.autostart) start(); });
   server.on('error', (e) => { say(`launcher could not listen on ${o.port}: ${(e as Error).message}`); process.exit(1); });
   for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, async () => { say(`launcher: ${sig}`); await stop(); process.exit(0); });

@@ -21,6 +21,8 @@ export const SeriesDef = z.object({
   about: z.string().max(1000).optional(),
   /** YouTube playlist id per language ("*" = every language). Publish adds each episode to it. */
   playlists: z.record(z.string(), z.string().regex(/^[\w-]{10,64}$/, 'a YouTube playlist id (PL...)')).default({}),
+  /** Days between episodes: the next one is due this long after the last release (video ideas propose it). */
+  cadence: z.number().int().min(1).max(365).optional(),
 });
 export type SeriesDef = z.infer<typeof SeriesDef>;
 export type Series = SeriesDef & {id: string};

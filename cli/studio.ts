@@ -48,6 +48,10 @@ import {channelDraftPrompt, channelMaterial, claudeOnce, instructionsPrompt, jso
 import {randomBytes} from 'node:crypto';
 import {accountFor} from './youtube-session';
 import {youtubeRoutes} from './studio-youtube';
+import {ideasRoutes} from './studio-ideas';
+import {markStarted} from '../src/ideas/ideas';
+import {readIdeas, writeIdeas} from '../src/ideas/store';
+import {scout as scoutIdeas} from '../src/ideas/scout';
 import {checkAccess, lanAddresses, lanToken, lanTokenFile, pairCookie, pairOk, serveCommand, tailscaleInfo, type RemoteMode, type TailscaleInfo} from '../src/host/remote';
 import {isInside} from '../src/host/os';
 import {renderSVG, renderUnicodeCompact} from 'uqr';
@@ -643,6 +647,18 @@ const publish = async (c: Ctx, msgId: string, blockIndex: number, body: {title: 
 };
 
 /** YouTube after the upload: the video's YouTube tab, Releases, All uploads, Playlists, Channel, Comments, Reach. */
+const ideas = ideasRoutes({HttpError, send, readBody, claudeRun: (root) => claudeRun(root)});
+// The idea scout's run times (channel.yaml ideas.times, default 8:00 once a day). Under the always-on launcher, the
+// launcher keeps this timer (it runs while the studio is stopped too); a studio started on its own keeps it here.
+if (!process.env[LAUNCHER_ENV]) {
+  const tick = async () => {
+    for (const c of channels()) {
+      try { const ch = loadChannelAt(c.root); await scoutIdeas(c.root, ch, claudeRun(c.root), {ifDue: true, by: 'schedule'}); } catch { /* not signed in or a broken channel: next tick */ }
+    }
+  };
+  setTimeout(() => void tick(), 60e3).unref();
+  setInterval(() => void tick(), 10 * 60e3).unref();
+}
 const yt = youtubeRoutes({HttpError, send, readBody, claude: (root, prompt) => claudeOnce(claudeRun(root), prompt, root), startJob: (o) => tools.start(o),
   jobs: (root, ch, slug) => tools.list(root, ch, slug),
   history: (root, ch) => channelAnalytics(root, ch, listVideos(root, ch).map((slug) => ({slug, title: slug, published: existsSync(join(root, ch.paths.videos, slug, 'publish', 'youtube.json'))})))});
@@ -1030,12 +1046,14 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       if (typeof b.template === 'string' && b.template) { try { useTemplate(WS_DIR, b.template, vdir); } catch (e) { throw new HttpError(404, (e as Error).message); } }
       if (sr) setVideoSeries(vdir, sr.id, Number.isInteger(b.episode) && (b.episode as number) > 0 ? b.episode as number : nextEpisode(join(root, ch.paths.videos), sr.id));
       const notes = String(b.instructions ?? '').trim().slice(0, 4000);
+      if (typeof b.idea === 'string' && b.idea) { try { writeIdeas(root, markStarted(readIdeas(root), b.idea, slug)); } catch { /* the video matters more */ } }
       writeFileSync(join(vdir, 'brief.md'), `# ${title}\n\n${title !== text.replace(/\s+/g, ' ').trim() ? `The owner asked: ${text}\n\n` : ''}${notes ? `Owner's instructions for this video: ${notes}\n` : ''}`);
       const c: Ctx = {channel: parts[2], root, ch, slug};
       try { chat.ask(c, notes ? `${text}\n\nInstructions for this video: ${notes}` : text, undefined, typeof b.tz === 'string' ? b.tz : undefined); }
       catch (e) { chat.note(c, `Claude could not start: ${(e as Error).message}`); return send(res, 200, {ok: true, slug, warning: (e as Error).message}); }
       return send(res, 200, {ok: true, slug});
     }
+    if (parts[3] === 'ideas' && await ideas.handle(req, res, parts, root, ch)) return;
     if (parts[3] === 'youtube' && parts[4] && await yt.channel(req, res, url, parts, root, ch)) return;
     if (parts[3] === 'videos' && parts[4] && parts[5] === 'youtube' && await yt.video(req, res, parts, root, ch, parts[2], parts[4])) return;
     // Drop an idea the owner gave up on (hidden, files kept), or restore it. Not while anything runs on it.
