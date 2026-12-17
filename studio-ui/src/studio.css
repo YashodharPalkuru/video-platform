@@ -193,6 +193,7 @@ textarea.input { resize: vertical; min-height: 120px; line-height: 1.5; }
 .job pre { margin: 0; font-family: 'Space Mono', monospace; font-size: 11px; line-height: 1.45; color: var(--ink2); white-space: pre-wrap; max-height: 110px; overflow: auto; }
 .job.failed { border: 1px solid var(--acc); }
 .lane .files a { display: block; font-size: 13px; padding: 6px 4px; color: var(--ink2); }
+.lane .files a.btn { display: inline-flex; align-self: flex-start; padding: 0 14px; color: var(--ink); }
 
 /* Pages (Setup, Analytics) */
 .page { flex: 1; width: 100%; max-width: 1080px; margin: 0 auto; padding: 40px 28px 64px; display: flex; flex-direction: column; gap: 28px; }
