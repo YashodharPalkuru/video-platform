@@ -11,6 +11,7 @@
  *   vp studio service install|status|start|stop|uninstall   run it as a background service (src/studio/service.ts)
  */
 import {spawnSync} from 'node:child_process';
+import {AI_PROVIDERS, aiKeyStatus, applyAiKeys, removeAiKey, setAiKey, type AiProvider} from '../src/studio/aikeys';
 import {chmodSync, createReadStream, createWriteStream, existsSync, readdirSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {createServer, IncomingMessage, ServerResponse} from 'node:http';
 import {basename, dirname, extname, isAbsolute, join, relative, resolve} from 'node:path';
@@ -89,6 +90,8 @@ const loadWs = (): {dir: string; ws: Workspace; lone: boolean} => {
 };
 const loaded = loadWs();
 const WS_DIR = loaded.dir;
+// Plan or API key per AI company (Setup › Keys and accounts): every tool the studio starts inherits the choice.
+applyAiKeys(WS_DIR);
 let WS = loaded.ws;
 const PLATFORM = WS.platform ? abs(WS_DIR, WS.platform) : PKG;
 const channels = () => WS.channels.map((c) => ({id: basename(abs(WS_DIR, c)), root: abs(WS_DIR, c)})).filter((c) => existsSync(c.root));
@@ -769,6 +772,21 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
     send(res, 200, {ok: true, action: parts[2]});
     setTimeout(() => quit(parts[2] as 'restart' | 'stop'), 300);
     return;
+  }
+  // Plan or API key for Claude, ChatGPT and Gemini, for the whole studio. The key itself is never sent back.
+  if (parts[1] === 'ai-keys' && !parts[2] && req.method === 'GET') return send(res, 200, {providers: aiKeyStatus(WS_DIR)});
+  if (parts[1] === 'ai-keys' && parts[2] && (req.method === 'PUT' || req.method === 'DELETE')) {
+    const id = parts[2] as AiProvider;
+    if (!(id in AI_PROVIDERS)) throw new HttpError(404, `unknown provider ${id}`);
+    if (req.method === 'DELETE') removeAiKey(WS_DIR, id);
+    else {
+      const b = await readBody(req);
+      if (b.mode !== 'plan' && b.mode !== 'key') throw new HttpError(400, 'mode: plan or key');
+      try { setAiKey(WS_DIR, id, b.mode, typeof b.key === 'string' ? b.key : undefined); } catch (e) { throw new HttpError(400, (e as Error).message); }
+    }
+    applyAiKeys(WS_DIR);
+    claudeNow(true);
+    return send(res, 200, {providers: aiKeyStatus(WS_DIR)});
   }
   if (parts[1] === 'setup' && req.method === 'GET') {
     const st = claudeNow(!!url.searchParams.get('fresh'));

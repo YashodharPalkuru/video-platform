@@ -5,6 +5,7 @@
  * owner's words; Claude may edit the channel repo and run vp, but never spends money or uploads (CLAUDE_DENIED), so
  * those happen on the owner's clicks (cli/studio.ts). Answers stream into the file; the app polls it.
  */
+import {onKey} from '../src/studio/aikeys';
 import {randomUUID} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync} from 'node:fs';
@@ -254,6 +255,7 @@ export class StudioChat {
         m.text = answer; m.session = sid; m.status = 'done'; delete m.progress;
         if (blocks.length) m.blocks = blocks;
         if (cost !== undefined) m.costUsd = cost;
+        if (onKey('anthropic')) m.billed = true;
         if (seenModel) m.model = seenModel;
       });
       // A run block: the studio runs the long step as a job and wakes Claude when it ends.

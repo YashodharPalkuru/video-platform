@@ -154,6 +154,7 @@ function Message({m, v, file, zoom, busy, onPick, onPublish, onRetry, onQueued, 
       {m.text ? <div className="md"><Markdown text={m.text} /></div> : null}
       {m.status === 'thinking' ? <Working m={m} /> : null}
       {m.status === 'failed' ? <div className="failed">This answer stopped. Send a message to carry on.</div> : null}
+      {m.billed && m.costUsd !== undefined ? <div className={`mono sm billed${m.costUsd >= 1 ? ' high' : ''}`}>${m.costUsd.toFixed(2)} on your Claude API key{m.costUsd >= 1 ? ' · a costly answer: long chats reread the whole video each time' : ''}</div> : null}
       {m.blocks?.map((b, i) => <Block key={i} b={b} i={i} v={v} file={file} zoom={zoom} busy={busy} onPick={onPick} onPublish={onPublish}
         replaced={replaced} stale={b.kind === 'pick' && !!b.step && v.chat.messages.slice(v.chat.messages.indexOf(m) + 1).some((x) => x.blocks?.some((y) => y.kind === 'pick' && y.step === b.step))} />)}
     </div>

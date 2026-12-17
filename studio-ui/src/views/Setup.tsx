@@ -3,7 +3,7 @@
  * installed, dictation, phones and tablets. ChannelPage: one channel's instructions, YouTube, audience, example videos.
  */
 import {useEffect, useRef, useState} from 'react';
-import type {ChannelSettings, Models, RemoteInfo, SetupInfo, ToolJob} from '../../../src/studio/api-types';
+import type {AiKeyInfo, ChannelSettings, Models, RemoteInfo, SetupInfo, ToolJob} from '../../../src/studio/api-types';
 import {api} from '../api';
 import {errText, useStudio} from '../App';
 import {go, href} from '../route';
@@ -88,6 +88,7 @@ export function Setup({channel}: {channel?: string}) {
       </>) : null}
 
       {sec === 'keys' ? (<>
+      <AiKeys />
       {s ? (
         <section className="panel">
           <h2>Keys and accounts</h2>
@@ -362,5 +363,55 @@ export function ChannelPage({channel}: {channel?: string}) {
         </div>
       </div>
     </main>
+  );
+}
+
+/** Plan or API key for Claude, ChatGPT and Gemini, for the whole studio. The plan is the default: no bill per use. */
+function AiKeys() {
+  const {toast} = useStudio();
+  const [list, setList] = useState<AiKeyInfo[] | null>(null);
+  const [open, setOpen] = useState<AiKeyInfo['id'] | null>(null);
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api.aiKeys().then((r) => setList(r.providers), (e) => toast(errText(e), true)); }, [toast]);
+  const save = async (p: AiKeyInfo, mode: AiKeyInfo['mode'], k?: string) => {
+    if (mode === 'key' && !p.keySet && !k) { setOpen(p.id); return; }
+    setBusy(true);
+    try { setList((await api.setAiKey(p.id, mode, k)).providers); setOpen(null); setKey(''); toast(mode === 'key' ? `${p.label} now runs on your API key` : `${p.label} back on your plan`); }
+    catch (e) { toast(errText(e), true); }
+    setBusy(false);
+  };
+  const forget = async (p: AiKeyInfo) => {
+    if (!confirm(`Forget the ${p.label} API key? ${p.label} goes back to your plan.`)) return;
+    try { setList((await api.removeAiKey(p.id)).providers); } catch (e) { toast(errText(e), true); }
+  };
+  return (
+    <section className="panel">
+      <h2>Plan or API key</h2>
+      <p className="muted" style={{margin: 0}}>Each AI runs on your own plan by default, with no bill per message. Choose API key to run it on a key instead: you pay the company for every use, and long video chats add up.</p>
+      {!list ? <span className="muted">Checking…</span> : list.map((p) => (
+        <div key={p.id} style={{display: 'flex', flexDirection: 'column', gap: 8}}>
+          <div className="kv">
+            <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>{p.label}<span className="muted" style={{fontSize: 12}}>{p.mode === 'key' ? 'API key · billed per use' : p.plan}{p.keySet && p.mode === 'plan' ? ' · a key is saved' : ''}</span></span>
+            <span style={{display: 'flex', gap: 6, alignItems: 'center'}}>
+              <span className="seg" role="group" aria-label={`${p.label}: plan or API key`}>
+                <button className={`btn sm${p.mode === 'plan' ? ' on' : ''}`} aria-pressed={p.mode === 'plan'} disabled={busy} onClick={() => p.mode !== 'plan' && save(p, 'plan')}>Your plan</button>
+                <button className={`btn sm${p.mode === 'key' ? ' on' : ''}`} aria-pressed={p.mode === 'key'} disabled={busy} onClick={() => p.mode !== 'key' && save(p, 'key')}>API key</button>
+              </span>
+              {p.keySet ? <button className="btn sm ghost" onClick={() => setOpen(open === p.id ? null : p.id)}>Change key</button> : null}
+              {p.keySet ? <button className="btn sm ghost" onClick={() => forget(p)}>Forget</button> : null}
+            </span>
+          </div>
+          {open === p.id ? (
+            <form className="row" style={{display: 'flex', gap: 8, flexWrap: 'wrap'}} onSubmit={(e) => { e.preventDefault(); save(p, 'key', key); }}>
+              <input className="pill" type="password" autoComplete="off" spellCheck={false} placeholder={`Paste your ${p.label} API key`} value={key} onChange={(e) => setKey(e.target.value)} style={{flex: 1, minWidth: 220}} />
+              <button className="btn sm" disabled={busy || key.trim().length < 20}>Save and use it</button>
+              <a className="muted" style={{fontSize: 12, alignSelf: 'center'}} href={p.console} target="_blank" rel="noreferrer">Get a key</a>
+            </form>
+          ) : null}
+        </div>
+      ))}
+      <span className="muted" style={{fontSize: 12}}>Keys stay in this workspace's .studio/keys.env on the studio computer, readable only by you, and are never shown again.</span>
+    </section>
   );
 }
