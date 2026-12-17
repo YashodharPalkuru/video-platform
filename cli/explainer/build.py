@@ -2,7 +2,9 @@
 
 Called by `vp explainer build|sheet|shorts` (cli/explainer.ts), never by hand. Needs Pillow and ffmpeg.
 
-  build.py build  --dir VIDEO_DIR --out OUT.mp4 [--draft] [--music F] [--whoosh F] [--srt OUT.srt]
+  build.py build  --dir VIDEO_DIR --out OUT.mp4 [--draft] [--music F] [--whoosh F] [--srt OUT.srt] [--end-card S]
+  build.py endcard --dir VIDEO_DIR --in BUILT.mp4 --out OUT.mp4 [--music F] [--whoosh F] [--end-card S]
+                                                         add the end card to a built video (its frames are reused)
   build.py sheet  --dir VIDEO_DIR --out SHEET.png          16 frames in a 4x4 grid, shot ids on them (a self-check)
   build.py short  --dir VIDEO_DIR --cut ID --long LONG.mp4 --out SHORT.mp4   one vertical 1080x1920 cut
 
@@ -10,7 +12,7 @@ VIDEO_DIR holds shots.json (the spec, src/explainer/shots.ts), voice/shot-times.
 Frames are drawn in Python and piped to ffmpeg as raw video, so nothing large is written to disk.
 """
 import json, math, os, re, subprocess, sys, importlib.util
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 A = sys.argv
 mode = A[1]
@@ -53,7 +55,11 @@ for k, sh in enumerate(shots):
     start = 0.0 if k == 0 else times[sid][0]
     end = times[str(shots[k + 1]['id'])][0] if k + 1 < len(shots) else times[sid][1] + TAIL
     spans.append((start, end))
-TOTAL = spans[-1][1]
+BODY = spans[-1][1]
+# The end card: seconds after the last shot for YouTube's end screen (Subscribe and a next video sit on it; YouTube
+# allows 5-20 s). The channel sets the length (explainer.endCard, 0 = none); shots.json `next` is its "Next" line.
+END = float(arg('end-card', 0) or 0)
+TOTAL = BODY + END
 
 # ---------- pictures ----------
 _imgs = {}
@@ -185,7 +191,38 @@ def custom(name):
     return fn
 CTX = {'W': W, 'H': H, 'S': S, 'F': F, 'ease': ease, 'col': col, 'flow': flow, 'tag': tag, 'COLORS': COLORS}
 
-def frame_at(T, cap=True):
+_card = {}
+def end_card(t, last=None):
+    """t seconds into the end card: the last picture blurs and dims (0.8 s), then the Next line and two marked areas
+    where YouTube's end-screen elements go (a video on the left, Subscribe on the right)."""
+    if 'base' not in _card:
+        lastim = last if last is not None else frame_at(BODY - 1 / FPS, cap=False, card=False)[0]
+        # zoomed a little before blurring, so the blur doesn't pull a dark rim in from the frame's edges
+        z = lastim.resize((int(W * 1.12), int(H * 1.12))).crop((int(W * 0.06), int(H * 0.06), int(W * 0.06) + W, int(H * 0.06) + H))
+        blur = z.filter(ImageFilter.GaussianBlur(28 * S))
+        _card['last'] = lastim
+        _card['base'] = Image.blend(blur, Image.new('RGB', (W, H), (8, 9, 12)), 0.55)
+    u = ease(t / 0.8)
+    im = Image.blend(_card['last'], _card['base'], u).convert('RGBA')
+    a = int(255 * ease((t - 0.6) / 0.8))
+    if a <= 0: return im.convert('RGB')
+    lay = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(lay, 'RGBA')
+    ink = (240, 240, 242, a); soft = (240, 240, 242, int(a * 0.55))
+    nxt = SPEC.get('next')
+    d.text((W / 2, H * 0.17), 'Watch next' if nxt else 'Thanks for watching', font=F(64), fill=ink, anchor='mm')
+    if nxt: d.text((W / 2, H * 0.17 + 70 * S), wrap(nxt, 48), font=F(34), fill=soft, anchor='ma', align='center')
+    # YouTube's end-screen grid: a 16:9 video about 37% of the width, a round Subscribe about 15% of the height.
+    vw = W * 0.37; vh = vw * 9 / 16; vx = W * 0.12; vy = H * 0.44
+    d.rounded_rectangle((vx, vy, vx + vw, vy + vh), radius=14 * S, outline=soft, width=max(2, int(3 * S)))
+    d.text((vx + vw / 2, vy + vh + 26 * S), 'Next video', font=F(28), fill=soft, anchor='ma')
+    r = H * 0.115; cx = W * 0.72; cy = vy + vh / 2
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=soft, width=max(2, int(3 * S)))
+    d.text((cx, cy + r + 26 * S), 'Subscribe', font=F(28), fill=soft, anchor='ma')
+    im.alpha_composite(lay)
+    return im.convert('RGB')
+
+def frame_at(T, cap=True, card=True):
+    if card and END and T >= BODY: return end_card(T - BODY), shots[-1]
     k = next((i for i, (s, e) in enumerate(spans) if s <= T < e), len(spans) - 1)
     sh = shots[k]; s, e = spans[k]; t = T - s
     im = background(sh, t, e - s).convert('RGBA')
@@ -246,16 +283,49 @@ def build():
         if pct != last: last = pct; print(f'frames {pct}%', flush=True)
     p.stdin.close(); p.wait()
     if p.returncode: sys.exit('ffmpeg failed while encoding frames')
+    mix(silent, out)
+
+def endcard():
+    """A built video + the end card, without drawing its shots again: its picture is cut at the last shot's end, the
+    card is drawn from its last frame, and the sound is mixed again over the new length."""
+    src, out = arg('in'), arg('out')
+    if not END: sys.exit('--end-card is 0: nothing to add')
+    probe = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height,r_frame_rate', '-of', 'json', src], capture_output=True, text=True)
+    st = json.loads(probe.stdout)['streams'][0]; w, h = st['width'], st['height']; num, den = st['r_frame_rate'].split('/'); fps = round(int(num) / int(den))
+    if (w, h, fps) != (W, H, FPS): sys.exit(f'{src} is {w}x{h} at {fps} fps, the spec says {W}x{H} at {FPS}: build it again instead')
+    body, card, silent = out + '.body.mp4', out + '.card.mp4', out + '.video.mp4'
+    for f in (body, card, silent): cleanup(f)
+    # the body: re-encoded to the last shot's end (an earlier end card or tail is dropped), same settings as build
+    r = subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', src, '-an', '-t', f'{BODY:.3f}', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', str(FPS), body])
+    if r.returncode: sys.exit('ffmpeg failed while cutting the video')
+    lastpng = out + '.last.png'; cleanup(lastpng)
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-sseof', '-0.2', '-i', body, '-update', '1', '-frames:v', '1', lastpng], check=True)
+    lastim = Image.open(lastpng).convert('RGB')
+    p = ffmpeg_pipe(card, W, H, FPS)
+    for i in range(int(END * FPS)): p.stdin.write(end_card(i / FPS, lastim).tobytes())
+    p.stdin.close(); p.wait()
+    if p.returncode: sys.exit('ffmpeg failed while encoding the end card')
+    lst = out + '.list.txt'; cleanup(lst)
+    open(lst, 'w').write(f"file '{os.path.abspath(body)}'\nfile '{os.path.abspath(card)}'\n")
+    r = subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', lst, '-c', 'copy', silent])
+    if r.returncode: sys.exit('ffmpeg failed while joining the end card')
+    mix(silent, out)
+
+def mix(silent, out):
     # sound: voice, a music bed ducked under it, a whoosh on the shots that ask for one, a limiter
     ins = ['-i', silent, '-i', D + 'voice/voice.mp3']; fc = []; mix = ['[vo]']
     music, whoosh = arg('music'), arg('whoosh')
     if music and os.path.exists(music):
         ins += ['-stream_loop', '-1', '-i', music]
-        fc += [f"[2]atrim=0:{TOTAL:.2f},volume={SPEC.get('musicVolume', 0.22)},afade=t=in:d=2,afade=t=out:st={max(0, TOTAL - 3):.2f}:d=3[bed]", '[1]asplit[vo][sc]',
+        fade = 5 if END else 3  # over an end card the music carries it and fades out slowly
+        v = SPEC.get('musicVolume', 0.22)
+        # on the end card nothing talks over it: the bed comes up (to twice its level over 1.5 s) and then fades out
+        vol = f"volume='{v}*(1+clip((t-{BODY:.2f})/1.5,0,1))':eval=frame" if END else f'volume={v}'
+        fc += [f"[2]atrim=0:{TOTAL:.2f},{vol},afade=t=in:d=2,afade=t=out:st={max(0, TOTAL - fade):.2f}:d={fade}[bed]", '[1]apad,asplit[vo][sc]',
                '[bed][sc]sidechaincompress=threshold=0.05:ratio=6:attack=20:release=400[duck]']
         mix.append('[duck]')
     else:
-        fc.append('[1]anull[vo]')
+        fc.append('[1]apad[vo]')
     if whoosh and os.path.exists(whoosh):
         for j, (sh, (s, _)) in enumerate(zip(shots, spans)):
             if not sh.get('whoosh'): continue
@@ -358,4 +428,4 @@ def wrap(s, n):
         else: line = (line + ' ' + w).strip()
     return '\n'.join(out + [line])
 
-{'build': build, 'sheet': sheet, 'short': short, 'previews': previews}[mode]()
+{'build': build, 'endcard': endcard, 'sheet': sheet, 'short': short, 'previews': previews}[mode]()

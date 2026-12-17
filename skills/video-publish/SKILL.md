@@ -52,7 +52,7 @@ Only VERIFIED or ESTIMATE numbers (keep the hedge). If a WRONG claim is still in
 5. **Tags.** 10-20: search terms, viewer questions, concepts. ≤500 chars by the API count (`pack.py` counts). No other channels' names.
 6. **Settings.** Category, language and audience from the playbook (default Science & Technology; `channel.yaml` main language; not made for kids). Captions: the render's `.srt` per language. Paid promotion No unless sponsored. AI use per the table below. Write the decisions also as a fenced `yaml` block under `## Settings` so `vp publish` uses them (keys: `category`, `madeForKids`, `containsSyntheticMedia`, `paidPromotion`, `privacy` private|unlisted, `playlist`, `language`; leave out what `channel.yaml youtube.defaults` already says).
 7. **Pinned comment.** ≤3 short paragraphs, no links: one extra fact from story finds, the steelman answered, one question that invites real answers. No "like and subscribe".
-8. **End screen and cards.** End screen in the last 20 s (min 5 s, ≤4 elements): Subscribe + one video. Tell the render step to keep that area clear. Cards (max 5): own videos only, at the chapter where the topic comes up.
+8. **End screen and cards.** End screen in the last 20 s (min 5 s, ≤4 elements): Subscribe + one video. The render's end card (the last 12 s by default) already leaves marked places for them: in YouTube Studio, put the video element on the left frame and Subscribe on the right circle, from the card's first second to the end. End screens can't be set through the API, so this stays an owner step on the checklist. Cards (max 5): own videos only, at the chapter where the topic comes up.
 9. **Upload checklist** (below) and **self-check**, then `python3 <skill>/pack.py check videos/<slug>/publish/pack.md` until PASS.
 10. **Dry run.** `vp publish <slug>` (no upload; add `--lang <l>` for `pack.<l>.md`). Put any `BLOCK` line in **Blockers**. The owner runs `vp publish <slug> --upload` (private) and publishes in Studio; never run `--upload` yourself.
 
@@ -96,7 +96,7 @@ Inputs table
 - [ ] Audience: not made for kids
 - [ ] AI use set per table
 - [ ] Paid promotion set
-- [ ] End screen; cards if a related video exists
+- [ ] End screen on the end card (video on the left frame, Subscribe on the right circle, card start to end); cards if a related video exists
 - [ ] `vp publish <slug>` dry run clean; owner runs `--upload` (private), checks chapters in Studio, then schedules or publishes
 - [ ] Pin the comment after publishing
 
