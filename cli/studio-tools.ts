@@ -4,6 +4,7 @@
  * a vp child process; its record and log live in <out>/studio/jobs/, so the "Running for you" lane is true after a
  * restart (a job that was running when the studio stopped reads as stopped).
  */
+import {checkSpace} from '../src/studio/disk';
 import {spawn} from 'node:child_process';
 import {appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -50,6 +51,8 @@ export class Tools {
       const feeding = this.list(o.root, o.ch, o.slug).find((j) => (j.status === 'running' || j.status === 'queued') && /^(Render (3D )?scenes|Paint (the )?images|Repaint |Full voice|Make music|Set up the )/.test(j.label));
       if (feeding) throw new Error(`wait until "${feeding.label}" finishes: the build needs what it makes`);
     }
+    // Renders write gigabytes: refuse up front rather than stop half way with a full disk.
+    checkSpace(o.root, join(o.root, o.ch.paths.videos, o.slug), o.args);
     const d = this.dir(o.root, o.ch);
     mkdirSync(d, {recursive: true});
     const id = `${o.slug}.${new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14)}-${Math.random().toString(36).slice(2, 6)}`;

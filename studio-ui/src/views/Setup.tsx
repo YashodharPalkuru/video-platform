@@ -20,7 +20,11 @@ const ROLES: {k: keyof Models; label: string; hint: string; other?: boolean}[] =
   {k: 'critic', label: 'Second opinion', hint: 'Blind critics, on request', other: true},
 ];
 
+const SECTIONS = [['models', 'Models'], ['keys', 'Keys and accounts'], ['computer', 'This computer'], ['storage', 'Storage'], ['dictation', 'Talk instead of type'], ['phones', 'Phones and tablets']] as const;
+type Sec = typeof SECTIONS[number][0];
+
 export function Setup({channel}: {channel?: string}) {
+  const [sec, setSec] = useState<Sec>(() => (SECTIONS.find(([k]) => k === localStorage.getItem('setup-section'))?.[0] ?? 'models'));
   const {ws, toast, title} = useStudio();
   const [s, setS] = useState<ChannelSettings | null>(null);
   const [setup, setSetup] = useState<SetupInfo | null>(null);
@@ -48,7 +52,13 @@ export function Setup({channel}: {channel?: string}) {
   return (
     <main className="page">
       <h1>Setup</h1>
+      <div className="setup-wrap">
+        <nav className="setup-nav" aria-label="Setup sections">
+          {SECTIONS.map(([k, t]) => <a key={k} href={`#/_setup${channel ? `/${encodeURIComponent(channel)}` : ''}`} aria-current={sec === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setSec(k); localStorage.setItem('setup-section', k); }}>{t}</a>)}
+        </nav>
+        <div className="setup-body">
 
+      {sec === 'models' ? (<>
       {s ? (
         <section className="panel">
           <h2>Models for each step</h2>
@@ -74,7 +84,9 @@ export function Setup({channel}: {channel?: string}) {
           </div>
         </section>
       ) : null}
+      </>) : null}
 
+      {sec === 'keys' ? (<>
       {s ? (
         <section className="panel">
           <h2>Keys and accounts</h2>
@@ -85,7 +97,9 @@ export function Setup({channel}: {channel?: string}) {
           <span className="muted" style={{fontSize: 12}}>Keys stay in the channel's .env on this computer and are never shown again after you add them.</span>
         </section>
       ) : null}
+      </>) : null}
 
+      {sec === 'computer' ? (<>
       <section className="panel">
         <h2>This computer</h2>
         {!setup ? <span className="muted">Checking…</span> : missing.length === 0 ? <span className="muted">Everything the studio needs is installed.</span> : null}
@@ -101,9 +115,13 @@ export function Setup({channel}: {channel?: string}) {
         {setup ? <span className="mono sm" style={{overflowWrap: 'anywhere'}}>video-platform {setup.platformVersion} · {setup.workspace}</span> : null}
         <div><button className="btn sm" onClick={() => api.setup(true).then(setSetup, (e) => toast(errText(e), true))}>Check again</button></div>
       </section>
+      </>) : null}
 
+      {sec === 'storage' ? (<>
       <Storage />
+      </>) : null}
 
+      {sec === 'dictation' ? (<>
       <section className="panel">
         <h2>Talk instead of type</h2>
         <p className="muted" style={{margin: 0}}>The mic in the message box records in this browser; this computer turns it into text with Whisper (free, offline, nothing sent to Google or Apple). The language is kept in this browser.</p>
@@ -114,7 +132,9 @@ export function Setup({channel}: {channel?: string}) {
           </select>
         </div>
       </section>
+      </>) : null}
 
+      {sec === 'phones' ? (<>
       <section className="panel">
         <h2>Phones and tablets</h2>
         {!remote ? <span className="muted">…</span> : remote.mode === 'local' ? (
@@ -127,6 +147,9 @@ export function Setup({channel}: {channel?: string}) {
             {remote.qr ? <div className="qr" dangerouslySetInnerHTML={{__html: remote.qr}} /> : null}</div>
         )}
       </section>
+      </>) : null}
+        </div>
+      </div>
     </main>
   );
 }
