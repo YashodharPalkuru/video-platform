@@ -29,7 +29,7 @@ import {listVideos, loadChannelAt, safePath, videoTitle} from '../src/studio/cha
 import {namePrompt, readName, slugify, SLUG_RE, uniqueSlug} from '../src/studio/naming';
 import {createSeries, episodesOf, listSeries, nextEpisode, readSeries, readDone, readDropped, readVideoSeries, setDone, setDropped, setVideoSeries} from '../src/series/series';
 import {explainerFiles} from '../src/explainer/files';
-import {withRunning, CHAT_STEPS, chatStepOf, downstreamOf, holdAt, railLine, STEP_FROM, stepViews} from '../src/explainer/progress';
+import {type StepView, withRunning, CHAT_STEPS, chatStepOf, downstreamOf, holdAt, railLine, STEP_FROM, stepViews} from '../src/explainer/progress';
 import {auditLine, type AuditLoop} from '../src/explainer/audit';
 import {pickMessage} from '../src/studio/director';
 import {writeJson} from '../src/studio/json';
@@ -471,10 +471,30 @@ const stepDetail = (root: string, ch: Channel, slug: string, id: string): StepDe
   if (!d.text && !d.audio && !d.image && !d.video && !d.images?.length && !d.videos?.length) say(s.state === 'done' ? (s.detail ?? 'Done') : 'Not made yet.');
   return d;
 };
+/**
+ * Archiving moves the renders (3D frames, the video) to the drive, and deleting frames touches their folders: read from
+ * the files, 3D and Build would turn "not done" or "out of date" while the archive runs and after. So the rail keeps
+ * what those two steps showed when the archive started (rail-before-archive.json), or, without that, shows them done.
+ */
+const RAIL_SNAP = 'rail-before-archive.json';
+const RENDERS = new Set(['scenes', 'build']);
+const moving = (root: string, ch: Channel, slug: string) => !!archiveNote(root, ch.paths.videos, slug)
+  || tools.list(root, ch, slug).some((j) => (j.status === 'running' || j.status === 'queued') && /^(Archive|Bring back)/.test(j.label));
+const keepRenders = (root: string, ch: Channel, slug: string, live: StepView[]): StepView[] => {
+  if (!moving(root, ch, slug)) return live;
+  const snap: StepView[] | undefined = readJson(join(root, ch.paths.videos, slug, RAIL_SNAP))?.steps;
+  return live.map((s) => {
+    if (!RENDERS.has(s.id) || (s.state === 'done' && !s.stale)) return s;
+    const was = snap?.find((x) => x.id === s.id);
+    if (was) return was;
+    const {stale: _, ...rest} = s;
+    return {...rest, state: 'done', detail: 'Renders are on the drive'};
+  });
+};
 const railOf = (root: string, ch: Channel, slug: string) => {
   const f = files(root, ch, slug);
   const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop' | 'format') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
-  return stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p)), {scenes: hasScenes(root, ch)});
+  return keepRenders(root, ch, slug, stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p)), {scenes: hasScenes(root, ch)}));
 };
 const videoView = (channel: string, root: string, ch: Channel, slug: string): VideoView => {
   const f = files(root, ch, slug);
@@ -488,7 +508,7 @@ const videoView = (channel: string, root: string, ch: Channel, slug: string): Vi
   return {
     ...(dropped ? {dropped} : {}), ...(markedDone ? {markedDone} : {}),
     ...(() => { const v = pickedVoice(root, f); return v && existsSync(at(root, f.shots)) ? {voice: v} : {}; })(),
-    slug, title: videoTitle(at(root, f.dir), slug), steps: withRunning(holdAt(stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p)), {scenes: hasScenes(root, ch)}), chatStepOf(chatState.messages)), tools.list(root, ch, slug)), chat: chatState,
+    slug, title: videoTitle(at(root, f.dir), slug), steps: withRunning(holdAt(railOf(root, ch, slug), chatStepOf(chatState.messages)), tools.list(root, ch, slug)), chat: chatState,
     jobs: tools.list(root, ch, slug), busy: chat.busy(c),
     files: {folder: f.dir, ...(existsSync(at(root, f.video)) ? {video: f.video} : {}), ...(existsSync(at(root, f.draft)) ? {draft: f.draft} : {}),
       ...(existsSync(at(root, f.sheet)) ? {sheet: f.sheet} : {}), ...(existsSync(at(root, f.captions)) ? {captions: f.captions} : {})},
@@ -523,6 +543,7 @@ const archiveJob = (channel: string, root: string, ch: Channel, slug: string, re
   const other = tools.list(root, ch, slug).find((j) => j.status === 'running' || j.status === 'queued');
   if (other) throw new HttpError(409, `wait until "${other.label}" finishes`);
   if (!restore && !readStudioConfig().archive) throw new HttpError(400, 'pick where archives go first: Setup › Storage');
+  if (!restore) writeFileSync(join(root, ch.paths.videos, slug, RAIL_SNAP), `${JSON.stringify({at: new Date().toISOString(), steps: railOf(root, ch, slug)}, null, 1)}\n`);
   return tools.start({channel, root, ch, slug, label: restore ? 'Bring back from the drive' : 'Archive to the drive', args: restore ? ['archive', 'restore', slug] : ['archive', slug]});
 };
 // Published videos go to the drive by themselves when that is switched on (one at a time, every 15 minutes).
@@ -547,7 +568,7 @@ const videoSummary = (channel: string, root: string, ch: Channel, slug: string):
   const last = [...s.messages].reverse().find((m) => m.role === 'claude');
   const waiting = !!last && last.status === 'done' && !!last.blocks?.some((b) => b.kind === 'pick' && !b.picked);
   const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop' | 'format') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
-  const now = stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p)), {scenes: hasScenes(root, ch)}).find((x) => x.state === 'now');
+  const now = railOf(root, ch, slug).find((x) => x.state === 'now');
   const rec = existsSync(at(root, f.record)) ? readRecord(at(root, f.record)).uploads[ch.baseLanguage] : undefined;
   const vs = readVideoSeries(at(root, f.dir));
   const sr = vs.series ? (() => { try { return readSeries(root, vs.series!); } catch { return null; } })() : null;

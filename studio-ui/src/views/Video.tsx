@@ -1,6 +1,6 @@
 /**
- * A video: the step rail (from the files), the conversation with Claude (its pick cards, pictures, the publish card),
- * and "Running for you" (Claude's progress, the tools the studio runs on your click, the video itself).
+ * A video: the step rail (from the files), the clicked step's details (its outputs, its tools, its live log), and the
+ * conversation with Claude. Video-wide things sit in the header: Watch, Running (every job and its log), and ⋯.
  */
 import type React from 'react';
 import {useCallback, useEffect, useRef, useState} from 'react';
@@ -40,8 +40,6 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
   // The jobs, tools and YouTube lane opens from the Tools button: on a desktop in the middle column (remembered),
   // on a phone or tablet as a sheet.
   const wide = useWide();
-  const [tools, setToolsRaw] = useState(() => wide && localStorage.getItem(TOOLS_KEY) === '1');
-  const setTools = (on: boolean) => { setToolsRaw(on); if (wide) localStorage.setItem(TOOLS_KEY, on ? '1' : '0'); };
   // Desktop: Steps | Details (a step, or the tools) | Chat. Both edges drag; the widths are remembered.
   const [laneW, setLaneW] = useState(() => clampLane(Number(localStorage.getItem(LANE_KEY)) || LANE_DEFAULT));
   useEffect(() => { localStorage.setItem(LANE_KEY, String(laneW)); }, [laneW]);
@@ -73,25 +71,31 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
   const waitingStep = lastClaude?.status === 'done' ? lastClaude.blocks?.find((b) => b.kind === 'pick' && !b.picked) : undefined;
   const lastRound = v.chat.messages.map((m) => !!m.round).lastIndexOf(true);
   const round = v.chat.messages.filter((m) => m.round).length + 1;
-  const done = v.steps.filter((s) => s.state === 'done' && !s.stale).length;
+  // Steps behind the current one: the bar and "Step N of M" agree.
+  const done = (() => { const k = v.steps.findIndex((x) => x.state !== 'done' || x.stale); return k < 0 ? v.steps.length : k; })();
+  const comment = (t: string) => { setAbout(t); setTimeout(() => document.getElementById('msg')?.focus(), 50); };
 
   return (
-    <div className={`video${tools ? ' tools-open' : ''}${sel || tools ? ' pane-open' : ' pane-closed'}`} style={{'--lane-w': `${laneW}px`, '--rail-w': `${railW}px`} as React.CSSProperties}>
+    <div className={`video${sel ? ' pane-open' : ' pane-closed'}`} style={{'--lane-w': `${laneW}px`, '--rail-w': `${railW}px`} as React.CSSProperties}>
       <aside className="rail" aria-label="Steps of this video" ref={railRef}>
+        <div className="rail-title">{v.title}</div>
         <div className="head"><span className="mono">Progress</span>{round > 1 ? <span className="mono sm round-n">Round {round}</span> : null}</div>
         <div className="progress" role="progressbar" aria-label="Steps done" aria-valuemin={0} aria-valuemax={v.steps.length} aria-valuenow={done}><span style={{width: `${Math.round(done / v.steps.length * 100)}%`}} /></div>
         {v.steps.map((s, i) => {
           // A step not reached yet has nothing to show: locked until the one before it is done.
           const locked = s.state === 'later' && !s.stale;
           const after = locked ? v.steps.slice(0, i).reverse().find((x) => x.state !== 'done') ?? v.steps[i - 1] : undefined;
+          // Done in an earlier round, but a step above it is open again: it gets redone after that one.
+          const open = v.steps.findIndex((x) => x.state !== 'done' || x.stale);
+          const earlier = s.state === 'done' && !s.stale && open >= 0 && i > open;
           return (
-          <button key={s.id} className={`step ${s.stale ? 'stale' : s.state}${sel === s.id ? ' sel' : ''}${locked ? ' locked' : ''}`} onClick={() => { if (locked) return; setSel(sel === s.id ? null : s.id); }}
+          <button key={s.id} className={`step ${s.stale ? 'stale' : s.state}${sel === s.id ? ' sel' : ''}${locked ? ' locked' : ''}${earlier ? ' earlier' : ''}`} onClick={() => { if (locked) return; setSel(sel === s.id ? null : s.id); }}
             aria-disabled={locked || undefined} title={locked && after ? `Opens after ${after.name}` : undefined}
             aria-current={s.state === 'now' ? 'step' : undefined} aria-expanded={locked ? undefined : sel === s.id}>
-            <span className="n">{s.stale ? '↺' : s.state === 'done' ? <Icon name="check" size={13} /> : i + 1}</span>
+            <span className="n">{s.stale || earlier ? '↺' : s.state === 'done' ? <Icon name="check" size={13} /> : i + 1}</span>
             <span className="t">
               <div><span className="name">{s.name}</span><span className="mono sm">{s.stale ? 'Out of date' : s.kind === 'you' ? 'You pick' : 'Auto'}</span></div>
-              {s.running ? <span className="d run"><span className="dot live" /> {s.running}</span> : locked && after ? <span className="d">Opens after {after.name}</span> : s.detail ? <span className="d">{s.detail}</span> : null}
+              {s.running ? <span className="d run"><span className="dot live" /> {s.running}</span> : locked && after ? <span className="d">Opens after {after.name}</span> : earlier ? <span className="d">Redo after {v.steps[v.steps.findIndex((x) => x.state !== 'done' || x.stale)]?.name}</span> : s.detail ? <span className="d">{s.detail}</span> : null}
             </span>
             {s.state === 'now' && waitingStep?.kind === 'pick' && (waitingStep.step ?? s.id) === s.id ? <span className="dot red wait" aria-label="waiting for you" /> : null}
           </button>
@@ -99,6 +103,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
       </aside>
       <Grip label="Resize the steps" value={railW} min={RAIL_MIN} max={RAIL_MAX} reset={RAIL_DEFAULT} set={(w) => setRailW(clampRail(w))} dir={1} className="rail-grip" />
 
+      <div className="v-title"><span className="t">{v.title}</span><span className="mono sm">Step {(() => { const k = v.steps.findIndex((x) => x.state !== 'done' || x.stale); return k < 0 ? v.steps.length : k + 1; })()} of {v.steps.length}{round > 1 ? ` · Round ${round}` : ''}</span></div>
       <main className="work">
         {v.dropped ? (
           <div className="dropped-bar"><span>Dropped {new Date(v.dropped.at).toLocaleDateString()}{v.dropped.reason ? `: ${v.dropped.reason}` : ''}. It is hidden from Home and the library.</span>
@@ -114,10 +119,6 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
           <div ref={end} />
         </div>
         <div className="bottom">
-          {(() => { const n = v.jobs.filter((j) => j.status === 'running' || j.status === 'queued').length; return (
-            <button className={`tools-btn${n ? ' busy' : ''}${tools ? ' on' : ''}`} onClick={() => { setSel(null); setTools(!tools || !!sel); }} aria-expanded={tools && !sel}>
-              {n ? <span className="dot live" /> : null}{n ? `Running · ${n}` : 'Tools, files and YouTube'}
-            </button>); })()}
           {(() => { const im = v.steps.find((x) => x.id === 'images'); return im?.state === 'now' && /review them/.test(im.detail ?? '') ? (
             <div className="board-cta"><span>The images are ready. Look through them shot by shot before the build.</span>
               <button className="btn inv sm" onClick={() => setBoard(true)}>Review the images</button></div>) : null; })()}
@@ -130,9 +131,9 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
       {sel ? <div className="sheet-scrim" onClick={() => setSel(null)} aria-hidden="true" /> : null}
       {sel ? <StepPanel key={sel} v={v} channel={channel} slug={slug} step={sel} file={(p) => api.file(channel, p, v.updated)} zoom={setZoom} onClose={() => setSel(null)}
         onRedo={() => act(async () => { await api.redoStep(channel, slug, sel); setSel(null); })}
-        onVoice={() => act(async () => { await api.tool(channel, slug, 'voice'); setSel(null); })} onBoard={() => setBoard(true)} /> : null}
-      {tools && !sel ? <div className="sheet-scrim tools-scrim" onClick={() => setTools(false)} aria-hidden="true" /> : null}
-      <Lane hidden={!!sel || (wide && !tools)} onClose={() => setTools(false)} v={v} channel={channel} slug={slug} act={act} setAbout={(t) => { setAbout(t); document.getElementById('msg')?.focus(); }} zoom={setZoom} openPanel={setSheet} />
+        onVoice={() => act(async () => { await api.tool(channel, slug, 'voice'); })} onBoard={() => setBoard(true)}
+        act={act} comment={comment} openPanel={setSheet} /> : null}
+      <VideoActions v={v} channel={channel} slug={slug} act={act} comment={comment} zoom={setZoom} openPanel={setSheet} openStep={setSel} />
       {sheet ? <PanelSheet channel={channel} slug={slug} p={sheet} onClose={() => setSheet(null)} onRan={() => void load()} /> : null}
       {board ? <ImagesBoard channel={channel} slug={slug} updated={v.updated} file={(p) => api.file(channel, p, v.updated)} zoom={setZoom} onClose={() => setBoard(false)}
         onAsk={(t) => { setDraft(t); setBoard(false); setSel(null); setTimeout(() => document.getElementById('msg')?.focus(), 50); }} /> : null}
@@ -341,7 +342,6 @@ const toLocal = (iso: string) => { const d = new Date(iso); return isNaN(+d) ? '
 
 const LANE_KEY = 'studio.laneWidth', LANE_DEFAULT = 420, LANE_MIN = 300, LANE_MAX = 760;
 const RAIL_KEY = 'studio.railWidth', RAIL_DEFAULT = 250, RAIL_MIN = 200, RAIL_MAX = 420;
-const TOOLS_KEY = 'studio.toolsOpen';
 const clampRail = (w: number) => Math.min(RAIL_MAX, Math.max(RAIL_MIN, Math.round(w)));
 /** Desktop layout (three columns) from 901 px; below it the steps are a strip and the details a sheet. */
 function useWide() {
@@ -369,89 +369,113 @@ const clampLane = (w: number) => Math.round(Math.min(LANE_MAX, Math.max(LANE_MIN
 
 const STATUS: Record<ToolJob['status'], string> = {queued: 'Queued', running: 'Running', done: 'Done', failed: 'Failed', stopped: 'Stopped'};
 
-function Lane({v, channel, slug, act, setAbout, zoom, openPanel, hidden, onClose}: {hidden?: boolean; onClose?: () => void; v: VideoView; channel: string; slug: string; act: (f: () => Promise<unknown>) => Promise<void>; setAbout: (t: string) => void; zoom: (u: string) => void; openPanel: (p: PanelRef) => void}) {
+/** One job: its name, state, the end of its log, Stop or Retry. */
+function JobBox({j, channel, act}: {j: ToolJob; channel: string; act: (f: () => Promise<unknown>) => Promise<void>}) {
+  return (
+    <div className={`job${j.status === 'failed' ? ' failed' : ''}`}>
+      <div className="h"><b>{j.label}</b><span className="s"><span className={`dot${j.status === 'running' ? ' live' : j.status === 'failed' ? ' red' : ''}`} /><span className="mono sm">{STATUS[j.status]}</span></span></div>
+      {j.log.length ? <pre>{logTail(j)}</pre> : null}
+      {j.status === 'running' ? <button className="btn sm" onClick={() => void act(() => api.stopJob(j.id))}>Stop</button> : null}
+      {j.retry ? <button className="btn sm" onClick={() => void act(() => api.retryJob(channel, j.id))}>Retry</button> : null}
+    </div>
+  );
+}
+
+/** What a step can do besides its picks: Build renders, Voice remakes, Review watches and checks, Publish and Shorts. */
+function StepTools({v, channel, slug, step, act, comment, openPanel, onVoice, file}: {v: VideoView; channel: string; slug: string; step: string;
+  act: (f: () => Promise<unknown>) => Promise<void>; comment: (t: string) => void; openPanel: (p: PanelRef) => void; onVoice: () => Promise<void>; file: (p: string) => string}) {
   const player = useRef<HTMLVideoElement>(null);
+  const [yt, setYt] = useState(false);
+  const movie = v.files.video ?? v.files.draft;
+  const panel = (id: string) => v.panels?.find((p) => p.id === id);
+  if (step === 'build') return (
+    <div className="job"><div className="h"><b>Render</b></div>
+      <span className="muted" style={{fontSize: 13}}>A quick preview is free and takes about a minute: good for checking timing. The full render is the final video.</span>
+      <div className="row">
+        <button className="btn sm" disabled={v.busy} onClick={() => void act(() => api.tool(channel, slug, 'draft'))}>Quick preview</button>
+        <button className="btn sm" disabled={v.busy} onClick={() => void act(() => api.tool(channel, slug, 'build'))}>Full render</button>
+        {v.files.sheet ? <a className="btn sm ghost" href={file(v.files.sheet)} target="_blank" rel="noreferrer">Contact sheet</a> : null}
+      </div>
+    </div>);
+  if (step === 'voice' && v.voice) return (
+    <div className={`job${v.steps.find((x) => x.id === 'voice')?.stale ? ' failed' : ''}`}><div className="h"><b>Voice: {v.voice.name}</b></div>
+      {v.steps.find((x) => x.id === 'voice')?.stale ? <span className="muted" style={{fontSize: 13}}>The script changed after the voice was made.</span> : null}
+      <div className="row"><button className="btn sm" onClick={() => { if (confirm(`Make the full voice again with "${v.voice!.name}"? This uses your ElevenLabs credits.`)) void onVoice(); }}>Make the voice again (paid)</button></div>
+    </div>);
+  if (step === 'review') return (<>
+    {movie ? (
+      <div className="job player"><div className="h"><b>{v.files.video ? 'The video' : 'Draft'}</b></div>
+        <video ref={player} src={file(movie)} controls preload="metadata" playsInline>{v.files.captions ? <track kind="captions" src={file(v.files.captions)} default /> : null}</video>
+        <div className="bar"><button className="btn sm" onClick={() => { const t = player.current?.currentTime ?? 0; player.current?.pause(); comment(clock(t)); }}>Comment at this moment</button></div>
+      </div>) : null}
+    {panel('qa') ? <button className="btn sm" style={{alignSelf: 'flex-start'}} onClick={() => openPanel(panel('qa')!)}>Open the automatic checks (QA)</button> : null}
+  </>);
+  if (step === 'publish') return v.youtube ? (<>
+    <YouTubeCard key={v.youtube.videoId} channel={channel} slug={slug} onOpen={() => setYt(true)} />
+    {yt ? <YouTubeSheet channel={channel} slug={slug} onClose={() => setYt(false)} /> : null}
+  </>) : null;
+  if (step === 'shorts' && v.shorts.length) return (
+    <div className="job"><div className="h"><b>Shorts</b><button className="btn sm" disabled={v.busy} onClick={() => void act(() => api.tool(channel, slug, 'shorts'))}>Cut Shorts</button></div>
+      {v.shorts.map((s) => <ShortRow key={s.id} s={s} href={s.file ? file(s.file) : ''}
+        onUpload={async (schedule) => { let ok = true; await act(() => api.tool(channel, slug, 'short-upload', {short: s.id, ...(schedule ? {schedule} : {})}).catch((e) => { ok = false; throw e; })); return ok; }} />)}
+    </div>);
+  return null;
+}
+
+/** The video's header actions: Watch, Running (Claude and every job, with logs), and ⋯ (template, done, costs, folder, drop). */
+function VideoActions({v, channel, slug, act, comment, zoom, openPanel, openStep}: {v: VideoView; channel: string; slug: string; act: (f: () => Promise<unknown>) => Promise<void>;
+  comment: (t: string) => void; zoom: (u: string) => void; openPanel: (p: PanelRef) => void; openStep: (s: string) => void}) {
+  const [open, setOpen] = useState<null | 'run' | 'menu' | 'watch'>(null);
+  const player = useRef<HTMLVideoElement>(null);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => { setSlot(document.getElementById('top-actions')); }, []);
+  useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(null); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [open]);
+  const f = (p: string) => api.file(channel, p, v.updated);
   const movie = v.files.video ?? v.files.draft;
   const thinking = [...v.chat.messages].reverse().find((m) => m.role === 'claude' && m.status === 'thinking');
-  const f = (p: string) => api.file(channel, p, v.updated);
-  const [yt, setYt] = useState(false);
-  return (
-    <aside className="lane" aria-label="Running for you" hidden={hidden}>
-      <div className="lane-head" style={{padding: '0 4px 4px'}}><span className="mono">Running for you</span><button className="round sm lane-x" onClick={onClose} aria-label="Close"><Icon name="x" size={16} /></button></div>
-      {thinking ? (
-        <div className="job"><div className="h"><b>Claude</b><span className="s"><span className="dot live" /><span className="mono sm">Working</span></span></div>
-          <span className="muted" style={{fontSize: 12}}>{thinking.progress ?? 'Thinking…'}</span></div>
-      ) : null}
-      {v.jobs.slice(0, 6).map((j) => (
-        <div key={j.id} className={`job${j.status === 'failed' ? ' failed' : ''}`}>
-          <div className="h"><b>{j.label}</b><span className="s"><span className={`dot${j.status === 'running' ? ' live' : j.status === 'failed' ? ' red' : ''}`} /><span className="mono sm">{STATUS[j.status]}</span></span></div>
-          {j.log.length ? <pre>{logTail(j)}</pre> : null}
-          {j.status === 'running' ? <button className="btn sm" onClick={() => void act(() => api.stopJob(j.id))}>Stop</button> : null}
-          {j.retry ? <button className="btn sm" onClick={() => void act(() => api.retryJob(channel, j.id))}>Retry</button> : null}
-        </div>
-      ))}
-      {(() => {
-        const st = v.steps.find((s) => s.id === 'voice');
-        const making = v.jobs.some((j) => j.label === 'Full voice' && (j.status === 'running' || j.status === 'queued'));
-        return st?.stale && v.voice && !making ? (
-          <div className="job failed">
-            <div className="h"><b>Voice out of date</b><span className="s"><span className="dot red" /></span></div>
-            <span className="muted" style={{fontSize: 12}}>The script changed after the voice was made. Make it again with {v.voice.name} (paid), or pick another voice in the chat.</span>
-            <button className="btn sm" onClick={() => { if (confirm(`Make the full voice again with "${v.voice!.name}"? This uses your ElevenLabs credits.`)) void act(() => api.tool(channel, slug, 'voice')); }}>Make the voice again</button>
-          </div>) : null;
-      })()}
-      {!thinking && !v.jobs.length ? <div className="job"><span className="muted" style={{fontSize: 12}}>Nothing running. Paid steps and uploads run here, only when you click.</span></div> : null}
-
-      {movie ? (
-        <div className="job player">
-          <div className="h"><b>{v.files.video ? 'The video' : 'Draft'}</b></div>
-          <video ref={player} src={f(movie)} controls preload="metadata" playsInline>{v.files.captions ? <track kind="captions" src={f(v.files.captions)} default /> : null}</video>
-          <div className="bar">
-            <button className="btn sm" onClick={() => { const t = player.current?.currentTime ?? 0; player.current?.pause(); setAbout(clock(t)); }}>Comment at this moment</button>
+  const live = v.jobs.filter((j) => j.status === 'running' || j.status === 'queued');
+  const failed = v.jobs.filter((j) => j.status === 'failed' && j.retry);
+  const costs = v.panels?.find((p) => p.id === 'ledger' || /cost/i.test(p.title));
+  const runLabel = live.length ? `${live[0].label}${live.length > 1 ? ` +${live.length - 1}` : ''}` : thinking ? 'Claude' : failed.length ? `${failed.length} failed` : 'Activity';
+  if (!slot) return null;
+  return createPortal(<>
+    {movie ? <button className={`pill-btn watch-btn${open === 'watch' ? ' on' : ''}`} onClick={() => setOpen(open === 'watch' ? null : 'watch')} aria-label="Watch the video"><Icon name="play" size={12} /><span className="lbl">Watch</span></button> : null}
+    <button className={`pill-btn${live.length || thinking ? ' busy' : failed.length ? ' bad' : ''}${open === 'run' ? ' on' : ''}`} onClick={() => setOpen(open === 'run' ? null : 'run')} aria-expanded={open === 'run'} aria-label={`Running and recent: ${runLabel}`}>
+      {live.length || thinking ? <span className="dot live" /> : failed.length ? <span className="dot red" /> : null}<span className="lbl">{runLabel}</span></button>
+    <button className={`round sm${open === 'menu' ? ' on' : ''}`} onClick={() => setOpen(open === 'menu' ? null : 'menu')} aria-expanded={open === 'menu'} aria-haspopup="menu" aria-label="More for this video"><Icon name="more" size={16} /></button>
+    {open ? <div className="pop-scrim" onClick={() => setOpen(null)} aria-hidden="true" /> : null}
+    {open === 'run' ? (
+      <div className="pop run-pop" role="dialog" aria-label="Running and recent">
+        <span className="mono">Running and recent</span>
+        {thinking ? <div className="job"><div className="h"><b>Claude</b><span className="s"><span className="dot live" /><span className="mono sm">Working</span></span></div><span className="muted" style={{fontSize: 12}}>{thinking.progress ?? 'Thinking…'}</span></div> : null}
+        {v.jobs.slice(0, 6).map((j) => <JobBox key={j.id} j={j} channel={channel} act={act} />)}
+        {!thinking && !v.jobs.length ? <span className="muted" style={{fontSize: 13}}>Nothing running. Paid steps and uploads only run when you click.</span> : null}
+      </div>) : null}
+    {open === 'menu' ? (
+      <div className="pop menu-pop" role="menu">
+        <a role="menuitem" href={href({page: 'templates', template: '_from', channel, slug})} onClick={() => setOpen(null)}>Make a template from this video</a>
+        {v.youtube?.videoId ? null : <button role="menuitem" onClick={() => { setOpen(null); void act(() => api.markDone(channel, slug, !v.markedDone)); }}>{v.markedDone ? 'Mark not done' : 'Mark done'}</button>}
+        {costs ? <button role="menuitem" onClick={() => { setOpen(null); openPanel(costs); }}>What this video cost</button> : null}
+        <a role="menuitem" href={api.file(channel, `${v.files.folder}/brief.md`)} target="_blank" rel="noreferrer" onClick={() => setOpen(null)}>Open the brief</a>
+        {v.dropped || v.youtube?.videoId || v.markedDone ? null : <>
+          <hr />
+          <button role="menuitem" className="danger" disabled={v.busy || v.jobs.some((j) => j.status === 'running' || j.status === 'queued')}
+            onClick={() => { setOpen(null); const r = prompt('Drop this idea? It leaves Home and the library (files stay; the Dropped list can restore it).\n\nWhy, in a few words (optional, helps topic ideas skip it):'); if (r === null) return; void act(async () => { await api.drop(channel, slug, true, r.trim() || undefined); go({channel}); }); }}>Drop idea…</button>
+        </>}
+      </div>) : null}
+    {open === 'watch' && movie ? createPortal(
+      <div className="board-wrap" role="dialog" aria-modal="true" aria-label="Watch the video" onClick={(e) => { if (e.target === e.currentTarget) setOpen(null); }}>
+        <div className="watch-box">
+          <div className="row" style={{justifyContent: 'space-between'}}><span className="mono">{v.files.video ? 'The video' : 'Draft'}</span><button className="btn sm ghost" onClick={() => setOpen(null)} aria-label="Close">✕</button></div>
+          <video ref={player} src={f(movie)} controls autoPlay preload="metadata" playsInline>{v.files.captions ? <track kind="captions" src={f(v.files.captions)} default /> : null}</video>
+          <div className="row">
+            <button className="btn sm" onClick={() => { const t = player.current?.currentTime ?? 0; player.current?.pause(); setOpen(null); comment(clock(t)); }}>Comment at this moment</button>
+            {v.files.sheet ? <button className="btn sm ghost" onClick={() => { setOpen(null); zoom(f(v.files.sheet!)); }}>Contact sheet</button> : null}
+            <button className="btn sm ghost" onClick={() => { setOpen(null); openStep('build'); }}>Render again…</button>
           </div>
         </div>
-      ) : null}
-      {v.files.sheet ? <button className="btn sm ghost" onClick={() => zoom(f(v.files.sheet!))}>Contact sheet</button> : null}
-
-      <div className="job">
-        <div className="h"><b>Tools</b></div>
-        <div className="row">
-          <button className="btn sm" disabled={v.busy} onClick={() => void act(() => api.tool(channel, slug, 'draft'))}>Draft</button>
-          <button className="btn sm" disabled={v.busy} onClick={() => void act(() => api.tool(channel, slug, 'build'))}>Build</button>
-          {v.voice ? <button className="btn sm" title={`Make the full voice again with ${v.voice.name} (paid)`} onClick={() => { if (confirm(`Make the full voice again with "${v.voice!.name}"? This uses your ElevenLabs credits.`)) void act(() => api.tool(channel, slug, 'voice')); }}>Voice again</button> : null}
-          {v.shorts.length ? <button className="btn sm" disabled={v.busy} onClick={() => void act(() => api.tool(channel, slug, 'shorts'))}>Cut Shorts</button> : null}
-        </div>
-      </div>
-
-      {v.youtube ? (<>
-        <YouTubeCard key={v.youtube.videoId} channel={channel} slug={slug} onOpen={() => setYt(true)} />
-        {yt ? <YouTubeSheet channel={channel} slug={slug} onClose={() => setYt(false)} /> : null}
-      </>) : null}
-
-      {v.shorts.length ? (
-        <div className="job">
-          <div className="h"><b>Shorts</b></div>
-          {v.shorts.map((s) => <ShortRow key={s.id} s={s} href={s.file ? f(s.file) : ''}
-            onUpload={async (schedule) => { let ok = true; await act(() => api.tool(channel, slug, 'short-upload', {short: s.id, ...(schedule ? {schedule} : {})}).catch((e) => { ok = false; throw e; })); return ok; }} />)}
-        </div>
-      ) : null}
-      {v.panels?.length ? (
-        <div className="job"><div className="h"><b>More for this video</b></div>
-          <div className="panel-list">{v.panels.map((p) => <button key={`${p.ext}/${p.id}`} className="btn sm" onClick={() => openPanel(p)}>{p.title}</button>)}</div></div>
-      ) : null}
-      <div className="files"><a className="btn sm" href={href({page: 'templates', template: '_from', channel, slug})}>Make a template from this video</a></div>
-      {v.youtube?.videoId ? null : <div className="files"><button className="btn sm ghost" onClick={() => void act(() => api.markDone(channel, slug, !v.markedDone))}
-        title={v.markedDone ? 'Back among the videos in progress' : 'Finished without an upload from here: the library shows it as done, after the ones in progress'}>{v.markedDone ? 'Mark not done' : 'Mark done'}</button></div>}
-      {v.dropped ? null : (() => {
-        const running = v.busy || v.jobs.some((j) => j.status === 'running' || j.status === 'queued');
-        return (
-          <div className="files"><button className="btn sm ghost" disabled={running} title={running ? 'Something is running on this video: drop it when that is done' : 'Hide it from Home and the library. Every file stays; Restore brings it back.'}
-            onClick={() => { const r = prompt('Drop this idea? It leaves Home and the library (files stay; the Dropped list can restore it).\n\nWhy, in a few words (optional, helps topic ideas skip it):'); if (r === null) return; void act(async () => { await api.drop(channel, slug, true, r.trim() || undefined); go({channel}); }); }}>Drop idea</button></div>
-        );
-      })()}
-      <div className="files"><span className="mono sm">Folder</span><a href={api.file(channel, `${v.files.folder}/brief.md`)} target="_blank" rel="noreferrer">{v.files.folder}/</a></div>
-    </aside>
-  );
+      </div>, document.body) : null}
+  </>, slot);
 }
 
 /** A picture full size: Escape, a click or the Close button shuts it, and focus goes back where it was. */
@@ -511,8 +535,9 @@ function logTail(j: ToolJob) {
   return [...first, ...(first.length ? ['…'] : []), ...last].join('\n');
 }
 
-function StepPanel({v, channel, slug, step, file, zoom, onClose, onRedo, onVoice, onBoard}: {v: VideoView; channel: string; slug: string; step: string; file: (p: string) => string;
-  zoom: (u: string) => void; onClose: () => void; onRedo: () => Promise<void>; onVoice: () => Promise<void>; onBoard: () => void}) {
+function StepPanel({v, channel, slug, step, file, zoom, onClose, onRedo, onVoice, onBoard, act, comment, openPanel}: {v: VideoView; channel: string; slug: string; step: string; file: (p: string) => string;
+  zoom: (u: string) => void; onClose: () => void; onRedo: () => Promise<void>; onVoice: () => Promise<void>; onBoard: () => void;
+  act: (f: () => Promise<unknown>) => Promise<void>; comment: (t: string) => void; openPanel: (p: PanelRef) => void}) {
   const [d, setD] = useState<StepDetail | null>(null);
   const [ask, setAsk] = useState(false);
   const [compare, setCompare] = useState(false);
@@ -520,19 +545,21 @@ function StepPanel({v, channel, slug, step, file, zoom, onClose, onRedo, onVoice
   const s = v.steps.find((x) => x.id === step);
   useEffect(() => { api.stepDetail(channel, slug, step).then(setD, () => setD(null)); }, [channel, slug, step, v.updated]);
   if (!s) return null;
-  const state = s.running ? 'Running' : s.stale ? 'Out of date' : s.state === 'done' ? 'Done' : s.state === 'now' ? 'Doing now' : 'Later';
+  const openAt = v.steps.findIndex((x) => x.state !== 'done' || x.stale), at = v.steps.indexOf(s);
+  const state = s.running ? 'Running' : s.stale ? 'Out of date' : s.state === 'done' && openAt >= 0 && at > openAt ? `Redo after ${v.steps[openAt].name}` : s.state === 'done' ? 'Done' : s.state === 'now' ? 'Doing now' : 'Later';
   return (
     <aside className="lane steppanel" aria-label={`Step: ${s.name}`}>
       <div className="row" style={{justifyContent: 'space-between'}}><span className="mono">Step · {state}</span>
         <button className="btn sm ghost" onClick={onClose} aria-label="Close the step">✕</button></div>
       <h2>{s.name}</h2>
       {s.running ? <div className="job running-now"><span className="dot live" /> <b>{s.running}</b><span className="mono sm">Running now: this step updates when it finishes</span></div> : null}
+      {s.state === 'now' || s.running ? v.jobs.filter((j) => j.status === 'running' || j.status === 'queued').map((j) => <JobBox key={j.id} j={j} channel={channel} act={act} />) : null}
+      <StepTools v={v} channel={channel} slug={slug} step={step} act={act} comment={comment} openPanel={openPanel} onVoice={onVoice} file={file} />
       {!d ? <span className="muted">Loading…</span> : (<>
-        <div className="job"><span className="mono sm">Now</span>
+        <div className="job"><span className="mono sm">Where it stands</span>
           {d.picked ? <div className="picked"><span className="mono sm">Picked</span><b>{d.picked}</b></div> : null}
           {d.text ? <div className="md"><Markdown text={d.text} /></div> : null}
           {d.audio ? <audio src={file(d.audio)} controls preload="none" /> : null}
-          {step === 'voice' && s.stale && v.voice ? <button className="btn inv" onClick={() => { if (confirm(`Make the full voice again with "${v.voice!.name}"? This uses your ElevenLabs credits.`)) void onVoice(); }}>Make the voice again</button> : null}
           {d.image ? <button className="pic" aria-label={`Open the ${s.name.toLowerCase()} picture`} onClick={() => zoom(file(d.image!))}><img src={file(d.image)} alt="" /></button> : null}
           {d.video ? <video src={file(d.video)} controls preload="metadata" playsInline /> : null}
           {d.videos?.map((p) => <video key={p} src={file(p)} controls preload="metadata" playsInline />)}

@@ -636,3 +636,305 @@ details.panel:not([open]) { gap: 0; }
 @media (max-width: 860px) { .dash-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px; } }
 @media (max-width: 420px) { .dash-stats { grid-template-columns: minmax(0, 1fr); } }
 .lib-done { flex: none; width: 14px; height: 14px; border-radius: 50%; display: inline-grid; place-items: center; color: var(--ok, #3a9a5b); }
+
+/* Video header actions (Watch, Running, ⋯): the video's things that are not one step's. */
+.top-actions { display: flex; align-items: center; gap: 8px; }
+.pill-btn { height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; max-width: 260px; }
+.pill-btn .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill-btn.busy { border-color: var(--acc); }
+.pill-btn.bad { border-color: var(--acc); color: var(--acct); }
+.pill-btn.on, .round.on { background: var(--sf2); }
+.top-actions .round.sm { width: 40px; height: 40px; border-color: var(--line); }
+.pop-scrim { position: fixed; inset: 0; z-index: 30; }
+.pop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 31; background: var(--sf); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.run-pop { width: min(440px, calc(100vw - 24px)); max-height: 70vh; overflow-y: auto; }
+.run-pop .job { background: var(--sf2); }
+.menu-pop { width: 260px; padding: 6px; gap: 0; }
+.menu-pop > a, .menu-pop > button { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; text-align: left; font-size: 14px; color: var(--ink); text-decoration: none; cursor: pointer; }
+.menu-pop > a:hover, .menu-pop > button:hover:not(:disabled) { background: var(--sf2); }
+.menu-pop > button:disabled { opacity: .45; cursor: not-allowed; }
+.menu-pop .danger { color: var(--acct); }
+.menu-pop hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+.watch-box { width: min(1040px, 100%); background: var(--sf); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; margin: auto; }
+.watch-box video { width: 100%; max-height: 72vh; border-radius: 10px; background: #000; }
+@media (max-width: 900px) {
+  .top-actions .pill-btn .lbl { max-width: 96px; }
+  .top-actions .watch-btn .lbl { display: none; }
+  .pop-scrim { background: rgba(0,0,0,.55); }
+  .pop { position: fixed; top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 80vh; border-radius: 20px 20px 0 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .menu-pop { width: auto; }
+}
+
+/* ---- Final UI pass (3 design audits, Dec 2026): one red signal, one frame, full-height panes, tablet overlay ---- */
+/* Red only for what is waiting or running: everything else neutral. */
+.brand .dot { background: var(--ink); }
+.rail .round-n, .menu-pop .danger { color: var(--ink2); }
+.steppanel .picked { border-left-color: var(--ink); }
+.stat.hot b { color: var(--ink); }
+.hbar.lead .fill, .meter-studio { background: var(--ink); }
+.btn.red { background: var(--inv); border-color: var(--inv); color: var(--oninv); }
+.btn:disabled, .btn.red:disabled, .btn.inv:disabled { opacity: .4; cursor: not-allowed; filter: none; }
+/* One page frame for Templates, YouTube and Setup. */
+.page, .page.wide { max-width: 1200px; }
+/* Header: one row, nav centred on the wordmark; power is a quiet icon. */
+.top { flex-wrap: nowrap; }
+.top-l { flex-wrap: nowrap; min-width: 0; }
+.nav { align-items: center; }
+.nav a { display: inline-flex; align-items: center; min-height: 40px; }
+.top-r > .round.more { border-color: transparent; color: var(--ink2); }
+.top-r > .round.more:hover { color: var(--ink); background: var(--sf2); }
+@media (max-width: 1199px) { .top-title { display: none; } .top-l { gap: 18px; } .top-actions .pill-btn .lbl { max-width: 120px; } }
+/* Panes run the full height, so their edges never stop half way. */
+@media (min-width: 901px) {
+  .video > .rail, .video > .steppanel { height: calc(100vh - var(--toph, 73px)); max-height: none; }
+  .step.sel { background: var(--sf2); box-shadow: none; outline: 0; }
+  .steppanel > .btn, .steppanel > button.btn { align-self: flex-start; }
+}
+/* Laptop and tablet widths: the step opens over the chat (no third column squeezing it). */
+@media (min-width: 901px) and (max-width: 1279px) {
+  .video > .steppanel { position: fixed; right: 0; top: var(--toph, 73px); bottom: 0; width: min(460px, 56vw); z-index: 41; background: var(--sf); box-shadow: var(--shadow); border-left: 1px solid var(--line); }
+  .video > .steppanel .job { background: var(--bg); }
+  .video .sheet-scrim { display: block; position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.45); }
+  .video > .lane-grip { display: none; }
+  .video.pane-open > .rail { flex-basis: calc(var(--rail-w, 250px) + 60px); }
+}
+/* Chat text: tables and file names that read cleanly at any width. */
+.claude .md table { display: block; overflow-x: auto; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+.claude .md th { text-align: left; font-weight: 600; }
+.claude .md th, .claude .md td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.claude .md td code, .claude .md th code { white-space: nowrap; }
+/* Popovers and sheets sit above the page. */
+.pop { background: var(--sf2); border-color: var(--ls); box-shadow: 0 16px 40px rgba(0,0,0,.6); }
+.run-pop .job { background: var(--sf); }
+.pop-head { display: none; }
+@media (max-width: 900px) {
+  .pop { padding: 8px 16px max(16px, env(safe-area-inset-bottom)); }
+  .pop::before { content: ''; align-self: center; width: 36px; height: 4px; border-radius: 2px; background: var(--ls); margin: 4px 0 4px; flex: none; }
+  .pop-head { display: flex; justify-content: space-between; align-items: center; }
+  .menu-pop > a, .menu-pop > button { min-height: 48px; }
+}
+/* Phone step strip: padded, so the first step is not against the edge. */
+@media (max-width: 900px) { .rail { padding: 8px 16px; scroll-padding-inline: 16px; } }
+/* Templates: the same filled cards as everywhere else. */
+.tpl-card { background: var(--sf); border-color: transparent; }
+.tpl-card p { font-size: 14px; line-height: 1.5; }
+/* YouTube: release times as cards on phones; empty money bar hidden. */
+@media (max-width: 700px) {
+  table.t.stack thead { display: none; }
+  table.t.stack, table.t.stack tbody { display: block; }
+  table.t.stack tr { display: flex; flex-direction: column; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  table.t.stack td { display: block; border: 0; padding: 0 !important; }
+  table.t.stack td .row { flex-wrap: wrap; }
+}
+table.t th { white-space: nowrap; }
+/* Selects: a chevron like the rest of the app, one width. */
+select.input, .setup-body select { appearance: none; -webkit-appearance: none; padding-right: 34px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a6a6a6' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+.setup-body select { min-width: 220px; }
+@media (max-width: 600px) { .setup-body select { width: 100%; min-width: 0; } }
+/* Text areas inside cards use the input surface, not a black hole. */
+.card textarea, .todo-row textarea { background: var(--sf2); border-color: var(--line); }
+/* Phone header: the wordmark instead of a lone dot. */
+@media (max-width: 767px) { .brand b { display: inline; font-size: 16px; } .brand .dot { display: none; } .top { padding: 10px 12px; gap: 8px; } .top-l { gap: 10px; } }
+@media (max-width: 380px) { .brand b { display: none; } .brand .dot { display: inline-block; } }
+/* ---- Audit round 2 ---- */
+.setup-body select.pill { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a6a6a6' stroke-width='2' stroke-linecap='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E"); background-position: right 12px center; background-size: 14px 14px; background-repeat: no-repeat; padding-right: 36px; }
+/* The step opens over the chat below big monitors; dimmed behind. */
+@media (min-width: 1280px) and (max-width: 1599px) {
+  .video > .steppanel { position: fixed; right: 0; top: var(--toph, 73px); bottom: 0; width: min(480px, 40vw); z-index: 41; background: var(--sf); box-shadow: var(--shadow); border-left: 1px solid var(--line); }
+  .video > .steppanel .job { background: var(--sf2); }
+  .video .sheet-scrim { display: block; position: fixed; inset: 0; z-index: 40; }
+  .video > .lane-grip { display: none; }
+  .video.pane-open > .rail { flex-basis: calc(var(--rail-w, 250px) + 60px); }
+}
+.video .sheet-scrim { background: rgba(0,0,0,.6) !important; }
+@media (min-width: 901px) and (max-width: 1279px) { .video > .steppanel .job { background: var(--sf2); } }
+/* Current step vs the opened one: filled = where you are, outline = what you opened. */
+.step.sel { background: transparent !important; box-shadow: inset 0 0 0 1px var(--ls) !important; }
+.step.now.sel { background: var(--sf) !important; }
+/* The rail's heading and bar stay in view while its list scrolls. */
+@media (min-width: 901px) { .rail .head { position: sticky; top: -20px; background: var(--bg); z-index: 1; padding-top: 20px; margin-top: -20px; } .rail .progress { position: sticky; top: 22px; z-index: 1; } }
+/* Popovers line up under their button. */
+.top-actions { position: relative; }
+/* Disabled primary: an outline, not a grey filled button. */
+.btn.inv:disabled, .btn.red:disabled { background: transparent; color: var(--ink2); border-color: var(--line); opacity: 1; }
+/* Information is not a signal. */
+.src i.hot { background: var(--ink2); }
+.dash-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 861px) { .dash-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* Scrolling pill rows and the step strip show that they scroll. */
+@media (max-width: 900px) {
+  .seg, .setup-nav, .rail { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .lane.steppanel::before { content: ''; align-self: center; width: 36px; height: 4px; border-radius: 2px; background: var(--ls); margin: 0 0 4px; flex: none; }
+}
+/* The chat fades out under the composer instead of running behind it. */
+.work > .bottom::before { content: ''; position: absolute; left: 0; right: 0; top: -28px; height: 28px; background: linear-gradient(to bottom, transparent, var(--bg)); pointer-events: none; }
+/* Templates: a dashed tile to start a new one. */
+.tpl-card.tpl-new { background: transparent; border: 1px dashed var(--ls); justify-content: center; align-items: flex-start; min-height: 200px; }
+/* The menu button holds its place on every page, so the wordmark never moves (Home shows the library already). */
+@media (min-width: 901px) { .lib-btn.nav-only { display: flex; } .lib-btn.home { display: flex; visibility: hidden; } }
+.rail .progress, .rail .head { flex: none; }
+/* ---- Audit round 3 ---- */
+/* The chat ends above the composer with a clear fade, never sliced by it. */
+.bottom { padding-top: 36px; background: linear-gradient(transparent, var(--bg) 32px); }
+.work > .bottom::before { display: none; }
+.msgs { padding-bottom: 8px; }
+/* Red means "your turn" too. */
+.lib-v .dot.turn { background: var(--acc); }
+/* The menu button sits in the same place on every page, Home included. */
+@media (min-width: 901px) { .lib-btn.home { visibility: visible; } }
+/* The video's title: in the header on big screens, above the steps below that. */
+.v-title { display: none; }
+@media (max-width: 1199px) {
+  .v-title { display: block; flex: 1 1 100%; order: -1; padding: 12px 16px 0; font: 600 15px/1.35 'Space Grotesk', Inter, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .video > .v-title + * { }
+}
+@media (min-width: 901px) and (max-width: 1199px) { .v-title { position: absolute; left: -9999px; } }
+@media (max-width: 900px) {
+  .rail { scroll-snap-type: x proximity; -webkit-mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 28px), transparent); }
+  .rail .step { scroll-snap-align: center; }
+  .lane.steppanel { padding-bottom: max(28px, env(safe-area-inset-bottom)); }
+}
+/* Popovers and sheets: the card surface in both themes, one shadow. */
+.pop { background: var(--sf); border-color: var(--line); box-shadow: var(--shadow); }
+.run-pop .job { background: var(--sf2); }
+[data-theme="light"] .sheet-scrim, [data-theme="light"] .pop-scrim { background: rgba(0,0,0,.35) !important; }
+@media (min-width: 901px) { [data-theme="light"] .pop-scrim { background: transparent !important; } }
+/* Light theme: stronger secondary marks. */
+[data-theme="light"] { --ls: #6b6b6b; --ink2: #4d4d4d; }
+.step.locked { opacity: .6; }
+/* Text fields inside cards. */
+[data-theme="light"] .card textarea, [data-theme="light"] .todo-row textarea { background: #fff; border-color: var(--line); }
+/* Big monitors: opening a step does not squeeze the steps. */
+@media (min-width: 1600px) { .video.pane-open > .rail { flex-basis: calc(var(--rail-w, 250px) + 60px); } }
+/* Links in tables: underline on hover only. */
+table.t a { text-decoration: none; } table.t a:hover { text-decoration: underline; }
+/* ---- Audit round 4 ---- */
+/* YouTube: one row of tabs that scrolls on phones. */
+.yt-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.yt-tabs a { white-space: nowrap; min-height: 44px; }
+@media (max-width: 900px) { .yt-tabs { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); } }
+input[type="datetime-local"].input { color-scheme: light dark; background: var(--sf2); border: 1px solid var(--line); border-radius: 8px; font-family: inherit; }
+@media (max-width: 600px) { .meter-top { flex-direction: column; gap: 2px; } }
+/* Dashboard: the two cards line up; titles get room. */
+.dash-two { align-items: stretch; }
+.hbar { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 40px; }
+/* Steps done in an earlier round, waiting behind an open step. */
+.step.earlier .n { background: transparent; border: 1px dashed var(--ls); color: var(--ink2); }
+.step.earlier .name { color: var(--ink2); }
+/* Drafting: the field shimmers instead of sitting empty. */
+.shimmer { background: linear-gradient(100deg, var(--sf2) 30%, color-mix(in srgb, var(--ink) 8%, var(--sf2)) 50%, var(--sf2) 70%) !important; background-size: 300% 100% !important; animation: shimmer 1.4s linear infinite; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .shimmer { animation: none; } }
+/* Text buttons are still 44 px tall on touch screens. */
+@media (pointer: coarse) { .btn.ghost, .yt-tabs a, .seg .btn { min-height: 44px; } }
+/* Home: a calmer heading, the column starts near the library instead of floating mid-screen, Effort stays on its row. */
+.hero h1 { font-family: 'Space Grotesk', Inter, sans-serif; font-size: 48px; line-height: 52px; }
+.page h1 { font-family: 'Space Grotesk', Inter, sans-serif; font-size: 44px; line-height: 50px; }
+@media (min-width: 1500px) { .with-lib .start { align-items: flex-start; padding-left: clamp(48px, 6vw, 120px); } }
+.card.idea > .row:first-child { flex-wrap: nowrap; min-width: 0; }
+.card.idea > .row:first-child > .mono:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.card.idea > .row:first-child > .mono:last-child { white-space: nowrap; }
+@media (max-width: 600px) { .hero h1 { font-size: 34px; line-height: 38px; } .hero > .mono { line-height: 1.6; } }
+/* Phone header: the channel's name, shortened, not just its letter. */
+@media (max-width: 767px) { .chip-name { display: inline; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .chip { padding: 8px 10px; } }
+@media (max-width: 380px) { .chip-name { display: none; } }
+/* Setup chips: labels centred. */
+.setup-nav a { display: inline-flex; align-items: center; }
+/* ---- Audit round 5 ---- */
+@media (max-width: 767px) { .top:has(.top-actions) .chip-name { display: none; } .top-l, .top-r { min-width: 0; } .top-actions .pill-btn { padding: 0 12px; } }
+/* Video title and where you are, above the steps on phones and tablets. */
+.v-title { display: none; }
+@media (max-width: 1199px) {
+  .v-title { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px 4px; }
+  .v-title .t { font: 600 15px/1.3 'Space Grotesk', Inter, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (min-width: 901px) { .v-title { display: none !important; } }
+@media (max-width: 900px) { .v-title { position: sticky; top: var(--toph, 0px); z-index: 9; background: var(--bg); } .rail { top: calc(var(--toph, 0px) + 56px); } }
+.step.earlier .n { border-style: solid; font-size: 13px; }
+/* Disabled is clearly off. */
+.btn:disabled, .btn.inv:disabled, .btn.red:disabled { opacity: .45; border-color: transparent; background: var(--sf2); color: var(--ink2); }
+/* Raised popovers in dark too. */
+[data-theme="dark"] .pop, :root:not([data-theme="light"]) .pop { background: #1a1a1a; border-color: #333; box-shadow: 0 16px 40px rgba(0,0,0,.7); }
+.run-pop .job { background: var(--bg); }
+.lane.steppanel .job { background: var(--sf2); }
+/* Header icon buttons: one style. */
+.top-r > .round.more, .lib-btn, .top-actions .round.sm { width: 40px; height: 40px; border: 1px solid var(--line); color: var(--ink); }
+@media (pointer: coarse) { .top-r > .round.more, .lib-btn, .top-actions .round.sm, .top-actions .pill-btn { width: 44px; height: 44px; } .top-actions .pill-btn { width: auto; } }
+/* Home sits centred again; templates' new tile is compact; dashboard cards keep their own height. */
+@media (min-width: 1500px) { .with-lib .start { align-items: center; padding-left: 24px; } }
+.tpl-card.tpl-new { min-height: 0; align-self: start; padding: 20px; gap: 6px; }
+.page > .row:first-child h1 + p { margin-top: 4px !important; }
+.dash-two { align-items: start; }
+@media (max-width: 1100px) { .dash table.t th:nth-child(n+6), .dash table.t td:nth-child(n+6) { display: none; } }
+/* Page headings on phones. */
+@media (max-width: 600px) { .page h1 { font-size: 32px; line-height: 38px; } .page { gap: 20px; } }
+/* Setup: intro text below the row labels in size. */
+.setup-body .panel > p { font-size: 14px; color: var(--ink2); }
+.setup-body select.pill:disabled { opacity: 1; color: var(--ink); cursor: default; }
+/* Schedule on phones: labelled rows. */
+@media (max-width: 700px) {
+  table.t.stack td:nth-child(2)::before { content: 'State · '; font: 11px 'Space Mono', monospace; text-transform: uppercase; letter-spacing: .08em; color: var(--ink2); }
+  table.t.stack td:nth-child(3):not(:empty)::before { content: 'Release'; display: block; font: 11px 'Space Mono', monospace; text-transform: uppercase; letter-spacing: .08em; color: var(--ink2); margin-bottom: 4px; }
+  table.t.stack td:nth-child(2) { display: flex; gap: 6px; align-items: baseline; }
+}
+/* Shimmer without the stray edge. */
+.shimmer { border-color: var(--line) !important; background-clip: padding-box; }
+/* ---- Audit round 6 ---- */
+/* Step panel labels in the label style. */
+.steppanel .mono.sm, .steppanel .field > .mono { font-family: 'Space Mono', ui-monospace, monospace !important; text-transform: uppercase; letter-spacing: .08em; font-size: 11px; color: var(--ink2); }
+/* The opened step: an accent bar on its left, distinct from the filled current step. */
+.step.sel { box-shadow: inset 3px 0 0 var(--ink) !important; background: var(--sf) !important; border-radius: 0 16px 16px 0; }
+/* Phone: the step strip is a solid bar; names only. */
+@media (max-width: 900px) {
+  .rail { background: var(--bg); border-bottom: 1px solid var(--line); -webkit-mask-image: none; mask-image: none; }
+  .rail .step .t .mono.sm { display: none; }
+  .lane.steppanel { padding-bottom: max(32px, calc(env(safe-area-inset-bottom) + 20px)) !important; }
+  .pop { padding-bottom: max(24px, calc(env(safe-area-inset-bottom) + 16px)); }
+  .brand .dot { display: inline-block; }
+}
+/* Disabled: readable but clearly off. */
+.btn:disabled, .btn.inv:disabled, .btn.red:disabled { opacity: 1; background: var(--sf2); border-color: transparent; color: var(--ls); }
+/* Light theme: popovers and sheets keep an edge; the scrim is visible. */
+[data-theme="light"] .pop { border: 1px solid #cfcfcf; box-shadow: 0 12px 32px rgba(0,0,0,.16); }
+[data-theme="light"] .lane.steppanel { border: 1px solid #cfcfcf; }
+[data-theme="light"] .sheet-scrim, [data-theme="light"] .pop-scrim { background: rgba(0,0,0,.4) !important; }
+/* Dashboard: the two cards share a height. */
+.dash-two { align-items: stretch; }
+.badge { width: fit-content; display: inline-flex; }
+/* Ideas: the pitch reads first, "why now" second. */
+.card.idea p { color: var(--ink); }
+.idea-why > span:not(.mono) { color: var(--ink2); }
+/* Schedule on phones: no card inside a card. */
+@media (max-width: 700px) { .page .panel:has(table.t.stack) { padding: 12px 0; background: transparent; } table.t.stack td:nth-child(2)::before { content: 'State'; display: block; margin-bottom: 2px; } table.t.stack td:nth-child(2) { display: block; } }
+/* Templates: tiles share a height. */
+.tpl-card.tpl-new { align-self: stretch; justify-content: center; }
+.rail-title { display: none; }
+@media (min-width: 901px) and (max-width: 1199px) { .rail-title { display: block; padding: 4px 12px 10px; font: 600 16px/1.3 'Space Grotesk', Inter, sans-serif; flex: none; } }
+/* ---- Audit round 7 ---- */
+/* The header (and its menus) sits above the chat. */
+.top { z-index: 45; }
+/* Tablet: the video's title at the top of the steps, never cut. */
+.rail-title { height: auto !important; max-height: none !important; overflow: visible !important; line-height: 1.35; white-space: normal; }
+/* Popovers: no dim behind them on larger screens, in either theme; a clear edge instead. */
+@media (min-width: 901px) { .pop-scrim, [data-theme="light"] .pop-scrim { background: transparent !important; } }
+/* Dashboard: cards keep their own height. */
+.dash-two { align-items: start !important; }
+/* Templates: a full-width grid; the new tile is a compact row. */
+.tpl-grid { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)) !important; }
+.tpl-card.tpl-new { align-self: start !important; min-height: 0 !important; }
+/* Setup: the selected section is solid. */
+[data-theme="light"] .setup-nav a.on, [data-theme="light"] .setup-nav button.on, [data-theme="light"] .setup-nav [aria-current="page"] { background: var(--ink) !important; color: var(--bg) !important; }
+/* Phone: a lighter video header; Turn off stays on the section's row; the step strip shows it scrolls. */
+@media (max-width: 900px) {
+  body:has(.video) .top .brand b { display: none; }
+  .rail { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%); scroll-padding-inline: 40px; }
+  .yt-tabs, .setup-nav { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+  .sec-h, .todo-sec > .row:first-child { flex-wrap: nowrap !important; }
+}
+.yt-shimmer, textarea.shimmer::placeholder { color: var(--ink2); }
+@media (max-width: 900px) { .todo-group > header { display: flex; flex-wrap: nowrap !important; align-items: baseline; gap: 8px; } .todo-group > header > .muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+/* ---- Round 8 ---- */
+.rail-title + .head { margin-top: 0 !important; }
+.lib-done { color: var(--ink2) !important; }
+.nav a[aria-current="page"] { box-shadow: inset 0 -2px 0 var(--ink); }
+@media (max-width: 900px) { body:has(.video) .top .brand { display: none; } }

@@ -56,8 +56,8 @@ export const launcherPage = (o: {running: boolean; starting: boolean; port: numb
 </style></head>
 <body><main>
   <h1>Video studio</h1>
-  <div class="state"><span class="dot${o.starting ? ' on' : ''}"></span><span id="s">${o.starting ? 'Starting…' : o.running ? 'Running' : 'Stopped'}</span></div>
-  ${o.here ? `<button id="go"${o.starting ? ' disabled' : ''}>${o.starting ? 'Starting…' : 'Start studio'}</button>` : '<p>Start it on the studio computer: open this address there and press Start studio. This page opens the studio once it runs.</p>'}
+  <div class="state"><span class="dot${o.starting ? ' on' : ''}"></span><span id="s">${o.starting ? 'Starting…' : o.running ? 'Running, not answering this time' : 'Stopped'}</span></div>
+  ${o.running && !o.starting ? '<button id="again" onclick="location.reload()">Try again</button>' : o.here ? `<button id="go"${o.starting ? ' disabled' : ''}>${o.starting ? 'Starting…' : 'Start studio'}</button>` : '<p>Start it on the studio computer: open this address there and press Start studio. This page opens the studio once it runs.</p>'}
   ${o.lastExit ? `<p>Last stop: ${o.lastExit}</p>` : ''}
   ${o.here ? '<p><a href="/__launcher/setup" style="color:inherit">Workspaces and setup</a></p>' : ''}
   ${o.here ? `<p>This address is always here while this computer is on: the studio when it runs, this page when it is stopped. Log: <code>${o.log}</code></p>` : ''}
@@ -75,6 +75,8 @@ export const launcherPage = (o: {running: boolean; starting: boolean; port: numb
   if (!go) { setInterval(async () => { try { const r = await (await fetch('/__launcher/status', {cache: 'no-store'})).json(); if (r.ready) open(); } catch {} }, 4000); }
   else go.onclick = async () => { go.disabled = true; go.textContent = 'Starting…'; s.textContent = 'Starting…'; dot.classList.add('on'); await fetch('/__launcher/start', {method: 'POST'}); wait(); };
   ${o.starting ? 'wait();' : ''}
+  // Running but one request failed (busy for a moment): try the page again by itself.
+  ${o.running && !o.starting ? 'setTimeout(() => location.reload(), 2500);' : ''}
 </script>
 </body></html>
 `;

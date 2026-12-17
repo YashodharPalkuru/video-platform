@@ -157,7 +157,14 @@ export function App() {
           </div>
           {r.slug && !r.page && title ? <span className="top-title">{title}</span> : null}
           <div className="top-r">
-            <button className="round more" onClick={openPower} aria-expanded={!!power} aria-haspopup="menu" aria-label="Studio: theme, restart or stop" title="Theme, restart or stop the studio"><Icon name="power" /></button>
+            {r.slug && !r.page ? <div id="top-actions" className="top-actions" /> : null}
+            {r.slug && !r.page ? null : (() => {
+              // Background work on any video (an archive, a render, Claude): shown on every page, not only on that video's.
+              const busy = chans.flatMap((c) => c.videos.filter((v) => v.busy && !v.dropped).map((v) => ({c: c.id, v})));
+              return busy.length ? <a className="pill-btn busy" href={href({channel: busy[0].c, slug: busy[0].v.slug})} title={busy.map((b) => `${b.v.job ?? 'Working'}: ${b.v.title}`).join('\n')}>
+                <span className="dot live" /><span className="lbl">{busy[0].v.job ?? 'Working'}{busy.length > 1 ? ` +${busy.length - 1}` : ''}</span></a> : null;
+            })()}
+            <button className="round more" onClick={openPower} aria-expanded={!!power} aria-haspopup="menu" aria-label="Studio: theme, restart or stop" title="Theme, restart or stop the studio"><Icon name="gear" /></button>
             {power ? (
               <div className="menu power-menu" role="menu" onKeyDown={(e) => e.key === 'Escape' && setPower(null)}>
                 <div className="mono sm" style={{cursor: 'default', flexDirection: 'column', alignItems: 'flex-start', gap: 4}}>
