@@ -13,8 +13,8 @@ import {Dashboard, Thumb, ToDoView, VideoNumbers, WatchHost} from './YouTubeHome
 
 /** Under More: everything the owner rarely needs. To do and Dashboard are the YouTube page's own tabs. */
 const MORE = [
-  {id: 'releases', label: 'Release schedule'}, {id: 'uploads', label: 'All uploads'}, {id: 'playlists', label: 'Playlists'},
-  {id: 'channel', label: 'Channel page'}, {id: 'comments', label: 'All comments'},
+  {id: 'releases', label: 'Schedule'}, {id: 'uploads', label: 'Uploads'}, {id: 'playlists', label: 'Playlists'},
+  {id: 'channel', label: 'Channel'}, {id: 'comments', label: 'Comments'},
 ] as const;
 type More = (typeof MORE)[number]['id'];
 
@@ -65,15 +65,12 @@ export function YouTubePage({channel, tab}: {channel: string; tab?: string}) {
       <nav className="yt-tabs" aria-label="YouTube">
         {tabLink('todo', <>To do{n ? <span className="yt-count">{n}</span> : null}</>, t === 'todo')}
         {tabLink('dashboard', 'Dashboard', t === 'dashboard')}
-        {tabLink('more', 'More', t === 'more')}
+        {MORE.map((x) => tabLink(x.id, x.label, t === 'more' && x.id === (more ?? 'releases')))}
       </nav>
       {t === 'todo' ? <ToDoView channel={channel} onCount={setN} />
         : video ? <VideoNumbers channel={channel} slug={video} />
         : t === 'dashboard' ? <Dashboard channel={channel} />
         : (<>
-          <div className="seg" role="group" aria-label="More">
-            {MORE.map((x) => <a key={x.id} className={`btn sm${x.id === (more ?? 'releases') ? ' on' : ''}`} href={href({page: 'youtube', channel, slug: x.id})} aria-current={x.id === (more ?? 'releases') ? 'page' : undefined}>{x.label}</a>)}
-          </div>
           <QuotaLine q={q} />
           {(more ?? 'releases') === 'releases' ? <Releases channel={channel} onQuota={setQ} />
             : more === 'uploads' ? <Uploads channel={channel} onQuota={setQ} />
@@ -142,10 +139,10 @@ function Releases({channel, onQuota}: {channel: string; onQuota: (q: Quota) => v
             </span>
           </div>
         </td>
-        <td><StateBadge privacy={r.privacy} publishAt={r.publishAt} stale={r.stale} /></td>
+        <td>{canSchedule && r.publishAt && r.privacy === 'private' ? <span className="mono sm muted">Scheduled</span> : <StateBadge privacy={r.privacy} publishAt={r.publishAt} stale={r.stale} />}</td>
         <td>
           {canSchedule ? (
-            <span style={{display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap'}}>
+            <span style={{display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'nowrap'}}>
               <input type="datetime-local" className="input" style={{padding: '6px 8px', fontSize: 13, width: 'auto'}} value={val} aria-label={`Release time for ${r.title}`}
                 onChange={(e) => setEdit((x) => ({...x, [v!]: e.target.value}))} />
               {r.publishAt && r.privacy === 'private' ? <button className="btn sm ghost" title="Cancel the schedule (stays private)" onClick={() => setEdit((x) => ({...x, [v!]: ''}))}>Cancel</button> : null}
@@ -171,7 +168,7 @@ function Releases({channel, onQuota}: {channel: string; onQuota: (q: Quota) => v
       {err ? <span className="failed" style={{fontSize: 13}}>YouTube did not answer ({err}); showing the last known state.</span> : null}
       <div style={{overflowX: 'auto'}}>
         <table className="t stack">
-          <thead><tr><th>Video</th><th>State</th><th>Release time</th><th /></tr></thead>
+          <thead><tr><th>Video</th><th>State</th><th>Release time</th><th>Actions</th></tr></thead>
           <tbody>
             {groups.map(([slug, g]) => (<Fragment key={slug}>
               {g.main.map((r) => <Row key={r.key} r={r} />)}

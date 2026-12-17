@@ -249,8 +249,8 @@ function Replies({channel, r, reload, skip, off}: {channel: string; r: YtToDo['r
           </div>
           <span className="muted sm">{t.author} · {when(t.at)}</span>
           <div>{t.text}</div>
-          <label className="muted sm" htmlFor={`rp-${t.id}`}>{busy === 'd' && !draft[t.id] ? 'Claude is drafting…' : 'Your reply (Claude\'s draft: edit before sending)'}</label>
-          <textarea id={`rp-${t.id}`} className="input" rows={3} value={draft[t.id] ?? ''} onChange={(e) => setDraft((d) => ({...d, [t.id]: e.target.value}))} />
+          <label className="muted sm" htmlFor={`rp-${t.id}`}>{busy === 'd' && !draft[t.id] ? <span className="row" style={{gap: 6, display: 'inline-flex'}}><span className="dot live" />Claude is drafting…</span> : 'Your reply (Claude\'s draft: edit before sending)'}</label>
+          <textarea id={`rp-${t.id}`} className={`input${busy === 'd' && !draft[t.id] ? ' shimmer' : ''}`} rows={3} value={draft[t.id] ?? ''} onChange={(e) => setDraft((d) => ({...d, [t.id]: e.target.value}))} />
           <div className="todo-acts" style={{justifyContent: 'flex-start'}}>
             <button className="btn sm red" disabled={busy !== null || !(draft[t.id] ?? '').trim()} onClick={() => void run('s', () => api.yt.reply(channel, t.id, draft[t.id]), 'Reply posted').then((ok) => { if (ok) { setK(0); reload(); } })}>Send reply</button>
             <button className="btn sm" disabled={busy !== null} onClick={() => { asked.current.delete(t.id); setDraft((d) => ({...d, [t.id]: ''})); }}>Draft again</button>
@@ -366,7 +366,7 @@ export function Dashboard({channel}: {channel: string}) {
   const spentMax = Math.max(0.0001, d.costs.spentUsd);
   return (
     <div className="dash">
-      <h2 className="dash-head">{headline}</h2>
+      <h2 className="sr">{headline}</h2>
       <div className="stats dash-stats">
         <div className="stat hot"><span className="mono sm">Views</span><b>{count(tot.views)}</b>
           <span className="muted sm">{pub.length} public{nextShort ? ` · next Short ${when(nextShort)}` : ''}{tot.subscribers !== undefined ? ` · ${count(tot.subscribers)} subscribers` : ''}</span>
@@ -388,7 +388,7 @@ export function Dashboard({channel}: {channel: string}) {
       <section className="panel" style={{gap: 12}}>
         <div className="row" style={{justifyContent: 'space-between', gap: 8, flexWrap: 'wrap'}}>
           <h2>Views per day</h2>
-          <div className="seg" role="group" aria-label="Range">{([[28, '28 days'], [90, '90 days'], [0, 'Since launch']] as const).map(([k, l]) => <button key={k} className={`btn sm${range === k ? ' on' : ''}`} aria-pressed={range === k} onClick={() => setRange(k)}>{l}</button>)}</div>
+          {d.daily && d.daily.days.length > 1 ? <div className="seg" role="group" aria-label="Range">{([[28, '28 days'], [90, '90 days'], [0, 'Since launch']] as const).map(([k, l]) => <button key={k} className={`btn sm${range === k ? ' on' : ''}`} aria-pressed={range === k} onClick={() => setRange(k)}>{l}</button>)}</div> : null}
         </div>
         {days.length > 1 ? <AreaChart title={<span className="sr">Views per day</span>} table={false} data={days} x="day" xFormat={shortDay} series={[{key: 'views', label: 'Views'}]} format={(v) => count(Math.round(v))} height={220} markers={false} />
           : <span className="muted">{d.insightsError ? `YouTube Analytics did not answer: ${d.insightsError}` : days.length === 1 ? `${shortDay(days[0].day)}: ${count(days[0].views)} views. The line starts once YouTube Analytics has two days.` : 'YouTube Analytics has no days for these videos yet. It usually starts 2 days after the first video is public.'}</span>}

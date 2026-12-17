@@ -81,7 +81,7 @@ export function Setup({channel}: {channel?: string}) {
           </div>
           <div className="kv">
             <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>Voice<span className="muted" style={{fontSize: 12}}>The channel's ElevenLabs voice; Claude offers 3 samples when this is empty</span></span>
-            <span className="muted">{s.models.voice ? `ElevenLabs · ${s.models.voice.name ?? s.models.voice.id}` : 'Pick per video'}</span>
+            <select className="pill" disabled aria-label="Voice" title="Each video's Voice step picks it"><option>{s.models.voice ? `ElevenLabs · ${s.models.voice.name ?? s.models.voice.id}` : 'Picked in each video'}</option></select>
           </div>
         </section>
       ) : null}

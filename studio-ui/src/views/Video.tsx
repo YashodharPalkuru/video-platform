@@ -83,14 +83,17 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
           // A step not reached yet has nothing to show: locked until the one before it is done.
           const locked = s.state === 'later' && !s.stale;
           const after = locked ? v.steps.slice(0, i).reverse().find((x) => x.state !== 'done') ?? v.steps[i - 1] : undefined;
+          // Done in an earlier round, but a step above it is open again: it gets redone after that one.
+          const open = v.steps.findIndex((x) => x.state !== 'done' || x.stale);
+          const earlier = s.state === 'done' && !s.stale && open >= 0 && i > open;
           return (
-          <button key={s.id} className={`step ${s.stale ? 'stale' : s.state}${sel === s.id ? ' sel' : ''}${locked ? ' locked' : ''}`} onClick={() => { if (locked) return; setSel(sel === s.id ? null : s.id); }}
+          <button key={s.id} className={`step ${s.stale ? 'stale' : s.state}${sel === s.id ? ' sel' : ''}${locked ? ' locked' : ''}${earlier ? ' earlier' : ''}`} onClick={() => { if (locked) return; setSel(sel === s.id ? null : s.id); }}
             aria-disabled={locked || undefined} title={locked && after ? `Opens after ${after.name}` : undefined}
             aria-current={s.state === 'now' ? 'step' : undefined} aria-expanded={locked ? undefined : sel === s.id}>
             <span className="n">{s.stale ? '↺' : s.state === 'done' ? <Icon name="check" size={13} /> : i + 1}</span>
             <span className="t">
               <div><span className="name">{s.name}</span><span className="mono sm">{s.stale ? 'Out of date' : s.kind === 'you' ? 'You pick' : 'Auto'}</span></div>
-              {s.running ? <span className="d run"><span className="dot live" /> {s.running}</span> : locked && after ? <span className="d">Opens after {after.name}</span> : s.detail ? <span className="d">{s.detail}</span> : null}
+              {s.running ? <span className="d run"><span className="dot live" /> {s.running}</span> : locked && after ? <span className="d">Opens after {after.name}</span> : earlier ? <span className="d">Done before · redo after {v.steps[v.steps.findIndex((x) => x.state !== 'done' || x.stale)]?.name}</span> : s.detail ? <span className="d">{s.detail}</span> : null}
             </span>
             {s.state === 'now' && waitingStep?.kind === 'pick' && (waitingStep.step ?? s.id) === s.id ? <span className="dot red wait" aria-label="waiting for you" /> : null}
           </button>

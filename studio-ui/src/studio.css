@@ -808,3 +808,35 @@ select.input, .setup-body select { appearance: none; -webkit-appearance: none; p
 @media (min-width: 1600px) { .video.pane-open > .rail { flex-basis: calc(var(--rail-w, 250px) + 60px); } }
 /* Links in tables: underline on hover only. */
 table.t a { text-decoration: none; } table.t a:hover { text-decoration: underline; }
+/* ---- Audit round 4 ---- */
+/* YouTube: one row of tabs that scrolls on phones. */
+.yt-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.yt-tabs a { white-space: nowrap; min-height: 44px; }
+@media (max-width: 900px) { .yt-tabs { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); } }
+input[type="datetime-local"].input { color-scheme: light dark; background: var(--sf2); border: 1px solid var(--line); border-radius: 8px; font-family: inherit; }
+@media (max-width: 600px) { .meter-top { flex-direction: column; gap: 2px; } }
+/* Dashboard: the two cards line up; titles get room. */
+.dash-two { align-items: stretch; }
+.hbar { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 40px; }
+/* Steps done in an earlier round, waiting behind an open step. */
+.step.earlier .n { background: transparent; border: 1px dashed var(--ls); color: var(--ink2); }
+.step.earlier .name { color: var(--ink2); }
+/* Drafting: the field shimmers instead of sitting empty. */
+.shimmer { background: linear-gradient(100deg, var(--sf2) 30%, color-mix(in srgb, var(--ink) 8%, var(--sf2)) 50%, var(--sf2) 70%) !important; background-size: 300% 100% !important; animation: shimmer 1.4s linear infinite; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .shimmer { animation: none; } }
+/* Text buttons are still 44 px tall on touch screens. */
+@media (pointer: coarse) { .btn.ghost, .yt-tabs a, .seg .btn { min-height: 44px; } }
+/* Home: a calmer heading, the column starts near the library instead of floating mid-screen, Effort stays on its row. */
+.hero h1 { font-family: 'Space Grotesk', Inter, sans-serif; font-size: 48px; line-height: 52px; }
+.page h1 { font-family: 'Space Grotesk', Inter, sans-serif; font-size: 44px; line-height: 50px; }
+@media (min-width: 1500px) { .with-lib .start { align-items: flex-start; padding-left: clamp(48px, 6vw, 120px); } }
+.card.idea > .row:first-child { flex-wrap: nowrap; min-width: 0; }
+.card.idea > .row:first-child > .mono:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.card.idea > .row:first-child > .mono:last-child { white-space: nowrap; }
+@media (max-width: 600px) { .hero h1 { font-size: 34px; line-height: 38px; } .hero > .mono { line-height: 1.6; } }
+/* Phone header: the channel's name, shortened, not just its letter. */
+@media (max-width: 767px) { .chip-name { display: inline; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .chip { padding: 8px 10px; } }
+@media (max-width: 380px) { .chip-name { display: none; } }
+/* Setup chips: labels centred. */
+.setup-nav a { display: inline-flex; align-items: center; }
