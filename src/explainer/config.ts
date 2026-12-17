@@ -16,6 +16,9 @@ export const Explainer = z.object({
   story: Model.default('opus'),
   critic: Model.default('sonnet'),
   images: z.enum(['codex', 'agy']).default('codex'),
+  /** Seconds of end card after the last shot, for YouTube's end screen (it allows 5-20 s). 0 = none. Long videos
+      only: Shorts are cut from the shots and never get one. */
+  endCard: z.number().refine((n) => n === 0 || (n >= 5 && n <= 20), 'endCard: 0 (none) or 5 to 20 seconds').default(12),
   /** The channel's narrator, offered first at the Voice step. */
   voice: z.object({provider: z.literal('elevenlabs').default('elevenlabs'), id: z.string().min(6), name: z.string().optional()}).optional(),
 });

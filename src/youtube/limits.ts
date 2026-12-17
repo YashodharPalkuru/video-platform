@@ -14,7 +14,29 @@ export const QUOTA = {
   'playlists.insert': {units: 50, bucket: 'default (10,000/day)'},
   'videos.list': {units: 1, bucket: 'default (10,000/day)'},
   'channels.list': {units: 1, bucket: 'default (10,000/day)'},
+  'videos.update': {units: 50, bucket: 'default (10,000/day)'},
+  'videos.delete': {units: 50, bucket: 'default (10,000/day)'},
+  'captions.list': {units: 50, bucket: 'default (10,000/day)'},
+  'captions.update': {units: 450, bucket: 'default (10,000/day)'},
+  'captions.delete': {units: 50, bucket: 'default (10,000/day)'},
+  'playlists.list': {units: 1, bucket: 'default (10,000/day)'},
+  'playlists.update': {units: 50, bucket: 'default (10,000/day)'},
+  'playlists.delete': {units: 50, bucket: 'default (10,000/day)'},
+  'playlistItems.list': {units: 1, bucket: 'default (10,000/day)'},
+  'playlistItems.update': {units: 50, bucket: 'default (10,000/day)'},
+  'playlistItems.delete': {units: 50, bucket: 'default (10,000/day)'},
+  'channels.update': {units: 50, bucket: 'default (10,000/day)'},
+  'channelBanners.insert': {units: 50, bucket: 'default (10,000/day)'},
+  'watermarks.set': {units: 50, bucket: 'default (10,000/day)'},
+  'watermarks.unset': {units: 50, bucket: 'default (10,000/day)'},
+  'commentThreads.list': {units: 1, bucket: 'default (10,000/day)'},
+  'comments.insert': {units: 50, bucket: 'default (10,000/day)'},
+  'comments.setModerationStatus': {units: 50, bucket: 'default (10,000/day)'},
+  'comments.delete': {units: 50, bucket: 'default (10,000/day)'},
 } as const;
+/** Units a day in the shared bucket (uploads have their own 100 calls). */
+export const DAILY_UNITS = 10_000;
+export const DAILY_UPLOADS = 100;
 export type ApiMethod = keyof typeof QUOTA;
 
 export const LIMITS = {titleChars: 100, descriptionBytes: 5000, tagChars: 500, tagMaxChars: 100, thumbnailBytes: 50 * 1024 * 1024};
@@ -48,7 +70,7 @@ export const metadataProblems = (m: {title: string; description: string; tags: s
   if (!m.title.trim()) p.push('title is empty');
   if ([...m.title].length > LIMITS.titleChars) p.push(`title ${[...m.title].length} chars > ${LIMITS.titleChars}`);
   if (/[<>]/.test(m.title + m.description)) p.push('title or description contains < or >');
-  const bytes = Buffer.byteLength(m.description, 'utf8');
+  const bytes = new TextEncoder().encode(m.description).length;
   if (bytes > LIMITS.descriptionBytes) p.push(`description ${bytes} bytes > ${LIMITS.descriptionBytes}`);
   if (/PENDING|\[VERIFY|TODO/.test(m.title + m.description)) p.push('unresolved PENDING / [VERIFY] / TODO in title or description');
   const cost = tagCost(m.tags);

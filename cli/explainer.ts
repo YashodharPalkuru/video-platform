@@ -18,7 +18,9 @@
  *   vp explainer music <slug> --make "<brief>" [--seconds 180] --confirm   a new instrumental track from ElevenLabs Music (paid)
  *   vp explainer scenes <slug> [--only a,b]     render shots' 3D scenes (shot "scene": a composition in the channel's Remotion project scenes/) to frames
  *   vp explainer audit <slug> [--round N]       blind audit of the built video: frames + sheets, 3 fresh Claude auditors (your plan), medians
- *   vp explainer build <slug> [--draft]          the video: out/<slug>/<lang>/<slug>-<lang>.mp4 + .srt
+ *   vp explainer build <slug> [--draft] [--no-end-card]   the video: out/<slug>/<lang>/<slug>-<lang>.mp4 + .srt, with
+ *                                                the end card for YouTube's end screen (channel.yaml explainer.endCard, 12 s)
+ *   vp explainer end-card <slug>                 add the end card to a video built without one (its shots are not drawn again)
  *   vp explainer shorts <slug> [--only <id>]     vertical cuts from shorts/cuts.json: out/<slug>/shorts/
  *   vp explainer setup                           the Python it needs (Pillow), in a private folder
  * Files: src/explainer/files.ts. Shot list format: src/explainer/shots.ts. Render engine: cli/explainer/build.py.
@@ -70,6 +72,18 @@ const shotList = () => {
   if (!r.success) die(`${f.shots} is invalid:\n${r.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n')}`);
   return r.data!;
 };
+
+/** The soundtrack and whoosh the build mixes in. */
+const sounds = () => {
+  // Sounds from channel.yaml `sounds` (files under public/): a bed named music, bed or focus, and a whoosh.
+  const sound = (id: string) => { const e = ch.sounds[id]; const file = typeof e === 'string' ? e : e?.file; return file && existsSync(resolve(PUBLIC(), file)) ? resolve(PUBLIC(), file) : undefined; };
+  // The video's own soundtrack (the Soundtrack step) first; else a channel bed from channel.yaml sounds.
+  const own = existsSync(f.music) ? resolve(readJson(f.music).file) : undefined;
+  if (own && !existsSync(own)) die(`the soundtrack ${own} is missing (music.json): put it back or pick another (vp explainer music ${slug})`);
+  return {music: own ?? sound('music') ?? sound('bed') ?? sound('focus'), whoosh: sound('whoosh')};
+};
+/** Seconds of end card (channel.yaml explainer.endCard). */
+const endCard = () => ((ch as {explainer?: {endCard?: number}}).explainer?.endCard ?? 12);
 
 switch (sub) {
   case 'status': {
@@ -193,16 +207,22 @@ switch (sub) {
     if (p.length) die(`fix the shot list first:\n${p.map((x) => `  ${x}`).join('\n')}`);
     const out = flag('draft') ? f.draft : f.video;
     mkdirSync(dirname(out), {recursive: true});
-    // Sounds from channel.yaml `sounds` (files under public/): a bed named music, bed or focus, and a whoosh.
-    const sound = (id: string) => { const e = ch.sounds[id]; const file = typeof e === 'string' ? e : e?.file; return file && existsSync(resolve(PUBLIC(), file)) ? resolve(PUBLIC(), file) : undefined; };
-    // The video's own soundtrack (the Soundtrack step) first; else a channel bed from channel.yaml sounds.
-    const own = existsSync(f.music) ? resolve(readJson(f.music).file) : undefined;
-    if (own && !existsSync(own)) die(`the soundtrack ${own} is missing (music.json): put it back or pick another (vp explainer music ${slug})`);
-    const music = own ?? sound('music') ?? sound('bed') ?? sound('focus'), whoosh = sound('whoosh');
+    const {music, whoosh} = sounds();
     const t0 = Date.now();
-    py(['build', '--dir', f.dir, '--out', out, ...(flag('draft') ? ['--draft'] : ['--srt', f.captions]), ...(music ? ['--music', music] : []), ...(whoosh ? ['--whoosh', whoosh] : [])]);
+    py(['build', '--dir', f.dir, '--out', out, '--end-card', String(flag('no-end-card') ? 0 : endCard()), ...(flag('draft') ? ['--draft'] : ['--srt', f.captions]), ...(music ? ['--music', music] : []), ...(whoosh ? ['--whoosh', whoosh] : [])]);
     appendCostEntry(ledger, {at: new Date().toISOString(), provider: 'render', kind: 'render', slug, lang, scene: flag('draft') ? 'draft' : 'final', seconds: Math.round((Date.now() - t0) / 1000)});
-    if (!flag('draft')) py(['sheet', '--dir', f.dir, '--out', f.sheet]);
+    if (!flag('draft')) py(['sheet', '--dir', f.dir, '--out', f.sheet, '--end-card', String(flag('no-end-card') ? 0 : endCard())]);
+    break;
+  }
+  case 'end-card': {
+    shotList(); needVoice();
+    if (!existsSync(f.video)) die(`build the video first (${f.video})`);
+    if (!endCard()) die('this channel has no end card (channel.yaml explainer.endCard: 0)');
+    const {music, whoosh} = sounds();
+    const tmp = `${f.video}.with-card.mp4`;
+    py(['endcard', '--dir', f.dir, '--in', f.video, '--out', tmp, '--end-card', String(endCard()), ...(music ? ['--music', music] : []), ...(whoosh ? ['--whoosh', whoosh] : [])]);
+    renameSync(tmp, f.video);
+    py(['sheet', '--dir', f.dir, '--out', f.sheet, '--end-card', String(endCard())]);
     break;
   }
   case 'shorts': {

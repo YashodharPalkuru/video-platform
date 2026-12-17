@@ -5,10 +5,12 @@
  */
 import {openSync, readSync, closeSync, readFileSync, statSync} from 'node:fs';
 import type {Fetch} from './auth';
+import type {ApiMethod} from './limits';
 
 const DATA = 'https://www.googleapis.com/youtube/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/youtube/v3';
 const ANALYTICS = 'https://youtubeanalytics.googleapis.com/v2/reports';
+const REPORTING = 'https://youtubereporting.googleapis.com/v1';
 /** Resumable chunks must be multiples of 256 KiB. */
 export const CHUNK = 32 * 256 * 1024; // 8 MiB
 
@@ -18,15 +20,16 @@ export class YouTubeError extends Error {
 
 export type VideoResource = {
   snippet: {title: string; description: string; tags: string[]; categoryId: string; defaultLanguage?: string; defaultAudioLanguage?: string};
-  status: {privacyStatus: 'private' | 'unlisted'; publishAt?: string; selfDeclaredMadeForKids: boolean; containsSyntheticMedia: boolean; license: 'youtube' | 'creativeCommon'; embeddable: boolean};
+  status: {privacyStatus: 'private' | 'unlisted' | 'public'; publishAt?: string; selfDeclaredMadeForKids: boolean; containsSyntheticMedia: boolean; license: 'youtube' | 'creativeCommon'; embeddable: boolean};
   paidProductPlacementDetails?: {hasPaidProductPlacement: boolean};
 };
 
 export type UploadProgress = (sent: number, total: number) => void;
 
 export class YouTubeApi {
-  /** `retryMs` = first backoff wait for upload chunks (doubles, 4 tries); tests pass 0. */
-  constructor(private f: Fetch, private token: () => Promise<string>, private retryMs = 1000) {}
+  /** `retryMs` = first backoff wait for upload chunks (doubles, 4 tries); tests pass 0. `meter` counts each priced call (quota.ts). */
+  constructor(private f: Fetch, private token: () => Promise<string>, private retryMs = 1000, private meter: (m: ApiMethod) => void = () => {}) {}
+  private spent = (m: ApiMethod) => { try { this.meter(m); } catch { /* counting never breaks a call */ } };
 
   private async call(url: string, init: RequestInit & {headers?: Record<string, string>} = {}, ok = (s: number) => s >= 200 && s < 300) {
     const r = await this.f(url, {...init, headers: {authorization: `Bearer ${await this.token()}`, ...init.headers}});
@@ -42,6 +45,7 @@ export class YouTubeApi {
 
   /** The signed-in channel (channels.list mine=true, 1 unit). */
   async myChannel(): Promise<{id: string; title: string}> {
+    this.spent('channels.list');
     const j = await this.json(`${DATA}/channels?part=snippet&mine=true`);
     const c = j.items?.[0];
     if (!c) throw new Error('this Google account has no YouTube channel');
@@ -62,6 +66,7 @@ export class YouTubeApi {
   /** Starts a resumable upload session (videos.insert); returns the session URL. Keep it to resume after a crash (valid about a week). */
   async startUpload(video: VideoResource, bytes: number, opts: {notifySubscribers: boolean; contentType?: string}) {
     const parts = ['snippet', 'status', ...(video.paidProductPlacementDetails ? ['paidProductPlacementDetails'] : [])].join(',');
+    this.spent('videos.insert');
     const r = await this.call(`${UPLOAD}/videos?uploadType=resumable&part=${parts}&notifySubscribers=${opts.notifySubscribers}`, {
       method: 'POST',
       headers: {'content-type': 'application/json; charset=UTF-8', 'x-upload-content-length': String(bytes), 'x-upload-content-type': opts.contentType ?? 'video/mp4'},
@@ -120,6 +125,7 @@ export class YouTubeApi {
   /** thumbnails.set (50 units). PNG or JPEG, up to 50 MB. */
   async setThumbnail(videoId: string, file: string) {
     const type = /\.png$/i.test(file) ? 'image/png' : 'image/jpeg';
+    this.spent('thumbnails.set');
     await this.call(`${UPLOAD}/thumbnails/set?videoId=${encodeURIComponent(videoId)}&uploadType=media`, {method: 'POST', headers: {'content-type': type}, body: readFileSync(file)});
   }
 
@@ -131,18 +137,21 @@ export class YouTubeApi {
       Buffer.from(`--${boundary}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\ncontent-type: application/x-subrip\r\n\r\n`),
       readFileSync(srtFile), Buffer.from(`\r\n--${boundary}--\r\n`),
     ]);
+    this.spent('captions.insert');
     const j = await this.json(`${UPLOAD}/captions?uploadType=multipart&part=snippet`, {method: 'POST', headers: {'content-type': `multipart/related; boundary=${boundary}`}, body});
     return j.id as string;
   }
 
   /** playlistItems.insert (50 units). */
-  async addToPlaylist(playlistId: string, videoId: string) {
-    const j = await this.json(`${DATA}/playlistItems?part=snippet`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({snippet: {playlistId, resourceId: {kind: 'youtube#video', videoId}}})});
+  async addToPlaylist(playlistId: string, videoId: string, position?: number) {
+    this.spent('playlistItems.insert');
+    const j = await this.json(`${DATA}/playlistItems?part=snippet`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({snippet: {playlistId, resourceId: {kind: 'youtube#video', videoId}, ...(position !== undefined ? {position} : {})}})});
     return j.id as string;
   }
 
   /** playlists.insert (50 units): a new playlist on the signed-in channel. Returns its id. */
   async createPlaylist(title: string, description: string, privacy: 'private' | 'unlisted' | 'public') {
+    this.spent('playlists.insert');
     const j = await this.json(`${DATA}/playlists?part=snippet,status`, {method: 'POST', headers: {'content-type': 'application/json'},
       body: JSON.stringify({snippet: {title: title.slice(0, 150), description: description.slice(0, 5000)}, status: {privacyStatus: privacy}})});
     return j.id as string;
@@ -151,9 +160,195 @@ export class YouTubeApi {
   /** videos.list (1 unit for up to 50 ids): public stats, duration, publish time, privacy. */
   async videos(ids: string[]) {
     if (!ids.length) return [];
-    const j = await this.json(`${DATA}/videos?part=snippet,statistics,contentDetails,status&id=${ids.map(encodeURIComponent).join(',')}`);
-    return (j.items ?? []) as any[];
+    const out: any[] = [];
+    for (let i = 0; i < ids.length; i += 50) {
+      this.spent('videos.list');
+      const j = await this.json(`${DATA}/videos?part=snippet,statistics,contentDetails,status&id=${ids.slice(i, i + 50).map(encodeURIComponent).join(',')}`);
+      out.push(...(j.items ?? []));
+    }
+    return out;
   }
+
+  // ---- After upload: one video's details (videos.list + videos.update) -------------------------------------------
+
+  /** Everything the studio can change about one video (videos.list, 1 unit). Null when YouTube has no such video. */
+  async video(id: string): Promise<any | null> {
+    this.spent('videos.list');
+    const j = await this.json(`${DATA}/videos?part=snippet,status,localizations,recordingDetails,paidProductPlacementDetails,statistics,contentDetails&id=${encodeURIComponent(id)}`);
+    return j.items?.[0] ?? null;
+  }
+
+  /** videos.update (50 units). Each part sent REPLACES that part on YouTube: send whole parts (manage.ts merges them). */
+  async updateVideo(body: {id: string; snippet?: object; status?: object; localizations?: object; recordingDetails?: object; paidProductPlacementDetails?: object}) {
+    const parts = Object.keys(body).filter((k) => k !== 'id');
+    if (!parts.length) throw new Error('nothing to update');
+    this.spent('videos.update');
+    return this.json(`${DATA}/videos?part=${parts.join(',')}`, {method: 'PUT', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
+  }
+
+  /** videos.delete (50 units). For good: YouTube has no undo. */
+  async deleteVideo(id: string) {
+    this.spent('videos.delete');
+    await this.call(`${DATA}/videos?id=${encodeURIComponent(id)}`, {method: 'DELETE'});
+  }
+
+  /** One page (50) of the signed-in channel's uploads, newest first, with stats and privacy (2-3 units). */
+  async uploads(pageToken?: string): Promise<{items: any[]; next?: string; total?: number}> {
+    this.spent('channels.list');
+    const c = (await this.json(`${DATA}/channels?part=contentDetails&mine=true`)).items?.[0];
+    const up = c?.contentDetails?.relatedPlaylists?.uploads;
+    if (!up) return {items: []};
+    this.spent('playlistItems.list');
+    const p = await this.json(`${DATA}/playlistItems?part=contentDetails&maxResults=50&playlistId=${encodeURIComponent(up)}${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`);
+    const ids = ((p.items ?? []) as any[]).map((i) => i.contentDetails?.videoId).filter(Boolean);
+    return {items: await this.videos(ids), next: p.nextPageToken, total: p.pageInfo?.totalResults};
+  }
+
+  // ---- Captions -----------------------------------------------------------------------------------------------
+
+  /** captions.list (50 units): the tracks on a video. */
+  async captions(videoId: string): Promise<{id: string; language: string; name: string; trackKind: string; isDraft: boolean}[]> {
+    this.spent('captions.list');
+    const j = await this.json(`${DATA}/captions?part=snippet&videoId=${encodeURIComponent(videoId)}`);
+    return ((j.items ?? []) as any[]).map((i) => ({id: i.id, language: i.snippet.language, name: i.snippet.name, trackKind: i.snippet.trackKind, isDraft: !!i.snippet.isDraft}));
+  }
+
+  /** captions.update (450 units): new SRT for an existing track. */
+  async updateCaption(id: string, srtFile: string) {
+    const boundary = `vp${Date.now().toString(36)}`;
+    const body = Buffer.concat([
+      Buffer.from(`--${boundary}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({id, snippet: {isDraft: false}})}\r\n--${boundary}\r\ncontent-type: application/x-subrip\r\n\r\n`),
+      readFileSync(srtFile), Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+    this.spent('captions.update');
+    await this.json(`${UPLOAD}/captions?uploadType=multipart&part=snippet`, {method: 'PUT', headers: {'content-type': `multipart/related; boundary=${boundary}`}, body});
+    return id;
+  }
+
+  async deleteCaption(id: string) {
+    this.spent('captions.delete');
+    await this.call(`${DATA}/captions?id=${encodeURIComponent(id)}`, {method: 'DELETE'});
+  }
+
+  // ---- Playlists ----------------------------------------------------------------------------------------------
+
+  /** The signed-in channel's playlists, all pages (1 unit a page). */
+  async playlists(): Promise<{id: string; title: string; description: string; privacy: string; count: number; thumbnail?: string}[]> {
+    const out: any[] = []; let page: string | undefined;
+    do {
+      this.spent('playlists.list');
+      const j = await this.json(`${DATA}/playlists?part=snippet,status,contentDetails&mine=true&maxResults=50${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`);
+      out.push(...(j.items ?? [])); page = j.nextPageToken;
+    } while (page && out.length < 500);
+    return out.map((p) => ({id: p.id, title: p.snippet?.title ?? '', description: p.snippet?.description ?? '', privacy: p.status?.privacyStatus ?? 'private', count: p.contentDetails?.itemCount ?? 0,
+      ...(p.snippet?.thumbnails?.medium?.url ? {thumbnail: p.snippet.thumbnails.medium.url} : {})}));
+  }
+
+  /** The items of one playlist in order, all pages (1 unit a page). */
+  async playlistItems(playlistId: string): Promise<{id: string; videoId: string; title: string; position: number; privacy?: string; thumbnail?: string}[]> {
+    const out: any[] = []; let page: string | undefined;
+    do {
+      this.spent('playlistItems.list');
+      const j = await this.json(`${DATA}/playlistItems?part=snippet,status,contentDetails&maxResults=50&playlistId=${encodeURIComponent(playlistId)}${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`);
+      out.push(...(j.items ?? [])); page = j.nextPageToken;
+    } while (page && out.length < 1000);
+    return out.map((i) => ({id: i.id, videoId: i.contentDetails?.videoId ?? i.snippet?.resourceId?.videoId, title: i.snippet?.title ?? '', position: i.snippet?.position ?? 0,
+      ...(i.status?.privacyStatus ? {privacy: i.status.privacyStatus} : {}), ...(i.snippet?.thumbnails?.default?.url ? {thumbnail: i.snippet.thumbnails.default.url} : {})}));
+  }
+
+  async updatePlaylist(id: string, p: {title: string; description: string; privacy: 'private' | 'unlisted' | 'public'}) {
+    this.spent('playlists.update');
+    await this.json(`${DATA}/playlists?part=snippet,status`, {method: 'PUT', headers: {'content-type': 'application/json'},
+      body: JSON.stringify({id, snippet: {title: p.title.slice(0, 150), description: p.description.slice(0, 5000)}, status: {privacyStatus: p.privacy}})});
+  }
+  async deletePlaylist(id: string) { this.spent('playlists.delete'); await this.call(`${DATA}/playlists?id=${encodeURIComponent(id)}`, {method: 'DELETE'}); }
+  /** Moves an item to a 0-based position (playlistItems.update, 50 units). */
+  async movePlaylistItem(itemId: string, playlistId: string, videoId: string, position: number) {
+    this.spent('playlistItems.update');
+    await this.json(`${DATA}/playlistItems?part=snippet`, {method: 'PUT', headers: {'content-type': 'application/json'},
+      body: JSON.stringify({id: itemId, snippet: {playlistId, resourceId: {kind: 'youtube#video', videoId}, position}})});
+  }
+  async removePlaylistItem(itemId: string) { this.spent('playlistItems.delete'); await this.call(`${DATA}/playlistItems?id=${encodeURIComponent(itemId)}`, {method: 'DELETE'}); }
+
+  // ---- Channel page -------------------------------------------------------------------------------------------
+
+  /** The signed-in channel's branding (channels.list, 1 unit). */
+  async channelBranding(): Promise<any> {
+    this.spent('channels.list');
+    const c = (await this.json(`${DATA}/channels?part=snippet,brandingSettings,statistics&mine=true`)).items?.[0];
+    if (!c) throw new Error('this Google account has no YouTube channel');
+    return c;
+  }
+  /** channels.update brandingSettings (50 units): the whole part is replaced, so pass the merged settings. */
+  async updateChannelBranding(id: string, brandingSettings: object) {
+    this.spent('channels.update');
+    await this.json(`${DATA}/channels?part=brandingSettings`, {method: 'PUT', headers: {'content-type': 'application/json'}, body: JSON.stringify({id, brandingSettings})});
+  }
+  /** channelBanners.insert (50 units): uploads the image; returns the URL to put in brandingSettings.image.bannerExternalUrl. */
+  async uploadBanner(file: string): Promise<string> {
+    this.spent('channelBanners.insert');
+    const type = /\.png$/i.test(file) ? 'image/png' : 'image/jpeg';
+    const j = await this.json(`${UPLOAD}/channelBanners/insert?uploadType=media`, {method: 'POST', headers: {'content-type': type}, body: readFileSync(file)});
+    if (!j.url) throw new Error('YouTube returned no banner URL');
+    return j.url as string;
+  }
+  /** watermarks.set (50 units): the branding badge on every video, shown for its last `seconds`. */
+  async setWatermark(channelId: string, file: string, seconds = 15) {
+    const boundary = `vp${Date.now().toString(36)}`;
+    const type = /\.png$/i.test(file) ? 'image/png' : 'image/jpeg';
+    const meta = {timing: {type: 'offsetFromEnd', offsetMs: seconds * 1000, durationMs: seconds * 1000}, position: {type: 'corner', cornerPosition: 'topRight'}};
+    const body = Buffer.concat([
+      Buffer.from(`--${boundary}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${boundary}\r\ncontent-type: ${type}\r\n\r\n`),
+      readFileSync(file), Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+    this.spent('watermarks.set');
+    await this.call(`${UPLOAD}/watermarks/set?channelId=${encodeURIComponent(channelId)}&uploadType=multipart`, {method: 'POST', headers: {'content-type': `multipart/related; boundary=${boundary}`}, body});
+  }
+  async unsetWatermark(channelId: string) { this.spent('watermarks.unset'); await this.call(`${DATA}/watermarks/unset?channelId=${encodeURIComponent(channelId)}`, {method: 'POST'}); }
+
+  // ---- Comments -----------------------------------------------------------------------------------------------
+
+  /** One page of comment threads on the channel's videos (or one video), newest first (1 unit). */
+  async commentThreads(q: {channelId?: string; videoId?: string; status?: 'published' | 'heldForReview' | 'likelySpam'; pageToken?: string; max?: number}) {
+    const p = new URLSearchParams({part: 'snippet,replies', maxResults: String(q.max ?? 50), order: 'time', textFormat: 'plainText'});
+    if (q.videoId) p.set('videoId', q.videoId); else if (q.channelId) p.set('allThreadsRelatedToChannelId', q.channelId);
+    if (q.status && q.status !== 'published') p.set('moderationStatus', q.status);
+    if (q.pageToken) p.set('pageToken', q.pageToken);
+    this.spent('commentThreads.list');
+    const j = await this.json(`${DATA}/commentThreads?${p}`);
+    return {items: (j.items ?? []) as any[], next: j.nextPageToken as string | undefined};
+  }
+  /** comments.insert (50 units): a reply under a top-level comment. */
+  async reply(parentId: string, text: string): Promise<string> {
+    this.spent('comments.insert');
+    const j = await this.json(`${DATA}/comments?part=snippet`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({snippet: {parentId, textOriginal: text}})});
+    return j.id as string;
+  }
+  /** comments.setModerationStatus (50 units): publish a held comment, or reject it. */
+  async moderate(ids: string[], status: 'published' | 'heldForReview' | 'rejected') {
+    this.spent('comments.setModerationStatus');
+    await this.call(`${DATA}/comments/setModerationStatus?id=${ids.map(encodeURIComponent).join(',')}&moderationStatus=${status}`, {method: 'POST'});
+  }
+  async deleteComment(id: string) { this.spent('comments.delete'); await this.call(`${DATA}/comments?id=${encodeURIComponent(id)}`, {method: 'DELETE'}); }
+
+  // ---- Reporting API (bulk daily reports; impressions and CTR live only here). No Data API quota. -----------------
+
+  async reportingJobs(): Promise<{id: string; reportTypeId: string; name: string; createTime: string}[]> {
+    return ((await this.json(`${REPORTING}/jobs`)).jobs ?? []) as any[];
+  }
+  async createReportingJob(reportTypeId: string, name: string): Promise<{id: string; reportTypeId: string; createTime: string}> {
+    return this.json(`${REPORTING}/jobs`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({reportTypeId, name})});
+  }
+  async reports(jobId: string): Promise<{id: string; startTime: string; endTime: string; createTime: string; downloadUrl: string}[]> {
+    const out: any[] = []; let page: string | undefined;
+    do {
+      const j = await this.json(`${REPORTING}/jobs/${encodeURIComponent(jobId)}/reports${page ? `?pageToken=${encodeURIComponent(page)}` : ''}`);
+      out.push(...(j.reports ?? [])); page = j.nextPageToken;
+    } while (page && out.length < 2000);
+    return out;
+  }
+  /** A report file (CSV) by its downloadUrl. */
+  async download(url: string) { return (await this.call(url)).text(); }
 
   /** YouTube Analytics reports.query for the signed-in channel. Returns rows as objects keyed by column name. */
   async report(q: {startDate: string; endDate: string; metrics: string[]; dimensions?: string[]; filters?: string; sort?: string; maxResults?: number}) {

@@ -75,6 +75,8 @@ export const ShotList = z.object({
   /** Seconds after the last word. */
   tail: z.number().min(0).max(10).optional(),
   musicVolume: z.number().min(0).max(1).optional(),
+  /** The end card's line under "Watch next": the next video's title (the channel's end screen points there). */
+  next: z.string().min(1).max(120).optional(),
   shots: z.array(Shot).min(1),
 }).strict();
 export type ShotList = z.infer<typeof ShotList>;
