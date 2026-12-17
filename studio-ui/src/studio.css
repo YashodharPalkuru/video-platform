@@ -193,6 +193,7 @@ textarea.input { resize: vertical; min-height: 120px; line-height: 1.5; }
 .job pre { margin: 0; font-family: 'Space Mono', monospace; font-size: 11px; line-height: 1.45; color: var(--ink2); white-space: pre-wrap; max-height: 110px; overflow: auto; }
 .job.failed { border: 1px solid var(--acc); }
 .lane .files a { display: block; font-size: 13px; padding: 6px 4px; color: var(--ink2); }
+.lane .files a.btn { display: inline-flex; align-self: flex-start; padding: 0 14px; color: var(--ink); }
 
 /* Pages (Setup, Analytics) */
 .page { flex: 1; width: 100%; max-width: 1080px; margin: 0 auto; padding: 40px 28px 64px; display: flex; flex-direction: column; gap: 28px; }
@@ -634,3 +635,4 @@ details.panel > summary { cursor: pointer; list-style-position: inside; }
 details.panel:not([open]) { gap: 0; }
 @media (max-width: 860px) { .dash-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px; } }
 @media (max-width: 420px) { .dash-stats { grid-template-columns: minmax(0, 1fr); } }
+.lib-done { flex: none; width: 14px; height: 14px; border-radius: 50%; display: inline-grid; place-items: center; color: var(--ok, #3a9a5b); }

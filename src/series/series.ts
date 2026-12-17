@@ -73,6 +73,18 @@ export const setDropped = (vdir: string, s: Dropped | null) => {
   writeFileSync(f, JSON.stringify({...cur, ...(s ? {dropped: s} : {})}, null, 2) + '\n');
 };
 
+/** Marked done by the owner (a video finished without an upload here): video.json {"done": {"at"}}. */
+export const readDone = (vdir: string): {at: string} | undefined => {
+  try { const d = JSON.parse(readFileSync(join(vdir, 'video.json'), 'utf8'))?.done; return d && typeof d.at === 'string' ? {at: d.at} : undefined; } catch { return undefined; }
+};
+export const setDone = (vdir: string, d: {at: string} | null) => {
+  const f = join(vdir, 'video.json');
+  const cur = existsSync(f) ? (() => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return {}; } })() : {};
+  delete cur.done;
+  mkdirSync(vdir, {recursive: true});
+  writeFileSync(f, JSON.stringify({...cur, ...(d ? {done: d} : {})}, null, 2) + '\n');
+};
+
 /** Puts a video in a series (or takes it out with series null); the rest of video.json stays. */
 export const setVideoSeries = (vdir: string, series: string | null, episode?: number) => {
   const f = join(vdir, 'video.json');

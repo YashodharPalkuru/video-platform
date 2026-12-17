@@ -84,6 +84,8 @@ export type VideoView = {
   /** uploaded: the YouTube video id once it is up (url: its YouTube Studio page); sending: its upload is running. */
   shorts: {id: string; title: string; from: number; to: number; file?: string; uploaded?: string; url?: string; sending?: boolean}[];
   updated: number;
+  /** Marked done by the owner (Tools offers to undo it). */
+  markedDone?: {at: string};
   /** The owner dropped this idea: the page offers Restore. */
   dropped?: {at: string; reason?: string};
   /** Module panels for this video (src/<id>/panel.ts). */
@@ -92,7 +94,9 @@ export type VideoView = {
 export type PanelRef = {ext: string; id: string; title: string; order: number};
 export type VideoSummary = {slug: string; title: string; series?: {id: string; title: string; episode?: number}; updated: number; now?: string; waiting: boolean; published?: boolean; busy: boolean; job?: string; archived?: boolean; template?: string;
   /** The owner dropped this idea (hidden from home and the library's lists; files kept). `archived` above is renders on a drive. */
-  dropped?: {at: string; reason?: string}};
+  dropped?: {at: string; reason?: string};
+  /** Finished: uploaded here (published, at = upload time) or marked done by the owner. The library puts these last. */
+  done?: {at?: string; by: 'published' | 'owner'}};
 export type ChannelInfo = {id: string; name: string; handle?: string; error?: string; videos: VideoSummary[]};
 export type ClaudeInfo = {available: boolean; version?: string; auth?: string; note?: string} | null;
 export type WorkspaceInfo = {
