@@ -50,7 +50,7 @@ import {extensionProblem, type PanelContext, type StudioExtension} from '../src/
 import {pathToFileURL} from 'node:url';
 import {spawn} from 'node:child_process';
 import {RESTART_CODE, SERVICE_ENV, serviceState} from '../src/studio/service';
-import {LAUNCHER_ENV} from './studio-launcher';
+import {LAUNCHER_ENV, PROXY_ENV, PUBLIC_PORT_ENV} from './studio-launcher';
 
 const args = process.argv.slice(2);
 // vp studio launcher | service ...: the launcher page and the background service, without starting this studio.
@@ -62,7 +62,10 @@ const has = (n: string) => args.includes(`--${n}`);
 const many = (n: string) => args.flatMap((a, i) => (a === `--${n}` && args[i + 1] ? [args[i + 1]] : []));
 const WANT: 'local' | 'tailscale' | 'lan' = has('lan') ? 'lan' : has('remote') ? 'tailscale' : 'local';
 if (has('lan') && has('remote')) { console.error('vp studio: pick one of --remote (Tailscale) and --lan'); process.exit(2); }
-const HOST = WANT === 'lan' ? '0.0.0.0' : '127.0.0.1';
+// Behind the launcher (cli/studio-launcher.ts), which holds the public address: this computer only, and the visitor's
+// address comes in x-vp-peer, trusted only with the launcher's secret.
+const PROXY = process.env[PROXY_ENV];
+const HOST = WANT === 'lan' && !PROXY ? '0.0.0.0' : '127.0.0.1';
 let MODE: RemoteMode = {kind: 'local'};
 let TS: TailscaleInfo | null = null;
 let LISTEN_PORT = PORT;
@@ -977,7 +980,8 @@ const remoteView = (remote: boolean) => {
 const server = createServer(async (req, res) => {
   try {
     const tsLogin = req.headers['tailscale-user-login'];
-    const access = checkAccess({host: req.headers.host, remoteAddress: req.socket.remoteAddress, tsLogin: typeof tsLogin === 'string' ? tsLogin : undefined, cookie: req.headers.cookie}, MODE);
+    const peer = PROXY && req.headers['x-vp-proxy'] === PROXY && typeof req.headers['x-vp-peer'] === 'string' ? req.headers['x-vp-peer'] : req.socket.remoteAddress;
+    const access = checkAccess({host: req.headers.host, remoteAddress: peer, tsLogin: typeof tsLogin === 'string' ? tsLogin : undefined, cookie: req.headers.cookie}, MODE);
     if (!access.ok && MODE.kind === 'lan' && req.method === 'GET' && (req.url ?? '').startsWith('/pair?')) {
       const code = new URL(req.url ?? '/', 'http://x').searchParams.get('code');
       if (!pairOk(code, MODE)) return send(res, 403, '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Not paired</title><p>This pairing code is not valid any more. Scan the QR code again on the studio computer (Setup, Phones and tablets).</p>', 'text/html; charset=utf-8');
@@ -998,7 +1002,7 @@ const server = createServer(async (req, res) => {
   }
 });
 server.on('listening', () => {
-  const port = (server.address() as {port: number}).port;
+  const port = PROXY && process.env[PUBLIC_PORT_ENV] ? Number(process.env[PUBLIC_PORT_ENV]) : (server.address() as {port: number}).port;
   LISTEN_PORT = port;
   console.log(`vp studio: http://localhost:${port}`);
   setupRemote(port);

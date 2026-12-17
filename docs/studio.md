@@ -66,7 +66,7 @@ A stopped page cannot start its own server, so install the studio once as this c
 vp studio service install --workspace <dir> --port 4330 [--lan]
 ```
 
-The service (macOS: a launchd agent; Linux: a systemd user unit) runs a small **launcher** at login on http://localhost:4329. Bookmark it: while the studio runs it opens the studio, and while it is stopped it shows **Start studio**. The studio page's own banner has Start studio too, on this computer. A studio that crashes is started again; Stop leaves it stopped. Also `vp studio service status | start | stop | restart | uninstall`, and a "Video Studio" launcher on the Desktop.
+The service (macOS: a launchd agent; Linux: a systemd user unit) runs a small **launcher** at login that holds the studio's address (here 4330) and runs the studio behind it on a private port (4330 + 10000), passing every request through. While the studio runs, the address is the studio; while it is stopped, the same address shows **Start studio** on this computer (phones see that it is stopped: Stop is on the studio computer only). The studio page's own banner has Start studio too, on this computer. A studio that crashes is started again; Stop leaves it stopped. Also `vp studio service status | start | stop | restart | uninstall`, and a "Video Studio" launcher on the Desktop.
 
 ## Claude and billing
 

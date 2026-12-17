@@ -18,7 +18,7 @@ export const errText = (e: unknown) => (e as Error).message ?? String(e);
 
 const THEME = 'vp-studio-theme';
 const CH = 'vp-studio-channel';
-const LAUNCHER = 'vp-studio-launcher';
+const LAUNCHER = 'vp-studio-launcher-path';
 const store = {get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } }};
 
 export function App() {
@@ -58,8 +58,8 @@ export function App() {
   const start = async () => {
     if (!launcher) return;
     setGoing('start');
-    // the launcher answers on another port: the page cannot read its answer (no-cors), the studio coming back is the answer
-    try { await fetch(`${launcher}/start`, {method: 'POST', mode: 'no-cors'}); } catch { setGoing(null); toastFn('The launcher is not answering either: start the studio with vp studio', true); }
+    // the launcher holds this address while the studio is stopped; the studio coming back is the answer
+    try { await fetch(`${launcher}/start`, {method: 'POST'}); } catch { setGoing(null); toastFn('The launcher is not answering either: start the studio with vp studio', true); }
   };
   const here = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   const startBtn = launcher && here ? <button className="btn sm" onClick={start} disabled={going === 'start'}>{going === 'start' ? 'Starting…' : 'Start studio'}</button> : null;

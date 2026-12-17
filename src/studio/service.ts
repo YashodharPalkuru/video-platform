@@ -1,9 +1,8 @@
 /**
  * The studio as a background service on this computer (macOS: a launchd agent in ~/Library/LaunchAgents; Linux: a
- * systemd user unit). The service keeps the studio's launcher running (cli/studio-launcher.ts): a tiny page on its own
- * port that is always there, starts the studio at login, and has Start studio when the studio is stopped. Stop on the
- * studio page leaves it stopped; the launcher page (or `vp studio service start`) starts it again.
- *   vp studio service install [--workspace <dir>] [--port 4330] [--lan] [--launcher-port 4329]
+ * systemd user unit). The service keeps the studio's launcher running (cli/studio-launcher.ts): it holds the studio's
+ * address, starts the studio at login behind it, and shows Start studio there when the studio is stopped.
+ *   vp studio service install [--workspace <dir>] [--port 4330] [--lan]
  *   vp studio service status | start | stop | uninstall
  */
 import {spawnSync} from 'node:child_process';
@@ -17,12 +16,11 @@ export const SERVICE_ENV = 'VP_STUDIO_SERVICE';
 /** Exit code the studio uses to ask the service to start it again. */
 export const RESTART_CODE = 75;
 
-export type ServiceSpec = {node: string; vp: string; workspace: string; port: number; lan: boolean; launcherPort: number; path: string; log: string};
-export const LAUNCHER_PORT = 4329;
+export type ServiceSpec = {node: string; vp: string; workspace: string; port: number; lan: boolean; path: string; log: string};
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 /** The service runs the launcher, which runs the studio. */
-export const studioArgs = (s: ServiceSpec) => [s.vp, 'studio', 'launcher', '--workspace', s.workspace, '--port', String(s.port), '--launcher-port', String(s.launcherPort), ...(s.lan ? ['--lan'] : [])];
+export const studioArgs = (s: ServiceSpec) => [s.vp, 'studio', 'launcher', '--workspace', s.workspace, '--port', String(s.port), ...(s.lan ? ['--lan'] : [])];
 
 /** launchd agent: the launcher runs at login and always (it is tiny; the studio's own Stop leaves only the launcher). */
 export const launchdPlist = (s: ServiceSpec) => `<?xml version="1.0" encoding="UTF-8"?>
@@ -70,10 +68,10 @@ WantedBy=default.target
 
 /** A double-click launcher on the Desktop: starts the service (or the studio) and opens the page. */
 export const launcherScript = (s: ServiceSpec, os: NodeJS.Platform) => `#!/bin/sh
-# Opens the video studio's launcher page (Start studio when it is stopped). Made by: vp studio service install
+# Opens the video studio (Start studio when it is stopped). Made by: vp studio service install
 ${os === 'darwin' ? `launchctl kickstart gui/$(id -u)/${SERVICE_LABEL} 2>/dev/null` : `systemctl --user start ${SERVICE_LABEL}.service`}
 sleep 1
-${os === 'darwin' ? 'open' : 'xdg-open'} "http://localhost:${s.launcherPort}"
+${os === 'darwin' ? 'open' : 'xdg-open'} "http://localhost:${s.port}"
 `;
 
 export const plistFile = () => join(homedir(), 'Library', 'LaunchAgents', `${SERVICE_LABEL}.plist`);
@@ -92,7 +90,7 @@ export const serviceState = (os = process.platform): ServiceState => {
     const r = run('launchctl', ['print', `${domain()}/${SERVICE_LABEL}`]);
     const xml = readFileSync(f, 'utf8');
     const num = (k: string) => Number(xml.match(new RegExp(`<string>--${k}</string>\\s*<string>(\\d+)</string>`))?.[1]) || undefined;
-    return {supported: true, installed: true, running: r.ok && /state = running/.test(r.out), file: f, spec: {port: num('port'), launcherPort: num('launcher-port'), lan: xml.includes('<string>--lan</string>')}};
+    return {supported: true, installed: true, running: r.ok && /state = running/.test(r.out), file: f, spec: {port: num('port'), lan: xml.includes('<string>--lan</string>')}};
   }
   if (os === 'linux') {
     const f = unitFile();
@@ -126,7 +124,7 @@ export const installService = (s: ServiceSpec, os = process.platform): string[] 
   }
   const l = launcherFile(os);
   if (existsSync(dirname(l))) { writeFileSync(l, launcherScript(s, os)); chmodSync(l, 0o755); said.push(`launcher: ${l} (double-click to start the studio and open it)`); }
-  said.push(`log: ${s.log}`, `bookmark http://localhost:${s.launcherPort}: the studio when it runs, Start studio when it is stopped`);
+  said.push(`log: ${s.log}`, `open http://localhost:${s.port}: the studio when it runs, Start studio when it is stopped`);
   return said;
 };
 
@@ -140,7 +138,7 @@ export const uninstallService = (os = process.platform): string[] => {
 };
 
 /** Start or stop the studio through its launcher (the launcher itself keeps running). */
-export const tellLauncher = async (what: 'start' | 'stop' | 'restart', port = LAUNCHER_PORT): Promise<{ok: boolean; out: string}> => {
-  try { const r = await fetch(`http://127.0.0.1:${port}/${what}`, {method: 'POST'}); return {ok: r.ok, out: r.ok ? '' : await r.text()}; }
+export const tellLauncher = async (what: 'start' | 'stop' | 'restart', port = 4318): Promise<{ok: boolean; out: string}> => {
+  try { const r = await fetch(`http://127.0.0.1:${port}/__launcher/${what}`, {method: 'POST'}); return {ok: r.ok, out: r.ok ? '' : await r.text()}; }
   catch { return {ok: false, out: `no launcher on port ${port}: is the service installed? vp studio service install`}; }
 };

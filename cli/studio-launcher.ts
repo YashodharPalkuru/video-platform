@@ -1,22 +1,32 @@
 /**
- * The studio's launcher: a tiny page that is always there (the background service runs it at login), so the studio
- * can be started and stopped from the browser. It runs the studio as its child:
- *   http://localhost:<launcher port>/   the studio when it runs (a redirect), else a page with Start studio
- *   POST /start  /stop  /restart        (from this computer only)
- *   GET  /status                        {running, port, pid, startedAt, lastExit}
- * The studio's own Restart and Stop buttons exit it with RESTART_CODE (start it again) or 0 (leave it stopped).
- * A studio that crashes is started again after a short wait (not more than 5 times in 2 minutes).
- *   vp studio launcher --workspace <dir> [--port 4330] [--lan] [--launcher-port 4329] [--no-autostart]
+ * The studio's launcher: the one address of the studio (its port, 4318 by default). It runs the studio as its child on
+ * a private port and passes every request through to it. While the studio runs, the address is the studio; while it is
+ * stopped, the same address shows Start studio (on this computer; phones see that it is stopped). The background service
+ * runs it at login (src/studio/service.ts).
+ *   /__launcher/status                       {running, ready, ...}
+ *   POST /__launcher/start | stop | restart  from this computer only
+ * The studio's own Restart and Stop exit it with RESTART_CODE (start it again) or 0 (leave it stopped). A studio that
+ * crashes is started again after a short wait (not more than 5 times in 2 minutes).
+ *   vp studio launcher --workspace <dir> [--port 4330] [--lan] [--no-autostart]
  */
 import {spawn, type ChildProcess} from 'node:child_process';
 import {createWriteStream} from 'node:fs';
 import {createServer, request} from 'node:http';
+import {randomBytes} from 'node:crypto';
 import {join} from 'node:path';
 import {RESTART_CODE, SERVICE_ENV} from '../src/studio/service';
+import {hostName, isLoopbackAddr} from '../src/host/remote';
 
+/** Set in the studio's environment when it runs behind the launcher: the path of the launcher's controls. */
 export const LAUNCHER_ENV = 'VP_STUDIO_LAUNCHER';
+export const LAUNCHER_PATH = '/__launcher';
+/** The studio behind the launcher trusts the visitor address the launcher passes only with this secret. */
+export const PROXY_ENV = 'VP_STUDIO_PROXY';
+export const PUBLIC_PORT_ENV = 'VP_STUDIO_PUBLIC_PORT';
+/** The studio's private port behind the launcher. */
+export const innerPort = (port: number) => port + 10000;
 
-export const launcherPage = (o: {running: boolean; starting: boolean; port: number; lastExit?: string; log: string}) => `<!doctype html>
+export const launcherPage = (o: {running: boolean; starting: boolean; port: number; lastExit?: string; log: string; here: boolean}) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Video studio</title>
 <style>
@@ -38,37 +48,38 @@ export const launcherPage = (o: {running: boolean; starting: boolean; port: numb
 <body><main>
   <h1>Video studio</h1>
   <div class="state"><span class="dot${o.starting ? ' on' : ''}"></span><span id="s">${o.starting ? 'Starting…' : o.running ? 'Running' : 'Stopped'}</span></div>
-  <button id="go"${o.starting ? ' disabled' : ''}>${o.starting ? 'Starting…' : 'Start studio'}</button>
+  ${o.here ? `<button id="go"${o.starting ? ' disabled' : ''}>${o.starting ? 'Starting…' : 'Start studio'}</button>` : '<p>Start it on the studio computer: open this address there and press Start studio. This page opens the studio once it runs.</p>'}
   ${o.lastExit ? `<p>Last stop: ${o.lastExit}</p>` : ''}
-  <p>Bookmark this page: it is always here while this computer is on, and opens the studio when it is running. Log: <code>${o.log}</code></p>
+  ${o.here ? `<p>This address is always here while this computer is on: the studio when it runs, this page when it is stopped. Log: <code>${o.log}</code></p>` : ''}
 </main>
 <script>
   const go = document.getElementById('go'), s = document.getElementById('s'), dot = document.querySelector('.dot');
-  const open = () => { location.href = location.protocol + '//' + location.hostname + ':${o.port}/'; };
+  const open = () => { location.reload(); };
   const wait = async () => {
     for (let i = 0; i < 90; i++) {
-      try { const r = await (await fetch('/status', {cache: 'no-store'})).json(); if (r.ready) return open(); if (!r.running && !r.starting) break; } catch {}
+      try { const r = await (await fetch('/__launcher/status', {cache: 'no-store'})).json(); if (r.ready) return open(); if (!r.running && !r.starting) break; } catch {}
       await new Promise((ok) => setTimeout(ok, 1000));
     }
     s.textContent = 'Did not start: see the log'; dot.classList.remove('on'); go.disabled = false; go.textContent = 'Try again';
   };
-  go.onclick = async () => { go.disabled = true; go.textContent = 'Starting…'; s.textContent = 'Starting…'; dot.classList.add('on'); await fetch('/start', {method: 'POST'}); wait(); };
+  if (!go) { setInterval(async () => { try { const r = await (await fetch('/__launcher/status', {cache: 'no-store'})).json(); if (r.ready) open(); } catch {} }, 4000); }
+  else go.onclick = async () => { go.disabled = true; go.textContent = 'Starting…'; s.textContent = 'Starting…'; dot.classList.add('on'); await fetch('/__launcher/start', {method: 'POST'}); wait(); };
   ${o.starting ? 'wait();' : ''}
 </script>
 </body></html>
 `;
 
-export const runLauncher = (o: {node: string; vp: string; workspace: string; port: number; lan: boolean; launcherPort: number; autostart: boolean}) => {
+export const runLauncher = (o: {node: string; vp: string; workspace: string; port: number; lan: boolean; autostart: boolean}) => {
+  const inner = innerPort(o.port), secret = randomBytes(18).toString('base64url');
   const log = join(o.workspace, '.studio.log');
   const out = createWriteStream(log, {flags: 'a'});
   // The service sends this process's output to the same log, so write each line once.
   const say = (m: string) => { const l = `[launcher ${new Date().toISOString()}] ${m}\n`; if (process.env[SERVICE_ENV] === '1') process.stdout.write(l); else { out.write(l); process.stdout.write(l); } };
   let child: ChildProcess | null = null, startedAt: string | undefined, lastExit: string | undefined, ready = false, crashes: number[] = [];
-  const self = `http://localhost:${o.launcherPort}`;
 
   // Ready when the studio answers on its port (it may still be loading for a second or two after the spawn).
   const probe = () => new Promise<boolean>((ok) => {
-    const r = request({host: '127.0.0.1', port: o.port, path: '/api/studio', method: 'GET', headers: {'x-vp-studio': '1'}, timeout: 1500}, (res) => { res.resume(); ok((res.statusCode ?? 500) < 500); });
+    const r = request({host: '127.0.0.1', port: inner, path: '/api/studio', method: 'GET', headers: {'x-vp-studio': '1'}, timeout: 1500}, (res) => { res.resume(); ok((res.statusCode ?? 500) < 500); });
     r.on('error', () => ok(false)); r.on('timeout', () => { r.destroy(); ok(false); }); r.end();
   });
   const watchReady = async () => { for (let i = 0; i < 120 && child && !ready; i++) { if (await probe()) { ready = true; say(`studio ready on port ${o.port}`); return; } await new Promise((r) => setTimeout(r, 500)); } };
@@ -76,10 +87,10 @@ export const runLauncher = (o: {node: string; vp: string; workspace: string; por
   const start = () => {
     if (child) return;
     ready = false; startedAt = new Date().toISOString();
-    const args = [o.vp, 'studio', '--workspace', o.workspace, '--port', String(o.port), ...(o.lan ? ['--lan'] : [])];
+    const args = [o.vp, 'studio', '--workspace', o.workspace, '--port', String(inner), ...(o.lan ? ['--lan'] : [])];
     say(`starting the studio: ${args.slice(1).join(' ')}`);
     const viaService = process.env[SERVICE_ENV] === '1';
-    const c = spawn(o.node, args, {cwd: o.workspace, env: {...process.env, [SERVICE_ENV]: '1', [LAUNCHER_ENV]: self}, stdio: viaService ? ['ignore', 'inherit', 'inherit'] : ['ignore', 'pipe', 'pipe']});
+    const c = spawn(o.node, args, {cwd: o.workspace, env: {...process.env, [SERVICE_ENV]: '1', [LAUNCHER_ENV]: LAUNCHER_PATH, [PROXY_ENV]: secret, [PUBLIC_PORT_ENV]: String(o.port)}, stdio: viaService ? ['ignore', 'inherit', 'inherit'] : ['ignore', 'pipe', 'pipe']});
     if (!viaService) { c.stdout?.pipe(out, {end: false}); c.stderr?.pipe(out, {end: false}); }
     child = c;
     c.on('exit', (code, sig) => {
@@ -103,23 +114,39 @@ export const runLauncher = (o: {node: string; vp: string; workspace: string; por
   });
 
   const server = createServer(async (req, res) => {
-    const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '');
     const url = new URL(req.url ?? '/', 'http://x');
+    // This computer: a loopback socket and a loopback Host (no DNS rebinding), and no page from another site.
+    const here = isLoopbackAddr(req.socket.remoteAddress) && ['localhost', '127.0.0.1', '[::1]', '::1'].includes(hostName(req.headers.host));
     const json = (code: number, v: unknown) => { res.writeHead(code, {'content-type': 'application/json', 'cache-control': 'no-store'}); res.end(JSON.stringify(v)); };
-    if (url.pathname === '/status') return json(200, {running: !!child, starting: !!child && !ready, ready, port: o.port, pid: child?.pid, startedAt, lastExit});
-    if (req.method === 'POST') {
-      // Only a page on this computer may start or stop it (a page on another site cannot read the answer, but could send).
-      if (!local || (req.headers.origin && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.origin))) return json(403, {error: 'only from this computer'});
-      if (url.pathname === '/start') { crashes = []; start(); return json(200, {ok: true}); }
-      if (url.pathname === '/stop') { await stop(); return json(200, {ok: true}); }
-      if (url.pathname === '/restart') { await stop(); start(); return json(200, {ok: true}); }
+    if (url.pathname.startsWith(`${LAUNCHER_PATH}/`)) {
+      const what = url.pathname.slice(LAUNCHER_PATH.length + 1);
+      if (what === 'status' && req.method === 'GET') return json(200, {running: !!child, starting: !!child && !ready, ready, port: o.port, pid: child?.pid, startedAt, lastExit});
+      if (req.method !== 'POST') return json(404, {error: 'status, start, stop or restart'});
+      if (!here || (req.headers.origin && !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.origin))) return json(403, {error: 'only on the studio computer'});
+      if (what === 'start') { crashes = []; start(); return json(200, {ok: true}); }
+      if (what === 'stop') { await stop(); return json(200, {ok: true}); }
+      if (what === 'restart') { await stop(); start(); return json(200, {ok: true}); }
       return json(404, {error: 'start, stop or restart'});
     }
-    if (url.pathname === '/' && ready) { res.writeHead(302, {location: `http://${(req.headers.host ?? 'localhost').split(':')[0]}:${o.port}/`}); return res.end(); }
-    res.writeHead(200, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'});
-    res.end(launcherPage({running: !!child, starting: !!child && !ready, port: o.port, lastExit, log}));
+    const down = () => {
+      if (url.pathname.startsWith('/api/')) return json(503, {error: child ? 'The studio is starting' : 'The studio is stopped'});
+      res.writeHead(503, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'});
+      res.end(launcherPage({running: !!child, starting: !!child && !ready, port: o.port, lastExit, log, here}));
+    };
+    if (!ready) return down();
+    // Through to the studio, with the visitor's address (its access rules use it) under the secret only the studio knows.
+    const headers = {...req.headers};
+    delete headers['x-vp-proxy']; delete headers['x-vp-peer'];
+    const up = request({host: '127.0.0.1', port: inner, method: req.method, path: req.url, headers: {...headers, 'x-vp-proxy': secret, 'x-vp-peer': req.socket.remoteAddress ?? ''}}, (r) => {
+      res.writeHead(r.statusCode ?? 502, r.headers);
+      r.pipe(res);
+    });
+    up.on('error', () => { if (!res.headersSent) down(); else res.destroy(); });
+    req.on('aborted', () => up.destroy());
+    res.on('close', () => up.destroy());
+    req.pipe(up);
   });
-  server.listen(o.launcherPort, '127.0.0.1', () => { say(`launcher on ${self}`); if (o.autostart) start(); });
-  server.on('error', (e) => { say(`launcher could not listen on ${o.launcherPort}: ${(e as Error).message}`); process.exit(1); });
+  server.listen(o.port, o.lan ? '0.0.0.0' : '127.0.0.1', () => { say(`launcher on http://localhost:${o.port} (the studio runs behind it on ${inner})`); if (o.autostart) start(); });
+  server.on('error', (e) => { say(`launcher could not listen on ${o.port}: ${(e as Error).message}`); process.exit(1); });
   for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, async () => { say(`launcher: ${sig}`); await stop(); process.exit(0); });
 };
