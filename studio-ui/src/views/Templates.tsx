@@ -19,7 +19,7 @@ export function Templates({id, from, example, defaultChannel}: {id?: string; fro
   const remote = !!ws?.client?.remote;
   return (
     <main className="page wide">
-      <div className="row" style={{justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 12}}>
+      <div className="row" style={{justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12}}>
         <div style={{display: 'flex', flexDirection: 'column', gap: 8}}>
           <h1>Templates</h1>
           <p className="muted" style={{margin: 0, maxWidth: 640}}>A template is the recipe for a kind of video: format, look, voice, music, pacing, structure and rules. Every channel here can use it, and New video lets you pick one.</p>
@@ -30,7 +30,9 @@ export function Templates({id, from, example, defaultChannel}: {id?: string; fro
         : id ? <TemplateView id={id} remote={remote} onSaved={() => void load()} />
         : !list ? <div className="empty">Loading…</div>
         : !list.length ? <div className="panel"><b>No templates yet.</b><span className="muted">Make one three ways: talk it through with Claude, give it an example video, or open a finished video you like and press <b>Make a template from this video</b>.</span></div>
-        : <div className="tpl-grid">{list.map((t) => <Card key={t.id} t={t} />)}</div>}
+        : <div className="tpl-grid">{list.map((t) => <Card key={t.id} t={t} />)}
+          {remote ? null : <a className="tpl-card tpl-new" href={href({page: 'templates', template: '_new'})}><Icon name="plus" size={20} /><b>New template</b>
+            <span className="muted" style={{fontSize: 14}}>Talk it through with Claude, give it an example video, or open a finished video and use ⋯ › Make a template.</span></a>}</div>}
     </main>
   );
 }

@@ -736,3 +736,40 @@ select.input, .setup-body select { appearance: none; -webkit-appearance: none; p
 /* Phone header: the wordmark instead of a lone dot. */
 @media (max-width: 767px) { .brand b { display: inline; font-size: 16px; } .brand .dot { display: none; } .top { padding: 10px 12px; gap: 8px; } .top-l { gap: 10px; } }
 @media (max-width: 380px) { .brand b { display: none; } .brand .dot { display: inline-block; } }
+/* ---- Audit round 2 ---- */
+.setup-body select.pill { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a6a6a6' stroke-width='2' stroke-linecap='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E"); background-position: right 12px center; background-size: 14px 14px; background-repeat: no-repeat; padding-right: 36px; }
+/* The step opens over the chat below big monitors; dimmed behind. */
+@media (min-width: 1280px) and (max-width: 1599px) {
+  .video > .steppanel { position: fixed; right: 0; top: var(--toph, 73px); bottom: 0; width: min(480px, 40vw); z-index: 41; background: var(--sf); box-shadow: var(--shadow); border-left: 1px solid var(--line); }
+  .video > .steppanel .job { background: var(--sf2); }
+  .video .sheet-scrim { display: block; position: fixed; inset: 0; z-index: 40; }
+  .video > .lane-grip { display: none; }
+  .video.pane-open > .rail { flex-basis: calc(var(--rail-w, 250px) + 60px); }
+}
+.video .sheet-scrim { background: rgba(0,0,0,.6) !important; }
+@media (min-width: 901px) and (max-width: 1279px) { .video > .steppanel .job { background: var(--sf2); } }
+/* Current step vs the opened one: filled = where you are, outline = what you opened. */
+.step.sel { background: transparent !important; box-shadow: inset 0 0 0 1px var(--ls) !important; }
+.step.now.sel { background: var(--sf) !important; }
+/* The rail's heading and bar stay in view while its list scrolls. */
+@media (min-width: 901px) { .rail .head { position: sticky; top: -20px; background: var(--bg); z-index: 1; padding-top: 20px; margin-top: -20px; } .rail .progress { position: sticky; top: 22px; z-index: 1; } }
+/* Popovers line up under their button. */
+.top-actions { position: relative; }
+/* Disabled primary: an outline, not a grey filled button. */
+.btn.inv:disabled, .btn.red:disabled { background: transparent; color: var(--ink2); border-color: var(--line); opacity: 1; }
+/* Information is not a signal. */
+.src i.hot { background: var(--ink2); }
+.dash-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 861px) { .dash-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* Scrolling pill rows and the step strip show that they scroll. */
+@media (max-width: 900px) {
+  .seg, .setup-nav, .rail { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .lane.steppanel::before { content: ''; align-self: center; width: 36px; height: 4px; border-radius: 2px; background: var(--ls); margin: 0 0 4px; flex: none; }
+}
+/* The chat fades out under the composer instead of running behind it. */
+.work > .bottom::before { content: ''; position: absolute; left: 0; right: 0; top: -28px; height: 28px; background: linear-gradient(to bottom, transparent, var(--bg)); pointer-events: none; }
+/* Templates: a dashed tile to start a new one. */
+.tpl-card.tpl-new { background: transparent; border: 1px dashed var(--ls); justify-content: center; align-items: flex-start; min-height: 200px; }
+/* The menu button holds its place on every page, so the wordmark never moves (Home shows the library already). */
+@media (min-width: 901px) { .lib-btn.nav-only { display: flex; } .lib-btn.home { display: flex; visibility: hidden; } }
+.rail .progress, .rail .head { flex: none; }
