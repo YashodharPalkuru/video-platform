@@ -61,7 +61,8 @@ export const launcherPage = (o: {running: boolean; starting: boolean; port: numb
 export const runLauncher = (o: {node: string; vp: string; workspace: string; port: number; lan: boolean; launcherPort: number; autostart: boolean}) => {
   const log = join(o.workspace, '.studio.log');
   const out = createWriteStream(log, {flags: 'a'});
-  const say = (m: string) => { const l = `[launcher ${new Date().toISOString()}] ${m}\n`; out.write(l); process.stdout.write(l); };
+  // The service sends this process's output to the same log, so write each line once.
+  const say = (m: string) => { const l = `[launcher ${new Date().toISOString()}] ${m}\n`; if (process.env[SERVICE_ENV] === '1') process.stdout.write(l); else { out.write(l); process.stdout.write(l); } };
   let child: ChildProcess | null = null, startedAt: string | undefined, lastExit: string | undefined, ready = false, crashes: number[] = [];
   const self = `http://localhost:${o.launcherPort}`;
 
@@ -77,8 +78,9 @@ export const runLauncher = (o: {node: string; vp: string; workspace: string; por
     ready = false; startedAt = new Date().toISOString();
     const args = [o.vp, 'studio', '--workspace', o.workspace, '--port', String(o.port), ...(o.lan ? ['--lan'] : [])];
     say(`starting the studio: ${args.slice(1).join(' ')}`);
-    const c = spawn(o.node, args, {cwd: o.workspace, env: {...process.env, [SERVICE_ENV]: '1', [LAUNCHER_ENV]: self}, stdio: ['ignore', 'pipe', 'pipe']});
-    c.stdout?.pipe(out, {end: false}); c.stderr?.pipe(out, {end: false});
+    const viaService = process.env[SERVICE_ENV] === '1';
+    const c = spawn(o.node, args, {cwd: o.workspace, env: {...process.env, [SERVICE_ENV]: '1', [LAUNCHER_ENV]: self}, stdio: viaService ? ['ignore', 'inherit', 'inherit'] : ['ignore', 'pipe', 'pipe']});
+    if (!viaService) { c.stdout?.pipe(out, {end: false}); c.stderr?.pipe(out, {end: false}); }
     child = c;
     c.on('exit', (code, sig) => {
       child = null; ready = false;

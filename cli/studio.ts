@@ -629,6 +629,8 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
   if (parts[1] === 'studio' && (parts[2] === 'restart' || parts[2] === 'stop') && req.method === 'POST') {
     const b = await readBody(req);
     const info = studioInfo();
+    // Only on this computer: a phone has no way to start it again (the launcher answers on this computer only).
+    if (parts[2] === 'stop' && client.remote) throw new HttpError(403, 'Stop works on the studio computer only: from a phone you could not start it again. Use Restart.');
     if (info.working && !b.force) throw new HttpError(409, `Claude is answering or a job is running (${info.working}): wait for it, or stop it first`);
     if (parts[2] === 'restart' && !info.canRestart) throw new HttpError(409, 'this studio cannot restart itself here: stop it and start it again with vp studio');
     send(res, 200, {ok: true, action: parts[2]});

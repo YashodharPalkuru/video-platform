@@ -117,7 +117,7 @@ export function App() {
                   {!power.launcher ? <span className="muted" style={{textTransform: 'none', letterSpacing: 0}}>Tip: run <code>vp studio service install</code> once, so it starts at login and has a Start page.</span> : null}
                 </div>
                 {power.canRestart ? <button role="menuitem" onClick={() => act('restart')}>Restart studio</button> : null}
-                <button role="menuitem" onClick={() => act('stop')}>Stop studio</button>
+                {ws?.client?.remote ? <span className="muted sm" style={{cursor: 'default'}}>Stop is on the studio computer only, so a phone can't leave it stopped.</span> : <button role="menuitem" onClick={() => act('stop')}>Stop studio</button>}
               </div>
             ) : null}
             <button className="round" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
