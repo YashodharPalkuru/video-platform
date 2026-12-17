@@ -42,7 +42,7 @@ const Card = ({t}: {t: TemplateSummary}) => (
     <div className="tpl-pics">{t.previews.length ? t.previews.slice(0, 4).map((p) => <img key={p} src={api.templateFile(t.id, p)} alt="" loading="lazy" />) : <span className="muted">No previews</span>}</div>
     <b>{t.title}</b>
     <span className="muted" style={{fontSize: 14}}>{t.summary}</span>
-    {t.from ? <span className="mono sm">{t.from}</span> : null}
+    {t.from ? <span className="mono sm">{t.from.charAt(0).toUpperCase() + t.from.slice(1)}</span> : null}
   </a>
 );
 

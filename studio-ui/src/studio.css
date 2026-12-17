@@ -879,3 +879,34 @@ input[type="datetime-local"].input { color-scheme: light dark; background: var(-
 }
 /* Shimmer without the stray edge. */
 .shimmer { border-color: var(--line) !important; background-clip: padding-box; }
+/* ---- Audit round 6 ---- */
+/* Step panel labels in the label style. */
+.steppanel .mono.sm, .steppanel .field > .mono { font-family: 'Space Mono', ui-monospace, monospace !important; text-transform: uppercase; letter-spacing: .08em; font-size: 11px; color: var(--ink2); }
+/* The opened step: an accent bar on its left, distinct from the filled current step. */
+.step.sel { box-shadow: inset 3px 0 0 var(--ink) !important; background: var(--sf) !important; border-radius: 0 16px 16px 0; }
+/* Phone: the step strip is a solid bar; names only. */
+@media (max-width: 900px) {
+  .rail { background: var(--bg); border-bottom: 1px solid var(--line); -webkit-mask-image: none; mask-image: none; }
+  .rail .step .t .mono.sm { display: none; }
+  .lane.steppanel { padding-bottom: max(32px, calc(env(safe-area-inset-bottom) + 20px)) !important; }
+  .pop { padding-bottom: max(24px, calc(env(safe-area-inset-bottom) + 16px)); }
+  .brand .dot { display: inline-block; }
+}
+/* Disabled: readable but clearly off. */
+.btn:disabled, .btn.inv:disabled, .btn.red:disabled { opacity: 1; background: var(--sf2); border-color: transparent; color: var(--ls); }
+/* Light theme: popovers and sheets keep an edge; the scrim is visible. */
+[data-theme="light"] .pop { border: 1px solid #cfcfcf; box-shadow: 0 12px 32px rgba(0,0,0,.16); }
+[data-theme="light"] .lane.steppanel { border: 1px solid #cfcfcf; }
+[data-theme="light"] .sheet-scrim, [data-theme="light"] .pop-scrim { background: rgba(0,0,0,.4) !important; }
+/* Dashboard: the two cards share a height. */
+.dash-two { align-items: stretch; }
+.badge { width: fit-content; display: inline-flex; }
+/* Ideas: the pitch reads first, "why now" second. */
+.card.idea p { color: var(--ink); }
+.idea-why > span:not(.mono) { color: var(--ink2); }
+/* Schedule on phones: no card inside a card. */
+@media (max-width: 700px) { .page .panel:has(table.t.stack) { padding: 12px 0; background: transparent; } table.t.stack td:nth-child(2)::before { content: 'State'; display: block; margin-bottom: 2px; } table.t.stack td:nth-child(2) { display: block; } }
+/* Templates: tiles share a height. */
+.tpl-card.tpl-new { align-self: stretch; justify-content: center; }
+.rail-title { display: none; }
+@media (min-width: 901px) and (max-width: 1199px) { .rail-title { display: block; padding: 4px 12px 10px; font: 600 16px/1.3 'Space Grotesk', Inter, sans-serif; flex: none; } }

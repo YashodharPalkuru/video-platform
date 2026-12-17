@@ -77,6 +77,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
   return (
     <div className={`video${sel ? ' pane-open' : ' pane-closed'}`} style={{'--lane-w': `${laneW}px`, '--rail-w': `${railW}px`} as React.CSSProperties}>
       <aside className="rail" aria-label="Steps of this video" ref={railRef}>
+        <div className="rail-title">{v.title}</div>
         <div className="head"><span className="mono">Progress</span>{round > 1 ? <span className="mono sm round-n">Round {round}</span> : null}</div>
         <div className="progress" role="progressbar" aria-label="Steps done" aria-valuemin={0} aria-valuemax={v.steps.length} aria-valuenow={done}><span style={{width: `${Math.round(done / v.steps.length * 100)}%`}} /></div>
         {v.steps.map((s, i) => {
@@ -554,7 +555,7 @@ function StepPanel({v, channel, slug, step, file, zoom, onClose, onRedo, onVoice
       {s.state === 'now' || s.running ? v.jobs.filter((j) => j.status === 'running' || j.status === 'queued').map((j) => <JobBox key={j.id} j={j} channel={channel} act={act} />) : null}
       <StepTools v={v} channel={channel} slug={slug} step={step} act={act} comment={comment} openPanel={openPanel} onVoice={onVoice} file={file} />
       {!d ? <span className="muted">Loading…</span> : (<>
-        <div className="job"><span className="mono sm">Now</span>
+        <div className="job"><span className="mono sm">Where it stands</span>
           {d.picked ? <div className="picked"><span className="mono sm">Picked</span><b>{d.picked}</b></div> : null}
           {d.text ? <div className="md"><Markdown text={d.text} /></div> : null}
           {d.audio ? <audio src={file(d.audio)} controls preload="none" /> : null}
