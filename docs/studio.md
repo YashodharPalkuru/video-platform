@@ -73,7 +73,7 @@ The service (macOS: a launchd agent; Linux: a systemd user unit) runs a small **
 One command in Terminal sets up a Mac or Linux computer:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/YashodharPalkuru/video-platform/main/scripts/install.sh | bash
+curl -fsSL https://yashodharpalkuru.github.io/studio-setup/install.sh | bash
 ```
 
 It installs Homebrew (macOS; it asks for your password), Node.js 22, git and the GitHub CLI, puts the platform in `~/video-platform`, installs its packages and the background service, and opens http://localhost:4330. That page (also **Workspaces and setup** in the studio's power menu, on this computer) does the rest:

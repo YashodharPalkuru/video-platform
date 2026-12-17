@@ -29,6 +29,8 @@ export const PROXY_ENV = 'VP_STUDIO_PROXY';
 export const PUBLIC_PORT_ENV = 'VP_STUDIO_PUBLIC_PORT';
 /** The studio's private port behind the launcher. */
 export const innerPort = (port: number) => port + 10000;
+/** The hosted setup page (GitHub Pages) allowed to reach the launcher from a browser on this computer. */
+export const SETUP_ORIGIN = process.env.VP_STUDIO_SETUP_ORIGIN ?? 'https://yashodharpalkuru.github.io';
 
 export const launcherPage = (o: {running: boolean; starting: boolean; port: number; lastExit?: string; log: string; here: boolean}) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -129,8 +131,18 @@ export const runLauncher = (o: {node: string; vp: string; port: number; lan: boo
     const json = (code: number, v: unknown) => { res.writeHead(code, {'content-type': 'application/json', 'cache-control': 'no-store'}); res.end(JSON.stringify(v)); };
     if (url.pathname.startsWith(`${LAUNCHER_PATH}/`)) {
       const what = url.pathname.slice(LAUNCHER_PATH.length + 1);
+      // The hosted setup page (one https address) may read and drive setup, from a browser on this computer.
+      const hosted = !!req.headers.origin && req.headers.origin === SETUP_ORIGIN;
+      if (hosted) { res.setHeader('access-control-allow-origin', SETUP_ORIGIN); res.setHeader('vary', 'origin'); }
+      if (req.method === 'OPTIONS') {
+        if (!hosted) return json(403, {error: 'not this page'});
+        res.writeHead(204, {'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type',
+          // Chrome's check before a public page reaches this computer (Private Network Access / Local Network Access)
+          ...(req.headers['access-control-request-private-network'] ? {'access-control-allow-private-network': 'true'} : {}), 'access-control-max-age': '600'});
+        return res.end();
+      }
       if (what === 'status' && req.method === 'GET') return json(200, {running: !!child, starting: !!child && !ready, ready, port: o.port, pid: child?.pid, startedAt, lastExit, workspace: ws() ?? null});
-      if (!here || (req.headers.origin && !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.origin))) return json(403, {error: 'only on the studio computer'});
+      if (!here || (req.headers.origin && !hosted && !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.origin))) return json(403, {error: 'only on the studio computer'});
       if (what === 'setup' && req.method === 'GET') { res.writeHead(200, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'}); return res.end(setupPage()); }
       if (what === 'state' && req.method === 'GET') return json(200, setupState(!!child));
       try {

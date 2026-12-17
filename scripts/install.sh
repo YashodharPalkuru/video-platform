@@ -1,13 +1,15 @@
 #!/bin/bash
 # Video studio: set up this computer in one go (macOS or Linux). Run it in Terminal:
-#   curl -fsSL https://raw.githubusercontent.com/YashodharPalkuru/video-platform/main/scripts/install.sh | bash
-# It installs Homebrew (macOS; it asks for your password), Node.js 22 and git, puts the platform in ~/video-platform
+#   curl -fsSL https://yashodharpalkuru.github.io/studio-setup/install.sh | bash
+# (served by the public studio-setup repo, so it works while video-platform is private; a copy lives in
+# video-platform/scripts/install.sh). It installs Homebrew (macOS; it asks for your password), Node.js 22, git and the
+# GitHub CLI, signs you in to GitHub (in the browser) so private repos clone, puts the platform in ~/video-platform
 # (or $VP_HOME), installs its packages, and runs the studio as a background service on http://localhost:4330
-# (VP_PORT). The rest (a workspace, your channel repos, ffmpeg, Python, Claude Code) is on that page.
+# (VP_PORT). The rest (a workspace, your channel repos, ffmpeg, Python, Claude Code) is on the setup page.
 set -euo pipefail
 VP_HOME="${VP_HOME:-$HOME/video-platform}"
 VP_PORT="${VP_PORT:-4330}"
-REPO="${VP_REPO:-https://github.com/YashodharPalkuru/video-platform.git}"
+REPO="${VP_REPO:-YashodharPalkuru/video-platform}"
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 
 if [ "$(uname)" = "Darwin" ]; then
@@ -30,10 +32,16 @@ else
   command -v gh >/dev/null 2>&1 || { say "Installing the GitHub CLI"; sudo apt-get install -y gh || true; }
 fi
 
+if ! gh auth status >/dev/null 2>&1; then
+  say "Signing in to GitHub (a browser opens; this lets the studio get your private repos)"
+  gh auth login --web --git-protocol https </dev/tty
+fi
+gh auth setup-git >/dev/null 2>&1 || true
+
 if [ -d "$VP_HOME/.git" ]; then
   say "Updating the platform in $VP_HOME"; git -C "$VP_HOME" pull --ff-only
 else
-  say "Getting the platform into $VP_HOME"; git clone "$REPO" "$VP_HOME"
+  say "Getting the platform into $VP_HOME"; gh repo clone "$REPO" "$VP_HOME"
 fi
 say "Installing its packages"
 (cd "$VP_HOME" && npm install --no-audit --no-fund)
@@ -42,5 +50,5 @@ say "Starting the studio as a background service"
 node "$VP_HOME/cli/vp.mjs" studio service install --port "$VP_PORT" ${VP_LAN:+--lan}
 sleep 3
 URL="http://localhost:$VP_PORT"
-say "Done. Open $URL to pick a workspace, get your channels and finish the setup."
+say "Done. Back on the setup page (or open $URL): pick a workspace, get your channels, Start studio."
 if [ "$(uname)" = "Darwin" ]; then open "$URL"; else (xdg-open "$URL" >/dev/null 2>&1 || true); fi
