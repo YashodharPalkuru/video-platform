@@ -1,6 +1,6 @@
 /** Typed client for the vp studio server (cli/studio.ts). Every write sends x-vp-studio, which the server requires. */
 import type {PanelView} from '../../src/studio/extension';
-import type {ImagesBoard, SeriesSummary, VideoName} from '../../src/studio/api-types';
+import type {ImagesBoard, SeriesSummary, StorageInfo, VideoName} from '../../src/studio/api-types';
 import type {ChannelDraft, PanelRef, Analytics, ChannelProfile, ChannelSettings, ChatState, KeyStatus, Models, NewChannel, RemoteInfo, SetupInfo, StepDetail, ToolJob, VideoView, WorkspaceInfo, StudioInfo} from '../../src/studio/api-types';
 
 export class ApiError extends Error {}
@@ -18,6 +18,9 @@ const v = (ch: string, slug: string) => `${c(ch)}/videos/${enc(slug)}`;
 export const api = {
   workspace: () => call<WorkspaceInfo>('GET', '/api/workspace'),
   studio: () => call<StudioInfo>('GET', '/api/studio'),
+  storage: () => call<StorageInfo>('GET', '/api/storage'),
+  setStorage: (dir: string | null, auto?: boolean) => call<StorageInfo>('PUT', '/api/storage', {dir, auto}),
+  archive: (ch: string, slug: string, restore?: boolean) => call<{ok: boolean; job: ToolJob}>('POST', `/api/channels/${encodeURIComponent(ch)}/videos/${encodeURIComponent(slug)}/archive`, {restore}),
   studioAction: (what: 'restart' | 'stop', force?: boolean) => call<{ok: boolean}>('POST', `/api/studio/${what}`, {force}),
   setup: (fresh?: boolean) => call<SetupInfo>('GET', `/api/setup${fresh ? '?fresh=1' : ''}`),
   remote: () => call<RemoteInfo>('GET', '/api/remote'),

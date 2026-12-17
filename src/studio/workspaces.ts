@@ -8,19 +8,22 @@ import {basename, dirname, join, resolve} from 'node:path';
 import {discover, isChannel, loadWorkspace, WORKSPACE_FILE, workspaceYaml, abs} from './workspace';
 
 /** keepAwake: this computer does not sleep while on power (the studio stays reachable from phones). Default on. */
-export type StudioConfig = {current?: string; workspaces: string[]; keepAwake?: boolean};
+/** archive: where finished videos' renders go (a drive), and whether a published video goes there by itself. */
+export type ArchiveConfig = {dir: string; auto?: boolean};
+export type StudioConfig = {current?: string; workspaces: string[]; keepAwake?: boolean; archive?: ArchiveConfig};
 export const configFile = (home = homedir()) => process.env.VP_STUDIO_CONFIG ?? join(home, '.config', 'video-platform', 'studio.json');
 
 export const readConfig = (file = configFile()): StudioConfig => {
   try {
     const c = JSON.parse(readFileSync(file, 'utf8'));
     const ws = Array.isArray(c.workspaces) ? c.workspaces.filter((d: unknown): d is string => typeof d === 'string') : [];
-    return {current: typeof c.current === 'string' ? c.current : undefined, workspaces: ws, ...(typeof c.keepAwake === 'boolean' ? {keepAwake: c.keepAwake} : {})};
+    return {current: typeof c.current === 'string' ? c.current : undefined, workspaces: ws, ...(typeof c.keepAwake === 'boolean' ? {keepAwake: c.keepAwake} : {}),
+      ...(c.archive && typeof c.archive.dir === 'string' ? {archive: {dir: c.archive.dir, auto: !!c.archive.auto}} : {})};
   } catch { return {workspaces: []}; }
 };
 export const writeConfig = (c: StudioConfig, file = configFile()) => {
   mkdirSync(dirname(file), {recursive: true});
-  writeFileSync(file, `${JSON.stringify({current: c.current, workspaces: [...new Set(c.workspaces)], ...(c.keepAwake !== undefined ? {keepAwake: c.keepAwake} : {})}, null, 2)}\n`);
+  writeFileSync(file, `${JSON.stringify({current: c.current, workspaces: [...new Set(c.workspaces)], ...(c.keepAwake !== undefined ? {keepAwake: c.keepAwake} : {}), ...(c.archive ? {archive: c.archive} : {})}, null, 2)}\n`);
 };
 
 /** `~/x` and relative paths, from the start page's text box. */
@@ -64,3 +67,4 @@ export const summarize = (dir: string): WorkspaceSummary => {
   const w = loadWorkspace(dir);
   return {dir, name: basename(dir), exists: true, channels: (w?.channels ?? []).map((c) => ({id: basename(c), name: channelName(abs(dir, c))}))};
 };
+export const setArchive = (a: ArchiveConfig | undefined, file = configFile()) => { const c = readConfig(file); writeConfig({...c, archive: a}, file); };

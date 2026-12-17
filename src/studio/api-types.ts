@@ -84,7 +84,7 @@ export type VideoView = {
   panels?: PanelRef[];
 };
 export type PanelRef = {ext: string; id: string; title: string; order: number};
-export type VideoSummary = {slug: string; title: string; series?: {id: string; title: string; episode?: number}; updated: number; now?: string; waiting: boolean; published?: boolean; busy: boolean};
+export type VideoSummary = {slug: string; title: string; series?: {id: string; title: string; episode?: number}; updated: number; now?: string; waiting: boolean; published?: boolean; busy: boolean; archived?: boolean};
 export type ChannelInfo = {id: string; name: string; handle?: string; error?: string; videos: VideoSummary[]};
 export type ClaudeInfo = {available: boolean; version?: string; auth?: string; note?: string} | null;
 export type WorkspaceInfo = {
@@ -138,3 +138,10 @@ export type Analytics = {
 export type SeriesSummary = {id: string; title: string; code: string; episodes: number; next: number; playlist: boolean};
 /** A proposed name for a new video: nothing is written until the owner starts it. */
 export type VideoName = {title: string; slug: string; fromClaude: boolean; series?: string; episode?: number};
+/** Setup › Storage (GET/PUT /api/storage). */
+export type StorageInfo = {
+  archive: {dir: string; auto?: boolean; present: boolean; space?: {free: number; size: number}} | null;
+  drives: {name: string; path: string; free: number; size: number}[];
+  here: {free: number; size: number} | null;
+  videos: {channel: string; channelName: string; slug: string; title: string; published: boolean; busy: boolean; here: number; archived?: {dir: string; at: string; files: number; bytes: number}; job?: string}[];
+};

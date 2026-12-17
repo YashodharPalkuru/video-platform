@@ -13,7 +13,7 @@
 import {spawnSync} from 'node:child_process';
 import {chmodSync, createReadStream, createWriteStream, existsSync, readdirSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {createServer, IncomingMessage, ServerResponse} from 'node:http';
-import {basename, dirname, extname, join, relative, resolve} from 'node:path';
+import {basename, dirname, extname, isAbsolute, join, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {abs, isChannel, loadWorkspace, Workspace, WORKSPACE_FILE, workspaceYaml} from '../src/studio/workspace';
 import {claudeBin, claudeStatus, machineChecks, scenesChecks, type ClaudeStatus} from '../src/studio/setup';
@@ -33,6 +33,8 @@ import {pickMessage} from '../src/studio/director';
 import {writeJson} from '../src/studio/json';
 import {channelAnalytics} from '../src/studio/analytics';
 import {StudioChat, type Ctx} from './studio-chat';
+import {archiveNote, drives, freeSpace, planArchive} from '../src/archive/archive';
+import {readConfig as readStudioConfig, setArchive} from '../src/studio/workspaces';
 import {Tools} from './studio-tools';
 import {readRecord, studioUrl} from '../src/youtube/record';
 import {authorizeUrl, clientFile, exchangeCode, loadClient, loadToken, pkce, revoke, saveToken, SCOPES} from '../src/youtube/auth';
@@ -490,6 +492,40 @@ const videoView = (channel: string, root: string, ch: Channel, slug: string): Vi
     updated: Math.max(mtime(at(root, f.dir)), ...chatState.messages.slice(-1).map((m) => Date.parse(m.at))),
   };
 };
+/** Setup › Storage. Sizes walk each video folder (a few hundred ms for 40k frames), so only on this request. */
+const storageView = () => {
+  const a = readStudioConfig().archive;
+  const videos = channels().flatMap((c) => { try { const ch = loadChannelAt(c.root); return listVideos(c.root, ch).map((slug) => {
+    const p = planArchive(c.root, {videos: ch.paths.videos, out: ch.paths.out}, slug), n = archiveNote(c.root, ch.paths.videos, slug), v = videoSummary(c.id, c.root, ch, slug);
+    const running = tools.list(c.root, ch, slug).find((j) => (j.status === 'running' || j.status === 'queued') && /^(Archive|Bring back)/.test(j.label));
+    return {channel: c.id, channelName: ch.name, slug, title: v.title, published: !!v.published, busy: v.busy, here: p.moveBytes, ...(n ? {archived: n} : {}), ...(running ? {job: running.label} : {})};
+  }); } catch { return []; } }).sort((x, y) => y.here - x.here);
+  return {archive: a ? {...a, present: existsSync(a.dir), ...(existsSync(a.dir) ? {space: freeSpace(a.dir)} : {})} : null, drives: drives(), here: freeSpace(WS_DIR), videos};
+};
+/** Archive or bring back, as a job in the video's "Running for you" lane. */
+const archiveJob = (channel: string, root: string, ch: Channel, slug: string, restore: boolean) => {
+  const c: Ctx = {channel, root, ch, slug};
+  if (chat.busy(c)) throw new HttpError(409, 'Claude is working on this video: archive it when that is done');
+  const other = tools.list(root, ch, slug).find((j) => j.status === 'running' || j.status === 'queued');
+  if (other) throw new HttpError(409, `wait until "${other.label}" finishes`);
+  if (!restore && !readStudioConfig().archive) throw new HttpError(400, 'pick where archives go first: Setup › Storage');
+  return tools.start({channel, root, ch, slug, label: restore ? 'Bring back from the drive' : 'Archive to the drive', args: restore ? ['archive', 'restore', slug] : ['archive', slug]});
+};
+// Published videos go to the drive by themselves when that is switched on (one at a time, every 15 minutes).
+setInterval(() => {
+  const a = readStudioConfig().archive;
+  if (!a?.auto || !existsSync(a.dir)) return;
+  for (const c of channels()) {
+    try {
+      const ch = loadChannelAt(c.root);
+      for (const slug of listVideos(c.root, ch)) {
+        if (archiveNote(c.root, ch.paths.videos, slug) || !videoSummary(c.id, c.root, ch, slug).published) continue;
+        if (planArchive(c.root, {videos: ch.paths.videos, out: ch.paths.out}, slug).moveBytes < 100e6) continue;
+        try { archiveJob(c.id, c.root, ch, slug, false); return; } catch { /* busy: next time */ }
+      }
+    } catch { /* a broken channel */ }
+  }
+}, 15 * 60e3).unref();
 const videoSummary = (channel: string, root: string, ch: Channel, slug: string): VideoSummary => {
   const f = files(root, ch, slug);
   const c: Ctx = {channel, root, ch, slug};
@@ -501,7 +537,7 @@ const videoSummary = (channel: string, root: string, ch: Channel, slug: string):
   const rec = existsSync(at(root, f.record)) ? readRecord(at(root, f.record)).uploads[ch.baseLanguage] : undefined;
   const vs = readVideoSeries(at(root, f.dir));
   const sr = vs.series ? (() => { try { return readSeries(root, vs.series!); } catch { return null; } })() : null;
-  return {slug, title: videoTitle(at(root, f.dir), slug), ...(sr ? {series: {id: sr.id, title: sr.title, ...(vs.episode ? {episode: vs.episode} : {})}} : {}), updated: Math.max(mtime(at(root, f.dir)), last ? Date.parse(last.at) : 0), ...(now ? {now: now.name} : {}), waiting, busy: chat.busy(c), ...(rec?.videoId ? {published: true} : {})};
+  return {slug, title: videoTitle(at(root, f.dir), slug), ...(sr ? {series: {id: sr.id, title: sr.title, ...(vs.episode ? {episode: vs.episode} : {})}} : {}), updated: Math.max(mtime(at(root, f.dir)), last ? Date.parse(last.at) : 0), ...(now ? {now: now.name} : {}), waiting, busy: chat.busy(c), ...(rec?.videoId ? {published: true} : {}), ...(archiveNote(root, ch.paths.videos, slug) ? {archived: true} : {})};
 };
 
 /** The owner picked an option: record it, run the paid part the pick allows, and tell Claude. */
@@ -627,6 +663,20 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
     });
   }
   if (parts[1] === 'remote' && req.method === 'GET') return send(res, 200, remoteView(client.remote));
+  // Setup › Storage: where finished videos' renders go, and each video's share of this computer's disk.
+  if (parts[1] === 'storage' && req.method === 'GET') return send(res, 200, storageView());
+  if (parts[1] === 'storage' && req.method === 'PUT') {
+    if (client.remote) throw new HttpError(403, 'the archive place is set on the studio computer');
+    const b = await readBody(req);
+    if (b.dir === null) { setArchive(undefined); return send(res, 200, storageView()); }
+    const dir = typeof b.dir === 'string' ? b.dir.trim() : '';
+    if (!dir || !isAbsolute(dir)) throw new HttpError(400, 'give a folder on a drive, for example /Volumes/T7 Shield/Studio Archive');
+    const parent = existsSync(dir) ? dir : dirname(dir);
+    if (!existsSync(parent)) throw new HttpError(400, `${parent} is not there: is the drive plugged in?`);
+    mkdirSync(dir, {recursive: true});
+    setArchive({dir, auto: !!b.auto});
+    return send(res, 200, storageView());
+  }
   // The studio itself: how long it has run, whether it is this computer's service, and Restart / Stop.
   if (parts[1] === 'studio' && !parts[2] && req.method === 'GET') return send(res, 200, studioInfo());
   if (parts[1] === 'studio' && (parts[2] === 'restart' || parts[2] === 'stop') && req.method === 'POST') {
@@ -859,6 +909,11 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       try { chat.ask(c, notes ? `${text}\n\nInstructions for this video: ${notes}` : text, undefined, typeof b.tz === 'string' ? b.tz : undefined); }
       catch (e) { chat.note(c, `Claude could not start: ${(e as Error).message}`); return send(res, 200, {ok: true, slug, warning: (e as Error).message}); }
       return send(res, 200, {ok: true, slug});
+    }
+    if (parts[3] === 'videos' && parts[4] && parts[5] === 'archive' && req.method === 'POST') {
+      if (client.remote) throw new HttpError(403, 'archiving is done on the studio computer');
+      const b = await readBody(req);
+      return send(res, 200, {ok: true, job: archiveJob(parts[2], root, ch, parts[4], b.restore === true)});
     }
     if (parts[3] === 'videos' && parts[4]) {
       const slug = parts[4];
