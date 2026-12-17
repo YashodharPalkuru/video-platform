@@ -37,11 +37,16 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
   const [board, setBoard] = useState(false);
   const [sheet, setSheet] = useState<PanelRef | null>(null);
   const [sel, setSel] = useState<string | null>(null);
-  // phone and tablet: the right lane (jobs, tools, YouTube) opens as a sheet from the Tools button
-  const [tools, setTools] = useState(false);
-  // The right column (Running for you, the step panel): wider by default, resizable by its edge, remembered here.
+  // The jobs, tools and YouTube lane opens from the Tools button: on a desktop in the middle column (remembered),
+  // on a phone or tablet as a sheet.
+  const wide = useWide();
+  const [tools, setToolsRaw] = useState(() => wide && localStorage.getItem(TOOLS_KEY) === '1');
+  const setTools = (on: boolean) => { setToolsRaw(on); if (wide) localStorage.setItem(TOOLS_KEY, on ? '1' : '0'); };
+  // Desktop: Steps | Details (a step, or the tools) | Chat. Both edges drag; the widths are remembered.
   const [laneW, setLaneW] = useState(() => clampLane(Number(localStorage.getItem(LANE_KEY)) || LANE_DEFAULT));
   useEffect(() => { localStorage.setItem(LANE_KEY, String(laneW)); }, [laneW]);
+  const [railW, setRailW] = useState(() => clampRail(Number(localStorage.getItem(RAIL_KEY)) || RAIL_DEFAULT));
+  useEffect(() => { localStorage.setItem(RAIL_KEY, String(railW)); }, [railW]);
   // On a phone or tablet the steps are a strip: keep the step that is going on in view.
   const railRef = useRef<HTMLElement>(null);
   const nowStep = v?.steps.find((x) => x.state === 'now')?.id;
@@ -71,22 +76,28 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
   const done = v.steps.filter((s) => s.state === 'done' && !s.stale).length;
 
   return (
-    <div className={`video${tools ? ' tools-open' : ''}`} style={{'--lane-w': `${laneW}px`} as React.CSSProperties}>
+    <div className={`video${tools ? ' tools-open' : ''}${sel || tools ? ' pane-open' : ' pane-closed'}`} style={{'--lane-w': `${laneW}px`, '--rail-w': `${railW}px`} as React.CSSProperties}>
       <aside className="rail" aria-label="Steps of this video" ref={railRef}>
         <div className="head"><span className="mono">Progress</span>{round > 1 ? <span className="mono sm round-n">Round {round}</span> : null}</div>
         <div className="progress" role="progressbar" aria-label="Steps done" aria-valuemin={0} aria-valuemax={v.steps.length} aria-valuenow={done}><span style={{width: `${Math.round(done / v.steps.length * 100)}%`}} /></div>
-        {v.steps.map((s, i) => (
-          <button key={s.id} className={`step ${s.stale ? 'stale' : s.state}${sel === s.id ? ' sel' : ''}`} onClick={() => setSel(sel === s.id ? null : s.id)}
-            aria-current={s.state === 'now' ? 'step' : undefined} aria-expanded={sel === s.id}>
+        {v.steps.map((s, i) => {
+          // A step not reached yet has nothing to show: locked until the one before it is done.
+          const locked = s.state === 'later' && !s.stale;
+          const after = locked ? v.steps.slice(0, i).reverse().find((x) => x.state !== 'done') ?? v.steps[i - 1] : undefined;
+          return (
+          <button key={s.id} className={`step ${s.stale ? 'stale' : s.state}${sel === s.id ? ' sel' : ''}${locked ? ' locked' : ''}`} onClick={() => { if (locked) return; setSel(sel === s.id ? null : s.id); }}
+            aria-disabled={locked || undefined} title={locked && after ? `Opens after ${after.name}` : undefined}
+            aria-current={s.state === 'now' ? 'step' : undefined} aria-expanded={locked ? undefined : sel === s.id}>
             <span className="n">{s.stale ? '↺' : s.state === 'done' ? <Icon name="check" size={13} /> : i + 1}</span>
             <span className="t">
               <div><span className="name">{s.name}</span><span className="mono sm">{s.stale ? 'Out of date' : s.kind === 'you' ? 'You pick' : 'Auto'}</span></div>
-              {s.running ? <span className="d run"><span className="dot live" /> {s.running}</span> : s.detail ? <span className="d">{s.detail}</span> : null}
+              {s.running ? <span className="d run"><span className="dot live" /> {s.running}</span> : locked && after ? <span className="d">Opens after {after.name}</span> : s.detail ? <span className="d">{s.detail}</span> : null}
             </span>
             {s.state === 'now' && waitingStep?.kind === 'pick' && (waitingStep.step ?? s.id) === s.id ? <span className="dot red wait" aria-label="waiting for you" /> : null}
           </button>
-        ))}
+        ); })}
       </aside>
+      <Grip label="Resize the steps" value={railW} min={RAIL_MIN} max={RAIL_MAX} reset={RAIL_DEFAULT} set={(w) => setRailW(clampRail(w))} dir={1} className="rail-grip" />
 
       <main className="work">
         <div className="msgs" aria-live="polite">
@@ -100,7 +111,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
         </div>
         <div className="bottom">
           {(() => { const n = v.jobs.filter((j) => j.status === 'running' || j.status === 'queued').length; return (
-            <button className={`tools-btn${n ? ' busy' : ''}`} onClick={() => setTools(true)} aria-expanded={tools}>
+            <button className={`tools-btn${n ? ' busy' : ''}${tools ? ' on' : ''}`} onClick={() => { setSel(null); setTools(!tools || !!sel); }} aria-expanded={tools && !sel}>
               {n ? <span className="dot live" /> : null}{n ? `Running · ${n}` : 'Tools, files and YouTube'}
             </button>); })()}
           {(() => { const im = v.steps.find((x) => x.id === 'images'); return im?.state === 'now' && /review them/.test(im.detail ?? '') ? (
@@ -111,23 +122,13 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
         </div>
       </main>
 
-      <div className="lane-grip" role="separator" aria-orientation="vertical" aria-label="Resize the right panel" tabIndex={0}
-        aria-valuenow={laneW} aria-valuemin={LANE_MIN} aria-valuemax={LANE_MAX}
-        onKeyDown={(e) => { if (e.key === 'ArrowLeft') { e.preventDefault(); setLaneW((w) => clampLane(w + 24)); } if (e.key === 'ArrowRight') { e.preventDefault(); setLaneW((w) => clampLane(w - 24)); } }}
-        onDoubleClick={() => setLaneW(LANE_DEFAULT)}
-        onPointerDown={(e) => {
-          const x0 = e.clientX, w0 = laneW, el = e.currentTarget;
-          el.setPointerCapture(e.pointerId);
-          const move = (m: PointerEvent) => setLaneW(clampLane(w0 + x0 - m.clientX));
-          const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); };
-          el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
-        }} />
+      <Grip label="Resize the details" value={laneW} min={LANE_MIN} max={LANE_MAX} reset={LANE_DEFAULT} set={(w) => setLaneW(clampLane(w))} dir={wide ? 1 : -1} className="lane-grip" />
       {sel ? <div className="sheet-scrim" onClick={() => setSel(null)} aria-hidden="true" /> : null}
       {sel ? <StepPanel key={sel} v={v} channel={channel} slug={slug} step={sel} file={(p) => api.file(channel, p, v.updated)} zoom={setZoom} onClose={() => setSel(null)}
         onRedo={() => act(async () => { await api.redoStep(channel, slug, sel); setSel(null); })}
         onVoice={() => act(async () => { await api.tool(channel, slug, 'voice'); setSel(null); })} onBoard={() => setBoard(true)} /> : null}
       {tools && !sel ? <div className="sheet-scrim tools-scrim" onClick={() => setTools(false)} aria-hidden="true" /> : null}
-      <Lane hidden={!!sel} onClose={() => setTools(false)} v={v} channel={channel} slug={slug} act={act} setAbout={(t) => { setAbout(t); document.getElementById('msg')?.focus(); }} zoom={setZoom} openPanel={setSheet} />
+      <Lane hidden={!!sel || (wide && !tools)} onClose={() => setTools(false)} v={v} channel={channel} slug={slug} act={act} setAbout={(t) => { setAbout(t); document.getElementById('msg')?.focus(); }} zoom={setZoom} openPanel={setSheet} />
       {sheet ? <PanelSheet channel={channel} slug={slug} p={sheet} onClose={() => setSheet(null)} onRan={() => void load()} /> : null}
       {board ? <ImagesBoard channel={channel} slug={slug} updated={v.updated} file={(p) => api.file(channel, p, v.updated)} zoom={setZoom} onClose={() => setBoard(false)}
         onAsk={(t) => { setDraft(t); setBoard(false); setSel(null); setTimeout(() => document.getElementById('msg')?.focus(), 50); }} /> : null}
@@ -285,7 +286,32 @@ function ShortRow({s, href, onUpload}: {s: VideoView['shorts'][number]; href: st
 
 const toLocal = (iso: string) => { const d = new Date(iso); return isNaN(+d) ? '' : new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 
-const LANE_KEY = 'studio.laneWidth', LANE_DEFAULT = 400, LANE_MIN = 300, LANE_MAX = 720;
+const LANE_KEY = 'studio.laneWidth', LANE_DEFAULT = 420, LANE_MIN = 300, LANE_MAX = 760;
+const RAIL_KEY = 'studio.railWidth', RAIL_DEFAULT = 250, RAIL_MIN = 200, RAIL_MAX = 420;
+const TOOLS_KEY = 'studio.toolsOpen';
+const clampRail = (w: number) => Math.min(RAIL_MAX, Math.max(RAIL_MIN, Math.round(w)));
+/** Desktop layout (three columns) from 901 px; below it the steps are a strip and the details a sheet. */
+function useWide() {
+  const q = '(min-width: 901px)';
+  const [wide, setWide] = useState(() => typeof matchMedia === 'function' && matchMedia(q).matches);
+  useEffect(() => { const m = matchMedia(q); const f = () => setWide(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
+  return wide;
+}
+/** A column edge you drag (or move with the arrow keys; double-click resets). dir 1: the column is left of the edge. */
+function Grip({label, value, min, max, reset, set, dir, className}: {label: string; value: number; min: number; max: number; reset: number; set: (w: number) => void; dir: 1 | -1; className: string}) {
+  return (
+    <div className={className} role="separator" aria-orientation="vertical" aria-label={label} tabIndex={0} aria-valuenow={value} aria-valuemin={min} aria-valuemax={max}
+      onKeyDown={(e) => { if (e.key === 'ArrowLeft') { e.preventDefault(); set(value - 24 * dir); } if (e.key === 'ArrowRight') { e.preventDefault(); set(value + 24 * dir); } }}
+      onDoubleClick={() => set(reset)}
+      onPointerDown={(e) => {
+        const x0 = e.clientX, w0 = value, el = e.currentTarget;
+        el.setPointerCapture(e.pointerId);
+        const move = (m: PointerEvent) => set(w0 + (m.clientX - x0) * dir);
+        const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); };
+        el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
+      }} />
+  );
+}
 const clampLane = (w: number) => Math.round(Math.min(LANE_MAX, Math.max(LANE_MIN, w)));
 
 const STATUS: Record<ToolJob['status'], string> = {queued: 'Queued', running: 'Running', done: 'Done', failed: 'Failed', stopped: 'Stopped'};
