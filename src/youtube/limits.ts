@@ -70,7 +70,7 @@ export const metadataProblems = (m: {title: string; description: string; tags: s
   if (!m.title.trim()) p.push('title is empty');
   if ([...m.title].length > LIMITS.titleChars) p.push(`title ${[...m.title].length} chars > ${LIMITS.titleChars}`);
   if (/[<>]/.test(m.title + m.description)) p.push('title or description contains < or >');
-  const bytes = Buffer.byteLength(m.description, 'utf8');
+  const bytes = new TextEncoder().encode(m.description).length;
   if (bytes > LIMITS.descriptionBytes) p.push(`description ${bytes} bytes > ${LIMITS.descriptionBytes}`);
   if (/PENDING|\[VERIFY|TODO/.test(m.title + m.description)) p.push('unresolved PENDING / [VERIFY] / TODO in title or description');
   const cost = tagCost(m.tags);

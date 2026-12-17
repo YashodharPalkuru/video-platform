@@ -6,6 +6,8 @@ import {errText, useStudio} from '../App';
 import {count, usd} from '../format';
 import type {PanelRef, ToolJob} from '../../../src/studio/api-types';
 import {Panel} from '../parts/Panel';
+import {StateBadge} from './YouTube';
+import type {Reach, ReleaseRow} from '../api';
 
 export function AnalyticsPage({channel}: {channel: string}) {
   const {title} = useStudio();
@@ -54,6 +56,7 @@ export function AnalyticsPage({channel}: {channel: string}) {
           </div>
         )}
       </section>
+      <OnYouTube channel={channel} />
       {a.breakdown ? (
         <section className="panel">
           <h2>{picked?.title ?? a.breakdown.slug}: where the money went</h2>
@@ -73,5 +76,42 @@ export function AnalyticsPage({channel}: {channel: string}) {
         </section>
       ) : null}
     </main>
+  );
+}
+
+/** Live numbers straight from YouTube (views now, not yesterday's report), Shorts apart from videos, and the reach
+ * report's impressions and click rate (YouTube writes it daily; the first file comes about a day after setup). */
+function OnYouTube({channel}: {channel: string}) {
+  const {toast} = useStudio();
+  const [rows, setRows] = useState<ReleaseRow[] | null>(null);
+  const [reach, setReach] = useState<{videos: Record<string, Reach>; job: {createTime: string; checkedAt?: string} | null} | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api.yt.releases(channel).then((r) => setRows(r.rows.filter((x) => x.videoId)), () => setRows(null));
+    api.yt.reach(channel).then(setReach, () => setReach(null));
+  }, [channel]);
+  if (!rows?.length) return null;
+  const fetchReach = async () => {
+    setBusy(true);
+    try { const r = await api.yt.fetchReach(channel); setReach(r); toast(r.waiting ? 'Reach report set up: YouTube writes the first one within about a day' : `${r.added} new report${r.added === 1 ? '' : 's'}`); }
+    catch (e) { toast(errText(e), true); } finally { setBusy(false); }
+  };
+  const part = (k: 'video' | 'short') => rows.filter((r) => r.kind === k);
+  const table = (list: ReleaseRow[]) => (
+    <table className="t first-sticky"><thead><tr><th>{list[0].kind === 'short' ? 'Short' : 'Video'}</th><th>State</th><th className="num">Views now</th><th className="num">Impressions</th><th className="num">Click rate</th></tr></thead>
+      <tbody>{list.map((r) => { const x = reach?.videos[r.videoId!]; return (
+        <tr key={r.key} style={{cursor: 'default'}}><td>{r.title}<span className="muted" style={{fontSize: 12}}> · {r.lang}</span></td><td><StateBadge privacy={r.privacy} publishAt={r.publishAt} stale={r.stale} /></td>
+          <td className="num">{count(r.views)}</td><td className="num">{x ? count(x.impressions) : '–'}</td><td className="num">{x?.ctr !== undefined ? `${x.ctr}%` : '–'}</td></tr>); })}</tbody></table>
+  );
+  return (
+    <section className="panel">
+      <div className="row" style={{justifyContent: 'space-between', gap: 10, flexWrap: 'wrap'}}>
+        <h2>On YouTube now</h2>
+        <button className="btn sm" disabled={busy} onClick={() => void fetchReach()}>{busy ? 'Fetching…' : reach?.job ? 'Fetch new reach reports' : 'Start impressions and click rate'}</button>
+      </div>
+      <span className="muted" style={{fontSize: 13}}>Views are live. Impressions and click rate come from YouTube's daily reach report{reach?.job?.checkedAt ? `, last fetched ${new Date(reach.job.checkedAt).toLocaleString()}` : ''}; they count from the day the report was set up.</span>
+      <div style={{overflowX: 'auto'}}>{part('video').length ? table(part('video')) : null}</div>
+      <div style={{overflowX: 'auto'}}>{part('short').length ? table(part('short')) : null}</div>
+    </section>
   );
 }

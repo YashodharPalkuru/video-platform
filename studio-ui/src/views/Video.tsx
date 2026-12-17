@@ -6,6 +6,7 @@ import type React from 'react';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import type {ChatBlock, ChatMessage, ChannelSettings, PickOption, ShowItem, StepDetail, ToolJob, VideoView} from '../../../src/studio/api-types';
+import {YouTubeCard, YouTubeSheet} from '../parts/YouTubeVideo';
 import {api} from '../api';
 import {errText, useStudio} from '../App';
 import {Composer, modelName} from '../parts/Composer';
@@ -294,6 +295,7 @@ function Lane({v, channel, slug, act, setAbout, zoom, openPanel, hidden, onClose
   const movie = v.files.video ?? v.files.draft;
   const thinking = [...v.chat.messages].reverse().find((m) => m.role === 'claude' && m.status === 'thinking');
   const f = (p: string) => api.file(channel, p, v.updated);
+  const [yt, setYt] = useState(false);
   return (
     <aside className="lane" aria-label="Running for you" hidden={hidden}>
       <div className="lane-head" style={{padding: '0 4px 4px'}}><span className="mono">Running for you</span><button className="round sm lane-x" onClick={onClose} aria-label="Close"><Icon name="x" size={16} /></button></div>
@@ -342,13 +344,10 @@ function Lane({v, channel, slug, act, setAbout, zoom, openPanel, hidden, onClose
         </div>
       </div>
 
-      {v.youtube ? (
-        <div className="job">
-          <div className="h"><b>On YouTube</b><span className="mono sm">{v.youtube.publishAt ? 'Scheduled' : v.youtube.privacy ?? 'private'}</span></div>
-          <span className="muted" style={{fontSize: 12}}>Sent: {v.youtube.done.join(', ')}{v.youtube.publishAt ? ` · public ${new Date(v.youtube.publishAt).toLocaleString()}` : ''}</span>
-          <a className="btn sm" href={v.youtube.studio} target="_blank" rel="noreferrer">Open in YouTube Studio <Icon name="ext" size={13} /></a>
-        </div>
-      ) : null}
+      {v.youtube ? (<>
+        <YouTubeCard key={v.youtube.videoId} channel={channel} slug={slug} onOpen={() => setYt(true)} />
+        {yt ? <YouTubeSheet channel={channel} slug={slug} onClose={() => setYt(false)} /> : null}
+      </>) : null}
 
       {v.shorts.length ? (
         <div className="job">

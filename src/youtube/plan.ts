@@ -152,7 +152,7 @@ export const buildPublishPlan = (ch: Channel, slug: string, o: PlanOptions = {})
   const reuse = existing && !o.newUpload ? existing : null;
   if (reuse && sha256.video && reuse.sha256 !== sha256.video)
     blockers.push(`youtube.json already has a ${lang} upload (${reuse.videoId ?? 'unfinished'}) of a different file. Replace the file in Studio, or pass --new-upload to upload a second video.`);
-  if (reuse?.videoId && video && (o.privacy || o.publishAt)) warnings.push('the video is already uploaded: privacy and schedule changes are made in Studio, not by vp publish');
+  if (reuse?.videoId && video && (o.privacy || o.publishAt)) warnings.push('the video is already uploaded: change privacy and schedule in the studio (YouTube › Releases), not with vp publish');
 
   const steps: Step[] = [
     {id: 'upload', method: 'videos.insert', detail: !videoFile || !video ? 'blocked (see below)' : `${videoFile} as ${video.status.privacyStatus}${o.publishAt ? `, public at ${o.publishAt}` : ''}`,

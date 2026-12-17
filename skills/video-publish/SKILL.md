@@ -54,7 +54,7 @@ Only VERIFIED or ESTIMATE numbers (keep the hedge). If a WRONG claim is still in
 7. **Pinned comment.** ≤3 short paragraphs, no links: one extra fact from story finds, the steelman answered, one question that invites real answers. No "like and subscribe".
 8. **End screen and cards.** End screen in the last 20 s (min 5 s, ≤4 elements): Subscribe + one video. Tell the render step to keep that area clear. Cards (max 5): own videos only, at the chapter where the topic comes up.
 9. **Upload checklist** (below) and **self-check**, then `python3 <skill>/pack.py check videos/<slug>/publish/pack.md` until PASS.
-10. **Dry run.** `vp publish <slug>` (no upload; add `--lang <l>` for `pack.<l>.md`). Put any `BLOCK` line in **Blockers**. The owner runs `vp publish <slug> --upload` (private) and publishes in Studio; never run `--upload` yourself.
+10. **Dry run.** `vp publish <slug>` (no upload; add `--lang <l>` for `pack.<l>.md`). Put any `BLOCK` line in **Blockers**. The owner runs `vp publish <slug> --upload` (private), then schedules or publishes from the studio (Manage on YouTube, YouTube › Releases); never run `--upload` yourself.
 
 ## AI use / altered or synthetic content
 Rule (support.google.com/youtube/answer/14328491, `policy.md`): disclose **realistic** altered or synthetic content.
@@ -97,7 +97,7 @@ Inputs table
 - [ ] AI use set per table
 - [ ] Paid promotion set
 - [ ] End screen; cards if a related video exists
-- [ ] `vp publish <slug>` dry run clean; owner runs `--upload` (private), checks chapters in Studio, then schedules or publishes
+- [ ] `vp publish <slug>` dry run clean; owner runs `--upload` (private), checks chapters, then schedules or publishes from the studio (YouTube › Releases)
 - [ ] Pin the comment after publishing
 
 ## Self-check (pass/fail)
