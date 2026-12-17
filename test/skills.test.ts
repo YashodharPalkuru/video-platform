@@ -8,8 +8,8 @@ const root = fileURLToPath(new URL('../skills/', import.meta.url));
 const skills = readdirSync(root, {withFileTypes: true}).filter((d) => d.isDirectory()).map((d) => d.name);
 const BRANDED = /bit explorer|bit-explorer|monodot|kind of burgundy|think school|palki|\byash\b|\/mnt\/project-files/i;
 
-test('11 skills, each with name + description frontmatter matching its folder', () => {
-  assert.equal(skills.length, 11);
+test('12 skills, each with name + description frontmatter matching its folder', () => {
+  assert.equal(skills.length, 12);
   for (const s of skills) {
     const md = readFileSync(`${root}${s}/SKILL.md`, 'utf8');
     const fm = /^---\nname: (.+)\ndescription: (.+)\n---/.exec(md);

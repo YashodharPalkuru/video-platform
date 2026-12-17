@@ -12,6 +12,7 @@ import {Composer, modelName} from '../parts/Composer';
 import {Markdown} from '../parts/Markdown';
 import {Icon} from '../icons';
 import {clock} from '../format';
+import {href} from '../route';
 import {PanelSheet} from '../parts/Panel';
 import {ImagesBoard} from '../parts/ImagesBoard';
 import type {PanelRef} from '../../../src/studio/api-types';
@@ -361,6 +362,7 @@ function Lane({v, channel, slug, act, setAbout, zoom, openPanel, hidden}: {hidde
         <div className="job"><div className="h"><b>More for this video</b></div>
           <div className="panel-list">{v.panels.map((p) => <button key={`${p.ext}/${p.id}`} className="btn sm" onClick={() => openPanel(p)}>{p.title}</button>)}</div></div>
       ) : null}
+      <div className="files"><a className="btn sm" href={href({page: 'templates', template: '_from', channel, slug})}>Make a template from this video</a></div>
       <div className="files"><span className="mono sm">Folder</span><a href={api.file(channel, `${v.files.folder}/brief.md`)} target="_blank" rel="noreferrer">{v.files.folder}/</a></div>
     </aside>
   );

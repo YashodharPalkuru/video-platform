@@ -1,6 +1,6 @@
 /** Start page: what should the next video explain? One message starts a video; Claude takes it from there. */
 import {useEffect, useState} from 'react';
-import type {ChannelSettings, SeriesSummary, VideoName, VideoSummary} from '../../../src/studio/api-types';
+import type {ChannelSettings, SeriesSummary, TemplateSummary, VideoName, VideoSummary} from '../../../src/studio/api-types';
 import {api} from '../api';
 import {errText, useStudio} from '../App';
 import {Composer, modelName} from '../parts/Composer';
@@ -18,6 +18,15 @@ export function Start({channel}: {channel: string}) {
   const [text, setText] = useState('');
   const [series, setSeries] = useState<SeriesSummary[]>([]);
   const [inSeries, setInSeries] = useState('');
+  const [templates, setTemplates] = useState<TemplateSummary[]>([]);
+  const [tpl, setTpl] = useState('');
+  useEffect(() => { api.templates().then((r) => setTemplates(r.templates), () => setTemplates([])); }, []);
+  // a series' next episode starts from the template its latest episode used
+  const pickSeries = (id: string) => {
+    setInSeries(id);
+    const last = (ch?.videos ?? []).filter((v) => v.series?.id === id && v.template).sort((a, b) => (b.series?.episode ?? 0) - (a.series?.episode ?? 0))[0];
+    if (last?.template && templates.some((t) => t.id === last.template)) setTpl(last.template);
+  };
   // The owner's message waiting for its name: Claude proposes a title and folder name, the owner edits and starts.
   const [pending, setPending] = useState<{text: string; name: VideoName | null; slugEdited?: boolean} | null>(null);
   const [starting, setStarting] = useState(false);
@@ -32,7 +41,7 @@ export function Start({channel}: {channel: string}) {
     setStarting(true);
     try {
       const n = pending.name;
-      const r = await api.newVideo(channel, pending.text, notes.trim() || undefined, {title: n.title.trim(), slug: n.slug.trim(), ...(n.series ? {series: n.series, episode: n.episode} : {})});
+      const r = await api.newVideo(channel, pending.text, notes.trim() || undefined, {title: n.title.trim(), slug: n.slug.trim(), ...(n.series ? {series: n.series, episode: n.episode} : {}), ...(tpl ? {template: tpl} : {})});
       if (r.warning) toast(r.warning, true);
       reload();
       go({channel, slug: r.slug});
@@ -58,10 +67,16 @@ export function Start({channel}: {channel: string}) {
         {ch ? (
           <div className="row" style={{gap: 8, alignItems: 'center', flexWrap: 'wrap'}}>
             <label className="mono" htmlFor="series">Series</label>
-            <select id="series" className="pill" value={inSeries} disabled={!!pending} onChange={(e) => (e.target.value === '+' ? setNewSeries('') : setInSeries(e.target.value))}>
+            <select id="series" className="pill" value={inSeries} disabled={!!pending} onChange={(e) => (e.target.value === '+' ? setNewSeries('') : pickSeries(e.target.value))}>
               <option value="">None (a single video)</option>
               {series.map((x) => <option key={x.id} value={x.id}>{x.title} · episode {x.next}</option>)}
               <option value="+">New series…</option>
+            </select>
+            <label className="mono" htmlFor="tpl" style={{marginLeft: 12}}>Template</label>
+            <select id="tpl" className="pill" value={tpl} disabled={!!pending} onChange={(e) => (e.target.value === '+' ? go({page: 'templates', template: '_new'}) : setTpl(e.target.value))}>
+              <option value="">None</option>
+              {templates.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+              <option value="+">New template…</option>
             </select>
             {newSeries !== null ? (<>
               <input className="input" aria-label="New series name" placeholder="AI, from the name to now" autoFocus value={newSeries} style={{width: 260}}

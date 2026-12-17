@@ -9,6 +9,8 @@ import {Video} from './views/Video';
 import {Setup} from './views/Setup';
 import {AnalyticsPage} from './views/Analytics';
 import {NewChannel} from './views/NewChannel';
+import {Library} from './parts/Library';
+import {Templates} from './views/Templates';
 import type {StudioInfo} from '../../src/studio/api-types';
 
 type Toast = {text: string; err?: boolean} | null;
@@ -44,10 +46,34 @@ export function App() {
     document.addEventListener('mousedown', off); return () => document.removeEventListener('mousedown', off);
   }, [open]);
   const [title, setTitle] = useState<string | undefined>();
+  // the library drawer (on a video's page and on narrow screens; beside the Videos page on wide ones)
+  const [lib, setLib] = useState(false);
+  useEffect(() => { setLib(false); }, [r.slug, r.channel, r.page]);
+  // workspaces, from the launcher (this computer only): switch without going to the setup page
+  const [spaces, setSpaces] = useState<{current?: string; workspaces: {dir: string; name: string}[]} | null>(null);
   const reload = useCallback(() => { api.workspace().then((w) => { setWs(w); setErr(null); setGoing((g) => (g === 'stop' ? g : null)); }, (e) => setErr(errText(e))); }, []);
   // Faster while it restarts or starts, so the page comes back as soon as the studio does.
   useEffect(() => { reload(); const t = setInterval(reload, going && going !== 'stop' ? 1500 : 8000); return () => clearInterval(t); }, [reload, going]);
-  const openPower = () => { if (power) return setPower(null); api.studio().then((s) => { setPower(s); if (s.launcher) { store.set(LAUNCHER, s.launcher); setLauncher(s.launcher); } }, (e) => toastFn(errText(e), true)); };
+  const openPower = () => {
+    if (power) return setPower(null);
+    api.studio().then((s) => {
+      setPower(s);
+      if (s.launcher) {
+        store.set(LAUNCHER, s.launcher); setLauncher(s.launcher);
+        if (!ws?.client?.remote) fetch(`${s.launcher}/workspaces`).then((r) => r.json()).then(setSpaces, () => setSpaces(null));
+      }
+    }, (e) => toastFn(errText(e), true));
+  };
+  const switchTo = async (dir: string) => {
+    const s = power; setPower(null);
+    if (s?.working) return toastFn(`The studio is working (${s.working}): switch when it is done.`, true);
+    try {
+      const r = await fetch(`${s?.launcher}/workspace`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({dir})});
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error ?? r.statusText);
+      setGoing('restart'); location.hash = '#/'; setTimeout(reload, 1500);
+    } catch (e) { toastFn(errText(e), true); }
+  };
   const act = async (what: 'restart' | 'stop') => {
     const s = power; setPower(null);
     if (s?.working && !confirm(`${s.working === 'Claude' ? 'Claude is answering' : `${s.working} running`}. ${what === 'stop' ? 'Stop' : 'Restart'} the studio anyway? It stops that work.`)) return;
@@ -80,9 +106,11 @@ export function App() {
       <div className="app">
         <header className="top">
           <div className="top-l">
+            {chId && (page === 'videos') ? <button className={`round lib-btn${r.slug ? "" : " home"}`} onClick={() => setLib(!lib)} aria-expanded={lib} aria-label="Library: all videos" title="All videos"><Icon name="library" /></button> : null}
             <a className="brand" href={href({channel: chId})}><span className="dot" /><b>Studio</b></a>
             <nav className="nav" aria-label="Studio">
               <a className="mono" href={href({channel: chId})} aria-current={page === 'videos' ? 'page' : undefined}>Videos</a>
+              <a className="mono" href={href({page: 'templates'})} aria-current={page === 'templates' ? 'page' : undefined}>Templates</a>
               <a className="mono" href={href({page: 'analytics', channel: chId})} aria-current={page === 'analytics' ? 'page' : undefined}>Analytics</a>
               <a className="mono" href={href({page: 'setup', channel: chId})} aria-current={page === 'setup' || page === 'new-channel' ? 'page' : undefined}>Setup</a>
             </nav>
@@ -116,7 +144,15 @@ export function App() {
                   {power.working ? <span style={{color: 'var(--acct)'}}>Working now: {power.working}</span> : null}
                   {!power.launcher ? <span className="muted" style={{textTransform: 'none', letterSpacing: 0}}>Tip: run <code>vp studio service install</code> once, so it starts at login and has a Start page.</span> : null}
                 </div>
-                {power.launcher && !ws?.client?.remote ? <a role="menuitem" href={`${power.launcher}/setup`}>Workspaces and setup</a> : null}
+                {spaces && spaces.workspaces.length > 1 && !ws?.client?.remote ? (<>
+                  <div className="mono sm" style={{cursor: 'default'}}>Workspace</div>
+                  {spaces.workspaces.map((w) => (
+                    <button key={w.dir} role="menuitem" className={w.dir === spaces.current ? 'on' : ''} title={w.dir} onClick={() => (w.dir === spaces.current ? setPower(null) : void switchTo(w.dir))}>
+                      {w.name} {w.dir === spaces.current ? <Icon name="check" size={14} /> : null}
+                    </button>
+                  ))}
+                </>) : null}
+                {power.launcher && !ws?.client?.remote ? <a role="menuitem" className={spaces && spaces.workspaces.length > 1 ? 'sep' : ''} href={`${power.launcher}/setup`}>Workspaces and setup</a> : null}
                 {power.canRestart ? <button role="menuitem" onClick={() => act('restart')}>Restart studio</button> : null}
                 {ws?.client?.remote ? <span className="muted sm" style={{cursor: 'default'}}>Stop is on the studio computer only, so a phone can't leave it stopped.</span> : <button role="menuitem" onClick={() => act('stop')}>Stop studio</button>}
               </div>
@@ -129,10 +165,12 @@ export function App() {
           : !ws ? <div className="empty">Loading…</div>
           : page === 'setup' ? <Setup channel={chId} />
           : page === 'new-channel' ? <NewChannel />
+          : page === 'templates' ? <Templates id={r.template} from={r.template === '_from' && r.channel && r.slug ? {channel: r.channel, slug: r.slug} : undefined} example={r.template === '_example' && r.channel && r.slug ? {channel: r.channel, style: r.slug} : undefined} defaultChannel={chId} />
           : page === 'analytics' ? (chId ? <AnalyticsPage channel={chId} /> : <NoChannel />)
           : !chId ? <NoChannel />
           : r.slug ? <Video key={`${chId}/${r.slug}`} channel={chId} slug={r.slug} />
-          : <Start channel={chId} />}
+          : <div className="with-lib"><Library channel={chId} /><Start channel={chId} /></div>}
+        {lib && chId && ws ? <div className="lib-drawer" onKeyDown={(e) => e.key === 'Escape' && setLib(false)}><Library channel={chId} slug={r.slug} onPick={() => setLib(false)} /><div className="scrim" onClick={() => setLib(false)} /></div> : null}
         {toast ? <div className={`toast${toast.err ? ' err' : ''}`} role="status">{toast.text}</div> : null}
       </div>
     </Ctx.Provider>
