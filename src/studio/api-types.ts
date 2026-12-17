@@ -24,8 +24,8 @@ export type BoardLayer = {kind: 'picture' | 'reveal' | 'scene' | 'photo'; path?:
 export type BoardShot = {id: string; n: number; line: string; picture?: string; preview?: string; layers: BoardLayer[]};
 /** The Images step's review board: every shot in order with its layers, the composed still, and the owner's approval. */
 export type ImagesBoard = {approved: boolean; ready: boolean; previews?: {id: string; status: string}; shots: BoardShot[]};
-export type RunTool = 'build' | 'draft' | 'images' | 'shorts' | 'sheet' | 'scenes';
-export const RUN_TOOLS: RunTool[] = ['build', 'draft', 'images', 'shorts', 'sheet', 'scenes'];
+export type RunTool = 'build' | 'draft' | 'images' | 'shorts' | 'sheet' | 'scenes' | 'end-card';
+export const RUN_TOOLS: RunTool[] = ['build', 'draft', 'images', 'shorts', 'sheet', 'scenes', 'end-card'];
 export type ChatBlock =
   | {kind: 'pick'; step?: string; question?: string; options: PickOption[]; picked?: string}
   | {kind: 'show'; items: ShowItem[]}
