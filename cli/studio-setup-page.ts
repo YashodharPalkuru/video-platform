@@ -8,6 +8,7 @@
  *   POST /__launcher/workspace    {dir}: add (made if missing) and open it next
  *   POST /__launcher/clone        {repo: "owner/name"}: into the current workspace, listed in workspace.yaml, npm install
  *   POST /__launcher/install      {id}: one of the setup checks' install commands
+ *   POST /__launcher/pick         this computer's own folder picker (Finder; zenity on Linux): {dir} or {cancelled}
  */
 import {spawn, spawnSync} from 'node:child_process';
 import {existsSync} from 'node:fs';
@@ -48,6 +49,28 @@ export const setupState = (running: boolean) => {
   return {current: c.current, workspaces: c.workspaces.map(summarize), checks, job, running, gh: ghOk(), brew: hostOs() !== 'darwin' || spawnSync('brew', ['--version']).status === 0};
 };
 
+/** The computer's own folder picker: a browser page cannot see paths, but the launcher runs here. Never blocks the
+    launcher (the picker waits for the owner), one at a time. */
+let picking = false;
+export const pickFolder = (os = hostOs()) => new Promise<{dir?: string; cancelled?: boolean}>((ok, fail) => {
+  if (picking) return fail(new Error('the folder picker is already open on this computer'));
+  const cmd = os === 'darwin'
+    ? ['osascript', ['-e', 'POSIX path of (choose folder with prompt "Choose a folder for the studio workspace (an empty one is fine)" default location (path to home folder))']]
+    : os === 'linux' ? ['zenity', ['--file-selection', '--directory', '--title=Choose a folder for the studio workspace']] : null;
+  if (!cmd) return fail(new Error('type the folder path instead'));
+  picking = true;
+  const c = spawn(cmd[0] as string, cmd[1] as string[], {stdio: ['ignore', 'pipe', 'pipe']});
+  let out = '', err = '';
+  c.stdout.on('data', (d) => (out += d)); c.stderr.on('data', (d) => (err += d));
+  c.on('error', () => { picking = false; fail(new Error('no folder picker here: type the folder path instead')); });
+  c.on('exit', (code) => {
+    picking = false;
+    if (code === 0 && out.trim()) return ok({dir: out.trim().replace(/\/$/, '')});
+    if (/-128|cancel/i.test(err) || code === 1) return ok({cancelled: true});
+    fail(new Error(err.trim() || `the folder picker stopped (${code})`));
+  });
+});
+
 export const setupAction = async (what: string, body: Record<string, unknown>, onSwitch: () => Promise<void>, busy: () => Promise<string | undefined> = async () => undefined) => {
   if (what === 'repos') {
     if (!ghOk()) throw new Error('GitHub CLI is not signed in: run gh auth login in a terminal');
@@ -55,6 +78,7 @@ export const setupAction = async (what: string, body: Record<string, unknown>, o
     if (r.status !== 0) throw new Error(r.stderr || 'gh repo list failed');
     return {repos: JSON.parse(r.stdout)};
   }
+  if (what === 'pick') return pickFolder();
   if (what === 'workspace') {
     const dir = typeof body.dir === 'string' && body.dir.trim() ? body.dir : null;
     if (!dir) throw new Error('give a folder, for example ~/Video Studio');
@@ -120,7 +144,7 @@ export const setupPage = () => `<!doctype html>
 <body><main>
   <div class="top"><h1>Studio setup</h1><div id="go"></div></div>
   <section><h2>1 · Workspace</h2><div class="card" id="ws"><div class="row sub">Checking this computer…</div></div>
-    <div class="row" style="border:0"><input id="dir" placeholder="A folder, for example ~/Video Studio (made if it is not there)"><button id="add">Add and open</button></div></section>
+    <div class="row" style="border:0"><button id="pick">Choose folder…</button><input id="dir" placeholder="or type one, for example ~/Video Studio"><button id="add">Add and open</button></div></section>
   <section><h2>2 · Channels in this workspace</h2><div class="card" id="ch"></div>
     <div class="row" style="border:0" id="clone"></div></section>
   <section><h2>3 · Programs the studio needs</h2><div class="card" id="checks"></div></section>
@@ -153,6 +177,7 @@ export const setupPage = () => `<!doctype html>
     clearTimeout(window.t); window.t = setTimeout(load, s.job && s.job.status === 'running' ? 1200 : 5000);
   }
   $('add').onclick = () => act('workspace', {dir: $('dir').value});
+  $('pick').onclick = async () => { $('err').textContent = ''; $('pick').disabled = true; $('pick').textContent = 'Look for the Finder window…'; try { const r = await post('pick'); if (r.dir) await act('workspace', {dir: r.dir}); } catch (e) { $('err').textContent = e.message; } $('pick').disabled = false; $('pick').textContent = 'Choose folder…'; };
   load();
 </script>
 </body></html>

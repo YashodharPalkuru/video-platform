@@ -147,7 +147,7 @@ export const runLauncher = (o: {node: string; vp: string; port: number; lan: boo
       if (what === 'state' && req.method === 'GET') return json(200, setupState(!!child));
       try {
         if (what === 'repos' && req.method === 'GET') return json(200, await setupAction('repos', {}, async () => {}));
-        if (req.method === 'POST' && ['workspace', 'clone', 'install'].includes(what)) {
+        if (req.method === 'POST' && ['workspace', 'clone', 'install', 'pick'].includes(what)) {
           let raw = ''; for await (const c of req) { raw += c; if (raw.length > 1e5) throw new Error('too large'); }
           const body = raw ? JSON.parse(raw) : {};
           // Another workspace: the studio opens it now if it was running (it asks first in the page if work is running).
