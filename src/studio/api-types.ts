@@ -84,7 +84,7 @@ export type VideoView = {
   panels?: PanelRef[];
 };
 export type PanelRef = {ext: string; id: string; title: string; order: number};
-export type VideoSummary = {slug: string; title: string; series?: {id: string; title: string; episode?: number}; updated: number; now?: string; waiting: boolean; published?: boolean; busy: boolean; archived?: boolean};
+export type VideoSummary = {slug: string; title: string; series?: {id: string; title: string; episode?: number}; updated: number; now?: string; waiting: boolean; published?: boolean; busy: boolean; archived?: boolean; template?: string};
 export type ChannelInfo = {id: string; name: string; handle?: string; error?: string; videos: VideoSummary[]};
 export type ClaudeInfo = {available: boolean; version?: string; auth?: string; note?: string} | null;
 export type WorkspaceInfo = {
@@ -145,3 +145,6 @@ export type StorageInfo = {
   here: {free: number; size: number} | null;
   videos: {channel: string; channelName: string; slug: string; title: string; published: boolean; busy: boolean; here: number; archived?: {dir: string; at: string; files: number; bytes: number}; job?: string}[];
 };
+/** Templates (workspace level, templates/<id>/template.md). */
+export type TemplateSummary = {id: string; title: string; summary: string; updated: number; previews: string[]; from?: string};
+export type Template = TemplateSummary & {text: string};

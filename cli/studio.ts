@@ -34,6 +34,8 @@ import {writeJson} from '../src/studio/json';
 import {channelAnalytics} from '../src/studio/analytics';
 import {StudioChat, type Ctx} from './studio-chat';
 import {archiveNote, drives, freeSpace, planArchive} from '../src/archive/archive';
+import {copyPreviews, draftFromVideoPrompt, draftFromWordsPrompt, listTemplates, markdownOnly, readTemplate, saveTemplate, templateFile, templateId, useTemplate, videoMaterial, videoTemplate} from '../src/templates/templates';
+import {bibleFile} from '../src/series/series';
 import {readConfig as readStudioConfig, setArchive} from '../src/studio/workspaces';
 import {Tools} from './studio-tools';
 import {readRecord, studioUrl} from '../src/youtube/record';
@@ -537,7 +539,7 @@ const videoSummary = (channel: string, root: string, ch: Channel, slug: string):
   const rec = existsSync(at(root, f.record)) ? readRecord(at(root, f.record)).uploads[ch.baseLanguage] : undefined;
   const vs = readVideoSeries(at(root, f.dir));
   const sr = vs.series ? (() => { try { return readSeries(root, vs.series!); } catch { return null; } })() : null;
-  return {slug, title: videoTitle(at(root, f.dir), slug), ...(sr ? {series: {id: sr.id, title: sr.title, ...(vs.episode ? {episode: vs.episode} : {})}} : {}), updated: Math.max(mtime(at(root, f.dir)), last ? Date.parse(last.at) : 0), ...(now ? {now: now.name} : {}), waiting, busy: chat.busy(c), ...(rec?.videoId ? {published: true} : {}), ...(archiveNote(root, ch.paths.videos, slug) ? {archived: true} : {})};
+  return {slug, title: videoTitle(at(root, f.dir), slug), ...(sr ? {series: {id: sr.id, title: sr.title, ...(vs.episode ? {episode: vs.episode} : {})}} : {}), updated: Math.max(mtime(at(root, f.dir)), last ? Date.parse(last.at) : 0), ...(now ? {now: now.name} : {}), waiting, busy: chat.busy(c), ...(rec?.videoId ? {published: true} : {}), ...(archiveNote(root, ch.paths.videos, slug) ? {archived: true} : {}), ...((() => { const t = videoTemplate(at(root, f.dir)); return t ? {template: t} : {}; })())};
 };
 
 /** The owner picked an option: record it, run the paid part the pick allows, and tell Claude. */
@@ -663,6 +665,64 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
     });
   }
   if (parts[1] === 'remote' && req.method === 'GET') return send(res, 200, remoteView(client.remote));
+  // Templates (workspace level): list, read, save, new; Claude drafts one from words, a style guide, another template, or a finished video.
+  if (parts[1] === 'templates') {
+    const id = parts[2];
+    if (!id && req.method === 'GET') return send(res, 200, {templates: listTemplates(WS_DIR)});
+    if (id === 'draft' && req.method === 'POST') {
+      const b = await readBody(req);
+      let prompt: string, cwd = WS_DIR;
+      if (b.video && typeof b.video === 'object') {
+        const v = b.video as {channel?: string; slug?: string};
+        const {root, ch} = channelById(String(v.channel ?? ''));
+        const slug = String(v.slug ?? '');
+        if (!SLUG.test(slug)) throw new HttpError(400, 'bad video');
+        const vdir = join(root, ch.paths.videos, slug);
+        if (!existsSync(vdir)) throw new HttpError(404, `no video ${slug}`);
+        const vs = readVideoSeries(vdir);
+        prompt = draftFromVideoPrompt({title: videoTitle(vdir, slug), material: videoMaterial({root, vdir, chatFile: join(root, ch.paths.out, 'studio', 'chat', `${slug}.json`), ...(vs.series ? {bible: bibleFile(root, vs.series)} : {})})});
+        cwd = root;
+      } else {
+        const brief = typeof b.brief === 'string' ? b.brief.trim() : '';
+        if (brief.length < 10) throw new HttpError(400, 'say what kind of video the template is for (a sentence or two)');
+        const base: {label: string; text: string}[] = [];
+        if (typeof b.template === 'string' && b.template) { const t = readTemplate(WS_DIR, b.template); if (t) base.push({label: `the template "${t.title}"`, text: t.text}); }
+        if (typeof b.style === 'string' && typeof b.channel === 'string') {
+          const {root} = channelById(b.channel);
+          const f = join(root, 'style', b.style.replace(/[^\w.-]/g, ''), 'style.md');
+          if (existsSync(f)) base.push({label: `the style guide learned from an example video (${b.style})`, text: readFileSync(f, 'utf8')});
+        }
+        prompt = draftFromWordsPrompt({brief, base});
+      }
+      const text = await claudeOnce(claudeRun(), prompt, cwd).catch((e) => { throw new HttpError(502, (e as Error).message); });
+      return send(res, 200, {text: markdownOnly(text)});
+    }
+    if (!id && req.method === 'POST') {
+      if (client.remote) throw new HttpError(403, 'templates are made on the studio computer');
+      const b = await readBody(req);
+      const text = typeof b.text === 'string' ? b.text.trim() : '';
+      if (!text) throw new HttpError(400, 'the template is empty');
+      const title = text.match(/^title:\s*(.+)$/m)?.[1]?.replace(/^["']|["']$/g, '') ?? text.match(/^#\s+(.+)$/m)?.[1] ?? 'Template';
+      const nid = templateId(WS_DIR, title);
+      saveTemplate(WS_DIR, nid, text);
+      if (b.video && typeof b.video === 'object') { const v = b.video as {channel?: string; slug?: string}; try { const {root, ch} = channelById(String(v.channel)); if (SLUG.test(String(v.slug))) copyPreviews(WS_DIR, nid, join(root, ch.paths.videos, String(v.slug))); } catch { /* no previews */ } }
+      return send(res, 200, readTemplate(WS_DIR, nid));
+    }
+    if (id && parts[3] === 'file' && req.method === 'GET') {
+      let f: string; try { f = templateFile(WS_DIR, id, url.searchParams.get('p') ?? ''); } catch (e) { throw new HttpError(400, (e as Error).message); }
+      if (!existsSync(f)) throw new HttpError(404, 'no such preview');
+      return serveFile(req, res, f);
+    }
+    if (id && !parts[3] && req.method === 'GET') { const t = readTemplate(WS_DIR, id); if (!t) throw new HttpError(404, `no template ${id}`); return send(res, 200, t); }
+    if (id && !parts[3] && req.method === 'PUT') {
+      if (client.remote) throw new HttpError(403, 'templates are edited on the studio computer');
+      if (!readTemplate(WS_DIR, id)) throw new HttpError(404, `no template ${id}`);
+      const b = await readBody(req);
+      if (typeof b.text !== 'string' || !b.text.trim()) throw new HttpError(400, 'the template is empty');
+      saveTemplate(WS_DIR, id, b.text);
+      return send(res, 200, readTemplate(WS_DIR, id));
+    }
+  }
   // Setup › Storage: where finished videos' renders go, and each video's share of this computer's disk.
   if (parts[1] === 'storage' && req.method === 'GET') return send(res, 200, storageView());
   if (parts[1] === 'storage' && req.method === 'PUT') {
@@ -902,6 +962,7 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       if (!SLUG.test(slug)) throw new HttpError(400, 'bad slug');
       const vdir = join(root, ch.paths.videos, slug);
       mkdirSync(vdir, {recursive: true});
+      if (typeof b.template === 'string' && b.template) { try { useTemplate(WS_DIR, b.template, vdir); } catch (e) { throw new HttpError(404, (e as Error).message); } }
       if (sr) setVideoSeries(vdir, sr.id, Number.isInteger(b.episode) && (b.episode as number) > 0 ? b.episode as number : nextEpisode(join(root, ch.paths.videos), sr.id));
       const notes = String(b.instructions ?? '').trim().slice(0, 4000);
       writeFileSync(join(vdir, 'brief.md'), `# ${title}\n\n${title !== text.replace(/\s+/g, ' ').trim() ? `The owner asked: ${text}\n\n` : ''}${notes ? `Owner's instructions for this video: ${notes}\n` : ''}`);

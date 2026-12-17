@@ -55,6 +55,9 @@ export function planArchive(root: string, paths: {videos: string; out: string}, 
     if (!keep && !regen(p)) continue;
     files.push({path: p, bytes: statSync(join(root, p)).size, move: !keep});
   }
+  // the studio's chat for this video (out/studio/chat/<slug>.json): git ignores it, so the drive gets a copy
+  const chatP = `${paths.out}/studio/chat/${slug}.json`;
+  if (existsSync(join(root, chatP))) files.push({path: chatP, bytes: statSync(join(root, chatP)).size, move: false});
   return {slug, files, moveBytes: files.filter((f) => f.move).reduce((a, f) => a + f.bytes, 0), copyBytes: files.filter((f) => !f.move).reduce((a, f) => a + f.bytes, 0)};
 }
 
