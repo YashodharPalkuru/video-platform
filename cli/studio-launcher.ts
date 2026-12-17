@@ -11,6 +11,7 @@
  * --remote (Tailscale): this computer only, `tailscale serve` publishes the address to your tailnet over https.
  *   vp studio launcher [--workspace <dir>] [--port 4330] [--lan | --remote] [--no-autostart]
  */
+import {toolsEnv} from '../src/studio/localtools';
 import {spawn, type ChildProcess} from 'node:child_process';
 import {createWriteStream, existsSync, mkdirSync} from 'node:fs';
 import {createServer, request} from 'node:http';
@@ -111,7 +112,7 @@ export const runLauncher = (o: {node: string; vp: string; port: number; lan: boo
     const args = [o.vp, 'studio', '--workspace', workspace, '--port', String(inner), ...(o.lan ? ['--lan'] : o.remote ? ['--remote'] : [])];
     say(`starting the studio: ${args.slice(1).join(' ')}`);
     const viaService = process.env[SERVICE_ENV] === '1';
-    const c = spawn(o.node, args, {cwd: workspace, env: {...process.env, [SERVICE_ENV]: '1', [LAUNCHER_ENV]: LAUNCHER_PATH, [PROXY_ENV]: secret, [PUBLIC_PORT_ENV]: String(o.port)}, stdio: viaService ? ['ignore', 'inherit', 'inherit'] : ['ignore', 'pipe', 'pipe']});
+    const c = spawn(o.node, args, {cwd: workspace, env: {...toolsEnv(workspace), [SERVICE_ENV]: '1', [LAUNCHER_ENV]: LAUNCHER_PATH, [PROXY_ENV]: secret, [PUBLIC_PORT_ENV]: String(o.port)}, stdio: viaService ? ['ignore', 'inherit', 'inherit'] : ['ignore', 'pipe', 'pipe']});
     if (!viaService) { c.stdout?.pipe(out, {end: false}); c.stderr?.pipe(out, {end: false}); }
     child = c;
     c.on('exit', (code, sig) => {
@@ -158,7 +159,7 @@ export const runLauncher = (o: {node: string; vp: string; port: number; lan: boo
       if (what === 'workspaces' && req.method === 'GET') { const c = readConfig(); return json(200, {current: c.current, workspaces: c.workspaces.map(summarize)}); }
       try {
         if (what === 'repos' && req.method === 'GET') return json(200, await setupAction('repos', {}, async () => {}));
-        if (req.method === 'POST' && ['workspace', 'clone', 'install', 'pick', 'tailscale', 'publish', 'remove', 'awake', 'check-update', 'update'].includes(what)) {
+        if (req.method === 'POST' && ['workspace', 'clone', 'install', 'install-all', 'pick', 'tailscale', 'publish', 'remove', 'awake', 'check-update', 'update'].includes(what)) {
           let raw = ''; for await (const c of req) { raw += c; if (raw.length > 1e5) throw new Error('too large'); }
           const body = raw ? JSON.parse(raw) : {};
           // Another workspace: the studio opens it now if it was running (it asks first in the page if work is running).

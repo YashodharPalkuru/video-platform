@@ -22,8 +22,8 @@ export const claudeBin = (workspace?: string, env = process.env) => {
   if (env.STUDIO_CLAUDE_BIN) return env.STUDIO_CLAUDE_BIN;
   // Windows: the native installer makes claude.exe; spawn finds .exe on PATH by itself, but a local link needs its name.
   for (const name of hostOs() === 'win32' ? ['claude.exe', 'claude'] : ['claude']) {
-    const local = workspace && join(workspace, '.bin', name);
-    if (local && existsSync(local)) return local;
+    // the workspace's own copy (.studio/bin, from setup's Install everything), or one linked into .bin by hand
+    for (const d of ['.studio/bin', '.bin']) { const local = workspace && join(workspace, d, name); if (local && existsSync(local)) return local; }
   }
   // The native installer puts claude in ~/.local/bin, which a studio started from a launcher may not have on PATH.
   const home = env.HOME ?? env.USERPROFILE;
@@ -68,8 +68,8 @@ const draftVoiceCheck = (os: Os, env: NodeJS.ProcessEnv): SetupCheck => {
 
 /** Machine checks. `claude` is passed in so the caller can cache it (it takes a second). */
 export const machineChecks = (claude: ClaudeStatus, env = process.env, os: Os = hostOs()): SetupCheck[] => {
-  const git = run('git', ['--version']);
-  const ffmpeg = run('ffmpeg', ['-version']);
+  const git = run('git', ['--version'], env);
+  const ffmpeg = run('ffmpeg', ['-version'], env);
   const python = pythonCmd(env);
   const node = process.versions.node;
   const token = !!(env.GITHUB_PACKAGES_TOKEN || env.NODE_AUTH_TOKEN);

@@ -47,7 +47,7 @@ export function Setup({channel}: {channel?: string}) {
     });
   };
   const chans = ws?.channels ?? [];
-  const missing = setup?.checks.filter((c) => !c.ok) ?? [];
+  const missing = setup?.checks.filter((c) => !c.ok && c.id !== 'claude-login') ?? [];
 
   return (
     <main className="page">
@@ -57,7 +57,7 @@ export function Setup({channel}: {channel?: string}) {
           {SECTIONS.map(([k, t]) => <a key={k} href={`#/_setup${channel ? `/${encodeURIComponent(channel)}` : ''}`} aria-current={sec === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setSec(k); localStorage.setItem('setup-section', k); }}>{t}</a>)}
         </nav>
         <div className="setup-body">
-          {!s && (sec === 'models' || sec === 'keys') ? <section className="panel"><span className="muted"><span className="dot live" /> Loading…</span></section> : null}
+          {!s && channel && (sec === 'models' || sec === 'keys') ? <section className="panel"><span className="muted"><span className="dot live" /> Loading…</span></section> : null}
 
       {sec === 'models' ? (<>
       {s ? (
@@ -88,10 +88,10 @@ export function Setup({channel}: {channel?: string}) {
       </>) : null}
 
       {sec === 'keys' ? (<>
+      <ClaudeSignIn setup={setup} onChange={setSetup} />
       {s ? (
         <section className="panel">
           <h2>Keys and accounts</h2>
-          <div className="kv"><span>Anthropic (Claude Code)</span><span className="muted">{s.accounts.claude}</span></div>
           <div className="kv"><span>OpenAI / ChatGPT (Codex)</span><span className="muted">{s.accounts.codex}</span></div>
           <div className="kv"><span>Google (Antigravity)</span><span className="muted">{s.accounts.agy}</span></div>
           {s.keys.map((k) => <KeyRow key={k.name} channel={channel!} name={k.name} label={k.label} set={k.set} from={k.from} onSaved={(keys) => setS({...s, keys})} />)}
@@ -104,7 +104,7 @@ export function Setup({channel}: {channel?: string}) {
       <section className="panel">
         <h2>This computer</h2>
         {!setup ? <span className="muted">Checking…</span> : missing.length === 0 ? <span className="muted">Everything the studio needs is installed.</span> : null}
-        {setup?.checks.map((c) => (
+        {setup?.checks.filter((c) => c.id !== 'claude-login').map((c) => (
           <div key={c.id} className="check">
             <span className={`dot${c.ok ? '' : c.required ? ' red' : ''}`} style={{marginTop: 7}} />
             <span style={{display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0}}>
@@ -362,5 +362,32 @@ export function ChannelPage({channel}: {channel?: string}) {
         </div>
       </div>
     </main>
+  );
+}
+
+/** Claude, for the whole studio (not per channel): Claude Code's own sign-in, on your Claude plan. */
+function ClaudeSignIn({setup, onChange}: {setup: SetupInfo | null; onChange: (s: SetupInfo) => void}) {
+  const {toast} = useStudio();
+  const [waiting, setWaiting] = useState(false);
+  const inst = setup?.checks.find((c) => c.id === 'claude');
+  const login = setup?.checks.find((c) => c.id === 'claude-login');
+  const signIn = async () => {
+    try {
+      const r = await api.claudeLogin();
+      if (r.signedIn) { onChange(await api.setup(true)); return; }
+      setWaiting(true);
+      for (let i = 0; i < 60; i++) { await new Promise((ok) => setTimeout(ok, 4000)); const st = await api.setup(true); if (st.checks.find((c) => c.id === 'claude-login')?.ok) { onChange(st); toast('Signed in to Claude'); break; } }
+    } catch (e) { toast(errText(e), true); }
+    setWaiting(false);
+  };
+  return (
+    <section className="panel">
+      <h2>Claude</h2>
+      <p className="muted" style={{margin: 0}}>The studio's chat runs on Claude Code with your Claude plan, so there is no per-message bill.</p>
+      <div className="kv">
+        <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>Claude account<span className="muted" style={{fontSize: 12}}>{!setup ? 'Checking…' : !inst?.ok ? 'Claude Code is not installed: press Install everything on the studio setup page' : login?.ok ? login.detail : waiting ? 'A Terminal window opened on the studio computer: sign in in the browser it opens' : 'Not signed in'}</span></span>
+        {setup && inst?.ok && !login?.ok ? <button className="btn sm" disabled={waiting} onClick={signIn}>{waiting ? 'Waiting for sign-in…' : 'Sign in to Claude'}</button> : setup && login?.ok ? <span className="muted">Signed in</span> : null}
+      </div>
+    </section>
   );
 }
