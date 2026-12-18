@@ -17,6 +17,7 @@ in a channel repo.
 | `vp explainer sheet <slug>` | 16 frames on one image, for checking before anyone watches | free |
 | `vp explainer build <slug> [--draft]` | the video and its captions; `--draft` is half size and fast | free (this computer) |
 | `vp explainer shorts <slug> [--only <id>]` | vertical Shorts from `shorts/cuts.json`, hook and captions burned in; `focus` is one x (0–1) or keyframes `[[s, x], ...]` for a panning crop; `"frame": "fit"` (optional `"box": [x, y, w, h]`, `"bg": [r, g, b]`) shows the whole picture across the width instead, with the hook above it for the whole cut and the captions below it (for wide pictures whose labels a 9:16 crop would cut) | free |
+| `vp beats <audio>` | the soundtrack's beat grid; picking a track stores it and the build puts cuts on the beat ([beats.md](beats.md)) | free |
 | `vp explainer setup` | the render engine's Python (Pillow) in a private folder, once | free |
 
 The studio runs `voice --confirm` and the uploads itself, only when you pick or click. Claude's permissions refuse
