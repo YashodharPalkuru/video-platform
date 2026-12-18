@@ -54,6 +54,9 @@ import {readIdeas, writeIdeas} from '../src/ideas/store';
 import {scout as scoutIdeas} from '../src/ideas/scout';
 import {checkAccess, lanAddresses, lanToken, lanTokenFile, pairCookie, pairOk, serveCommand, tailscaleInfo, type RemoteMode, type TailscaleInfo} from '../src/host/remote';
 import {isInside} from '../src/host/os';
+import {loadStylesLenient} from '../src/styles/library';
+import {suggestStyles, topicGuests} from '../src/styles/suggest';
+import type {Style} from '../src/styles/spec';
 import {renderSVG, renderUnicodeCompact} from 'uqr';
 import type {Channel} from '../src/schema/channel';
 import {MODULES} from '../src/modules.gen';
@@ -348,6 +351,12 @@ const serveFile = (req: IncomingMessage, res: ServerResponse, file: string) => {
 };
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
+/** A style as the gallery lists it (StyleSummary in api-types). */
+const styleSummary = (e: {id: string; spec: Style; problems: string[]}) => ({
+  id: e.id, title: e.spec.title, summary: e.spec.summary, ...(e.spec.family ? {family: e.spec.family} : {}), bestFor: e.spec.bestFor, needs: e.spec.needs, uses: e.spec.uses,
+  render: e.spec.render, palette: Object.values(e.spec.palette ?? {}).slice(0, 6), signatures: e.spec.signatures.map((x) => ({id: x.id, fits: x.fits})),
+  ...(e.spec.preview ? {preview: e.spec.preview} : {}), problems: e.problems,
+});
 /** Jobs a channel panel starts (no video): kept under this name in out/studio/jobs/. */
 const CHANNEL_JOBS = '_channel';
 /** Jobs started from a module panel: when they end Claude gets a note, not a turn (a dry run should not spend plan quota). */
@@ -793,6 +802,35 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       if (typeof b.text !== 'string' || !b.text.trim()) throw new HttpError(400, 'the template is empty');
       saveTemplate(WS_DIR, id, b.text);
       return send(res, 200, readTemplate(WS_DIR, id));
+    }
+  }
+  // Styles (the platform's library, templates/styles/<id>/): the gallery, one style, its preview files, and the suggester.
+  if (parts[1] === 'styles') {
+    const id = parts[2];
+    const {styles, broken} = loadStylesLenient(PLATFORM);
+    if (!id && req.method === 'GET') return send(res, 200, {styles: [...styles.map(styleSummary), ...broken.map((b) => ({id: b.id, title: b.id, summary: '', bestFor: [], needs: [], uses: [], render: 'scenes', palette: [], signatures: [], problems: [], broken: b.error}))]});
+    if (id === 'suggest' && !parts[3] && req.method === 'POST') {
+      const b = await readBody(req);
+      const topic = typeof b.topic === 'string' ? b.topic.slice(0, 2000) : '';
+      if (!topic.trim()) throw new HttpError(400, 'say what the video is about');
+      const specs = styles.map((x) => x.spec);
+      const r = suggestStyles(specs, {topic});
+      const top = r.base.filter((x) => x.score > 0);
+      return send(res, 200, {base: top.slice(0, 3), guests: topicGuests(specs, topic, top[0]?.id)});
+    }
+    const entry = styles.find((x) => x.id === id);
+    if (id && !entry) throw new HttpError(404, `no style ${id}`);
+    if (entry && parts[3] === 'file' && req.method === 'GET') {
+      // only the style's own preview files: a poster or clip inside templates/styles/<id>/
+      const rel = url.searchParams.get('p') ?? '';
+      const file = resolve(entry.dir, rel);
+      if (!/\.(png|jpe?g|webp|gif|mp4|webm)$/i.test(rel) || !isInside(entry.dir, file) || file === entry.dir) throw new HttpError(400, 'not a preview file');
+      if (!existsSync(file)) throw new HttpError(404, 'no such preview');
+      return serveFile(req, res, file);
+    }
+    if (entry && !parts[3] && req.method === 'GET') {
+      const md = join(entry.dir, 'style.md');
+      return send(res, 200, {...styleSummary(entry), spec: entry.spec, text: existsSync(md) ? readFileSync(md, 'utf8') : ''});
     }
   }
   // Setup › Storage: where finished videos' renders go, and each video's share of this computer's disk.

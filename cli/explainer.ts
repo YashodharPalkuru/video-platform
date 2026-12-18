@@ -1,7 +1,7 @@
 /**
  * The explainer tools: the boring, exact work under the studio's chat (Claude decides, these do).
  *   vp explainer status <slug> [--json]          which steps are done (the studio's left rail)
- *   vp explainer style <slug> [--use <id>] [--update]    the styles (templates/styles): list, or pick one for this video
+ *   vp explainer style <slug> [--use <id>] [--update] [--suggest] the styles (templates/styles): list, or pick one for this video
  *   vp explainer format <slug> [--use <id>]     the formats (templates/formats): list, or pick one for this video
  *   vp explainer check <slug>                    shots.json against its schema and files
  *   vp explainer sample "<text>" --voice <id> --out <file.mp3> [--model eleven_v4 --voice-lang te]   a short voice sample (≤ 300 characters)
@@ -38,7 +38,9 @@ import {explainerFiles} from '../src/explainer/files';
 import {ShotList, shotProblems} from '../src/explainer/shots';
 import {narrationKey, stepViews} from '../src/explainer/progress';
 import {loadFormats, loadStyles} from '../src/styles/library';
-import type {Style} from '../src/styles/spec';
+import {Format, type Style} from '../src/styles/spec';
+import type {Intent} from '../src/styles/intents';
+import {suggestionLines, suggestStyles} from '../src/styles/suggest';
 import {guestProblems} from '../src/styles/guests';
 import {loadCards} from '../src/shots/library';
 import {shotCardProblems} from '../src/shots/check';
@@ -266,6 +268,19 @@ switch (sub) {
     const use = arg('use');
     const kind = sub === 'style' || (use && !formats.some((x) => x.id === use) && styles.some((x) => x.id === use)) ? 'style' : 'format';
     const curOf = (p: string) => { try { return readJson(p).id as string; } catch { return undefined; } };
+    if (kind === 'style' && flag('suggest')) {
+      // Which style fits this video: the topic (brief.md, the picked topic) and, once there is one, the shot list.
+      const picks = (() => { try { return readJson(f.picks) as {topic?: {title?: string}}; } catch { return {}; } })();
+      const brief = existsSync(f.brief) ? readFileSync(f.brief, 'utf8') : '';
+      const topic = [picks.topic?.title, brief.slice(0, 2000)].filter(Boolean).join('\n') || slug.replace(/-/g, ' ');
+      const shots = existsSync(f.shots) ? (readJson(f.shots).shots as {id: string; line: string; intent?: Intent}[]).map((s) => ({id: s.id, line: s.line, intent: s.intent})) : undefined;
+      const fmt = (() => { try { return Format.parse(readJson(f.format)); } catch { return formats.find((x) => x.id === 'explainer')?.spec; } })();
+      const specs = styles.map((x) => x.spec);
+      console.log(`${slug}: ${shots ? `topic and ${shots.length} shots` : 'topic only (no shots.json yet)'}${curOf(f.style) ? `; base style now ${curOf(f.style)}` : ''}\n`);
+      console.log(suggestionLines(specs, suggestStyles(specs, {topic, shots, format: fmt, current: curOf(f.style)})).join('\n'));
+      console.log(`\nPick one: vp explainer style ${slug} --use <id>; a guest is "style": "<id>" on that shot in shots.json.`);
+      break;
+    }
     if (!use) {
       const list = kind === 'style' ? styles : formats, cur = curOf(kind === 'style' ? f.style : f.format);
       for (const x of list) console.log(`${x.id === cur ? '*' : ' '} ${x.id.padEnd(10)} ${x.spec.title}: ${x.spec.summary}`);

@@ -3,6 +3,7 @@
  * The app is chat-first: one Claude session per video does the work; the owner picks at taste steps.
  */
 import type {StepView} from '../explainer/progress';
+import type {Style} from '../styles/spec';
 export type {StepView} from '../explainer/progress';
 
 /** One option on a pick card. Paths are relative to the video folder. */
@@ -162,6 +163,12 @@ export type StorageInfo = {
 /** Templates (workspace level, templates/<id>/template.md). */
 export type TemplateSummary = {id: string; title: string; summary: string; updated: number; previews: string[]; from?: string};
 export type Template = TemplateSummary & {text: string};
+/** Styles (platform library, templates/styles/<id>/): the studio's Styles gallery. Read-only. */
+export type StyleSummary = {id: string; title: string; summary: string; family?: string; bestFor: string[]; needs: string[]; uses: ('video' | 'scene' | 'title')[];
+  render: 'scenes' | 'painted' | 'hybrid'; palette: string[]; signatures: {id: string; fits: string}[]; preview?: {video?: string; poster: string}; problems: string[]; broken?: string};
+export type StyleDetail = StyleSummary & {spec: Style; text: string};
+/** POST /api/styles/suggest {topic}: base styles ranked, the top ones with a reason; guest styles that fit a part of it. */
+export type StyleSuggestions = {base: {id: string; score: number; why: string}[]; guests: {id: string; need: string; why: string}[]};
 
 /** Setup › Keys and accounts: plan or API key for each AI company (never the key itself). */
 export type AiKeyInfo = {id: 'anthropic' | 'openai' | 'google'; label: string; plan: string; console: string; mode: 'plan' | 'key'; keySet: boolean};

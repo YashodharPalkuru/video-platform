@@ -8,7 +8,7 @@
  * the split. Browser-safe: zod only.
  */
 import {z} from 'zod';
-import {INTENT_IDS, MOVE_IDS, type Intent} from './intents';
+import {INTENT_IDS, MOVE_IDS, NEED_IDS, STYLE_FAMILIES, type Intent, type Need} from './intents';
 
 const Intent = z.enum(INTENT_IDS as [Intent, ...Intent[]]);
 const Move = z.enum(MOVE_IDS as [string, ...string[]]);
@@ -50,6 +50,15 @@ export const Style = z.object({
   bridges: z.array(z.object({id: z.string(), how: z.string().min(1)})).default([]),
   /** The style's signature scenes: ready-made moments a guest shot can call, each with the content it fits. */
   signatures: z.array(z.object({id: Id, fits: z.string().min(1), intents: z.array(Intent).min(1), how: z.string().min(1)})).default([]),
+  /** The gallery shelf it sits on, by what the picture looks like. */
+  family: z.enum(STYLE_FAMILIES).optional(),
+  /** What content it is best for, in plain words ("a place on Earth", "how a machine works inside"). The style
+   *  suggester matches a video's topic and shot lines against these, and the gallery shows them under the name. */
+  bestFor: z.array(z.string().min(3)).default([]),
+  /** Content needs it serves, from NEEDS: the suggester's tags. */
+  needs: z.array(z.enum(NEED_IDS as [Need, ...Need[]])).default([]),
+  /** A short look at the style: a 5 s looping clip and a poster still, files inside the style's folder. */
+  preview: z.object({video: z.string().min(1).optional(), poster: z.string().min(1)}).optional(),
 }).strict();
 export type Style = z.infer<typeof Style>;
 
