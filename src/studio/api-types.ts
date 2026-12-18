@@ -4,6 +4,7 @@
  */
 import type {StepView} from '../explainer/progress';
 import type {Style} from '../styles/spec';
+import type {StyleAudit} from '../styles/audit';
 export type {StepView} from '../explainer/progress';
 
 /** One option on a pick card. Paths are relative to the video folder. */
@@ -165,9 +166,11 @@ export type TemplateSummary = {id: string; title: string; summary: string; updat
 export type Template = TemplateSummary & {text: string};
 /** Styles (platform library, templates/styles/<id>/): the studio's Styles gallery. Read-only. */
 export type StyleSummary = {id: string; title: string; summary: string; family?: string; bestFor: string[]; needs: string[]; uses: ('video' | 'scene' | 'title')[];
-  render: 'scenes' | 'painted' | 'hybrid'; palette: string[]; signatures: {id: string; fits: string}[]; preview?: {video?: string; poster: string}; problems: string[]; broken?: string};
+  render: 'scenes' | 'painted' | 'hybrid'; palette: string[]; signatures: {id: string; fits: string}[]; preview?: {video?: string; poster: string}; problems: string[]; broken?: string;
+  /** The auditor's score (src/styles/audit.ts) and its first fix. */
+  audit?: {score: number; top?: string}};
 /** clips: the library scenes that have a preview clip (templates/styles/<id>/previews/<scene>.mp4). */
-export type StyleDetail = StyleSummary & {spec: Style; text: string; clips: string[]};
+export type StyleDetail = StyleSummary & {spec: Style; text: string; clips: string[]; audit?: StyleAudit};
 /** POST /api/styles/suggest {topic}: base styles ranked, the top ones with a reason; guest styles that fit a part of it. */
 export type StyleSuggestions = {base: {id: string; score: number; why: string}[]; guests: {id: string; need: string; why: string}[]};
 

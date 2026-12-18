@@ -56,6 +56,14 @@ Section names are `factcheck.sections` when the channel sets them; these are the
 
 Every 60-90 s something must turn: a catch, a question, a number reveal, a story beat.
 
+## Style and format (when the video has them)
+
+When the video folder has `format.json` + `format.md` and `style.json` + `style.md` (platform `docs/styles.md`), read them before writing. The **format** sets the sections, their share of the length and the pace (`pace.wpm`, the most seconds a picture stays still, how many breaths); its sections replace the skeleton above, and the channel's `factcheck.sections` and playbook still win where they differ. The **style** decides how each line looks, so the script never names a look, a colour or a camera move.
+
+- **Write each line for its intent.** Every shot is for one thing: establish (where we are), focus (look at this part), reveal (what was hidden), context (how big, where it fits), cause (this leads to that), compare (two things side by side), count (one, two, three), punchline (the one hard hit), breath (let it land), section (a new part begins). The format's section lists the intents it uses most. A count line names the items in order; a compare line names both sides in parallel words; a reveal line holds back the answer until its last words; a punchline is short and comes once; a breath line is short or silent, right after a big moment.
+- **Leave room for the style's signature moments.** Read the style's `signatures` (each with the content it fits, e.g. one big word or number said aloud, two things to compare). Give at least one line the shape a signature needs, and keep a breath after the punchline.
+- **On-screen words obey the format's reading rules** (`format.text`): a piece of text holds at least its characters / `cps` + `hold` seconds, subtitles at least `minimum` s and the spoken line + 0.6 s, titles `title` s. If a keyword cannot hold that long inside its line, shorten the keyword or lengthen the line. Only words and numbers from the line or the claims go on screen.
+
 ## Sentence rules
 
 1. ~55% of sentences ≤10 words (`factcheck.shortSentenceShare`). Follow a dense sentence with a 2-5 word punch.
@@ -80,6 +88,7 @@ The beat sheet is the narration's source of truth: the Voice step reads it strai
 | Scene id | Section prefix (`cold-`, `primer-`, `problem-`, `mech-`, `hist-`, `twist-`, `big-`, `close-`) + two digits; publish builds chapters from them |
 | Narration | The line with its markers. Physical numbers as `{q:key}` (each language speaks its own units, `channel.yaml units`) |
 | Picture | The idea the picture must show |
+| Intent | When the video has a format: the shot's intent, from its section's list |
 | On-screen text | ≤ `factcheck.screenWords` (default 6) words, never a copy of the narration; quantities show both unit systems when the channel's languages differ |
 | Claim | Claim id behind any number |
 
@@ -101,6 +110,7 @@ List the quantities once under the table (`key: value unit, claim id`). Stop the
 | 10 | Short-sentence share in range; no banned words; units per channel |
 | 11 | No line or distinctive phrase copied from reference channels |
 | 12 | Beat sheet: every narration sentence covered; one marker per clause and every clause picturable; scene ids carry section prefixes; on-screen text within the word limit, both unit systems where needed |
+| 13 | With a format and style: sections and pace from the format; every row has an intent; a line shaped for at least one style signature; on-screen text within `format.text` holds |
 
 ## Human gate
 

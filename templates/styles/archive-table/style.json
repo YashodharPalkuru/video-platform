@@ -89,6 +89,9 @@
   "feel": {
     "ease": "in-out",
     "maxSpeed": 0.12,
+    "hold": 2,
+    "zoom": "eased",
+    "minLine": 6,
     "notes": "Quiet and precise. Smooth curves with no overshoot; the magnifier lands with a short ease-out and lifts the same way; holds are for reading, speed lives only in glides."
   },
   "transitions": [

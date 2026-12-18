@@ -93,6 +93,9 @@
   "feel": {
     "ease": "out",
     "maxSpeed": 0.2,
+    "hold": 1.5,
+    "zoom": "eased",
+    "minLine": 10,
     "notes": "Pen tips move steadily, slowing at stations, never stopping mid-segment. Stops pop with a small overshoot and a ring; interchanges land with weight. Built geometry, labels, the paper and its light never move."
   },
   "transitions": [

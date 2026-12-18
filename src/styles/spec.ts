@@ -34,8 +34,16 @@ export const Style = z.object({
   fps: z.number().int().min(12).max(60).default(30),
   /** Camera grammar: one answer per shot intent, a move plus how it looks in this medium. */
   camera: z.record(Intent, z.object({move: Move, how: z.string().min(1)})),
-  /** How motion feels: the easing every move uses, and the fastest a move may run (share of the frame per second). */
-  feel: z.object({ease: z.enum(['in-out', 'out', 'linear', 'overshoot', 'stepped']), maxSpeed: z.number().min(0.02).max(3).default(0.25), notes: z.string().optional()}),
+  /** How motion feels: the easing every move uses, and the fastest a move may run (share of the frame per second).
+   *  Optional (FEEL_DEFAULTS when missing): `hold`, the fewest seconds a key reading, lock-on or landed label stays
+   *  still enough to read; `zoom`, how scale changes ('log-even': the same time for every doubling, for dives across
+   *  orders of magnitude; 'eased': one eased push or pull); `minLine`, the thinnest line that carries meaning, in px at
+   *  1080p (decoration may be thinner). */
+  feel: z.object({
+    ease: z.enum(['in-out', 'out', 'linear', 'overshoot', 'stepped']), maxSpeed: z.number().min(0.02).max(3).default(0.25),
+    hold: z.number().min(0.5).max(10).optional(), zoom: z.enum(['log-even', 'eased']).optional(), minLine: z.number().min(1).max(40).optional(),
+    notes: z.string().optional(),
+  }),
   /** The style's own transitions, made from the medium (a page turn, a lamp flare), never a default fade. */
   transitions: z.array(z.object({id: z.string(), how: z.string()})).min(1),
   sound: z.object({sfx: z.string(), instruments: z.string(), ambience: z.string().optional()}),
@@ -65,6 +73,8 @@ export const Style = z.object({
   preview: z.object({video: z.string().min(1).optional(), poster: z.string().min(1)}).optional(),
 }).strict();
 export type Style = z.infer<typeof Style>;
+/** What a style's `feel` means when it leaves the optional fields out. */
+export const FEEL_DEFAULTS = {hold: 1.5, zoom: 'eased', minLine: 6} as const;
 
 export const Format = z.object({
   id: Id,

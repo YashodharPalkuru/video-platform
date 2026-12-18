@@ -4,8 +4,9 @@
  * style never reaches a video. Node only (fs).
  */
 import {existsSync, readdirSync, readFileSync} from 'node:fs';
-import {join} from 'node:path';
+import {join, relative, sep} from 'node:path';
 import {Format, formatProblems, Style, styleProblems} from './spec';
+import {auditAll, type AuditInput, type StyleAudit} from './audit';
 
 export type Entry<T> = {id: string; dir: string; spec: T; problems: string[]};
 
@@ -36,3 +37,16 @@ export const loadFormats = (platform: string): Entry<Format>[] => load(formatsDi
 
 /** Steps a video skips: the union of its style's and its format's. */
 export const skippedSteps = (style?: {skip?: string[]}, format?: {skip?: string[]}) => [...new Set([...(style?.skip ?? []), ...(format?.skip ?? [])])];
+
+/** Files inside a style folder (relative, '/'-separated), skipping node_modules and dot folders. */
+const filesIn = (dir: string, root = dir): string[] => readdirSync(dir, {withFileTypes: true}).flatMap((e) =>
+  e.name.startsWith('.') || e.name === 'node_modules' ? [] : e.isDirectory() ? filesIn(join(dir, e.name), root) : [relative(root, join(dir, e.name)).split(sep).join('/')]);
+/** What the auditor (src/styles/audit.ts) reads for one style: its spec, style.md, file list and own code. */
+export const auditInput = (e: Entry<Style>): AuditInput => {
+  const files = filesIn(e.dir);
+  const md = existsSync(join(e.dir, 'style.md')) ? readFileSync(join(e.dir, 'style.md'), 'utf8') : '';
+  const code = files.filter((f) => /^(kit|project\/src)\/.*\.(tsx?|jsx?|mjs)$/.test(f)).map((f) => readFileSync(join(e.dir, f), 'utf8')).join('\n');
+  return {spec: e.spec, md, files, code};
+};
+/** Audit every style in the library against the others. */
+export const auditStyles = (entries: Entry<Style>[]): StyleAudit[] => auditAll(entries.map(auditInput));

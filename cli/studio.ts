@@ -54,7 +54,8 @@ import {readIdeas, writeIdeas} from '../src/ideas/store';
 import {scout as scoutIdeas} from '../src/ideas/scout';
 import {checkAccess, lanAddresses, lanToken, lanTokenFile, pairCookie, pairOk, serveCommand, tailscaleInfo, type RemoteMode, type TailscaleInfo} from '../src/host/remote';
 import {isInside} from '../src/host/os';
-import {loadStylesLenient} from '../src/styles/library';
+import {auditStyles, loadStylesLenient} from '../src/styles/library';
+import {topFixes, type StyleAudit} from '../src/styles/audit';
 import {suggestStyles, topicGuests} from '../src/styles/suggest';
 import type {Style} from '../src/styles/spec';
 import {renderSVG, renderUnicodeCompact} from 'uqr';
@@ -352,10 +353,11 @@ const serveFile = (req: IncomingMessage, res: ServerResponse, file: string) => {
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
 /** A style as the gallery lists it (StyleSummary in api-types). */
-const styleSummary = (e: {id: string; spec: Style; problems: string[]}) => ({
+const styleSummary = (e: {id: string; spec: Style; problems: string[]}, a?: StyleAudit) => ({
   id: e.id, title: e.spec.title, summary: e.spec.summary, ...(e.spec.family ? {family: e.spec.family} : {}), bestFor: e.spec.bestFor, needs: e.spec.needs, uses: e.spec.uses,
   render: e.spec.render, palette: Object.values(e.spec.palette ?? {}).slice(0, 6), signatures: e.spec.signatures.map((x) => ({id: x.id, fits: x.fits})),
   ...(e.spec.preview ? {preview: e.spec.preview} : {}), problems: e.problems,
+  ...(a ? {audit: {score: a.score, ...(topFixes(a, 1)[0] ? {top: topFixes(a, 1)[0].fix} : {})}} : {}),
 });
 /** Jobs a channel panel starts (no video): kept under this name in out/studio/jobs/. */
 const CHANNEL_JOBS = '_channel';
@@ -808,7 +810,9 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
   if (parts[1] === 'styles') {
     const id = parts[2];
     const {styles, broken} = loadStylesLenient(PLATFORM);
-    if (!id && req.method === 'GET') return send(res, 200, {styles: [...styles.map(styleSummary), ...broken.map((b) => ({id: b.id, title: b.id, summary: '', bestFor: [], needs: [], uses: [], render: 'scenes', palette: [], signatures: [], problems: [], broken: b.error}))]});
+    // The auditor reads every style's files: only for the gallery and a style's page, not for each preview file.
+    const audited = () => new Map(auditStyles(styles).map((a) => [a.id, a]));
+    if (!id && req.method === 'GET') { const audits = audited(); return send(res, 200, {styles: [...styles.map((e) => styleSummary(e, audits.get(e.id))), ...broken.map((b) => ({id: b.id, title: b.id, summary: '', bestFor: [], needs: [], uses: [], render: 'scenes', palette: [], signatures: [], problems: [], broken: b.error}))]}); }
     if (id === 'suggest' && !parts[3] && req.method === 'POST') {
       const b = await readBody(req);
       const topic = typeof b.topic === 'string' ? b.topic.slice(0, 2000) : '';
@@ -831,7 +835,8 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
     if (entry && !parts[3] && req.method === 'GET') {
       const md = join(entry.dir, 'style.md');
       const clips = (entry.spec.library?.scenes ?? []).filter((sc) => existsSync(join(entry.dir, 'previews', `${sc}.mp4`)));
-      return send(res, 200, {...styleSummary(entry), spec: entry.spec, text: existsSync(md) ? readFileSync(md, 'utf8') : '', clips});
+      const audits = audited();
+      return send(res, 200, {...styleSummary(entry, audits.get(entry.id)), spec: entry.spec, text: existsSync(md) ? readFileSync(md, 'utf8') : '', clips, audit: audits.get(entry.id)});
     }
   }
   // Setup › Storage: where finished videos' renders go, and each video's share of this computer's disk.

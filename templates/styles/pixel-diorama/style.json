@@ -93,6 +93,9 @@
   "feel": {
     "ease": "in-out",
     "maxSpeed": 0.15,
+    "hold": 1.5,
+    "zoom": "eased",
+    "minLine": 6,
     "notes": "Sprites step, everything else glides: walk cycles and pose changes are stepped drawings, while the camera, light, fog and focus move smoothly every frame. The set never moves; only impact shakes the world."
   },
   "transitions": [

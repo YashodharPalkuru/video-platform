@@ -2,6 +2,20 @@
   "id": "painted",
   "title": "Painted pictures",
   "summary": "Each shot is a painted image with labels and a slow camera move. You pick a look, then the images are painted.",
+  "family": "painted",
+  "bestFor": [
+    "a real place or landscape with a mood",
+    "history told as scenes",
+    "a long journey through places",
+    "something too big, old or rich in texture to draw in code"
+  ],
+  "needs": [
+    "place",
+    "past",
+    "journey",
+    "mood",
+    "world"
+  ],
   "render": "painted",
   "skip": [],
   "scenes": false,
@@ -30,7 +44,7 @@
     },
     "compare": {
       "move": "locked",
-      "how": "Two pictures side by side, held"
+      "how": "Two pictures side by side at the same scale, held; a thin divider draws between them and one label lands on each"
     },
     "count": {
       "move": "locked",
@@ -38,7 +52,7 @@
     },
     "punchline": {
       "move": "crash",
-      "how": "Quick push to the key detail"
+      "how": "Quick push to the key detail, the one hit of the video; it lands and holds"
     },
     "breath": {
       "move": "drift",
@@ -52,6 +66,9 @@
   "feel": {
     "ease": "in-out",
     "maxSpeed": 0.08,
+    "hold": 2.5,
+    "zoom": "eased",
+    "minLine": 6,
     "notes": "Slow and smooth; the picture carries the shot."
   },
   "transitions": [
@@ -79,7 +96,10 @@
   "pitfalls": [
     "Wrong science in a generated picture: draw diagrams as overlays instead",
     "The same push on every shot",
-    "Labels on busy parts of the picture"
+    "Labels on busy parts of the picture",
+    "A move faster than a slow push (the punchline excepted): the eye has nothing to hold on to",
+    "Labels under 40 px, more than one new label per beat, or a label taken off before it has been read",
+    "Zooming so far in that the painting turns to mush: stop where the brushwork still reads"
   ],
   "uses": [
     "video",
@@ -89,7 +109,59 @@
     {
       "id": "frame-dissolve",
       "how": "The painting appears in a frame on the host's ground, the camera pushes through the frame; out the same way in reverse"
+    },
+    {
+      "id": "shape-match",
+      "how": "In: a shape in the host's last frame (a circle, a horizon, a doorway) sits where the same shape is in the painting; the painting dissolves in around it. Out: the reverse, onto the next host shot's shape."
     }
   ],
-  "signatures": []
+  "signatures": [
+    {
+      "id": "slow-push",
+      "fits": "one detail the line names inside a rich picture",
+      "intents": [
+        "focus",
+        "establish"
+      ],
+      "how": "A slow, even push from the whole picture to the detail; the label lands only after the move settles and holds"
+    },
+    {
+      "id": "two-pictures",
+      "fits": "before and after, then and now, two places",
+      "intents": [
+        "compare"
+      ],
+      "how": "Two paintings at the same scale side by side, a divider drawn between them, one label each, held still"
+    },
+    {
+      "id": "reveal-by-light",
+      "fits": "the hidden thing in a scene, the answer, the one figure that matters",
+      "intents": [
+        "reveal",
+        "punchline"
+      ],
+      "how": "The picture starts dimmed; a pool of light grows over the detail as it is named, the rest stays in shadow"
+    },
+    {
+      "id": "wide-pan",
+      "fits": "a chain of events or a journey shown in one wide picture",
+      "intents": [
+        "cause",
+        "context"
+      ],
+      "how": "One wide painting; the camera pans at an even pace from the cause to the effect, a small label at each stop"
+    }
+  ],
+  "fonts": {
+    "display": {
+      "latin": "Fraunces",
+      "devanagari": "Noto Serif Devanagari",
+      "telugu": "Noto Serif Telugu"
+    },
+    "text": {
+      "latin": "Inter",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    }
+  }
 }

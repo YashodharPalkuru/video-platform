@@ -91,6 +91,9 @@
   "feel": {
     "ease": "out",
     "maxSpeed": 0.18,
+    "hold": 2,
+    "zoom": "eased",
+    "minLine": 6,
     "notes": "The data's rhythm is the video's rhythm: marks land on a beat, and to speed up the beat divides rather than the tempo rising. The pencil acts (lifts, lands, hesitates, hurries in dense passages). Rescales click in eased steps."
   },
   "transitions": [

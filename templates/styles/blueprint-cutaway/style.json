@@ -91,6 +91,9 @@
   "feel": {
     "ease": "in-out",
     "maxSpeed": 0.15,
+    "hold": 2,
+    "zoom": "eased",
+    "minLine": 6,
     "notes": "Precise and unhurried, like a plotter. Lifts start fast and settle long with a tiny overshoot; text writes on left to right and wipes off the same way; nothing bounces or fades."
   },
   "transitions": [

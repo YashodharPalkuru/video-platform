@@ -93,6 +93,9 @@
   "feel": {
     "ease": "out",
     "maxSpeed": 0.15,
+    "hold": 1.5,
+    "zoom": "eased",
+    "minLine": 6,
     "notes": "Mechanical and calm: scan lines cross at a steady pace (1-3 s), overlays snap in with a short ease, meters refresh a few times a second. Sensor noise is new every frame; heat moves the way heat moves (plumes waver, cooling is slow). The scale bar and time stamp never move."
   },
   "transitions": [

@@ -93,6 +93,9 @@
   "feel": {
     "ease": "overshoot",
     "maxSpeed": 0.15,
+    "hold": 1.5,
+    "zoom": "eased",
+    "minLine": 6,
     "notes": "Calm camera, springy arrivals. Pieces rise with an overshoot and settle, drop with a squash, pop with a small spring. Growth sits on the music grid: one piece per beat slot, faster by density, not tempo. The projection never changes."
   },
   "transitions": [

@@ -102,8 +102,10 @@ async function add(src: string) {
   const vp = join(dirname(fileURLToPath(import.meta.url)), 'vp.mjs');
   const m = sh(process.execPath, [vp, 'film', '--clip', video, '--json'], 10 * 60_000);
   let measures: string | undefined;
-  try { const j = JSON.parse(m.stdout); measures = Object.entries(j.measures ?? j).filter(([, v]) => typeof v === 'number').map(([k, v]) => `  ${k}: ${Math.round((v as number) * 100) / 100}`).join('\n'); } catch { /* optional */ }
-  writeFileSync(join(dir, 'source.json'), JSON.stringify({title: info.title, channel: info.channel ?? info.uploader, url: info.webpage_url ?? (isUrl ? src : undefined), seconds: Math.round(dur), frameEvery: every, studiedAt: new Date().toISOString()}, null, 1) + '\n');
+  let pace: Record<string, number> | undefined;
+  try { const j = JSON.parse(m.stdout); pace = Object.fromEntries(Object.entries(j.measures ?? j).filter(([, v]) => typeof v === 'number').map(([k, v]) => [k, Math.round((v as number) * 100) / 100])); measures = Object.entries(pace).map(([k, v]) => `  ${k}: ${v}`).join('\n'); } catch { /* optional */ }
+  // pace: the measured numbers, kept so `vp styles new --from-study` can copy them into a platform style's notes.
+  writeFileSync(join(dir, 'source.json'), JSON.stringify({title: info.title, channel: info.channel ?? info.uploader, url: info.webpage_url ?? (isUrl ? src : undefined), seconds: Math.round(dur), frameEvery: every, ...(pace && Object.keys(pace).length ? {pace} : {}), studiedAt: new Date().toISOString()}, null, 1) + '\n');
 
   // 5. Claude writes the guide; the video goes.
   console.log('Claude is studying the sheets and the transcript…');

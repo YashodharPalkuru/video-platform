@@ -91,6 +91,9 @@
   "feel": {
     "ease": "overshoot",
     "maxSpeed": 0.25,
+    "hold": 2,
+    "zoom": "log-even",
+    "minLine": 6,
     "notes": "Zooms are smooth and run evenly in log space, so each step of scale takes the same time. The guide acts with a little anticipation, overshoot and settle; rings lock with one small overshoot; numbers roll and land. Subtitles and the corner readout never move."
   },
   "transitions": [

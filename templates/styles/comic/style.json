@@ -2,6 +2,20 @@
   "id": "comic",
   "title": "Comic book",
   "summary": "Every shot is a comic panel Claude draws as code, timed to the voice. No painted images.",
+  "family": "comic",
+  "bestFor": [
+    "a story with people in it, told in a few big moments",
+    "one key word or number that has to land",
+    "a light, friendly explainer of how something came to be",
+    "two things compared side by side"
+  ],
+  "needs": [
+    "character",
+    "compare",
+    "number",
+    "opener",
+    "chapter"
+  ],
   "render": "scenes",
   "skip": [
     "look",
@@ -55,11 +69,11 @@
     },
     "compare": {
       "move": "locked",
-      "how": "Two or three panels side by side, same size, held still"
+      "how": "Two or three panels side by side, same size, held still; the difference letters in on the word, one panel at a time"
     },
     "count": {
       "move": "locked",
-      "how": "Held panel; items ink in one by one on each spoken number"
+      "how": "Held panel; items ink in one by one on each spoken number, the total held at least as long as the feel says"
     },
     "punchline": {
       "move": "crash",
@@ -77,6 +91,9 @@
   "feel": {
     "ease": "out",
     "maxSpeed": 0.2,
+    "hold": 1.5,
+    "zoom": "eased",
+    "minLine": 8,
     "notes": "Pops land on spoken words with a small overshoot; everything else glides. Calm and readable: an explainer first."
   },
   "transitions": [
@@ -111,7 +128,9 @@
     "Too many small panels: fewer, bigger panels",
     "Glows, gradients or colours outside the palette",
     "Text under 40 px or overflowing its panel",
-    "A near-black first frame: open with the panel in place"
+    "A near-black first frame: open with the panel in place",
+    "Pops faster than the words: one pop per spoken beat, and a lettered word held long enough to read",
+    "Red for two things in one video: red means the one idea that matters, every time"
   ],
   "uses": [
     "video",
@@ -140,6 +159,27 @@
         "compare"
       ],
       "how": "Two equal panels, same layout, held still; the difference lettered in red"
+    },
+    {
+      "id": "reading-row",
+      "fits": "a chain of steps or a cause and its effect",
+      "intents": [
+        "cause",
+        "context"
+      ],
+      "how": "Three panels in a row; the camera reads left to right at an even pace, each panel landing as its step is said"
+    },
+    {
+      "id": "ink-count",
+      "fits": "a small count said aloud (up to about six)",
+      "intents": [
+        "count"
+      ],
+      "how": "One held panel; each item inks in on its number with a dry tick, the total lettered last"
     }
-  ]
+  ],
+  "preview": {
+    "video": "previews/big-word.mp4",
+    "poster": "previews/big-word.jpg"
+  }
 }

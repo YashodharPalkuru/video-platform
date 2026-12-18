@@ -88,6 +88,9 @@
   "feel": {
     "ease": "out",
     "maxSpeed": 0.25,
+    "hold": 1.5,
+    "zoom": "eased",
+    "minLine": 8,
     "notes": "Figures and letters move on twos (stepped, like puppets); the camera and sliding words move smoothly and stop dead on a beat. No bounce, no dissolves."
   },
   "transitions": [

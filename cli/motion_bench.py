@@ -16,6 +16,11 @@ Method (keep identical to the browser version):
 - Metric A (frozen): a sample changes if frac > 0.01. Longest run with no change; % of time in runs > 2 s.
 - Metric B (beats): event when frac > max(0.02, 2 x median frac over +-10 samples) and the previous sample
   was not an event. Events, s/event, median gap, 5 longest gaps, gaps > 2 s and > 4 s, % of time in gaps > 4 s.
+- Camera motion counts as change for gaps: a steady zoom or pan changes the frame evenly every sample, so no sample
+  stands out from its neighbours and Metric B alone saw a "gap". A sample is camera motion when content pixels
+  (mean |RGB - background| > 60 in either sample) changed on > 2% of the frame and in at least 6 of the 9 tiles of a
+  3x3 grid (motion across the frame, not one object looping). A run of >= 5 such samples (1 s) breaks gaps like a
+  beat does (camera_s = time in such runs). A held frame, a ticking counter or a faint drifting texture does not.
 """
 import json, shutil, statistics, subprocess, sys
 
@@ -28,7 +33,12 @@ def bg_of(fr, w, h):
     return [statistics.median(p[c] for p in border) for c in range(3)]
 
 
-def fracs(path, t0=None, t1=None, content_only=False):
+CAM_FRAC, CAM_TILES, CAM_RUN = 0.02, 6, 5
+
+
+def samples(path, t0=None, t1=None, content_only=False):
+    """Per sample vs the previous: (frac, cam). frac as the method says; cam = content changed on > CAM_FRAC of the
+    frame and in >= CAM_TILES of the 3x3 tiles (a candidate camera-motion sample; runs are judged in camera_flags)."""
     cmd = [shutil.which('ffmpeg') or '/opt/homebrew/bin/ffmpeg', '-v', 'error']
     if t0 is not None: cmd += ['-ss', str(t0)]
     cmd += ['-i', path]
@@ -38,18 +48,39 @@ def fracs(path, t0=None, t1=None, content_only=False):
     n, sz = len(raw) // (W * H * 3), W * H * 3
     frames = [raw[i * sz:(i + 1) * sz] for i in range(n)]
     bgs = [bg_of(f, W, H) for f in frames]
+    tile_px = (W // 3) * (H // 3)
     out = []
     for i in range(1, n):
         a, b = frames[i], frames[i - 1]
         ba, bb = bgs[i], bgs[i - 1]
         ground_changed = not content_only or sum(abs(ba[c] - bb[c]) for c in range(3)) / 3 > 20
-        changed = 0
+        changed, content, tiles = 0, 0, [0] * 9
         for p in range(0, sz, 3):
             if (abs(a[p] - b[p]) + abs(a[p + 1] - b[p + 1]) + abs(a[p + 2] - b[p + 2])) / 3 <= 20: continue
-            if ground_changed or (abs(a[p] - ba[0]) + abs(a[p + 1] - ba[1]) + abs(a[p + 2] - ba[2])) / 3 > 60 \
-                    or (abs(b[p] - bb[0]) + abs(b[p + 1] - bb[1]) + abs(b[p + 2] - bb[2])) / 3 > 60:
-                changed += 1
-        out.append(changed / (W * H))
+            is_content = (abs(a[p] - ba[0]) + abs(a[p + 1] - ba[1]) + abs(a[p + 2] - ba[2])) / 3 > 60 \
+                or (abs(b[p] - bb[0]) + abs(b[p + 1] - bb[1]) + abs(b[p + 2] - bb[2])) / 3 > 60
+            if ground_changed or is_content: changed += 1
+            if is_content:
+                content += 1
+                px = p // 3
+                tiles[min(2, (px // W) * 3 // H) * 3 + min(2, (px % W) * 3 // W)] += 1
+        cam = content / (W * H) > CAM_FRAC and sum(1 for t in tiles if t / tile_px > 0.005) >= CAM_TILES
+        out.append((changed / (W * H), cam))
+    return out
+
+
+def fracs(path, t0=None, t1=None, content_only=False):
+    return [f for f, _ in samples(path, t0, t1, content_only)]
+
+
+def camera_flags(cam):
+    """Samples inside a run of >= CAM_RUN camera-motion samples."""
+    out, i = [False] * len(cam), 0
+    while i < len(cam):
+        j = i
+        while j < len(cam) and cam[j]: j += 1
+        if j - i >= CAM_RUN: out[i:j] = [True] * (j - i)
+        i = max(j, i + 1)
     return out
 
 
@@ -59,8 +90,9 @@ def runs(flags):
     return [(m0 * STEP, (m1 - m0) * STEP) for m0, m1 in zip(marks, marks[1:])]
 
 
-def bench(fr, frozen_over=None, gap_over=None):
+def bench(fr, frozen_over=None, gap_over=None, cam=None):
     T = len(fr) * STEP
+    moving = camera_flags(cam) if cam else [False] * len(fr)
     # A: frozen
     ra = runs([f > 0.01 for f in fr])
     a = {'longest_frozen_s': round(max(g for _, g in ra), 1), 'pct_time_in_frozen_over_2s': round(sum(g for _, g in ra if g > 2) / T * 100),
@@ -71,13 +103,13 @@ def bench(fr, frozen_over=None, gap_over=None):
         win = fr[max(0, i - 10):i + 11]
         e = f > max(0.02, 2 * statistics.median(win)) and not prev
         ev.append(e); prev = e
-    gaps = runs(ev)
+    gaps = runs([e or m for e, m in zip(ev, moving)])
     g = [x for _, x in gaps]
     n = sum(ev)
     b = {'events': n, 's_per_event': round(T / n, 2) if n else None, 'median_gap_s': round(statistics.median(g), 1),
          'longest_gaps': [(round(t, 1), round(x, 1)) for t, x in sorted(gaps, key=lambda z: -z[1])[:5]],
          'gaps_over_2s': sum(1 for x in g if x > 2), 'gaps_over_4s': sum(1 for x in g if x > 4),
-         'pct_time_in_gaps_over_4s': round(sum(x for x in g if x > 4) / T * 100)}
+         'pct_time_in_gaps_over_4s': round(sum(x for x in g if x > 4) / T * 100), 'camera_s': round(sum(moving) * STEP, 1)}
     extra = {}
     if frozen_over is not None: extra['frozen_runs'] = [(round(t, 1), round(x, 1)) for t, x in ra if x > frozen_over]
     if gap_over is not None: extra['gap_runs'] = [(round(t, 1), round(x, 1)) for t, x in gaps if x > gap_over]
@@ -187,5 +219,6 @@ if __name__ == '__main__':
         sys.exit(0)
     runs_at = args.index('--runs') if '--runs' in args else None
     lim = (float(args[runs_at + 1]), float(args[runs_at + 2])) if runs_at is not None else (None, None)
-    r = bench(fracs(path, get('--from'), get('--to'), '--content-only' in args), *lim)
+    smp = samples(path, get('--from'), get('--to'), '--content-only' in args)
+    r = bench([f for f, _ in smp], *lim, cam=[c for _, c in smp])
     print(json.dumps(r) if '--json' in args else '\n'.join(f'{k}: {v}' for k, v in r.items()))

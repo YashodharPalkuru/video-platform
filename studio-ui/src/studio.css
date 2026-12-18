@@ -976,6 +976,13 @@ input[type="datetime-local"].input { color-scheme: light dark; background: var(-
 .sty-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
 .sty-chip { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--sf2); color: var(--ink2); }
 .sty-chip.warm { color: var(--acct); }
+.sty-score { font-variant-numeric: tabular-nums; font-weight: 600; }
+.sty-score.good { background: color-mix(in srgb, #2f9e5b 18%, var(--sf2)); color: color-mix(in srgb, #2f9e5b 70%, var(--ink)); }
+.sty-score.fair { background: color-mix(in srgb, #d39b20 20%, var(--sf2)); color: color-mix(in srgb, #b07d10 75%, var(--ink)); }
+.sty-score.low { background: color-mix(in srgb, #d4553f 20%, var(--sf2)); color: color-mix(in srgb, #c0412b 80%, var(--ink)); }
+.sty-audit { display: grid; gap: 12px; }
+.sty-audit-row { display: flex; flex-direction: column; gap: 4px; }
+.sty-audit-row .sty-list { margin: 0; }
 .sty-head { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 .sty-pre.big { border-radius: 16px; }
 @media (max-width: 900px) { .sty-head { grid-template-columns: 1fr; } }

@@ -84,6 +84,9 @@
   "feel": {
     "ease": "overshoot",
     "maxSpeed": 0.3,
+    "hold": 1.2,
+    "zoom": "eased",
+    "minLine": 8,
     "notes": "Panels ink in fast in the reading direction and their content slams in and settles with a small overshoot. Speed comes from more panels per beat; calm comes from one big panel and a slow push. Lines and lettering boil a few times a second; drawings stay still."
   },
   "transitions": [

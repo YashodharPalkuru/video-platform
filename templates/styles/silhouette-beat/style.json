@@ -89,6 +89,9 @@
   "feel": {
     "ease": "overshoot",
     "maxSpeed": 0.2,
+    "hold": 1.2,
+    "zoom": "eased",
+    "minLine": 8,
     "notes": "Poses snap into place in about four frames with a small overshoot and hold until the next beat. Feet stay planted. The camera is smooth and slow except one whip; the horizon never tilts. Cuts follow sections, not every beat: the beat lives in the poses."
   },
   "transitions": [

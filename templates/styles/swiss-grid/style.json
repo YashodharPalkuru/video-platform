@@ -89,6 +89,9 @@
   "feel": {
     "ease": "in-out",
     "maxSpeed": 0.3,
+    "hold": 1.5,
+    "zoom": "eased",
+    "minLine": 8,
     "notes": "One sharp ease (slow start, fast middle, firm stop) for every snap, linear only for lines being drawn and for the signal element. Durations are note values; arrivals land on beats. No overshoot, no bounce, no fades."
   },
   "transitions": [

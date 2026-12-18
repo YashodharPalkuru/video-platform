@@ -90,6 +90,9 @@
   "feel": {
     "ease": "out",
     "maxSpeed": 0.3,
+    "hold": 1.5,
+    "zoom": "eased",
+    "minLine": 6,
     "notes": "The board never moves, only the camera and the light. Rides are smooth and steady; arrivals are crisp; text appears only by plotting, copper never pops in."
   },
   "transitions": [
