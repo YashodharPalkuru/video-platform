@@ -108,7 +108,7 @@ export const machineChecks = (claude: ClaudeStatus, env = process.env, os: Os = 
 export const scenesChecks = (channels: {name: string; root: string; scenes: ScenesState}[], os: Os = hostOs()): SetupCheck[] =>
   channels.filter((c) => c.scenes.project).map(({name, root, scenes: s}) => {
     const ok = s.installed && s.browser;
-    const detail = ok ? `ready${s.threeD ? ', with 3D' : ''}` : [!s.installed && `${s.missing.length} package${s.missing.length === 1 ? '' : 's'} missing`, !s.browser && "Remotion's browser not downloaded"].filter(Boolean).join(', ');
+    const detail = ok ? `ready${s.threeD ? ', with 3D' : ''}${s.kit ? ', video kit' : ''}` : [!s.installed && `${s.missing.length} package${s.missing.length === 1 ? '' : 's'} missing`, !s.browser && "Remotion's browser not downloaded"].filter(Boolean).join(', ');
     return {id: `scenes:${name}`, label: `${name}: scenes project (Remotion${s.threeD ? ' + 3D' : ''})`, required: false, ok, detail,
       ...(ok ? {} : {fix: 'Run once in a terminal (a few minutes; the browser is about 460 MB):', command: `${os === 'win32' ? `cd /d "${root}"` : `cd ${shQuote(root)}`} && npx vp scenes setup`})};
   });

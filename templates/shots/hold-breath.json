@@ -1,0 +1,36 @@
+{
+  "id": "hold-breath",
+  "title": "Hold",
+  "category": "close",
+  "summary": "Nothing new arrives: the last picture holds with the slowest drift while the idea sinks in.",
+  "intents": [
+    "breath"
+  ],
+  "fits": "Right after a big reveal or the answer.",
+  "length": [
+    1.5,
+    4
+  ],
+  "steps": [
+    {
+      "at": 0,
+      "what": "Last picture stays"
+    },
+    {
+      "at": 0.1,
+      "what": "Only the slowest drift; music comes up a little"
+    }
+  ],
+  "moves": [
+    "drift",
+    "locked"
+  ],
+  "made": "either",
+  "maxPerVideo": 3,
+  "pitfalls": [
+    "Longer than 4 s: it reads as a stall",
+    "New text during the hold"
+  ],
+  "hits": 0,
+  "kit": []
+}

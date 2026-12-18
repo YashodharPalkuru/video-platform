@@ -1,0 +1,52 @@
+{
+  "id": "grid-warp",
+  "title": "Grid warp",
+  "category": "maths",
+  "summary": "A square grid bends under a mapping while a faint copy of the original stays behind, so the change is visible.",
+  "intents": [
+    "reveal",
+    "cause"
+  ],
+  "fits": "Transformations, stretching, distortion, how a lens or a field bends space.",
+  "length": [
+    4,
+    9
+  ],
+  "steps": [
+    {
+      "at": 0,
+      "what": "Square grid with a ghost copy and one shape on it"
+    },
+    {
+      "at": 0.2,
+      "what": "The grid bends, step by step, the shape with it"
+    },
+    {
+      "at": 0.75,
+      "what": "The formula appears in a corner card"
+    },
+    {
+      "at": 0.9,
+      "what": "Hold the bent grid"
+    }
+  ],
+  "moves": [
+    "locked",
+    "drift"
+  ],
+  "made": "scene",
+  "kit": [
+    "video-math/WarpGrid",
+    "video-math/VectorPlane"
+  ],
+  "maxPerVideo": 1,
+  "pitfalls": [
+    "Warp too fast to follow: one step per spoken clause",
+    "No ghost grid: nothing to compare against"
+  ],
+  "example": {
+    "intent": "reveal",
+    "scene": "GridWarp"
+  },
+  "hits": 0
+}

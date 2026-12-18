@@ -1,0 +1,51 @@
+{
+  "id": "cause-chain",
+  "title": "Cause chain",
+  "category": "explain",
+  "summary": "Three to four steps in a row; each lights up on its word and passes a pulse to the next.",
+  "intents": [
+    "cause"
+  ],
+  "fits": "'This makes that, which makes this': a chain of effects.",
+  "length": [
+    4,
+    10
+  ],
+  "steps": [
+    {
+      "at": 0,
+      "what": "All steps dim in a row or ring"
+    },
+    {
+      "at": 0.15,
+      "what": "First step lights on its word"
+    },
+    {
+      "at": 0.4,
+      "what": "A pulse travels to the next, which lights on its word"
+    },
+    {
+      "at": 0.85,
+      "what": "Last step lights; the chain stays lit"
+    }
+  ],
+  "hits": 3,
+  "moves": [
+    "pan",
+    "locked"
+  ],
+  "made": "scene",
+  "kit": [
+    "video-core/Flow",
+    "video-core/Icon"
+  ],
+  "maxPerVideo": 2,
+  "pitfalls": [
+    "More than four steps: split the line",
+    "All steps lit from the start"
+  ],
+  "example": {
+    "intent": "cause",
+    "scene": "CauseChain"
+  }
+}

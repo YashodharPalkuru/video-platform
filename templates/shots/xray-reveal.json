@@ -1,0 +1,49 @@
+{
+  "id": "xray-reveal",
+  "title": "X-ray reveal",
+  "category": "reveal",
+  "summary": "The real object dissolves into its inside view, same framing, as if a scanner swept across it.",
+  "intents": [
+    "reveal"
+  ],
+  "fits": "The moment the script goes inside: 'inside the blade', 'under the skin'.",
+  "length": [
+    3,
+    7
+  ],
+  "steps": [
+    {
+      "at": 0,
+      "what": "Outside view, held"
+    },
+    {
+      "at": 0.3,
+      "what": "A sweep or dissolve turns it into the inside view, same position and size"
+    },
+    {
+      "at": 0.7,
+      "what": "One part of the inside lights up on its word"
+    }
+  ],
+  "hits": 1,
+  "moves": [
+    "locked",
+    "push"
+  ],
+  "made": "image",
+  "maxPerVideo": 2,
+  "pitfalls": [
+    "Inside image not lined up with the outside one: paint it with the outside image as reference",
+    "Revealing before the voice says 'inside'"
+  ],
+  "example": {
+    "intent": "reveal",
+    "image": "images/outside.png",
+    "reveal": {
+      "image": "images/inside.png",
+      "at": 1.2,
+      "dur": 1.2
+    }
+  },
+  "kit": []
+}

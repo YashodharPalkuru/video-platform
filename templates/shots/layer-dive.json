@@ -1,0 +1,48 @@
+{
+  "id": "layer-dive",
+  "title": "Layer dive",
+  "category": "explain",
+  "summary": "The camera travels inward through the object one layer at a time, each layer named as we pass it.",
+  "intents": [
+    "focus",
+    "reveal"
+  ],
+  "fits": "Going from the big thing to the small one: chip to transistor, city to street.",
+  "length": [
+    5,
+    12
+  ],
+  "steps": [
+    {
+      "at": 0,
+      "what": "Outer layer, framed whole"
+    },
+    {
+      "at": 0.15,
+      "what": "Push into one marked area"
+    },
+    {
+      "at": 0.45,
+      "what": "It becomes the next layer, framed whole again"
+    },
+    {
+      "at": 0.75,
+      "what": "Repeat once more at most, then hold on the smallest"
+    }
+  ],
+  "hits": 2,
+  "moves": [
+    "push"
+  ],
+  "made": "either",
+  "kit": [
+    "video-core/Cutaway",
+    "video-core/CrossSection",
+    "video-core/ZoomIn"
+  ],
+  "maxPerVideo": 1,
+  "pitfalls": [
+    "More than three layers in one shot",
+    "Losing where we are: keep one shape constant between layers"
+  ]
+}

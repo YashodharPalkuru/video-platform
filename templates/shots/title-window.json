@@ -1,0 +1,46 @@
+{
+  "id": "title-window",
+  "title": "Title as a window",
+  "category": "open",
+  "summary": "Giant title letters are cut out of the ground; the picture moves behind them, then the letters open up into the full frame.",
+  "intents": [
+    "section",
+    "establish"
+  ],
+  "fits": "The title or a chapter name, when the next shot's picture is strong.",
+  "length": [
+    2.5,
+    5
+  ],
+  "steps": [
+    {
+      "at": 0,
+      "what": "Ground fills the frame, title letters show the picture through them"
+    },
+    {
+      "at": 0.3,
+      "what": "The picture drifts behind the letters"
+    },
+    {
+      "at": 0.75,
+      "what": "Letters scale up past the frame edges: the picture is now full frame"
+    }
+  ],
+  "hits": 1,
+  "moves": [
+    "push"
+  ],
+  "made": "scene",
+  "kit": [
+    "video-core/Headline"
+  ],
+  "maxPerVideo": 1,
+  "pitfalls": [
+    "Thin letters: the picture cannot read through them (use the heaviest display weight)",
+    "A busy picture behind small letters"
+  ],
+  "example": {
+    "intent": "section",
+    "scene": "TitleWindow"
+  }
+}

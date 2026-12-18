@@ -1,0 +1,64 @@
+{
+  "id": "callout-freeze",
+  "title": "Callout freeze",
+  "category": "explain",
+  "summary": "The picture stops moving and labels pop onto its parts, each on its spoken word, with leader lines.",
+  "intents": [
+    "focus",
+    "count"
+  ],
+  "fits": "Naming the parts of one thing.",
+  "length": [
+    3,
+    8
+  ],
+  "steps": [
+    {
+      "at": 0,
+      "what": "Camera settles"
+    },
+    {
+      "at": 0.15,
+      "what": "First label on its word, leader line drawn"
+    },
+    {
+      "at": 0.5,
+      "what": "Further labels on their words"
+    },
+    {
+      "at": 0.9,
+      "what": "Hold all labels"
+    }
+  ],
+  "moves": [
+    "locked",
+    "drift"
+  ],
+  "made": "either",
+  "kit": [
+    "video-core/Callouts",
+    "video-core/Annotate"
+  ],
+  "maxPerVideo": 3,
+  "pitfalls": [
+    "Labels smaller than the channel minimum (84 px)",
+    "More than four labels at once"
+  ],
+  "example": {
+    "intent": "focus",
+    "image": "images/part.png",
+    "tags": [
+      {
+        "text": "Cooling holes",
+        "x": 0.7,
+        "y": 0.3,
+        "point": [
+          0.5,
+          0.45
+        ],
+        "at": 0.6
+      }
+    ]
+  },
+  "hits": 0
+}

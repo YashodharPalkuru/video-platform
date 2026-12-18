@@ -1,0 +1,51 @@
+{
+  "id": "physics-chain",
+  "title": "Physics chain",
+  "category": "explain",
+  "summary": "Real-physics bodies fall, roll and knock each other over; the last one lands on the punchline word.",
+  "intents": [
+    "cause",
+    "punchline"
+  ],
+  "fits": "Chain reactions, momentum, things falling or colliding.",
+  "length": [
+    4,
+    10
+  ],
+  "steps": [
+    {
+      "at": 0,
+      "what": "Bodies at rest, camera wide"
+    },
+    {
+      "at": 0.1,
+      "what": "First body released"
+    },
+    {
+      "at": 0.4,
+      "what": "Collisions run, camera follows"
+    },
+    {
+      "at": 0.85,
+      "what": "Last body lands on the word"
+    }
+  ],
+  "hits": 1,
+  "moves": [
+    "pan",
+    "locked"
+  ],
+  "made": "scene",
+  "kit": [
+    "video-geo/PhysicsScene"
+  ],
+  "maxPerVideo": 1,
+  "pitfalls": [
+    "Simulation length not matched to the line: set frames from the shot's duration",
+    "Camera too close to see the chain"
+  ],
+  "example": {
+    "intent": "cause",
+    "scene": "PhysicsChain"
+  }
+}

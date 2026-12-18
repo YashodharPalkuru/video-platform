@@ -1,0 +1,54 @@
+{
+  "id": "graph-trace",
+  "title": "Graph trace",
+  "category": "maths",
+  "summary": "Axes draw, a curve draws along them and a dot rides the curve to the point the line is about.",
+  "intents": [
+    "cause",
+    "reveal"
+  ],
+  "fits": "How one quantity changes with another; a peak, a crossing, a period.",
+  "length": [
+    4,
+    10
+  ],
+  "steps": [
+    {
+      "at": 0,
+      "what": "Axes draw with their ticks (pi ticks for waves)"
+    },
+    {
+      "at": 0.2,
+      "what": "The curve draws left to right"
+    },
+    {
+      "at": 0.55,
+      "what": "A dot rides the curve to the point of interest"
+    },
+    {
+      "at": 0.8,
+      "what": "Label or brace on that point"
+    }
+  ],
+  "moves": [
+    "locked",
+    "push"
+  ],
+  "made": "scene",
+  "kit": [
+    "video-math/Axes",
+    "video-math/Plot",
+    "video-math/TrackerDot",
+    "video-math/Brace"
+  ],
+  "maxPerVideo": 3,
+  "pitfalls": [
+    "Round-number ticks on a wave: use xStep pi",
+    "Curve and label colours not tied to the equation"
+  ],
+  "example": {
+    "intent": "cause",
+    "scene": "GraphTrace"
+  },
+  "hits": 0
+}

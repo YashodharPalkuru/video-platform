@@ -1,0 +1,49 @@
+{
+  "id": "counter-climb",
+  "title": "Counter climb",
+  "category": "data",
+  "summary": "A number counts up fast then slows, landing on its final value on the beat, with its unit and one line of meaning.",
+  "intents": [
+    "count",
+    "punchline"
+  ],
+  "fits": "One big number the script wants felt.",
+  "length": [
+    2.5,
+    6
+  ],
+  "steps": [
+    {
+      "at": 0,
+      "what": "Unit and label in place, number at zero"
+    },
+    {
+      "at": 0.1,
+      "what": "Count up, fast then slowing"
+    },
+    {
+      "at": 0.6,
+      "what": "Lands on the final value"
+    },
+    {
+      "at": 0.75,
+      "what": "One short line under it says what it means"
+    }
+  ],
+  "hits": 1,
+  "moves": [
+    "locked",
+    "push"
+  ],
+  "made": "scene",
+  "maxPerVideo": 2,
+  "pitfalls": [
+    "Counting to a value with many digits that jitter: round it",
+    "Landing before the voice says the number"
+  ],
+  "example": {
+    "intent": "count",
+    "scene": "Counter"
+  },
+  "kit": []
+}

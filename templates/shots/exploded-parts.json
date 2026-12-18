@@ -1,0 +1,52 @@
+{
+  "id": "exploded-parts",
+  "title": "Exploded view",
+  "category": "reveal",
+  "summary": "The object comes apart along one axis, each part sliding out and naming itself, then holds so the parts can be counted.",
+  "intents": [
+    "reveal",
+    "count"
+  ],
+  "fits": "'It is made of three parts', a machine with layers, an assembly.",
+  "length": [
+    4,
+    9
+  ],
+  "steps": [
+    {
+      "at": 0,
+      "what": "Whole object, slight turn"
+    },
+    {
+      "at": 0.2,
+      "what": "Parts slide apart along one axis, in assembly order"
+    },
+    {
+      "at": 0.5,
+      "what": "Each part's label lands on its spoken word"
+    },
+    {
+      "at": 0.85,
+      "what": "Hold, locked, all parts visible"
+    }
+  ],
+  "hits": 2,
+  "moves": [
+    "locked",
+    "pull"
+  ],
+  "made": "scene",
+  "kit": [
+    "video-geo/Object3D",
+    "video-core/Callouts"
+  ],
+  "maxPerVideo": 1,
+  "pitfalls": [
+    "Parts flying in every direction: one axis reads, many confuse",
+    "Labels crossing each other"
+  ],
+  "example": {
+    "intent": "reveal",
+    "scene": "Exploded"
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "id": "scale-ladder",
+  "title": "Scale ladder",
+  "category": "place",
+  "summary": "The camera pulls back through steps of size, each with a familiar thing for scale, until the whole is in view.",
+  "intents": [
+    "context"
+  ],
+  "fits": "How big or small something is; numbers with many zeros.",
+  "length": [
+    5,
+    12
+  ],
+  "steps": [
+    {
+      "at": 0,
+      "what": "The thing at its own size"
+    },
+    {
+      "at": 0.2,
+      "what": "Pull back: a familiar thing next to it"
+    },
+    {
+      "at": 0.55,
+      "what": "Pull back again: the next familiar thing"
+    },
+    {
+      "at": 0.85,
+      "what": "Whole view, the number on screen"
+    }
+  ],
+  "hits": 3,
+  "moves": [
+    "pull"
+  ],
+  "made": "scene",
+  "kit": [
+    "video-core/ZoomIn",
+    "video-core/Pictogram"
+  ],
+  "maxPerVideo": 1,
+  "pitfalls": [
+    "Unfamiliar comparison objects",
+    "Steps that are not ten times or more apart: the ladder looks flat"
+  ]
+}

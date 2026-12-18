@@ -1,0 +1,44 @@
+{
+  "id": "portrait-quote",
+  "title": "Portrait and quote",
+  "category": "explain",
+  "summary": "A real person's photo, treated to the style, with their words appearing beside them and their name and date.",
+  "intents": [
+    "context",
+    "focus"
+  ],
+  "fits": "A named person in the story: an inventor, a scientist, a witness.",
+  "length": [
+    4,
+    9
+  ],
+  "steps": [
+    {
+      "at": 0,
+      "what": "Photo enters, slow drift"
+    },
+    {
+      "at": 0.2,
+      "what": "Name and year"
+    },
+    {
+      "at": 0.4,
+      "what": "Quote appears phrase by phrase as spoken"
+    }
+  ],
+  "moves": [
+    "drift",
+    "push"
+  ],
+  "made": "either",
+  "kit": [
+    "video-core/PortraitQuote",
+    "video-core/Credit"
+  ],
+  "maxPerVideo": 2,
+  "pitfalls": [
+    "Unlicensed photo or no credit",
+    "A made-up quote: only sourced words"
+  ],
+  "hits": 0
+}
