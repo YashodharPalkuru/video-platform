@@ -44,6 +44,8 @@ import {auditorBrief, panelScores, sampleEvery, type AuditLoop} from '../src/exp
 import {claudeEnv} from '../src/studio/claude';
 import {appendCostEntry} from '../src/ledger/store';
 import {pythonCmd, venvPython} from '../src/host/os';
+import {analyseBeats} from '../src/beats/run';
+import {snapCuts, onBeatShare, type BeatGrid} from '../src/beats/grid';
 import {agentBin} from '../src/agents/setup';
 import {platformRoot} from '../src/scaffold/channel';
 import {browserReady, ensureScenes, scenesDir} from '../src/scaffold/scenes';
@@ -220,8 +222,9 @@ switch (sub) {
     const out = flag('draft') ? f.draft : f.video;
     mkdirSync(dirname(out), {recursive: true});
     const {music, whoosh} = sounds();
+    const cuts = beatCuts(s);
     const t0 = Date.now();
-    py(['build', '--dir', f.dir, '--out', out, '--end-card', String(flag('no-end-card') ? 0 : endCard()), ...(flag('draft') ? ['--draft'] : ['--srt', f.captions]), ...(music ? ['--music', music] : []), ...(whoosh ? ['--whoosh', whoosh] : [])]);
+    py(['build', '--dir', f.dir, '--out', out, ...(cuts ? ['--cuts', cuts] : []), '--end-card', String(flag('no-end-card') ? 0 : endCard()), ...(flag('draft') ? ['--draft'] : ['--srt', f.captions]), ...(music ? ['--music', music] : []), ...(whoosh ? ['--whoosh', whoosh] : [])]);
     appendCostEntry(ledger, {at: new Date().toISOString(), provider: 'render', kind: 'render', slug, lang, scene: flag('draft') ? 'draft' : 'final', seconds: Math.round((Date.now() - t0) / 1000)});
     if (!flag('draft')) py(['sheet', '--dir', f.dir, '--out', f.sheet, '--end-card', String(flag('no-end-card') ? 0 : endCard())]);
     break;
@@ -417,6 +420,12 @@ switch (sub) {
       writeFileSync(f.music, JSON.stringify({file: `music/${file}`, title: t.title ?? basename(file).replace(/\.[^.]+$/, ''), ...(t.source ? {source: t.source} : {}), ...(t.url ? {url: t.url} : {}),
         ...(t.licence ? {licence: t.licence} : {}), ...(t.credit ? {credit: t.credit} : {}), at: new Date().toISOString()}, null, 1) + '\n');
       console.log(`ok the soundtrack is music/${file}${t.credit ? ` (credit in the description: ${t.credit})` : ''}`);
+      // Its beat grid, so the build can put cuts on the beat. Never blocks the pick: no grid = cuts stay on the voice.
+      try {
+        const b = analyseBeats(join(lib, file), (m) => console.log(m));
+        const m = readJson(f.music); writeFileSync(f.music, JSON.stringify({...m, beats: b.grid ?? null}, null, 1) + '\n');
+        console.log(b.grid ? `ok beat grid: ${b.grid.bpm} BPM, bars of ${b.grid.barBeats}, fit ${b.grid.fitMs} ms: cuts will land on the beat` : 'no steady beat in this track: cuts stay on the voice');
+      } catch (e) { console.log(`(beat grid skipped: ${(e as Error).message}; cuts stay on the voice. Retry: vp explainer music ${slug} --use ${file})`); }
     };
     if (arg('make') !== undefined) {
       const brief = arg('make')!.trim();
@@ -454,6 +463,26 @@ switch (sub) {
   default: die(`vp explainer: unknown "${sub}" (vp explainer --help)`);
 }
 
+/**
+ * Cuts on the beat: when the video's own soundtrack has a beat grid (music.json, made at the pick) and the shot list
+ * does not say `beatSnap: false`, each cut moves to the nearest beat within 150 ms (never past a neighbour; the voice is
+ * untouched). Writes voice/beat-cuts.json {shotId: start} for the engine and returns its path; else undefined.
+ */
+function beatCuts(s: {beatSnap?: boolean; shots: {id: string | number}[]}): string | undefined {
+  const out = join(f.dir, 'voice', 'beat-cuts.json');
+  rmSync(out, {force: true});
+  if (s.beatSnap === false || !existsSync(f.music)) return undefined;
+  const grid = readJson(f.music).beats as BeatGrid | null | undefined;
+  if (!grid?.period || !existsSync(f.times)) return undefined;
+  const times = new Map((readJson(f.times) as [string, number, number][]).map((r) => [String(r[0]), r[1]]));
+  const ids = s.shots.slice(1).map((x) => String(x.id)).filter((id) => times.has(id));
+  const before = ids.map((id) => times.get(id)!);
+  const after = snapCuts(before, grid);
+  writeFileSync(out, JSON.stringify(Object.fromEntries(ids.map((id, i) => [id, after[i]])), null, 1) + '\n');
+  const moved = after.filter((t, i) => t !== before[i]).length;
+  console.log(`cuts on the beat: ${Math.round(onBeatShare(after, grid) * 100)}% (${moved} of ${ids.length} moved, at most 150 ms; was ${Math.round(onBeatShare(before, grid) * 100)}%)`);
+  return out;
+}
 function needVoice() { if (!existsSync(f.times)) die(`no voice timing yet (${f.times}): pick the voice first (vp explainer voice)`); }
 /**
  * The voice model and spoken language. Per video: video.json {"voice": {"model": "eleven_v4", "lang": "te"}} (a

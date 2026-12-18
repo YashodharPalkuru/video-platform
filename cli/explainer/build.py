@@ -46,14 +46,17 @@ ease = lambda u: 0 if u <= 0 else 1 if u >= 1 else 1 - (1 - u) ** 3
 
 # ---------- timing ----------
 times = {str(r[0]): (r[1], r[2]) for r in json.load(open(D + "voice/shot-times.json"))}
+# Cuts moved onto the music's beat (vp explainer build writes it when the soundtrack has a beat grid): shot id -> start.
+CUTS = json.load(open(arg('cuts'))) if arg('cuts') and os.path.exists(arg('cuts')) else {}
 shots = SPEC['shots']
 TAIL = SPEC.get('tail', 1.5)
 spans = []
 for k, sh in enumerate(shots):
     sid = str(sh['id'])
     if sid not in times: sys.exit(f'shot {sid} has no time in voice/shot-times.json: run vp explainer voice again after changing shots')
-    start = 0.0 if k == 0 else times[sid][0]
-    end = times[str(shots[k + 1]['id'])][0] if k + 1 < len(shots) else times[sid][1] + TAIL
+    start = 0.0 if k == 0 else CUTS.get(sid, times[sid][0])
+    nxt = str(shots[k + 1]['id']) if k + 1 < len(shots) else None
+    end = CUTS.get(nxt, times[nxt][0]) if nxt else times[sid][1] + TAIL
     spans.append((start, end))
 BODY = spans[-1][1]
 # The end card: seconds after the last shot for YouTube's end screen (Subscribe and a next video sit on it; YouTube
