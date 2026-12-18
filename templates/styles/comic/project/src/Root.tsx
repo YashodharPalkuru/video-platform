@@ -2,7 +2,7 @@
    episodes.ts; this file needs no changes. `vp explainer scenes` passes {shot, duration, words} as props. */
 import React from 'react';
 import {Composition} from 'remotion';
-import {ShotCtx, ShotProps} from './formats/comic/time';
+import {ShotCtx, ShotProps} from './styles/comic/time';
 import {ALL} from './episodes';
 
 const FPS = 30;

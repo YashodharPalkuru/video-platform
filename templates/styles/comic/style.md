@@ -1,4 +1,4 @@
-# Format: comic book
+# Style: comic book
 
 Every shot is a comic panel that Claude writes as Remotion code, timed to the voice's words, and `vp explainer scenes`
 renders to frames. No painted images, so the Look and Images steps are skipped. Photos of real people and the
@@ -12,16 +12,16 @@ The scenes come after the voice because every beat is timed to a spoken word.
 1. Give every shot `"scene": "comic-<shot id>"` in shots.json.
 2. Write one file per act in the channel's `scenes/src/` (e.g. `<slug>-a1.tsx`) exporting
    `export const SCENES: Record<string, React.FC> = {'comic-<shot id>': Comp, ...}`, and add an import line for it in
-   `scenes/src/episodes.ts` (a channel whose scenes project predates the format: register it in its `Root.tsx`).
+   `scenes/src/episodes.ts` (a channel whose scenes project predates the style: register it in its `Root.tsx`).
 3. Render the first act only (`vp explainer scenes <slug> --only id,id`), show the owner frames (a show block), ask a pick
    on step "scenes". Do the other acts after the owner likes the first.
 4. Render all, then build.
 
 ## Code
-- Import the kit, never redraw it: `./formats/comic/kit` (INK, PAPER, PAPER2, NAVY, NAVY2, PAGE, RED, RED_DK, WHITE,
+- Import the kit, never redraw it: `./styles/comic/kit` (INK, PAPER, PAPER2, NAVY, NAVY2, PAGE, RED, RED_DK, WHITE,
   SHADOW, LETTER, TYPE, rnd, pop, blink, Defs, Page, Panel, Say, Caption, Cap, capW, Burst, Rays, Streaks, Ball, Sign,
-  Clock, Ribbon, Dial, lerp2, along, P2, and the page frame PX, PY, PW, PH, IW, IH) and `./formats/comic/time` (useT,
-  useWhen, useDuration, clamp, ease, ramp, smooth). Read `formats/comic/example.tsx` first.
+  Clock, Ribbon, Dial, lerp2, along, P2, and the page frame PX, PY, PW, PH, IW, IH) and `./styles/comic/time` (useT,
+  useWhen, useDuration, clamp, ease, ramp, smooth). Read `styles/comic/example.tsx` first.
 - Each composition renders `<Page>…</Page>` at 1920×1080.
 - Drive every beat with `useWhen()(word, nth, after, fallback)`; the fallback is the second the word is said, from
   the voice's word times.

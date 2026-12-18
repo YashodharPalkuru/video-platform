@@ -1,0 +1,21 @@
+{
+  "id": "explainer",
+  "title": "Explainer",
+  "summary": "Explains one question step by step: a puzzle, the parts, the answer, what it means.",
+  "purpose": "Make one hard idea clear to a curious adult, with every claim sourced.",
+  "skip": [],
+  "aspect": "16:9",
+  "length": [240, 900],
+  "sections": [
+    {"id": "hook", "name": "Hook: the puzzle", "share": 0.1, "intents": ["establish", "focus", "punchline"]},
+    {"id": "setup", "name": "What we need to know", "share": 0.25, "intents": ["context", "focus", "count"]},
+    {"id": "core", "name": "How it works", "share": 0.4, "intents": ["cause", "reveal", "compare", "breath"]},
+    {"id": "payoff", "name": "The answer", "share": 0.15, "intents": ["reveal", "punchline", "breath"]},
+    {"id": "close", "name": "What it means", "share": 0.1, "intents": ["context", "section"]}
+  ],
+  "pace": {"wpm": [140, 165], "maxStill": 4, "breaths": 2},
+  "camera": {"minMoves": 4, "maxHits": 1, "signature": true, "maxRepeat": 3},
+  "text": {"cps": 15, "hold": 1.5, "minimum": 1.8, "title": 4},
+  "required": ["sources card", "end screen"],
+  "audit": {"clarity": 7, "curiosity": 7, "visuals": 7}
+}

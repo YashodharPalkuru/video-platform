@@ -1,0 +1,145 @@
+{
+  "id": "comic",
+  "title": "Comic book",
+  "summary": "Every shot is a comic panel Claude draws as code, timed to the voice. No painted images.",
+  "render": "scenes",
+  "skip": [
+    "look",
+    "images"
+  ],
+  "scenes": true,
+  "essence": "Ink-and-paper comic panels on a dark page: hard outlines, halftone shading, hand lettering, one red.",
+  "fonts": {
+    "display": {
+      "latin": "Avenir Next Condensed",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    },
+    "text": {
+      "latin": "American Typewriter",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    }
+  },
+  "palette": {
+    "ink": "#15100c",
+    "paper": "#f3ead6",
+    "paper2": "#e2d3b0",
+    "navy": "#1a2438",
+    "navy2": "#2b3b5e",
+    "page": "#0b101c",
+    "red": "#d4553f",
+    "white": "#fffaf0"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {
+      "move": "pull",
+      "how": "Open on the full page, panel already in place, a slow pull that settles"
+    },
+    "focus": {
+      "move": "push",
+      "how": "Slow push into one panel; the detail gets a caption box"
+    },
+    "reveal": {
+      "move": "locked",
+      "how": "Panel holds; a cutaway or burst pops in on the spoken word"
+    },
+    "context": {
+      "move": "pull",
+      "how": "Pull back from one panel to the whole page of panels"
+    },
+    "cause": {
+      "move": "pan",
+      "how": "Read across the panels left to right, like a reader's eye"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "Two or three panels side by side, same size, held still"
+    },
+    "count": {
+      "move": "locked",
+      "how": "Held panel; items ink in one by one on each spoken number"
+    },
+    "punchline": {
+      "move": "crash",
+      "how": "Fast push into a burst with a sound-effect word"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "Barely moving page; halftone and paper only, no new marks"
+    },
+    "section": {
+      "move": "pan",
+      "how": "Turn to the next page: the old page slides off, a title panel lands"
+    }
+  },
+  "feel": {
+    "ease": "out",
+    "maxSpeed": 0.2,
+    "notes": "Pops land on spoken words with a small overshoot; everything else glides. Calm and readable: an explainer first."
+  },
+  "transitions": [
+    {
+      "id": "next-panel",
+      "how": "Same layout, new panel content: the cut reads as the next panel"
+    },
+    {
+      "id": "page-turn",
+      "how": "Page slides off sideways and the next page lands, for a new section"
+    },
+    {
+      "id": "burst-cut",
+      "how": "A jagged burst fills the frame for 4 frames, then the next shot"
+    }
+  ],
+  "sound": {
+    "sfx": "Short dry hits for pops, paper slides for page turns, sound-effect words get a matching sound",
+    "instruments": "Light drums, plucked bass, brass stabs on punchlines",
+    "ambience": "Soft room tone"
+  },
+  "variation": [
+    "page layout (1, 2 or 3 panels)",
+    "which colour leads (navy or red)",
+    "panel shapes and tilt",
+    "hero object design",
+    "lettering placement",
+    "burst and speed-line usage"
+  ],
+  "pitfalls": [
+    "Realistic faces of real people: use silhouettes, hands or photos laid on top",
+    "Too many small panels: fewer, bigger panels",
+    "Glows, gradients or colours outside the palette",
+    "Text under 40 px or overflowing its panel",
+    "A near-black first frame: open with the panel in place"
+  ],
+  "uses": [
+    "video",
+    "scene"
+  ],
+  "bridges": [
+    {
+      "id": "panel-push",
+      "how": "A panel pops onto the page; the camera pushes into it until it fills the frame, then the guest plays. Out: the guest freezes, the camera pulls back and it lands as an inked panel on the next page."
+    }
+  ],
+  "signatures": [
+    {
+      "id": "big-word",
+      "fits": "a single key word or number said aloud",
+      "intents": [
+        "punchline",
+        "focus"
+      ],
+      "how": "One big panel, the word lettered as it is said, a burst behind it"
+    },
+    {
+      "id": "side-by-side",
+      "fits": "two things to compare",
+      "intents": [
+        "compare"
+      ],
+      "how": "Two equal panels, same layout, held still; the difference lettered in red"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-/* Timing from the voice for comic scenes (video-platform format "comic"). Platform file: don't edit it in the channel.
+/* Timing from the voice for comic scenes (video-platform style "comic"). Platform file: don't edit it in the channel.
    `vp explainer scenes` renders each composition with props {shot, duration, words}: the shot id, its length in
    seconds, and each spoken word with the second it is said (from the start of the shot). */
 import React from 'react';

@@ -1,7 +1,8 @@
 /**
  * The explainer tools: the boring, exact work under the studio's chat (Claude decides, these do).
  *   vp explainer status <slug> [--json]          which steps are done (the studio's left rail)
- *   vp explainer format <slug> [--use <id>] [--update]   the video formats (templates/formats): list, or pick one for this video
+ *   vp explainer style <slug> [--use <id>] [--update]    the styles (templates/styles): list, or pick one for this video
+ *   vp explainer format <slug> [--use <id>]     the formats (templates/formats): list, or pick one for this video
  *   vp explainer check <slug>                    shots.json against its schema and files
  *   vp explainer sample "<text>" --voice <id> --out <file.mp3> [--model eleven_v4 --voice-lang te]   a short voice sample (≤ 300 characters)
  *   vp explainer voice <slug> --voice <id> --confirm             the whole story, with word timings (paid). Model and
@@ -36,6 +37,9 @@ import {loadEnv} from './env';
 import {explainerFiles} from '../src/explainer/files';
 import {ShotList, shotProblems} from '../src/explainer/shots';
 import {narrationKey, stepViews} from '../src/explainer/progress';
+import {loadFormats, loadStyles} from '../src/styles/library';
+import type {Style} from '../src/styles/spec';
+import {guestProblems} from '../src/styles/guests';
 import {auditorBrief, panelScores, sampleEvery, type AuditLoop} from '../src/explainer/audit';
 import {claudeEnv} from '../src/studio/claude';
 import {appendCostEntry} from '../src/ledger/store';
@@ -88,7 +92,7 @@ const endCard = () => ((ch as {explainer?: {endCard?: number}}).explainer?.endCa
 switch (sub) {
   case 'status': {
     if (!existsSync(f.dir)) die(`no video ${slug} (${f.dir} does not exist)`);
-    const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop' | 'format') => { const p = f[k]; return existsSync(p) ? readFileSync(p, 'utf8') : undefined; };
+    const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop' | 'format' | 'style') => { const p = f[k]; return existsSync(p) ? readFileSync(p, 'utf8') : undefined; };
     const hasScenes = (() => { try { return /"remotion"\s*:/.test(readFileSync(join((ch as {explainer?: {scenes?: string}}).explainer?.scenes ?? 'scenes', 'package.json'), 'utf8')); } catch { return false; } })();
     const steps = stepViews(f, existsSync, read, (p) => (existsSync(p) ? statSync(p).mtimeMs : 0), {scenes: hasScenes});
     if (flag('json')) console.log(JSON.stringify(steps, null, 1));
@@ -98,6 +102,14 @@ switch (sub) {
   case 'check': {
     const s = shotList();
     const p = shotProblems(s, (rel) => existsSync(join(f.dir, rel)));
+    // Guest scenes (shot.style) against the base style and the format's guest rules.
+    if (s.shots.some((x) => x.style)) {
+      const styles = new Map(loadStyles(platformRoot()).map((x) => [x.id, x.spec]));
+      const base = existsSync(f.style) ? readJson(f.style).id as string : '';
+      const fmt = existsSync(f.format) ? loadFormats(platformRoot()).find((x) => x.id === readJson(f.format).id)?.spec : undefined;
+      const times = new Map(existsSync(f.times) ? (readJson(f.times) as [string, number, number][]).map(([id, a, b]) => [id, [a, b] as const]) : []);
+      p.push(...guestProblems({shots: s.shots, base, styles, format: fmt, times}));
+    }
     for (const x of p) console.log(`  ${x}`);
     console.log(p.length ? `${p.length} problem(s)` : `ok: ${s.shots.length} shots`);
     process.exit(p.some((x) => !/does not exist yet/.test(x)) ? 1 : 0);
@@ -238,31 +250,53 @@ switch (sub) {
     }
     break;
   }
+  case 'style':
   case 'format': {
-    // A video format is a template in the platform (templates/formats/<id>): format.json (which steps it skips, whether
-    // shots are scenes), rules.md (how Claude makes it) and, for scene formats, a drawing kit and a Remotion project.
-    const dir = join(platformRoot(), 'templates', 'formats');
-    const all = readdirSync(dir).filter((d) => existsSync(join(dir, d, 'format.json'))).map((d) => readJson(join(dir, d, 'format.json')) as {id: string; title: string; summary: string; skip: string[]; scenes: boolean});
-    const cur = existsSync(f.format) ? readJson(f.format).id : undefined;
+    // Every video is a STYLE (templates/styles/<id>: style.json + style.md, and for code-drawn styles a drawing kit and
+    // a Remotion project) times a FORMAT (templates/formats/<id>: format.json + format.md). Picking one copies its two
+    // files into the video. `format --use comic|painted` (from before styles existed) picks that style.
+    const styles = loadStyles(platformRoot()), formats = loadFormats(platformRoot());
     const use = arg('use');
+    const kind = sub === 'style' || (use && !formats.some((x) => x.id === use) && styles.some((x) => x.id === use)) ? 'style' : 'format';
+    const curOf = (p: string) => { try { return readJson(p).id as string; } catch { return undefined; } };
     if (!use) {
-      for (const x of all) console.log(`${x.id === cur ? '*' : ' '} ${x.id.padEnd(10)} ${x.title}: ${x.summary}`);
-      if (!cur) console.log('\n(no format picked for this video: vp explainer format <slug> --use <id>)');
+      const list = kind === 'style' ? styles : formats, cur = curOf(kind === 'style' ? f.style : f.format);
+      for (const x of list) console.log(`${x.id === cur ? '*' : ' '} ${x.id.padEnd(10)} ${x.spec.title}: ${x.spec.summary}`);
+      if (!cur) console.log(`\n(no ${kind} picked for this video: vp explainer ${kind} <slug> --use <id>)`);
       break;
     }
-    const fm = all.find((x) => x.id === use) ?? die(`no format ${use} (formats: ${all.map((x) => x.id).join(', ')})`);
+    const entry = (kind === 'style' ? styles : formats).find((x) => x.id === use) ?? die(`no ${kind} ${use} (${kind}s: ${(kind === 'style' ? styles : formats).map((x) => x.id).join(', ')})`);
+    if (entry.problems.length) die(entry.problems.join('\n'));
     mkdirSync(f.dir, {recursive: true});
-    writeFileSync(f.format, JSON.stringify(fm, null, 2) + '\n');
-    copyFileSync(join(dir, use, 'rules.md'), f.formatRules);
-    console.log(`${slug}: format ${fm.title}${fm.skip.length ? ` (skips ${fm.skip.join(', ')})` : ''}; rules in ${f.formatRules}`);
-    if (fm.scenes) {
-      const proj = scenesDir(process.cwd(), ch);
-      // The kit is the platform's: copied in when missing, refreshed with --update. Channel pieces go in their own files.
-      const kit = join(proj, 'src', 'formats', use);
-      const freshKit = !existsSync(kit) || flag('update');
-      // The project (the format's own when there is none), its packages and Remotion's browser, in one place.
-      try { ensureScenes(proj, {platform: platformRoot(), template: join(dir, use, 'project')}); } catch (e) { die((e as Error).message); }
-      if (freshKit) { cpSync(join(dir, use, 'kit'), kit, {recursive: true}); console.log(`${flag('update') ? 'updated' : 'added'} the ${fm.title} kit in ${relative(process.cwd(), kit)}/`); }
+    const json = kind === 'style' ? f.style : f.format, rules = kind === 'style' ? f.styleRules : f.formatRules;
+    writeFileSync(json, JSON.stringify(entry.spec, null, 2) + '\n');
+    copyFileSync(join(entry.dir, `${kind}.md`), rules);
+    const skip = entry.spec.skip;
+    console.log(`${slug}: ${kind} ${entry.spec.title}${skip.length ? ` (skips ${skip.join(', ')})` : ''}; rules in ${rules}`);
+    if (kind === 'style') {
+      // A video picked before styles existed holds the style in format.json: give it the default format instead.
+      const old = curOf(f.format);
+      if ((!old || styles.some((x) => x.id === old)) && formats.some((x) => x.id === 'explainer')) {
+        const ex = formats.find((x) => x.id === 'explainer')!;
+        writeFileSync(f.format, JSON.stringify(ex.spec, null, 2) + '\n');
+        copyFileSync(join(ex.dir, 'format.md'), f.formatRules);
+        console.log(`${slug}: format ${ex.spec.title}; rules in ${f.formatRules}`);
+      }
+      const st = entry.spec as Style;
+      if (st.scenes && existsSync(join(entry.dir, 'kit'))) {
+        const proj = scenesDir(process.cwd(), ch);
+        // The kit is the platform's: copied in when missing, refreshed with --update. Channel pieces go in their own
+        // files. A channel set up before styles existed keeps its kit in src/formats/<id>: refresh it there.
+        const legacy = join(proj, 'src', 'formats', use), kit = existsSync(legacy) ? legacy : join(proj, 'src', 'styles', use);
+        const freshKit = !existsSync(kit) || flag('update');
+        // The project (the style's own when there is none), its packages and Remotion's browser, in one place.
+        try { ensureScenes(proj, {platform: platformRoot(), template: join(entry.dir, 'project')}); } catch (e) { die((e as Error).message); }
+        if (freshKit) {
+          cpSync(join(entry.dir, 'kit'), kit, {recursive: true});
+          console.log(`${flag('update') ? 'updated' : 'added'} the ${entry.spec.title} kit in ${relative(process.cwd(), kit)}/`);
+        }
+        if (kit === legacy) writeFileSync(rules, readFileSync(rules, 'utf8').replaceAll(`styles/${use}`, `formats/${use}`));
+      }
     }
     break;
   }

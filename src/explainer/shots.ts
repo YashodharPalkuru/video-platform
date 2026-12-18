@@ -5,6 +5,7 @@
  * Coordinates are 0-1 of the frame; sizes are for a 1920-wide frame.
  */
 import {z} from 'zod';
+import {INTENT_IDS, type Intent} from '../styles/intents';
 
 const Point = z.tuple([z.number(), z.number()]);
 const Color = z.union([z.enum(['blue', 'orange', 'white', 'grey', 'gray', 'red', 'green', 'yellow', 'warm']), z.tuple([z.number(), z.number(), z.number()])]);
@@ -65,6 +66,10 @@ export const Shot = z.object({
   /** Function name(s) in the video's overlays.py, for drawing only this video needs (bars, stacks). */
   overlay: z.union([z.string(), z.array(z.string())]).optional(),
   whoosh: z.boolean().optional(),
+  /** What the shot is for (src/styles/intents.ts): the style's camera grammar picks the move from it. */
+  intent: z.enum(INTENT_IDS as [Intent, ...Intent[]]).optional(),
+  /** A guest style for this shot only (templates/styles/<id>), inside the video's base style (style.json). */
+  style: z.string().regex(/^[a-z][a-z0-9-]{0,30}$/).optional(),
 }).strict();
 export type Shot = z.infer<typeof Shot>;
 

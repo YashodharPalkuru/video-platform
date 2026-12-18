@@ -145,7 +145,7 @@ export function videoMaterial(o: {root: string; vdir: string; chatFile?: string;
   const read = (p: string, max: number) => { try { const t = readFileSync(p, 'utf8'); return t.length > max ? `${t.slice(0, max)}\n…(cut)` : t; } catch { return ''; } };
   const parts: string[] = [];
   const add = (label: string, p: string, max: number) => { const t = read(p, max); if (t.trim()) parts.push(`<file name="${label}">\n${t}\n</file>`); };
-  for (const [f, max] of [['brief.md', 4000], ['template.md', 8000], ['story.md', 12000], ['format.md', 6000], ['format.json', 4000], ['look.json', 4000], ['ink.json', 4000], ['music.json', 3000], ['music-candidates.md', 3000], ['picks.json', 6000], ['picks-history.json', 10000], ['shots.json', 14000], ['facts.md', 3000]] as const) add(f, join(o.vdir, f), max);
+  for (const [f, max] of [['brief.md', 4000], ['template.md', 8000], ['story.md', 12000], ['format.md', 6000], ['format.json', 4000], ['style.md', 6000], ['style.json', 5000], ['look.json', 4000], ['ink.json', 4000], ['music.json', 3000], ['music-candidates.md', 3000], ['picks.json', 6000], ['picks-history.json', 10000], ['shots.json', 14000], ['facts.md', 3000]] as const) add(f, join(o.vdir, f), max);
   for (const f of ['voice/voice.json', 'voice/alignment.json'].slice(0, 1)) add(f, join(o.vdir, f), 2000);
   if (o.bible) add('series bible', o.bible, 6000);
   if (o.chatFile && existsSync(o.chatFile)) {
