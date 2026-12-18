@@ -51,3 +51,14 @@ shots.json, with an `"intent"` so the guest's camera grammar picks the move.
 - The format caps guests (`guests`): at most 3 guest styles, at most 30% of the runtime, each guest run at least 4 s.
   Title styles (openers, chapter cards, end cards) are exempt on the first, last and section shots.
 - `vp explainer check <slug>` reports guest problems once shots.json has guests.
+
+## Library scenes
+
+The video kit (design-studio `packages/video/src/video-core/styles`, published as `@studio/video-core/styles` from 0.11.0) draws 24 styles with two signature scenes each. A shot uses one with `library`:
+
+```json
+{"id": "s04", "line": "...", "intent": "count", "style": "data-story", "scene": "s04-bars",
+ "library": {"scene": "chart-story/bar-build", "props": {"title": "Chips shipped", "items": ["2022", "2023", "2024"], "values": [34, 58, 97], "label": "millions"}}}
+```
+
+`vp scenes setup --kit` adds `src/library.tsx` (one composition, `StyleScene`) to the channel's scenes project and copies the kit fonts into `public/`. `vp explainer scenes` renders a library shot through `StyleScene` with its `props`, into `scenes/<scene>/` like any other scene. `scene` names the frames folder, so give each shot its own. The scene ids, what each one fits, its intents and its length are in the kit's `SCENE_CATALOG`. The scenes' built-in text is only a demo: pass the video's own words and checked numbers.

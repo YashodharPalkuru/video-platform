@@ -22,8 +22,9 @@ export const THREE_D = {three: '^0.187.0', '@react-three/fiber': '^8.18.0', '@re
 export const THREE_D_DEV = {'@types/three': '^0.187.0'} as const;
 
 /** The video kit (design-studio packages/video), published to GitHub Packages under the platform's owner scope and
- *  installed under the @studio/* names its code imports. 0.10.0 is the first with WarpGrid, Surface3D and physics. */
-export const KIT_VERSION = '0.10.0';
+ *  installed under the @studio/* names its code imports. 0.10.0 is the first with WarpGrid, Surface3D and physics;
+ *  0.11.0 the first with the style library (@studio/video-core/styles: 24 styles, 48 scenes). */
+export const KIT_VERSION = '0.11.0';
 export const KIT = ['video-core', 'video-math', 'video-geo'] as const;
 /** The kit pins these peers exactly (design-studio packages/video/package.json); other versions fail npm install.
  *  @remotion/fonts and @remotion/three take the project's Remotion version. */
@@ -109,6 +110,35 @@ export const addKit = (dir: string, scope: string, version = KIT_VERSION) => {
   return changed;
 };
 
+/** The project file that turns the kit's style library into one composition, StyleScene: a shot with `library`
+ *  renders through it (vp explainer scenes passes {scene: "<style>/<id>", props}). */
+export const LIBRARY_FILE = `/* Made by vp scenes setup --kit: the video kit's style library as one composition. A shot with "library":
+   {"scene": "<style>/<id>", "props": {...}} renders through it; its "scene" names the frames folder. */
+import React from 'react';
+import {getInputProps} from 'remotion';
+import {StyleScene as Kit} from '@studio/video-core/styles';
+
+const StyleScene: React.FC = () => {
+  const p = getInputProps() as {scene?: string; props?: Record<string, unknown>};
+  return <Kit scene={p.scene ?? ''} props={p.props} />;
+};
+export const LIBRARY: Record<string, React.FC> = {StyleScene};
+`;
+
+/** Adds src/library.tsx and registers it in src/episodes.ts (once). True when it changed anything. */
+export const addLibrary = (dir: string) => {
+  let changed = false;
+  const lib = join(dir, 'src', 'library.tsx'), eps = join(dir, 'src', 'episodes.ts');
+  if (!existsSync(lib) && existsSync(join(dir, 'src'))) { writeFileSync(lib, LIBRARY_FILE); changed = true; }
+  if (existsSync(eps)) {
+    const e = readFileSync(eps, 'utf8');
+    // The import is spelled from parts: the package build rewrites any literal relative import in this file.
+    const spec = ['.', 'library'].join('/'), line = `import {LIBRARY} from '${spec}';`;
+    if (!e.includes(line)) { writeFileSync(eps, `${e.replace(/\n*$/, '\n')}\n// The kit's style library (vp scenes setup --kit).\n${line}\nObject.assign(ALL, LIBRARY);\n`); changed = true; }
+  }
+  return changed;
+};
+
 const npm = () => (process.platform === 'win32' ? 'npm.cmd' : 'npm');
 const remotionBin = (dir: string) => join(dir, 'node_modules', '.bin', process.platform === 'win32' ? 'remotion.cmd' : 'remotion');
 
@@ -135,13 +165,19 @@ export const ensureScenes = (dir: string, o: EnsureOpts): ScenesState => {
   if (o.threeD && addThreeD(dir)) log('added the 3D packages (three.js, @react-three/fiber, @remotion/three)');
   if (o.kit) {
     if (!process.env.GITHUB_PACKAGES_TOKEN && !process.env.NODE_AUTH_TOKEN) throw new Error('the video kit installs from GitHub Packages: set GITHUB_PACKAGES_TOKEN (classic token, read:packages) first');
-    if (addKit(dir, o.kit)) log(`added the video kit ${KIT_VERSION} (maths, maps, 3D surfaces, physics) and the versions it needs`);
+    if (addKit(dir, o.kit)) log(`added the video kit ${KIT_VERSION} (maths, maps, 3D surfaces, physics, style library) and the versions it needs`);
+    if (addLibrary(dir)) log('added the style library composition (src/library.tsx, StyleScene)');
   }
   let st = scenesState(dir);
   if (!st.project) throw new Error(`${dir}/package.json has no remotion dependency: not a Remotion project`);
   if (!st.installed) {
     log(`installing the scenes project's packages (${st.missing.length} missing; one time, a minute or two)`);
     if (!run(npm(), ['install', '--no-audit', '--no-fund'])) throw new Error(`npm install failed in ${dir}: run it there by hand to see why`);
+  }
+  // The kit's scenes load its fonts from public/fonts/video-core: copy them in once the kit is installed.
+  if (st.kit && existsSync(join(dir, 'node_modules', '@studio', 'video-core', 'package.json')) && !existsSync(join(dir, 'public', 'fonts', 'video-core'))) {
+    const ok = spawnSync(process.execPath, ['--input-type=module', '-e', "import('@studio/video-core/node').then((m) => m.copyFonts('public'))"], {cwd: dir, stdio: 'inherit'}).status === 0;
+    log(ok ? 'copied the kit fonts into public/fonts/video-core' : 'could not copy the kit fonts: run copyFonts from @studio/video-core/node in the scenes project');
   }
   if (!browserReady(dir)) {
     log("downloading Remotion's browser (Chrome Headless Shell, about 460 MB on disk; one time)");
