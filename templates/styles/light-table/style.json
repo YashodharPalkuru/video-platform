@@ -1,0 +1,191 @@
+{
+  "id": "light-table",
+  "title": "Archive Desk",
+  "summary": "For history told through real evidence: scans of old photos, letters and records on a backlit table, opened one by one under a magnifier that brings them to life.",
+  "family": "history",
+  "bestFor": [
+    "history told through real documents and photos",
+    "a company's or a town's founding story",
+    "checking a claim against the record",
+    "a timeline of evidence"
+  ],
+  "needs": [
+    "document",
+    "past",
+    "discovery",
+    "compare"
+  ],
+  "render": "scenes",
+  "skip": [
+    "look",
+    "images"
+  ],
+  "scenes": true,
+  "essence": "Real archive objects lying on a cool backlit table, each opened through a magnifier where it changes state, every one tagged with its true catalogue number, date and source.",
+  "fonts": {
+    "display": {
+      "latin": "Source Serif 4",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    },
+    "text": {
+      "latin": "IBM Plex Mono",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    }
+  },
+  "palette": {
+    "table": "#f5f8fa",
+    "frame": "#a9afb5",
+    "desk": "#1c1e21",
+    "ink": "#16181b",
+    "plate": "#101113",
+    "paperWhite": "#fbf9f4",
+    "signal": "#ff5f24"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {
+      "move": "pull",
+      "how": "Start on one object and rise until the lit table shows the whole set of evidence laid out in order"
+    },
+    "focus": {
+      "move": "push",
+      "how": "The magnifier drops straight onto one object and the camera pushes into the lens"
+    },
+    "reveal": {
+      "move": "locked",
+      "how": "Lens held still while the object changes inside it: a negative develops into a positive from the centre outwards"
+    },
+    "context": {
+      "move": "pull",
+      "how": "Rise out of the lens back to the table, the object's tag now pinned beside it"
+    },
+    "cause": {
+      "move": "pan",
+      "how": "Glide across the table from one object to the next in date order, as if sliding along the evidence"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "Two reading cards held side by side, each with a crop of its source, until both are read"
+    },
+    "count": {
+      "move": "locked",
+      "how": "Inside the lens, held; one line or figure lights up per spoken number while the rest dims"
+    },
+    "punchline": {
+      "move": "push",
+      "how": "A quick push as one word or number lifts off the page into a reading card on the spoken word"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "Inside a photograph that has gained gentle depth, a slow dolly with slight parallax and no marks"
+    },
+    "section": {
+      "move": "pan",
+      "how": "A long glide to a new group of objects on the table; a section tag is pinned in the signal colour"
+    }
+  },
+  "feel": {
+    "ease": "in-out",
+    "maxSpeed": 0.12,
+    "notes": "Quiet and precise. Smooth curves with no overshoot; the magnifier lands with a short ease-out and lifts the same way; holds are for reading, speed lives only in glides."
+  },
+  "transitions": [
+    {
+      "id": "loupe-land",
+      "how": "The magnifier lands on an object and the lens becomes the next shot"
+    },
+    {
+      "id": "loupe-rise",
+      "how": "Rise out of the lens back to the table to end a reading"
+    },
+    {
+      "id": "table-glide",
+      "how": "A continuous glide across the table to the next object, no cut"
+    }
+  ],
+  "sound": {
+    "sfx": "The magnifier on glass (a clack with a small ring), paper sweeps on glides, ticks for counters, a pen stroke for a verdict",
+    "instruments": "Soft felt piano, a few strings, glass or bowed metal for moments of seeing; no drums",
+    "ambience": "The light table's low hum and room tone; inside a photograph, that place's air"
+  },
+  "variation": [
+    "the objects and their order",
+    "the signal colour (one, used only for marks and readings)",
+    "structure: objects in date order, one photograph in several dives, or before and after records",
+    "opening: the table switching on, a lens already on a plate, or one handwritten date filling the frame",
+    "which objects get the photograph-depth treatment",
+    "ending: an index of everything, the last photo held in depth, or the table switching off with one object glowing"
+  ],
+  "pitfalls": [
+    "A generated or drawn picture standing in for a real archive object",
+    "Vintage filters: no sepia, halftone or ageing overlay; the age is in the objects",
+    "Over-magnifying a small scan until it turns soft",
+    "The magnifier sliding over empty table: land straight onto the object",
+    "Labels on a moving table that leave the frame before they are read",
+    "A photo given depth so strongly that people tear apart from the background"
+  ],
+  "uses": [
+    "scene",
+    "video"
+  ],
+  "bridges": [
+    {
+      "id": "photo-to-table",
+      "how": "In: the host shot's picture shrinks into a print that drops onto the lit table, and the magnifier lands on it. Out: the camera pushes into the last photograph until it fills the frame and becomes the host's next picture."
+    },
+    {
+      "id": "lens-iris",
+      "how": "In: a round lens opens in the host frame showing a document underneath, then widens to the whole table. Out: the lens closes back to a circle and lifts away."
+    }
+  ],
+  "signatures": [
+    {
+      "id": "negative-develops",
+      "fits": "an old portrait plate, a lantern slide, an X-ray film",
+      "intents": [
+        "reveal",
+        "focus"
+      ],
+      "how": "Inside the lens the negative turns positive from the centre out with a thin warm edge; outside the lens it stays a negative"
+    },
+    {
+      "id": "line-lights-up",
+      "fits": "a ledger entry, a line in a letter, a clause in a treaty or a land record",
+      "intents": [
+        "focus",
+        "punchline"
+      ],
+      "how": "One line brightens while the rest of the page dims, an underline draws, and one word or figure lifts out into a reading card with its source"
+    },
+    {
+      "id": "two-records",
+      "fits": "two sources that disagree: a misprinted date, two versions of a story",
+      "intents": [
+        "compare"
+      ],
+      "how": "Two reading cards, each with a crop of its source, held until both are read; then one is struck through in the signal colour"
+    },
+    {
+      "id": "table-index",
+      "fits": "an ending that gathers everything: a timeline, a catalogue, a family of products",
+      "intents": [
+        "context",
+        "count"
+      ],
+      "how": "Pull back to the whole table; each object's tag flies into one list with its date and its reading"
+    }
+  ],
+  "library": {
+    "style": "archive-table",
+    "scenes": [
+      "photo-slide",
+      "document-mark"
+    ]
+  },
+  "preview": {
+    "video": "previews/photo-slide.mp4",
+    "poster": "previews/photo-slide.jpg"
+  }
+}
