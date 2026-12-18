@@ -47,43 +47,43 @@
   "camera": {
     "establish": {
       "move": "pull",
-      "how": "Start close on the beam's writing point and pull back as the first curve completes on the graticule"
+      "how": "Start close on the beam's writing point, the dot filling a tenth of the frame, and pull back over 3 s as the first curve completes on the graticule, so the viewer sees the picture being made before seeing what it is"
     },
     "focus": {
       "move": "push",
-      "how": "Knob zoom onto one point: the grid refines and the per-division readouts shrink as the camera flies in, line widths stay the same"
+      "how": "A knob zoom of 4-10 times over 2-3 s onto one point: the grid refines in steps and the per-division readout changes on each detent while line widths stay the same, so the detail is reached by turning the instrument, not by cutting"
     },
     "reveal": {
       "move": "locked",
-      "how": "STOP: the trace freezes in place and the hidden feature (an overshoot, a crossing) flashes white-hot"
+      "how": "STOP: the trace freezes in place on the word and the hidden feature (an overshoot, a crossing) flashes white-hot for 0.3 s, then holds 2 s, so the frozen picture becomes evidence"
     },
     "context": {
       "move": "pull",
-      "how": "Pull back over the whole curve so the result reads as one shape"
+      "how": "A 3 s pull back over the whole curve, the grid coarsening in steps, so the detail just measured reads as one part of a single shape"
     },
     "cause": {
       "move": "pan",
-      "how": "Ride the moving point along the trace: a rotation on the left becomes the wave on the right as the beam writes it"
+      "how": "Ride the moving point along the trace at the signal's true rate (never faster than 0.2 of the frame a second): a rotation on the left becomes the wave on the right as the beam writes it, so the eye sees one cause the other"
     },
     "compare": {
       "move": "locked",
-      "how": "Two channels on one screen at the same scale, held, cursors between them"
+      "how": "Two channels on one screen at the same scale and the same time base, held at least 3 s with cursors between them, so the difference in period or height can be read off the grid"
     },
     "count": {
       "move": "locked",
-      "how": "Held screen; one term is added per spoken number (a new circle, a new harmonic) and the live readout of N ticks up"
+      "how": "Held screen; one term is added per spoken number (a new circle, a new harmonic), each growing in under 0.5 s with a flash, and the live readout of N ticks up on the word"
     },
     "punchline": {
       "move": "crash",
-      "how": "A ten-times dive into one corner in under a second, the grid snapping finer, the error suddenly huge"
+      "how": "A ten-times dive into one corner in under a second, the grid snapping finer and the error readout suddenly huge; once a video, only when the small detail overturns the story"
     },
     "breath": {
       "move": "drift",
-      "how": "Barely moving screen, the signal running with its afterglow, no new readouts"
+      "how": "3-5 s of a barely moving screen (under 1% drift), the signal running with its afterglow and no new readouts, so the shape itself can be watched"
     },
     "section": {
       "move": "tilt",
-      "how": "The beam writes the section title, then the title drops and straightens into the next shot's axis"
+      "how": "The beam writes the section title in about 1.5 s, then the title drops and straightens into the next shot's axis over 1 s: the word becomes the instrument for the next part"
     }
   },
   "feel": {
@@ -92,7 +92,7 @@
     "hold": 1.5,
     "zoom": "eased",
     "minLine": 6,
-    "notes": "Rotations run at their true, even rate (the frequencies are the maths). New parts grow from where they attach in under half a second with a white-hot flash. Additions speed up: one, a few, too many to count. Readouts update every frame at a precision that holds still."
+    "notes": "Rotations run at their true, even rate (the frequencies are the maths); the camera never outruns them, at most 0.2 of the frame a second. New parts grow from where they attach in under 0.5 s with a 0.2 s white-hot flash. Additions speed up: one, a few, then too many to count (each gap about 60% of the last). Readouts update every frame at a precision that holds still; a measured value holds at least 1.5 s, a verdict 2 s. STOP freezes the signal within one frame."
   },
   "transitions": [
     {
@@ -109,9 +109,9 @@
     }
   ],
   "sound": {
-    "sfx": "Relay clacks for STOP and RUN, knob detent clicks during zooms, short blips for readouts and cursors, a tick per glyph written, noise sweeps for dives, a falling zap for power-off",
-    "instruments": "A quiet tone computed from the signal on screen; plucked synth whose timbre gets richer as terms are added; tuned bells for events; a soft synth bass",
-    "ambience": "Faint electrical hum; STOP cuts the music dead and leaves only the hum"
+    "sfx": "A relay clack on each STOP and RUN, one knob detent click for each grid step of a zoom, a short blip as each readout or cursor lands, a tick per glyph as the beam writes, a noise sweep the length of each dive, a falling zap for power-off",
+    "instruments": "A quiet tone computed from the signal on screen, pitched with its frequency; a plucked synth that gets richer with each term added; tuned bells for events; a soft synth bass. Voice about 10 dB over the music; the crash dive's error readout is the loudest hit",
+    "ambience": "Faint electrical hum. STOP cuts the music dead and leaves only the hum for at least 1 s; the first tone after RUN restarts the motion"
   },
   "variation": [
     "the maths or physics shown (a series, a filter, a pendulum, a sound)",
@@ -122,13 +122,14 @@
     "how deep the knob zooms go"
   ],
   "pitfalls": [
-    "Readouts typed in by hand instead of computed from the drawn values",
+    "Readouts typed in by hand instead of computed from the drawn values: every number reads from the same function that draws the trace",
     "Flat filled shapes, scanlines or a character grid: this is a vector beam, not a monitor",
     "Afterglow from frame accumulation that strobes: draw earlier instants as ghosts",
     "Thin spikes that vanish when sampled: sample densely near edges",
-    "A chain of circles that reaches outside the screen",
-    "Glow on text, or readouts under 40 px",
-    "Any hue other than green, white-hot, the measuring amber and the channel accent"
+    "A chain of circles that reaches outside the screen: scale the series so its largest radius plus the rest fits inside the grid, or push in on the tip",
+    "Glow on text, or readouts under 40 px: keep text crisp with only a faint glow, and set readouts at the sizes in style.md",
+    "Any hue other than green, white-hot, the measuring amber and the red marker: remove it, the beam is one phosphor",
+    "Only the curve on screen: give every shot a second layer that tells the story (a readout, a cursor, a labelled point)"
   ],
   "uses": [
     "scene",
@@ -152,7 +153,7 @@
         "cause",
         "count"
       ],
-      "how": "Circles on circles whose tip writes a curve with afterglow, one circle added per step"
+      "how": "0-1.5 s one circle turns and its tip writes a plain sine to the right; then a second circle grows from the tip in 0.4 s with a flash and the curve bends; 2-5 s more circles arrive, each gap shorter than the last, the readout N ticking up per circle; 5-7 s the chain writes the target shape with afterglow; hold 1.5 s on the finished curve"
     },
     {
       "id": "knob-zoom",
@@ -161,7 +162,7 @@
         "focus",
         "punchline"
       ],
-      "how": "A dive with the grid refining and the scale readouts changing as the camera flies in"
+      "how": "0-1 s mark the region with a small amber box; 1-4 s dive in three detents of 10 times each, the grid refining and the per-division readout changing with a click on each detent; 4 s the detail fills a third of the frame; 4-6 s the computed value lands beside it and holds 2 s"
     },
     {
       "id": "cursor-measure",
@@ -170,7 +171,7 @@
         "compare",
         "breath"
       ],
-      "how": "Two amber cursors, an arrow and the computed difference, held still"
+      "how": "0-1 s STOP freezes the trace with a relay clack; 1-2 s the first amber cursor slides to its edge and lands with a blip; 2-3 s the second cursor lands; 3-4 s an arrow grows between them and the computed difference lands as it is said; 4-6 s held still"
     },
     {
       "id": "text-to-shape",
@@ -179,7 +180,7 @@
         "section",
         "establish"
       ],
-      "how": "The beam writes the word, then its letters morph into the subject"
+      "how": "0-2 s the beam writes the word stroke by stroke, a tick per glyph; 2-2.3 s it flashes white-hot; 2.3-4 s its letters unwind into one beam that morphs into the subject's curve; 4-5.5 s the curve starts running at its true rate"
     }
   ],
   "library": {

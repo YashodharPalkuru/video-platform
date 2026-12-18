@@ -47,43 +47,43 @@
   "camera": {
     "establish": {
       "move": "pull",
-      "how": "The whole globe in true colour with a thin atmosphere rim, the limb in frame; a slow pull so the place sits small inside the planet"
+      "how": "The whole globe in true colour, limb and thin atmosphere rim in frame; a 4 s pull of about 10% so the place starts as a speck inside the planet before we go looking for it"
     },
     "focus": {
       "move": "push",
-      "how": "A dive in log distance (about one tenfold step a second) onto one point; the grade turns grey on the way down and the reticle snaps on with a small overshoot"
+      "how": "A log dive of about one tenfold step a second (5-7 s from orbit to a few hundred metres) onto one point, greying on the way down; the reticle snaps on with a 6% overshoot on the place word, so the viewer feels they went and looked for themselves"
     },
     "reveal": {
       "move": "locked",
-      "how": "Straight-down frame, held with a faint creep; a soft scan front crosses it and the other date (or the ground under the map) is underneath"
+      "how": "Straight-down frame with a 2% creep; a soft scan front crosses it in 1.2-1.6 s and the other date (or the ground under the map) is underneath, so the change reads as evidence, not an effect; hold 2 s after the front leaves"
     },
     "context": {
       "move": "pull",
-      "how": "Climb back up through the plates; the scale bar steps, the altitude rises and the marked spot shrinks to a red dot inside its region"
+      "how": "Climb back up 2-3 tenfold steps over 3 s; the scale bar steps once per tenfold, the marked spot shrinks to the red dot inside its region, so the detail is put back in its whole"
     },
     "cause": {
       "move": "pan",
-      "how": "Track along a real line on the ground (river, road, coast) at one altitude while a ticked range line grows ahead and its reading counts up"
+      "how": "Track along a real line on the ground (river, road, coast) at one altitude, at most 0.12 of the frame a second, while a ticked range line grows ahead; the reading lands on the number as it is said, so the eye travels from the cause to where it ends"
     },
     "compare": {
       "move": "locked",
-      "how": "Two places, or two dates of one place, at the same scale and grade side by side with one shared scale bar"
+      "how": "Two places, or two dates of one place, side by side at the same scale and grade with one shared scale bar; nothing moves for at least 3 s so the difference reads"
     },
     "count": {
       "move": "locked",
-      "how": "Locked straight-down frame; white brackets land one by one on each counted feature as the number is said"
+      "how": "Locked straight-down frame; white brackets land one by one, one per spoken count, 0.4 s apart at the fastest, so every counted feature is seen; hold 2 s on the total"
     },
     "punchline": {
       "move": "crash",
-      "how": "Several tenfold zoom steps in under a second, the reticle slamming shut on the spot with the lock-on ping"
+      "how": "Three tenfold steps in under a second, the reticle slamming shut on the spot with the lock-on ping; once a video at most, only when the place itself is the surprise"
     },
     "breath": {
       "move": "drift",
-      "how": "Held view with a very slow rotation or creep; no new marks, the ground carries the moment"
+      "how": "Held view for 3-5 s with a 2% creep or a 1° rotation; no new marks, music thinned, so the ground itself carries the moment"
     },
     "section": {
       "move": "tilt",
-      "how": "Tilt up from straight down to the horizon and the curve of the Earth, then down onto the next place"
+      "how": "A 3 s tilt up from straight down to the horizon and the curve of the Earth, then down onto the next place: the horizon shot says a new part begins"
     }
   },
   "feel": {
@@ -92,7 +92,7 @@
     "hold": 2,
     "zoom": "log-even",
     "minLine": 6,
-    "notes": "Distance always moves in log space at a near-even rate; the camera never fully stops (a 2-5% creep on every hold). Marks are made in front of the viewer: lines grow, brackets snap, counters roll and land. Instruments never move."
+    "notes": "Distance moves in log space at a near-even rate, about one tenfold step a second on a dive and never faster than three a second (the crash). The camera never fully stops: every hold keeps a 2-5% creep, and no frame is frozen for more than 1 s. A reading holds at least 2 s after it lands. Marks are made in front of the viewer: a line grows over 0.8-2 s, a reticle snaps with a 6% overshoot that settles in 0.25 s, counters roll for 1-1.5 s and land. Instruments in the corners never move."
   },
   "transitions": [
     {
@@ -113,9 +113,9 @@
     }
   ],
   "sound": {
-    "sfx": "A clear ping on lock-on, faint telemetry ticks each time the scale bar steps, filtered noise sweeps for scan fronts, a ratchet while a range line grows",
-    "instruments": "Low pulse bass, timpani and bass drum for landings, filtered pads, a riser under each dive",
-    "ambience": "Thin orbital hum and radio hiss high up; the place's own sound (wind, water, traffic) only once we are on the ground"
+    "sfx": "A clear ping on each lock-on, a dry tick each time the scale bar steps a tenfold, a filtered noise sweep the length of each scan front (rising for a rewind, falling for forward time), a ratchet while a range line grows that stops when the number lands",
+    "instruments": "Low pulse bass, timpani and bass drum for landings (each measured number lands on a pitched hit), filtered pads, a riser under each dive that peaks on the lock-on. Voice sits about 10 dB over the music; the lock-on of the main place and the final reading are the two loudest moments",
+    "ambience": "Thin orbital hum and radio hiss high up; the place's own sound (wind, water, traffic) only once we are on the ground. Before the biggest reading, a 0.3 s drop-out: music and foley down about 20 dB, only the hum stays"
   },
   "variation": [
     "the place, or two places compared",
@@ -126,12 +126,13 @@
     "the opening: from orbit, from the ground climbing up, or a scan painting a black frame"
   ],
   "pitfalls": [
-    "Imagery from Google, Bing, Esri, Mapbox, Planet or Maxar, or any AI picture standing in for the real ground",
-    "Grey mush at close range: raise local contrast for that altitude only",
-    "Seams between plates taken on different days: one date per plate, colours matched on stable land",
-    "Hard cuts inside a zoom, or a crossfade between unrelated places",
-    "Marks that drift off the ground they measure: every mark goes through the same world-to-screen function",
-    "Labels under 40 px, or more than one finding on screen at a time"
+    "Imagery from Google, Bing, Esri, Mapbox, Planet or Maxar, or any AI picture standing in for the real ground: use only the public-domain or credit-only sources in style.md, and change the shot if a place has none",
+    "Grey mush at close range: raise local contrast for that altitude only and dim outside the measured area",
+    "Seams between plates taken on different days: one date per plate, colours matched on stable land, feathered edges",
+    "Hard cuts inside a zoom, or a crossfade between unrelated places: keep one continuous log zoom, and change place with a climb, a tilt or a scan exit",
+    "Marks that drift off the ground they measure: send every mark through the same world-to-screen function as the plates",
+    "Corner instruments and labels shrunk to fit: keep them at 40 px or more, drop an instrument rather than shrink it, and put one finding on screen at a time",
+    "Red used for status chips or decoration: red is the one place only; status and units stay white or grey"
   ],
   "uses": [
     "scene",
@@ -156,7 +157,7 @@
         "focus",
         "punchline"
       ],
-      "how": "One continuous log zoom from orbit to a few hundred metres over nested public-domain plates, grey grade on the way down, reticle lock-on with altitude readout and scale bar"
+      "how": "0-1 s globe in true colour, the red dot already on the place; 1-6 s log zoom at one tenfold a second through the nested plates, the grade going grey below the clouds; 6 s the reticle snaps on with a ping as the place is named; 6-8 s altitude and scale bar settle, hold 2 s with a creep"
     },
     {
       "id": "range-line",
@@ -165,7 +166,7 @@
         "cause",
         "count"
       ],
-      "how": "Mark A and B, grow a ticked hairline between them while the reading counts up, land on the sourced number, then pull back to show the whole span"
+      "how": "0-1 s bracket point A, then point B; 1-3.5 s grow a ticked hairline A to B while the camera chases the tip and the reading counts up under a ratchet; 3.5 s land on the sourced number as it is said, with a pitched hit; 3.5-5.5 s hold; 5.5-7 s pull back one tenfold to show the whole span"
     },
     {
       "id": "time-rings",
@@ -174,7 +175,7 @@
         "reveal",
         "compare"
       ],
-      "how": "Locked frame; dated plates scan in one by one, each leaving a thin outline so the change between rings reads"
+      "how": "Locked frame. 0-1 s the oldest plate, its year in the corner; then each later plate scans in over 1.2 s, north to south, leaving its outline as a thin ring; the gaps shrink so time speeds up (1.5 s, 1.2 s, 0.9 s); on the last year the band lost between the first and last ring flashes once and the area lands; hold 2 s"
     },
     {
       "id": "colour-returns",
@@ -183,7 +184,7 @@
         "reveal",
         "punchline"
       ],
-      "how": "Inside the grey frame only the subject regains true colour, the rest stays analyst grey"
+      "how": "0-2 s the grey frame held with a creep, the subject outlined; 2 s a 0.3 s drop-out in the sound; 2.3-3.5 s only inside the outline true colour floods back from one edge, the rest stays analyst grey; on the word that names the change the reading lands beside it; hold 2.5 s"
     }
   ],
   "library": {

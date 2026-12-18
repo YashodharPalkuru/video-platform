@@ -49,43 +49,43 @@
   "camera": {
     "establish": {
       "move": "pull",
-      "how": "Open on an almost empty plot with only the unit and a handwritten question; pull back as the axes grow out of the first marks"
+      "how": "Open on an almost empty plot, only the unit and a handwritten question, for about 2 s; then a 3 s pull back as the axes grow out of the first marks, so the question comes before the answer"
     },
     "focus": {
       "move": "push",
-      "how": "Dive to one mark and follow its leader line to the handwritten note pinned to it"
+      "how": "A 2 s dive to one mark until it fills about a fifth of the frame, then follow its leader line to the handwritten note pinned to it, so one number gets a life of its own"
     },
     "reveal": {
       "move": "locked",
-      "how": "Held frame while the chart changes form: bars sweep into a grid of units, a map folds into a ranking"
+      "how": "Held frame while the chart changes form mark by mark over 2-4 s (bars into a grid of units, a map into a ranking), so the same numbers are seen a new way; hold 2 s on the new form"
     },
     "context": {
       "move": "pull",
-      "how": "Scale switch: pull and pan out as more real data is added, one value becoming the series, the series a longer record"
+      "how": "A scale switch: a 3-4 s pull out in two or three ratchet steps as more real data is added, the one value becoming a series, the series a longer record, so the mark is put back in its history"
     },
     "cause": {
       "move": "pan",
-      "how": "Track the pencil as it draws a series, the newest mark held at about 60% of the width, past behind, future ahead"
+      "how": "Track the pencil as it draws a series at no more than 0.15 of the frame a second, the newest mark held at about 60% of the width, so what came before leads the eye into what follows"
     },
     "compare": {
       "move": "locked",
-      "how": "A slope or dumbbell chart held still, the two ends side by side, the difference pinned in red"
+      "how": "A slope or dumbbell chart held still at least 3 s, the two ends side by side, the difference pinned in red, so the gap can be read and not just seen"
     },
     "count": {
       "move": "locked",
-      "how": "Held unit chart; the pencil taps one mark per spoken number, each landing with a small pop"
+      "how": "Held unit chart; the pencil taps one mark per spoken number, at most 3 taps a second, each landing with a small pop, and the total lands as it is said"
     },
     "punchline": {
       "move": "crash",
-      "how": "A two-frame punch-in on the outlier as it breaks through the top of the plot, a short decaying shake, the torn edge stays"
+      "how": "A two-frame punch-in on the outlier as it breaks through the top of the plot, a 0.4 s decaying shake, the torn edge stays; once a video, only for the number nobody expected"
     },
     "breath": {
       "move": "drift",
-      "how": "Slow drift over the notes already written, the pencil lifted out of frame, nothing new drawn"
+      "how": "3-5 s slow drift over the notes already written, the pencil lifted out of frame, nothing new drawn and no caption, so the last number can sink in"
     },
     "section": {
       "move": "pan",
-      "how": "Lateral pan along the sheet to a fresh plot area; the pencil strikes the old headline and writes the next one"
+      "how": "A 2 s lateral pan along the sheet to a fresh plot area; the pencil strikes the old headline in one stroke and writes the next one, which says a new question begins"
     }
   },
   "feel": {
@@ -94,7 +94,7 @@
     "hold": 2,
     "zoom": "eased",
     "minLine": 6,
-    "notes": "The data's rhythm is the video's rhythm: marks land on a beat, and to speed up the beat divides rather than the tempo rising. The pencil acts (lifts, lands, hesitates, hurries in dense passages). Rescales click in eased steps."
+    "notes": "The data's rhythm is the video's rhythm: marks land on a beat grid (around 96 bpm, one mark per eighth note at the densest), and to speed up the beat divides rather than the tempo rising. The pencil acts: it lifts 0.15 s before each tap, lands with a small rebound, hesitates up to 0.5 s before an important mark, hurries in dense passages. Rescales click in 3-4 eased steps of 0.25 s each. A landed number or pinned note holds at least 2 s; the frame never sits completely still for more than 3 s without the pencil or a drift."
   },
   "transitions": [
     {
@@ -111,9 +111,9 @@
     }
   ],
   "sound": {
-    "sfx": "Graphite taps on paper, scratching for handwriting, a ruler hiss for axes, ratchet clicks for rescales, a paper rip when the frame breaks, a wooden click when the pencil flips colour",
-    "instruments": "The data itself as notes: pitch follows value, soft wooden plonks turning metallic for high values, over a quiet pad, soft kick and shaker",
-    "ambience": "Real silence before a key mark; light room tone otherwise"
+    "sfx": "A graphite tap on every mark as it lands, scratching that runs exactly as long as the handwriting, a ruler hiss for each axis, one ratchet click per rescale step, a paper rip on the frame break, a wooden click when the pencil flips colour",
+    "instruments": "The data itself as notes: pitch follows value, soft wooden plonks turning metallic for high values, over a quiet pad, soft kick and shaker. Music ducks about 11 dB under the voice; the voice never talks over a frame break, a morph or a silence. The frame break is the loudest moment",
+    "ambience": "Light room tone. True silence (every layer out) for one beat before a key mark, a morph or a verdict; the first tap after it carries the turn"
   },
   "variation": [
     "the dataset and the chart it asks for (bars, scatter, units, slope, stripes, map)",
@@ -124,12 +124,13 @@
     "the ending: one mark close, back to the object, or the headline corrected"
   ],
   "pitfalls": [
-    "Numbers that are not in the sourced data file, or a colour ramp stretched to make a change look bigger",
-    "A dashboard: more than one idea on screen at a time",
+    "Numbers that are not in the sourced data file, or a colour ramp stretched to make a change look bigger: draw only values from data/, and centre the ramp on a meaningful reference",
+    "A dashboard: more than one idea on screen at a time; split it into shots, one question each",
     "Notes pinned in screen space that collide when the scale changes: pin them to data values",
     "A frame break so fast it is missed: hold the broken state at least half a beat",
-    "The pencil body lying across fresh marks",
-    "Handwriting or tick labels under 40 px"
+    "The pencil body lying across fresh marks: steepen its angle or bring it in from the lower right",
+    "Handwriting or tick labels under 40 px: drop half the ticks and raise the rest, or move the unit into the headline",
+    "Vector strokes and a plain sans: every mark has a pencil grain on paper, and notes are handwritten"
   ],
   "uses": [
     "video",
@@ -153,7 +154,7 @@
         "focus",
         "establish"
       ],
-      "how": "Extreme close-up on a single mark and its handwritten note, the rest of the chart still to come"
+      "how": "0-1 s the empty sheet, a beat of silence; 1 s the pencil lands one mark with a tap; 1-3 s it writes the handwritten note beside it, scratch running under the words; 3-5 s hold on the mark and note, extreme close-up, the rest of the chart still to come; 5-6 s the camera eases back just enough to show the empty axis it sits on"
     },
     {
       "id": "break-frame",
@@ -161,7 +162,7 @@
       "intents": [
         "punchline"
       ],
-      "how": "The mark tears through the top of the plot, the frame jolts and rescales, the torn edge stays as a scar"
+      "how": "0-2 s the series climbs normally, marks on the beat; 2 s the pencil hesitates 0.5 s; 2.5 s the mark tears through the top of the plot with a paper rip and a two-frame punch-in; 2.5-3 s the frame shakes and decays; 3-4.5 s the axis ratchets to the new range in 4 clicks; 4.5-6.5 s hold on the scar and the pinned value in red"
     },
     {
       "id": "morph",
@@ -170,7 +171,7 @@
         "reveal",
         "count"
       ],
-      "how": "Bars or a line sweep mark by mark into a unit grid or a ranking, held locked"
+      "how": "0-1 s the bars held, one beat of silence; 1-4 s each mark sweeps in turn into the unit grid or ranking, a paper sweep under it, notes fading as it passes; 4-5 s the last unit lands and the total is said; 5-7 s hold locked on the new form"
     },
     {
       "id": "empty-cell",
@@ -179,7 +180,7 @@
         "breath",
         "punchline"
       ],
-      "how": "A dashed empty slot after the last real mark, the pencil hovering over it"
+      "how": "0-1.5 s the last real mark lands; 1.5-2.5 s a dashed empty slot draws itself after it; 2.5-5 s the pencil hovers over the slot, trembling slightly, music thinned to the pad; 5-6 s the pencil lifts out of frame, leaving the question to the viewer; hold 2 s"
     }
   ],
   "library": {

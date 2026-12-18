@@ -33,21 +33,40 @@ The data comes before the story: the story is what the data says.
 - Deterministic only.
 
 ## The look
-- Cream paper with faint fibre and a dot grid; warm dark ink for axes and series; pale grey grid.
-- Colour means one thing: the value (a diverging ramp centred on a meaningful reference, or one sequential ramp). Pale
-  values stay pale; never stretch a ramp for drama.
-- The two pencil colours have meanings: blue for notes and memories, red for the one mark that matters (on Bit
-  Explorer: you, or the record). A change of pencil colour marks a turn.
-- Type: Newsreader for the headline and caption, IBM Plex Mono for ticks, a handwriting face (Caveat) for Latin
-  notes, Noto Sans Devanagari / Noto Sans Telugu for Indic notes and labels (with a pencil texture). Notes and ticks
-  ≥ 40 px.
-- One idea on screen at a time: not a dashboard.
+- **Essence.** One chart is the whole film; every mark is a real number put down by a pencil you can see, and every
+  move is a chart move. A human scale (notes in handwriting), a performer (the pencil) and the data heard as notes.
+- **What it is not.** It is not a dashboard (one idea on screen at a time, never tiles of numbers) and not a clean
+  vector infographic or keynote chart (no flat sans-serif slides, no gradients, no icons: this is graphite on paper).
+  It is not a map story either: a map only appears as one chart form, never as terrain.
+- **Ground.** `paper` (#f5eedf), cream with faint fibre and a dot grid in `grid` (#cfc5b4).
+- **Ink.** `ink` (#2a241e) for axes, series and the headline; `graphite` (#55504a) for the pencil's grain on every
+  stroke, ticks and struck-out headlines. Strokes are 8-10 px with pencil texture, never flat vector.
+- **Value colour.** When colour carries the value it uses one ramp only: `ramp-cold` (#2166ac) through `ramp-mid`
+  (#f7f2ea) to `ramp-warm` (#b2182b), centred on a meaningful reference. Pale values stay pale; never stretch a ramp.
+- **The pencil's two ends.** `pencil-blue` (#2f5fa8) writes notes and memories. `accent` (#e5484d) is the pencil's
+  red end and marks only the one mark that matters (the record, or "you"): one accent, one meaning. A change of
+  pencil colour marks a turn in the story.
+- **Type, sizes per role at 1080p.** Headline (the chart's own title, Newsreader): 72-84 px. The landed value on a
+  key mark: Newsreader 96 px. Handwritten notes (Caveat, or Noto Sans Devanagari / Noto Sans Telugu with pencil
+  texture for Indic): 48-56 px. Tick and axis labels (IBM Plex Mono): 40-44 px, with half the ticks dropped rather
+  than shrunk. The figure caption (subtitle): Newsreader 44 px, at most 2 lines. The source line may be 28 px.
+- One idea on screen at a time; early notes move to a memory area at the side.
 
 ## Motion
-- Marks land on a musical grid; to speed up, divide the beat rather than raising the tempo.
-- The pencil acts: lifts before each tap, lands with a small rebound, hesitates before an important mark, hurries
-  in dense passages, leaves at the end.
-- Rescales click in eased steps; a change of chart form sweeps mark by mark. No fades to blank, no dissolves.
+- Marks land on a beat grid (about 96 bpm, an eighth note per mark at the densest); to speed up, divide the beat
+  rather than raising the tempo.
+- The pencil acts: lifts 0.15 s before each tap, lands with a small rebound, hesitates up to 0.5 s before an important
+  mark, hurries in dense passages, leaves at the end.
+- Rescales click in 3-4 eased steps of 0.25 s; a change of chart form sweeps mark by mark over 2-4 s. A landed number
+  or note holds at least 2 s. No fades to blank, no dissolves.
+- Never moves: a pinned note against its value, the paper.
+
+## Sound
+- **Sync.** A graphite tap on every mark as it lands, its pitch the mark's value; scratching for exactly as long as a
+  note is written; one ratchet click per rescale step; a paper rip on the frame break; a wooden click on the pencil flip.
+- **Mix.** Music ducks about 11 dB under the voice, and the voice never talks over a break, a morph or a silence.
+  Foley stays light except the key taps; the frame break is the loudest moment of the video.
+- **Silence.** True silence for one beat before a key mark, a morph or a verdict; the first tap after it is the turn.
 
 ## As a guest scene
 - For one number or trend inside another style's video.
@@ -58,12 +77,31 @@ The data comes before the story: the story is what the data says.
 ## Hard rules
 - Every mark is a real number from the data file; bars and counts are in true proportion.
 - No captions over a signature chart move or a silence.
-- Text ≥ 40 px, nothing off screen, one accent meaning.
+- Text at least 40 px (the source line excepted), meaningful strokes at least 6 px, nothing off screen: notes,
+  ticks and the broken top of the plot stay inside the 5% safe area.
+- One accent, one meaning: red is the one mark that matters.
 
 ## Pitfalls
 - Notes colliding with later data: pin them to data values, use the memory area.
 - A frame break too fast to see: hold the broken state at least half a beat.
 - The pencil body covering fresh marks: steepen its angle.
+- Axis labels and units shrunk under the 40 px floor: raise them to 40 px or drop them into the headline.
+- Clean vector marks in a sans face: give every stroke graphite grain and write notes by hand.
+
+## Demo film
+A 50 s piece on one real record (for example yearly rainfall in one city over a century), the signatures spent in
+order. Render under `demo/` when built.
+
+| Time | Shot | Signature | What lands |
+|---|---|---|---|
+| 0-6 s | Empty sheet, the handwritten question; one mark for this year with its note | one-mark | the value, held 2 s |
+| 6-12 s | Pull back as the axes grow; ratchet out to a hundred years | context | the range in the kicker |
+| 12-20 s | Track the pencil drawing the series on the beat, notes pinned to two droughts | cause | two notes in blue |
+| 20-26 s | The record year tears through the top of the plot; rescale in four clicks | break-frame | the record value in red |
+| 26-33 s | Silence, then the years sweep into a unit grid, one square per wet year | morph | the count of wet years, said as it lands |
+| 33-40 s | Slope chart of two decades, held | compare | the difference pinned in red |
+| 40-47 s | After the last real mark a dashed empty slot; the pencil hovers and leaves | empty-cell | "next year?" in handwriting |
+| 47-50 s | Drift over the notes, the full chart and its source line | breath | source line |
 
 ## Kit
 Kit: coming (templates/styles/chart-story/kit/).
