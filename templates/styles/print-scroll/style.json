@@ -4,10 +4,10 @@
   "summary": "For journeys through a landscape and stories of a place over time: one long camera glide through a world cut in ink and paper, with a single red thing to follow.",
   "family": "worlds",
   "bestFor": [
-    "a journey along a river, road or coast",
-    "how a place changed over the years",
-    "a calm devotional or nature story",
-    "a title cut into the sky"
+    "a journey along a river, road or coast, travelled in one take",
+    "the same place printed again in different years",
+    "a calm devotional or nature story told without people's faces",
+    "a title cut into the sky over a landscape"
   ],
   "needs": [
     "journey",
@@ -21,7 +21,7 @@
     "images"
   ],
   "scenes": true,
-  "essence": "A deep 3D world drawn only in ink and paper with knife-cut lines, travelled in one unbroken glide, with one small red thing as the subject.",
+  "essence": "A deep 3D world drawn only in ink and paper, every tone a density of knife-cut lines fixed to the world, travelled in one unbroken glide with no cuts, where one small red thing is the only colour and the subject the eye follows.",
   "fonts": {
     "display": {
       "latin": "Noto Serif",
@@ -44,43 +44,43 @@
   "camera": {
     "establish": {
       "move": "push",
-      "how": "A high wide view of the whole place, sinking and pushing in so the layers of hills, forest and water slide apart"
+      "how": "A high wide view of the whole place, sinking about 20% and pushing in over 5-6 s so the layers of hills, forest and water slide apart: the whole place at once, before the journey starts"
     },
     "focus": {
       "move": "push",
-      "how": "Ease into a hold on a long lens over a carved board or plate with the one number or name on it"
+      "how": "The glide eases over 2 s into a hold on a long lens over a carved board or plate with the one number or name on it, so reading time lives inside the take; hold 2.5 s"
     },
     "reveal": {
       "move": "push",
-      "how": "Pass through a gate, bridge or tunnel; on the other side it is a different time, light or place"
+      "how": "Pass through a gate, bridge or tunnel in about 1 s; on the other side it is a different time, light or place, so the threshold carries the change"
     },
     "context": {
       "move": "pull",
-      "how": "Rise and pull back to the opening angle: the same place, now changed"
+      "how": "Rise and pull back over 4 s to the opening angle: the same place, now changed, so the ending reads against the beginning"
     },
     "cause": {
       "move": "pan",
-      "how": "Follow a flying or floating subject (a bird, a leaf, a boat) sideways; it leads the camera to the next place"
+      "how": "Follow a flying or floating subject (a bird, a leaf, a boat) sideways at no more than 0.12 of the frame a second; it leads the camera to the next place, so one thing visibly brings about the next"
     },
     "compare": {
       "move": "locked",
-      "how": "A locked frame of one place; the top print peels away from the corner to show the same place in another year"
+      "how": "A locked frame of one place held at least 2.5 s; the top print peels away from the corner over 1.5 s to show the same place in another year, so only the change moves"
     },
     "count": {
       "move": "locked",
-      "how": "Held frame; the red appears point by point (lamps, flags, windows) one per spoken number and stays"
+      "how": "Held frame; the red appears point by point (lamps, flags, windows), one per spoken number, at most one every 0.5 s, and stays, so every point can be counted"
     },
     "punchline": {
       "move": "crash",
-      "how": "A sudden low rush over water or snow toward the subject, foreground marks streaking past, stopping hard on it"
+      "how": "A sudden 0.8 s low rush over water or snow toward the subject, foreground marks streaking past, stopping hard on it with one frame of shake; once a film at most, only when the subject itself is the answer"
     },
     "breath": {
       "move": "drift",
-      "how": "A slow glide at the same height, no words, layers sliding gently, only the world's sounds"
+      "how": "A slow glide for 4-6 s at the same height, about 0.03 of the frame a second, no words, layers sliding gently and only the world's sounds, so the place itself is the moment"
     },
     "section": {
       "move": "tilt",
-      "how": "Tilt up to the sky, where the section's words are cut into it as a block of type"
+      "how": "A 2.5 s tilt up to the sky, where the section's words are cut into it as a block of type and held 2.5 s, so a new part begins inside the same world"
     }
   },
   "feel": {
@@ -89,7 +89,7 @@
     "hold": 2,
     "zoom": "eased",
     "minLine": 6,
-    "notes": "One long glide with momentum through key points, easing gently into every hold. No bounce and no shake (one frame at most for an impact). Mountains, sky and trees never move; animals switch between a few flat poses. The paper texture flickers at a slow 12 steps a second."
+    "notes": "One long glide with momentum through key points, easing over 1.5-2 s into every hold; the glide runs at 0.04-0.12 of the frame a second. A carved word or verdict holds at least 2.5 s inside the take. No bounce and no shake (one frame at most for an impact). Mountains, sky and trees never move; animals switch between 3-4 flat poses. The paper texture flickers at a slow 12 steps a second."
   },
   "transitions": [
     {
@@ -110,9 +110,9 @@
     }
   ],
   "sound": {
-    "sfx": "Print sounds on transitions and verdicts only: a knife through paper, a block's thump, a sheet torn away, a seal pressed",
-    "instruments": "A small chamber group: bowed vibraphone, harp, horn, low strings, pizzicato bass, glockenspiel, timpani; no synth pads, no drum kit",
-    "ambience": "The place's own matter: water, wind in three weights, steps on snow, birds; silence before a verdict, then one low stroke"
+    "sfx": "Print sounds on transitions and verdicts only: a knife stroke for each row as the sky is carved, a block's thump as each red point wakes, a sheet torn away for the length of a peel, a seal pressed as each verdict lands",
+    "instruments": "A small chamber group: bowed vibraphone, harp, horn, low strings, pizzicato bass, glockenspiel, timpani; no synth pads, no drum kit. Music about 16 dB under the voice and back up in the silent stretches; the print sounds are the loudest events",
+    "ambience": "The place's own matter: water, wind in three weights, steps on snow, birds; 1 s of silence (only a thin wind) before a verdict, then one low stroke"
   },
   "variation": [
     "the land: snowy valley, coastline, river delta, paddy fields, a hill temple, a city on its hills",
@@ -153,7 +153,7 @@
         "count",
         "reveal"
       ],
-      "how": "In a field of ink and paper, the single red appears point by point across the frame"
+      "how": "0-1.5 s a held wide of ink and paper with no red at all; then the first red point wakes with a block thump on the first spoken number; each next point wakes 0.5-0.8 s apart across the frame, far to near; the last lands on the total; hold 2.5 s with the red all lit"
     },
     {
       "id": "printed-again",
@@ -162,7 +162,7 @@
         "compare",
         "context"
       ],
-      "how": "A locked frame; the top print peels from the corner to show the next year's print beneath"
+      "how": "0-2.5 s locked frame of the place, the year carved on a plate; on the word that names the new year the top print lifts at one corner; 2.5-4 s it peels away with a tearing sound, the next year's print beneath with ink not quite taken; 4-6.5 s hold so the change reads"
     },
     {
       "id": "sky-carved-open",
@@ -171,7 +171,7 @@
         "establish",
         "section"
       ],
-      "how": "The sky is cut from the horizon up one row at a time, the newest row still running across"
+      "how": "0-0.5 s an uncut ink sky over the land; then rows are cut from the horizon up, one row every 0.15 s with a knife stroke each, the newest row still running across; after about 4 s the sky is open; the glide starts to move as the last row lands"
     },
     {
       "id": "type-in-the-sky",
@@ -180,7 +180,7 @@
         "section",
         "breath"
       ],
-      "how": "The words are a block of ink with paper letters cut into the sky, part of the same world"
+      "how": "0-1 s the camera tilts up into open sky; 1-2.5 s the words are cut into an ink block left to right, paper chips flying at the knife; 2.5-5 s the block holds as part of the sky while the glide drifts; then the camera tilts back down to the land"
     }
   ],
   "library": {

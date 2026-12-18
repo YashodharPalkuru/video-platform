@@ -1,66 +1,64 @@
 {
   "id": "painted",
   "title": "Painted pictures",
-  "summary": "Each shot is a painted image with labels and a slow camera move. You pick a look, then the images are painted.",
+  "summary": "For stories that need real-looking people, rich materials or a painted world: each shot is one painted picture, moved by a slow camera, with clean labels on top. You pick a look, then the images are painted.",
   "family": "painted",
   "bestFor": [
-    "a real place or landscape with a mood",
-    "history told as scenes",
-    "a long journey through places",
-    "something too big, old or rich in texture to draw in code"
+    "real people, faces and crowds that code drawings cannot make convincing",
+    "history told as painted scenes with people in them",
+    "rich materials and textures: food, fabric, a forest floor, an old street",
+    "a story world with characters in a setting"
   ],
   "needs": [
-    "place",
+    "character",
     "past",
-    "journey",
-    "mood",
     "world"
   ],
   "render": "painted",
   "skip": [],
   "scenes": false,
-  "essence": "One painted picture per shot, moved by a slow camera, with clean labels laid on top.",
+  "essence": "One painted picture per shot, held like a canvas on a wall and explored by a slow camera, with only clean labels and a single accent laid on top; everything the viewer sees is in the painting, nothing is drawn as code.",
   "fps": 30,
   "camera": {
     "establish": {
       "move": "pull",
-      "how": "Start close on the picture's centre and pull out to the whole scene"
+      "how": "Start on the picture's centre at about 130% and pull out over 4 s to the whole scene, so the world is seen before anything in it is named"
     },
     "focus": {
       "move": "push",
-      "how": "Slow push to the detail the line names"
+      "how": "A slow 3-4 s push, at most 0.08 of the frame a second, to the detail the line names, stopping while the brushwork still reads; the label lands only after the move settles, so the eye arrives first"
     },
     "reveal": {
       "move": "push",
-      "how": "Push in, then cross to the reveal image (cutaway or inside view)"
+      "how": "Push in 2 s toward a door, a window or a body, then cross on a 0.8 s dissolve to the reveal picture (a cutaway, an inside view) at the same framing, so the hidden thing seems to be behind the first painting"
     },
     "context": {
       "move": "pull",
-      "how": "Pull from the detail to the whole picture"
+      "how": "Pull from the detail back to the whole picture over 3 s, so the detail is put back in its place in the scene; the label of the detail stays until the pull ends"
     },
     "cause": {
       "move": "pan",
-      "how": "Pan from the cause to the effect inside one wide picture"
+      "how": "Pan at an even 0.06 of the frame a second inside one wide picture from the cause to the effect, a label at each stop held 2 s, so the chain reads left to right as one place"
     },
     "compare": {
       "move": "locked",
-      "how": "Two pictures side by side at the same scale, held; a thin divider draws between them and one label lands on each"
+      "how": "Two pictures side by side at the same scale, held at least 3 s; a thin divider draws between them in 0.5 s and one label lands on each, so the one difference reads"
     },
     "count": {
       "move": "locked",
-      "how": "Held picture; labels appear one by one"
+      "how": "Held picture; small accent rings land on each counted thing one per spoken number, at most one every 0.6 s, so every item can be counted; hold 2 s on the total"
     },
     "punchline": {
       "move": "crash",
-      "how": "Quick push to the key detail, the one hit of the video; it lands and holds"
+      "how": "A 0.5 s push to the key detail, the one hit of the video, landing with a low hit and holding 2.5 s; once a video at most, only for the fact the video exists to say"
     },
     "breath": {
       "move": "drift",
-      "how": "Very slow drift, no labels"
+      "how": "A 1-2% drift over the picture for 3-5 s with no labels and the music thinned, so the painting itself carries the feeling"
     },
     "section": {
       "move": "tilt",
-      "how": "Tilt up into a new picture with the section title"
+      "how": "A 2.5 s tilt up into the sky or a wall of a new picture, where the section title sits for 2.5 s, so a new part begins inside the world, not on a card"
     }
   },
   "feel": {
@@ -69,21 +67,26 @@
     "hold": 2.5,
     "zoom": "eased",
     "minLine": 6,
-    "notes": "Slow and smooth; the picture carries the shot."
+    "notes": "Slow and smooth; the picture carries the shot. Moves run at most 0.08 of the frame a second (the punchline's 0.5 s push is the one exception), each move one eased curve of 3-4 s with a 0.5 s settle before a label lands. A label holds at least 2.5 s; no picture sits fully still for more than 4 s (a breath drifts 1-2%). Zooms stop at about 140% of the picture's size, before the brushwork turns to mush."
   },
   "transitions": [
     {
       "id": "dissolve",
-      "how": "A soft dissolve between paintings with matching colour"
+      "how": "A soft 0.8 s dissolve between paintings with matching colour and a matching shape near the centre"
     },
     {
       "id": "match-cut",
       "how": "Cut on a shape that sits in the same place in both pictures"
+    },
+    {
+      "id": "light-pass",
+      "how": "The light in the painting fades to shade, the next painting rises out of the same shade over 1 s"
     }
   ],
   "sound": {
-    "sfx": "Soft whooshes on moves, small ticks on labels",
-    "instruments": "Piano, strings, soft pads"
+    "sfx": "A soft air move under each camera move, a small paper tick when each label lands, a low felt hit on the punchline, a soft swell under each dissolve",
+    "instruments": "Piano, strings, soft pads. Music about 12 dB under the voice and rising to 6 dB under in breath shots; the punchline hit is the loudest moment",
+    "ambience": "The painted place's own sound, low: wind, a street, a room, water. A 0.4 s drop-out of music before the punchline so the hit lands in near silence"
   },
   "variation": [
     "painting look (picked on Look)",
@@ -95,11 +98,13 @@
   ],
   "pitfalls": [
     "Wrong science in a generated picture: draw diagrams as overlays instead",
-    "The same push on every shot",
-    "Labels on busy parts of the picture",
-    "A move faster than a slow push (the punchline excepted): the eye has nothing to hold on to",
-    "Labels under 40 px, more than one new label per beat, or a label taken off before it has been read",
-    "Zooming so far in that the painting turns to mush: stop where the brushwork still reads"
+    "The same push on every shot: give each section its own camera path and use the pull, pan and tilt answers",
+    "Labels on busy parts of the picture: put the label on the plate, in the quietest third, joined by a leader",
+    "A move faster than a slow push (the punchline excepted): the eye has nothing to hold on to; keep 0.08 of the frame a second",
+    "Labels under 40 px, more than one new label per beat, or a label taken off before it has been read: one label per beat, at least 40 px, held 2.5 s",
+    "Zooming so far in that the painting turns to mush: stop where the brushwork still reads",
+    "A photograph passed off as a painting: paint every shot in the picked look, or add a paint treatment, so the film never mixes the two",
+    "Faces that change between shots of the same person: reuse the same reference and description for every image of that person"
   ],
   "uses": [
     "video",
@@ -123,7 +128,7 @@
         "focus",
         "establish"
       ],
-      "how": "A slow, even push from the whole picture to the detail; the label lands only after the move settles and holds"
+      "how": "0-0.5 s the whole picture, still; 0.5-4 s an even push toward the detail, easing out; 4-4.5 s settle; on the word that names the detail the label lands with a tick; hold 2.5 s"
     },
     {
       "id": "two-pictures",
@@ -131,7 +136,7 @@
       "intents": [
         "compare"
       ],
-      "how": "Two paintings at the same scale side by side, a divider drawn between them, one label each, held still"
+      "how": "0-1 s the first painting alone on the left; 1-1.8 s the second slides in on the right at the same scale; then the divider draws in 0.5 s; one label lands on each, on the words that name them, 0.8 s apart; hold 3 s"
     },
     {
       "id": "reveal-by-light",
@@ -140,7 +145,7 @@
         "reveal",
         "punchline"
       ],
-      "how": "The picture starts dimmed; a pool of light grows over the detail as it is named, the rest stays in shadow"
+      "how": "0-1 s the picture dimmed to about 30%; 1-1.4 s a music drop-out; 1.4-3 s a pool of light grows over the detail as it is named, the rest stays in shadow; the label lands at 3 s; hold 2.5 s"
     },
     {
       "id": "wide-pan",
@@ -149,7 +154,7 @@
         "cause",
         "context"
       ],
-      "how": "One wide painting; the camera pans at an even pace from the cause to the effect, a small label at each stop"
+      "how": "0-1 s held on the left edge, the cause; then an even pan across the wide painting, stopping 2 s at each of 2-3 stops with a label on its word; the last stop is the effect; hold 2.5 s, then a 2 s pull to the whole picture"
     }
   ],
   "fonts": {
@@ -183,5 +188,12 @@
     "notes": [
       "The preview is a plain photo on black with a push: nothing looks painted. Needs a painted image (image generation) or a paint treatment."
     ]
+  },
+  "palette": {
+    "plate": "#14161a",
+    "label": "#f4efe6",
+    "leader": "#d9d2c5",
+    "shade": "#0b0c0e",
+    "accent": "#f2b134"
   }
 }

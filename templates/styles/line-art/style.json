@@ -13,10 +13,8 @@
     "inside",
     "flow",
     "network",
-    "signal",
     "compare",
-    "number",
-    "scale"
+    "number"
   ],
   "render": "scenes",
   "skip": [
@@ -49,43 +47,43 @@
   "camera": {
     "establish": {
       "move": "pull",
-      "how": "Open with the whole object already drawn and centred, then a short, even pull so the frame settles around it with room to spare"
+      "how": "Open on the whole object already drawn and centred, then a 2.5 s even pull of about 8% so the frame settles with room around it: this is the thing we will take apart"
     },
     "focus": {
       "move": "push",
-      "how": "One eased push to the part the line names; the part's outline thickens and its label draws on with its leader once the move has settled"
+      "how": "One eased 1.5 s push until the named part fills about a third of the frame height; its outline thickens from 8 to 12 px and its label draws on only after the move settles, so the eye arrives before the words"
     },
     "reveal": {
       "move": "locked",
-      "how": "Frame held; the hidden part draws itself line by line on the spoken word (an outline opening, a cover lifting, the inside tracing in)"
+      "how": "Frame held; the hidden part traces in line by line over 1-2 s starting on the spoken word (a cover lifting, the inside drawing in), so the answer is seen being made, not cut to"
     },
     "context": {
       "move": "pull",
-      "how": "Pull back from the part to the whole system at an even pace; the part keeps its accent so the eye can find it in the bigger picture"
+      "how": "A 2-3 s even pull from the part back to the whole system; the part keeps its accent so the eye can still find it, and the move stops when the system fills about 70% of the width"
     },
     "cause": {
       "move": "pan",
-      "how": "An even pan following the accent mark as it travels along a drawn path from the cause to the effect; each stop lands on its word"
+      "how": "An even pan at no more than 0.1 of the frame a second following the accent mark along a drawn path; each stop lands on its word and holds 1.5 s, so cause and effect read as one journey"
     },
     "compare": {
       "move": "locked",
-      "how": "Two objects at the same scale side by side, centred as a pair; a lone object slides over with an eased move when its partner arrives"
+      "how": "Two objects at the same scale side by side, centred as a pair; once both are in, nothing moves for at least 2.5 s so the one difference (drawn as a dimension line) reads"
     },
     "count": {
       "move": "locked",
-      "how": "Held frame; items draw on one per spoken number in a fixed row, and a monospace counter in one fixed slot ticks up with them"
+      "how": "Held frame; items draw on one per spoken number in a fixed row, at most one every 0.5 s, and a monospace counter in one fixed slot ticks with them, so every item can be counted; hold 2 s on the total"
     },
     "punchline": {
       "move": "crash",
-      "how": "A quick push onto the accent with one firm stop and a soft thump, then a full hold; once a video at most"
+      "how": "A 0.4 s push onto the accent with one firm stop and a soft thump, then a full 2 s hold; once a video at most, only for the one fact the video was made to say"
     },
     "breath": {
       "move": "drift",
-      "how": "A barely visible drift over the finished drawing; no new lines or labels, the picture rests"
+      "how": "A 1-2% drift over the finished drawing for 3-4 s; no new lines or labels, so the viewer can take in the whole mechanism"
     },
     "section": {
       "move": "pan",
-      "how": "The finished drawing slides off on an even pan as the next object begins to draw in from the opposite side; the section label sits top-centre"
+      "how": "The finished drawing slides off on a 1.2 s even pan while the next object begins drawing from the opposite side; the section label sits top-centre for 2 s, so a new part begins without a title card"
     }
   },
   "feel": {
@@ -94,7 +92,7 @@
     "hold": 1.5,
     "zoom": "eased",
     "minLine": 8,
-    "notes": "Calm and even: one change per spoken clause, landing on its word, never two moves at once. Lines draw at a steady rate from one end; labels draw with their leaders; counters roll and land. Every reading stays still for at least the hold. The camera never sends the subject off screen and never brings it closer than about 40% of the frame height."
+    "notes": "Calm and even: one change per spoken clause, landing on its word, never two moves at once. Lines draw at a steady rate of about a full frame width per 1.5 s from one end; labels draw with their leaders in 0.4 s; counters roll for 1 s and land. Every reading stays still for at least 1.5 s; the frame may sit fully still for at most 4 s. The camera never sends the subject off screen and never brings it closer than about 40% of the frame height."
   },
   "transitions": [
     {
@@ -111,9 +109,9 @@
     }
   ],
   "sound": {
-    "sfx": "A soft pen scratch while a line draws, a dry tick when a label lands, a low muted thump for the accent and the punchline",
-    "instruments": "Minimal synth pulse, soft felt piano, sub bass; sparse, so the voice leads",
-    "ambience": "Near silence with a faint room tone"
+    "sfx": "A soft pen scratch for exactly as long as a line draws, a dry tick when each label lands, one click per counted item, a low muted thump when the accent lands and on the punchline",
+    "instruments": "Minimal synth pulse, soft felt piano, sub bass; sparse, so the voice leads. Music sits about 14 dB under the voice; the punchline thump is the single loudest moment",
+    "ambience": "Near silence with a faint room tone; a 0.5 s drop to room tone alone before the punchline, so the thump lands in silence"
   },
   "variation": [
     "the hero object and how it is broken into parts",
@@ -124,14 +122,14 @@
     "the camera path through each section"
   ],
   "pitfalls": [
-    "Lines thinner than 6 px, or meaningful lines under 8 px: they vanish on a phone",
-    "The accent used for two things, or for decoration: it marks only the subject",
-    "Labels outside 40-45 px, or a label laid over the object it names: put it beside, with a leader",
-    "Moves faster than the feel allows, or a zoom that pushes the subject off screen",
-    "The subject so big it is in the viewer's face (over about 40% of the frame height in a close shot)",
+    "Lines thinner than 6 px, or meaningful lines under 8 px: they vanish on a phone; draw at 8-12 px and keep thinner lines for hidden parts in the mute grey only",
+    "The accent used for two things, or for decoration: it marks only the subject; everything else is off-white or grey",
+    "Labels under 40 px, or a label laid over the object it names: put it beside, with a leader",
+    "Moves faster than the feel allows, or a zoom that pushes the subject off screen: cap moves at 0.12 of the frame a second and stop the push when the part reaches about a third of the frame",
+    "The subject so big it is in the viewer's face (over about 40% of the frame height in a close shot): pull back until it sits between a quarter and 40%",
     "A half-empty frame waiting for the next element: centre what is there and reflow when more arrives",
-    "Gradients, glows, shading or textures: the look is flat lines and flat fills",
-    "A reading, count or lock-on taken away before it has stayed still for the hold"
+    "Gradients, glows, shading or textures: the look is flat lines and flat fills; use the flat fill tone to make a part read solid",
+    "A reading, count or lock-on taken away before it has stayed still for the hold: keep it still at least 1.5 s, longer for a long number"
   ],
   "uses": [
     "video",
@@ -155,7 +153,7 @@
         "establish",
         "reveal"
       ],
-      "how": "The object draws itself outline first, then its parts, each part on the word that names it; labels draw with their leaders after each part settles"
+      "how": "0-1.5 s the outline draws from one end at an even rate; then each part draws in 0.6 s on the word that names it (about one part every 1.2 s); 0.3 s after each part settles its label and leader draw on in 0.4 s; hold the finished drawing 2 s"
     },
     {
       "id": "you-dot",
@@ -164,7 +162,7 @@
         "cause",
         "context"
       ],
-      "how": "The accent dot travels an even path through the drawn system, pausing at each stage long enough to read the stage's label"
+      "how": "0-0.5 s the accent dot appears at the start with a tick; then it travels the drawn path at an even speed, stopping at each of 3-6 stages on the stage's word; each stop holds 1.5 s while that stage's label draws; at the last stage the dot pulses once and the camera pulls back 1.5 s to show the whole path"
     },
     {
       "id": "pair-compare",
@@ -173,7 +171,7 @@
         "compare",
         "count"
       ],
-      "how": "One object centred, then the second arrives and both reflow to an even pair at the same scale; the difference is drawn as a dimension line with its reading"
+      "how": "0-1.5 s the first object draws centred; 1.5-2.5 s the second arrives and both reflow in 0.8 s to an even pair at one scale; 3 s the dimension line grows between them and its reading lands on the spoken number; hold 2.5 s"
     },
     {
       "id": "counter-land",
@@ -182,7 +180,7 @@
         "count",
         "punchline"
       ],
-      "how": "A monospace counter in a fixed slot rolls up beside the object and lands on the sourced value; the accent underline draws under it on the word"
+      "how": "0-0.5 s the label and the empty counter slot appear beside the object; 0.5-1.5 s the monospace counter rolls up and lands on the sourced value as it is said; then the accent underline draws under it in 0.4 s with a thump; hold 2 s"
     }
   ]
 }
