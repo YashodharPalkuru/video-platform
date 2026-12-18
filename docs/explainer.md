@@ -46,6 +46,11 @@ One shot per script line (`src/explainer/shots.ts` is the schema). Coordinates a
 ]}
 ```
 
+Joins and finish: a shot can hand over to the next with `"join": "push"` (fly into its `"exit"` point, the next shot
+opens as an iris from there), `"whip"` (a fast pan) or `"dissolve"`; the default is a hard cut. Painted and photo
+shots carry moving grain and a soft vignette; tune or turn them off with `"finish": {"grain": 0.05, "vignette": 0.3}`
+at the top of shots.json (0 turns one off). Rendered scenes bring their own finish.
+
 Rules the schema keeps: labels at least 60 px tall at 1920 wide (84 is the default; readable on a phone), a shot's
 `line` must be words the voice actually says (timing finds them in order).
 

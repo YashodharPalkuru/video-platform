@@ -5,7 +5,7 @@
    Platform file: copied into the channel by `vp explainer style <slug> --use comic`; `--use comic --update` refreshes it.
    Don't edit it in the channel (an update would overwrite it): put channel pieces (your hero) in your own files. */
 import React from 'react';
-import {AbsoluteFill} from 'remotion';
+import {AbsoluteFill, useCurrentFrame, useVideoConfig} from 'remotion';
 import {clamp, ease, ramp} from './time';
 
 export const INK = '#15100c', PAPER = '#f3ead6', PAPER2 = '#e2d3b0', NAVY = '#1a2438', NAVY2 = '#2b3b5e', PAGE = '#0b101c';
@@ -41,13 +41,41 @@ export const Defs: React.FC = () => (
   </svg>
 );
 
-/** The dark page behind the panels, with a faint halftone so it reads as print. */
-export const Page: React.FC<{children?: React.ReactNode; zoom?: number; ox?: number; oy?: number}> = ({children, zoom = 1, ox = 50, oy = 50}) => (
-  <AbsoluteFill style={{background: PAGE, overflow: 'hidden'}}>
-    <Defs />
-    <svg width={1920} height={1080} style={{position: 'absolute', left: 0, top: 0}}><rect width={1920} height={1080} fill="url(#dotP)" /></svg>
-    <AbsoluteFill style={{transform: `scale(${zoom})`, transformOrigin: `${ox}% ${oy}%`}}>{children}</AbsoluteFill>
-  </AbsoluteFill>
+/** Print texture as a tiny SVG noise tile: grain moves every frame, paper stays still. */
+const noise = (f: number) => `url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='${f}' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`)}")`;
+const GRAIN = noise(0.85), PAPER_TEX = noise(0.04);
+
+/**
+ * The finish that makes a panel feel printed and shot: a slow living camera (push plus a small sway), a warm key
+ * light from the top left, paper texture, a soft vignette and moving grain. Every scene gets it through Page;
+ * finish={false} turns it off (e.g. for a still you will layer elsewhere).
+ */
+export const Finish: React.FC<{children?: React.ReactNode; on?: boolean}> = ({children, on = true}) => {
+  const frame = useCurrentFrame(), {fps} = useVideoConfig(), t = frame / fps;
+  if (!on) return <>{children}</>;
+  const sx = Math.sin(t * 0.7) * 0.6 + Math.sin(t * 1.3 + 2) * 0.4, sy = Math.sin(t * 0.9 + 1) * 0.6 + Math.sin(t * 1.7 + 3) * 0.4;
+  const drift = `translate(${(sx * 4).toFixed(2)}px, ${(sy * 3).toFixed(2)}px) scale(${(1.02 + 0.006 * t).toFixed(4)}) rotate(${(sx * 0.07).toFixed(3)}deg)`;
+  const gx = Math.floor(rnd(frame * 2) * 300), gy = Math.floor(rnd(frame * 2 + 1) * 300);
+  return (
+    <AbsoluteFill style={{overflow: 'hidden'}}>
+      <AbsoluteFill style={{transform: drift}}>{children}</AbsoluteFill>
+      <AbsoluteFill style={{background: 'radial-gradient(circle at 28% 18%, #fff1cf 0%, transparent 60%)', mixBlendMode: 'soft-light', opacity: 0.45}} />
+      <AbsoluteFill style={{backgroundImage: PAPER_TEX, backgroundSize: '900px 900px', mixBlendMode: 'multiply', opacity: 0.14}} />
+      <AbsoluteFill style={{background: 'radial-gradient(ellipse at 50% 48%, transparent 55%, rgba(0,0,0,0.9) 135%)', opacity: 0.4}} />
+      <AbsoluteFill style={{backgroundImage: GRAIN, backgroundPosition: `${gx}px ${gy}px`, mixBlendMode: 'overlay', opacity: 0.16}} />
+    </AbsoluteFill>
+  );
+};
+
+/** The dark page behind the panels, with a faint halftone so it reads as print, under the comic finish. */
+export const Page: React.FC<{children?: React.ReactNode; zoom?: number; ox?: number; oy?: number; finish?: boolean}> = ({children, zoom = 1, ox = 50, oy = 50, finish = true}) => (
+  <Finish on={finish}>
+    <AbsoluteFill style={{background: PAGE, overflow: 'hidden'}}>
+      <Defs />
+      <svg width={1920} height={1080} style={{position: 'absolute', left: 0, top: 0}}><rect width={1920} height={1080} fill="url(#dotP)" /></svg>
+      <AbsoluteFill style={{transform: `scale(${zoom})`, transformOrigin: `${ox}% ${oy}%`}}>{children}</AbsoluteFill>
+    </AbsoluteFill>
+  </Finish>
 );
 
 /** A comic panel: thick ink border, cream outline against the dark page, hard drop shadow. Children are SVG in panel

@@ -12,7 +12,7 @@ VIDEO_DIR holds shots.json (the spec, src/explainer/shots.ts), voice/shot-times.
 Frames are drawn in Python and piped to ffmpeg as raw video, so nothing large is written to disk.
 """
 import json, math, os, re, subprocess, sys, importlib.util
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 A = sys.argv
 mode = A[1]
@@ -224,15 +224,64 @@ def end_card(t, last=None):
     im.alpha_composite(lay)
     return im.convert('RGB')
 
+# ---------- finish: grain and vignette over painted shots (scenes carry their own) ----------
+FIN = SPEC.get('finish') or {}
+GRAIN = FIN.get('grain', 0.05); VIG = FIN.get('vignette', 0.3)
+_grain, _vig = [], None
+def finish(im, frame_no):
+    global _vig
+    if VIG:
+        if _vig is None:
+            m = Image.radial_gradient('L').resize((W, H), Image.BILINEAR)  # 0 centre -> 255 edge
+            m = m.point(lambda v: 255 - int(min(255, max(0, (v - 150) * 2.4)) * VIG))
+            _vig = Image.merge('RGB', (m, m, m))
+        im = ImageChops.multiply(im, _vig)
+    if GRAIN:
+        if not _grain:
+            for i in range(4):
+                n = Image.effect_noise((W // 2, H // 2), 255 * GRAIN * 1.6).resize((W, H), Image.NEAREST)
+                _grain.append(Image.merge('RGB', (n, n, n)))
+        im = ImageChops.overlay(im, _grain[frame_no % 4])
+    return im
+
+# ---------- joins: how a shot hands over to the next ----------
+JOIN_S = {'push': 0.7, 'whip': 0.45, 'dissolve': 0.8}
+def iris(u, fx, fy):
+    m = Image.new("L", (W, H), 0); r = (u ** 2.2) * math.hypot(W, H)
+    ImageDraw.Draw(m).ellipse([fx * W - r, fy * H - r, fx * W + r, fy * H + r], fill=255)
+    return m.filter(ImageFilter.GaussianBlur(12 * S))
+def join(out_im, in_im, kind, u, focus):
+    fx, fy = focus
+    if kind == 'dissolve': return Image.blend(out_im, in_im, ease(u))
+    if kind == 'push':
+        z = 1 + 2.2 * u * u
+        out_z = framed(out_im, z, fx, fy).filter(ImageFilter.GaussianBlur(6 * S * u))
+        return Image.composite(in_im, out_z, iris(u, fx, fy))
+    if kind == 'whip':
+        k = ease(u); dx = int(W * 0.9 * k); blur = max(1, int(40 * S * math.sin(math.pi * u)))
+        canvas = Image.new('RGB', (W, H)); canvas.paste(out_im, (-dx, 0)); canvas.paste(in_im, (int(W * 0.9) - dx + int(W * 0.1), 0))
+        small = canvas.resize((max(1, W // blur), H), Image.BILINEAR)
+        return small.resize((W, H), Image.BILINEAR) if blur > 1 else canvas
+    return out_im
+
 def frame_at(T, cap=True, card=True):
     if card and END and T >= BODY: return end_card(T - BODY), shots[-1]
     k = next((i for i, (s, e) in enumerate(spans) if s <= T < e), len(spans) - 1)
     sh = shots[k]; s, e = spans[k]; t = T - s
-    im = background(sh, t, e - s).convert('RGBA')
+    im = background(sh, t, e - s)
+    if not sh.get('scene'): im = finish(im.convert('RGB'), int(T * FPS))
+    kind = sh.get('join', 'cut'); d_join = JOIN_S.get(kind, 0)
+    joining = k + 1 < len(shots) and d_join and t > (e - s) - d_join
+    if joining:
+        nx = shots[k + 1]; n_im = background(nx, 0.0, spans[k + 1][1] - spans[k + 1][0])
+        if not nx.get('scene'): n_im = finish(n_im.convert('RGB'), int(T * FPS))
+        im = join(im.convert('RGB'), n_im.convert('RGB'), kind, (t - ((e - s) - d_join)) / d_join, sh.get('exit', [0.5, 0.5]))
+    im = im.convert('RGBA')
     lay = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(lay, 'RGBA')
-    for f in sh.get('flows', []): flow(d, t, f)
-    for name in ([sh['overlay']] if isinstance(sh.get('overlay'), str) else sh.get('overlay', [])): custom(name)(d, t, CTX)
-    for g in sh.get('tags', []): tag(d, t, g)
+    if not joining:  # labels and flows belong to their picture: they leave with it
+        for f in sh.get('flows', []): flow(d, t, f)
+        for name in ([sh['overlay']] if isinstance(sh.get('overlay'), str) else sh.get('overlay', [])): custom(name)(d, t, CTX)
+        for g in sh.get('tags', []): tag(d, t, g)
     if cap: caption(d, sh.get('caption'))
     im.alpha_composite(lay)
     return im.convert('RGB'), sh

@@ -63,6 +63,8 @@ export const Shot = z.object({
       title: z.string().optional(), sub: z.string().optional(), label: z.string().optional(),
       items: z.array(z.string()).optional(), values: z.array(z.number()).optional(), images: z.array(z.string()).optional(),
       at: z.number().optional(), palette: z.record(z.string(), z.string()).optional(),
+      /** The shot's hero object as a real or generated picture (e.g. images/chip.png): the scene grades it to the style. */
+      hero: z.string().optional(),
     }).strict().optional(),
   }).strict().optional(),
   /** Reference images for the image prompt besides the picked look (e.g. the hero object's shape). */
@@ -85,6 +87,13 @@ export const Shot = z.object({
   style: z.string().regex(/^[a-z][a-z0-9-]{0,30}$/).optional(),
   /** The shot card it follows (templates/shots/<id>.json, `vp shots list`): its steps, length and beat hits. */
   card: z.string().regex(/^[a-z][a-z0-9-]{1,30}$/).optional(),
+  /**
+   * How this shot hands over to the next: cut (default), push (fly into `exit`, the next shot opens as an iris from
+   * there), whip (a fast pan), dissolve. Use them where the story moves deeper or changes section, not on every shot.
+   */
+  join: z.enum(['cut', 'push', 'whip', 'dissolve']).optional(),
+  /** Where the eye is when this shot ends (0-1 of the frame): a push flies in here. Default the centre. */
+  exit: Point.optional(),
 }).strict();
 export type Shot = z.infer<typeof Shot>;
 
@@ -99,6 +108,8 @@ export const ShotList = z.object({
   beatSnap: z.boolean().optional(),
   /** The end card's line under "Watch next": the next video's title (the channel's end screen points there). */
   next: z.string().min(1).max(120).optional(),
+  /** The finish over painted and photo shots: moving grain and a soft vignette (0 turns one off). Scenes carry their own. */
+  finish: z.object({grain: z.number().min(0).max(0.3).optional(), vignette: z.number().min(0).max(1).optional()}).strict().optional(),
   shots: z.array(Shot).min(1),
 }).strict();
 export type ShotList = z.infer<typeof ShotList>;
