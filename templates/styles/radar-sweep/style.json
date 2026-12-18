@@ -187,12 +187,13 @@
   "library": {
     "style": "dark-documentary",
     "scenes": [
+      "radar-find",
       "slow-push-quote",
       "date-stamp"
     ]
   },
   "preview": {
-    "video": "previews/slow-push-quote.mp4",
-    "poster": "previews/slow-push-quote.jpg"
+    "video": "previews/radar-find.mp4",
+    "poster": "previews/radar-find.jpg"
   }
 }

@@ -3,10 +3,22 @@
   "title": "Cartoon History",
   "summary": "For history and geopolitics told with characters: kingdoms and countries as cut-paper cartoon figures squabbling over a printed old map, where land changes hands by being cut out and pasted on.",
   "family": "characters",
-  "bestFor": ["history of kingdoms, borders and wars", "geopolitics told simply", "who ruled where, and when", "history lessons for kids"],
-  "needs": ["past", "place", "route", "character"],
+  "bestFor": [
+    "history of kingdoms, borders and wars",
+    "geopolitics told simply",
+    "who ruled where, and when",
+    "history lessons for kids"
+  ],
+  "needs": [
+    "past",
+    "place",
+    "route",
+    "character"
+  ],
   "render": "hybrid",
-  "skip": ["look"],
+  "skip": [
+    "look"
+  ],
   "scenes": true,
   "essence": "Sides of a history are cut-paper cartoon figures on a printed old map inside comic panels, and every change of land is a paper action: cut, pasted, torn off or layered over.",
   "fonts": {
@@ -36,16 +48,46 @@
   },
   "fps": 30,
   "camera": {
-    "establish": {"move": "pull", "how": "Open on the whole comic page lying on the table, then settle into the first panel's map"},
-    "focus": {"move": "push", "how": "Slow push inside a panel to the region being fought over; the place name is in engraved small caps"},
-    "reveal": {"move": "locked", "how": "Panel held: a dashed line prints along a border, scissors cut it, and a new paper patch slaps down"},
-    "context": {"move": "pull", "how": "Pull back from the panel to the whole page, so this moment sits among the others"},
-    "cause": {"move": "pan", "how": "Slide sideways into the next panel: the same moment somewhere else, or what it led to"},
-    "compare": {"move": "locked", "how": "Two narrow panels side by side, the same map at two dates, held until both read"},
-    "count": {"move": "locked", "how": "Held panel; year tags or territory patches paste on one per spoken number"},
-    "punchline": {"move": "whip", "how": "Whip across a gutter with speed lines to the punchline panel, landing with a paper slap and a small shake"},
-    "breath": {"move": "drift", "how": "A quiet panel with no jokes and no sound effects, darker and colder, a barely moving camera"},
-    "section": {"move": "tilt", "how": "Drop diagonally down the page to the next row of panels, a new year tag pasted top left"}
+    "establish": {
+      "move": "pull",
+      "how": "Open on the whole comic page lying on the table, then settle into the first panel's map"
+    },
+    "focus": {
+      "move": "push",
+      "how": "Slow push inside a panel to the region being fought over; the place name is in engraved small caps"
+    },
+    "reveal": {
+      "move": "locked",
+      "how": "Panel held: a dashed line prints along a border, scissors cut it, and a new paper patch slaps down"
+    },
+    "context": {
+      "move": "pull",
+      "how": "Pull back from the panel to the whole page, so this moment sits among the others"
+    },
+    "cause": {
+      "move": "pan",
+      "how": "Slide sideways into the next panel: the same moment somewhere else, or what it led to"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "Two narrow panels side by side, the same map at two dates, held until both read"
+    },
+    "count": {
+      "move": "locked",
+      "how": "Held panel; year tags or territory patches paste on one per spoken number"
+    },
+    "punchline": {
+      "move": "whip",
+      "how": "Whip across a gutter with speed lines to the punchline panel, landing with a paper slap and a small shake"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "A quiet panel with no jokes and no sound effects, darker and colder, a barely moving camera"
+    },
+    "section": {
+      "move": "tilt",
+      "how": "Drop diagonally down the page to the next row of panels, a new year tag pasted top left"
+    }
   },
   "feel": {
     "ease": "overshoot",
@@ -53,9 +95,18 @@
     "notes": "Puppets move on twos with springy overshoot (hop, wind-up, strike, settle); the camera and shadows move every frame. Paper lands with weight: a shadow shrinks as it comes down, a small shake on the slap. Serious panels slow everything down."
   },
   "transitions": [
-    {"id": "panel-slide", "how": "Slide along the page into the next panel"},
-    {"id": "gutter-whip", "how": "Whip across a gutter with speed lines for a jump in time"},
-    {"id": "page-drop", "how": "Drop diagonally to the next row of panels for a new section"}
+    {
+      "id": "panel-slide",
+      "how": "Slide along the page into the next panel"
+    },
+    {
+      "id": "gutter-whip",
+      "how": "Whip across a gutter with speed lines for a jump in time"
+    },
+    {
+      "id": "page-drop",
+      "how": "Drop diagonally to the next row of panels for a new section"
+    }
   ],
   "sound": {
     "sfx": "Paper slaps (crack, body, thump), scissors snips, tearing, crumpling, tape, brass pin clicks, a slide whistle for a flying hat",
@@ -79,15 +130,67 @@
     "Old-style figures in years (1975 reading as I975): lining figures only",
     "Two speech bubbles at once, or bubbles over place names"
   ],
-  "uses": ["video", "scene"],
+  "uses": [
+    "video",
+    "scene"
+  ],
   "bridges": [
-    {"id": "map-on-the-table", "how": "In: the host shot's map or place freezes, prints onto paper and the page lands on the table with a slap, then the camera pushes into the panel. Out: the camera pulls back to the page, which slides away to reveal the host shot."},
-    {"id": "puppet-hop", "how": "In: a paper puppet hops into the host frame holding a patch and slaps it down; the frame turns to paper around it. Out: the puppet hops out and the paper peels off the host picture."}
+    {
+      "id": "map-on-the-table",
+      "how": "In: the host shot's map or place freezes, prints onto paper and the page lands on the table with a slap, then the camera pushes into the panel. Out: the camera pulls back to the page, which slides away to reveal the host shot."
+    },
+    {
+      "id": "puppet-hop",
+      "how": "In: a paper puppet hops into the host frame holding a patch and slaps it down; the frame turns to paper around it. Out: the puppet hops out and the paper peels off the host picture."
+    }
   ],
   "signatures": [
-    {"id": "cut-and-paste", "fits": "land changing hands: a kingdom annexing a region, a district redrawn, a state formed", "intents": ["reveal", "cause"], "how": "A dashed line prints on the border, scissors snip along it, the old piece greys, a new patch drops with a big shadow and slaps down"},
-    {"id": "layer-on-layer", "fits": "a place ruled or named by many in turn: a city's successive rulers or names", "intents": ["count", "context"], "how": "Each new ruler pastes a patch over the last; at the end the camera tilts down to show the stack of paper"},
-    {"id": "wont-lie-flat", "fits": "a rule nobody accepted: an occupation, a forced merger, a policy that failed", "intents": ["punchline", "focus"], "how": "A patch pressed on by force keeps a peeled corner; a puppet tugs it and it will not come off or stay down"},
-    {"id": "pin-on-the-map", "fits": "where something ended or still is: a battle site, a capital moved, a monument", "intents": ["focus", "breath"], "how": "A labelled brass pin drops onto the real location and the panel holds"}
-  ]
+    {
+      "id": "cut-and-paste",
+      "fits": "land changing hands: a kingdom annexing a region, a district redrawn, a state formed",
+      "intents": [
+        "reveal",
+        "cause"
+      ],
+      "how": "A dashed line prints on the border, scissors snip along it, the old piece greys, a new patch drops with a big shadow and slaps down"
+    },
+    {
+      "id": "layer-on-layer",
+      "fits": "a place ruled or named by many in turn: a city's successive rulers or names",
+      "intents": [
+        "count",
+        "context"
+      ],
+      "how": "Each new ruler pastes a patch over the last; at the end the camera tilts down to show the stack of paper"
+    },
+    {
+      "id": "wont-lie-flat",
+      "fits": "a rule nobody accepted: an occupation, a forced merger, a policy that failed",
+      "intents": [
+        "punchline",
+        "focus"
+      ],
+      "how": "A patch pressed on by force keeps a peeled corner; a puppet tugs it and it will not come off or stay down"
+    },
+    {
+      "id": "pin-on-the-map",
+      "fits": "where something ended or still is: a battle site, a capital moved, a monument",
+      "intents": [
+        "focus",
+        "breath"
+      ],
+      "how": "A labelled brass pin drops onto the real location and the panel holds"
+    }
+  ],
+  "library": {
+    "style": "history-comic",
+    "scenes": [
+      "panel-strip",
+      "comic-timeline"
+    ]
+  },
+  "preview": {
+    "video": "previews/panel-strip.mp4",
+    "poster": "previews/panel-strip.jpg"
+  }
 }

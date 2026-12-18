@@ -3,15 +3,36 @@
   "title": "Size Zoom",
   "summary": "For how big or small things are: one continuous zoom through levels of scale in flat screen-print colours, led by a round guide whose eye is a zoom lens.",
   "family": "scale",
-  "bestFor": ["how big or small something is", "zooming from a planet to a cell, or a city to a chip", "distances and journeys with a clock", "kids science explainers"],
-  "needs": ["scale", "journey", "number", "inside"],
+  "bestFor": [
+    "how big or small something is",
+    "zooming from a planet to a cell, or a city to a chip",
+    "distances and journeys with a clock",
+    "kids science explainers"
+  ],
+  "needs": [
+    "scale",
+    "journey",
+    "number",
+    "inside"
+  ],
   "render": "scenes",
-  "skip": ["look", "images"],
+  "skip": [
+    "look",
+    "images"
+  ],
   "scenes": true,
   "essence": "Flat two-tone shapes on a deep night blue, one camera diving through rings from one scale to the next, with a corner readout that says how far we have zoomed.",
   "fonts": {
-    "display": {"latin": "Jost", "devanagari": "Noto Sans Devanagari", "telugu": "Noto Sans Telugu"},
-    "text": {"latin": "Jost", "devanagari": "Noto Sans Devanagari", "telugu": "Noto Sans Telugu"}
+    "display": {
+      "latin": "Jost",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    },
+    "text": {
+      "latin": "Jost",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    }
   },
   "palette": {
     "night": "#1d2052",
@@ -26,16 +47,46 @@
   },
   "fps": 30,
   "camera": {
-    "establish": {"move": "pull", "how": "Pull back from an extreme close-up (the guide's lens, a grain, a dot) until the subject and its surroundings are clear"},
-    "focus": {"move": "push", "how": "A slow creeping push of a few percent while one label with a leader line is read"},
-    "reveal": {"move": "push", "how": "Dive through a yellow next-stop ring: the outside level rushes past and the next level grows inside the ring"},
-    "context": {"move": "pull", "how": "Pull out through the rings already passed, the scale readout running backwards, until the first level is back"},
-    "cause": {"move": "pan", "how": "Track along with a moving thing (light, a signal, a bird) while easing out, so distance and time both read"},
-    "compare": {"move": "locked", "how": "Locked frame at one scale: two things drawn at true size side by side, one name and one number each"},
-    "count": {"move": "locked", "how": "Held frame; dots of a sight line or markers pop in one per spoken number and stay"},
-    "punchline": {"move": "crash", "how": "A sudden zoom that reveals the true size at last: the guide shrinks next to an everyday object"},
-    "breath": {"move": "drift", "how": "A slow drift across a calm level, stars or cells barely shifting by parallax, no new labels"},
-    "section": {"move": "push", "how": "The scale ribbon in the corner lights its next stop and the camera dives through the next ring into a new level"}
+    "establish": {
+      "move": "pull",
+      "how": "Pull back from an extreme close-up (the guide's lens, a grain, a dot) until the subject and its surroundings are clear"
+    },
+    "focus": {
+      "move": "push",
+      "how": "A slow creeping push of a few percent while one label with a leader line is read"
+    },
+    "reveal": {
+      "move": "push",
+      "how": "Dive through a yellow next-stop ring: the outside level rushes past and the next level grows inside the ring"
+    },
+    "context": {
+      "move": "pull",
+      "how": "Pull out through the rings already passed, the scale readout running backwards, until the first level is back"
+    },
+    "cause": {
+      "move": "pan",
+      "how": "Track along with a moving thing (light, a signal, a bird) while easing out, so distance and time both read"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "Locked frame at one scale: two things drawn at true size side by side, one name and one number each"
+    },
+    "count": {
+      "move": "locked",
+      "how": "Held frame; dots of a sight line or markers pop in one per spoken number and stay"
+    },
+    "punchline": {
+      "move": "crash",
+      "how": "A sudden zoom that reveals the true size at last: the guide shrinks next to an everyday object"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "A slow drift across a calm level, stars or cells barely shifting by parallax, no new labels"
+    },
+    "section": {
+      "move": "push",
+      "how": "The scale ribbon in the corner lights its next stop and the camera dives through the next ring into a new level"
+    }
   },
   "feel": {
     "ease": "overshoot",
@@ -43,9 +94,18 @@
     "notes": "Zooms are smooth and run evenly in log space, so each step of scale takes the same time. The guide acts with a little anticipation, overshoot and settle; rings lock with one small overshoot; numbers roll and land. Subtitles and the corner readout never move."
   },
   "transitions": [
-    {"id": "through-ring", "how": "The next-stop ring grows to fill the frame and the next level is inside it"},
-    {"id": "shape-match", "how": "A small dot of this level grows into the subject of the next, same centre"},
-    {"id": "cloud-pass", "how": "A bank of flat clouds or skin layers covers the frame for a moment as the camera crosses a boundary"}
+    {
+      "id": "through-ring",
+      "how": "The next-stop ring grows to fill the frame and the next level is inside it"
+    },
+    {
+      "id": "shape-match",
+      "how": "A small dot of this level grows into the subject of the next, same centre"
+    },
+    {
+      "id": "cloud-pass",
+      "how": "A bank of flat clouds or skin layers covers the frame for a moment as the camera crosses a boundary"
+    }
   ],
   "sound": {
     "sfx": "Small-machine sounds for the guide: servo whirrs on zoom, a shutter click on blinks, rising blips per dot, a click and small bell when a ring locks, a whoosh on dives",
@@ -68,15 +128,67 @@
     "Twinkling stars that flicker each frame: stars are still dots",
     "Hard cuts in the middle of a zoom"
   ],
-  "uses": ["video", "scene"],
+  "uses": [
+    "video",
+    "scene"
+  ],
   "bridges": [
-    {"id": "ring-dive", "how": "In: a yellow next-stop ring with a short label locks onto something in the host frame and the camera dives through it into the flat night-blue level. Out: the camera pulls back out through the ring and the host's frame is around it again."},
-    {"id": "dot-grow", "how": "In: a dot in the host frame (a city, a cell, a pixel) grows into this style's subject. Out: the subject shrinks back to a dot that sits where the host's next shot needs it."}
+    {
+      "id": "ring-dive",
+      "how": "In: a yellow next-stop ring with a short label locks onto something in the host frame and the camera dives through it into the flat night-blue level. Out: the camera pulls back out through the ring and the host's frame is around it again."
+    },
+    {
+      "id": "dot-grow",
+      "how": "In: a dot in the host frame (a city, a cell, a pixel) grows into this style's subject. Out: the subject shrinks back to a dot that sits where the host's next shot needs it."
+    }
   ],
   "signatures": [
-    {"id": "through-the-ring", "fits": "one level of scale to the next: country to city, organ to cell", "intents": ["reveal", "section"], "how": "The next-stop ring grows to fill the frame while the outside level blows past and the next one grows inside"},
-    {"id": "true-size", "fits": "how small a thing really is (a chip, an ant, a virus)", "intents": ["punchline", "compare"], "how": "The guide, always drawn larger, is shown once at true scale beside an everyday object"},
-    {"id": "sight-line", "fits": "a distance, a signal, a route between two points", "intents": ["cause", "count"], "how": "The guide's lens fires a dotted line to the next stop; the dots can become light walking, a tape measure or a trail"},
-    {"id": "scale-ribbon", "fits": "a summary of all the levels, sizes or ages covered", "intents": ["context", "breath"], "how": "The corner ribbon moves to centre stage and its stops light one by one as a progress bar fills"}
-  ]
+    {
+      "id": "through-the-ring",
+      "fits": "one level of scale to the next: country to city, organ to cell",
+      "intents": [
+        "reveal",
+        "section"
+      ],
+      "how": "The next-stop ring grows to fill the frame while the outside level blows past and the next one grows inside"
+    },
+    {
+      "id": "true-size",
+      "fits": "how small a thing really is (a chip, an ant, a virus)",
+      "intents": [
+        "punchline",
+        "compare"
+      ],
+      "how": "The guide, always drawn larger, is shown once at true scale beside an everyday object"
+    },
+    {
+      "id": "sight-line",
+      "fits": "a distance, a signal, a route between two points",
+      "intents": [
+        "cause",
+        "count"
+      ],
+      "how": "The guide's lens fires a dotted line to the next stop; the dots can become light walking, a tape measure or a trail"
+    },
+    {
+      "id": "scale-ribbon",
+      "fits": "a summary of all the levels, sizes or ages covered",
+      "intents": [
+        "context",
+        "breath"
+      ],
+      "how": "The corner ribbon moves to centre stage and its stops light one by one as a progress bar fills"
+    }
+  ],
+  "library": {
+    "style": "scale-zoom",
+    "scenes": [
+      "size-ladder",
+      "size-compare"
+    ]
+  },
+  "preview": {
+    "video": "previews/size-ladder.mp4",
+    "poster": "previews/size-ladder.jpg"
+  }
 }

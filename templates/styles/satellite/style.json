@@ -186,12 +186,13 @@
   "library": {
     "style": "orbit-view",
     "scenes": [
+      "imagery-dive",
       "zoom-to-site",
       "range-line"
     ]
   },
   "preview": {
-    "video": "previews/range-line.mp4",
-    "poster": "previews/range-line.jpg"
+    "video": "previews/imagery-dive.mp4",
+    "poster": "previews/imagery-dive.jpg"
   }
 }
