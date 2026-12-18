@@ -179,23 +179,34 @@
     }
   ],
   "preview": {
-    "video": "previews/big-word.mp4",
-    "poster": "previews/big-word.jpg"
+    "video": "previews/reading-row.mp4",
+    "poster": "previews/reading-row.jpg"
+  },
+  "library": {
+    "style": "comic",
+    "scenes": [
+      "reading-row",
+      "big-word",
+      "side-by-side",
+      "ink-count"
+    ]
   },
   "review": {
-    "score": 4.0,
+    "score": 6.5,
     "areas": {
-      "finish": 6,
-      "hero": 2,
-      "composition": 4,
+      "finish": 7,
+      "hero": 6,
+      "composition": 7,
       "type": 7,
-      "colour": 6,
-      "motion": 5
+      "colour": 7,
+      "motion": 7
     },
     "against": "essence",
     "at": "2026-12-19",
     "notes": [
-      "The preview is one empty panel with a caption: show a real comic scene with characters and objects (the channel scenes exist, the preview does not show them)."
+      "The presenter is a clean line figure: give it a comic ink pass (heavier outline, halftone shade on the clothes) to reach the page around it.",
+      "Props are inked but simple: add one detailed hero object per episode with the hero prop (cut-out in the panel).",
+      "Score again next to a real Bit Explorer episode as the reference."
     ]
   }
 }
