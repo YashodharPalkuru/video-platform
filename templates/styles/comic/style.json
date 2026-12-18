@@ -192,20 +192,20 @@
     ]
   },
   "review": {
-    "score": 6.5,
+    "score": 7.0,
     "areas": {
       "finish": 7,
-      "hero": 6,
+      "hero": 7,
       "composition": 7,
       "type": 7,
-      "colour": 7,
+      "colour": 8,
       "motion": 7
     },
     "against": "essence",
     "at": "2026-12-19",
     "notes": [
-      "The presenter is a clean line figure: give it a comic ink pass (heavier outline, halftone shade on the clothes) to reach the page around it.",
-      "Props are inked but simple: add one detailed hero object per episode with the hero prop (cut-out in the panel).",
+      "Presenter now inked (heavy outline, halftone shade) and rooms have windows, shelves, sockets and floorboards; the phone opens up to show its battery filling.",
+      "Next: speech balloons get cut at the panel edge while the camera moves; props are still small next to the presenter; every page uses the same grid (add tilted and inset panels).",
       "Score again next to a real Bit Explorer episode as the reference."
     ]
   }
