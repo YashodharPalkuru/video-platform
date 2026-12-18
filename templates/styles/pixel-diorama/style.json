@@ -42,7 +42,7 @@
     "stone": "#8a8478",
     "wood": "#6b4a32",
     "lamp": "#ffb85a",
-    "hero": "#e0405a",
+    "accent": "#e0405a",
     "uiMetal": "#d6b46a",
     "uiPaper": "#f4ecdc",
     "uiPlate": "#120f14"
@@ -51,43 +51,43 @@
   "camera": {
     "establish": {
       "move": "push",
-      "how": "Very high and far over the whole miniature set, a slow push with the sharp band resting on one tiny subject"
+      "how": "Very high and far over the whole miniature set, looking down at about 50°, a 5 s push of about 8% with the sharp band resting on one tiny subject, so the world reads as a model before we meet anyone in it"
     },
     "focus": {
       "move": "push",
-      "how": "Lower and closer on a figure; focus narrows to it while the set softens above and below"
+      "how": "A 3 s push lower and closer on one figure until it is about a fifth of the frame height; the focus band narrows to it while the set softens above and below, so the eye has nowhere else to go"
     },
     "reveal": {
       "move": "locked",
-      "how": "Frame holds while a light switches on beside the sprites and their shadows swing across the floor"
+      "how": "Frame holds while a light switches on beside the sprites over 0.5 s and their shadows swing across the floor; hold 2 s after, so the new light reads as the news"
     },
     "context": {
       "move": "pull",
-      "how": "Rising pull-back; focus hands over from the figure to the building or landmark around it"
+      "how": "A 3 s rising pull-back of about 30%; focus hands over from the figure to the building or landmark around it, so the hero is shown small in their place"
     },
     "cause": {
       "move": "pan",
-      "how": "Lateral track along a street or path, camera slightly ahead of the walker, foreground props passing blurred"
+      "how": "Lateral track along a street or path at the walker's pace (about 0.08 of the frame a second), the camera a step ahead so the eye reaches where the walk leads first"
     },
     "compare": {
       "move": "locked",
-      "how": "Locked high three-quarter frame with two figures or two places on one stage, a slight drift only"
+      "how": "Locked high three-quarter frame with two figures or two places on one stage, each under its own light; at most a 1% drift for at least 3 s so the difference reads"
     },
     "count": {
       "move": "locked",
-      "how": "Locked wide; windows, lamps or stalls light up one per spoken number across the map"
+      "how": "Locked wide; windows, lamps or stalls light one per spoken number, at least 0.4 s apart, each with a small bell, so every one can be counted"
     },
     "punchline": {
       "move": "crash",
-      "how": "A quick dive down to one sprite as it stops or reacts; a single chime"
+      "how": "A 0.6 s dive down to one sprite as it stops or reacts, a single chime on the landing; once a video at most, only for the story's surprise"
     },
     "breath": {
       "move": "drift",
-      "how": "A near-still wide; only flames flicker, fog drifts and dust hangs in a light shaft"
+      "how": "A near-still wide for 3-5 s (drift under 1%); only flames flicker, fog drifts and dust hangs in a light shaft, so the place itself holds the moment"
     },
     "section": {
       "move": "tilt",
-      "how": "Straight top-down over the map, then tilt into the three-quarter view of the new place under a chapter card"
+      "how": "A 2.5 s tilt from straight top-down over the map into the three-quarter view of the new place under a chapter card, which says a new part of the journey begins"
     }
   },
   "feel": {
@@ -96,7 +96,7 @@
     "hold": 1.5,
     "zoom": "eased",
     "minLine": 6,
-    "notes": "Sprites step, everything else glides: walk cycles and pose changes are stepped drawings, while the camera, light, fog and focus move smoothly every frame. The set never moves; only impact shakes the world."
+    "notes": "Sprites step, everything else glides. Walk cycles run 4 drawings at 8 fps, idles 2 drawings at 2 fps, poses cut instantly. Camera, light, fog and focus move smoothly every frame, at most 0.15 of the frame a second and usually half that: the walker's pace sets the tempo. A light comes up over 0.5 s; focus hand-overs take 0.8 s; a landed shot holds at least 1.5 s, a card 2.5 s. The set never moves; only an impact shakes it, 4 px for 0.3 s."
   },
   "transitions": [
     {
@@ -113,9 +113,9 @@
     }
   ],
   "sound": {
-    "sfx": "Footsteps per surface (stone, dirt, wood), fire crackle, a soft chime for dialogue boxes, small bells when lights come on, thunder after a flash",
-    "instruments": "Small folk ensemble (flute, veena or sitar, hand drum, bells) or storybook chamber music (harp, celesta, strings)",
-    "ambience": "One bed per place, crossfaded: night crickets, a market murmur, rain on tiles, a temple courtyard"
+    "sfx": "A footstep on each walk frame that touches down, its surface heard (stone, dirt, wood); a small bell each time a light comes on; a soft chime as a dialogue box opens and a tiny tick per typed word; fire crackle under every flame; thunder 1 s after a flash",
+    "instruments": "Small folk ensemble (flute, veena or sitar, hand drum, bells) or storybook chamber music (harp, celesta, strings). Music about 12 dB under narration, 15 dB under a typed dialogue line; the first lamp of the finale is the loudest bell of the video",
+    "ambience": "One bed per place, crossfaded over 1 s at a cut: night crickets, a market murmur, rain on tiles, a temple courtyard. Before the biggest reveal, the music drops out for 1 s and only the place's bed stays"
   },
   "variation": [
     "the places and their light key (cold night with warm windows, dusty noon, lantern-lit festival evening)",
@@ -126,12 +126,13 @@
     "ending: rest at a glowing save point, the focus band narrowing onto one sprite, or a held wide after the characters leave"
   ],
   "pitfalls": [
-    "Smooth, tweened sprites: sprites change by stepped drawings, never by sliding limbs",
-    "Pixel-cube characters: sprites are flat cut-outs, not voxels",
+    "Smooth, tweened sprites: change sprites by stepped drawings, never by sliding limbs",
+    "Pixel-cube characters: keep sprites as flat cut-outs, not voxels",
     "Dark scenes nobody can read: lift the midtones except in the one beat that must be dark",
-    "A camera at eye level: always look down on the world",
+    "A camera at eye level or a flat side-scroll: always look down on the world from at least 35°, with a focus band and fog for depth",
     "Generic fantasy-European towns for Indian stories: build the real place (tiled roofs, courtyards, temple gopurams, market stalls)",
-    "Dither everywhere: keep the dither band narrow"
+    "Dither everywhere: keep the dither band narrow, only in fog and sky gradients",
+    "A dark blob in the foreground of a wide: keep near props out of the bottom fifth, or blur and light them"
   ],
   "uses": [
     "video",
@@ -155,7 +156,7 @@
         "count",
         "cause"
       ],
-      "how": "Windows and lamps light at a steady cadence across the wide map, each with a small bell"
+      "how": "0-1 s the dark wide map, one lamp already lit; 1-5 s windows and lamps light at a steady cadence outward from it (one every 0.4 s, speeding to 0.25 s), each with a small bell; 5 s the last light lands on the spoken number; hold 2 s as the fog warms"
     },
     {
       "id": "shadows-swing",
@@ -163,7 +164,7 @@
       "intents": [
         "reveal"
       ],
-      "how": "A light comes on next to the sprites and every shadow swings across the floor at once"
+      "how": "0-1.5 s locked frame, the sprites lit only by the cold key; 1.5 s a hand sprite strikes the light; 1.5-2 s it comes up, then every shadow swings across the floor at once and the warm glow spills; 2-4.5 s hold while the sprites turn toward it"
     },
     {
       "id": "carried-light",
@@ -172,7 +173,7 @@
         "focus",
         "cause"
       ],
-      "how": "The light a character carries is both the key light and the gauge; it brightens and dims with the value being told"
+      "how": "0-1 s focus on the character holding the light, which is the key light; 1-5 s they walk while it brightens or dims with the value told, a small gauge in the dialogue plate following; at the lowest value it gutters for 0.5 s; then it flares back as the turn is said; hold 1.5 s"
     },
     {
       "id": "chapter-card",
@@ -180,7 +181,7 @@
       "intents": [
         "section"
       ],
-      "how": "A framed card in the inscriptional face lands over the new set, which lights up behind it"
+      "how": "0-1 s the old set dims to dark; 1-1.5 s a framed card in the inscriptional face lands, gold rule drawing on; 1.5-3.5 s the card holds while the new set lights behind it, lamp by lamp; 3.5-4 s the card lifts and the camera tilts into the place"
     }
   ],
   "library": {

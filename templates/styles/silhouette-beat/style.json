@@ -7,13 +7,14 @@
     "a music-led opener or end card",
     "a team, a crowd or a relay doing something together",
     "a moment of triumph or a record",
+    "a journey or migration crossing the horizon",
     "a calm devotional dawn or dusk"
   ],
   "needs": [
     "opener",
-    "end-card",
     "mood",
-    "character"
+    "journey",
+    "end-card"
   ],
   "render": "scenes",
   "skip": [
@@ -47,52 +48,52 @@
   "camera": {
     "establish": {
       "move": "pull",
-      "how": "Start on a long lens with the sun filling half the frame and a single figure in it, then ease back to show the shore and the water"
+      "how": "Start on a long lens with the sun filling half the frame and a single figure in it for 2 s, then a 3 s ease back to show the shore and the water, so the viewer meets one figure before the world"
     },
     "focus": {
       "move": "push",
-      "how": "A slow push on a long lens until one figure's one gesture fills a third of the frame against the disc"
+      "how": "A slow 3 s push on a long lens until one figure's one gesture fills a third of the frame against the disc, landing on the beat the gesture lands"
     },
     "reveal": {
       "move": "whip",
-      "how": "A whip along the waterline with true motion blur, landing on who or what was out of frame"
+      "how": "A 0.3 s whip along the waterline with true motion blur, landing on the beat on who or what was out of frame, so the answer arrives with the rhythm; at most once a video"
     },
     "context": {
       "move": "pull",
-      "how": "A high wide slow pull back: the figures small but still standing on the bright band of light"
+      "how": "A high wide 4 s pull back: the figures shrink to about a tenth of the frame height but still stand on the bright band of light, so the group is seen against the whole evening"
     },
     "cause": {
       "move": "pan",
-      "how": "A side-on pan following an action passed along a line of figures, one figure per beat"
+      "how": "A side-on pan at 0.1 of the frame a second following an action passed along a line of figures, one figure per beat, so each one is caused by the one before"
     },
     "compare": {
       "move": "locked",
-      "how": "Locked side view, two groups on two banks or two halves of the sun, answering each other on alternate beats"
+      "how": "Locked side view held at least 4 beats, two groups on two banks or two halves of the sun answering each other on alternate beats, so the two read as a call and a reply"
     },
     "count": {
       "move": "locked",
-      "how": "Locked medium shot; figures step in or rise one per beat, each landing with a ripple on the water, left in place to count"
+      "how": "Locked medium shot; figures step in or rise one per beat, each landing with a ripple on the water, left in place so they can be counted; the full row holds 2 s"
     },
     "punchline": {
       "move": "crash",
-      "how": "A fast push on the key beat into the freeze: figures and droplets stop mid-air while the sky colour keeps sinking"
+      "how": "A 0.5 s push on the key beat into the freeze: figures and droplets stop mid-air while the sky keeps sinking; once a video, only for the record or the goal"
     },
     "breath": {
       "move": "drift",
-      "how": "Almost still: the sun lower, water glittering, no figure moving, only wind and small ripples"
+      "how": "Almost still for 3-4 s: the sun a step lower, water glittering, no figure moving, only wind and small ripples, so the last moment can settle"
     },
     "section": {
       "move": "tilt",
-      "how": "Tilt down from the sky to the water as the sun drops a step lower; the new section word lands on the water on the beat"
+      "how": "A 2 s tilt down from the sky to the water as the sun drops a step lower; the new section word lands on the water on the downbeat and holds 2 s, so the falling sun marks the new part"
     }
   },
   "feel": {
     "ease": "overshoot",
     "maxSpeed": 0.2,
-    "hold": 1.2,
+    "hold": 1.5,
     "zoom": "eased",
     "minLine": 8,
-    "notes": "Poses snap into place in about four frames with a small overshoot and hold until the next beat. Feet stay planted. The camera is smooth and slow except one whip; the horizon never tilts. Cuts follow sections, not every beat: the beat lives in the poses."
+    "notes": "Poses snap into place in 4 frames (about 0.13 s) with a 5% overshoot and hold until the next beat; at 100-120 BPM a pose holds 0.5-0.6 s and a word on the water at least 1.5 s. Feet stay planted. The camera is smooth and slow, at most 0.2 of the frame a second, except one whip; the horizon never tilts. The sky sinks about one step of its ramp per section, never jumps. Cuts follow sections, not every beat: the beat lives in the poses."
   },
   "transitions": [
     {
@@ -109,9 +110,9 @@
     }
   ],
   "sound": {
-    "sfx": "Water in every size (step, splash, drip, plop), wing pushes, wind; each kind of figure has its own percussive voice landing on its gesture",
-    "instruments": "Marimba, kalimba, vibraphone, glockenspiel, plucked bass, a dry kit, claps and shakers; strings only to hold a chord under a freeze",
-    "ambience": "Water lapping and wind; the music cuts dead before the key beat and the first sound after it matters most"
+    "sfx": "Water in every size (a step, a splash, a drip, a plop) landing on each footfall and each pose; wing pushes on the top of every wingbeat; each kind of figure has its own percussive voice that hits on its gesture",
+    "instruments": "Marimba, kalimba, vibraphone, glockenspiel, plucked bass, a dry kit, claps and shakers; strings only to hold a chord under a freeze. Voice, when there is one, sits 10 dB over the music; the first hit after the freeze is the loudest moment",
+    "ambience": "Water lapping and wind. The music cuts dead for 1-2 beats before the key beat, only water left; the first sound after that silence lands with the freeze"
   },
   "variation": [
     "the cast: birds, dancers, athletes, a temple procession, machines, vehicles",
@@ -125,10 +126,11 @@
     "A black figure on dark water or a violet sky disappears: keep every figure on light",
     "Overlapping figures merge into a blob: leave air between outlines at key moments",
     "Limbs or wings seen face-on lose their shape: keep things in profile",
-    "Puppet-like humans: use a few hand-made correct poses, or animals",
+    "Puppet-like stick humans: use a few hand-made correct poses with real weight, or animals",
     "Cutting on every beat: the beat is in the poses; cuts follow sections",
     "Blue sky, green or grey: warm hues only",
-    "Detail inside a silhouette (eyes, outlines, gradients): the figure is one flat black shape"
+    "Detail inside a silhouette (eyes, outlines, gradients): keep the figure one flat black shape",
+    "A flat sky with no reflection: grade the sky in at least 3 bands and double it in the water"
   ],
   "uses": [
     "title",
@@ -153,7 +155,7 @@
         "establish",
         "focus"
       ],
-      "how": "A row of figures changes pose together on every beat; one is late, and the camera finds it"
+      "how": "0-3 s a row of 5-7 figures changes pose together on every beat; on beat 7 one figure lands a beat late; 3.5-5.5 s the camera pushes on that figure, the others still in unison; hold 2 s as it falls back in step on the downbeat"
     },
     {
       "id": "cascade",
@@ -162,7 +164,7 @@
         "cause",
         "count"
       ],
-      "how": "The same action passes down a line, one figure per beat, under a side-on pan"
+      "how": "0-1 s the first figure holds the action; then the same action passes down the line one figure per beat (6-8 figures, about 3-4 s) under a side-on pan, a ripple under each; the last figure lands on the downbeat and the whole line holds 2 s"
     },
     {
       "id": "sky-freeze",
@@ -171,7 +173,7 @@
         "punchline",
         "breath"
       ],
-      "how": "Everything stops on the hit, droplets hanging in the air, while the sky colour keeps sinking; the camera may circle slowly"
+      "how": "0-2 s the action builds, figures and droplets moving on the beat; 2 s the music cuts for 1 beat; on the key beat everything stops, droplets hanging in the air; 2.5-6 s only the sky keeps sinking from gold toward magenta while the camera circles 10 degrees; the word lands on the water and holds 2 s"
     },
     {
       "id": "line-across-sun",
@@ -180,7 +182,7 @@
         "context",
         "section"
       ],
-      "how": "A line of figures crosses the sun's disc, doubled in the water below"
+      "how": "0-1 s the empty disc on the horizon; 1-5 s a line of figures walks across it one step per beat, doubled upside down in the water; at 5 s the last figure clears the disc; 5-7 s the disc is empty again and the title lands on the water, held 2 s"
     }
   ],
   "library": {

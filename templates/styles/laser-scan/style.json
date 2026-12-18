@@ -49,43 +49,43 @@
   "camera": {
     "establish": {
       "move": "tilt",
-      "how": "Start straight down on a plain aerial photo; crane down and tilt to oblique as a scan line turns the photo into points"
+      "how": "Start straight down on a plain aerial photo for about 2 s, then a 4 s crane down and tilt to a 20 degree oblique as a scan line turns the photo into points: it says the flat picture was hiding height"
     },
     "focus": {
       "move": "push",
-      "how": "Low, slow push close to the cloud so things stand up in 3D; the feature lights up along its length"
+      "how": "A low push of about 30% closer over 4 s at a 10-20 degree pitch, so trees, walls and banks stand up in 3D; the feature then lights up along its length in about 1.5 s"
     },
     "reveal": {
       "move": "locked",
-      "how": "Locked oblique while a cutting plane steps down by height: everything above it lifts away and fades, layer by layer, and what was hidden is there"
+      "how": "Locked oblique while a cutting plane steps down by height, one step per beat (4-6 steps over 3-5 s): everything above it lifts away and fades, so what was hidden reads as uncovered, not added; hold 2 s on the find"
     },
     "context": {
       "move": "pull",
-      "how": "Rising pull-back over the whole measured area, the unmeasured cloud dim around it"
+      "how": "A 4 s rising pull-back over the whole measured area, the unmeasured cloud dim around it, so the find is seen at its true size in the landscape"
     },
     "cause": {
       "move": "pan",
-      "how": "Lateral track along a feature (a wall, a road, a levee) as it lights up in order"
+      "how": "Lateral track along a feature (a wall, a road, a levee) at no more than 0.08 of the frame a second while it lights up in order ahead of the camera, so the eye follows where it runs"
     },
     "compare": {
       "move": "locked",
-      "how": "Same view, two surveys of one place swapped by a front, or two sections side by side on one scale"
+      "how": "Same view held while a front swaps two surveys of one place in about 1.5 s, or two sections side by side on one scale, held at least 3 s so the change in height reads"
     },
     "count": {
       "move": "locked",
-      "how": "Held oblique; found features light up one by one, each with a tick, as the number is said"
+      "how": "Held oblique; found features light up one by one, each with a tick, at most 2 a second, as the number is said; the count lands and holds 2 s"
     },
     "punchline": {
       "move": "crash",
-      "how": "A fast push onto the section line; the profile glows and the one reading lands in red"
+      "how": "A push onto the section line in under a second; the profile glows and the one reading lands in red on the word; once per guest run, only for the measurement that proves the story"
     },
     "breath": {
       "move": "drift",
-      "how": "Slow orbit drift around the points, no readings, only the cloud"
+      "how": "A slow orbit drift of about 5 degrees over 4 s around the points, no readings, only the cloud and the air bed, so the scale of the place settles"
     },
     "section": {
       "move": "tilt",
-      "how": "Tilt up out of the cloud to straight down, then back down into the next area"
+      "how": "A 3 s tilt up out of the cloud to straight down, then back down into the next area, so the top view says a new site begins"
     }
   },
   "feel": {
@@ -94,7 +94,7 @@
     "hold": 2,
     "zoom": "eased",
     "minLine": 6,
-    "notes": "Quiet and exact. The camera never stops. Fronts move slowest where the subject is; cutting planes step on the beat so layers read. Points appear behind a front or by height, never by random fade; points never wobble relative to each other."
+    "notes": "Quiet and exact. The camera never stops: it moves at most 0.1 of the frame a second and holds keep a 1-2% drift. A front crosses the frame in 2-4 s, slowest where the subject is. Cutting planes step on the beat, about 0.5 s a step with a short hold, so layers read. A reading holds at least 2 s. Points appear behind a front or by height, never by random fade; points never wobble relative to each other."
   },
   "transitions": [
     {
@@ -111,9 +111,9 @@
     }
   ],
   "sound": {
-    "sfx": "Fine crackle as points arrive, a noise sweep tied to each front, a descending blip per peeled layer, a ratchet as a counter rolls, a clear ping when a reading lands",
-    "instruments": "Dry electronics while it is still points; one wooden or bowed tone (marimba, bowed vibraphone) once the surface exists; timpani for condensations",
-    "ambience": "The place's own sound (wind in leaves, water) at the start and end, thin air in between; near silence before the main reveal"
+    "sfx": "Fine crackle as points arrive behind each front, a noise sweep exactly as long as the front, a descending blip per peeled layer, ticks that double in speed as a scan accelerates, a ratchet as a counter rolls, a clear ping when a reading lands",
+    "instruments": "Dry electronics while it is still points; one wooden or bowed tone (marimba, bowed vibraphone) once the surface exists; timpani on each condensation. Voice about 10 dB over the music; the condense impact and the final section reading are the loudest moments",
+    "ambience": "The place's own sound (wind in leaves, water) at the start and end, thin air in between. Before the main reveal, near silence (air only, music down about 20 dB) for half a second; the first sound after it is the impact"
   },
   "variation": [
     "the place and dataset",
@@ -124,13 +124,14 @@
     "the opening: a photo, a black frame painted by a scan, or a map tilting up"
   ],
   "pitfalls": [
-    "Commercial scans or Google 3D tiles; any generated stand-in for a real scan",
+    "Commercial scans or 3D tiles from map providers, or any generated stand-in for a real scan: use only the open surveys in style.md and ask the owner for their own scan",
     "Points moved into shapes or wobbling: every point stays where it was measured",
     "A dense cloud from far away reads as a flat carpet: go low and close",
-    "Rainbow height ramps",
+    "Rainbow height ramps: use the one muted ramp from low through mid to high",
     "Traced features shown as fact: say 'traced'",
     "Houses and yards in frame: keep the survey window on public or empty land",
-    "Readings under 40 px or more than one at a time"
+    "Readings under 40 px, more than one at a time, or a legend crowding the frame edge: one reading at the sizes in style.md, instruments grouped in one corner inside the safe area",
+    "Stripes of points that read as a flat ribbon: draw dense points over the real elevation so the ground has relief"
   ],
   "uses": [
     "scene"
@@ -153,7 +154,7 @@
         "reveal",
         "punchline"
       ],
-      "how": "A plane descends by height; returns above it lift away layer by layer while a ruler on the frame edge tracks it"
+      "how": "0-1 s locked oblique on the full forest cloud, a ruler on the frame edge at the canopy top; 1-5 s a plane descends by height in 6 beat steps, the returns above it lifting away with a descending blip per step, the ruler tracking it; 5-5.5 s the plane stops just below ground; 5.5-7 s the hidden feature lights up along its length and its name lands; hold 2 s"
     },
     {
       "id": "photo-to-points",
@@ -162,7 +163,7 @@
         "establish",
         "reveal"
       ],
-      "how": "A scan line crosses an aerial photo and leaves the place as points behind it"
+      "how": "0-1.5 s straight-down aerial photo, held with a slow push; 1.5-4 s a scan line crosses it under a noise sweep, leaving the place as points behind it; 4-6 s the camera cranes down and tilts to oblique so the points stand up; hold 1.5 s on the first sight of height"
     },
     {
       "id": "condense",
@@ -171,7 +172,7 @@
         "reveal",
         "focus"
       ],
-      "how": "A front turns the points into a solid lit surface; found features light up in order"
+      "how": "0-1 s low oblique on the cloud; 1-4 s a front sweeps through and the points behind it condense into a solid lit surface, timpani on the frame the front finishes; 4-6 s found features light up in order on the stone-coloured surface, a tick each; hold 2 s"
     },
     {
       "id": "section-cut",
@@ -180,7 +181,7 @@
         "focus",
         "compare"
       ],
-      "how": "A plane crosses one feature; the profile glows and a dimensioned chart of the real points hangs beside it"
+      "how": "0-1 s push to the feature; 1-2.5 s a plane crosses it and the profile of the real points glows red at the cut; 2.5-4 s a dimensioned profile chart grows beside it on one scale; 4 s the reading lands with a ping as it is said; hold 2 s, then pull back 1.5 s"
     }
   ],
   "library": {

@@ -51,43 +51,43 @@
   "camera": {
     "establish": {
       "move": "push",
-      "how": "From the globe in space, push down through the atmosphere into the region; the globe and the map share one camera so the dissolve is invisible"
+      "how": "A 5 s push from the whole globe down through the atmosphere into the region, globe and map on one camera so the dissolve (under 0.5 s) is invisible: it says this is a real place you can fall into"
     },
     "focus": {
       "move": "push",
-      "how": "Dive and level out: distance falls in log space while the view tilts from nearly straight down to about 45 degrees over the key point"
+      "how": "Dive and level out over 4 s: distance falls in log space while the view tilts from about 80 to 45 degrees, ending with the key point a third of the way up the frame, so the eye arrives rather than jumps"
     },
     "reveal": {
       "move": "tilt",
-      "how": "Crane down to ground level while one side of the terrain sweeps away along a line, leaving a lit wall that shows the profile underneath"
+      "how": "Crane down to ground level over 3 s while the near side of the terrain sweeps away along a line in about 1 s, leaving a lit wall with the profile underneath: used only when the answer is under the surface"
     },
     "context": {
       "move": "pull",
-      "how": "A big pull-out over the whole region; other routes and places light up around the one we were looking at"
+      "how": "A 4 s pull-out to region height; two or three other routes or places light up around the one we watched, 0.5 s apart, so the detail is seen as one of several"
     },
     "cause": {
       "move": "pan",
-      "how": "Low tracking shot along a line as it ignites: a bright head runs along the real river, road or route, the camera keeps pace beside it"
+      "how": "Low tracking shot beside a line as it ignites, at most 0.1 of the frame a second; the bright head runs the real river, road or route and the camera keeps pace, so the eye travels from where it starts to what it reaches"
     },
     "compare": {
       "move": "locked",
-      "how": "Square-on side view; quantities stand as pillars on one scale on open ground or water, held still"
+      "how": "Square-on side view; quantities stand as pillars on one scale on open ground or water, held still for at least 2.5 s so the honest difference reads"
     },
     "count": {
       "move": "locked",
-      "how": "Near-locked oblique; a pillar grows slab by slab, one slab per unit the voice names"
+      "how": "Near-locked oblique with a 1% drift; a pillar grows slab by slab, one slab per unit the voice names (at most 3 slabs a second), so every unit can be counted"
     },
     "punchline": {
       "move": "crash",
-      "how": "A sudden drop from region height to the one point, the data line flaring once as the camera lands"
+      "how": "A drop from region height to the one point in under a second, the data line flaring once as the camera lands on the word; once a video at most"
     },
     "breath": {
       "move": "drift",
-      "how": "A slow drift over the lit relief in low sun, the data layer still flowing quietly, no labels"
+      "how": "4-6 s slow drift over the lit relief in low sun, the data layer still flowing quietly, labels faded out, so the place itself carries the moment"
     },
     "section": {
       "move": "pull",
-      "how": "Climb until the next region is in view, the sun and the labels handing over to the new place"
+      "how": "A 4 s climb until the next region is in view, the sun and the labels handing over to the new place: the climb says a new part begins"
     }
   },
   "feel": {
@@ -96,7 +96,7 @@
     "hold": 2,
     "zoom": "log-even",
     "minLine": 6,
-    "notes": "Smooth and weighty: distance in log space, monotone keys, holds keep a slow drift. Data arrives by being drawn (lines grow from their source, pillars slab by slab). Depth of field, fog and glow change with height, never pop."
+    "notes": "Smooth and weighty: distance moves in log space at about one doubling every 0.7 s, monotone keys, and every hold keeps a 1-2% drift; the frame never sits dead still for more than 1.5 s. A landed number holds at least 2 s, a comparison 2.5 s. Data arrives by being drawn: a line grows from its source at 0.6-1 of the frame a second, pillars rise one slab per beat, and each slab settles in 0.2 s. Depth of field, fog and glow change with height continuously, never pop."
   },
   "transitions": [
     {
@@ -113,9 +113,9 @@
     }
   ],
   "sound": {
-    "sfx": "High thin air that thickens as the camera comes down, a whoosh per dive, small ticks as places light up, a low thump and shimmer when a line ignites, a tearing sweep for a cut, one pluck per pillar slab",
-    "instruments": "Low plucked strings, cello spiccato for movement, bowed vibraphone and harp for air, a glockenspiel note per thing that lights up, frame drum on downbeats, a horn swell under a quantity",
-    "ambience": "The sea under low shots, a muffled underwater hush inside a cut"
+    "sfx": "High thin air that thickens as the camera comes down, a whoosh on each dive, a small tick each time a place or terminal lights up, a low thump and electric shimmer on the moment a line ignites, a tearing sweep timed to the cut, one pluck per pillar slab",
+    "instruments": "Low plucked strings for the pulse, cello spiccato when things move, bowed vibraphone and harp for air, a glockenspiel note per thing that lights up, frame drum on downbeats, a horn swell under a quantity. Voice sits about 10 dB over the music and the music ducks a further 3 dB under each spoken number; the line ignition and the final pillar are the loudest moments",
+    "ambience": "The sea under low shots, a muffled underwater hush inside a cut. Before the verdict, half a bar of silence (music out, only the sea or air bed), and the verdict lands on the first beat after it"
   },
   "variation": [
     "the place and the question asked about it",
@@ -126,13 +126,14 @@
     "the ending: back to the globe, a last quantity held, or the cut closing"
   ],
   "pitfalls": [
-    "Imagery from Google, Bing, Esri, Mapbox, Planet or Maxar, or invented ground",
-    "Heights exaggerated without saying so on screen",
-    "A glowing line close to the lens that blooms into a blob",
-    "Lines thinner than 2 px or dashes seen from orbit: they shimmer",
-    "A small quantity in a pale colour on bright ground: comparisons use one scale and solid colours",
-    "Borders drawn when the video is not about them; drawn routes not labelled schematic",
-    "Labels under 40 px or cut by the frame edge"
+    "Imagery from Google, Bing, Esri, Mapbox, Planet or Maxar, or invented ground: use only the open sources in style.md, and mark a missing island with a dot instead of drawing it",
+    "Heights exaggerated without saying so: state the factor in the corner credit line and on any cross-section",
+    "A glowing line close to the lens blooms into a blob: start its growth after the camera rises",
+    "Data lines thinner than 6 px from orbit, or dashed at a distance: they shimmer; keep a 6 px screen minimum and solid strokes until the camera is close",
+    "A small quantity in a pale colour on bright ground: compare on one scale, in solid amber against solid teal",
+    "Borders drawn when the video is not about them, or a drawn route without its schematic note: leave borders out and label every drawn route schematic",
+    "A city name printed on top of its marker or crossed by a route: offset the label to the free side with a short leader and keep the route clear of it",
+    "Labels under 40 px, or cut by the frame edge: raise them, and fade a label the frame would cut instead of cropping it"
   ],
   "uses": [
     "video",
@@ -156,7 +157,7 @@
         "establish",
         "focus"
       ],
-      "how": "One push from the globe into the place through a matched atmosphere dissolve, levelling out at 45 degrees over the point"
+      "how": "0-1.5 s the globe turns slowly, a ring pulses on the place; 1.5-4 s push through the atmosphere, globe dissolving into terrain under 0.5 s with the cameras matched; 4-6 s dive in log distance while the view levels from 80 to 45 degrees; 6 s the place name lands beside its point (never on it); hold 2 s with a drift"
     },
     {
       "id": "line-ignites",
@@ -165,7 +166,7 @@
         "cause",
         "reveal"
       ],
-      "how": "A bright head runs along the true course and leaves the glowing line, its boundaries and its traffic behind"
+      "how": "0-0.5 s the source glows; 0.5-4 s a bright head runs the true course at an even speed, leaving the amber line behind, camera tracking low beside it; 4-5 s the cool-white boundaries print on either side and traffic starts moving in the lane; on the destination word the end terminal ticks and the length lands; hold 2 s"
     },
     {
       "id": "cut-open",
@@ -173,7 +174,7 @@
       "intents": [
         "reveal"
       ],
-      "how": "Sweep away one side of the terrain along a line; the wall shows the profile with its stated exaggeration and depth marks"
+      "how": "0-1 s mark the cut line across the terrain; 1-2 s the near side sweeps away under a tearing sweep, the camera craning down; 2-4 s the wall settles with the water line, depth marks and the stated exaggeration; 4-6 s one dashed sounding drops from surface to floor and its depth lands as it is said; hold 2 s"
     },
     {
       "id": "pillars",
@@ -182,7 +183,7 @@
         "compare",
         "count"
       ],
-      "how": "Pillars grow slab by slab where each quantity belongs, side by side on one scale, read square-on"
+      "how": "0-1 s camera swings square-on; 1-4 s each pillar grows slab by slab where its quantity belongs, one pluck per slab, the smaller one first; 4-5 s the values land on top of each pillar at 64 px; hold 2.5 s for the comparison, then a 2 s crane up around the tallest"
     }
   ],
   "library": {

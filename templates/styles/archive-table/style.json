@@ -41,49 +41,49 @@
     "ink": "#16181b",
     "plate": "#101113",
     "paperWhite": "#fbf9f4",
-    "signal": "#ff5f24"
+    "accent": "#ff5f24"
   },
   "fps": 30,
   "camera": {
     "establish": {
       "move": "pull",
-      "how": "Start on one object and rise until the lit table shows the whole set of evidence laid out in order"
+      "how": "Start close on one object and rise over 4-5 s until the lit table shows the whole set of evidence laid out in order, so the viewer sees how much there is before choosing one"
     },
     "focus": {
       "move": "push",
-      "how": "The magnifier drops straight onto one object and the camera pushes into the lens"
+      "how": "The magnifier drops onto one object in 0.4 s (no slide), then the camera pushes into the lens over 1.5 s until the object fills two thirds of the frame: this is the one we are looking at"
     },
     "reveal": {
       "move": "locked",
-      "how": "Lens held still while the object changes inside it: a negative develops into a positive from the centre outwards"
+      "how": "Lens held still while the object changes inside it over 1.5-2 s (a negative develops into a positive from the centre outwards), so the change is the only thing moving; hold 2 s after"
     },
     "context": {
       "move": "pull",
-      "how": "Rise out of the lens back to the table, the object's tag now pinned beside it"
+      "how": "Rise out of the lens over 1.2 s back to the table, the object's tag now pinned beside it, so the reading is put back among the other evidence"
     },
     "cause": {
       "move": "pan",
-      "how": "Glide across the table from one object to the next in date order, as if sliding along the evidence"
+      "how": "Glide across the table in date order at most 0.12 of the frame a second, slowing over the last 0.5 s onto the next object, as if sliding along the chain of evidence"
     },
     "compare": {
       "move": "locked",
-      "how": "Two reading cards held side by side, each with a crop of its source, until both are read"
+      "how": "Two reading cards held side by side, each with a crop of its source, nothing moving for at least 3 s so both can be read before any verdict"
     },
     "count": {
       "move": "locked",
-      "how": "Inside the lens, held; one line or figure lights up per spoken number while the rest dims"
+      "how": "Inside the lens, held; one line or figure lights up per spoken number, at least 0.5 s apart, while the rest dims to 40%, so each counted entry is seen"
     },
     "punchline": {
       "move": "push",
-      "how": "A quick push as one word or number lifts off the page into a reading card on the spoken word"
+      "how": "A 0.6 s push as one word or number lifts off the page into a reading card on the spoken word; only for the line the whole video turns on"
     },
     "breath": {
       "move": "drift",
-      "how": "Inside a photograph that has gained gentle depth, a slow dolly with slight parallax and no marks"
+      "how": "Inside a photograph given gentle depth, a 4-6 s dolly of about 3% with slight parallax and no marks, so the viewer stands in the place for a moment"
     },
     "section": {
       "move": "pan",
-      "how": "A long glide to a new group of objects on the table; a section tag is pinned in the signal colour"
+      "how": "A long 2.5 s glide to a new group of objects on the table, a section tag pinned in the accent as it arrives, so the viewer knows a new drawer of evidence is open"
     }
   },
   "feel": {
@@ -92,7 +92,7 @@
     "hold": 2,
     "zoom": "eased",
     "minLine": 6,
-    "notes": "Quiet and precise. Smooth curves with no overshoot; the magnifier lands with a short ease-out and lifts the same way; holds are for reading, speed lives only in glides."
+    "notes": "Quiet and precise. Every camera curve is smooth with no overshoot. The magnifier lands with a 0.4 s ease-out and lifts the same way; lines draw on in 0.3-0.6 s; text wipes in from its leader side over 0.3 s; counters roll 1 s and land with the voice. Speed lives only in glides (at most 0.12 of the frame a second); holds are for reading, at least 2 s on a reading card. The camera never sits fully still for more than 4 s outside a compare."
   },
   "transitions": [
     {
@@ -109,25 +109,26 @@
     }
   ],
   "sound": {
-    "sfx": "The magnifier on glass (a clack with a small ring), paper sweeps on glides, ticks for counters, a pen stroke for a verdict",
-    "instruments": "Soft felt piano, a few strings, glass or bowed metal for moments of seeing; no drums",
-    "ambience": "The light table's low hum and room tone; inside a photograph, that place's air"
+    "sfx": "The magnifier on glass on each landing (a clack with a small ring), a paper sweep the length of each glide, a soft tick per counted line as it lights, a pen stroke exactly when the verdict line is struck",
+    "instruments": "Soft felt piano, a few strings, glass or bowed metal only for the moments of seeing; no drums. Music sits about 12 dB under the voice and ducks a further 4 dB while it speaks; the verdict stroke is the loudest single sound",
+    "ambience": "The light table's low hum and room tone under everything; inside a photograph that place's air replaces the hum. Before a reveal or a verdict, 1 s of silence except the hum; the first sound after it is the lens, the place or the pen"
   },
   "variation": [
     "the objects and their order",
-    "the signal colour (one, used only for marks and readings)",
+    "the accent hue (one, used only for marks and readings)",
     "structure: objects in date order, one photograph in several dives, or before and after records",
     "opening: the table switching on, a lens already on a plate, or one handwritten date filling the frame",
     "which objects get the photograph-depth treatment",
     "ending: an index of everything, the last photo held in depth, or the table switching off with one object glowing"
   ],
   "pitfalls": [
-    "A generated or drawn picture standing in for a real archive object",
-    "Vintage filters: no sepia, halftone or ageing overlay; the age is in the objects",
-    "Over-magnifying a small scan until it turns soft",
-    "The magnifier sliding over empty table: land straight onto the object",
-    "Labels on a moving table that leave the frame before they are read",
-    "A photo given depth so strongly that people tear apart from the background"
+    "A generated or drawn picture standing in for a real archive object: change the shot to an object you have a real scan for, or cut the claim",
+    "Vintage filters (sepia, halftone, ageing overlay): keep the grade neutral; the age is already in the objects",
+    "Over-magnifying a small scan until it turns soft: keep the lens under about 1.5 screen pixels per scan pixel, and choose objects by scan size",
+    "The magnifier sliding over empty table: lay objects close together and drop the lens straight onto the object",
+    "Labels on a moving table that leave the frame before they are read: hold the camera, or fix the card on screen",
+    "A photo given depth so strongly that people tear from the background: cut upright subjects into layers and keep the dolly under 3%",
+    "A title covered by the first print sliding in: keep titles on clear table and bring objects in after the title has held 2 s"
   ],
   "uses": [
     "scene",
@@ -151,7 +152,7 @@
         "reveal",
         "focus"
       ],
-      "how": "Inside the lens the negative turns positive from the centre out with a thin warm edge; outside the lens it stays a negative"
+      "how": "0-0.4 s the lens drops onto the glass plate with a clack; 0.4-1.5 s push in until the negative fills the lens; 1.5-3.5 s a develop front spreads from the centre with a thin warm edge, turning it positive inside the lens only, while the outside stays negative; 3.5 s the subject's name lands on a leader as it is said; hold 2 s"
     },
     {
       "id": "line-lights-up",
@@ -160,7 +161,7 @@
         "focus",
         "punchline"
       ],
-      "how": "One line brightens while the rest of the page dims, an underline draws, and one word or figure lifts out into a reading card with its source"
+      "how": "0-1 s the lens tracks along the page to the line; 1-1.5 s that line brightens and the rest dims to 40%; 1.5-2 s an underline draws in the accent; 2-2.8 s one word or figure lifts into a reading card with its catalogue number below, landing on the spoken word; hold 2.5 s"
     },
     {
       "id": "two-records",
@@ -168,7 +169,7 @@
       "intents": [
         "compare"
       ],
-      "how": "Two reading cards, each with a crop of its source, held until both are read; then one is struck through in the signal colour"
+      "how": "0-1 s two reading cards slide in from their objects' leaders, each with a crop of its source; 1-4 s held still while both are read aloud; 4-4.6 s a pen stroke strikes the wrong one through in the accent; hold 1.5 s on the survivor"
     },
     {
       "id": "table-index",
@@ -177,7 +178,7 @@
         "context",
         "count"
       ],
-      "how": "Pull back to the whole table; each object's tag flies into one list with its date and its reading"
+      "how": "0-2 s rise to the whole table; 2-5 s each object's tag flies into one list in date order, one every 0.5 s with a tick; 5 s the list is complete; hold 2.5 s, then the table light dims leaving the last object glowing"
     }
   ],
   "library": {

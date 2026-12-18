@@ -49,43 +49,43 @@
   "camera": {
     "establish": {
       "move": "pull",
-      "how": "Pull back from an extreme close-up (the guide's lens, a grain, a dot) until the subject and its surroundings are clear"
+      "how": "Pull back from an extreme close-up (the guide's lens, a grain, a dot) over 3-4 s, about two tenfold steps, until the subject sits at a third of the frame height with its surroundings around it: who and where, before how big"
     },
     "focus": {
       "move": "push",
-      "how": "A slow creeping push of a few percent while one label with a leader line is read"
+      "how": "A slow creeping push of 3-5% over the 2-3 s a label is read, so attention narrows without the scale changing"
     },
     "reveal": {
       "move": "push",
-      "how": "Dive through a yellow next-stop ring: the outside level rushes past and the next level grows inside the ring"
+      "how": "Dive through a yellow next-stop ring in 1.5-2 s at an even log rate: the outside level blows past and the next level grows inside the ring from a point, so going down a level of scale feels like going through a door"
     },
     "context": {
       "move": "pull",
-      "how": "Pull out through the rings already passed, the scale readout running backwards, until the first level is back"
+      "how": "Pull out back through the rings already passed, one ring every 0.8 s with the corner readout running backwards, until the first level is back: the detail put back in its whole"
     },
     "cause": {
       "move": "pan",
-      "how": "Track along with a moving thing (light, a signal, a bird) while easing out, so distance and time both read"
+      "how": "Track along with a moving thing (light, a signal, a bird) at an even 0.15 of the frame a second while easing out 10%, so distance and the time it takes both read"
     },
     "compare": {
       "move": "locked",
-      "how": "Locked frame at one scale: two things drawn at true size side by side, one name and one number each"
+      "how": "Locked frame at one scale for at least 3 s: two things drawn at true size side by side, one name and one number each, so the size difference is seen, not told"
     },
     "count": {
       "move": "locked",
-      "how": "Held frame; dots of a sight line or markers pop in one per spoken number and stay"
+      "how": "Held frame; dots of a sight line or markers pop in one per spoken number (0.35 s each, scale 0 to 1.3 to 1) and stay, so every step can be counted; hold 2 s on the last"
     },
     "punchline": {
       "move": "crash",
-      "how": "A sudden zoom that reveals the true size at last: the guide shrinks next to an everyday object"
+      "how": "A sudden 0.6 s zoom that shows the true size at last: the guide shrinks next to an everyday object and the frame holds 2.5 s; once a video, only for the smallest or biggest reveal"
     },
     "breath": {
       "move": "drift",
-      "how": "A slow drift across a calm level, stars or cells barely shifting by parallax, no new labels"
+      "how": "A 4 s drift of about 2% across a calm level, stars or cells barely shifting by parallax, no new labels, so the size just reached can sink in"
     },
     "section": {
       "move": "push",
-      "how": "The scale ribbon in the corner lights its next stop and the camera dives through the next ring into a new level"
+      "how": "The scale ribbon in the corner lights its next stop over 0.5 s, then the camera dives through the next ring (1.5 s) into a new level: a new part means a new scale"
     }
   },
   "feel": {
@@ -94,7 +94,7 @@
     "hold": 2,
     "zoom": "log-even",
     "minLine": 6,
-    "notes": "Zooms are smooth and run evenly in log space, so each step of scale takes the same time. The guide acts with a little anticipation, overshoot and settle; rings lock with one small overshoot; numbers roll and land. Subtitles and the corner readout never move."
+    "notes": "Zooms run evenly in log space: about 1.2 s per tenfold step, so each step of scale takes the same time, and never faster than three tenfold steps a second (the crash). The guide acts with anticipation (0.15 s crouch), action, overshoot (about 8%) and a 0.25 s settle; rings lock with one small overshoot; numbers roll for 1 s and land. A label or number holds at least 2 s; no level sits fully still for more than 4 s. Subtitles and the corner readout never move."
   },
   "transitions": [
     {
@@ -111,9 +111,9 @@
     }
   ],
   "sound": {
-    "sfx": "Small-machine sounds for the guide: servo whirrs on zoom, a shutter click on blinks, rising blips per dot, a click and small bell when a ring locks, a whoosh on dives",
-    "instruments": "Tuned percussion and plucks: vibraphone, glockenspiel, marimba, harp, pizzicato strings; a different lead instrument for each level, same key and tempo",
-    "ambience": "A soft low hum in space, a light bed on Earth; a held half beat of silence before the smallest reveal"
+    "sfx": "Small-machine sounds for the guide: a servo whirr for as long as the lens zooms, a shutter click on each blink, a rising blip per dot of a sight line, a click and small bell on each lock of a ring, a whoosh on each dive through a ring",
+    "instruments": "Tuned percussion and plucks: vibraphone, glockenspiel, marimba, harp, pizzicato strings; a different lead instrument for each level, same key and tempo. Narration about 10 dB over the music; the true-size reveal is the loudest moment",
+    "ambience": "A soft low hum in space, a light bed on Earth; a held half beat of silence (music out, hum stays) before the smallest reveal, then the bell"
   },
   "variation": [
     "the direction of travel: inward to the very small, outward to the very big, or both",
@@ -127,9 +127,10 @@
     "Enlarging a true-scale thing to fit the frame: change the level instead and mark tiny things with a dot and ring",
     "The guide's size read as information: say once it is drawn larger than life, and show its true size once",
     "Gradients, blur, outlines, drop shadows or transparency: flat colour plus one shade step only",
-    "Yellow used for anything except 'look here'",
-    "Twinkling stars that flicker each frame: stars are still dots",
-    "Hard cuts in the middle of a zoom"
+    "Yellow used for anything except 'look here': use coral or mint for other things and keep yellow for the guide, rings and dots",
+    "Twinkling stars that flicker each frame: keep stars as still dots; a few may breathe over 3 s or more",
+    "Hard cuts in the middle of a zoom: finish the zoom, or change level through a ring or a cloud bank",
+    "A frame of empty sky with one primitive in it: give every level a detailed hero object and a scale bar"
   ],
   "uses": [
     "video",
@@ -153,7 +154,7 @@
         "reveal",
         "section"
       ],
-      "how": "The next-stop ring grows to fill the frame while the outside level blows past and the next one grows inside"
+      "how": "0-0.8 s a yellow ring locks onto a spot with a small overshoot and a bell, its label wiping in; 0.8-2.6 s the camera dives through at an even log rate, the outside level blowing past; 2.6-3.6 s the next level grows from a point inside the ring as the readout steps; 3.6-5.6 s hold on the new level with its one label"
     },
     {
       "id": "true-size",
@@ -162,7 +163,7 @@
         "punchline",
         "compare"
       ],
-      "how": "The guide, always drawn larger, is shown once at true scale beside an everyday object"
+      "how": "0-1.5 s the guide beside an everyday object at guide size, looking up at it; on the word 'really' a 0.4 s pause in the music; 1.9-2.5 s the guide shrinks to true scale with a servo whirr; then a ring and its true-size number land; hold 2.5 s"
     },
     {
       "id": "sight-line",
@@ -171,7 +172,7 @@
         "cause",
         "count"
       ],
-      "how": "The guide's lens fires a dotted line to the next stop; the dots can become light walking, a tape measure or a trail"
+      "how": "0-0.5 s the guide turns its lens to the target; then the dots pop out one by one, 0.35 s apart with a rising blip each; once the line is complete the dots stream toward the target for 2 s and become light walking, a tape measure or a trail; the distance lands as it is said; hold 2 s"
     },
     {
       "id": "scale-ribbon",
@@ -180,7 +181,7 @@
         "context",
         "breath"
       ],
-      "how": "The corner ribbon moves to centre stage and its stops light one by one as a progress bar fills"
+      "how": "0-1 s the corner ribbon slides to centre stage and grows; then its stops light one by one, 0.6 s each with a bell, as a progress bar fills along it; the last stop lights on the closing line; hold 2.5 s before the ribbon returns to its corner"
     }
   ],
   "library": {

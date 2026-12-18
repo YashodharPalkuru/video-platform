@@ -1,24 +1,23 @@
 {
   "id": "word-flash",
   "title": "Word Flash",
-  "summary": "For a dramatic opener, a countdown or one big reveal: giant words slammed on screen for a few frames between stark geometric places and flat cel figures, in red, black and white.",
+  "summary": "For a tense hook, a countdown or one confrontation: editing as the animation, giant serif words slammed on screen for a few frames between bare geometric spaces and flat cel figures, in red, black and white only.",
   "family": "titles",
   "bestFor": [
-    "a dramatic hook in the first seconds",
-    "a countdown or a short list of strong words",
-    "one big reveal",
-    "chapter cards with tension"
+    "a tense hook in the first seconds",
+    "a countdown of a few strong words",
+    "one confrontation or challenge between two voices",
+    "chapter cards that feel like a threat or a promise"
   ],
   "needs": [
     "opener",
     "chapter",
-    "mood",
-    "character"
+    "mood"
   ],
   "render": "hybrid",
   "skip": [],
   "scenes": true,
-  "essence": "A red, black and white cut where huge single words flash between bare geometric spaces and flat figures, and the editing itself is the animation.",
+  "essence": "The cut is the animation: giant heavy-serif words flash for a few frames between empty geometric corridors and flat cel figures, in red, black and white only, and tension rises by shortening shots, never by moving faster.",
   "fonts": {
     "display": {
       "latin": "Noto Serif Display",
@@ -43,52 +42,52 @@
   "camera": {
     "establish": {
       "move": "push",
-      "how": "A fast push down a perfectly symmetric one-point corridor, stair or street, cut into with a giant word card"
+      "how": "A 1.2 s push down a perfectly symmetric one-point corridor, stair or street, cut into with a 4-frame word card on the beat, so the place feels endless and watched before anyone appears"
     },
     "focus": {
       "move": "push",
-      "how": "A hard push into one cell of a repeated grid (one window, one locker, one door) out of many identical ones"
+      "how": "A 0.8 s hard push into one cell of a repeated grid (one window, one locker, one door) out of 20 or more identical ones, so the single one that matters is singled out by the cut"
     },
     "reveal": {
       "move": "locked",
-      "how": "A frame-filling fragment (an eye, a hand, an object) slammed in and held under a faint creep, then a word card"
+      "how": "A frame-filling fragment (an eye, a hand, an object) slammed in and held 1.5 s under a 1% creep, then a word card, so the detail arrives before its meaning"
     },
     "context": {
       "move": "pull",
-      "how": "Pull back from a tight geometric pattern to show it is one wall of a much larger stark space"
+      "how": "A 1.5 s pull back from a tight geometric pattern to show it is one wall of a much larger stark space, so the figure is small inside a system"
     },
     "cause": {
       "move": "pan",
-      "how": "A sideways track along a flat wall of repeated windows, a word card on each beat, ending on the effect"
+      "how": "A sideways track along a flat wall of repeated windows at 0.25 of the frame a second, a word card on each beat, ending on the effect held 1.5 s, so the line of cards reads as a chain"
     },
     "compare": {
       "move": "locked",
-      "how": "A split frame: the picture on one side, a full-height word rail in a speaker's colour on the other"
+      "how": "A split frame for at least 2 s: the picture on one side, a full-height word rail in one speaker's colour on the other, so who says what is never in doubt"
     },
     "count": {
       "move": "locked",
-      "how": "Numerals as full-frame cards alternating with ever-shorter place shots; each number is also held once long enough to read"
+      "how": "Numerals as full-frame cards alternating with ever-shorter place shots (9, 6, 4, 3 frames); the final number is held 1.5 s once, so a count reads as tension and still lands"
     },
     "punchline": {
       "move": "whip",
-      "how": "A figure seen from behind whips its head to look over the shoulder, a two-frame red and black swap, then a hard cut to colour"
+      "how": "A figure seen from behind whips its head over the shoulder in 6 frames, a 2-frame red and black swap, then a hard cut to colour; once a video, only for the one challenge"
     },
     "breath": {
       "move": "drift",
-      "how": "Extreme offset frame: a small figure at one edge, the rest empty, a slow creep and near silence"
+      "how": "Extreme offset frame for 2-3 s: a small figure at one edge, the rest empty, a 1% creep and near silence, so the cutting stops long enough to be felt"
     },
     "section": {
       "move": "locked",
-      "how": "A chapter card: one enormous word bleeding off an edge, a small vertical number, a colour bar cutting in"
+      "how": "A chapter card held 2 s: one enormous word bleeding off an edge, a small vertical number, a colour bar cutting in on the downbeat, so a new part announces itself like a verdict"
     }
   },
   "feel": {
     "ease": "stepped",
-    "maxSpeed": 0.4,
-    "hold": 1,
+    "maxSpeed": 0.3,
+    "hold": 1.5,
     "zoom": "eased",
     "minLine": 8,
-    "notes": "Speed comes from shorter shots, not faster moves. Cards slam in slightly oversized with a two-frame jitter and settle. Figures move in steps (a jump closer per beat), never tweened. Nothing sits still more than about a second."
+    "notes": "Speed comes from shorter shots, not faster moves: flash cards last 2-9 frames, place shots 0.3-1.6 s, and nothing sits still more than about 1 s except a held line (at least 1.5 s) or a breath. Cards slam in at 108% scale, 102% on frame 2, then 100%, with a 10-14 px jitter for 2 frames. Figures move in steps (a jump closer per beat), never tweened. The cut grid is 12 frames a beat at 150 BPM; the camera itself never runs faster than 0.3 of the frame a second."
   },
   "transitions": [
     {
@@ -109,9 +108,9 @@
     }
   ],
   "sound": {
-    "sfx": "A sharp synthetic card hit for each flash card (pitch rising as tension grows), a neck crack for the head turn, locker clanks, footsteps, heartbeat",
-    "instruments": "Harpsichord in fast notes, plucked low strings, a woodblock as a clock, glockenspiel, low brass stabs, timpani; no piano, no wall of strings",
-    "ambience": "Rain or wind bed, gated to hard silence at least twice; the longest silence just before the head turn"
+    "sfx": "A sharp synthetic card hit on every flash card (pitch rising a semitone as the shots shorten), a neck crack on the head turn, locker clanks, footsteps on each beat of a walk, a heartbeat under the count",
+    "instruments": "Harpsichord in fast notes, plucked low strings, a woodblock as a clock on every beat, glockenspiel, low brass stabs on chapter cards, timpani; no piano, no wall of strings. Voice sits 10 dB over the music; the head turn's crack is the loudest moment",
+    "ambience": "Rain or wind bed, gated to hard silence at least twice; the longest silence, 1-1.5 s, comes just before the head turn, and the crack is the first sound after it"
   },
   "variation": [
     "which speaker owns red and which owns black",
@@ -127,7 +126,9 @@
     "Flash cards that carry information: a flashed word must also appear once held long enough to read",
     "Gore, blood or real horror: dread comes from cutting and silence, and kids channels skip the dread entirely",
     "Generated pure red that does not match the palette red: pull it to the palette when preparing images",
-    "Text inside generated images: all type is set in code"
+    "Text inside generated images: set all type in code",
+    "Yellow, blue or any fourth colour creeping into frames: keep red, black, white and the greys only",
+    "Letters that touch the frame on held lines: keep a 5% margin; only flash cards may bleed"
   ],
   "uses": [
     "title",
@@ -151,7 +152,7 @@
         "punchline",
         "count"
       ],
-      "how": "Card, picture, card, picture: giant word cards of a few frames between short place shots, every one on the beat"
+      "how": "Card, picture, card, picture on the beat grid: cards of 6 frames between place shots of 1.2 s, then 4 frames and 0.8 s, then 3 frames and 0.4 s, a card hit on each; the last word is held 1.5 s on a rail and the music cuts dead under it"
     },
     {
       "id": "speaker-rail",
@@ -160,7 +161,7 @@
         "compare",
         "focus"
       ],
-      "how": "A full-height column at one edge in the speaker's colour holds the line while the picture beside it keeps cutting"
+      "how": "0 s a full-height column slams in from the edge in 3 frames in the speaker's colour; 0-3 s the line is held on it, readable, while the picture beside it cuts every beat; at 3 s the other speaker's rail slams in from the opposite edge and holds 2 s; then both slide out in 3 frames"
     },
     {
       "id": "head-turn",
@@ -169,7 +170,7 @@
         "reveal",
         "punchline"
       ],
-      "how": "A back-turned figure in silhouette whips its head over the shoulder with a few ghost heads, settles, and cuts hard to colour with a red swap"
+      "how": "0-2 s a back-turned figure in silhouette, the sound gated to silence for the last 1 s; at 2 s the head whips over the shoulder in 6 frames with 3 ghost heads and the neck crack; 2.2 s a 2-frame red and black swap; 2.3 s hard cut to the colour close-up, held 2 s"
     },
     {
       "id": "chapter-card",
@@ -177,7 +178,7 @@
       "intents": [
         "section"
       ],
-      "how": "One enormous word bleeding off an edge, a vertical section number, a translation line, a colour bar cutting in"
+      "how": "0 s one enormous word slams in bleeding off an edge with a brass stab; 0.3 s the vertical section number rises in; 0.6 s the translation line slides in under it; 0.6-2.6 s held; on the next downbeat a colour bar cuts across and takes the frame to the next shot"
     }
   ],
   "library": {

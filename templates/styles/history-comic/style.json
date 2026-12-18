@@ -50,43 +50,43 @@
   "camera": {
     "establish": {
       "move": "pull",
-      "how": "Open on the whole comic page lying on the table, then settle into the first panel's map"
+      "how": "Open close on the first panel's map, then a 3 s pull to the whole comic page lying on the table and a 1.5 s settle back into panel one, so the viewer sees the whole story is one page"
     },
     "focus": {
       "move": "push",
-      "how": "Slow push inside a panel to the region being fought over; the place name is in engraved small caps"
+      "how": "A 2-3 s push inside a panel until the fought-over region fills about half the frame, its name in engraved small caps landing as it is said, so the eye knows which land the fight is about"
     },
     "reveal": {
       "move": "locked",
-      "how": "Panel held: a dashed line prints along a border, scissors cut it, and a new paper patch slaps down"
+      "how": "Panel held for the whole paper action (about 4 s): a dashed line prints along a border, scissors cut it, and a new paper patch slaps down; hold 1.5 s after the slap so the new border reads"
     },
     "context": {
       "move": "pull",
-      "how": "Pull back from the panel to the whole page, so this moment sits among the others"
+      "how": "A 2 s pull back from the panel to the whole page, so this moment sits among the others in time"
     },
     "cause": {
       "move": "pan",
-      "how": "Slide sideways into the next panel: the same moment somewhere else, or what it led to"
+      "how": "A 1 s slide sideways into the next panel along the row, so what happened here leads straight to what it caused there"
     },
     "compare": {
       "move": "locked",
-      "how": "Two narrow panels side by side, the same map at two dates, held until both read"
+      "how": "Two narrow panels side by side, the same map at two dates, held at least 3 s with nothing moving but a year tag, so the change of border reads"
     },
     "count": {
       "move": "locked",
-      "how": "Held panel; year tags or territory patches paste on one per spoken number"
+      "how": "Held panel; year tags or territory patches paste on one per spoken number, at least 0.5 s apart, each with a slap, so every one is counted"
     },
     "punchline": {
       "move": "whip",
-      "how": "Whip across a gutter with speed lines to the punchline panel, landing with a paper slap and a small shake"
+      "how": "A 0.3 s whip across a gutter with speed lines to the punchline panel, landing with a paper slap and a 6 px shake; once or twice a video, only for the joke or the twist"
     },
     "breath": {
       "move": "drift",
-      "how": "A quiet panel with no jokes and no sound effects, darker and colder, a barely moving camera"
+      "how": "A quiet panel held 3-5 s with no jokes and no sound effects, darker and colder, the camera drifting under 1%, so a serious moment is given room"
     },
     "section": {
       "move": "tilt",
-      "how": "Drop diagonally down the page to the next row of panels, a new year tag pasted top left"
+      "how": "A 1.2 s diagonal drop down the page to the next row of panels, a new year tag pasted top left, so the viewer feels a new era begin"
     }
   },
   "feel": {
@@ -95,7 +95,7 @@
     "hold": 1.5,
     "zoom": "eased",
     "minLine": 8,
-    "notes": "Puppets move on twos with springy overshoot (hop, wind-up, strike, settle); the camera and shadows move every frame. Paper lands with weight: a shadow shrinks as it comes down, a small shake on the slap. Serious panels slow everything down."
+    "notes": "Puppets move on twos (12 drawings a second) with springy overshoot: a 0.25 s wind-up, a hop or strike with a 20% overshoot, a 0.3 s settle. The camera and shadows move every frame, at most 0.25 of the frame a second outside a whip. Paper lands with weight: a falling patch's shadow shrinks over 0.4 s, then a 6 px shake for 0.15 s on the slap. A panel holds at least 1.5 s after its last action. Serious panels run at half speed with no overshoot."
   },
   "transitions": [
     {
@@ -112,9 +112,9 @@
     }
   ],
   "sound": {
-    "sfx": "Paper slaps (crack, body, thump), scissors snips, tearing, crumpling, tape, brass pin clicks, a slide whistle for a flying hat",
-    "instruments": "One instrument family per side so the ear hears who is winning (for example nadaswaram against brass band), xylophone steps for hops; low strings and slow drums for serious panels",
-    "ambience": "Quiet room tone of a table; a thin tremolo before the biggest slap"
+    "sfx": "A paper slap (crack, body, thump) exactly as each patch lands, a scissors snip per cut on the dashed line, tearing for a torn patch, a brass click each time a pin goes in or a puppet joint swings, a slide whistle for a flying hat",
+    "instruments": "One instrument family per side so the ear hears who is winning (for example nadaswaram against brass band), xylophone steps on each puppet hop; low strings and slow drums for serious panels. Music about 10 dB under the narration; the biggest land grab's slap is the loudest sound of the video",
+    "ambience": "Quiet room tone of a table under everything. Before the biggest slap, a thin tremolo, then 0.5 s of silence; serious panels drop all comic sound and keep only room tone and low strings"
   },
   "variation": [
     "the land and the sides, and their two colours",
@@ -125,13 +125,15 @@
     "ending: pull back to the full page, tilt down to the stack of layers, or a pin dropping on the place"
   ],
   "pitfalls": [
-    "A country simply recoloured: every change of land is a paper action",
+    "A country simply recoloured: make every change of land a paper action",
     "A new patch in exactly its owner's printed colour: make it one step lighter or deeper",
     "Jokes or sound effects on massacres, famine or persecution: those panels go darker and quiet",
     "Puppets that look like real people or deities: they personify a side, never a person",
-    "Political symbols or real flags with sensitive emblems on puppets",
-    "Old-style figures in years (1975 reading as I975): lining figures only",
-    "Two speech bubbles at once, or bubbles over place names"
+    "Political symbols or real flags with sensitive emblems on puppets: dress them in plain era clothes and the side's colour instead",
+    "Old-style figures in years (1975 reading as I975): use lining figures only",
+    "Two speech bubbles at once, or bubbles over place names: one bubble at a time, placed over sea or table",
+    "Stick figures with dot eyes standing in for puppets: use the keyed puppet images with costume and expression",
+    "Panels leaving half the frame empty, or tags cut at the frame edge: fill the page and keep tags inside the safe area"
   ],
   "uses": [
     "video",
@@ -155,7 +157,7 @@
         "reveal",
         "cause"
       ],
-      "how": "A dashed line prints on the border, scissors snip along it, the old piece greys, a new patch drops with a big shadow and slaps down"
+      "how": "0-1 s a dashed line prints along the border; 1-2.5 s red-handled scissors snip along it, a snip per dash; 2.5-3 s the old piece greys and lifts; 3-3.8 s the new patch drops with a big shadow that shrinks; 3.8 s it slaps down on the ruler's name; hold 1.5 s"
     },
     {
       "id": "layer-on-layer",
@@ -164,7 +166,7 @@
         "count",
         "context"
       ],
-      "how": "Each new ruler pastes a patch over the last; at the end the camera tilts down to show the stack of paper"
+      "how": "0-1 s the first patch with its name and year tag; 1-5 s each new ruler pastes a patch over the last, one per spoken name (about 1 s each), each a shade different with a new tag; 5-6.5 s the camera tilts down to the edge of the map to show the stack of paper; hold 1.5 s"
     },
     {
       "id": "wont-lie-flat",
@@ -173,7 +175,7 @@
         "punchline",
         "focus"
       ],
-      "how": "A patch pressed on by force keeps a peeled corner; a puppet tugs it and it will not come off or stay down"
+      "how": "0-1 s a puppet presses a patch down; 1-2 s it lets go and one corner peels up; 2-4 s the puppet tugs it flat twice and it springs back each time with a crinkle; 4 s on the word that names the failure, the corner stays up; hold 2 s"
     },
     {
       "id": "pin-on-the-map",
@@ -182,7 +184,7 @@
         "focus",
         "breath"
       ],
-      "how": "A labelled brass pin drops onto the real location and the panel holds"
+      "how": "0-1.5 s a slow push to the real location; 1.5-2 s a brass pin drops in with a click; 2-2.8 s its paper label unrolls beside it with the place and year; 2.8-5.5 s the panel holds, the camera drifting, no other sound"
     }
   ],
   "library": {

@@ -26,7 +26,7 @@ The dataset comes first: the shot can only show what the survey measured.
 - Credit line in a corner (may be under 40 px).
 
 ## Code
-- Points sized in world units with a one-pixel floor, soft discs, depth-tested; colour from height or class,
+- Points sized in world units with a one-pixel floor (texture, not lines), soft discs, depth-tested; colour from height or class,
   brightness from intensity; distance fog.
 - One front (a plane) shared by the point and surface drawing: points ahead of it brighten, a thin seam glows at it,
   the surface fills in behind it.
@@ -34,19 +34,44 @@ The dataset comes first: the shot can only show what the survey measured.
 - Deterministic only; points never move relative to each other.
 
 ## The look
-- Near-black with a cold tint, never pure black, never a sky gradient.
-- Points on one muted ramp (deep green-teal to pale), no rainbow ramps. The front is a cool near-white light.
-- The solid surface is warm stone or clay, lit by one low sun, with faint contours.
-- One accent: the channel's (red on Bit Explorer, "you" or the found thing): traced features, the reading, the
-  section line.
-- Type: Barlow Condensed for readings, IBM Plex Mono for instruments and source lines, Noto Sans Devanagari /
-  Noto Sans Telugu for Indic labels. All ≥ 40 px; the reading in the right third beside what it measures; instruments
-  (place, data source, point count, any exaggeration) in one corner.
+- **Essence.** The cloud is the data: every point is a real laser return where it was measured. A front turns points
+  into a solid surface; classes (ground, trees, buildings, water) are layers to peel; one reading at a time is measured
+  in thin red lines. Dark, quiet and exact.
+- **What it is not.** It is not a photograph seen from above (that is the imagery dive: here the place is a 3D cloud
+  flown through at low angles) and not a glowing sci-fi display (no invented panels or wireframes: the points are real
+  and sparse where the survey was). It is not a smooth game terrain either; until a front condenses it, it is points.
+- **Ground.** `void` (#05080a), near-black with a cold tint, never pure black, never a sky gradient. Outside the
+  measured area the cloud stays as dim points.
+- **Points.** One muted height ramp: `low` (#1f3f35) deep green-teal near the ground, `mid` (#5c9a7a) for the middle
+  heights and canopy, `high` (#dcefd6) pale for the tops. Brightness follows return intensity. No rainbow ramps.
+- **Classes.** `ground` (#c6b28c) colours ground-class points when classes are shown.
+- **The front.** `front` (#d6fff1) is the cool near-white light of a scan line or cutting plane, the only glow.
+- **Surface.** `surface` (#bcb4a6), warm stone, is the solid model behind a front, lit by one low sun with faint
+  contours.
+- **The accent.** `accent` (#e5484d) is the found thing and its measurement: traced features, the section line, the
+  reading. It means only that: one accent, one meaning.
+- **Type, sizes per role at 1080p.** The reading: Barlow Condensed 100-120 px in the right third beside what it
+  measures, its label above at 44 px. Feature names on leaders: Barlow Condensed 48 px. Instruments in one corner
+  (place, dataset, point count, any exaggeration): IBM Plex Mono 40 px, at most three lines. The source credit may be
+  24 px. Noto Sans Devanagari / Noto Sans Telugu for Indic labels at the same sizes.
+- **Lines.** Section lines and leaders are 8-10 px in red; the dimension chart uses the same weight.
+- At key moments the subject fills at least a third of the frame height.
 
 ## Motion
-- The camera never stops; fronts move slowest over the subject; a cutting plane steps on the beat so layers read.
+- The camera never stops; it moves at most 0.1 of the frame a second and holds keep a 1-2% drift.
+- A front crosses the frame in 2-4 s, slowest over the subject. A cutting plane steps on the beat (about 0.5 s a
+  step, a short hold) so the layers read.
 - Points appear behind a front or by height, never by random fade-in.
-- Readings land with a small pop; traced features light up along their length in order.
+- Readings land with a small pop and hold at least 2 s; traced features light up along their length in about 1.5 s.
+- Never moves: points relative to each other, the corner instruments.
+
+## Sound
+- **Sync.** Crackle as points arrive behind each front; a noise sweep exactly as long as the front; a descending blip
+  per peeled layer; timpani on the frame a condensation finishes; a ping when a reading lands.
+- **Mix.** Voice about 10 dB over the music. Dry electronics while it is points; one wooden or bowed tone once the
+  surface exists. The condense impact and the final reading are the loudest moments.
+- **Silence.** Half a second of near silence (air only) before the main reveal; the first sound after it is the hit.
+  The place's own sound only at the start and the end of the run.
 
 ## As a guest scene
 - A device guest: the host's screen, drone view or instrument becomes the scanner's display. Push in, a scan line turns
@@ -59,12 +84,30 @@ The dataset comes first: the shot can only show what the survey measured.
 - Only measured points; traced features are called "traced" on screen.
 - Height exaggeration only with an on-screen note; measure on true data.
 - Crop out houses and yards; keep the window on public or empty land.
-- Text ≥ 40 px, nothing off screen, one accent meaning.
+- Text at least 40 px (the source credit excepted), measuring lines at least 6 px, nothing off screen: the reading,
+  leaders and the corner instruments stay inside the 5% safe area.
+- One accent, one meaning: red is the find and its measurement.
 
 ## Pitfalls
 - From far away a dense cloud reads as a flat carpet: go close and low.
 - Leftover low vegetation stripes after a peel: finish the cut slightly below ground.
 - Scan striping is real; do not frame a reveal on it at grazing angles.
+- A ribbon of stripes standing in for a cloud: draw dense points over real elevation so the ground has relief.
+- A legend crowding the frame edge: one corner block of three lines, inside the safe area.
+
+## Demo film
+A 40 s guest-length proof on one real site (for example an old field system under a public forest, from an open
+national survey), the signatures spent in order. Render under `demo/` when built.
+
+| Time | Shot | Signature | What lands |
+|---|---|---|---|
+| 0-6 s | Straight-down aerial photo of the forest; a scan line turns it to points; crane to oblique | photo-to-points | place and dataset in the corner |
+| 6-10 s | Low push over the canopy points, trees standing up | focus | point count |
+| 10-17 s | Cutting plane steps down by height, canopy lifting away layer by layer; half a second of air only | canopy-peel | "old field walls (traced)" |
+| 17-23 s | A front condenses the ground into lit stone; the walls light up one by one | condense | the count of fields |
+| 23-30 s | Plane across one wall bank; the profile glows red and its chart grows beside it | section-cut | bank height in metres |
+| 30-35 s | Rising pull-back over the whole survey, the unmeasured cloud dim | context | area in hectares |
+| 35-40 s | Slow orbit drift, wind in leaves returns | breath | credit line |
 
 ## Kit
 Kit: coming (templates/styles/laser-scan/kit/).

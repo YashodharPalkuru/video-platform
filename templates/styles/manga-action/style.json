@@ -36,58 +36,59 @@
   "palette": {
     "paper": "#f2efe6",
     "ink": "#131313",
-    "spot": "#ef3d22"
+    "desk": "#2b2926",
+    "accent": "#ef3d22"
   },
   "fps": 30,
   "camera": {
     "establish": {
       "move": "pull",
-      "how": "Open on a full-figure title page, then pull back to the page of panels that begins the story"
+      "how": "Open on a full-figure title page for 2 s, then a 2 s pull back to the page of panels that begins the story, so the viewer meets the hero before the action starts"
     },
     "focus": {
       "move": "push",
-      "how": "Push into one point in a panel (an eye, a hand, the hero object) while dot shading wipes away around it"
+      "how": "A 1.5 s push into one point in a panel (an eye, a hand, the hero object) until it fills half the frame, while dot shading wipes away around it so nothing else competes"
     },
     "reveal": {
       "move": "locked",
-      "how": "Static frame; the hero breaks out of the panel border with a paper rim around it on the beat"
+      "how": "Static frame; on the beat the hero breaks out of the panel border in 0.2 s with a paper rim around it, so it reads as too big for the page; hold 1.5 s"
     },
     "context": {
       "move": "pull",
-      "how": "Pull back from one panel to the whole page, so the moment becomes part of the story"
+      "how": "A 2 s pull back from one panel to the whole page, so the moment becomes part of the story around it"
     },
     "cause": {
       "move": "pan",
-      "how": "Pan across a page wider than the frame in reading order, left to right, following the action"
+      "how": "A pan across a page wider than the frame in reading order, left to right, at about 0.2 of the frame a second, so the eye follows the action from what starts it to where it lands"
     },
     "compare": {
       "move": "locked",
-      "how": "Static frame: the same composition in consecutive panels with one thing changed each time"
+      "how": "Static frame: the same composition in 2-3 consecutive panels with one thing changed each time, each held at least 1.5 s so the change reads"
     },
     "count": {
       "move": "locked",
-      "how": "Static frame; one panel splits into 2, 4, 8 on consecutive spoken numbers, each cell numbered"
+      "how": "Static frame; one panel splits into 2, 4, 8 on consecutive spoken numbers (one split per beat, about 0.5 s apart), each cell numbered, so every cell is counted"
     },
     "punchline": {
       "move": "crash",
-      "how": "Fast push into a panel, cut on a two-frame inverted impact frame, a sound effect slams in"
+      "how": "A 0.4 s push into a panel, cut on a two-frame inverted impact frame as a sound effect slams in; once a video, only for the story's biggest hit"
     },
     "breath": {
       "move": "drift",
-      "how": "One wide quiet panel on a bare page: the subject at rest, no lettering, no speed lines, a held silence"
+      "how": "One wide quiet panel on a bare page held 2-3 s with under 1% drift: the subject at rest, no lettering, no speed lines, in real silence, so the hit before it can land"
     },
     "section": {
       "move": "whip",
-      "how": "A panel splits along a slanted gutter and the new page slides in with an impact frame"
+      "how": "In 0.3 s a panel splits along a slanted gutter and the new page slides in with a two-frame impact frame, so the viewer feels a new chapter begin"
     }
   },
   "feel": {
     "ease": "overshoot",
     "maxSpeed": 0.3,
-    "hold": 1.2,
+    "hold": 1.5,
     "zoom": "eased",
     "minLine": 8,
-    "notes": "Panels ink in fast in the reading direction and their content slams in and settles with a small overshoot. Speed comes from more panels per beat; calm comes from one big panel and a slow push. Lines and lettering boil a few times a second; drawings stay still."
+    "notes": "Panels ink in fast in the reading direction (a 0.2 s wipe) and their content slams in with a 15% overshoot that settles in 0.2 s. The beat sets the tempo: at 120-140 bpm a fast montage opens one panel per beat, a calm stretch one big panel per bar with a slow push. A panel with lettering holds at least 1.5 s; no panel sits with nothing alive for more than 2 s. Lines and lettering boil 8-12 times a second; drawings stay still. Hits get a 6-10 px shake decaying over 0.25 s. This style runs fast on purpose: the camera may reach 0.3 of the frame a second, but lettering being read never moves."
   },
   "transitions": [
     {
@@ -104,9 +105,9 @@
     }
   ],
   "sound": {
-    "sfx": "An ink-brush swish for every panel ink-in, paper rustle for camera travel, hits and a metallic glint, heartbeats, footsteps",
-    "instruments": "Driving rock for montage (guitars, melodic bass, tight drums) or a quieter cue under narration; percussion can borrow the hero object's own sound",
-    "ambience": "Almost none: a true half-second silence after the biggest hit"
+    "sfx": "An ink-brush swish on every panel ink-in, a hit exactly as each sound-effect letter slams (one per syllable), paper rustle for camera travel, a metallic glint on the hero object's sparkle, heartbeats under the anticipation panels",
+    "instruments": "Driving rock for montage (guitars, melodic bass, tight drums) with each panel opening on a downbeat, or a quieter cue under narration; percussion can borrow the hero object's own sound. Music about 8 dB under the voice, ducked under every spoken line; the biggest hit is the loudest moment",
+    "ambience": "Almost none. A true half-second silence after the biggest hit, before the quiet panel; the first sound after it is a single breath or footstep"
   },
   "variation": [
     "the spot colour (default vermilion, or the channel's brand colour) and the one subject it belongs to",
@@ -118,12 +119,13 @@
   ],
   "pitfalls": [
     "Smooth grey anywhere: every grey is dots or lines, and fades are wipes, not transparency",
-    "The spot colour leaking onto clothes, lettering or effects: one subject only",
+    "The accent leaking onto clothes, lettering or effects: keep it on one subject only",
     "Dots turning to mush on a small image: screen each image at the size it is shown",
-    "A panel held still for more than a beat with nothing alive in it",
+    "A panel held still with nothing alive in it for more than 2 s: boil the lines, add a sweat drop or open the next panel",
     "Page-turn transitions: push into a point, split a gutter, or cut on an impact frame instead",
-    "Characters drawn in code: they come from generated images",
-    "Lettering covering a face"
+    "Characters drawn in code: use generated images, inked and screened by code",
+    "Lettering covering a face: move the balloon or sound effect to the panel's empty side",
+    "A slammed line or title cut at the panel or frame edge: measure it and keep it inside the safe area, or set it smaller"
   ],
   "uses": [
     "video",
@@ -147,7 +149,7 @@
         "count",
         "reveal"
       ],
-      "how": "One panel splits 1 to 2 to 4 to 8 on consecutive beats, each cell one moment of the motion, a flash per new cell"
+      "how": "0-1 s one full panel; 1 s it splits into 2 on the beat with a flash; 1.5 s into 4; 2 s into 8, each cell one moment of the motion, inked in reading order; 2-4 s hold the grid while the last cell's sound effect slams in; 4-5 s pull back to the page"
     },
     {
       "id": "spread-merge",
@@ -156,7 +158,7 @@
         "punchline",
         "context"
       ],
-      "how": "The gutters shrink to nothing and all panels become one big double-page picture"
+      "how": "0-1.5 s a page of 4-6 panels, each a separate member or piece; 1.5-3 s the gutters shrink to nothing over 1.5 s, borders dissolving by wipe, until 3 s all panels are one double-page picture; 3 s the title slams in on the downbeat; 3-5.5 s hold with a slow 3% push"
     },
     {
       "id": "anticipation-three",
@@ -165,7 +167,7 @@
         "focus",
         "cause"
       ],
-      "how": "Three panels, ready then action then close-up, each closer than the last"
+      "how": "Three panels inked in on three heartbeats about 0.7 s apart: 0 s ready (full figure), 0.7 s action begins (half body), 1.4 s close-up of eyes or the hand on the object; 1.4-3 s hold on the close-up with the boil stopped (time freezes); 3 s an impact frame and the action panel"
     },
     {
       "id": "quiet-panel",
@@ -173,7 +175,7 @@
       "intents": [
         "breath"
       ],
-      "how": "A hard cut to one wide panel on a bare page, the subject at rest, no lettering, held through real silence"
+      "how": "0 s a hard cut from the hit to one wide panel on a bare page; 0-0.5 s true silence; 0.5-3 s the subject at rest, no lettering, no speed lines, a barely moving drift; 3 s one small sound (a breath, a footstep) and the next page"
     }
   ],
   "library": {

@@ -51,43 +51,43 @@
   "camera": {
     "establish": {
       "move": "pull",
-      "how": "From one station dot, pull back and rise until the whole network shows and the sheet's edge and the dark table come into view"
+      "how": "From one station dot, a 5 s pull back and rise until the whole network shows and the sheet's edge and the dark table come into view, so the map is first seen as an object lying on a desk"
     },
     "focus": {
       "move": "push",
-      "how": "Push in to one segment; the rest of the network sinks under a paper veil and the red dot pulses"
+      "how": "A 2.5 s push to one segment, ending with it across about half the frame width; the rest of the network sinks under a paper veil to 30% and the red dot pulses, so only this part is in play"
     },
     "reveal": {
       "move": "locked",
-      "how": "Held frame; a second line arrives and its interchange capsule falls onto the paper with a shadow and rings in both line colours"
+      "how": "Held frame; a second line arrives and its interchange capsule falls onto the paper in 0.4 s with a shadow and rings in both line colours, so the meeting reads as an arrival; hold 2 s after it lands"
     },
     "context": {
       "move": "pull",
-      "how": "Continuous pull-back: minor stops and their names fade first, then interchange names, hubs stay"
+      "how": "A 4 s continuous pull-back: minor stops and their names fade first, then interchange names, hubs stay; it shows where the one line sits in the whole network"
     },
     "cause": {
       "move": "pan",
-      "how": "Ride the pen tip at a low tilt, aiming just ahead of it; stops light up behind it one by one"
+      "how": "Ride the pen tip at a 30-40 degree tilt, aiming just ahead of it, the tip never crossing more than 0.15 of the frame a second; stops light behind it one by one, so the line reads as one thing leading to the next"
     },
     "compare": {
       "move": "locked",
-      "how": "Top view, no blur; two lines drawn over one shared axis printed in the sheet's margin, held"
+      "how": "Top view, no blur; two lines drawn over one shared axis printed in the sheet's margin, held at least 3 s so the two lengths or dates can be read against each other"
     },
     "count": {
       "move": "locked",
-      "how": "Top view; one stop pops per spoken number and the corner counter rolls and lands on the sourced value"
+      "how": "Top view; one stop pops per spoken number, at most 2 a second, and the corner counter rolls and lands on the sourced value as it is said; hold 2 s on the total"
     },
     "punchline": {
       "move": "crash",
-      "how": "A sudden drop onto the one station that matters, the stop popping big under the lens"
+      "how": "A drop onto the one station that matters in under 0.6 s, the stop popping big under the lens; once a video, only when that station is the answer"
     },
     "breath": {
       "move": "drift",
-      "how": "A low oblique sweep with shallow focus over the finished core, small trains running on built track, no new marks"
+      "how": "A 4-6 s low oblique sweep with shallow focus over the finished core, small trains running on built track, no new marks, so the network is felt as a working thing"
     },
     "section": {
       "move": "pan",
-      "how": "Glide across the sheet to another printed panel (a legend, a timeline, a new district), tilting up mid-move and settling flat"
+      "how": "A 2.5 s glide across the sheet to another printed panel (a legend, a timeline, a new district), tilting up to about 30 degrees mid-move and settling flat: the sheet itself says a new part begins"
     }
   },
   "feel": {
@@ -96,7 +96,7 @@
     "hold": 1.5,
     "zoom": "eased",
     "minLine": 10,
-    "notes": "Pen tips move steadily, slowing at stations, never stopping mid-segment. Stops pop with a small overshoot and a ring; interchanges land with weight. Built geometry, labels, the paper and its light never move."
+    "notes": "Pen tips move steadily at about 0.1 of the frame a second, slowing on each station and never stopping mid-segment. Stops pop from 60% size with a small overshoot in about 0.3 s and a ring that fades in 0.6 s; interchanges fall from above in 0.4 s and land with weight. A landed label or counter value holds at least 1.5 s, a verdict 2.5 s. Built geometry, labels, the paper and its light never move."
   },
   "transitions": [
     {
@@ -113,9 +113,9 @@
     }
   ],
   "sound": {
-    "sfx": "A felt-tip glide under every drawing tip, a pluck per stop, a pop and low thump for an interchange, paired rail clacks for trains, ratchet ticks for the counter, a muffled mix while a line runs under water",
-    "instruments": "Tuned percussion (glockenspiel, marimba, vibraphone); a two-note station chime as the motif; each new line adds one more voice to a running pattern",
-    "ambience": "Quiet room tone; one beat of near silence before a verdict"
+    "sfx": "A felt-tip glide under every drawing tip that stops when the tip stops, a pluck on each stop as it lights, a descending whistle and low thump on each interchange landing, paired rail clacks for trains, a ratchet tick per counter drum step, a muffled mix while a line runs under water",
+    "instruments": "Tuned percussion (glockenspiel, marimba, vibraphone); a two-note station chime as the motif at each turn of the story; each new line adds one more voice to a running pattern, so the music grows as the network does. Voice about 9 dB over the music; the interchange landing of the main story and the final whole-network view are the loudest moments",
+    "ambience": "Quiet room tone with a faint paper rustle. One beat of near silence (music down about 18 dB, room tone only) before a verdict, then the two-note chime"
   },
   "variation": [
     "the network (a real one, or a topic drawn as lines and stations)",
@@ -126,13 +126,14 @@
     "where the cartouche and counter sit"
   ],
   "pitfalls": [
-    "Any segment not at 0, 45 or 90 degrees",
+    "Any segment not at 0, 45 or 90 degrees: route every segment on the 8 directions in network.json and check them all before drawing",
     "Labels placed against a half-drawn network, so they jump as lines arrive: place them once against the finished map",
     "A flat top view all the way through: tilt, depth of field and the sheet edge make it an object",
     "Mode told by colour (a 'ferry blue'): colour is the line's identity, form tells the mode",
     "Counters that roll through invented in-between values: land only on sourced numbers",
-    "Logos or official line bullets of a real operator",
-    "Station names or labels under 40 px where they land on screen"
+    "Logos or official line bullets of a real operator: draw plain circles in the line colour and say on screen that the map is unofficial",
+    "Station names under 40 px where they land on screen: move the camera closer or hide that name by zoom level",
+    "Station names cut by the frame edge at the end of a ride: frame the held shot so every landed name sits inside the safe area"
   ],
   "uses": [
     "video",
@@ -156,7 +157,7 @@
         "cause",
         "establish"
       ],
-      "how": "A glowing tip draws one line at the camera's pace; each stop lights as the tip passes"
+      "how": "0-0.5 s the tip's halo appears at the first station; 0.5-5 s it draws the line at the camera's pace, slowing on each station, each stop popping with a pluck as the tip passes; names stay hidden during the ride; 5-6 s the tip reaches the terminus and fades; 6-8 s a held top view where the new names land, hold 2 s"
     },
     {
       "id": "interchange-drop",
@@ -165,7 +166,7 @@
         "reveal",
         "punchline"
       ],
-      "how": "The capsule falls from above with its shadow sharpening, lands, and rings spread in both colours"
+      "how": "0-2 s the second line's tip approaches the shared station; 2 s it arrives; 2-2.4 s the capsule falls from three times its size, shadow sharpening, whistle falling; 2.4 s it lands on the word that names the meeting with a low thump; 2.4-3.3 s rings spread in both line colours; hold 2 s"
     },
     {
       "id": "under-water",
@@ -174,7 +175,7 @@
         "reveal",
         "focus"
       ],
-      "how": "Inside the water band the line turns dashed with a casing; the camera drops low to watch it cross"
+      "how": "0-1 s the camera drops to a low 50 degree tilt at the water band's edge; 1-1.5 s as the tip enters the water the line turns dashed inside a casing and the sound muffles; 1.5-4 s the tip crosses at half its normal speed; 4 s it surfaces, the line goes solid again and the sound opens on a pluck; hold 1.5 s on the far bank station"
     },
     {
       "id": "you-are-here",
@@ -183,7 +184,7 @@
         "focus",
         "breath"
       ],
-      "how": "The network fades under a paper veil, one segment stays lit, a red dot pulses"
+      "how": "0-1 s the paper veil settles over the network to 30%; 1-2 s one segment stays lit at full ink; 2 s the red dot appears with a white outline on the word 'here' and pulses every 1.2 s; 2-5 s a callout wipes on beside it in 0.5 s; hold 2.5 s"
     }
   ],
   "library": {
