@@ -1,0 +1,15 @@
+{
+ "visual": {
+  "score": 5.5,
+  "date": "2026-12-19",
+  "notes": "neon-title: pink and cyan tube lettering glowing on a dark wall, the medium. neon-wires: three generic rounded squares, not words or figures bent from tube; no wet street or reflections; the sub line is dim and about 26 px.",
+  "reference": {
+   "kind": "outside"
+  },
+  "frames": [
+   "neon-title@20%|50%|85%",
+   "neon-wires@20%|50%|85%",
+   "poster"
+  ]
+ }
+}

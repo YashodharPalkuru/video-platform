@@ -1,0 +1,15 @@
+{
+ "visual": {
+  "score": 4.5,
+  "date": "2026-12-19",
+  "notes": "panel-strip and comic-timeline: flat cartoon panels and a timeline with yellow tags; the cut-paper figures on a printed old map and the paper actions of the essence are absent. comic-timeline at 50% and 85%: tags cut by the left frame edge. Panel lettering about 22 px.",
+  "reference": {
+   "kind": "outside"
+  },
+  "frames": [
+   "panel-strip@20%|50%|85%",
+   "comic-timeline@20%|50%|85%",
+   "poster"
+  ]
+ }
+}

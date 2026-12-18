@@ -1,0 +1,15 @@
+{
+ "visual": {
+  "score": 5,
+  "date": "2026-12-19",
+  "notes": "network-grow: a clear 45-degree network in red, blue and green; line-journey: the pen tip rides the red line under a NEXT banner. But the printed sheet, the pen tips and the real depth of field of the essence are absent (flat vector on off-white). line-journey at 50% and 85%: station names cut by the frame edge.",
+  "reference": {
+   "kind": "outside"
+  },
+  "frames": [
+   "network-grow@20%|50%|85%",
+   "line-journey@20%|50%|85%",
+   "poster"
+  ]
+ }
+}

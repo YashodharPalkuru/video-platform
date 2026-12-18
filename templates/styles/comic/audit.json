@@ -1,0 +1,15 @@
+{
+ "visual": {
+  "score": 5,
+  "date": "2026-12-19",
+  "notes": "big-word only: a cream halftone panel on a dark page, hand-lettered words and one red burst, true to the essence; but it is one clip of words only (no figures, no panel grid), and big-word at 20% is an empty panel. Signatures side-by-side, reading-row and ink-count are unseen.",
+  "reference": {
+   "kind": "style",
+   "id": "manga-action"
+  },
+  "frames": [
+   "big-word@20%|50%|85%",
+   "poster"
+  ]
+ }
+}

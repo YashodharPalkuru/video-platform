@@ -1,0 +1,15 @@
+{
+ "visual": {
+  "score": 5.5,
+  "date": "2026-12-19",
+  "notes": "cutaway-callouts: navy grid and white outline, but the engine is a row of boxes, not a true-to-size line drawing, with no section cut or lift; amber marks the callout numbers and a spec value (two meanings, no one path). spec-sheet: generic stat cards; card captions about 18 px. Clean and readable at hero size.",
+  "reference": {
+   "kind": "outside"
+  },
+  "frames": [
+   "cutaway-callouts@20%|50%|85%",
+   "spec-sheet@20%|50%|85%",
+   "poster"
+  ]
+ }
+}

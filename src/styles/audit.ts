@@ -1,21 +1,30 @@
 /**
  * The style auditor: scores a platform style (templates/styles/<id>/) from 0 to 10 and says, in plain words, what to
- * change to raise the score. Seven categories, each scored 0-10 from the findings in it, then weighted:
+ * change to raise the score. Two halves, both needed for a final score:
  *
- *   completeness    20  every field filled: fonts for Latin, Devanagari and Telugu, a palette, 4+ variations, 2-4
- *                       signatures, bridges when it can be a guest, the standard style.md sections, no TODO left
- *   camera          20  all 10 intents answered, at least 4 different moves, hits (whip, crash) only on a punchline,
- *                       a section or a reveal, still frames for count and compare, feel notes with holds and speed
- *   standard        15  our visual standard: labels >= 40 px, meaningful lines 8-12 px (never under 6), one accent with
- *                       one meaning, nothing off screen, key readings held >= 1.5 s, maxSpeed within 0.05-0.3
- *   proof           15  a 5 s preview and poster on disk, a design-studio library link whose scenes have clips
- *   distinctness    10  needs, bestFor and essence words compared with the nearest other style: near-duplicates named
- *   discoverability 10  a gallery family, 2+ bestFor lines, 2+ needs, a summary that starts with what it is for
- *   licence         10  only our own words and code: no outside library, film, artist or creator names, no adapted-code
- *                       headers (the credits file was removed: styles hold only our own writing and code)
+ *   FILE SCORE: eight categories, each scored 0-10 from the findings in it, then weighted.
+ *     structure (60, the fields are there and keep the rules; alone it tops out near 6, with proof clips 7.5)
+ *       completeness    15  fonts for Latin, Devanagari and Telugu, a palette, 4+ variations, 2-4 signatures, bridges
+ *                           when it can be a guest, the standard style.md sections, no TODO left
+ *       camera          10  all 10 intents answered, at least 4 different moves, hits only on a punchline, a section or
+ *                           a reveal, still frames for count and compare, feel notes with holds and speed
+ *       standard        10  our visual standard: labels >= 40 px, meaningful lines 8-12 px (never under 6), one accent
+ *                           with one meaning, nothing off screen, key readings held >= 1.5 s, maxSpeed within 0.05-0.3
+ *       distinctness     5  needs, bestFor and essence words compared with the nearest other style
+ *       discoverability 10  a gallery family, 2+ bestFor lines, 2+ needs, a summary that starts with what it is for
+ *       licence         10  only our own words and code: no outside library, film, artist or creator names
+ *     proof           15  a preview and poster on disk, a clip per library scene, every signature shown by a clip or
+ *                         by a demo film's shot list (spec vs proof), and a longer demo film
+ *     depth           25  the spec is precise enough to direct from: camera answers that say what the move expresses
+ *                         and give a number or limit, signatures written as timed recipes, pitfalls that name the
+ *                         failure and the fix, motion notes with numbers, sound that says what lands on what and how
+ *                         loud, text sizes per role, a role for every colour, and what the style is not
  *
- * The visual half (do the preview frames look like the essence?) is Claude's, in skills/video-style. Browser-safe:
- * no fs; the caller passes the files (src/styles/library.ts auditInput reads them on Node).
+ *   VISUAL SCORE (0-10): Claude's, in skills/video-style AUDIT: frames of every clip and the poster against the essence
+ *   and against a reference frame or film. Stored in templates/styles/<id>/audit.json; until it exists the result is
+ *   PROVISIONAL (the file score alone). FINAL = 0.6 x file + 0.4 x visual.
+ *
+ * Browser-safe: no fs; the caller passes the files (src/styles/library.ts auditInput reads them on Node).
  */
 import {HIT_MOVES, INTENT_IDS, type Intent, type Move} from './intents';
 import type {Style} from './spec';
@@ -28,20 +37,35 @@ export type AuditInput = {
   files: string[];
   /** The style's own code (kit/ and project/src text), joined; '' when it has none. */
   code?: string;
+  /** The recorded visual check (templates/styles/<id>/audit.json "visual"), when one was made. */
+  visual?: VisualCheck;
 };
-export type CategoryId = 'completeness' | 'camera' | 'standard' | 'proof' | 'distinctness' | 'discoverability' | 'licence';
+/** Claude's visual check of a style's frames, kept in templates/styles/<id>/audit.json so the studio can show it. */
+export type VisualCheck = {
+  score: number; date: string; notes: string;
+  /** What the frames were compared with: a frame or film the style was learned from, the closest library style, or an
+   *  outside reference kept out of the repo (then only its kind is named here). */
+  reference?: {kind: 'frame' | 'film' | 'style' | 'outside'; id?: string; score?: number};
+  /** The frames looked at (clip and position, e.g. "imagery-dive@50%"). */
+  frames?: string[];
+};
+export type CategoryId = 'completeness' | 'camera' | 'standard' | 'proof' | 'depth' | 'distinctness' | 'discoverability' | 'licence';
 export type AuditCategory = {id: CategoryId; title: string; weight: number; score: number; fixes: string[]};
-export type StyleAudit = {id: string; score: number; categories: AuditCategory[]; nearest?: {id: string; similarity: number}};
+/** score: the final score when a visual check is recorded, else the file score (provisional: true). */
+export type StyleAudit = {id: string; score: number; file: number; visual?: VisualCheck; provisional: boolean; categories: AuditCategory[]; nearest?: {id: string; similarity: number}};
 
 export const AUDIT_WEIGHTS: Record<CategoryId, {weight: number; title: string}> = {
-  completeness: {weight: 20, title: 'Completeness'},
-  camera: {weight: 20, title: 'Camera and feel'},
-  standard: {weight: 15, title: 'Visual standard'},
+  completeness: {weight: 15, title: 'Completeness'},
+  camera: {weight: 10, title: 'Camera and feel'},
+  standard: {weight: 10, title: 'Visual standard'},
   proof: {weight: 15, title: 'Proof'},
-  distinctness: {weight: 10, title: 'Distinctness'},
+  depth: {weight: 25, title: 'Depth'},
+  distinctness: {weight: 5, title: 'Distinctness'},
   discoverability: {weight: 10, title: 'Discoverability'},
   licence: {weight: 10, title: 'Licence hygiene'},
 };
+/** How the final score mixes the file score and the visual check. */
+export const FINAL_MIX = {file: 0.6, visual: 0.4} as const;
 
 /** Our visual standard, in numbers. */
 export const STANDARD = {labelPx: 40, lineMin: 6, lineGood: 8, maxSpeed: [0.05, 0.3] as const, holdS: 1.5, signatures: [2, 4] as const, variation: 4};
@@ -149,13 +173,13 @@ export const pxHits = (text: string): PxHit[] => {
     const before = text.slice(Math.max(0, (m.index ?? 0) - 50), m.index);
     const near = before.slice(-22).toLowerCase();
     if (/under|below|less than|smaller than|never|at least|≥|>=|minimum|\bmin\b|no smaller|or more|above|over|thinner than|from \d/.test(near)) continue;
-    out.push({value: Number(m[1]), context: `${before.split(/[.;:,(\n"]/).pop()!.trim()} ${m[0]}`.trim()});
+    out.push({value: Number(m[1]), context: `${before.split(/[.;:,\n"]/).pop()!.replace(/\(\s*$/, '').trim()} ${m[0]}`.trim()});
   }
   return out;
 };
 const TEXTY = /label|text|type|font|caption|tick|note|title|letter|word|subtitle|number|digit|headline|handwrit/;
 const LINEY = /line|stroke|trace|outline|rule|border|leader|arrow|edge/;
-const NOT_MEANING = /grid|hairline|texture|grain|shadow|blur|fibre|fiber|scan ?line|halftone|noise|glow|dot/;
+const NOT_MEANING = /grid|texture|grain|shadow|blur|fibre|fiber|scan ?line|halftone|noise|glow|dot/;
 
 function standard({spec: s, md}: AuditInput): Finding[] {
   const f: Finding[] = [];
@@ -186,7 +210,37 @@ function standard({spec: s, md}: AuditInput): Finding[] {
   return f;
 }
 
-function proof({spec: s, files}: AuditInput): Finding[] {
+/** A style.md section's text, from its "## <name>" heading to the next "## " ('' when missing). */
+export const mdSection = (md: string, name: RegExp) => {
+  const m = new RegExp(`^## (?:${name.source})[^\n]*\n`, 'im').exec(md);
+  if (!m) return '';
+  const rest = md.slice(m.index + m[0].length);
+  const end = rest.search(/^## /m);
+  return end < 0 ? rest : rest.slice(0, end);
+};
+const GENERIC_ID = new Set(['scene', 'shot', 'the', 'view', 'story', 'style', 'loop']);
+const idWords = (id: string) => id.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !GENERIC_ID.has(w)).map((w) => w.replace(/(ing|es|s)$/, ''));
+const DEMO_SECTION = /demo film|demo|proof film/;
+/** A demo film: a render or its source under demo/ or film/, or a "## Demo film" section with the shot list. */
+export const hasDemoFilm = (files: string[], md: string) =>
+  files.some((f) => /^(demo|film)\//.test(f) || /(^|\/)(demo|film)[^/]*\.mp4$/.test(f)) || mdSection(md, DEMO_SECTION).trim().length > 200;
+
+/** Signatures no clip and no demo shot shows: a clip proves a signature when their ids share a word ("dive" in
+ *  "imagery-dive"); a demo film's shot list proves it when it names the signature. */
+export const unprovenSignatures = ({spec: s, files, md}: AuditInput): string[] => {
+  const has = (p: string) => files.includes(p);
+  const clips = s.library ? s.library.scenes.filter((sc) => has(`previews/${sc}.mp4`)) : files.filter((f) => /^previews\/.+\.mp4$/.test(f)).map((f) => f.slice(9, -4));
+  const clipWords = new Set(clips.flatMap(idWords));
+  const demo = mdSection(md, DEMO_SECTION).toLowerCase();
+  return s.signatures.filter((x) => {
+    const w = idWords(x.id);
+    if (w.some((t) => clipWords.has(t))) return false;
+    return !(demo && w.length && w.every((t) => demo.includes(t)));
+  }).map((x) => x.id);
+};
+
+function proof(input: AuditInput): Finding[] {
+  const {spec: s, files, md} = input;
   const f: Finding[] = [];
   const has = (p: string) => files.includes(p.replace(/^\.\//, ''));
   if (!s.preview) f.push({cost: 3, fix: 'Add a preview: a 5 s loop and a poster still in the style folder, set in style.json "preview".'});
@@ -197,6 +251,7 @@ function proof({spec: s, files}: AuditInput): Finding[] {
   }
   if (!s.library) f.push(s.render === 'painted'
     ? {cost: 1, fix: 'A painted style has no drawn scenes: keep 3 proof stills in previews/ so the look can be checked.'}
+    : hasDemoFilm(files, md) ? {cost: 1, fix: 'The demo film proves the drawing exists, but there are no reusable scenes: ask design-studio to lift its signature moments into library scenes and set "library": {"style", "scenes"}.'}
     : {cost: 3, fix: 'No library link: ask design-studio (video-core/styles) for this style\'s scenes, one per signature, then set "library": {"style", "scenes"}. Never draw them in video-platform.'});
   else {
     if (!s.library.scenes.length) f.push({cost: 2, fix: `The library link (${s.library.style}) lists no scenes: add the scene ids from the kit's catalogue.`});
@@ -204,6 +259,63 @@ function proof({spec: s, files}: AuditInput): Finding[] {
     const noClip = s.library.scenes.filter((sc) => !has(`previews/${sc}.mp4`));
     if (noClip.length) f.push({cost: Math.min(3, noClip.length), fix: `No clip in previews/ for ${noClip.join(', ')}: render each library scene to previews/<scene>.mp4 (+ .jpg) so the gallery shows it.`});
   }
+  // Spec vs proof: a signature nobody has seen is a promise, not a reason to pick the style.
+  const unproven = unprovenSignatures(input);
+  if (s.signatures.length && unproven.length) f.push({cost: Math.min(4, (4 * unproven.length) / s.signatures.length), fix: `${unproven.length} of ${s.signatures.length} signatures are shown by no clip and no demo shot (${unproven.join(', ')}): ask design-studio for a scene per signature named after it, or show it in the demo film, or drop it.`});
+  if (!hasDemoFilm(files, md)) f.push({cost: 1.5, fix: 'No demo film: make one 30-60 s piece on a real subject that spends the signatures in order, and keep its shot list with times in style.md "## Demo film" (render under demo/). Short scene loops prove parts; only a film proves the style holds together.'});
+  return f;
+}
+
+/** A concrete number or limit: digits with a unit, or a spoken measure ("half a second", "a third of the frame"). */
+const CONCRETE = /\d+(?:\.\d+)?\s*(?:%|px|ms\b|s\b|sec|seconds?|km\b|m\b|x\b|×|°|fps|frames?|beats?|bpm|db\b|lufs|times|steps?)|\b(?:half|one|two|three|a|an) (?:second|beat|frame|bar)s?\b|per second|a second\b|tenfold|twofold|a (?:third|quarter|half) of|under a second|\b\d+\s*[–-]\s*\d+/i;
+/** A limit a director can hold a move to: how often, never what, only when. */
+const LIMIT = /\b(once|twice|at most|no more than|never|only (?:when|on|for|once)|without (?:a|any) (?:cut|stop))\b/i;
+/** What a move is for: the meaning it carries or when to use it. */
+const PURPOSE = /\b(so (?:that|the|a|it|we|you)?|to show|shows?|means?|reads? as|says|when|feels?|makes?|carries|lets|for (?:a|an|the|one|each|every)|until|as if|like a|the way|only (?:for|when|on)|never)\b/i;
+const STEPS = /,|;|\bthen\b|→|\band\b/g;
+const SYNC = /\bon (?:the |each |every |a )?(?:lock|beat|word|hit|landing|cut|stamp|reveal|downbeat|number|count|tick)|lands? on|as (?:the|each|it|a) [^.,;]{0,30}(?:lands|is said|appears|hits)|each time|every time|when (?:the|a|each)|in sync|on cue/i;
+const MIX = /\d+(?:\.\d+)?\s*(?:db|lufs)\b|under the voice|below the voice|ducks?|ducked|duck(?:ing)?|silence|suck-?out|drops? out|loudest/i;
+const NOT_LINE = /\b(it is not|is not a|isn't a|not a |not an |never a |never an |what it is not|never looks like|never becomes|never reads as|unlike)\b/i;
+
+function depth(input: AuditInput): Finding[] {
+  const {spec: s, md} = input;
+  const f: Finding[] = [];
+  const answers = INTENT_IDS.filter((i) => s.camera[i]).map((i) => [i, s.camera[i]!.how] as const);
+  if (answers.length) {
+    const noNum = answers.filter(([, h]) => !CONCRETE.test(h) && !LIMIT.test(h)).map(([i]) => i);
+    if (noNum.length) f.push({cost: 2 * noNum.length / answers.length, fix: `Give a number or limit to the camera answers for ${noNum.join(', ')} (how long, how far, how fast: "a 4 s push to a third of the frame", "holds 2 s"); a director cannot set a move from adjectives.`});
+    const noWhy = answers.filter(([, h]) => !PURPOSE.test(h) && !SYNC.test(h)).map(([i]) => i);
+    if (noWhy.length) f.push({cost: 1.5 * noWhy.length / answers.length, fix: `Say what the move expresses or when to use it for ${noWhy.join(', ')} ("so the place sits small in the planet", "only when the number lands"); the move alone does not say why.`});
+  }
+  if (s.signatures.length) {
+    // Timed in its own recipe, or in the demo film's shot list where that names it with times.
+    const demoLines = mdSection(md, DEMO_SECTION).toLowerCase().split(/[;\n]/);
+    const timedInDemo = (id: string) => { const w = idWords(id); return w.length > 0 && demoLines.some((l) => w.every((t) => l.includes(t)) && CONCRETE.test(l)); };
+    const untimed = s.signatures.filter((x) => !CONCRETE.test(x.how) && !SYNC.test(x.how) && !timedInDemo(x.id)).map((x) => x.id);
+    if (untimed.length) f.push({cost: 2 * untimed.length / s.signatures.length, fix: `Write signatures ${untimed.join(', ')} as timed recipes: the steps in order with seconds or the word each step lands on ("mark A, grow the line over 2 s, land on the number as it is said, hold 2 s, pull back").`});
+    const flat = s.signatures.filter((x) => (x.how.match(STEPS)?.length ?? 0) < 2).map((x) => x.id);
+    if (flat.length) f.push({cost: 0.5, fix: `Signatures ${flat.join(', ')} are one step: say what happens first, next and last.`});
+  }
+  if (s.pitfalls.length) {
+    const bare = s.pitfalls.filter((p) => !/[:—–]\s*\S|;\s*\S|\s-\s\S|\b(instead|rather than|fix|so that|use |keep |swap|raise|lower|pick|move |cap )\b/i.test(p));
+    if (bare.length) f.push({cost: 1.5 * bare.length / s.pitfalls.length, fix: `Pitfalls that name a failure but no fix (${bare.length} of ${s.pitfalls.length}): write each as "failure: the fix", e.g. "${bare[0].slice(0, 50)}${bare[0].length > 50 ? '...' : ''}: <what to do instead>".`});
+  }
+  const motion = `${s.feel.notes ?? ''}\n${mdSection(md, /motion/)}`;
+  const nums = motion.match(new RegExp(CONCRETE.source, 'gi'))?.length ?? 0;
+  if (nums < 3) f.push({cost: 1.5 - nums * 0.4, fix: `The motion notes have ${nums} number${nums === 1 ? '' : 's'}: give at least 3 (how fast a move runs, how long a reading holds, the longest the frame may sit still, how long a settle takes).`});
+  const sound = `${s.sound.sfx} ${s.sound.instruments} ${s.sound.ambience ?? ''}\n${mdSection(md, /sound/)}`;
+  if (!SYNC.test(sound)) f.push({cost: 0.75, fix: 'Say what the sound lands on (a hit on each stamp, a tick per step, a ping on the lock-on): sync is what makes motion feel made.'});
+  if (!MIX.test(sound)) f.push({cost: 0.75, fix: 'Give the sound a mix rule: music under the voice by how many dB, where the silence or drop-out goes before the biggest hit, which moment is loudest.'});
+  const typeLines = md.split('\n').filter((l) => /type|text|label|reading|readout|caption|title|font|instrument|number|subtitle/i.test(l));
+  const textSizes = new Set(typeLines.flatMap((l) => [...l.matchAll(/(\d+(?:\.\d+)?)\s*(?:[–-]\s*\d+\s*)?px\b/g)].map((m) => Number(m[1]))));
+  if (textSizes.size < 2) f.push({cost: 1, fix: 'Give text sizes per role in px at 1080p (the big reading, labels, instruments or captions); "labels at least 40 px" sets a floor, not a hierarchy.'});
+  const pal = Object.entries(s.palette ?? {});
+  if (pal.length) {
+    const said = (k: string, hex: string) => md.toLowerCase().includes(hex.toLowerCase()) || k.toLowerCase().split(/[-_ ]/).filter((w) => w.length > 2).some((w) => new RegExp(`\\b${w}`, 'i').test(md));
+    const silent = pal.filter(([k, h]) => !said(k, h)).map(([k]) => k);
+    if (silent.length) f.push({cost: silent.length / pal.length, fix: `Say in "The look" what each colour is for: ${silent.join(', ')} ha${silent.length > 1 ? 've' : 's'} no role (ground, ink, what a second hue marks).`});
+  }
+  if (!NOT_LINE.test(`${s.essence}\n${mdSection(md, /the look|essence/)}`)) f.push({cost: 1, fix: 'Say what the style is not: name the 2 nearest looks it must never turn into (in "The look"), so a video does not drift into them.'});
   return f;
 }
 
@@ -243,17 +355,20 @@ function licence({spec: s, md, code = ''}: AuditInput): Finding[] {
   return f;
 }
 
-/** Score one style against the rest of the library. */
+/** Score one style against the rest of the library: the file score, and the final score once a visual check exists. */
 export const auditStyle = (input: AuditInput, others: Style[] = []): StyleAudit => {
   const d = distinctness(input, others);
   const categories = [
     cat('completeness', completeness(input)), cat('camera', camera(input)), cat('standard', standard(input)), cat('proof', proof(input)),
-    cat('distinctness', d.findings), cat('discoverability', discoverability(input)), cat('licence', licence(input)),
+    cat('depth', depth(input)), cat('distinctness', d.findings), cat('discoverability', discoverability(input)), cat('licence', licence(input)),
   ];
   const total = categories.reduce((t, c) => t + c.weight, 0);
   const unfinished = /TODO/.test(jsonText(input.spec)) || /TODO/.test(input.md);
-  const score = r1(categories.reduce((t, c) => t + c.score * c.weight, 0) / total);
-  return {id: input.spec.id, score: unfinished ? Math.min(UNFINISHED_CAP, score) : score, categories, ...(d.nearest ? {nearest: d.nearest} : {})};
+  const raw = r1(categories.reduce((t, c) => t + c.score * c.weight, 0) / total);
+  const file = unfinished ? Math.min(UNFINISHED_CAP, raw) : raw;
+  const v = input.visual;
+  const score = v ? r1(FINAL_MIX.file * file + FINAL_MIX.visual * v.score) : file;
+  return {id: input.spec.id, score, file, ...(v ? {visual: v} : {}), provisional: !v, categories, ...(d.nearest ? {nearest: d.nearest} : {})};
 };
 
 /** Every style against the others. */
@@ -265,6 +380,7 @@ export const topFixes = (a: StyleAudit, n = 3) =>
 
 /** Plain-text report for the CLI. */
 export const auditLines = (a: StyleAudit): string[] => [
-  `${a.id}: ${a.score}/10${a.nearest ? `  (nearest: ${a.nearest.id}, ${Math.round(a.nearest.similarity * 100)}% alike)` : ''}`,
+  `${a.id}: ${a.score}/10 ${a.visual ? `final (file ${a.file}, visual ${a.visual.score} on ${a.visual.date})` : 'PROVISIONAL (file score only: no visual check recorded yet, see skills/video-style AUDIT)'}${a.nearest ? `  (nearest: ${a.nearest.id}, ${Math.round(a.nearest.similarity * 100)}% alike)` : ''}`,
   ...a.categories.flatMap((c) => [`  ${c.title.padEnd(17)} ${String(c.score).padStart(4)}  (weight ${c.weight})`, ...c.fixes.map((x) => `      - ${x}`)]),
+  ...(a.visual ? [`  Visual check      ${String(a.visual.score).padStart(4)}  ${a.visual.reference ? `(against ${a.visual.reference.kind}${a.visual.reference.id ? ` ${a.visual.reference.id}` : ''}${a.visual.reference.score !== undefined ? `, which scores ${a.visual.reference.score}` : ''})` : ''}`, `      ${a.visual.notes}`] : []),
 ];

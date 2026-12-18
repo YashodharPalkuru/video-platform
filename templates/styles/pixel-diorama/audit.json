@@ -1,0 +1,15 @@
+{
+ "visual": {
+  "score": 5.5,
+  "date": "2026-12-19",
+  "notes": "pixel-walk: a side-on pixel scene with soft light rays and a dialogue box; quest-map: a flat top-down tile map with a dotted path. The high-above miniature set with fog and a narrow band of focus is not there (no tilt, no depth of field). Dialogue text about 26 px; the box is empty at 20%.",
+  "reference": {
+   "kind": "outside"
+  },
+  "frames": [
+   "pixel-walk@20%|50%|85%",
+   "quest-map@20%|50%|85%",
+   "poster"
+  ]
+ }
+}

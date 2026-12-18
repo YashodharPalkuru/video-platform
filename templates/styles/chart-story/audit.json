@@ -1,0 +1,15 @@
+{
+ "visual": {
+  "score": 6.5,
+  "date": "2026-12-19",
+  "notes": "bar-build and line-reveal: clean single charts with one red for the mark that matters and a strong hierarchy. But the pencil on cream paper and the handwritten notes of the essence are not there (vector lines, sans annotations). Axis ticks and units about 16 px; line-reveal at 20% is nearly empty.",
+  "reference": {
+   "kind": "outside"
+  },
+  "frames": [
+   "bar-build@20%|50%|85%",
+   "line-reveal@20%|50%|85%",
+   "poster"
+  ]
+ }
+}

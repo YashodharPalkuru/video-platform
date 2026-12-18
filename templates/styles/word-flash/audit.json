@@ -1,0 +1,15 @@
+{
+ "visual": {
+  "score": 5,
+  "date": "2026-12-19",
+  "notes": "word-cuts and word-stack: huge single words that fill the frame with hard cuts, so the editing idea is there. But the frames are yellow, black and white with no red, and no geometric spaces or flat figures; the extended letters touch the frame edges.",
+  "reference": {
+   "kind": "outside"
+  },
+  "frames": [
+   "word-cuts@20%|50%|85%",
+   "word-stack@20%|50%|85%",
+   "poster"
+  ]
+ }
+}

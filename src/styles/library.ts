@@ -6,7 +6,7 @@
 import {existsSync, readdirSync, readFileSync} from 'node:fs';
 import {join, relative, sep} from 'node:path';
 import {Format, formatProblems, Style, styleProblems} from './spec';
-import {auditAll, type AuditInput, type StyleAudit} from './audit';
+import {auditAll, type AuditInput, type StyleAudit, type VisualCheck} from './audit';
 
 export type Entry<T> = {id: string; dir: string; spec: T; problems: string[]};
 
@@ -46,7 +46,15 @@ export const auditInput = (e: Entry<Style>): AuditInput => {
   const files = filesIn(e.dir);
   const md = existsSync(join(e.dir, 'style.md')) ? readFileSync(join(e.dir, 'style.md'), 'utf8') : '';
   const code = files.filter((f) => /^(kit|project\/src)\/.*\.(tsx?|jsx?|mjs)$/.test(f)).map((f) => readFileSync(join(e.dir, f), 'utf8')).join('\n');
-  return {spec: e.spec, md, files, code};
+  const visual = readVisual(e.dir);
+  return {spec: e.spec, md, files, code, ...(visual ? {visual} : {})};
+};
+/** The recorded visual check (audit.json "visual": {score, date, notes, reference?, frames?}), when there is one. */
+export const readVisual = (dir: string): VisualCheck | undefined => {
+  const f = join(dir, 'audit.json');
+  if (!existsSync(f)) return undefined;
+  const v = (JSON.parse(readFileSync(f, 'utf8')) as {visual?: VisualCheck}).visual;
+  return v && typeof v.score === 'number' && v.score >= 0 && v.score <= 10 && typeof v.date === 'string' && typeof v.notes === 'string' ? v : undefined;
 };
 /** Audit every style in the library against the others. */
 export const auditStyles = (entries: Entry<Style>[]): StyleAudit[] => auditAll(entries.map(auditInput));

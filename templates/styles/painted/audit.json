@@ -1,0 +1,15 @@
+{
+ "visual": {
+  "score": 3,
+  "date": "2026-12-19",
+  "notes": "slow-push only: a photograph of the whole Earth on black, pushed slowly. The essence is one painted picture per shot with clean labels; this is a photo with no labels, a different medium. Signatures two-pictures, reveal-by-light and wide-pan are unseen.",
+  "reference": {
+   "kind": "style",
+   "id": "print-scroll"
+  },
+  "frames": [
+   "slow-push@20%|50%|85%",
+   "poster"
+  ]
+ }
+}

@@ -107,20 +107,43 @@ The owner gives a link or a file, or names a study the channel already has (`sty
    proof, audit, done).
 
 ## AUDIT: score a style and list the changes
+A score needs both halves: the file audit (is the spec deep enough to direct from?) and the visual check (do the frames
+look like the essence, next to a reference?). Without the visual check the score is **provisional**.
 1. **The file audit** (auto): `vp styles audit <id>` (or `--all` for the library table; `--json` for the details). It
-   scores 0-10 from seven weighted categories: completeness 20, camera and feel 20, visual standard 15, proof 15,
-   distinctness 10, discoverability 10, licence 10. Each finding says what to change. A style with TODO left scores 6
-   at most. The studio shows the score on each Styles card and the fix list on the style's page.
-2. **The visual check** (auto, you do it): take 3 frames from each preview clip at 20%, 50% and 85% of its length:
+   scores 0-10 from eight weighted categories: completeness 15, camera and feel 10, visual standard 10, proof 15, depth
+   25, distinctness 5, discoverability 10, licence 10. Structure alone lands near 7-7.5: the rest is **depth** (camera
+   answers with a number or limit and what the move expresses, signatures as timed recipes, pitfalls as "failure: fix",
+   numbers in the motion notes, sound sync and a mix rule, text sizes per role, a role for every colour, what the style
+   is not) and **proof** (every signature shown by a clip or by the demo film's shot list, and a demo film). A style
+   with TODO left scores 6 at most. Each finding says what to change.
+2. **Pick the reference** (auto, say which): the frame or film the style was learned from (FROM A VIDEO: its study
+   sheets); else, when the owner has a reference library installed for their own use, the twin style's poster and
+   style frame there (read it, compare, never copy its words, names or code into the repo); else the closest library
+   style (`nearest` in the audit). An outside reference is named only as `outside` in the repo; keep the notes on it
+   outside the repo.
+3. **The visual check** (auto, you do it): take 3 frames from each preview clip at 20%, 50% and 85% of its length:
    `ffmpeg -v error -ss <t> -i templates/styles/<id>/previews/<scene>.mp4 -frames:v 1 /tmp/<id>-<n>.png`
-   (`ffprobe -v error -show_entries format=duration -of csv=p=0 <clip>` gives the length). Look at every frame and
-   score **"looks like its essence?"** 0-10: is it the picture the essence promises, is the accent the only use of its
-   colour, are labels readable on a phone (40 px at 1080p), is anything cut off by the frame edge, is the hero big
-   enough. Name the frame for each problem.
-3. **Report** to the owner: the file score, the visual score, and at most 5 changes, biggest gain first, each in plain
-   words (what to change, where). Offer a pick: make the changes now, make some (name them), or leave it.
-4. Changes that need drawing (a scene, a preview clip) go to design-studio as scene requests, never into this repo's
-   code. After changes, audit again and show the new score.
+   (`ffprobe -v error -show_entries format=duration -of csv=p=0 <clip>` gives the length), plus the poster. Put them in
+   one contact sheet next to the reference frames and look at all of them. Score **0-10**:
+   - Is it the picture the essence promises (the medium, the material, the camera), in every clip? A clip that shows a
+     different medium than the essence (a flat vector map for "real terrain", a photo for "painted") caps the score at 5.
+   - Are the signatures visible, or are the clips generic scenes that could belong to any style?
+   - Is the accent the only use of its colour, with one meaning across all frames?
+   - Are labels readable on a phone (40 px at 1080p; instruments and captions included), is anything cut by the frame
+     edge, is the hero at least a quarter of the frame, is any frame empty or a placeholder?
+   - Next to the reference: is the finish (texture, light, detail, type) at the same level? Say the gap in one line.
+   Anchors: 9 = as good as the reference and true to the essence in every frame; 7 = right medium, one or two flaws
+   (small type, a second accent); 5 = partly the essence or a generic scene; 3 = a different medium than the essence;
+   no frames = no visual score (the style stays provisional; making the clips is the first fix). Name the frame for
+   each problem.
+4. **Record it** (auto): `vp styles audit <id> --visual <score> --notes "<frame by frame problems, the reference gap>"
+   --ref <frame|film|style|outside>[:<id>[:<its score>]] --frames <clip@20%,...>`. This writes
+   `templates/styles/<id>/audit.json`; the final score is 0.6 x file + 0.4 x visual and the studio shows it.
+5. **Report** to the owner: the file score, the visual score, the final score, the reference and the gap to it, and at
+   most 5 changes, biggest gain first, each in plain words (what to change, where). Offer a pick: make the changes now,
+   make some (name them), or leave it.
+6. Changes that need drawing (a scene, a preview clip, a demo film) go to design-studio as scene requests, never into
+   this repo's code. After changes, audit again (file and visual) and show the new score.
 
 ## Never
 Write drawing code in video-platform (scenes come from design-studio). Copy a creator's words, characters, logos or

@@ -1,0 +1,15 @@
+{
+ "visual": {
+  "score": 7,
+  "date": "2026-12-19",
+  "notes": "scope-wave and lissajous: one phosphor beam on a dark gridded screen, nothing filled, a yellow dot riding the trace: the essence. Formula and frequency readouts about 20 px; the screen fills only about 70% of the frame.",
+  "reference": {
+   "kind": "outside"
+  },
+  "frames": [
+   "scope-wave@20%|50%|85%",
+   "lissajous@20%|50%|85%",
+   "poster"
+  ]
+ }
+}

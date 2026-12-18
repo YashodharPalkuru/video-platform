@@ -1,0 +1,15 @@
+{
+ "visual": {
+  "score": 5.5,
+  "date": "2026-12-19",
+  "notes": "silhouette-walk and silhouette-count: black figures on flat orange and yellow with a blue band for water, graphic and readable. But the sky is flat, not blazing, there is no reflection in the water, and the figures are stiff stick figures rather than poses landing on a beat.",
+  "reference": {
+   "kind": "outside"
+  },
+  "frames": [
+   "silhouette-walk@20%|50%|85%",
+   "silhouette-count@20%|50%|85%",
+   "poster"
+  ]
+ }
+}

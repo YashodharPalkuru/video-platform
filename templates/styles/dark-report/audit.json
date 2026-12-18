@@ -1,0 +1,16 @@
+{
+ "visual": {
+  "score": 7,
+  "date": "2026-12-19",
+  "notes": "radar-find: black ground, a sweep that lights echoes, one red contact box with readings: the essence exactly. date-stamp: a serif year with a red rule, clean. slow-push-quote: grey placeholder rectangles stand in for a photo, so it reads unfinished. Instrument readings (bearing, range, sweep) about 18 px.",
+  "reference": {
+   "kind": "outside"
+  },
+  "frames": [
+   "radar-find@20%|50%|85%",
+   "date-stamp@20%|50%|85%",
+   "slow-push-quote@20%|50%|85%",
+   "poster"
+  ]
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "visual": {
+  "score": 5,
+  "date": "2026-12-19",
+  "notes": "browser-walk: a grey wireframe page with a cursor and step chips; terminal-type: a terminal typing commands. No pixel mascot (half the essence), and the page is a placeholder, not a real product redrawn sharp. Address bar text about 14 px.",
+  "reference": {
+   "kind": "outside"
+  },
+  "frames": [
+   "browser-walk@20%|50%|85%",
+   "terminal-type@20%|50%|85%",
+   "poster"
+  ]
+ }
+}

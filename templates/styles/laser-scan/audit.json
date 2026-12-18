@@ -1,0 +1,15 @@
+{
+ "visual": {
+  "score": 6,
+  "date": "2026-12-19",
+  "notes": "point-sweep and scan-measure: a dark ground, height-coloured point rows and one red measurement chip with a dashed range read as a survey. But no front turns points into a lit solid surface, and the rows read as contour lines rather than a real place. Legend and point count about 14 px.",
+  "reference": {
+   "kind": "outside"
+  },
+  "frames": [
+   "point-sweep@20%|50%|85%",
+   "scan-measure@20%|50%|85%",
+   "poster"
+  ]
+ }
+}

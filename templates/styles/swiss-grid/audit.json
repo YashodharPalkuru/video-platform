@@ -1,0 +1,15 @@
+{
+ "visual": {
+  "score": 7,
+  "date": "2026-12-19",
+  "notes": "big-number and grid-chapter: a strict grid, huge numerals, black, grey and one red: the essence. Red carries the unit, a bar and the chapter block (three uses); sub lines and the chapter label about 16-24 px.",
+  "reference": {
+   "kind": "outside"
+  },
+  "frames": [
+   "big-number@20%|50%|85%",
+   "grid-chapter@20%|50%|85%",
+   "poster"
+  ]
+ }
+}

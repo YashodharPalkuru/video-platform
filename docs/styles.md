@@ -50,7 +50,8 @@ It runs in three modes:
 - **From a video**: starts from a channel's example-video study (`vp style add`, in `style/<id>/`). It fills every field
   from what the video does and borrows techniques, never identity.
 - **Audit**: the file audit below, plus a visual check. Claude takes 3 frames from each preview clip with ffmpeg and
-  scores whether they look like the essence.
+  scores whether they look like the essence, side by side with a reference (the frame or film the style was learned
+  from, else the closest library style), and records the score in `templates/styles/<id>/audit.json`.
 
 Commands:
 - `vp styles new <id> [--from-study <channel>/style/<study-id>] [--like <id>]` scaffolds `templates/styles/<id>/`.
@@ -58,21 +59,32 @@ Commands:
   scenes, As a guest scene, Hard rules, Pitfalls. `--from-study` copies the study's length, words a minute, measured
   pace and the colours sampled from each contact sheet into notes. `--like` starts from an existing style's grammar,
   with every sentence marked for rewriting. The command refuses an id that exists or is an old alias.
-- `vp styles audit [<id> | --all] [--json]` runs `src/styles/audit.ts` (browser-safe). It scores 0-10 from seven
-  weighted categories, and each finding says what to change:
+- `vp styles audit [<id> | --all] [--json]` runs `src/styles/audit.ts` (browser-safe). It gives a **file score** 0-10
+  from eight weighted categories, and each finding says what to change:
 
 | Category | Weight | Checks |
 |---|---|---|
-| Completeness | 20 | fonts for 3 scripts, palette of 4+, variation of 4+, 2-4 signatures with `fits`, bridges for a guest, 2+ transitions, 3+ pitfalls, ambience, style.md sections, no TODO |
-| Camera and feel | 20 | all 10 intents, 4+ different moves, hits only on punchline, section or reveal (2 at most), still count and compare, quiet breath, `feel.hold` and notes on speed |
-| Visual standard | 15 | no label or text size under 40 px (credits exempt), meaningful lines 6 px or more (8-12 best), one `accent` with one meaning, maxSpeed 0.05-0.3, nothing off screen, even camera rate (`feel.zoom`), holds of 1.5 s or more |
-| Proof | 15 | preview clip and poster on disk, a library link, a clip in `previews/` for each library scene |
-| Distinctness | 10 | needs, bestFor and essence words against the nearest style; near-duplicates are named |
+| Completeness | 15 | fonts for 3 scripts, palette of 4+, variation of 4+, 2-4 signatures with `fits`, bridges for a guest, 2+ transitions, 3+ pitfalls, ambience, style.md sections, no TODO |
+| Camera and feel | 10 | all 10 intents, 4+ different moves, hits only on punchline, section or reveal (2 at most), still count and compare, quiet breath, `feel.hold` and notes on speed |
+| Visual standard | 10 | no label or text size under 40 px (credits exempt), meaningful lines 6 px or more (8-12 best), one `accent` with one meaning, maxSpeed 0.05-0.3, nothing off screen, even camera rate (`feel.zoom`), holds of 1.5 s or more |
+| Proof | 15 | preview clip and poster on disk, a library link, a clip for each library scene, every signature shown by a clip (ids share a word) or by the demo film's shot list, and a demo film (`## Demo film` in style.md with times, render under `demo/`) |
+| Depth | 25 | camera answers that give a number or limit and say what the move expresses; signatures as timed recipes (first, next, last, with seconds or the word they land on); pitfalls written "failure: fix"; 3+ numbers in the motion notes; sound that says what lands on what and a mix rule; text sizes per role; a role in "The look" for every colour; what the style is not |
+| Distinctness | 5 | needs, bestFor and essence words against the nearest style; near-duplicates are named |
 | Discoverability | 10 | family, 2+ bestFor lines, 2-5 needs, a summary that starts with what it is for |
 | Licence hygiene | 10 | no outside style library, film, artist or creator names, no "in the style of", no adapted-code headers |
 
-A style with TODO left scores 6 at most. Studio › Styles shows the score as a chip on each card, and the fix list on
-the style's page (`GET /api/styles` has `audit: {score, top}`; `GET /api/styles/<id>` has the full `audit`).
+Structure alone (every field there, every rule kept, clips on disk) lands near 7-7.5; the rest needs depth and proof.
+The weights were calibrated on one style against an outside reference spec of the same look (the reference lands
+near 9, ours where a director would put it; notes kept outside the repo).
+
+The **visual score** is Claude's (skills/video-style AUDIT): frames at 20/50/85% of every clip and the poster, scored
+against the essence and a reference. `vp styles audit <id> --visual <0-10> --notes "..." [--ref frame|film|style|outside[:<id>[:<score>]]] [--frames ...]`
+records it in `templates/styles/<id>/audit.json` (`visual: {score, date, notes, reference, frames}`). Until one exists the
+result is **provisional** (the file score, shown with a "?"). Then **final = 0.6 x file + 0.4 x visual**.
+
+A style with TODO left has a file score of 6 at most. Studio › Styles shows the score as a chip on each card ("?" when
+provisional), and the fix list and the visual notes on the style's page (`GET /api/styles` has `audit: {score, top,
+provisional, visual}`; `GET /api/styles/<id>` has the full `audit`).
 
 ## Guest scenes
 A video has one base style (style.json). Any shot can borrow another style for that scene only: `"style": "<id>"` in

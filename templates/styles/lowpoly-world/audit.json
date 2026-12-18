@@ -1,0 +1,15 @@
+{
+ "visual": {
+  "score": 6.5,
+  "date": "2026-12-19",
+  "notes": "island-orbit and tiny-build: a flat-shaded low-poly island and houses popping in with a coral count, friendly and readable. But there are no hexagon tiles, the island sits on a flat disc, and at 20% the Forest tag overlaps the Hill tag. Tags about 24 px.",
+  "reference": {
+   "kind": "outside"
+  },
+  "frames": [
+   "island-orbit@20%|50%|85%",
+   "tiny-build@20%|50%|85%",
+   "poster"
+  ]
+ }
+}

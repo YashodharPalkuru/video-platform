@@ -7,16 +7,19 @@
  *                                 sections) for skills/video-style to finish; --from-study copies the study's pace and
  *                                 palette hints into notes, --like starts from an existing style's grammar
  *   vp styles audit [<id> | --all] [--json]
- *                                 score styles 0-10 with a fix list per category (src/styles/audit.ts)
+ *                                 score styles 0-10 with a fix list per category (src/styles/audit.ts); without a
+ *                                 recorded visual check the score is provisional (the file score only)
+ *   vp styles audit <id> --visual <0-10> --notes "<what the frames show>" [--ref <kind>[:<id>[:<score>]]] [--frames a,b]
+ *                                 record Claude's visual check in templates/styles/<id>/audit.json (skills/video-style)
  * Runs anywhere: it needs no channel.
  */
 import {spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {auditInput, loadFormats, loadStyles, stylesDir} from '../src/styles/library';
+import {auditInput, loadFormats, loadStyles, readVisual, stylesDir} from '../src/styles/library';
 import {suggestionLines, suggestStyles} from '../src/styles/suggest';
-import {auditLines, auditStyle, topFixes} from '../src/styles/audit';
+import {auditLines, auditStyle, topFixes, type VisualCheck} from '../src/styles/audit';
 import {Style} from '../src/styles/spec';
 import {INTENT_IDS, type Intent, type Move} from '../src/styles/intents';
 import {STYLE_ALIASES} from '../src/styles/aliases';
@@ -28,9 +31,10 @@ const USAGE = [
   '       vp styles suggest "<what the video is about>"',
   '       vp styles new <id> [--from-study <channel>/style/<study-id>] [--like <existing id>]',
   '       vp styles audit [<id> | --all] [--json]',
+  '       vp styles audit <id> --visual <0-10> --notes "<what the frames show>" [--ref frame|film|style|outside[:<id>[:<score>]]] [--frames <clip@50%,...>]',
 ].join('\n');
 const arg = (k: string) => { const i = rest.indexOf(`--${k}`); return i >= 0 ? rest[i + 1] : undefined; };
-const positional = () => rest.filter((x, i) => !x.startsWith('--') && !['--from-study', '--like'].includes(rest[i - 1] ?? ''));
+const positional = () => rest.filter((x, i) => !x.startsWith('--') && !['--from-study', '--like', '--visual', '--notes', '--ref', '--frames'].includes(rest[i - 1] ?? ''));
 const die = (m: string): never => { console.error(`vp styles: ${m}`); process.exit(1); };
 const styles = loadStyles(platform);
 
@@ -147,13 +151,34 @@ else if (!sub || sub === 'list') {
 } else if (sub === 'audit') {
   const [id] = positional();
   const specs = styles.map((s) => s.spec);
+  const visual = arg('visual');
+  if (visual !== undefined) {
+    // Record the visual check: Claude looked at the frames (skills/video-style AUDIT step 2) and gives the score.
+    const e = id ? styles.find((s) => s.id === id) ?? die(`no style "${id}" (vp styles lists them)`) : die('--visual needs a style id');
+    const score = Number(visual), notes = arg('notes')?.trim();
+    if (!(score >= 0 && score <= 10)) die('--visual takes a score from 0 to 10');
+    if (!notes || notes.length < 20) die('--notes is required: say what the frames show, frame by frame for each problem');
+    const [kind, refId, refScore] = (arg('ref') ?? '').split(':');
+    if (kind && !['frame', 'film', 'style', 'outside'].includes(kind)) die('--ref is frame, film, style or outside, optionally :<id>:<score>');
+    const v: VisualCheck = {score, date: new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10), notes: notes!,
+      ...(kind ? {reference: {kind: kind as 'frame', ...(refId ? {id: refId} : {}), ...(refScore ? {score: Number(refScore)} : {})}} : {}),
+      ...(arg('frames') ? {frames: arg('frames')!.split(',').map((x) => x.trim()).filter(Boolean)} : {})};
+    const file = join(e.dir, 'audit.json');
+    const prev = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown> : {};
+    writeFileSync(file, `${JSON.stringify({...prev, visual: v}, null, 1)}\n`);
+    if (!readVisual(e.dir)) die(`${file}: the visual check did not read back`);
+  }
   const pick = id ? [styles.find((s) => s.id === id) ?? die(`no style "${id}" (vp styles lists them)`)] : styles;
   const audits = pick.map((e) => auditStyle(auditInput(e), specs));
   if (rest.includes('--json')) console.log(JSON.stringify(id ? audits[0] : audits, null, 1));
   else if (id) console.log(auditLines(audits[0]).join('\n'));
   else {
-    for (const a of [...audits].sort((x, y) => x.score - y.score || x.id.localeCompare(y.id))) console.log(`${a.id.padEnd(20)} ${a.score.toFixed(1).padStart(4)}  ${topFixes(a, 1)[0]?.fix ?? 'nothing to fix'}`);
+    console.log(`${'style'.padEnd(20)} file visual final`);
+    for (const a of [...audits].sort((x, y) => x.score - y.score || x.id.localeCompare(y.id))) {
+      console.log(`${a.id.padEnd(20)} ${a.file.toFixed(1).padStart(4)}  ${a.visual ? a.visual.score.toFixed(1).padStart(4) : '   -'}  ${a.provisional ? `${a.score.toFixed(1)}?` : a.score.toFixed(1).padStart(4)}  ${topFixes(a, 1)[0]?.fix ?? 'nothing to fix'}`);
+    }
     const mean = audits.reduce((t, a) => t + a.score, 0) / (audits.length || 1);
-    console.log(`\n${audits.length} styles, mean ${mean.toFixed(1)}/10. One style with every fix: vp styles audit <id>. The visual check (frames against the essence) is in skills/video-style.`);
+    const prov = audits.filter((a) => a.provisional).length;
+    console.log(`\n${audits.length} styles, mean ${mean.toFixed(1)}/10${prov ? `; ${prov} provisional (no visual check yet, marked ?)` : ''}. One style with every fix: vp styles audit <id>. The visual check (frames against the essence and a reference) is in skills/video-style.`);
   }
 } else die(USAGE);

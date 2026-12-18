@@ -1,0 +1,15 @@
+{
+ "visual": {
+  "score": 5.5,
+  "date": "2026-12-19",
+  "notes": "size-compare: flat shapes on night blue with heights, readable. size-ladder: flat figures on a light-blue ground; no rings to dive through and no corner zoom readout, the two things the essence names. The smallest shape at 20% is unreadable; axis labels about 14 px.",
+  "reference": {
+   "kind": "outside"
+  },
+  "frames": [
+   "size-compare@20%|50%|85%",
+   "size-ladder@20%|50%|85%",
+   "poster"
+  ]
+ }
+}

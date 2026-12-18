@@ -1,0 +1,15 @@
+{
+ "visual": {
+  "score": 5,
+  "date": "2026-12-19",
+  "notes": "document-mark: a warm sepia desk and a typed memo with a red ring and a handwritten note, readable; but the cool backlit table, the magnifier state change and the catalogue tags of the essence are missing. photo-slide: the archive photos are placeholder bar charts, not archive objects; at 20% a sliding photo covers the title. Captions about 28 px.",
+  "reference": {
+   "kind": "outside"
+  },
+  "frames": [
+   "document-mark@20%|50%|85%",
+   "photo-slide@20%|50%|85%",
+   "poster"
+  ]
+ }
+}

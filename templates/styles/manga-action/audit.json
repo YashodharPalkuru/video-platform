@@ -1,0 +1,15 @@
+{
+ "visual": {
+  "score": 7,
+  "date": "2026-12-19",
+  "notes": "speed-lines-hit and panel-page: black ink, dot screentone, speed lines and one red underline: the essence. panel-page at 85%: the camera crops the page so the big line runs off the frame; caption boxes about 20 px; the outline-only sound word is weak.",
+  "reference": {
+   "kind": "outside"
+  },
+  "frames": [
+   "speed-lines-hit@20%|50%|85%",
+   "panel-page@20%|50%|85%",
+   "poster"
+  ]
+ }
+}

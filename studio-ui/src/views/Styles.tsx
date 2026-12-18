@@ -96,10 +96,12 @@ function Preview({s, big}: {s: StyleSummary; big?: boolean}) {
   );
 }
 
-/** The auditor's score (vp styles audit): green from 9, amber from 7, red below. */
+/** The auditor's score (vp styles audit): green from 9, amber from 7, red below. Provisional (no visual check yet) shows a "?". */
 const band = (n: number) => (n >= 9 ? 'good' : n >= 7 ? 'fair' : 'low');
 const Score = ({s}: {s: StyleSummary}) => s.audit ? (
-  <span className={`sty-chip sty-score ${band(s.audit.score)}`} title={s.audit.top ? `Audit ${s.audit.score}/10. First fix: ${s.audit.top}` : `Audit ${s.audit.score}/10: nothing to fix`}>Audit {s.audit.score.toFixed(1)}</span>
+  <span className={`sty-chip sty-score ${band(s.audit.score)}`}
+    title={`${s.audit.provisional ? `Provisional ${s.audit.score}/10: file score only, no visual check yet` : `Audit ${s.audit.score}/10 (visual ${s.audit.visual}/10)`}${s.audit.top ? `. First fix: ${s.audit.top}` : ': nothing to fix'}`}>
+    Audit {s.audit.score.toFixed(1)}{s.audit.provisional ? '?' : ''}</span>
 ) : null;
 
 const Chips = ({s}: {s: StyleSummary}) => (
@@ -157,8 +159,10 @@ function StyleView({id}: {id: string}) {
           <figure key={sc} className="sty-scene"><div className="sty-pre none" aria-label={`${sc}: no clip yet`} /><figcaption className="mono sm">{sc} · clip coming</figcaption></figure>))}</div>
       </>) : null}
       {s.audit ? (<>
-        <h3>Audit: {s.audit.score.toFixed(1)}/10</h3>
-        <p className="muted" style={{margin: 0}}>What the style auditor checks in its files (vp styles audit {s.id}), and the changes that would raise the score.{s.audit.nearest ? ` Nearest style: ${s.audit.nearest.id} (${Math.round(s.audit.nearest.similarity * 100)}% alike).` : ''} Whether the frames look like the essence is checked by Claude with the video-style skill.</p>
+        <h3>Audit: {s.audit.score.toFixed(1)}/10{s.audit.provisional ? ' (provisional)' : ''}</h3>
+        <p className="muted" style={{margin: 0}}>{s.audit.visual
+          ? `Final score: file ${s.audit.file.toFixed(1)} and visual ${s.audit.visual.score.toFixed(1)} (checked ${s.audit.visual.date}${s.audit.visual.reference ? ` against ${s.audit.visual.reference.kind === 'outside' ? 'an outside reference' : `${s.audit.visual.reference.kind}${s.audit.visual.reference.id ? ` ${s.audit.visual.reference.id}` : ''}`}` : ''}). ${s.audit.visual.notes}`
+          : 'Provisional: the file score only. Claude checks whether the frames look like the essence, against a reference, with the video-style skill; until then this score is not final.'}{s.audit.nearest ? ` Nearest style: ${s.audit.nearest.id} (${Math.round(s.audit.nearest.similarity * 100)}% alike).` : ''} What the style auditor checks in its files: vp styles audit {s.id}.</p>
         <div className="sty-audit">{s.audit.categories.map((c) => (
           <div key={c.id} className="sty-audit-row">
             <div className="row" style={{gap: 8, alignItems: 'baseline'}}><span className={`sty-chip sty-score ${band(c.score)}`}>{c.score.toFixed(1)}</span><b>{c.title}</b><span className="muted mono sm">weight {c.weight}</span></div>

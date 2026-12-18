@@ -1,0 +1,15 @@
+{
+ "visual": {
+  "score": 5.5,
+  "date": "2026-12-19",
+  "notes": "hud-scan: a cyan wireframe over a projector pad with callouts, the right medium, but the object is a plain box and one callout misrenders its unit. spec-panels: a generic dashboard of bar gauges, not the object read like scanned data. Gauge labels about 18 px.",
+  "reference": {
+   "kind": "outside"
+  },
+  "frames": [
+   "hud-scan@20%|50%|85%",
+   "spec-panels@20%|50%|85%",
+   "poster"
+  ]
+ }
+}
