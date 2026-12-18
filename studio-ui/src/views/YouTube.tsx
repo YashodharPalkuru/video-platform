@@ -9,6 +9,7 @@ import {errText, useStudio} from '../App';
 import {href} from '../route';
 import {count} from '../format';
 import {Icon} from '../icons';
+import {CommentText, ReplyEnglish} from '../parts/Translate';
 import {Dashboard, Thumb, ToDoView, VideoNumbers, WatchHost} from './YouTubeHome';
 
 /** Under More: everything the owner rarely needs. To do and Dashboard are the YouTube page's own tabs. */
@@ -439,8 +440,8 @@ function Comments({channel, onQuota}: {channel: string; onQuota: (q: Quota) => v
         <div key={t.id} className="job" style={{gap: 8}}>
           <div className="h"><b>{t.author}</b><span className="mono sm">{when(t.at)}</span></div>
           <span className="muted" style={{fontSize: 12}}>on {t.videoTitle || t.videoId}{t.likes ? ` · ${t.likes} likes` : ''}</span>
-          <p style={{margin: 0, whiteSpace: 'pre-wrap'}}>{t.text}</p>
-          {t.replies.length ? <div className="group" style={{gap: 6, paddingLeft: 14, borderLeft: '2px solid var(--line)'}}>{t.replies.map((r) => <span key={r.id} style={{fontSize: 14}}><b>{r.mine ? 'You' : r.author}</b>: {r.text}</span>)}</div> : null}
+          <CommentText channel={channel} id={t.id} text={t.text} />
+          {t.replies.length ? <div className="group" style={{gap: 6, paddingLeft: 14, borderLeft: '2px solid var(--line)'}}>{t.replies.map((r) => <div key={r.id} style={{fontSize: 14}}><b>{r.mine ? 'You' : r.author}</b><CommentText small channel={channel} id={r.id} text={r.text} /></div>)}</div> : null}
           {status ? (
             <div className="row" style={{gap: 8}}>
               <button className="btn sm inv" disabled={busy === t.id} onClick={() => void go(t.id, async () => { await api.yt.moderate(channel, [t.id], 'published'); setThreads(threads.filter((x) => x.id !== t.id)); }, 'Published')}>Publish</button>
@@ -448,6 +449,7 @@ function Comments({channel, onQuota}: {channel: string; onQuota: (q: Quota) => v
             </div>
           ) : (<>
             <textarea className="input" style={{minHeight: 70}} placeholder="Your reply" value={draft[t.id] ?? ''} onChange={(e) => setDraft({...draft, [t.id]: e.target.value})} aria-label={`Reply to ${t.author}`} />
+            <ReplyEnglish channel={channel} text={draft[t.id] ?? ''} comment={t.text} setText={(x) => setDraft((d) => ({...d, [t.id]: x}))} disabled={busy === t.id} />
             <div className="row" style={{gap: 8, flexWrap: 'wrap'}}>
               <button className="btn sm" disabled={busy === t.id} onClick={() => void go(t.id, async () => {
                 const r = await api.yt.draftReply(channel, {text: t.text, author: t.author, videoTitle: t.videoTitle, context: t.replies.map((x) => `${x.mine ? 'Channel' : x.author}: ${x.text}`).join('\n')});
