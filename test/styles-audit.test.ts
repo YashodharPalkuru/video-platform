@@ -54,23 +54,41 @@ A scroll unrolls inside the host's frame.
 const FILES = ['style.json', 'style.md', 'previews/seal-stamp.mp4', 'previews/seal-stamp.jpg', 'previews/long-pan.mp4', 'previews/long-pan.jpg'];
 const input = (o: Partial<AuditInput> = {}): AuditInput => ({spec: full(), md: MD, files: FILES, code: '', ...o});
 const other = full({id: 'chart-thing', title: 'Chart', summary: 'For numbers over time.', essence: 'A chart drawn by a pencil on cream paper, each mark a real number.', needs: ['number', 'trend'], bestFor: ['a trend over years', 'one big number']});
+const REVIEW = {score: 9.5, areas: {finish: 9, hero: 10, composition: 9, type: 10, colour: 10, motion: 9}, against: 'reference' as const, at: '2026-12-19', notes: []};
+const reviewed = (o: Partial<AuditInput> = {}) => input({spec: {...full(), review: REVIEW}, ...o});
 const cat = (a: StyleAudit, id: string) => a.categories.find((c) => c.id === id)!;
 
-test('a complete style scores high with nothing to fix', () => {
-  const a = auditStyle(input(), [other]);
+test('a complete style whose look was reviewed well scores high', () => {
+  const a = auditStyle(reviewed(), [other]);
   assert.ok(a.score >= 9.5, `score ${a.score}: ${JSON.stringify(topFixes(a, 5))}`);
+  assert.ok(a.files >= 9.5);
+  assert.equal(a.look, 9.5);
   assert.equal(a.nearest?.id, 'chart-thing');
-  const weights = a.categories.reduce((t, c) => t + c.weight, 0);
+  const weights = a.categories.filter((c) => c.id !== 'look').reduce((t, c) => t + c.weight, 0);
   assert.equal(weights, 100);
+});
+
+test('complete files are not a finished look: unreviewed stops at 6, a weak look pulls the score down', () => {
+  const none = auditStyle(input(), [other]);
+  assert.ok(none.files >= 9.5);
+  assert.equal(none.score, 6);
+  assert.equal(none.look, undefined);
+  assert.match(topFixes(none, 1)[0].fix, /Nobody has scored the look/);
+  const weak = auditStyle(input({spec: {...full(), review: {...REVIEW, score: 3.5, areas: {...REVIEW.areas, hero: 2, composition: 3}}}}), [other]);
+  assert.ok(weak.score < 6, `score ${weak.score}`);
+  assert.equal(topFixes(weak, 1)[0].category, 'look');
+  assert.match(cat(weak, 'look').fixes[0], /hero objects 2\/10/);
+  const essence = auditStyle(input({spec: {...full(), review: {...REVIEW, against: 'essence'}}}), [other]);
+  assert.ok(cat(essence, 'look').fixes.some((f) => /reference video study/.test(f)));
 });
 
 test('a missing intent loses camera points and says which intent', () => {
   const spec = full();
   const {punchline: _gone, ...camera} = spec.camera;
-  const a = auditStyle(input({spec: {...spec, camera} as Style}), [other]);
+  const a = auditStyle(input({spec: {...spec, camera, review: REVIEW} as unknown as Style}), [other]);
   assert.ok(cat(a, 'camera').score < 10);
   assert.ok(cat(a, 'camera').fixes.some((f) => /intent "punchline"/.test(f)));
-  assert.ok(a.score < auditStyle(input(), [other]).score);
+  assert.ok(a.score < auditStyle(reviewed(), [other]).score);
 });
 
 test('a guest style with no bridges loses completeness points', () => {

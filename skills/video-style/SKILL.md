@@ -59,8 +59,9 @@ style serves it. Work in the platform repo (the folder with `templates/styles/`)
 ## MAKE: a new style (stop after each "you pick": offer 3 options, recommend one)
 1. **Gallery first** (auto). `vp styles` and `vp styles suggest "<what the owner wants it for>"`. If a style already
    does it, say so and offer to improve that one (AUDIT) instead. Near-duplicates cost the library more than they add.
-   The `lemo-opuscar` plugin, if installed on the owner's computer, may be read for ideas and used for the owner's own
-   films. Its docs are CC BY-NC: never copy its text, names or code into the platform or a channel, and never ship it.
+   An outside style plugin, if installed on the owner's computer, may be read for ideas and used for the owner's own
+   films. Its docs are non-commercial: never copy its text, names or code into the platform or a channel, never name
+   it, and never ship it.
 2. **Essence** (you pick). 3 one-sentence essences, each a different picture and medium. From the owner's words, a
    reference they describe, or a mix of two of our styles ("chart-story's pencil on metro-map's network").
 3. **Render mode** (you pick, often 1-2 real options): code, images or hybrid, with the reason (people? textures?).
@@ -107,17 +108,43 @@ The owner gives a link or a file, or names a study the channel already has (`sty
    proof, audit, done).
 
 ## AUDIT: score a style and list the changes
-1. **The file audit** (auto): `vp styles audit <id>` (or `--all` for the library table; `--json` for the details). It
-   scores 0-10 from seven weighted categories: completeness 20, camera and feel 20, visual standard 15, proof 15,
+1. **The file audit** (auto): `vp styles audit <id>` (or `--all` for the library table; `--json` for the details). The
+   files are 30% of the overall score (and lift a reviewed look by 1 point at most); they are scored 0-10 from seven
+   weighted categories: completeness 20, camera and feel 20, visual standard 15, proof 15,
    distinctness 10, discoverability 10, licence 10. Each finding says what to change. A style with TODO left scores 6
    at most. The studio shows the score on each Styles card and the fix list on the style's page.
-2. **The visual check** (auto, you do it): take 3 frames from each preview clip at 20%, 50% and 85% of its length:
-   `ffmpeg -v error -ss <t> -i templates/styles/<id>/previews/<scene>.mp4 -frames:v 1 /tmp/<id>-<n>.png`
-   (`ffprobe -v error -show_entries format=duration -of csv=p=0 <clip>` gives the length). Look at every frame and
-   score **"looks like its essence?"** 0-10: is it the picture the essence promises, is the accent the only use of its
-   colour, are labels readable on a phone (40 px at 1080p), is anything cut off by the frame edge, is the hero big
-   enough. Name the frame for each problem.
-3. **Report** to the owner: the file score, the visual score, and at most 5 changes, biggest gain first, each in plain
+2. **The look review** (auto, you do it; required, it is 70% of the score): complete files only prove the style is
+   specified, not that a video in it looks finished. A style nobody has reviewed scores 6 at most.
+   - Frames: 3 from each library scene at 20%, 50% and 85% of its length, rendered from the CURRENT kit (the clips in
+     previews/ can be older than the kit):
+     `ffmpeg -v error -ss <t> -i templates/styles/<id>/previews/<scene>.mp4 -frames:v 1 /tmp/<id>-<n>.png`
+     (`ffprobe -v error -show_entries format=duration -of csv=p=0 <clip>` gives the length).
+   - **Reference first.** When a channel has an example-video study for this look (its `vp styles study` contact
+     sheets), put our frames next to it and score against it (`against: "reference"`). Only with no reference, score
+     against the essence (`against: "essence"`). Never commit the reference itself or name whose it is.
+   - Score 0-10 per area: **finish** (grain, light, depth, not flat vector), **hero** (detailed main objects and
+     characters, not placeholder shapes), **composition** (frame filled with intent, no half-empty frames), **type**
+     (40 px at 1080p, contrast, nothing over busy art), **colour** (palette, one accent with one meaning), **motion**
+     (moves with a purpose, holds, continuity). The look score is your overall judgement, not an average.
+   - **Score the reference first**, with the same areas, so the scale has a top: a finished film in that look is the
+     9 (calibrated 19 Dec: a finished 45 s title film scored finish 9, hero 8, composition 9, type 9, colour 9,
+     motion 8). Then score ours by how far each area falls short of it. With no reference, imagine the best finished
+     channel video in that look as the 9.
+   - What each area asks (the gaps the calibration found):
+     | Area | 9 (finished) | 5 | 3 (demo) |
+     |---|---|---|---|
+     | finish | a real medium: paper grain, torn or printed edges, light, depth | grain and vignette over clean vectors | flat vector fills |
+     | hero | detailed objects, characters with poses doing the action | clean but generic (a silhouette avatar, a box) | primitives, a broken or unreadable object |
+     | composition | full frame, fore/mid/back layers, type and picture locked together | one object centred, half the frame empty | mostly empty, things overlap by accident |
+     | type | type is part of the picture (set piece, cut, printed), readable at 40 px | clean labels, some under 40 px | small, low contrast, or on top of busy art |
+     | colour | a named set of inks used with intent, one accent with one meaning | right ground and accent, narrow range | off-palette or muddy |
+     | motion | moves carry the story (a character crosses the title), holds land | moves are clean but decorative | jitter, dead holds, or nothing moves |
+   - Judge each frame as a frame: a 5 s library scene is not marked down for being shorter than a film, but it is
+     marked down for showing less in each frame. The look score is your overall judgement, not an average; 3-4 is a
+     demo, 5 clean but placeholder, 7 convincing but missing a layer, 9 as good as the reference.
+   - Save it in style.json `review` {score, areas, against, reference (what it was, in plain words), at (date), notes
+     (at most 3, each naming the frame and the fix)}. Then `vp styles audit <id>` again.
+3. **Report** to the owner: the overall score, the look and file scores, and at most 5 changes, biggest gain first, each in plain
    words (what to change, where). Offer a pick: make the changes now, make some (name them), or leave it.
 4. Changes that need drawing (a scene, a preview clip) go to design-studio as scene requests, never into this repo's
    code. After changes, audit again and show the new score.

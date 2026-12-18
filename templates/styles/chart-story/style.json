@@ -192,5 +192,23 @@
   "preview": {
     "video": "previews/bar-build.mp4",
     "poster": "previews/bar-build.jpg"
+  },
+  "review": {
+    "score": 7.0,
+    "areas": {
+      "finish": 7,
+      "hero": 7,
+      "composition": 7,
+      "type": 6,
+      "colour": 8,
+      "motion": 7
+    },
+    "against": "reference",
+    "reference": "study sheet of an example video, compared frame by frame",
+    "at": "2026-12-19",
+    "notes": [
+      "Axis labels and units are about 16-18 px: raise to 40 px or drop them.",
+      "Editorial notes are one line each: let a note carry the meaning (a date and what happened), not just \"the turn\"."
+    ]
   }
 }

@@ -189,5 +189,23 @@
   "preview": {
     "video": "previews/iris-title.mp4",
     "poster": "previews/iris-title.jpg"
+  },
+  "review": {
+    "score": 5.0,
+    "areas": {
+      "finish": 7,
+      "hero": 3,
+      "composition": 4,
+      "type": 6,
+      "colour": 7,
+      "motion": 5
+    },
+    "against": "reference",
+    "reference": "study sheet of an example video, compared frame by frame",
+    "at": "2026-12-19",
+    "notes": [
+      "The dossier photo is a placeholder silhouette and the card fills only half the frame: give it a real subject (an object or a character) and fill the frame.",
+      "No characters, so no story beat on screen: the opener needs at least one figure."
+    ]
   }
 }

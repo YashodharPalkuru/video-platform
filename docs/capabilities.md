@@ -48,7 +48,7 @@ Adding a tool: add its row here and a line in the skill step that uses it. Chann
 | Ideas | `vp ideas list` | video-topics 1 | playbook/topics.md |
 | Series and playlists | `vp series` | video-topics 1, video-publish (Series input) | playbook/publish.md |
 | Costs and caps | `vp ledger` | video-explainer (Never), video-media 4, video-performance 8 | channel.yaml caps |
-| Outside style ideas (lemo-opuscar plugin, CC BY-NC docs) | `lemo-opuscar` | video-style (MAKE 1) | never copied into a repo, never shipped |
+| Outside style ideas (a style plugin on the owner's computer, non-commercial docs) | `outside style plugin` | video-style (MAKE 1) | never copied into a repo, never shipped |
 
 ## Internal
 

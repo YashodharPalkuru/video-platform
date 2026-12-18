@@ -195,5 +195,23 @@
   "preview": {
     "video": "previews/panel-strip.mp4",
     "poster": "previews/panel-strip.jpg"
+  },
+  "review": {
+    "score": 4.5,
+    "areas": {
+      "finish": 6,
+      "hero": 3,
+      "composition": 4,
+      "type": 6,
+      "colour": 6,
+      "motion": 4
+    },
+    "against": "reference",
+    "reference": "study sheet of an example video, compared frame by frame",
+    "at": "2026-12-19",
+    "notes": [
+      "Stick-figure characters with dot eyes read as a placeholder: the style needs drawn characters with costume and expression.",
+      "The timeline and panel strip leave half the frame empty: panels should fill the page, and history needs its map or place behind it."
+    ]
   }
 }

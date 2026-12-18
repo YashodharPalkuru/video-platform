@@ -49,8 +49,10 @@ It runs in three modes:
   proof → audit. Each signature becomes a scene request to design-studio, which owns all drawing code.
 - **From a video**: starts from a channel's example-video study (`vp style add`, in `style/<id>/`). It fills every field
   from what the video does and borrows techniques, never identity.
-- **Audit**: the file audit below, plus a visual check. Claude takes 3 frames from each preview clip with ffmpeg and
-  scores whether they look like the essence.
+- **Audit**: the look review plus the file audit below. The look is 70% of the score: Claude scores frames from the
+  current kit by eye per area (finish, hero, composition, type, colour, motion), next to the channel's reference video
+  study when there is one, and saves it in style.json `review`. Complete files lift the look by 1 point at most, and a
+  style nobody has reviewed scores 6 at most, so a full spec never reads as a finished look.
 
 Commands:
 - `vp styles new <id> [--from-study <channel>/style/<study-id>] [--like <id>]` scaffolds `templates/styles/<id>/`.

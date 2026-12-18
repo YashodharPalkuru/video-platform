@@ -53,7 +53,7 @@ test('the explainer skill names every tool the video pipeline offers', () => {
     ['style pick', /vp explainer style <slug> --use/], ['style suggester', /--suggest/], ['guest styles', /guest/i],
     ['shot intents', /`intent`/], ['shot cards', /vp shots list/], ['library scenes', /"library": \{"scene"/],
     ['hero picture', /`hero`/], ['kit setup', /vp scenes setup --kit/], ['beat grid', /beat grid/],
-    ['video-math', /WarpGrid/], ['video-geo 3D', /Surface3D/], ['physics', /PhysicsScene/], ['finish', /finish/],
+    ['video-math', /WarpGrid/], ['video-geo 3D', /Surface3D/], ['physics', /PhysicsScene/], ['finish', /finish/], ['shot joins', /"join"/],
   ];
   const missing = tools.filter(([, re]) => !re.test(skill)).map(([name]) => name);
   assert.deepEqual(missing, []);
