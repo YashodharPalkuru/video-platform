@@ -59,6 +59,8 @@ style serves it. Work in the platform repo (the folder with `templates/styles/`)
 ## MAKE: a new style (stop after each "you pick": offer 3 options, recommend one)
 1. **Gallery first** (auto). `vp styles` and `vp styles suggest "<what the owner wants it for>"`. If a style already
    does it, say so and offer to improve that one (AUDIT) instead. Near-duplicates cost the library more than they add.
+   The `lemo-opuscar` plugin, if installed on the owner's computer, may be read for ideas and used for the owner's own
+   films. Its docs are CC BY-NC: never copy its text, names or code into the platform or a channel, and never ship it.
 2. **Essence** (you pick). 3 one-sentence essences, each a different picture and medium. From the owner's words, a
    reference they describe, or a mix of two of our styles ("chart-story's pencil on metro-map's network").
 3. **Render mode** (you pick, often 1-2 real options): code, images or hybrid, with the reason (people? textures?).

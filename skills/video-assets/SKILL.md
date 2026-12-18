@@ -17,6 +17,7 @@ Find the channel root (folder with `channel.yaml`, here or above; none → ask w
 
 - `npx vp asset missing <slug>` lists icon names the storyboard uses that neither the kit nor the channel has. For a plan that is not a storyboard yet, take the names from `visuals/gaps.md`.
 - Before drawing, look for a kit icon that already says it (`iconNames` in the kit; e.g. a generic `gauge` may do for "pressure gauge"). Reuse beats a near-duplicate.
+- Check the video's style first (`style.json` in the video folder; `vp styles` shows each style's render mode). Line art suits code-drawn styles. A painted style, or a library scene that needs the real object, wants a picture instead: a cutout from video-media, passed as the scene's `hero`, or a generated image (`vp explainer image`, see video-media). Not this skill.
 - Icon = one object, readable at 48 px. Diagram = a fixed arrangement of several objects and connectors with no words. If the picture must animate part by part (flows, layers, waves), it is a component, not an asset: send it back to video-visuals as NEW-CORE or NEW-CHANNEL.
 
 ## 2. Draw

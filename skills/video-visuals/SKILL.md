@@ -185,5 +185,5 @@ For mechanism and explanation scenes (the picture has to act out the line: a loc
 6. Assets licensed and attributed; nothing banned.
 7. Units per channel on screen; narration names nothing the picture doesn't show.
 8. Frames approved by the owner.
-9. Storyboard validates; `vp check` clean; contact sheet checked.
+9. Storyboard validates; `vp check` clean; contact sheet checked. After the render: `vp qa` clean (frozen frames, beat gaps, camera motion), `vp watch <video> --scenes <ids>` on any scene whose motion you doubt, and the studio's blind checks (`vp watch-gate`, `vp audit`) read, not skipped.
 10. With a style: every beat has an intent and the style's move for it; camera budget, guest caps and bridges hold (`vp explainer check`); library scenes carry the video's own words and numbers.

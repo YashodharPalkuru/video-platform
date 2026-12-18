@@ -38,6 +38,7 @@ The playbook holds the channel's reference channels and what they teach (selecti
 | D. Big number / paradox | Megaprojects, failures, extreme machines |
 | E. Calendar | Anniversaries, launches, events in the next 4-8 weeks |
 | F. Origin | Why a standard or design exists |
+| G. Saved ideas | `vp ideas list` (the studio's ideas page, `ideas/ideas.json`) and the next episode of a series (`vp series`) |
 
 ## Step 2: hard gates (fail any = drop)
 1. A mechanism drawable as 3-5 diagram steps with the channel's components (no live footage needed). Explainer default; the playbook may replace this gate.
@@ -92,6 +93,7 @@ Three working titles per top candidate, different shapes (time-boxed concept, ac
 - Twist candidate
 - Claims to verify (each with the primary source type)
 - Visuals
+- Style fit: top 3 from `vp styles suggest "<the topic in plain words>"`, with the channel's base style (`playbook/visuals.md`) first when it fits, and any moment that wants a guest style (a place, numbers, the inside of a machine)
 - Competition: top 3 videos (channel, subs, views, age) and what each leaves out
 - Demand evidence with dates
 - Risks

@@ -58,3 +58,19 @@ test('the explainer skill names every tool the video pipeline offers', () => {
   const missing = tools.filter(([, re]) => !re.test(skill)).map(([name]) => name);
   assert.deepEqual(missing, []);
 });
+
+// docs/capabilities.md maps every tool to the skill step that uses it (scripts/check-awareness.ts prints the matrix,
+// with each channel's playbook). A new `vp` command must land in a skill step or in the map's Internal list.
+test('every capability row names real skills, and each names the row\'s command or file', async () => {
+  const {readCapabilities, platformGaps} = await import('../scripts/check-awareness');
+  assert.ok(readCapabilities().length >= 30, 'docs/capabilities.md table');
+  assert.deepEqual(platformGaps([]), [], 'fix the skill step or the row in docs/capabilities.md');
+});
+
+test('every registered vp command is named in a skill or in docs/capabilities.md "## Internal"', async () => {
+  const {MODULES} = await import('../src/modules.gen');
+  const {platformGaps} = await import('../scripts/check-awareness');
+  const commands = MODULES.flatMap((m) => (m.commands ?? []).map((c) => c.name));
+  assert.ok(commands.length > 40);
+  assert.deepEqual(platformGaps(commands).filter((g) => g.startsWith('vp ')), [], 'name the command in the skill step that uses it, or list it as internal');
+});
