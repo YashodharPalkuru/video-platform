@@ -44,3 +44,17 @@ test('no first-channel topic content (GPS video) or owner name in skills, engine
   const hits = files.filter((f) => TOPIC.test(readFileSync(f, 'utf8'))).map((f) => `${f.slice(repo.length)}: ${readFileSync(f, 'utf8').match(TOPIC)?.[0]}`);
   assert.deepEqual(hits, []);
 });
+
+// The studio runs one Claude per video on skills/video-explainer: every tool the pipeline offers must be named there,
+// or that Claude never uses it. Add a line here with each new command or kit piece.
+test('the explainer skill names every tool the video pipeline offers', () => {
+  const skill = readFileSync(root + 'video-explainer/SKILL.md', 'utf8');
+  const tools: [string, RegExp][] = [
+    ['style pick', /vp explainer style <slug> --use/], ['style suggester', /--suggest/], ['guest styles', /guest/i],
+    ['shot intents', /`intent`/], ['shot cards', /vp shots list/], ['library scenes', /"library": \{"scene"/],
+    ['hero picture', /`hero`/], ['kit setup', /vp scenes setup --kit/], ['beat grid', /beat grid/],
+    ['video-math', /WarpGrid/], ['video-geo 3D', /Surface3D/], ['physics', /PhysicsScene/], ['finish', /finish/],
+  ];
+  const missing = tools.filter(([, re]) => !re.test(skill)).map(([name]) => name);
+  assert.deepEqual(missing, []);
+});
