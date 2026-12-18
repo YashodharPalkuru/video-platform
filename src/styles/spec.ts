@@ -42,6 +42,14 @@ export const Style = z.object({
   /** Dimensions that change from video to video, so two videos in one style do not look alike. */
   variation: z.array(z.string()).min(4),
   pitfalls: z.array(z.string()).default([]),
+  /** Where the style can be used: as the whole video's base, for single guest scenes inside another style's video, or
+   *  for titles (openers, chapter cards, end cards). */
+  uses: z.array(z.enum(['video', 'scene', 'title'])).min(1).default(['video']),
+  /** How it enters and leaves another style's video as a guest: e.g. "the host's panel becomes this screen and the
+   *  camera pushes through it". A guest scene always comes in and goes out through one of these. */
+  bridges: z.array(z.object({id: z.string(), how: z.string().min(1)})).default([]),
+  /** The style's signature scenes: ready-made moments a guest shot can call, each with the content it fits. */
+  signatures: z.array(z.object({id: Id, fits: z.string().min(1), intents: z.array(Intent).min(1), how: z.string().min(1)})).default([]),
 }).strict();
 export type Style = z.infer<typeof Style>;
 
@@ -63,12 +71,18 @@ export const Format = z.object({
   /** On-screen text: characters a viewer reads per second, plus a fixed hold; titles hold at least `title` seconds. */
   text: z.object({cps: z.number().min(5).max(40).default(15), hold: z.number().min(0).max(5).default(1.5), minimum: z.number().min(0.5).default(1.8), title: z.number().min(1).default(4)}),
   required: z.array(z.string()).default([]),
+  /** Guest scenes from other styles: at most `max` different guest styles, at most `share` of the runtime, each guest
+   *  run at least `minRun` seconds (a flash of another look reads as a mistake). */
+  guests: z.object({max: z.number().int().min(0).default(3), share: z.number().min(0).max(1).default(0.3), minRun: z.number().min(0).default(4)}).default({max: 3, share: 0.3, minRun: 4}),
   audit: z.record(z.string(), z.number().min(1).max(10)).default({}),
 }).strict();
 export type Format = z.infer<typeof Format>;
 
 /** A style must answer every intent, or a shot list could ask for a moment it cannot show. */
-export const styleProblems = (s: Style): string[] => INTENT_IDS.filter((i) => !s.camera[i]).map((i) => `style ${s.id}: no camera answer for intent "${i}"`);
+export const styleProblems = (s: Style): string[] => [
+  ...INTENT_IDS.filter((i) => !s.camera[i]).map((i) => `style ${s.id}: no camera answer for intent "${i}"`),
+  ...(s.uses.includes('scene') && !s.bridges.length ? [`style ${s.id}: usable as a guest scene but has no bridge (how it enters and leaves)`] : []),
+];
 /** Section shares add up to about 1; every intent a format names exists. */
 export const formatProblems = (f: Format): string[] => {
   const out: string[] = [];

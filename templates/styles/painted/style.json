@@ -8,27 +8,88 @@
   "essence": "One painted picture per shot, moved by a slow camera, with clean labels laid on top.",
   "fps": 30,
   "camera": {
-    "establish": {"move": "pull", "how": "Start close on the picture's centre and pull out to the whole scene"},
-    "focus": {"move": "push", "how": "Slow push to the detail the line names"},
-    "reveal": {"move": "push", "how": "Push in, then cross to the reveal image (cutaway or inside view)"},
-    "context": {"move": "pull", "how": "Pull from the detail to the whole picture"},
-    "cause": {"move": "pan", "how": "Pan from the cause to the effect inside one wide picture"},
-    "compare": {"move": "locked", "how": "Two pictures side by side, held"},
-    "count": {"move": "locked", "how": "Held picture; labels appear one by one"},
-    "punchline": {"move": "crash", "how": "Quick push to the key detail"},
-    "breath": {"move": "drift", "how": "Very slow drift, no labels"},
-    "section": {"move": "tilt", "how": "Tilt up into a new picture with the section title"}
+    "establish": {
+      "move": "pull",
+      "how": "Start close on the picture's centre and pull out to the whole scene"
+    },
+    "focus": {
+      "move": "push",
+      "how": "Slow push to the detail the line names"
+    },
+    "reveal": {
+      "move": "push",
+      "how": "Push in, then cross to the reveal image (cutaway or inside view)"
+    },
+    "context": {
+      "move": "pull",
+      "how": "Pull from the detail to the whole picture"
+    },
+    "cause": {
+      "move": "pan",
+      "how": "Pan from the cause to the effect inside one wide picture"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "Two pictures side by side, held"
+    },
+    "count": {
+      "move": "locked",
+      "how": "Held picture; labels appear one by one"
+    },
+    "punchline": {
+      "move": "crash",
+      "how": "Quick push to the key detail"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "Very slow drift, no labels"
+    },
+    "section": {
+      "move": "tilt",
+      "how": "Tilt up into a new picture with the section title"
+    }
   },
-  "feel": {"ease": "in-out", "maxSpeed": 0.08, "notes": "Slow and smooth; the picture carries the shot."},
+  "feel": {
+    "ease": "in-out",
+    "maxSpeed": 0.08,
+    "notes": "Slow and smooth; the picture carries the shot."
+  },
   "transitions": [
-    {"id": "dissolve", "how": "A soft dissolve between paintings with matching colour"},
-    {"id": "match-cut", "how": "Cut on a shape that sits in the same place in both pictures"}
+    {
+      "id": "dissolve",
+      "how": "A soft dissolve between paintings with matching colour"
+    },
+    {
+      "id": "match-cut",
+      "how": "Cut on a shape that sits in the same place in both pictures"
+    }
   ],
-  "sound": {"sfx": "Soft whooshes on moves, small ticks on labels", "instruments": "Piano, strings, soft pads"},
-  "variation": ["painting look (picked on Look)", "colour temperature", "time of day", "framing of the hero object", "label placement", "camera path per section"],
+  "sound": {
+    "sfx": "Soft whooshes on moves, small ticks on labels",
+    "instruments": "Piano, strings, soft pads"
+  },
+  "variation": [
+    "painting look (picked on Look)",
+    "colour temperature",
+    "time of day",
+    "framing of the hero object",
+    "label placement",
+    "camera path per section"
+  ],
   "pitfalls": [
     "Wrong science in a generated picture: draw diagrams as overlays instead",
     "The same push on every shot",
     "Labels on busy parts of the picture"
-  ]
+  ],
+  "uses": [
+    "video",
+    "scene"
+  ],
+  "bridges": [
+    {
+      "id": "frame-dissolve",
+      "how": "The painting appears in a frame on the host's ground, the camera pushes through the frame; out the same way in reverse"
+    }
+  ],
+  "signatures": []
 }

@@ -41,3 +41,13 @@ The schemas are `Style` and `Format` in `src/styles/spec.ts`. Highlights:
 1. Make `templates/styles/<id>/` with `style.json` (folder name = id) and `style.md` (how Claude makes it).
 2. Prove the look with 3 still frames before any animation, then a 15-30 s demo.
 3. `npm test` checks it parses and answers every intent.
+
+## Guest scenes
+A video has one base style (style.json). Any shot can borrow another style for that scene only: `"style": "<id>"` in
+shots.json, with an `"intent"` so the guest's camera grammar picks the move.
+
+- A style says where it can be used (`uses`: video, scene, title), how it enters and leaves another style's video
+  (`bridges`), and its ready-made moments (`signatures`, each with the content it fits).
+- The format caps guests (`guests`): at most 3 guest styles, at most 30% of the runtime, each guest run at least 4 s.
+  Title styles (openers, chapter cards, end cards) are exempt on the first, last and section shots.
+- `vp explainer check <slug>` reports guest problems once shots.json has guests.

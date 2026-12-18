@@ -39,6 +39,7 @@ import {ShotList, shotProblems} from '../src/explainer/shots';
 import {narrationKey, stepViews} from '../src/explainer/progress';
 import {loadFormats, loadStyles} from '../src/styles/library';
 import type {Style} from '../src/styles/spec';
+import {guestProblems} from '../src/styles/guests';
 import {auditorBrief, panelScores, sampleEvery, type AuditLoop} from '../src/explainer/audit';
 import {claudeEnv} from '../src/studio/claude';
 import {appendCostEntry} from '../src/ledger/store';
@@ -101,6 +102,14 @@ switch (sub) {
   case 'check': {
     const s = shotList();
     const p = shotProblems(s, (rel) => existsSync(join(f.dir, rel)));
+    // Guest scenes (shot.style) against the base style and the format's guest rules.
+    if (s.shots.some((x) => x.style)) {
+      const styles = new Map(loadStyles(platformRoot()).map((x) => [x.id, x.spec]));
+      const base = existsSync(f.style) ? readJson(f.style).id as string : '';
+      const fmt = existsSync(f.format) ? loadFormats(platformRoot()).find((x) => x.id === readJson(f.format).id)?.spec : undefined;
+      const times = new Map(existsSync(f.times) ? (readJson(f.times) as [string, number, number][]).map(([id, a, b]) => [id, [a, b] as const]) : []);
+      p.push(...guestProblems({shots: s.shots, base, styles, format: fmt, times}));
+    }
     for (const x of p) console.log(`  ${x}`);
     console.log(p.length ? `${p.length} problem(s)` : `ok: ${s.shots.length} shots`);
     process.exit(p.some((x) => !/does not exist yet/.test(x)) ? 1 : 0);

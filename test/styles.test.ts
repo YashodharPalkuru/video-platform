@@ -70,3 +70,22 @@ test('vp explainer style/format: pick a style, get the default format; the old f
   assert.equal(JSON.parse(readFileSync(join(ch, 'videos/b/style.json'), 'utf8')).id, 'painted');
   assert.equal(vp('format', 'b', '--use', 'nope').status, 1);
 });
+
+test('guest scenes: unknown, too short, too many, too much of the video, and a style with no bridge are caught', async () => {
+  const {guestProblems, guestRuns} = await import('../src/styles/guests');
+  const all = loadStyles(repo);
+  const comic = all.find((s) => s.id === 'comic')!.spec, painted = all.find((s) => s.id === 'painted')!.spec;
+  const styles = new Map([['comic', comic], ['painted', painted], ['nobridge', {...painted, id: 'nobridge', bridges: []}], ['whole', {...painted, id: 'whole', uses: ['video' as const]}]]);
+  const times = new Map(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map((id, i) => [id, [i * 5, i * 5 + 5] as const]));
+  const shots = (m: Record<string, string>) => [...times.keys()].map((id) => ({id, style: m[id]}));
+  assert.deepEqual(guestRuns(shots({b: 'painted', c: 'painted', e: 'painted'}), 'comic', times).map((r) => [r.shots.join(''), r.seconds]), [['bc', 10], ['e', 5]]);
+  assert.deepEqual(guestProblems({shots: shots({b: 'painted', c: 'painted'}), base: 'comic', styles, times}), []);
+  assert.match(guestProblems({shots: shots({b: 'nope'}), base: 'comic', styles, times}).join('\n'), /no style "nope"/);
+  assert.match(guestProblems({shots: shots({b: 'nobridge'}), base: 'comic', styles, times}).join('\n'), /no bridge/);
+  assert.match(guestProblems({shots: shots({b: 'whole'}), base: 'comic', styles, times}).join('\n'), /not made for guest scenes/);
+  assert.match(guestProblems({shots: shots({b: 'painted', c: 'painted', d: 'painted', e: 'painted'}), base: 'comic', styles, times}).join('\n'), /40% of the video/);
+  const short = new Map(times); short.set('b', [5, 7]);
+  assert.match(guestProblems({shots: shots({b: 'painted'}), base: 'comic', styles, times: short}).join('\n'), /runs 2.0 s, under 4 s/);
+  // the base style is never a guest
+  assert.deepEqual(guestProblems({shots: shots({a: 'comic'}), base: 'comic', styles, times}), []);
+});
