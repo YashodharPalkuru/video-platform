@@ -193,5 +193,23 @@
   "preview": {
     "video": "previews/size-ladder.mp4",
     "poster": "previews/size-ladder.jpg"
+  },
+  "review": {
+    "score": 3.5,
+    "areas": {
+      "finish": 5,
+      "hero": 2,
+      "composition": 3,
+      "type": 3,
+      "colour": 6,
+      "motion": 4
+    },
+    "against": "reference",
+    "reference": "study sheet of an example video, compared frame by frame",
+    "at": "2026-12-19",
+    "notes": [
+      "Size ladder: the first object (grain of sand) draws as a broken yellow blob that fills the frame, with its label on top of it in low contrast. Fix the object, and put the label on clear ground.",
+      "Objects are flat primitives (circles, a cone mountain) and frames are mostly empty sky: each step needs a detailed object and a scale bar."
+    ]
   }
 }

@@ -192,5 +192,23 @@
   "preview": {
     "video": "previews/scope-wave.mp4",
     "poster": "previews/scope-wave.jpg"
+  },
+  "review": {
+    "score": 7.0,
+    "areas": {
+      "finish": 8,
+      "hero": 7,
+      "composition": 7,
+      "type": 5,
+      "colour": 8,
+      "motion": 7
+    },
+    "against": "reference",
+    "reference": "study sheet of an example video, compared frame by frame",
+    "at": "2026-12-19",
+    "notes": [
+      "Formula and readout labels are about 20 px: raise to 40 px at 1080p.",
+      "Only the curve is on screen: add a second layer (readout, marker, an annotation) so it tells a story, not only draws a curve."
+    ]
   }
 }

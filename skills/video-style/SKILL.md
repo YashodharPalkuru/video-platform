@@ -105,17 +105,30 @@ The owner gives a link or a file, or names a study the channel already has (`sty
    proof, audit, done).
 
 ## AUDIT: score a style and list the changes
-1. **The file audit** (auto): `vp styles audit <id>` (or `--all` for the library table; `--json` for the details). It
-   scores 0-10 from seven weighted categories: completeness 20, camera and feel 20, visual standard 15, proof 15,
+1. **The file audit** (auto): `vp styles audit <id>` (or `--all` for the library table; `--json` for the details). The
+   files are 30% of the overall score (and lift a reviewed look by 1 point at most); they are scored 0-10 from seven
+   weighted categories: completeness 20, camera and feel 20, visual standard 15, proof 15,
    distinctness 10, discoverability 10, licence 10. Each finding says what to change. A style with TODO left scores 6
    at most. The studio shows the score on each Styles card and the fix list on the style's page.
-2. **The visual check** (auto, you do it): take 3 frames from each preview clip at 20%, 50% and 85% of its length:
-   `ffmpeg -v error -ss <t> -i templates/styles/<id>/previews/<scene>.mp4 -frames:v 1 /tmp/<id>-<n>.png`
-   (`ffprobe -v error -show_entries format=duration -of csv=p=0 <clip>` gives the length). Look at every frame and
-   score **"looks like its essence?"** 0-10: is it the picture the essence promises, is the accent the only use of its
-   colour, are labels readable on a phone (40 px at 1080p), is anything cut off by the frame edge, is the hero big
-   enough. Name the frame for each problem.
-3. **Report** to the owner: the file score, the visual score, and at most 5 changes, biggest gain first, each in plain
+2. **The look review** (auto, you do it; required, it is 70% of the score): complete files only prove the style is
+   specified, not that a video in it looks finished. A style nobody has reviewed scores 6 at most.
+   - Frames: 3 from each library scene at 20%, 50% and 85% of its length, rendered from the CURRENT kit (the clips in
+     previews/ can be older than the kit):
+     `ffmpeg -v error -ss <t> -i templates/styles/<id>/previews/<scene>.mp4 -frames:v 1 /tmp/<id>-<n>.png`
+     (`ffprobe -v error -show_entries format=duration -of csv=p=0 <clip>` gives the length).
+   - **Reference first.** When a channel has an example-video study for this look (its `vp styles study` contact
+     sheets), put our frames next to it and score against it (`against: "reference"`). Only with no reference, score
+     against the essence (`against: "essence"`). Never commit the reference itself or name whose it is.
+   - Score 0-10 per area: **finish** (grain, light, depth, not flat vector), **hero** (detailed main objects and
+     characters, not placeholder shapes), **composition** (frame filled with intent, no half-empty frames), **type**
+     (40 px at 1080p, contrast, nothing over busy art), **colour** (palette, one accent with one meaning), **motion**
+     (moves with a purpose, holds, continuity). The look score is your overall judgement, not an average.
+   - Anchors (calibrated 19 Dec against references): 3-4 = demo (primitives, empty frames, broken object);
+     5 = clean but placeholder hero, sparse; 7 = convincing medium, readable, missing a story layer; 9+ = you could not
+     tell it from a finished channel video. Be as strict as a viewer: a 9 needs proof on the frames, not in the spec.
+   - Save it in style.json `review` {score, areas, against, reference (what it was, in plain words), at (date), notes
+     (at most 3, each naming the frame and the fix)}. Then `vp styles audit <id>` again.
+3. **Report** to the owner: the overall score, the look and file scores, and at most 5 changes, biggest gain first, each in plain
    words (what to change, where). Offer a pick: make the changes now, make some (name them), or leave it.
 4. Changes that need drawing (a scene, a preview clip) go to design-studio as scene requests, never into this repo's
    code. After changes, audit again and show the new score.

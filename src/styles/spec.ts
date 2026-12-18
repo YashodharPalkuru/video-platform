@@ -69,6 +69,17 @@ export const Style = z.object({
    *  library's style id (it may differ from this id), `scenes` its scene ids in library order. The platform never
    *  draws scenes itself; a channel imports them from the package. */
   library: z.object({style: z.string().regex(/^[a-z][a-z0-9-]{0,40}$/), scenes: z.array(z.string().min(1)).default([])}).optional(),
+  /** The finished-look review: Claude scores the preview frames by eye (skills/video-style AUDIT), 0-10 per area. `against`
+   *  says what it was compared with: a reference (a channel's example-video study sheet; always used when one exists) or
+   *  only the essence. The file audit says the style is complete; this says whether a video in it looks finished. */
+  review: z.object({
+    score: z.number().min(0).max(10),
+    areas: z.record(z.enum(['finish', 'hero', 'composition', 'type', 'colour', 'motion']), z.number().min(0).max(10)),
+    against: z.enum(['reference', 'essence']),
+    reference: z.string().optional(),
+    at: z.string().regex(/^\d{4}-\d{2}-\d{2}/),
+    notes: z.array(z.string()).default([]),
+  }).optional(),
   /** A short look at the style: a 5 s looping clip and a poster still, files inside the style's folder. */
   preview: z.object({video: z.string().min(1).optional(), poster: z.string().min(1)}).optional(),
 }).strict();

@@ -154,6 +154,6 @@ else if (!sub || sub === 'list') {
   else {
     for (const a of [...audits].sort((x, y) => x.score - y.score || x.id.localeCompare(y.id))) console.log(`${a.id.padEnd(20)} ${a.score.toFixed(1).padStart(4)}  ${topFixes(a, 1)[0]?.fix ?? 'nothing to fix'}`);
     const mean = audits.reduce((t, a) => t + a.score, 0) / (audits.length || 1);
-    console.log(`\n${audits.length} styles, mean ${mean.toFixed(1)}/10. One style with every fix: vp styles audit <id>. The visual check (frames against the essence) is in skills/video-style.`);
+    console.log(`\n${audits.length} styles, mean ${mean.toFixed(1)}/10. One style with every fix: vp styles audit <id>. The look counts 70%: score it by eye with skills/video-style AUDIT (unreviewed styles stop at 6).`);
   }
 } else die(USAGE);

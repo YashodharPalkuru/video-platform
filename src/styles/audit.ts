@@ -14,7 +14,10 @@
  *   licence         10  only our own words and code: no outside library, film, artist or creator names, no adapted-code
  *                       headers (the credits file was removed: styles hold only our own writing and code)
  *
- * The visual half (do the preview frames look like the essence?) is Claude's, in skills/video-style. Browser-safe:
+ * Those seven only say the style's FILES are complete; a complete spec can still draw a demo, not a finished video.
+ * So the overall score is mostly the look: style.json `review` (Claude scores the preview frames by eye per area,
+ * next to the reference when there is one, skills/video-style AUDIT) counts LOOK_SHARE of it, the files the rest.
+ * Complete files add at most 1 point to the look. A style nobody has looked at scores UNREVIEWED_CAP at most. Browser-safe:
  * no fs; the caller passes the files (src/styles/library.ts auditInput reads them on Node).
  */
 import {HIT_MOVES, INTENT_IDS, type Intent, type Move} from './intents';
@@ -29,11 +32,13 @@ export type AuditInput = {
   /** The style's own code (kit/ and project/src text), joined; '' when it has none. */
   code?: string;
 };
-export type CategoryId = 'completeness' | 'camera' | 'standard' | 'proof' | 'distinctness' | 'discoverability' | 'licence';
+export type CategoryId = 'look' | 'completeness' | 'camera' | 'standard' | 'proof' | 'distinctness' | 'discoverability' | 'licence';
 export type AuditCategory = {id: CategoryId; title: string; weight: number; score: number; fixes: string[]};
-export type StyleAudit = {id: string; score: number; categories: AuditCategory[]; nearest?: {id: string; similarity: number}};
+/** score = the overall; files = the file categories alone; look = the reviewed look (undefined: nobody has looked). */
+export type StyleAudit = {id: string; score: number; files: number; look?: number; categories: AuditCategory[]; nearest?: {id: string; similarity: number}};
 
 export const AUDIT_WEIGHTS: Record<CategoryId, {weight: number; title: string}> = {
+  look: {weight: 0, title: 'Finished look'},
   completeness: {weight: 20, title: 'Completeness'},
   camera: {weight: 20, title: 'Camera and feel'},
   standard: {weight: 15, title: 'Visual standard'},
@@ -64,6 +69,10 @@ const MD_SECTIONS: [RegExp, string][] = [
   [/^## Hard rules/m, '## Hard rules (the standard numbers this style keeps)'],
   [/^## Pitfalls/m, '## Pitfalls (what goes wrong and the fix)'],
 ];
+/** The look's share of the overall score, and the most a style nobody has looked at can score. */
+export const LOOK_SHARE = 0.7;
+export const UNREVIEWED_CAP = 6;
+const LOOK_AREAS: Record<string, string> = {finish: 'finish (grain, light, depth)', hero: 'hero objects', composition: 'composition', type: 'type', colour: 'colour', motion: 'motion'};
 /** The most an unfinished style (TODO left in style.json or style.md) can score. */
 export const UNFINISHED_CAP = 6;
 const QUIET: Record<string, Move[]> = {count: ['locked', 'drift'], compare: ['locked', 'drift', 'pan'], breath: ['drift', 'locked', 'pull']};
@@ -243,28 +252,44 @@ function licence({spec: s, md, code = ''}: AuditInput): Finding[] {
   return f;
 }
 
+function lookCategory(s: Style): AuditCategory {
+  const r = s.review;
+  if (!r) return {id: 'look', title: AUDIT_WEIGHTS.look.title, weight: 0, score: 0,
+    fixes: [`Nobody has scored the look yet: run the visual review (skills/video-style AUDIT) and save it in style.json "review". Until then the style scores ${UNREVIEWED_CAP} at most.`]};
+  const weak = Object.entries(r.areas).filter(([, v]) => v < 6).sort((a, b) => a[1] - b[1]).map(([k, v]) => `${LOOK_AREAS[k] ?? k} ${v}/10`);
+  const fixes = [...(weak.length ? [`Weakest in the look: ${weak.join(', ')}. These need drawing work in design-studio, not spec edits.`] : []), ...r.notes];
+  if (r.against === 'essence') fixes.push('Scored against the essence only: when a channel has a reference video study, score it next to that.');
+  return {id: 'look', title: AUDIT_WEIGHTS.look.title, weight: 0, score: r.score, fixes};
+}
+
 /** Score one style against the rest of the library. */
 export const auditStyle = (input: AuditInput, others: Style[] = []): StyleAudit => {
   const d = distinctness(input, others);
-  const categories = [
+  const fileCats = [
     cat('completeness', completeness(input)), cat('camera', camera(input)), cat('standard', standard(input)), cat('proof', proof(input)),
     cat('distinctness', d.findings), cat('discoverability', discoverability(input)), cat('licence', licence(input)),
   ];
-  const total = categories.reduce((t, c) => t + c.weight, 0);
+  const total = fileCats.reduce((t, c) => t + c.weight, 0);
   const unfinished = /TODO/.test(jsonText(input.spec)) || /TODO/.test(input.md);
-  const score = r1(categories.reduce((t, c) => t + c.score * c.weight, 0) / total);
-  return {id: input.spec.id, score: unfinished ? Math.min(UNFINISHED_CAP, score) : score, categories, ...(d.nearest ? {nearest: d.nearest} : {})};
+  const files = r1(fileCats.reduce((t, c) => t + c.score * c.weight, 0) / total);
+  const look = input.spec.review?.score;
+  // Complete files lift a reviewed look by 1 point at most: a weak look never beats an unreviewed one.
+  let score = look === undefined ? Math.min(UNREVIEWED_CAP, files) : Math.min(look + 1, r1(LOOK_SHARE * look + (1 - LOOK_SHARE) * files));
+  if (unfinished) score = Math.min(UNFINISHED_CAP, score);
+  return {id: input.spec.id, score, files, ...(look !== undefined ? {look} : {}), categories: [lookCategory(input.spec), ...fileCats], ...(d.nearest ? {nearest: d.nearest} : {})};
 };
 
 /** Every style against the others. */
 export const auditAll = (inputs: AuditInput[]): StyleAudit[] => inputs.map((i) => auditStyle(i, inputs.map((x) => x.spec)));
 
+/** Weighted points a category loses: the look carries LOOK_SHARE of the overall, the files the rest. */
+const lost = (a: StyleAudit, c: AuditCategory) => c.id === 'look' ? (10 - c.score) * LOOK_SHARE * 100 : (10 - c.score) * c.weight * (a.look === undefined ? 1 : 1 - LOOK_SHARE);
 /** The fixes worth doing first: from the categories that lose the most weighted points. */
 export const topFixes = (a: StyleAudit, n = 3) =>
-  a.categories.filter((c) => c.fixes.length).sort((x, y) => (10 - y.score) * y.weight - (10 - x.score) * x.weight).flatMap((c) => c.fixes.map((fix) => ({category: c.id, fix}))).slice(0, n);
+  a.categories.filter((c) => c.fixes.length).sort((x, y) => lost(a, y) - lost(a, x)).flatMap((c) => c.fixes.map((fix) => ({category: c.id, fix}))).slice(0, n);
 
 /** Plain-text report for the CLI. */
 export const auditLines = (a: StyleAudit): string[] => [
-  `${a.id}: ${a.score}/10${a.nearest ? `  (nearest: ${a.nearest.id}, ${Math.round(a.nearest.similarity * 100)}% alike)` : ''}`,
-  ...a.categories.flatMap((c) => [`  ${c.title.padEnd(17)} ${String(c.score).padStart(4)}  (weight ${c.weight})`, ...c.fixes.map((x) => `      - ${x}`)]),
+  `${a.id}: ${a.score}/10 (look ${a.look ?? 'not reviewed'}, files ${a.files})${a.nearest ? `  (nearest: ${a.nearest.id}, ${Math.round(a.nearest.similarity * 100)}% alike)` : ''}`,
+  ...a.categories.flatMap((c) => [`  ${c.title.padEnd(17)} ${c.id === 'look' && a.look === undefined ? ' n/a' : String(c.score).padStart(4)}  (${c.id === 'look' ? `${LOOK_SHARE * 100}% of the score` : `weight ${c.weight}`})`, ...c.fixes.map((x) => `      - ${x}`)]),
 ];

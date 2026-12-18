@@ -158,10 +158,10 @@ function StyleView({id}: {id: string}) {
       </>) : null}
       {s.audit ? (<>
         <h3>Audit: {s.audit.score.toFixed(1)}/10</h3>
-        <p className="muted" style={{margin: 0}}>What the style auditor checks in its files (vp styles audit {s.id}), and the changes that would raise the score.{s.audit.nearest ? ` Nearest style: ${s.audit.nearest.id} (${Math.round(s.audit.nearest.similarity * 100)}% alike).` : ''} Whether the frames look like the essence is checked by Claude with the video-style skill.</p>
+        <p className="muted" style={{margin: 0}}>Mostly the finished look: Claude scores the preview frames by eye, next to a reference video when the channel has one (video-style skill). The rest checks the style's files (vp styles audit {s.id}).{s.audit.look === undefined ? ' Nobody has scored the look yet, so the score stops at 6.' : ''}{s.audit.nearest ? ` Nearest style: ${s.audit.nearest.id} (${Math.round(s.audit.nearest.similarity * 100)}% alike).` : ''}</p>
         <div className="sty-audit">{s.audit.categories.map((c) => (
           <div key={c.id} className="sty-audit-row">
-            <div className="row" style={{gap: 8, alignItems: 'baseline'}}><span className={`sty-chip sty-score ${band(c.score)}`}>{c.score.toFixed(1)}</span><b>{c.title}</b><span className="muted mono sm">weight {c.weight}</span></div>
+            <div className="row" style={{gap: 8, alignItems: 'baseline'}}>{c.id === 'look' && s.audit?.look === undefined ? <span className="sty-chip sty-score">n/a</span> : <span className={`sty-chip sty-score ${band(c.score)}`}>{c.score.toFixed(1)}</span>}<b>{c.title}</b><span className="muted mono sm">{c.id === 'look' ? '70% of the score' : `weight ${c.weight}`}</span></div>
             {c.fixes.length ? <ul className="sty-list">{c.fixes.map((f) => <li key={f}>{f}</li>)}</ul> : <span className="muted sm">Nothing to fix.</span>}
           </div>
         ))}</div>
