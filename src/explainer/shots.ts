@@ -52,6 +52,19 @@ export const Shot = z.object({
    * as the shot's picture, over the painted image if the frames are transparent. Tags, flows and overlays draw on top.
    */
   scene: z.string().regex(/^[A-Za-z0-9][\w-]{0,59}$/, 'a Remotion composition id (letters, digits, - and _)').optional(),
+  /**
+   * A scene from the video kit's style library (design-studio video-core/styles: `<style>/<scene>`, e.g.
+   * "orbit-view/zoom-to-site") with its text and numbers. Renders through the scenes project's StyleScene composition
+   * (vp scenes setup --kit); `scene` is still needed and names the frames folder, unique per shot.
+   */
+  library: z.object({
+    scene: z.string().regex(/^[a-z0-9-]{2,40}\/[a-z0-9-]{2,40}$/, 'a library scene: <style>/<scene>'),
+    props: z.object({
+      title: z.string().optional(), sub: z.string().optional(), label: z.string().optional(),
+      items: z.array(z.string()).optional(), values: z.array(z.number()).optional(), images: z.array(z.string()).optional(),
+      at: z.number().optional(), palette: z.record(z.string(), z.string()).optional(),
+    }).strict().optional(),
+  }).strict().optional(),
   /** Reference images for the image prompt besides the picked look (e.g. the hero object's shape). */
   refs: z.array(z.string()).optional(),
   motion: z.object({
@@ -98,6 +111,7 @@ export const shotProblems = (s: ShotList, exists: (rel: string) => boolean = () 
     if (ids.has(sh.id)) out.push(`shot ${sh.id}: id used twice`);
     ids.add(sh.id);
     for (const img of sh.scene ? [] : [sh.image, sh.reveal?.image]) if (img && img !== 'grid' && !img.startsWith('#') && !exists(img)) out.push(`shot ${sh.id}: ${img} does not exist yet`);
+    if (sh.library && !sh.scene) out.push(`shot ${sh.id}: a library scene needs "scene" too (the frames folder name, e.g. "${sh.id}-${sh.library.scene.split('/')[1]}")`);
     if (sh.scene && !exists(`scenes/${sh.scene}`)) out.push(`shot ${sh.id}: scene ${sh.scene} is not rendered yet (vp explainer scenes)`);
   }
   return out;

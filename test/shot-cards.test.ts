@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
+import {mkdirSync, mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {loadCards} from '../src/shots/library';
@@ -8,7 +8,7 @@ import {cardsFor} from '../src/shots/card';
 import {shotCardProblems} from '../src/shots/check';
 import {Shot} from '../src/explainer/shots';
 import {INTENT_IDS} from '../src/styles/intents';
-import {addKit, scenesState} from '../src/scaffold/scenes';
+import {addKit, addLibrary, scenesState} from '../src/scaffold/scenes';
 
 const root = join(import.meta.dirname, '..');
 const {cards, problems} = loadCards(root);
@@ -47,10 +47,27 @@ test('scenes setup --kit adds the kit, its exact peers and the registry line, on
   writeFileSync(join(dir, 'package.json'), JSON.stringify({dependencies: {remotion: '4.0.549', three: '^0.169.0'}}));
   assert.equal(addKit(dir, 'acme'), true);
   const p = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
-  assert.equal(p.dependencies['@studio/video-geo'], 'npm:@acme/video-geo@^0.10.0');
+  assert.equal(p.dependencies['@studio/video-geo'], 'npm:@acme/video-geo@^0.11.0');
   assert.equal(p.dependencies.three, '0.187.0');
   assert.equal(p.dependencies['@remotion/three'], '4.0.549');
   assert.match(readFileSync(join(dir, '.npmrc'), 'utf8'), /@acme:registry=https:\/\/npm\.pkg\.github\.com/);
   assert.equal(addKit(dir, 'acme'), false);
   assert.equal(scenesState(dir).kit, true);
+});
+
+test('scenes setup --kit adds the style library composition and registers it once', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lib-'));
+  mkdirSync(join(dir, 'src'));
+  writeFileSync(join(dir, 'src', 'episodes.ts'), "import type React from 'react';\n\nexport const ALL: Record<string, React.FC> = {};\n");
+  assert.equal(addLibrary(dir), true);
+  assert.match(readFileSync(join(dir, 'src', 'library.tsx'), 'utf8'), /@studio\/video-core\/styles/);
+  assert.match(readFileSync(join(dir, 'src', 'episodes.ts'), 'utf8'), /Object\.assign\(ALL, LIBRARY\)/);
+  assert.equal(addLibrary(dir), false);
+});
+
+test('a shot can use a library scene, and needs a frames folder name with it', () => {
+  const sh = Shot.parse({id: 's1', line: 'Here.', scene: 's1-zoom', library: {scene: 'orbit-view/zoom-to-site', props: {title: 'Hyderabad', values: [78.4, 17.4]}}});
+  assert.equal(sh.library?.scene, 'orbit-view/zoom-to-site');
+  assert.throws(() => Shot.parse({id: 's2', line: 'x', library: {scene: 'no-slash'}}));
+  assert.throws(() => Shot.parse({id: 's3', line: 'x', library: {scene: 'a/b-c', props: {colour: 'red'}}}));
 });

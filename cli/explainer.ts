@@ -336,12 +336,15 @@ switch (sub) {
     for (const sh of todo) {
       const span = times.get(sh.id) ?? die(`shot ${sh.id} has no timing: vp explainer times ${slug}`);
       const duration = Math.round((span[1] - span[0]) * 1000) / 1000;
-      const props = {shot: sh.id, duration, words: words.filter(([, t]) => t >= span[0] && t < span[1]).map(([w, t]) => [w, Math.round((t - span[0]) * 1000) / 1000])};
+      const props = {shot: sh.id, duration, words: words.filter(([, t]) => t >= span[0] && t < span[1]).map(([w, t]) => [w, Math.round((t - span[0]) * 1000) / 1000]),
+        ...(sh.library ? {scene: sh.library.scene, props: sh.library.props ?? {}} : {})};
+      // A library scene renders through the kit's one composition (vp scenes setup --kit); its frames go to scenes/<scene>.
+      const comp = sh.library ? 'StyleScene' : sh.scene!;
       // Remotion refuses a sequence folder whose name looks like it has an extension (x.rendering): a plain suffix.
       const out = resolve(f.dir, 'scenes', sh.scene!), tmp = `${out}-rendering`;
       rmSync(tmp, {recursive: true, force: true});
-      console.log(`== ${sh.scene} (shot ${sh.id}, ${duration.toFixed(1)} s)`);
-      const r = spawnSync(bin, ['render', entry, sh.scene!, tmp, '--sequence', '--image-format=png', '--gl=angle', '--concurrency=4', `--props=${JSON.stringify(props)}`], {cwd: proj, stdio: 'inherit'});
+      console.log(`== ${sh.scene}${sh.library ? ` = ${sh.library.scene}` : ''} (shot ${sh.id}, ${duration.toFixed(1)} s)`);
+      const r = spawnSync(bin, ['render', entry, comp, tmp, '--sequence', '--image-format=png', '--gl=angle', '--concurrency=4', `--props=${JSON.stringify(props)}`], {cwd: proj, stdio: 'inherit'});
       if (r.status !== 0) { rmSync(tmp, {recursive: true, force: true}); die(`Remotion could not render ${sh.scene} (exit ${r.status})`); }
       // Swap in only when the whole render worked: a stopped render keeps the old frames.
       rmSync(out, {recursive: true, force: true});
