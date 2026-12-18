@@ -167,5 +167,21 @@
   "preview": {
     "video": "previews/slow-push.mp4",
     "poster": "previews/slow-push.jpg"
+  },
+  "review": {
+    "score": 3.5,
+    "areas": {
+      "finish": 3,
+      "hero": 6,
+      "composition": 5,
+      "type": 5,
+      "colour": 6,
+      "motion": 6
+    },
+    "against": "essence",
+    "at": "2026-12-19",
+    "notes": [
+      "The preview is a plain photo on black with a push: nothing looks painted. Needs a painted image (image generation) or a paint treatment."
+    ]
   }
 }

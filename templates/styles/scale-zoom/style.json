@@ -209,7 +209,8 @@
     "at": "2026-12-19",
     "notes": [
       "Size ladder: the first object (grain of sand) draws as a broken yellow blob that fills the frame, with its label on top of it in low contrast. Fix the object, and put the label on clear ground.",
-      "Objects are flat primitives (circles, a cone mountain) and frames are mostly empty sky: each step needs a detailed object and a scale bar."
+      "Objects are flat primitives (circles, a cone mountain) and frames are mostly empty sky: each step needs a detailed object and a scale bar.",
+      "A separate 19 Dec look check scored 5.5 against an outside reference, from the older preview clips (size-compare, size-ladder): no rings to dive through and no corner zoom readout, the two things the essence names; axis labels about 14 px. This review (current kit, per area) stands."
     ]
   }
 }

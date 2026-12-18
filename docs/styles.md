@@ -50,9 +50,10 @@ It runs in three modes:
 - **From a video**: starts from a channel's example-video study (`vp style add`, in `style/<id>/`). It fills every field
   from what the video does and borrows techniques, never identity.
 - **Audit**: the look review plus the file audit below. The look is 70% of the score: Claude scores frames from the
-  current kit by eye per area (finish, hero, composition, type, colour, motion), next to the channel's reference video
-  study when there is one, and saves it in style.json `review`. Complete files lift the look by 1 point at most, and a
-  style nobody has reviewed scores 6 at most, so a full spec never reads as a finished look.
+  current kit by eye per area (finish, hero, composition, type, colour, motion), next to a reference first (the
+  channel's example-video study, else the frame or film the style was learned from, else the closest library style),
+  and records it in style.json `review` with `vp styles audit <id> --review`. Complete files lift the look by 1 point
+  at most, and a style nobody has reviewed scores 6 at most, so a full spec never reads as a finished look.
 
 Commands:
 - `vp styles new <id> [--from-study <channel>/style/<study-id>] [--like <id>]` scaffolds `templates/styles/<id>/`.
@@ -60,21 +61,36 @@ Commands:
   scenes, As a guest scene, Hard rules, Pitfalls. `--from-study` copies the study's length, words a minute, measured
   pace and the colours sampled from each contact sheet into notes. `--like` starts from an existing style's grammar,
   with every sentence marked for rewriting. The command refuses an id that exists or is an old alias.
-- `vp styles audit [<id> | --all] [--json]` runs `src/styles/audit.ts` (browser-safe). It scores 0-10 from seven
-  weighted categories, and each finding says what to change:
+- `vp styles audit [<id> | --all] [--json]` runs `src/styles/audit.ts` (browser-safe). `--all` prints a table: look,
+  files, overall and the first fix per style.
+- `vp styles audit <id> --review <0-10> --areas finish=N,hero=N,composition=N,type=N,colour=N,motion=N --against
+  reference|essence [--ref "<what it was, in plain words>"] [--note "<frame: fix>"]...` records the look review in
+  style.json `review` {score, areas, against, reference, at, notes (at most 3)} and prints the new audit. An outside
+  reference is recorded only as `outside`.
+
+**Overall = 0.7 x look + 0.3 x files**, and at most look + 1 (complete files never carry a weak look). No review: 6 at
+most. TODO left: 6 at most. The "Finished look" category leads the fix list whenever the look is the biggest loss.
+
+The **files** score is 0-10 from eight weighted categories, and each finding says what to change:
 
 | Category | Weight | Checks |
 |---|---|---|
-| Completeness | 20 | fonts for 3 scripts, palette of 4+, variation of 4+, 2-4 signatures with `fits`, bridges for a guest, 2+ transitions, 3+ pitfalls, ambience, style.md sections, no TODO |
-| Camera and feel | 20 | all 10 intents, 4+ different moves, hits only on punchline, section or reveal (2 at most), still count and compare, quiet breath, `feel.hold` and notes on speed |
-| Visual standard | 15 | no label or text size under 40 px (credits exempt), meaningful lines 6 px or more (8-12 best), one `accent` with one meaning, maxSpeed 0.05-0.3, nothing off screen, even camera rate (`feel.zoom`), holds of 1.5 s or more |
-| Proof | 15 | preview clip and poster on disk, a library link, a clip in `previews/` for each library scene |
-| Distinctness | 10 | needs, bestFor and essence words against the nearest style; near-duplicates are named |
+| Completeness | 15 | fonts for 3 scripts, palette of 4+, variation of 4+, 2-4 signatures with `fits`, bridges for a guest, 2+ transitions, 3+ pitfalls, ambience, style.md sections, no TODO |
+| Camera and feel | 10 | all 10 intents, 4+ different moves, hits only on punchline, section or reveal (2 at most), still count and compare, quiet breath, `feel.hold` and notes on speed |
+| Visual standard | 10 | no label or text size under 40 px (credits exempt), meaningful lines 6 px or more (8-12 best; hairlines count, only texture is exempt), one `accent` with one meaning, maxSpeed 0.05-0.3, nothing off screen, even camera rate (`feel.zoom`), holds of 1.5 s or more |
+| Proof | 15 | preview clip and poster on disk, a library link, a clip for each library scene, every signature shown by a clip (ids share a word) or by the demo film's shot list, and a demo film (`## Demo film` in style.md with times, render under `demo/`) |
+| Depth | 25 | camera answers that give a number or limit and say what the move expresses; signatures as timed recipes (first, next, last, with seconds or the word they land on); pitfalls written "failure: fix"; 3+ numbers in the motion notes; sound that says what lands on what and a mix rule; text sizes per role; a role in "The look" for every colour; what the style is not |
+| Distinctness | 5 | needs, bestFor and essence words against the nearest style; near-duplicates are named |
 | Discoverability | 10 | family, 2+ bestFor lines, 2-5 needs, a summary that starts with what it is for |
 | Licence hygiene | 10 | no outside style library, film, artist or creator names, no "in the style of", no adapted-code headers |
 
-A style with TODO left scores 6 at most. Studio › Styles shows the score as a chip on each card, and the fix list on
-the style's page (`GET /api/styles` has `audit: {score, top}`; `GET /api/styles/<id>` has the full `audit`).
+Structure alone (every field there, every rule kept, clips on disk) lands near 7 on files; the rest needs depth and
+proof. The weights were calibrated on one style against an outside reference spec of the same look (the reference
+lands near 9, ours where a director would put it; notes kept outside the repo).
+
+Studio › Styles shows the overall score as a chip on each card (look and files in its tooltip), and the fix list on
+the style's page, "Finished look" first (`GET /api/styles` has `audit: {score, look, files, top}`;
+`GET /api/styles/<id>` has the full `audit`).
 
 ## Guest scenes
 A video has one base style (style.json). Any shot can borrow another style for that scene only: `"style": "<id>"` in

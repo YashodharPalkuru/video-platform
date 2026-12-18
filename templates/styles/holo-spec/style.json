@@ -189,5 +189,24 @@
   "preview": {
     "video": "previews/hud-scan.mp4",
     "poster": "previews/hud-scan.jpg"
+  },
+  "review": {
+    "score": 4.5,
+    "areas": {
+      "finish": 6,
+      "hero": 3,
+      "composition": 5,
+      "type": 5,
+      "colour": 7,
+      "motion": 5
+    },
+    "against": "reference",
+    "reference": "study sheet of a finished film in this look, frame by frame",
+    "at": "2026-12-19",
+    "notes": [
+      "Hero is a wireframe box: needs a detailed wireframe object (many edges, parts that separate).",
+      "System status bars read as a generic dashboard: lead with the object, numbers around it.",
+      "HUD labels about 20 px: raise to 40 px."
+    ]
   }
 }

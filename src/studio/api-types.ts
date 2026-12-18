@@ -168,7 +168,7 @@ export type Template = TemplateSummary & {text: string};
 export type StyleSummary = {id: string; title: string; summary: string; family?: string; bestFor: string[]; needs: string[]; uses: ('video' | 'scene' | 'title')[];
   render: 'scenes' | 'painted' | 'hybrid'; palette: string[]; signatures: {id: string; fits: string}[]; preview?: {video?: string; poster: string}; problems: string[]; broken?: string;
   /** The auditor's score (src/styles/audit.ts) and its first fix. */
-  audit?: {score: number; top?: string}};
+  audit?: {score: number; top?: string; look?: number; files?: number}};
 /** clips: the library scenes that have a preview clip (templates/styles/<id>/previews/<scene>.mp4). */
 export type StyleDetail = StyleSummary & {spec: Style; text: string; clips: string[]; audit?: StyleAudit};
 /** POST /api/styles/suggest {topic}: base styles ranked, the top ones with a reason; guest styles that fit a part of it. */

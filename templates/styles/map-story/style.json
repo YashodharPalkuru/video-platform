@@ -195,5 +195,23 @@
   "preview": {
     "video": "previews/route-draw.mp4",
     "poster": "previews/route-draw.jpg"
+  },
+  "review": {
+    "score": 6.0,
+    "areas": {
+      "finish": 6,
+      "hero": 6,
+      "composition": 6,
+      "type": 6,
+      "colour": 7,
+      "motion": 6
+    },
+    "against": "reference",
+    "reference": "study sheet of a finished film in this look, frame by frame",
+    "at": "2026-12-19",
+    "notes": [
+      "City labels sit on top of their markers (\"Delhi\" over the dot): offset them.",
+      "Flat paper map only: add terrain or relief for the hero moment."
+    ]
   }
 }

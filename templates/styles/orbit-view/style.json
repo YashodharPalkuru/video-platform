@@ -197,5 +197,23 @@
   "preview": {
     "video": "previews/imagery-dive.mp4",
     "poster": "previews/imagery-dive.jpg"
+  },
+  "review": {
+    "score": 6.0,
+    "areas": {
+      "finish": 7,
+      "hero": 6,
+      "composition": 6,
+      "type": 5,
+      "colour": 6,
+      "motion": 6
+    },
+    "against": "reference",
+    "reference": "study sheet of a finished film in this look, frame by frame",
+    "at": "2026-12-19",
+    "notes": [
+      "Imagery dive is convincing; the range-line scene is a flat blue silhouette: use imagery there too.",
+      "HUD readouts are about 20 px: raise or drop them."
+    ]
   }
 }
