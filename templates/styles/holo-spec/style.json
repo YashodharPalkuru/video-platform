@@ -189,5 +189,23 @@
   "preview": {
     "video": "previews/hud-scan.mp4",
     "poster": "previews/hud-scan.jpg"
+  },
+  "review": {
+    "score": 5.5,
+    "areas": {
+      "finish": 7,
+      "hero": 3,
+      "composition": 4,
+      "type": 4,
+      "colour": 5.5,
+      "motion": 5.5
+    },
+    "against": "reference",
+    "reference": "outside",
+    "at": "2026-12-19",
+    "notes": [
+      "hud-scan: a cyan wireframe over a projector pad with callouts, the right medium, but the object is a plain box and one callout misrenders its unit. spec-panels: a generic dashboard of bar gauges, not the object read like scanned data. Gauge labels about 18 px.",
+      "Converted from the 19 Dec single look score (5.5) over hud-scan@20%|50%|85%, spec-panels@20%|50%|85%, poster; not separately reviewed: colour, motion (given the overall score)."
+    ]
   }
 }

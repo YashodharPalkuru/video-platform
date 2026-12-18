@@ -7,7 +7,11 @@
  *                                 sections) for skills/video-style to finish; --from-study copies the study's pace and
  *                                 palette hints into notes, --like starts from an existing style's grammar
  *   vp styles audit [<id> | --all] [--json]
- *                                 score styles 0-10 with a fix list per category (src/styles/audit.ts)
+ *                                 score styles 0-10 with a fix list per category (src/styles/audit.ts): 70% the
+ *                                 reviewed look (style.json "review"), 30% the files; unreviewed styles stop at 6
+ *   vp styles audit <id> --review <0-10> --areas finish=7,hero=5,composition=6,type=6,colour=8,motion=6
+ *                    --against reference|essence [--ref "<what it was, in plain words>"] [--note "<frame: fix>"]...
+ *                                 record Claude's look review in the style's style.json "review" (skills/video-style)
  * Runs anywhere: it needs no channel.
  */
 import {spawnSync} from 'node:child_process';
@@ -28,9 +32,12 @@ const USAGE = [
   '       vp styles suggest "<what the video is about>"',
   '       vp styles new <id> [--from-study <channel>/style/<study-id>] [--like <existing id>]',
   '       vp styles audit [<id> | --all] [--json]',
+  '       vp styles audit <id> --review <0-10> --areas finish=N,hero=N,composition=N,type=N,colour=N,motion=N --against reference|essence [--ref "<what>"] [--note "<frame: fix>"]... (at most 3 notes)',
 ].join('\n');
 const arg = (k: string) => { const i = rest.indexOf(`--${k}`); return i >= 0 ? rest[i + 1] : undefined; };
-const positional = () => rest.filter((x, i) => !x.startsWith('--') && !['--from-study', '--like'].includes(rest[i - 1] ?? ''));
+const args = (k: string) => rest.flatMap((x, i) => (x === `--${k}` && rest[i + 1] !== undefined ? [rest[i + 1]] : []));
+const VALUED = ['--from-study', '--like', '--review', '--areas', '--against', '--ref', '--note'];
+const positional = () => rest.filter((x, i) => !x.startsWith('--') && !VALUED.includes(rest[i - 1] ?? ''));
 const die = (m: string): never => { console.error(`vp styles: ${m}`); process.exit(1); };
 const styles = loadStyles(platform);
 
@@ -146,14 +153,43 @@ else if (!sub || sub === 'list') {
   scaffold(id);
 } else if (sub === 'audit') {
   const [id] = positional();
-  const specs = styles.map((s) => s.spec);
-  const pick = id ? [styles.find((s) => s.id === id) ?? die(`no style "${id}" (vp styles lists them)`)] : styles;
+  if (arg('review') !== undefined) recordReview(id ?? die('--review needs a style id'));
+  const fresh = arg('review') !== undefined ? loadStyles(platform) : styles;
+  const specs = fresh.map((s) => s.spec);
+  const pick = id ? [fresh.find((s) => s.id === id) ?? die(`no style "${id}" (vp styles lists them)`)] : fresh;
   const audits = pick.map((e) => auditStyle(auditInput(e), specs));
   if (rest.includes('--json')) console.log(JSON.stringify(id ? audits[0] : audits, null, 1));
   else if (id) console.log(auditLines(audits[0]).join('\n'));
   else {
-    for (const a of [...audits].sort((x, y) => x.score - y.score || x.id.localeCompare(y.id))) console.log(`${a.id.padEnd(20)} ${a.score.toFixed(1).padStart(4)}  ${topFixes(a, 1)[0]?.fix ?? 'nothing to fix'}`);
+    console.log(`${'style'.padEnd(20)} look files overall  first fix`);
+    for (const a of [...audits].sort((x, y) => x.score - y.score || x.id.localeCompare(y.id))) {
+      console.log(`${a.id.padEnd(20)} ${a.look === undefined ? '   -' : a.look.toFixed(1).padStart(4)} ${a.files.toFixed(1).padStart(5)} ${a.score.toFixed(1).padStart(7)}  ${topFixes(a, 1)[0]?.fix ?? 'nothing to fix'}`);
+    }
     const mean = audits.reduce((t, a) => t + a.score, 0) / (audits.length || 1);
     console.log(`\n${audits.length} styles, mean ${mean.toFixed(1)}/10. One style with every fix: vp styles audit <id>. The look counts 70%: score it by eye with skills/video-style AUDIT (unreviewed styles stop at 6).`);
   }
 } else die(USAGE);
+
+/** Write Claude's look review (skills/video-style AUDIT) into templates/styles/<id>/style.json "review". */
+function recordReview(id: string) {
+  const e = styles.find((s) => s.id === id) ?? die(`no style "${id}" (vp styles lists them)`);
+  const score = Number(arg('review'));
+  if (!(score >= 0 && score <= 10)) die('--review takes the look score, 0 to 10');
+  const areas: Record<string, number> = {};
+  for (const kv of (arg('areas') ?? '').split(',').filter(Boolean)) {
+    const [k, v] = kv.split('=').map((x) => x.trim());
+    areas[k] = Number(v);
+  }
+  const against = arg('against');
+  if (against !== 'reference' && against !== 'essence') die('--against is reference (a reference video study or frame; always when one exists) or essence');
+  const notes = args('note').map((n) => n.trim()).filter(Boolean);
+  if (notes.length > 3) die('at most 3 notes, each naming the frame and the fix');
+  const at = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+  const review = {score, areas, against, ...(arg('ref') ? {reference: arg('ref')} : {}), at, notes};
+  const file = join(e.dir, 'style.json');
+  const raw = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+  const ok = Style.safeParse({...raw, review});
+  if (!ok.success) die(`the review does not fit style.json: ${ok.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')} (areas are finish, hero, composition, type, colour, motion, each 0-10)`);
+  writeFileSync(file, `${JSON.stringify({...raw, review}, null, 2)}\n`);
+  console.log(`Saved the look review in ${file}.`);
+}

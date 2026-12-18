@@ -195,5 +195,23 @@
   "preview": {
     "video": "previews/route-draw.mp4",
     "poster": "previews/route-draw.jpg"
+  },
+  "review": {
+    "score": 4.5,
+    "areas": {
+      "finish": 3,
+      "hero": 3,
+      "composition": 6,
+      "type": 4,
+      "colour": 5,
+      "motion": 4.5
+    },
+    "against": "reference",
+    "reference": "outside",
+    "at": "2026-12-19",
+    "notes": [
+      "route-draw and region-fill: a flat cream vector map with a red route and a red choropleth, clean and readable, but the essence promises real terrain with heights stood up, a low warm sun and one glowing layer; none of it is in any frame. Bar labels about 20 px; the route line runs through a city label.",
+      "Converted from the 19 Dec single look score (4.5) over route-draw@20%|50%|85%, region-fill@20%|50%|85%, poster; not separately reviewed: motion (given the overall score)."
+    ]
   }
 }

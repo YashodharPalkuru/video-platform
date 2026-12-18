@@ -181,5 +181,23 @@
   "preview": {
     "video": "previews/big-word.mp4",
     "poster": "previews/big-word.jpg"
+  },
+  "review": {
+    "score": 5,
+    "areas": {
+      "finish": 7,
+      "hero": 3,
+      "composition": 3,
+      "type": 5,
+      "colour": 7,
+      "motion": 5
+    },
+    "against": "reference",
+    "reference": "closest library style: manga-action",
+    "at": "2026-12-19",
+    "notes": [
+      "big-word only: a cream halftone panel on a dark page, hand-lettered words and one red burst, true to the essence; but it is one clip of words only (no figures, no panel grid), and big-word at 20% is an empty panel. Signatures side-by-side, reading-row and ink-count are unseen.",
+      "Converted from the 19 Dec single look score (5) over big-word@20%|50%|85%, poster; not separately reviewed: type, motion (given the overall score)."
+    ]
   }
 }

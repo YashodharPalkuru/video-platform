@@ -192,5 +192,23 @@
   "preview": {
     "video": "previews/trace-flow.mp4",
     "poster": "previews/trace-flow.jpg"
+  },
+  "review": {
+    "score": 6,
+    "areas": {
+      "finish": 7,
+      "hero": 4,
+      "composition": 6,
+      "type": 4,
+      "colour": 6,
+      "motion": 5
+    },
+    "against": "reference",
+    "reference": "outside",
+    "at": "2026-12-19",
+    "notes": [
+      "trace-flow: a straight-down board with copper traces and cyan pulses, reads as signal on copper. chip-zoom: a package with pins and POWER/CLOCK labels at about 22 px. The hero CPU block is generic, no label stands for a real part, and the pulses are dots rather than light running along the copper.",
+      "Converted from the 19 Dec single look score (6) over trace-flow@20%|50%|85%, chip-zoom@20%|50%|85%, poster; not separately reviewed: composition, colour (given the overall score)."
+    ]
   }
 }

@@ -193,5 +193,23 @@
   "preview": {
     "video": "previews/point-sweep.mp4",
     "poster": "previews/point-sweep.jpg"
+  },
+  "review": {
+    "score": 6,
+    "areas": {
+      "finish": 6,
+      "hero": 4,
+      "composition": 6,
+      "type": 3,
+      "colour": 8,
+      "motion": 5
+    },
+    "against": "reference",
+    "reference": "outside",
+    "at": "2026-12-19",
+    "notes": [
+      "point-sweep and scan-measure: a dark ground, height-coloured point rows and one red measurement chip with a dashed range read as a survey. But no front turns points into a lit solid surface, and the rows read as contour lines rather than a real place. Legend and point count about 14 px.",
+      "Converted from the 19 Dec single look score (6) over point-sweep@20%|50%|85%, scan-measure@20%|50%|85%, poster; not separately reviewed: composition (given the overall score)."
+    ]
   }
 }

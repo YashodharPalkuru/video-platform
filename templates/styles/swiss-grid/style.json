@@ -192,5 +192,23 @@
   "preview": {
     "video": "previews/grid-chapter.mp4",
     "poster": "previews/grid-chapter.jpg"
+  },
+  "review": {
+    "score": 7,
+    "areas": {
+      "finish": 7,
+      "hero": 7,
+      "composition": 8,
+      "type": 5,
+      "colour": 5,
+      "motion": 7
+    },
+    "against": "reference",
+    "reference": "outside",
+    "at": "2026-12-19",
+    "notes": [
+      "big-number and grid-chapter: a strict grid, huge numerals, black, grey and one red: the essence. Red carries the unit, a bar and the chapter block (three uses); sub lines and the chapter label about 16-24 px.",
+      "Converted from the 19 Dec single look score (7) over big-number@20%|50%|85%, grid-chapter@20%|50%|85%, poster; not separately reviewed: finish, hero, motion (given the overall score)."
+    ]
   }
 }

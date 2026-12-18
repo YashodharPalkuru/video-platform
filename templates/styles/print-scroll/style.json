@@ -193,5 +193,23 @@
   "preview": {
     "video": "previews/paper-scroll.mp4",
     "poster": "previews/paper-scroll.jpg"
+  },
+  "review": {
+    "score": 4,
+    "areas": {
+      "finish": 3,
+      "hero": 4,
+      "composition": 4,
+      "type": 3,
+      "colour": 4,
+      "motion": 4
+    },
+    "against": "reference",
+    "reference": "outside",
+    "at": "2026-12-19",
+    "notes": [
+      "paper-scroll and press-reveal: a flat cream editorial page with circles, red arcs and serif lines. The essence promises a deep 3D world of ink and knife-cut paper travelled in one glide; the frames are a flat 2D layout. Text cut by the frame edge mid-scroll; small numbers about 18 px.",
+      "Converted from the 19 Dec single look score (4) over paper-scroll@20%|50%|85%, press-reveal@20%|50%|85%, poster; not separately reviewed: hero, motion (given the overall score)."
+    ]
   }
 }

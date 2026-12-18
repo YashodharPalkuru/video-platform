@@ -195,5 +195,23 @@
   "preview": {
     "video": "previews/island-orbit.mp4",
     "poster": "previews/island-orbit.jpg"
+  },
+  "review": {
+    "score": 6.5,
+    "areas": {
+      "finish": 7,
+      "hero": 5,
+      "composition": 5,
+      "type": 4,
+      "colour": 6.5,
+      "motion": 6.5
+    },
+    "against": "reference",
+    "reference": "outside",
+    "at": "2026-12-19",
+    "notes": [
+      "island-orbit and tiny-build: a flat-shaded low-poly island and houses popping in with a coral count, friendly and readable. But there are no hexagon tiles, the island sits on a flat disc, and at 20% the Forest tag overlaps the Hill tag. Tags about 24 px.",
+      "Converted from the 19 Dec single look score (6.5) over island-orbit@20%|50%|85%, tiny-build@20%|50%|85%, poster; not separately reviewed: colour, motion (given the overall score)."
+    ]
   }
 }

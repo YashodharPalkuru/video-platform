@@ -39,6 +39,10 @@ test('motion bench: a steady zoom counts as change; a held frame and a small loo
   assert.ok(h.gaps[0][1] >= 5.5, `held gap ${h.gaps[0][1]}`);
   // A small object circling in one corner is motion, not a camera move: still frozen for the standard and a gap.
   assert.equal(motionRuns(loop, 1.5, 2.8).gaps.length, 1);
-  // A barely visible creep (3% a second) keeps a hold alive but is no beat.
-  assert.equal(motionRuns(creep, 1.5, 2.8).gaps.length, 1);
+  // A barely visible creep (3% a second) keeps a hold alive but is no camera move. (Not a gap count: the clip's
+  // 2-pixel scale steps make a stray "beat" or two late in the clip, and where they land depends on the encoder.)
+  const c = motionRuns(creep, 1.5, 2.8);
+  assert.deepEqual(c.frozen, [], 'the creep keeps the frame alive');
+  assert.equal(motionBench(creep).camera_s, 0, 'a 3% creep is not camera motion');
+  assert.ok(c.gaps.length <= 1, `creep gaps ${JSON.stringify(c.gaps)}`);
 });

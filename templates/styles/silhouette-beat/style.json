@@ -193,5 +193,23 @@
   "preview": {
     "video": "previews/silhouette-walk.mp4",
     "poster": "previews/silhouette-walk.jpg"
+  },
+  "review": {
+    "score": 5.5,
+    "areas": {
+      "finish": 4,
+      "hero": 3,
+      "composition": 6,
+      "type": 5.5,
+      "colour": 5,
+      "motion": 4
+    },
+    "against": "reference",
+    "reference": "outside",
+    "at": "2026-12-19",
+    "notes": [
+      "silhouette-walk and silhouette-count: black figures on flat orange and yellow with a blue band for water, graphic and readable. But the sky is flat, not blazing, there is no reflection in the water, and the figures are stiff stick figures rather than poses landing on a beat.",
+      "Converted from the 19 Dec single look score (5.5) over silhouette-walk@20%|50%|85%, silhouette-count@20%|50%|85%, poster; not separately reviewed: type (given the overall score)."
+    ]
   }
 }

@@ -192,5 +192,23 @@
   "preview": {
     "video": "previews/neon-title.mp4",
     "poster": "previews/neon-title.jpg"
+  },
+  "review": {
+    "score": 5.5,
+    "areas": {
+      "finish": 7,
+      "hero": 3,
+      "composition": 4,
+      "type": 4,
+      "colour": 7,
+      "motion": 5.5
+    },
+    "against": "reference",
+    "reference": "outside",
+    "at": "2026-12-19",
+    "notes": [
+      "neon-title: pink and cyan tube lettering glowing on a dark wall, the medium. neon-wires: three generic rounded squares, not words or figures bent from tube; no wet street or reflections; the sub line is dim and about 26 px.",
+      "Converted from the 19 Dec single look score (5.5) over neon-title@20%|50%|85%, neon-wires@20%|50%|85%, poster; not separately reviewed: motion (given the overall score)."
+    ]
   }
 }

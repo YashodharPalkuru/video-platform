@@ -167,5 +167,23 @@
   "preview": {
     "video": "previews/slow-push.mp4",
     "poster": "previews/slow-push.jpg"
+  },
+  "review": {
+    "score": 3,
+    "areas": {
+      "finish": 3,
+      "hero": 3,
+      "composition": 3,
+      "type": 2,
+      "colour": 3,
+      "motion": 3
+    },
+    "against": "reference",
+    "reference": "closest library style: print-scroll",
+    "at": "2026-12-19",
+    "notes": [
+      "slow-push only: a photograph of the whole Earth on black, pushed slowly. The essence is one painted picture per shot with clean labels; this is a photo with no labels, a different medium. Signatures two-pictures, reveal-by-light and wide-pan are unseen.",
+      "Converted from the 19 Dec single look score (3) over slow-push@20%|50%|85%, poster; not separately reviewed: composition, colour, motion (given the overall score)."
+    ]
   }
 }

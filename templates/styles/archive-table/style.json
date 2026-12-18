@@ -190,5 +190,23 @@
   "preview": {
     "video": "previews/photo-slide.mp4",
     "poster": "previews/photo-slide.jpg"
+  },
+  "review": {
+    "score": 5,
+    "areas": {
+      "finish": 6,
+      "hero": 3,
+      "composition": 4,
+      "type": 4,
+      "colour": 4,
+      "motion": 5
+    },
+    "against": "reference",
+    "reference": "outside",
+    "at": "2026-12-19",
+    "notes": [
+      "document-mark: a warm sepia desk and a typed memo with a red ring and a handwritten note, readable; but the cool backlit table, the magnifier state change and the catalogue tags of the essence are missing. photo-slide: the archive photos are placeholder bar charts, not archive objects; at 20% a sliding photo covers the title. Captions about 28 px.",
+      "Converted from the 19 Dec single look score (5) over document-mark@20%|50%|85%, photo-slide@20%|50%|85%, poster; not separately reviewed: motion (given the overall score)."
+    ]
   }
 }

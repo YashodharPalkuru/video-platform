@@ -197,5 +197,23 @@
   "preview": {
     "video": "previews/imagery-dive.mp4",
     "poster": "previews/imagery-dive.jpg"
+  },
+  "review": {
+    "score": 6,
+    "areas": {
+      "finish": 5,
+      "hero": 7,
+      "composition": 5,
+      "type": 4,
+      "colour": 5,
+      "motion": 6
+    },
+    "against": "reference",
+    "reference": "outside (it scores 9 on the same areas)",
+    "at": "2026-12-19",
+    "notes": [
+      "imagery-dive at 20/50/85%: analyst-grey city imagery, true to the essence, but red marks the DESCENDING/TARGET status chips as well as the point (two meanings), and the corner instruments are about 20 px at 1080p. range-line at 20/50/85%: a flat navy vector map, not a photograph, which breaks the essence. No orbit or true-colour shot in any clip; the poster is a mid-dive grey frame with no reading. Gap to the reference: it opens on a true-colour orbit and its key frame is a locked time-ring shot with one warm reading; ours shows neither.",
+      "Converted from the 19 Dec single look score (6) over imagery-dive@20%|50%|85%, range-line@20%|50%|85%, poster; not separately reviewed: motion (given the overall score)."
+    ]
   }
 }

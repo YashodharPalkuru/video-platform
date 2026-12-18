@@ -186,5 +186,23 @@
   "preview": {
     "video": "previews/speed-lines-hit.mp4",
     "poster": "previews/speed-lines-hit.jpg"
+  },
+  "review": {
+    "score": 7,
+    "areas": {
+      "finish": 8,
+      "hero": 6,
+      "composition": 5,
+      "type": 4,
+      "colour": 8,
+      "motion": 7
+    },
+    "against": "reference",
+    "reference": "outside",
+    "at": "2026-12-19",
+    "notes": [
+      "speed-lines-hit and panel-page: black ink, dot screentone, speed lines and one red underline: the essence. panel-page at 85%: the camera crops the page so the big line runs off the frame; caption boxes about 20 px; the outline-only sound word is weak.",
+      "Converted from the 19 Dec single look score (7) over speed-lines-hit@20%|50%|85%, panel-page@20%|50%|85%, poster; not separately reviewed: motion (given the overall score)."
+    ]
   }
 }

@@ -99,7 +99,7 @@ function Preview({s, big}: {s: StyleSummary; big?: boolean}) {
 /** The auditor's score (vp styles audit): green from 9, amber from 7, red below. */
 const band = (n: number) => (n >= 9 ? 'good' : n >= 7 ? 'fair' : 'low');
 const Score = ({s}: {s: StyleSummary}) => s.audit ? (
-  <span className={`sty-chip sty-score ${band(s.audit.score)}`} title={s.audit.top ? `Audit ${s.audit.score}/10. First fix: ${s.audit.top}` : `Audit ${s.audit.score}/10: nothing to fix`}>Audit {s.audit.score.toFixed(1)}</span>
+  <span className={`sty-chip sty-score ${band(s.audit.score)}`} title={`Audit ${s.audit.score}/10 (look ${s.audit.look ?? 'not reviewed'}${s.audit.files !== undefined ? `, files ${s.audit.files}` : ''})${s.audit.top ? `. First fix: ${s.audit.top}` : ': nothing to fix'}`}>Audit {s.audit.score.toFixed(1)}</span>
 ) : null;
 
 const Chips = ({s}: {s: StyleSummary}) => (
@@ -158,7 +158,7 @@ function StyleView({id}: {id: string}) {
       </>) : null}
       {s.audit ? (<>
         <h3>Audit: {s.audit.score.toFixed(1)}/10</h3>
-        <p className="muted" style={{margin: 0}}>Mostly the finished look: Claude scores the preview frames by eye, next to a reference video when the channel has one (video-style skill). The rest checks the style's files (vp styles audit {s.id}).{s.audit.look === undefined ? ' Nobody has scored the look yet, so the score stops at 6.' : ''}{s.audit.nearest ? ` Nearest style: ${s.audit.nearest.id} (${Math.round(s.audit.nearest.similarity * 100)}% alike).` : ''}</p>
+        <p className="muted" style={{margin: 0}}>Mostly the finished look: Claude scores the preview frames by eye, next to a reference video when the channel has one (video-style skill). The rest checks the style's files (vp styles audit {s.id}).{s.audit.look === undefined ? ' Nobody has scored the look yet, so the score stops at 6.' : ` Look ${s.audit.look}/10, reviewed ${s.spec.review?.at ?? ''} against ${s.spec.review?.against === 'essence' ? 'the essence' : (s.spec.review?.reference ?? 'a reference')}; files ${s.audit.files}/10 (complete files lift the look by 1 at most; depth and proof are where most files lose points).`}{s.audit.nearest ? ` Nearest style: ${s.audit.nearest.id} (${Math.round(s.audit.nearest.similarity * 100)}% alike).` : ''}</p>
         <div className="sty-audit">{s.audit.categories.map((c) => (
           <div key={c.id} className="sty-audit-row">
             <div className="row" style={{gap: 8, alignItems: 'baseline'}}>{c.id === 'look' && s.audit?.look === undefined ? <span className="sty-chip sty-score">n/a</span> : <span className={`sty-chip sty-score ${band(c.score)}`}>{c.score.toFixed(1)}</span>}<b>{c.title}</b><span className="muted mono sm">{c.id === 'look' ? '70% of the score' : `weight ${c.weight}`}</span></div>

@@ -193,5 +193,23 @@
   "preview": {
     "video": "previews/cutaway-callouts.mp4",
     "poster": "previews/cutaway-callouts.jpg"
+  },
+  "review": {
+    "score": 5.5,
+    "areas": {
+      "finish": 6,
+      "hero": 3,
+      "composition": 6,
+      "type": 4,
+      "colour": 4,
+      "motion": 5.5
+    },
+    "against": "reference",
+    "reference": "outside",
+    "at": "2026-12-19",
+    "notes": [
+      "cutaway-callouts: navy grid and white outline, but the engine is a row of boxes, not a true-to-size line drawing, with no section cut or lift; amber marks the callout numbers and a spec value (two meanings, no one path). spec-sheet: generic stat cards; card captions about 18 px. Clean and readable at hero size.",
+      "Converted from the 19 Dec single look score (5.5) over cutaway-callouts@20%|50%|85%, spec-sheet@20%|50%|85%, poster; not separately reviewed: motion (given the overall score)."
+    ]
   }
 }

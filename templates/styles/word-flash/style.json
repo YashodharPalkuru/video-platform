@@ -190,5 +190,23 @@
   "preview": {
     "video": "previews/word-cuts.mp4",
     "poster": "previews/word-cuts.jpg"
+  },
+  "review": {
+    "score": 5,
+    "areas": {
+      "finish": 5,
+      "hero": 3,
+      "composition": 5,
+      "type": 6,
+      "colour": 3,
+      "motion": 6
+    },
+    "against": "reference",
+    "reference": "outside",
+    "at": "2026-12-19",
+    "notes": [
+      "word-cuts and word-stack: huge single words that fill the frame with hard cuts, so the editing idea is there. But the frames are yellow, black and white with no red, and no geometric spaces or flat figures; the extended letters touch the frame edges.",
+      "Converted from the 19 Dec single look score (5) over word-cuts@20%|50%|85%, word-stack@20%|50%|85%, poster; not separately reviewed: finish (given the overall score)."
+    ]
   }
 }
