@@ -30,27 +30,59 @@ Write the story as places and chapters: each place is one set with its own light
   flame flicker is a sum of fixed sines, not random.
 
 ## The look
-- Two temperatures: one large ambient key (cold night, pale noon, dusty dusk) against small warm practical lights.
-  The practicals carry the story.
-- The darkest value is a warm ink, never pure black. Each place has its own fog colour, so a cut to a new place reads
-  at once.
-- The hero wears one saturated colour no set uses, so the tiny sprite is found in a wide.
-- Interface: one metal (gold) and one paper white on a dark translucent plate. Chapter cards in the inscriptional
-  capital face; narration subtitles in the serif, low and centred.
-- Spoken lines by a character go in a dialogue box with a name plate, typed over most of the line, with a soft chime
-  on entry. Narration goes in the subtitle band.
+- **Essence.** A miniature world on a tabletop, seen from high above through a narrow band of focus, where flat
+  stepped pixel sprites stand in a smoothly lit, fogged set. Light is the subject: who lit what, and when.
+- **What it is not.** It is not a flat side-scrolling platform game (no side-on camera, no parallax strips, no score
+  counter) and not a voxel block world (characters are flat cut-outs, never cubes). It is also not a smooth vector
+  cartoon: sprites only ever change by stepped drawings.
+- **Two temperatures.** One large ambient key, usually `night` (#1c2840) or a pale noon, against small warm practicals
+  in `lamp` (#ffb85a). The practicals carry the story. Each place has its own `fog` (#56688a by default, tinted per
+  place), so a cut to a new place reads at once.
+- **Set materials.** `stone` (#8a8478) for walls, wells and paths, `wood` (#6b4a32) for doors, stalls, carts and roofs'
+  beams; both as pixel textures at one density. The darkest value is `ink` (#1d1512), a warm near-black, never pure
+  black; it is also the one-pixel outline on every sprite.
+- **The accent.** `accent` (#e0405a) is the hero's costume and means only "the hero": one accent, one meaning. No set,
+  prop or interface uses it, so the tiny sprite is found in any wide.
+- **Interface.** `uiPlate` (#120f14) at 80% is the dark translucent plate under every box; `uiMetal` (#d6b46a) is its
+  gold frame and the chapter card's rule; `uiPaper` (#f4ecdc) is all interface text.
+- **Type, sizes per role at 1080p.** Chapter card title: Marcellus SC 96-120 px. The name plate on a dialogue box:
+  Marcellus SC 40 px. Dialogue text: Spectral 52 px. Narration subtitle: Spectral 48 px, low and centred. Map place
+  names: Marcellus SC 44 px. Telugu and Devanagari in Noto Sans at the same sizes.
+- **Composition.** In a wide the hero is a speck about a tenth of the frame tall but always inside the focus band;
+  close, about a fifth. Spoken lines by a character go in the dialogue box, typed over most of the line, with a soft
+  chime on entry; narration goes in the subtitle band.
 
-## Motion rules
-- Sprites step (walk 4 frames at 8 fps, idle 2 frames, poses cut instantly); camera, lights, fog, particles and focus
-  move smoothly every frame.
-- A light's level drives its glow, its brightness on the set and its shadow together.
-- The camera never goes to eye level. Paths are smooth with no overshoot; focus follows the subject every frame.
-- The set never moves; only an impact shakes it.
+## Motion
+- Sprites step: walk 4 drawings at 8 fps, idle 2 drawings at 2 fps, poses cut instantly with no in-between.
+- Camera, lights, fog, particles and focus move smoothly every frame, never above 0.15 of the frame a second; the
+  walker's pace (about 0.08 a second) sets the tempo of every track.
+- A light comes up over 0.5 s, and its level drives its glow, its brightness on the set and its shadow together.
+- Focus hand-overs take 0.8 s; a landed shot holds at least 1.5 s, a chapter card 2.5 s.
+- The camera never goes below 35° above the floor; paths are smooth with no overshoot.
+- The set never moves; only an impact shakes it (4 px for 0.3 s).
+
+## Sound
+- **Sync.** A footstep on every walk frame that touches down, heard on its surface; a small bell each time a light
+  comes on; a chime as a dialogue box opens and a tiny tick per typed word; thunder 1 s after a flash.
+- **Mix.** Folk ensemble (flute, veena or sitar, hand drum, bells) or storybook chamber music, about 12 dB under the
+  narration and 15 dB under a typed dialogue line. The finale's first lamp is the loudest bell of the video.
+- **Silence.** One bed per place (crickets, a market murmur, rain on tiles, a temple courtyard), crossfaded over 1 s.
+  Before the biggest reveal the music drops out for 1 s and only the place's bed stays.
+
+## As a guest scene
+- Use it for one story moment inside another style's video: a day in a village, a journey shown as a game map. About
+  6-10 s.
+- In: the host shot pulls back and becomes a tiny set on a tabletop, then the camera dives in; or a dialogue box types
+  over the host shot and the world behind it turns into the set. Out: rise to the top-down map, which flattens into
+  the host's next picture, or close the dialogue box. Fog, the gold interface and the accent never leak into host shots.
 
 ## Hard rules
 - On screen: only words and numbers from the shot's line or facts.md.
-- Text ≥ 40 px (subtitles and dialogue 48 px or more); nothing outside the frame; the dialogue box and subtitles never
-  both on screen.
+- Text at least 40 px (subtitles and dialogue 48 px or more); meaningful lines (the dialogue frame, the card rule)
+  at least 6 px.
+- Nothing off screen: sprites that matter, boxes and labels stay inside the frame's 5% safe area; the dialogue box and
+  subtitles are never both on screen.
+- One accent, one meaning: the hero's colour belongs to the hero only.
 - Telugu and Hindi text in Noto Sans Telugu / Noto Sans Devanagari, inside the same metal-and-plate UI. Typewriter
   reveal goes by whole grapheme clusters (a Telugu syllable with its vowel sign appears at once), never by code point.
 - Indian places and people done right: real roof shapes, courtyards, wells, temple towers, market stalls, rice fields;
@@ -61,8 +93,25 @@ Write the story as places and chapters: each place is one set with its own light
 
 ## Pitfalls
 - A light placed inside a sprite burns it white: move it slightly toward the camera.
-- Fog hiding a distant glow the story needs.
-- Too much detail in sprites: at 40 px a figure is a silhouette, a costume colour and a pose.
+- Fog hiding a distant glow the story needs: thin the fog along that sight line only.
+- Too much detail in sprites: at 40 px a figure is a silhouette, a costume colour and a pose; cut the rest.
+- A flat side-on scene with no depth: put the set in three.js, look down, add a focus band and fog layers.
+- A dark blob in the foreground of a wide: keep near props out of the bottom fifth, or light them.
+
+## Demo film
+A 48 s piece: one evening in a village the day its lamps first came on, the signatures spent in order. Render under
+`demo/` when built.
+
+| Time | Shot | Signature | What lands |
+|---|---|---|---|
+| 0-4 s | Top-down map of the village at dusk; chapter card "Evening" lands, the set lights behind it | chapter-card | the title in Marcellus SC, held 2.5 s |
+| 4-9 s | Tilt into three-quarter view; push onto the hero (accent costume) by a well | establish | the hero's name on a dialogue plate |
+| 9-16 s | The hero walks the lane carrying an oil lamp; it dims as the oil runs low, gutters, then flares | carried-light | "two hours of oil a night" |
+| 16-21 s | Inside the school room, sprites in the cold key; a switch, the bulb comes up, shadows swing | shadows-swing | the bell, held 2 s |
+| 21-25 s | Rise to the wide, the hero small by the school | context | the focus hands over to the school |
+| 25-33 s | Locked wide; windows light one by one across the village, speeding up | lights-one-by-one | "forty houses" on the last light |
+| 33-40 s | Near-still wide; flames and bulbs side by side, fog warmed, dust in a light shaft | breath | no text, the courtyard bed |
+| 40-48 s | Chapter card "Morning"; the set dims, the hero's window is the last light out | section | end card on the plate |
 
 ## Kit
 Kit: coming (templates/styles/pixel-diorama/kit/).

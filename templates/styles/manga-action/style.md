@@ -63,29 +63,60 @@ Topic → Facts → Story → Shots → **Images** → Voice → Soundtrack → 
   `templates/styles/comic/kit/time.tsx`).
 
 ## The look
-- Warm paper (never pure white), near-black ink, one spot colour on one subject and the marks that point at it.
-- Panel borders thick and solid with mitred corners; gutters of paper; most panels have one edge slanted a few
-  degrees. A dashed border means an empty panel still to be filled.
-- Light is drawn by removing dots (white wedges, white stars), never by adding grey.
-- A figure or object breaking out of its panel gets a paper rim and a thin ink outline.
-- Lettering: sound effects big, rotated, outlined in ink and paper, slammed one letter at a time; narration in paper
-  boxes with an offset ink shadow; speech in oval balloons with a tail to the mouth; shouts in the heavy display face.
-- Telugu and Hindi: narration, balloons and shouts in Noto Sans Telugu / Noto Sans Devanagari (heaviest weight for
-  shouts), horizontal lines. Sound effects may be Telugu or Hindi onomatopoeia (ఢాం, ధఢ, धड़ाम) slammed by whole
-  syllables, never split inside a cluster.
+- **Essence.** Only ink and paper, greys made of dots, and one spot colour; a new panel inking in is the cut, and the
+  lettering is drawn, slammed and alive.
+- **What it is not.** It is not the coloured-ink Comic book page (no full colour, no calm object explainer, no dark
+  page) and not an anime-style colour cartoon (no cel colour, no soft gradients, no glow). It is also not a motion
+  graphic with manga fonts: without inked drawings of characters it is the wrong style.
+- **Paper and ink.** `paper` (#f2efe6) is warm, never pure white; `ink` (#131313) is every line, solid black and dot.
+  Every grey is a dot screen or hatching of ink on paper; light is drawn by removing dots (white wedges, stars).
+- **Beyond the page.** `desk` (#2b2926) is the dark surface seen only when the camera pulls back past the page's edge
+  (a whole spread, a volume's spine).
+- **The accent.** `accent` (#ef3d22), the spot colour, belongs to one subject (the hero object, or the hero's one item)
+  and the marks that point at it, and means only "this is the thing the story is about": one accent, one meaning. It
+  never goes on lettering, effects or other clothes. The channel's brand colour may replace the hue, never the rule.
+- **Panels.** Borders thick and solid (10-14 px) with mitred corners; gutters of paper; most panels have one edge
+  slanted 3-6°. A dashed border means an empty panel still to be filled. A figure breaking out of its panel gets a
+  paper rim and a 6 px ink outline.
+- **Type, sizes per role at 1080p.** Sound effects: Anton or the heaviest Indic weight, 180-320 px, rotated,
+  outlined in ink and paper. Shouts in balloons: Anton 72-96 px. Speech in oval balloons: Noto Serif 48 px, tail to the
+  mouth. Narration in paper boxes with an offset ink shadow: Noto Serif 44 px. Titles: Anton 140 px. Telugu and Hindi
+  in Noto Sans Telugu / Noto Sans Devanagari at the same sizes (heaviest weight for shouts), horizontal lines. Sound
+  effects may be Telugu or Hindi onomatopoeia (ఢాం, ధఢ, धड़ाम) slammed by whole syllables, never split inside a
+  cluster.
 
-## Motion rules
-- Panel ink-in: a quick wipe in reading order, content slammed in from that side and settled in about a fifth of a
-  second.
-- Every hit gets a short decaying shake. Section cuts get a two-frame impact frame.
+## Motion
+- Panel ink-in: a 0.2 s wipe in reading order (left to right, top to bottom), content slammed in from that side with
+  a 15% overshoot, settled in 0.2 s.
+- Tempo comes from the beat at 120-140 bpm: fast stretches open one panel per beat, calm stretches one big panel per
+  bar with a slow push. The camera may reach 0.3 of the frame a second; lettering being read never moves.
+- A panel with lettering holds at least 1.5 s; no panel sits with nothing alive for more than 2 s.
+- Every hit gets a 6-10 px shake decaying over 0.25 s. Section cuts get a two-frame impact frame.
+- Lines and lettering boil 8-12 times a second; drawings never boil. Stopping the boil is itself an event: time freezes.
 - Performance comes from new drawings in new panels, not from sliding parts of a drawing. Inside a panel: a slide-in,
   a bob, a sweat drop, a sparkle, a dot shading wipe.
-- Stopping the boil is itself an event: time freezes.
+
+## Sound
+- **Sync.** An ink-brush swish on every panel ink-in; a hit on each slammed syllable of a sound effect; panels open on
+  downbeats; heartbeats under anticipation panels; a metallic glint on the hero object's sparkle.
+- **Mix.** Driving rock for montage, or a quieter cue under narration; music about 8 dB under the voice and ducked
+  under every spoken line. The biggest hit is the loudest moment of the video.
+- **Silence.** A true half-second of silence after the biggest hit, into the quiet panel; the first sound after it is
+  a single breath or footstep.
+
+## As a guest scene
+- Use it for one charged moment inside another style's video: the decision, the launch, the hit. About 4-8 s.
+- In: the host shot freezes, drains to ink and dots, and a panel border draws around it as the page appears; or the
+  host's hero object leaps out with a paper rim onto a manga page. Out: push into the last panel until it fills the
+  frame, an impact frame, and the host shot is back. Dots, boil and the spot colour never stay in host shots.
 
 ## Hard rules
 - On screen: only words and numbers from the shot's line or facts.md.
-- Text ≥ 40 px for narration, balloons and labels; sound effects far larger. Lettering never covers a face and never
-  leaves the frame; text that must be read during a push is set in screen space.
+- Text at least 40 px for narration, balloons and labels; sound effects far larger.
+- Panel borders and outlines at least 6 px; speed and focus lines are texture and may be thinner.
+- Nothing off screen: lettering, titles and the hero stay inside the frame's 5% safe area at every moment of a push;
+  text that must be read during a push is set in screen space. Lettering never covers a face.
+- One accent, one meaning: the spot colour is the one subject.
 - No grey from transparency: fade by wiping.
 - No real people's likenesses, no existing characters, no brand logos.
 
@@ -93,6 +124,25 @@ Topic → Facts → Story → Shots → **Images** → Voice → Soundtrack → 
 - Inner counters of slammed letters filling with ink: keep the paper stroke wide.
 - Sound effects and narration fighting for one corner: plan lettering positions per shot.
 - A blank page for the silence beat: the quiet panel always shows the subject at rest.
+- Speed lines and words with no drawn characters: generate and ink the characters first; without them it is not this
+  style.
+- A big line cut off at the panel edge, or a first frame half empty: measure lettering and fill the page.
+
+## Demo film
+A 40 s piece on a student's first robot entering a school contest, the signatures spent in order. Render under
+`demo/` when built.
+
+| Time | Shot | Signature | What lands |
+|---|---|---|---|
+| 0-4 s | Title page: the student full figure holding the robot (red spot on its eye); pull back to page one | establish | the title, 140 px |
+| 4-9 s | Page pans left to right: wires, solder, the robot's arm moving | cause | a narration box, 44 px |
+| 9-13 s | One panel of the arm swinging splits 2, 4, 8 on the beat | panel-burst | the last cell's "VRRR" slams |
+| 13-17 s | Ready, action, close-up of the hand on the switch; the boil stops | anticipation-three | three heartbeats, then freeze |
+| 17-19 s | Crash push, inverted impact frame, the robot's eye lights red | punchline | "ఢాం" slammed by syllable |
+| 19-22 s | Wide quiet panel: the student alone in the hall, bare page | quiet-panel | half a second of silence |
+| 22-30 s | The team's panels; gutters shrink until it is one double-page picture | spread-merge | the result, slammed on the downbeat |
+| 30-36 s | Two panels, the robot before and after the fix, one thing changed | compare | held 1.5 s each |
+| 36-40 s | Pull back past the page to the desk; last panel left with a dashed border | context | "to be continued" box |
 
 ## Kit
 Kit: coming (templates/styles/manga-action/kit/).

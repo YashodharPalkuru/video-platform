@@ -44,50 +44,50 @@
     "rock": "#b0aaa4",
     "roof": "#e2806a",
     "wall": "#f6eee2",
-    "glow": "#ffcc70",
+    "accent": "#ffcc70",
     "textShadow": "#2a3a5a"
   },
   "fps": 30,
   "camera": {
     "establish": {
       "move": "pull",
-      "how": "Flat zoom out from one tile until the whole island floats in its sky"
+      "how": "A 4 s flat zoom out from one tile (frustum about 3 tiles wide) until the whole island floats in its sky at about half the frame width, so the world is shown whole before it changes"
     },
     "focus": {
       "move": "push",
-      "how": "Flat zoom in on one piece as it lands with a bounce and a splash ring"
+      "how": "A 2 s flat zoom in until one piece is about a third of the frame height, timed so it lands with its bounce and splash ring on the word that names it"
     },
     "reveal": {
       "move": "locked",
-      "how": "Locked wide; the new thing rises from the sea or drops and stacks into place, every piece on its own note"
+      "how": "Locked wide; the new thing rises from the sea or drops and stacks into place over 2-4 beats, every piece on its own note, so the building itself is the reveal; hold 1.5 s on the finished piece"
     },
     "context": {
       "move": "pull",
-      "how": "Pure zoom out until the world is a speck among other worlds"
+      "how": "A 3-4 s pure zoom out (about tenfold) until the world is a speck among other worlds, so one place is seen in its whole"
     },
     "cause": {
       "move": "pan",
-      "how": "Side-on truck following a mover (a boat, a cart, a bus) across the frame, never towards the lens"
+      "how": "A side-on truck at the mover's speed (at most 0.1 of the frame a second) following a boat, a cart or a bus across the frame, never towards the lens, so the eye rides from the cause to where it arrives"
     },
     "compare": {
       "move": "locked",
-      "how": "Locked three-quarter wide with two islands or two halves of one, held while they change"
+      "how": "Locked three-quarter wide with two islands or two halves of one, held at least 3 s while they change, so the difference grows side by side"
     },
     "count": {
       "move": "locked",
-      "how": "Locked wide; trees, houses or lamps pop up one per spoken number"
+      "how": "Locked wide; trees, houses or lamps pop up one per spoken number, one beat apart (about 0.5 s), so every one is counted and heard"
     },
     "punchline": {
       "move": "crash",
-      "how": "A fast zoom to one final piece landing with the biggest bounce and splash"
+      "how": "A 0.5 s zoom in to one final piece landing with the biggest bounce (40% overshoot) and splash; once a video, only for the last piece the story builds to"
     },
     "breath": {
       "move": "drift",
-      "how": "Slow turntable of the finished world; mills turn, boats bob, no new pieces"
+      "how": "A slow turntable of the finished world, about 10° over 5 s; mills turn, boats bob, no new pieces, so the viewer looks at what was built"
     },
     "section": {
       "move": "tilt",
-      "how": "Raise the view to a high map angle while the sun sweeps and recolours every facet for the new part"
+      "how": "A 2 s raise of the view to a high map angle while the sun sweeps and recolours every facet, so the viewer knows a new part (a new time) begins"
     }
   },
   "feel": {
@@ -96,7 +96,7 @@
     "hold": 1.5,
     "zoom": "eased",
     "minLine": 6,
-    "notes": "Calm camera, springy arrivals. Pieces rise with an overshoot and settle, drop with a squash, pop with a small spring. Growth sits on the music grid: one piece per beat slot, faster by density, not tempo. The projection never changes."
+    "notes": "Calm camera, springy arrivals. The camera never runs faster than 0.15 of the frame a second and usually glides at a third of that. Pieces rise in about 0.4 s with a 20% overshoot and settle in 0.2 s; drops fall in 0.3 s and squash 15% on landing; pops grow from nothing with a 25% overshoot. Growth sits on the music grid at 100-120 bpm: one piece per beat slot, faster by filling eighth-note slots, never by raising the tempo. A finished build holds at least 1.5 s. Life keeps going between arrivals, so the frame is never fully still. The projection never changes."
   },
   "transitions": [
     {
@@ -113,9 +113,9 @@
     }
   ],
   "sound": {
-    "sfx": "A bubble and splash for rising tiles, a wooden knock for floors, a ceramic clack for roofs, a glass tink for lamps, a low hum when something switches on",
-    "instruments": "Marimba, kalimba, wood blocks, bells, vibraphone, celesta, a soft pad; pentatonic so any order of notes sounds right; no piano or strings",
-    "ambience": "Soft water, distant birds, wind; crickets at night"
+    "sfx": "Every arrival lands on its own pitched note in time with the beat: a bubble and splash as a tile breaks the water, a wooden knock for each floor, a ceramic clack on each roof, a glass tink for each lamp, a low hum when something switches on",
+    "instruments": "Marimba, kalimba, wood blocks, bells, vibraphone, celesta, a soft pad; pentatonic so any order of notes sounds right; no piano or strings. Music about 10 dB under the voice; the arrival notes sit 4 dB above the music bed; the punchline piece is the loudest note of the video",
+    "ambience": "Soft water, distant birds, wind; crickets at night. Before the final piece, a 1 beat rest where the music stops and only the water stays"
   },
   "variation": [
     "the world: island, village, farm, factory floor, a planet",
@@ -126,12 +126,14 @@
     "ending: one last piece landing, the world packing itself away, or dawn flooding the world"
   ],
   "pitfalls": [
-    "Perspective or a horizon: the lens is flat isometric and the distance melts into the sky gradient",
-    "Textures, outlines or pure black: flat colour per facet, shadows and seams are the only darks",
-    "Two pieces landing on the same beat: each gets its own note",
-    "Smooth rounded shading: every facet is flat",
-    "The camera too close for its zoom so the bottom of the frame shows under the sea",
-    "A copy-paste Western town for an Indian story: tiled sloping roofs, palm and neem trees, a temple tank, paddy fields"
+    "Perspective or a horizon: keep the lens flat isometric and melt the distance into the sky gradient",
+    "Textures, outlines or pure black: use flat colour per facet, and let shadows and seams be the only darks",
+    "Two pieces landing on the same beat: give each its own note and slot",
+    "Smooth rounded shading: keep every facet flat-shaded",
+    "The camera too close for its zoom so the bottom of the frame shows under the sea: keep it at least three frustum heights away",
+    "A copy-paste Western town for an Indian story: build tiled sloping roofs, palm and neem trees, a temple tank, paddy fields",
+    "A flat slab island under flat light: build hex columns of different heights and use a low key light with shadows",
+    "Labels colliding (one tag over another): one tag per piece, placed clear of the others, or drop the extra tag"
   ],
   "uses": [
     "video",
@@ -155,7 +157,7 @@
         "reveal",
         "count"
       ],
-      "how": "Tiles rise, floors stack and trees pop, one per beat slot, each with its own note; a later sweep replays them as a tune"
+      "how": "0-1 s an empty tile on calm water; 1-5 s tiles rise, floors stack and trees pop, one per beat (0.5 s), each on its own note, filling eighth-note slots in the last bar to speed up; 5 s the last piece lands as its name is said; 5-6.5 s a light sweep across the world replays the notes as a tune"
     },
     {
       "id": "light-as-clock",
@@ -164,7 +166,7 @@
         "section",
         "breath"
       ],
-      "how": "The camera stays still while the sun sweeps; shadows move and every facet recolours"
+      "how": "Camera locked. 0-1 s morning key, cool sky; 1-5 s the sun sweeps about 120°, shadows swing and every facet recolours through noon to dusk; 5-6 s night falls and the world desaturates; 6-7 s the first window lights in the accent; hold 1.5 s"
     },
     {
       "id": "one-among-many",
@@ -173,7 +175,7 @@
         "context",
         "punchline"
       ],
-      "how": "One object fills the frame, then a pure zoom out turns the world into a speck among many"
+      "how": "0-1.5 s one object fills the frame; 1.5-5 s a pure zoom out, about tenfold, the world shrinking to a speck; 5-6 s other worlds fade up out of the sky gradient around it; on the number spoken, the first world's lamp blinks once; hold 2 s"
     },
     {
       "id": "lights-in-the-dark",
@@ -182,7 +184,7 @@
         "count",
         "cause"
       ],
-      "how": "Night desaturates the world; warm windows and lamps switch on one by one, the only bright things"
+      "how": "0-1 s night desaturates the world; 1-5 s warm windows and lamps switch on one by one, one per beat with a glass tink, outward from the first; 5 s the last one lands on the spoken total; hold 2 s with the accent lights the only bright things"
     }
   ],
   "library": {
