@@ -54,7 +54,7 @@ shots.json, with an `"intent"` so the guest's camera grammar picks the move.
 
 ## Library scenes
 
-The video kit (design-studio `packages/video/src/video-core/styles`, published as `@studio/video-core/styles` from 0.11.0) draws 24 styles with two signature scenes each. A shot uses one with `library`:
+The video kit (design-studio `packages/video/src/video-core/styles`, published as `@studio/video-core/styles` from 0.11.0) draws 24 styles with two signature scenes each. From 0.12.0 every library scene carries its style's finish (grain, paper, light, glow, a slow camera drift) and takes `props.hero`, a real or generated picture of the shot's object that the scene grades to the style (thermal, hologram, blueprint...). A shot uses one with `library`:
 
 ```json
 {"id": "s04", "line": "...", "intent": "count", "style": "chart-story", "scene": "s04-bars",
