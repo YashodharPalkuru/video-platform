@@ -59,8 +59,9 @@ style serves it. Work in the platform repo (the folder with `templates/styles/`)
 ## MAKE: a new style (stop after each "you pick": offer 3 options, recommend one)
 1. **Gallery first** (auto). `vp styles` and `vp styles suggest "<what the owner wants it for>"`. If a style already
    does it, say so and offer to improve that one (AUDIT) instead. Near-duplicates cost the library more than they add.
-   The `lemo-opuscar` plugin, if installed on the owner's computer, may be read for ideas and used for the owner's own
-   films. Its docs are CC BY-NC: never copy its text, names or code into the platform or a channel, and never ship it.
+   An outside style plugin, if installed on the owner's computer, may be read for ideas and used for the owner's own
+   films. Its docs are non-commercial: never copy its text, names or code into the platform or a channel, never name
+   it, and never ship it.
 2. **Essence** (you pick). 3 one-sentence essences, each a different picture and medium. From the owner's words, a
    reference they describe, or a mix of two of our styles ("chart-story's pencil on metro-map's network").
 3. **Render mode** (you pick, often 1-2 real options): code, images or hybrid, with the reason (people? textures?).
@@ -125,9 +126,22 @@ The owner gives a link or a file, or names a study the channel already has (`sty
      characters, not placeholder shapes), **composition** (frame filled with intent, no half-empty frames), **type**
      (40 px at 1080p, contrast, nothing over busy art), **colour** (palette, one accent with one meaning), **motion**
      (moves with a purpose, holds, continuity). The look score is your overall judgement, not an average.
-   - Anchors (calibrated 19 Dec against references): 3-4 = demo (primitives, empty frames, broken object);
-     5 = clean but placeholder hero, sparse; 7 = convincing medium, readable, missing a story layer; 9+ = you could not
-     tell it from a finished channel video. Be as strict as a viewer: a 9 needs proof on the frames, not in the spec.
+   - **Score the reference first**, with the same areas, so the scale has a top: a finished film in that look is the
+     9 (calibrated 19 Dec: a finished 45 s title film scored finish 9, hero 8, composition 9, type 9, colour 9,
+     motion 8). Then score ours by how far each area falls short of it. With no reference, imagine the best finished
+     channel video in that look as the 9.
+   - What each area asks (the gaps the calibration found):
+     | Area | 9 (finished) | 5 | 3 (demo) |
+     |---|---|---|---|
+     | finish | a real medium: paper grain, torn or printed edges, light, depth | grain and vignette over clean vectors | flat vector fills |
+     | hero | detailed objects, characters with poses doing the action | clean but generic (a silhouette avatar, a box) | primitives, a broken or unreadable object |
+     | composition | full frame, fore/mid/back layers, type and picture locked together | one object centred, half the frame empty | mostly empty, things overlap by accident |
+     | type | type is part of the picture (set piece, cut, printed), readable at 40 px | clean labels, some under 40 px | small, low contrast, or on top of busy art |
+     | colour | a named set of inks used with intent, one accent with one meaning | right ground and accent, narrow range | off-palette or muddy |
+     | motion | moves carry the story (a character crosses the title), holds land | moves are clean but decorative | jitter, dead holds, or nothing moves |
+   - Judge each frame as a frame: a 5 s library scene is not marked down for being shorter than a film, but it is
+     marked down for showing less in each frame. The look score is your overall judgement, not an average; 3-4 is a
+     demo, 5 clean but placeholder, 7 convincing but missing a layer, 9 as good as the reference.
    - Save it in style.json `review` {score, areas, against, reference (what it was, in plain words), at (date), notes
      (at most 3, each naming the frame and the fix)}. Then `vp styles audit <id>` again.
 3. **Report** to the owner: the overall score, the look and file scores, and at most 5 changes, biggest gain first, each in plain
