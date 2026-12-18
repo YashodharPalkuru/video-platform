@@ -2,11 +2,15 @@
  * Example videos → the channel's style guides (run inside a channel folder).
  *   vp style add <youtube-url | file.mp4> [--id name] [--lang en] [--remove-source]   study one video: style/<id>/style.md
  *   vp style youtube                                               the owner's own channel → style/youtube-channel.md
+ *   vp style measure <file.mp4> [--id name]                       the deep measures alone, on a local file: style/<id>/
  *   vp style list
  *
  * `add` downloads the video (yt-dlp, 720p at most), makes contact sheets (ffmpeg), takes the transcript from its
- * captions or Whisper on this computer, measures its pace (vp film --clip), and asks Claude (read-only, the owner's
- * plan) for a style guide. The downloaded video is deleted afterwards: only the notes, sheets and transcript stay.
+ * captions or Whisper on this computer, measures its pace (vp film --clip) and the deep parts a style needs
+ * (cli/style-measure.ts: shot lengths, camera moves with speeds, holds, text sizes in px, palette with roles, sound sync
+ * points, silences and loudness, candidate signatures as timed recipes, reference frames for the look review; written
+ * to measure.json + measure.md, the same sections as the `vp styles new` scaffold), and asks Claude (read-only, the
+ * owner's plan) for a style guide. The downloaded video is deleted afterwards: only the notes, sheets and transcript stay.
  * Studying a video is for the owner's own learning; the guide says what to borrow and what never to copy.
  */
 import {spawnSync} from 'node:child_process';
@@ -18,6 +22,8 @@ import {apiFor} from './youtube-session';
 import {claudeStatus} from '../src/studio/setup';
 import {claudeOnce, markdownFrom, styleGuidePrompt} from '../src/studio/onboard';
 import {cleanTranscript, dictationStatus, transcribe} from '../src/studio/dictation';
+import {measureStudy} from './style-measure';
+import {studySections} from '../src/styles/scaffold';
 
 const ROOT = process.cwd();
 const STYLE = join(ROOT, 'style');
@@ -107,10 +113,18 @@ async function add(src: string) {
   // pace: the measured numbers, kept so `vp styles new --from-study` can copy them into a platform style's notes.
   writeFileSync(join(dir, 'source.json'), JSON.stringify({title: info.title, channel: info.channel ?? info.uploader, url: info.webpage_url ?? (isUrl ? src : undefined), seconds: Math.round(dur), frameEvery: every, ...(pace && Object.keys(pace).length ? {pace} : {}), studiedAt: new Date().toISOString()}, null, 1) + '\n');
 
-  // 5. Claude writes the guide; the video goes.
+  // 5. The deep measures (shots, camera, palette, text, sound, candidate signatures, reference frames) while the
+  // video is still here; a failure leaves the study without them, never stops it.
+  let deep: string | undefined;
+  try {
+    const sec = studySections(measureStudy(video, dir));
+    deep = Object.entries(sec).flatMap(([k, ls]) => ls.map((l) => `  ${k}: ${l}`)).join('\n');
+  } catch (e) { console.log(`  (no deep measures: ${(e as Error).message})`); }
+
+  // 6. Claude writes the guide; the video goes.
   console.log('Claude is studying the sheets and the transcript…');
   const answer = await claudeOnce(claude(), styleGuidePrompt({dir, title: info.title ?? id, url: isUrl ? src : undefined, channel: info.channel ?? info.uploader, seconds: dur,
-    sheets: sheets.map((x) => `${x} (frames every ${every} s)`), transcript: !!transcript, measures}), ROOT, [dir]).catch((e) => die((e as Error).message));
+    sheets: sheets.map((x) => `${x} (frames every ${every} s)`), transcript: !!transcript, measures, deep}), ROOT, [dir]).catch((e) => die((e as Error).message));
   const link = info.webpage_url ?? (isUrl ? src : '');
   writeFileSync(join(dir, 'style.md'), `# Style guide: ${info.title ?? id}\n\n${link ? `${link}\n\n` : ''}${markdownFrom(answer)}\n`);
   rmSync(video, {force: true});
@@ -132,9 +146,19 @@ async function youtube() {
   console.log(`✓ style/youtube-channel.md (${c.recent.length} recent videos)`);
 }
 
-if (cmd === 'add') { const src = rest.find((x, i) => !x.startsWith('--') && !(['--id', '--lang'].includes(rest[i - 1] ?? ''))); await add(src ?? die('usage: vp style add <youtube-url | file.mp4> [--id name]')); }
+/** The deep measures alone, on a local file (no download, no Claude): style/<id>/measure.json + measure.md + frames/. */
+function measure(src: string) {
+  if (!existsSync(src)) die(`no such file: ${src}`);
+  const dir = join(STYLE, arg('id') ?? slugOf(basename(src, extname(src))));
+  mkdirSync(dir, {recursive: true});
+  try { measureStudy(resolve(src), dir); } catch (e) { die((e as Error).message); }
+  console.log(`✓ ${dir}/measure.json + measure.md (+ frames/). Next: vp styles new <id> --from-study ${dir} in the platform repo`);
+}
+
+if (cmd === 'measure') { const src = rest.find((x, i) => !x.startsWith('--') && rest[i - 1] !== '--id'); measure(src ?? die('usage: vp style measure <file.mp4> [--id name]')); }
+else if (cmd === 'add') { const src = rest.find((x, i) => !x.startsWith('--') && !(['--id', '--lang'].includes(rest[i - 1] ?? ''))); await add(src ?? die('usage: vp style add <youtube-url | file.mp4> [--id name]')); }
 else if (cmd === 'youtube') await youtube().catch((e) => die((e as Error).message));
 else if (cmd === 'list' || !cmd) {
   const ids = existsSync(STYLE) ? readdirSync(STYLE).filter((d) => existsSync(join(STYLE, d, 'style.md'))) : [];
   console.log(ids.length ? ids.map((d) => `style/${d}/style.md`).join('\n') : 'no style guides yet: vp style add <youtube-url>');
-} else die('usage: vp style add <youtube-url | file> | youtube | list');
+} else die('usage: vp style add <youtube-url | file> | measure <file> | youtube | list');

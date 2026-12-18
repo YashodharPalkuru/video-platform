@@ -104,19 +104,26 @@ words, characters or branding. Keep any rule from the current instructions that 
 Return ONLY a \`\`\`markdown block with the body of the "How this channel explains" section (no top-level heading).`;
 
 /** STYLE_GUIDE: Claude studies one example video from its contact sheets, transcript and measures. */
-export const styleGuidePrompt = (o: {dir: string; title: string; url?: string; channel?: string; seconds?: number; sheets: string[]; transcript: boolean; measures?: string}) => `STYLE_GUIDE
+export const styleGuidePrompt = (o: {dir: string; title: string; url?: string; channel?: string; seconds?: number; sheets: string[]; transcript: boolean; measures?: string; deep?: string}) => `STYLE_GUIDE
 Study an example video the owner wants their channel to learn from, and write a style guide for it.
 
 Video: ${o.title}${o.channel ? ` (by ${o.channel})` : ''}${o.url ? `, ${o.url}` : ''}${o.seconds ? `, ${Math.round(o.seconds)} s` : ''}
 Folder: ${o.dir}
 - Contact sheets (frames in time order, left to right, top to bottom; the time is under each frame): ${o.sheets.map((s) => `${o.dir}/${s}`).join(', ')}
-${o.transcript ? `- What is said: ${o.dir}/transcript.txt\n` : '- No transcript (no speech found)\n'}${o.measures ? `- Measured pace:\n${o.measures}\n` : ''}
-Read every contact sheet and the transcript. Then return ONLY a \`\`\`markdown block with these sections:
+${o.transcript ? `- What is said: ${o.dir}/transcript.txt\n` : '- No transcript (no speech found)\n'}${o.measures ? `- Measured pace:\n${o.measures}\n` : ''}${o.deep ? `- Measured style (${o.dir}/measure.md; reference frames in ${o.dir}/frames/):\n${o.deep}\n` : ''}
+Read every contact sheet and the transcript${o.deep ? ', look at every reference frame, and use the measured numbers (they are estimates: correct them where the frames disagree)' : ''}. Then return ONLY a \`\`\`markdown block with these sections:
 ## At a glance (format, length, who it is for, the promise in one line)
 ## Structure (the opening and hook in the first 15 s, then each part with rough times, how it ends)
 ## Script and voice (sentence length, tone, how it asks questions, analogies, numbers and units; 3 short example lines in your own words that show the pattern)
 ## Look (palette, type, what fills the screen: footage, diagrams, 3D, text; how often the picture changes; motion)
-## Sound (voice, music bed, sound effects), only as far as the transcript and measures show it
+## Essence, and what it is not (the 3-5 traits that make one frame read as this look; the 2 nearest looks it never becomes)
+## Colour roles (each colour with its role; the one accent and its one meaning)
+## Text sizes (px at 1080p per role: the big reading, labels, captions)
+## Motion in numbers (shot lengths, how fast moves run in frame widths a second, how long readings hold, the longest still)
+## Camera (each move it uses: what it expresses, with a number or limit)
+## Sound (voice, music bed, sound effects; what lands on what; the mix: music under the voice; where silence goes), only as far as the transcript and measures show it
+## Signature moments (2-4, each a timed recipe: the steps with seconds, from the candidates and the frames)
+## Pitfalls (failure: fix, for borrowing this look)
 ## Do this on our channel (8-12 concrete rules to borrow)
 ## Do not copy (their words, characters, logos, music; anything that is theirs alone)
 Describe; do not quote more than a few words of the video. Do not change any files.`;

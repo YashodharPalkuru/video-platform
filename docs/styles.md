@@ -44,11 +44,15 @@ The `video-style` skill (`skills/video-style/SKILL.md`) makes and audits styles,
 It runs in three modes:
 
 - **Make**: from the owner's words, a reference, or a mix of two styles. It checks the gallery and the suggester first so
-  the new style does not repeat an old one. Then it goes essence → render mode → palette and fonts → camera grammar and
-  feel → transitions → uses and bridges → signatures → sound, variation and pitfalls → family, bestFor and needs →
-  proof → audit. Each signature becomes a scene request to design-studio, which owns all drawing code.
-- **From a video**: starts from a channel's example-video study (`vp style add`, in `style/<id>/`). It fills every field
-  from what the video does and borrows techniques, never identity.
+  the new style does not repeat an old one. A new style is written deep from the first draft: essence and what it is
+  not → render mode → scaffold → look, colour roles and text sizes → hero subject → camera (what each move expresses,
+  with a number) and motion numbers → uses and bridges → signatures as timed recipes → sound (sync, mix, silence) →
+  variation and pitfalls ("failure: fix") → family, bestFor and needs → demo film shot list → proof built by
+  design-studio (scenes, preview, the demo film) → look review. It is done only when the demo film is built and the
+  review is recorded: 8 or more makes it `ready`, anything less leaves it `draft`.
+- **From a video**: starts from a channel's example-video study (`vp style add`, in `style/<id>/`). The study measures
+  the same deep parts the maker asks for (below), and `vp styles new --from-study` places each under its section. It
+  borrows techniques, never identity.
 - **Audit**: the look review plus the file audit below. The look is 70% of the score: Claude scores frames from the
   current kit by eye per area (finish, hero, composition, type, colour, motion), next to a reference first (the
   channel's example-video study, else the frame or film the style was learned from, else the closest library style),
@@ -56,20 +60,42 @@ It runs in three modes:
   at most, and a style nobody has reviewed scores 6 at most, so a full spec never reads as a finished look.
 
 Commands:
-- `vp styles new <id> [--from-study <channel>/style/<study-id>] [--like <id>]` scaffolds `templates/styles/<id>/`.
-  The `style.json` parses, with TODO markers. The `style.md` has the standard sections: Order, The look, Motion, Library
-  scenes, As a guest scene, Hard rules, Pitfalls. `--from-study` copies the study's length, words a minute, measured
-  pace and the colours sampled from each contact sheet into notes. `--like` starts from an existing style's grammar,
-  with every sentence marked for rewriting. The command refuses an id that exists or is an old alias.
-- `vp styles audit [<id> | --all] [--json]` runs `src/styles/audit.ts` (browser-safe). `--all` prints a table: look,
-  files, overall and the first fix per style.
+- `vp styles new <id> [--from-study <channel>/style/<study-id>] [--like <id>]` scaffolds `templates/styles/<id>/`
+  (`src/styles/scaffold.ts`). The `style.json` parses, with `status: draft` and TODO markers that ask for the deep
+  version (camera answers with what the move expresses and a number, signatures as timed recipes, pitfalls as
+  "failure: fix", sound sync, mix and silence). The `style.md` sections: Essence and what it is not, Order, The look
+  (finish, a role per colour, text sizes per role, the hero subject), Motion (numbers), Camera, Sound, Library scenes,
+  Demo film (30-60 s, hero, timed shot list with a row per signature), As a guest scene, Hard rules, Pitfalls.
+  `--from-study` reads the study's `measure.json` and puts each measure under the section it fills, sets the palette
+  from the measured roles and maxSpeed and hold from the measured speeds; it also copies the study's length, words a
+  minute, pace and the colours of each contact sheet. `--like` starts from an existing style's grammar, with every
+  sentence marked for rewriting. The command refuses an id that exists or is an old alias.
+- `vp style measure <file> [--id name]` (in a channel; also part of `vp style add`) measures an example video on this
+  computer with ffmpeg and Python (`cli/style_measure.py`, `cli/style-measure.ts`): shot lengths, camera moves with
+  speeds in frame widths a second, holds, the palette with a role per colour, text line heights in px at 1080p (macOS
+  Vision), loudness, onsets, hits and silences, cuts on an onset (and on the beat when `vp beats setup` was run), up to
+  4 candidate signatures as timed recipes, and reference frames for the look review. It writes `measure.json`,
+  `measure.md` and `frames/` in `style/<id>/`, and never downloads anything.
+- `vp styles audit [<id> | --all] [--json] [--gate <0-10>]` runs `src/styles/audit.ts` (browser-safe). `--all` prints
+  a table: look, files, overall, status and the first fix with its gain. `--gate N` (default 8) exits 1 and lists every
+  style under N or due a re-review, with its next fix: the check a style loop runs until it passes.
 - `vp styles audit <id> --review <0-10> --areas finish=N,hero=N,composition=N,type=N,colour=N,motion=N --against
   reference|essence [--ref "<what it was, in plain words>"] [--note "<frame: fix>"]...` records the look review in
   style.json `review` {score, areas, against, reference, at, notes (at most 3)} and prints the new audit. An outside
-  reference is recorded only as `outside`.
+  reference is recorded only as `outside`. It also sets `status`: `ready` at 8 or more with the demo film built and no
+  TODO, else `draft`.
 
 **Overall = 0.7 x look + 0.3 x files**, and at most look + 1 (complete files never carry a weak look). No review: 6 at
-most. TODO left: 6 at most. The "Finished look" category leads the fix list whenever the look is the biggest loss.
+most. TODO left: 6 at most.
+
+- **Fix order**: every fix carries its gain, the overall score it adds when done alone; the list runs biggest gain
+  first, with prerequisites (record the look review, re-review) on top. Under the 6 cap of an unreviewed style no file
+  fix moves the score, and the list says so.
+- **Re-review**: a look review older than the latest change to the frames (previews/, demo/, film/, kit/, the poster;
+  the last commit that touched them, or the file time of an uncommitted change) is flagged; the style cannot be ready
+  and fails the gate until it is scored again.
+- **Status**: `ready` only with a current look review of 8 or more, a rendered demo film whose shot list spends every
+  signature, and no TODO. Otherwise `draft`, and the audit says why, whatever style.json claims.
 
 The **files** score is 0-10 from eight weighted categories, and each finding says what to change:
 
@@ -77,9 +103,9 @@ The **files** score is 0-10 from eight weighted categories, and each finding say
 |---|---|---|
 | Completeness | 15 | fonts for 3 scripts, palette of 4+, variation of 4+, 2-4 signatures with `fits`, bridges for a guest, 2+ transitions, 3+ pitfalls, ambience, style.md sections, no TODO |
 | Camera and feel | 10 | all 10 intents, 4+ different moves, hits only on punchline, section or reveal (2 at most), still count and compare, quiet breath, `feel.hold` and notes on speed |
-| Visual standard | 10 | no label or text size under 40 px (credits exempt), meaningful lines 6 px or more (8-12 best; hairlines count, only texture is exempt), one `accent` with one meaning, maxSpeed 0.05-0.3, nothing off screen, even camera rate (`feel.zoom`), holds of 1.5 s or more |
-| Proof | 15 | preview clip and poster on disk, a library link, a clip for each library scene, every signature shown by a clip (ids share a word) or by the demo film's shot list, and a demo film (`## Demo film` in style.md with times, render under `demo/`) |
-| Depth | 25 | camera answers that give a number or limit and say what the move expresses; signatures as timed recipes (first, next, last, with seconds or the word they land on); pitfalls written "failure: fix"; 3+ numbers in the motion notes; sound that says what lands on what and a mix rule; text sizes per role; a role in "The look" for every colour; what the style is not |
+| Visual standard | 10 | no label or text size under 40 px (credits exempt; sizes quoted in a pitfall's failure clause or the review notes are not the style's), meaningful lines 6 px or more (8-12 best; hairlines count, only texture is exempt), one accent with one meaning (a palette key `accent`, or a colour-role line in style.md that calls a palette colour the accent), maxSpeed 0.05-0.3, nothing off screen, even camera rate (`feel.zoom`), holds of 1.5 s or more (a cap like "nothing holds still more than 1 s" is not a hold) |
+| Proof | 15 | preview clip and poster on disk, a library link, a clip for each library scene, every signature shown by a clip (ids share a word) or by the rendered demo film; the demo film check: rendered under `demo/`, a shot list with times in `## Demo film`, every signature spent, 30-60 s, a real hero. A written shot list with nothing rendered earns a quarter of the credit |
+| Depth | 25 | camera answers that give a number or limit ("a third in from the edge", "3 s") and say what the move expresses ("which tells the viewer", "gives the object weight"); signatures as timed recipes (first, next, last, with seconds or the word they land on); pitfalls written "failure: fix"; 3+ numbers in the motion notes; sound that says what lands on what ("on every ring lock") and a mix rule; text sizes per role; a role in "The look" for every colour; what the style is not |
 | Distinctness | 5 | needs, bestFor and essence words against the nearest style; near-duplicates are named |
 | Discoverability | 10 | family, 2+ bestFor lines, 2-5 needs, a summary that starts with what it is for |
 | Licence hygiene | 10 | no outside style library, film, artist or creator names, no "in the style of", no adapted-code headers |
