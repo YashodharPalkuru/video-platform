@@ -70,6 +70,8 @@ export const Shot = z.object({
   intent: z.enum(INTENT_IDS as [Intent, ...Intent[]]).optional(),
   /** A guest style for this shot only (templates/styles/<id>), inside the video's base style (style.json). */
   style: z.string().regex(/^[a-z][a-z0-9-]{0,30}$/).optional(),
+  /** The shot card it follows (templates/shots/<id>.json, `vp shots list`): its steps, length and beat hits. */
+  card: z.string().regex(/^[a-z][a-z0-9-]{1,30}$/).optional(),
 }).strict();
 export type Shot = z.infer<typeof Shot>;
 

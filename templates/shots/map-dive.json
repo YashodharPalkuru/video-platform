@@ -1,0 +1,51 @@
+{
+  "id": "map-dive",
+  "title": "Map dive",
+  "category": "place",
+  "summary": "From the globe down to one place, the map growing detail as we fall, ending on a pin and the place's name.",
+  "intents": [
+    "establish",
+    "context"
+  ],
+  "fits": "Where something happens; a real place in the story.",
+  "length": [
+    4,
+    9
+  ],
+  "steps": [
+    {
+      "at": 0,
+      "what": "Globe, the region turned towards us"
+    },
+    {
+      "at": 0.25,
+      "what": "Fly down: country, then city"
+    },
+    {
+      "at": 0.75,
+      "what": "Pin drops on the place"
+    },
+    {
+      "at": 0.85,
+      "what": "Name label"
+    }
+  ],
+  "hits": 1,
+  "moves": [
+    "push"
+  ],
+  "made": "scene",
+  "kit": [
+    "video-geo/Globe",
+    "video-geo/MapZoom"
+  ],
+  "maxPerVideo": 2,
+  "pitfalls": [
+    "India's borders not as India shows them (channel rule)",
+    "Missing map credit"
+  ],
+  "example": {
+    "intent": "establish",
+    "scene": "MapDive"
+  }
+}

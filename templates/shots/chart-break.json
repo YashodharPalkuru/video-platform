@@ -1,0 +1,51 @@
+{
+  "id": "chart-break",
+  "title": "Chart break",
+  "category": "data",
+  "summary": "A line draws calmly, then one point shoots past the top; the axis rescales to make room and everything earlier shrinks.",
+  "intents": [
+    "punchline",
+    "compare"
+  ],
+  "fits": "A sudden jump: growth, a spike, an outlier.",
+  "length": [
+    4,
+    8
+  ],
+  "steps": [
+    {
+      "at": 0,
+      "what": "Axes and the calm part of the line draw"
+    },
+    {
+      "at": 0.4,
+      "what": "The jump runs past the top edge"
+    },
+    {
+      "at": 0.55,
+      "what": "Axis rescales, earlier line flattens"
+    },
+    {
+      "at": 0.8,
+      "what": "Label on the jump"
+    }
+  ],
+  "hits": 2,
+  "moves": [
+    "locked",
+    "pull"
+  ],
+  "made": "scene",
+  "kit": [
+    "video-core/LineChart"
+  ],
+  "maxPerVideo": 1,
+  "pitfalls": [
+    "Unsourced data",
+    "Axis without units"
+  ],
+  "example": {
+    "intent": "punchline",
+    "scene": "ChartBreak"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "id": "unit-grid",
+  "title": "Unit grid",
+  "category": "data",
+  "summary": "A grid of identical icons fills in, then a share of them changes colour so the fraction can be seen.",
+  "intents": [
+    "count",
+    "compare"
+  ],
+  "fits": "Shares and ratios: '1 in 4', '3 out of 100'.",
+  "length": [
+    3,
+    7
+  ],
+  "steps": [
+    {
+      "at": 0,
+      "what": "Icons fill the grid row by row"
+    },
+    {
+      "at": 0.45,
+      "what": "The share changes colour on its word"
+    },
+    {
+      "at": 0.8,
+      "what": "The fraction in words beside it"
+    }
+  ],
+  "hits": 1,
+  "moves": [
+    "locked"
+  ],
+  "made": "scene",
+  "kit": [
+    "video-core/Pictogram",
+    "video-core/Icon"
+  ],
+  "maxPerVideo": 1,
+  "pitfalls": [
+    "Too many icons to see one",
+    "Colour change without the number said"
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "id": "flow-through",
+  "title": "Flow through",
+  "category": "explain",
+  "summary": "Particles run through the process along its real path, and change colour where the process changes them.",
+  "intents": [
+    "cause"
+  ],
+  "fits": "Air, fluid, current, data or heat moving through something.",
+  "length": [
+    3,
+    8
+  ],
+  "steps": [
+    {
+      "at": 0,
+      "what": "Picture of the path, held"
+    },
+    {
+      "at": 0.1,
+      "what": "Particles enter and follow the path"
+    },
+    {
+      "at": 0.5,
+      "what": "They change colour or speed where the process acts on them"
+    },
+    {
+      "at": 0.8,
+      "what": "A label names the change"
+    }
+  ],
+  "moves": [
+    "locked",
+    "drift"
+  ],
+  "made": "either",
+  "kit": [
+    "video-core/Flow",
+    "video-core/Pipes"
+  ],
+  "maxPerVideo": 3,
+  "pitfalls": [
+    "Particles crossing walls of the path",
+    "Colours that fight the channel rule (blue cool, orange hot)"
+  ],
+  "example": {
+    "intent": "cause",
+    "image": "images/duct.png",
+    "flows": [
+      {
+        "paths": [
+          [
+            [
+              0.1,
+              0.5
+            ],
+            [
+              0.9,
+              0.5
+            ]
+          ]
+        ],
+        "color": "blue",
+        "then": {
+          "at": 2,
+          "color": "orange"
+        }
+      }
+    ]
+  },
+  "hits": 0
+}

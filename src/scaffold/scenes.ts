@@ -4,8 +4,10 @@
  * video never stops to install packages or download Remotion's browser (Chrome Headless Shell, about 460 MB):
  *   1. the project, from templates/scenes (or a format's project) when there is none
  *   2. 3D packages (three.js, @react-three/fiber, @remotion/three) when asked, pinned to the project's Remotion
- *   3. npm install when a package in package.json is not in node_modules
- *   4. `remotion browser ensure`
+ *   3. the platform's video kit (@studio/video-core, video-math, video-geo from GitHub Packages) when asked, with the
+ *      exact peer versions the kit was built against, so maths, maps, 3D surfaces and physics never need a later install
+ *   4. npm install when a package in package.json is not in node_modules
+ *   5. `remotion browser ensure`
  * `scenesState` only looks; `ensureScenes` changes the project and runs npm.
  */
 import {spawnSync} from 'node:child_process';
@@ -16,8 +18,16 @@ import {join, resolve} from 'node:path';
 export const scenesDir = (root: string, ch: unknown) => resolve(root, (ch as {explainer?: {scenes?: string}})?.explainer?.scenes ?? 'scenes');
 
 /** Packages a 3D scene needs. @remotion/three takes the project's Remotion version. */
-export const THREE_D = {three: '^0.169.0', '@react-three/fiber': '^8.17.10', '@react-three/postprocessing': '^2.19.1', postprocessing: '^6.39.6'} as const;
-export const THREE_D_DEV = {'@types/three': '^0.169.0'} as const;
+export const THREE_D = {three: '^0.187.0', '@react-three/fiber': '^8.18.0', '@react-three/postprocessing': '^2.19.1', postprocessing: '^6.39.6'} as const;
+export const THREE_D_DEV = {'@types/three': '^0.187.0'} as const;
+
+/** The video kit (design-studio packages/video), published to GitHub Packages under the platform's owner scope and
+ *  installed under the @studio/* names its code imports. 0.10.0 is the first with WarpGrid, Surface3D and physics. */
+export const KIT_VERSION = '0.10.0';
+export const KIT = ['video-core', 'video-math', 'video-geo'] as const;
+/** The kit pins these peers exactly (design-studio packages/video/package.json); other versions fail npm install.
+ *  @remotion/fonts and @remotion/three take the project's Remotion version. */
+export const KIT_PEERS = {three: '0.187.0', '@react-three/fiber': '8.18.0', 'maplibre-gl': '6.22.0'} as const;
 
 type Pkg = {dependencies?: Record<string, string>; devDependencies?: Record<string, string>};
 const readPkg = (dir: string): Pkg | null => { try { return JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')); } catch { return null; } };
@@ -33,6 +43,8 @@ export type ScenesState = {
   /** Remotion's browser is downloaded for this project */
   browser: boolean;
   threeD: boolean;
+  /** the video kit is in package.json */
+  kit: boolean;
 };
 
 /**
@@ -50,7 +62,7 @@ export const scenesState = (dir: string): ScenesState => {
   const all = p ? deps(p) : {};
   const project = !!p && 'remotion' in all;
   const missing = Object.keys(all).filter((n) => !existsSync(join(dir, 'node_modules', n, 'package.json')));
-  return {dir, project, installed: project && missing.length === 0, missing, browser: project && browserReady(dir), threeD: '@remotion/three' in all && 'three' in all};
+  return {dir, project, installed: project && missing.length === 0, missing, browser: project && browserReady(dir), threeD: '@remotion/three' in all && 'three' in all, kit: KIT.every((k) => `@studio/${k}` in all)};
 };
 
 /** Adds the 3D packages to package.json (keeps versions already there). True when it changed the file. */
@@ -68,6 +80,35 @@ export const addThreeD = (dir: string) => {
   return changed;
 };
 
+/**
+ * Adds the video kit and the exact peers it needs (moving three.js and fiber to the kit's versions), and an .npmrc
+ * that points the owner's scope at GitHub Packages (the token stays in the shell: GITHUB_PACKAGES_TOKEN). True when it
+ * changed anything.
+ */
+export const addKit = (dir: string, scope: string, version = KIT_VERSION) => {
+  addThreeD(dir);
+  const f = join(dir, 'package.json');
+  const p = JSON.parse(readFileSync(f, 'utf8')) as Pkg;
+  const remotion = (deps(p).remotion ?? '4.0.549').replace(/^[\^~]/, '');
+  const want: Record<string, string> = {
+    ...Object.fromEntries(KIT.map((k) => [`@studio/${k}`, `npm:@${scope}/${k}@^${version}`])),
+    ...KIT_PEERS, '@remotion/fonts': remotion, '@remotion/three': remotion,
+  };
+  let changed = false;
+  p.dependencies ??= {};
+  for (const [n, v] of Object.entries(want)) if (p.dependencies[n] !== v) { p.dependencies[n] = v; changed = true; }
+  if (p.devDependencies?.['@types/three'] !== THREE_D_DEV['@types/three']) { p.devDependencies = {...p.devDependencies, ...THREE_D_DEV}; changed = true; }
+  if (changed) writeFileSync(f, JSON.stringify(p, null, 2) + '\n');
+  const rc = join(dir, '.npmrc');
+  const line = `@${scope}:registry=https://npm.pkg.github.com`;
+  const old = existsSync(rc) ? readFileSync(rc, 'utf8') : '';
+  if (!old.includes(line)) {
+    writeFileSync(rc, `${old}${old && !old.endsWith('\n') ? '\n' : ''}# The video kit comes from GitHub Packages; the token stays in your shell (GITHUB_PACKAGES_TOKEN, read:packages).\n${line}\n//npm.pkg.github.com/:_authToken=\${GITHUB_PACKAGES_TOKEN}\n`);
+    changed = true;
+  }
+  return changed;
+};
+
 const npm = () => (process.platform === 'win32' ? 'npm.cmd' : 'npm');
 const remotionBin = (dir: string) => join(dir, 'node_modules', '.bin', process.platform === 'win32' ? 'remotion.cmd' : 'remotion');
 
@@ -76,6 +117,8 @@ export type EnsureOpts = {
   template?: string;
   platform: string;
   threeD?: boolean;
+  /** Add the video kit; the value is the GitHub owner scope it is published under (platformPins().vp_scope). */
+  kit?: string;
   log?: (line: string) => void;
 };
 
@@ -90,6 +133,10 @@ export const ensureScenes = (dir: string, o: EnsureOpts): ScenesState => {
     log(`made the channel's scenes project in ${dir}`);
   }
   if (o.threeD && addThreeD(dir)) log('added the 3D packages (three.js, @react-three/fiber, @remotion/three)');
+  if (o.kit) {
+    if (!process.env.GITHUB_PACKAGES_TOKEN && !process.env.NODE_AUTH_TOKEN) throw new Error('the video kit installs from GitHub Packages: set GITHUB_PACKAGES_TOKEN (classic token, read:packages) first');
+    if (addKit(dir, o.kit)) log(`added the video kit ${KIT_VERSION} (maths, maps, 3D surfaces, physics) and the versions it needs`);
+  }
   let st = scenesState(dir);
   if (!st.project) throw new Error(`${dir}/package.json has no remotion dependency: not a Remotion project`);
   if (!st.installed) {

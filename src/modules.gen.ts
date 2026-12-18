@@ -16,10 +16,11 @@ import run from './run/module';
 import scaffold from './scaffold/module';
 import series from './series/module';
 import shorts from './shorts/module';
+import shots from './shots/module';
 import standard from './standard/module';
 import studio from './studio/module';
 import styles from './styles/module';
 import youtube from './youtube/module';
 
 /** All platform modules, in help/table order. */
-export const MODULES: VpModule[] = [agents, archive, assets, beats, engine, explainer, factcheck, ideas, ledger, media, qa, queue, run, scaffold, series, shorts, standard, studio, styles, youtube].sort((a, b) => (a.order ?? 50) - (b.order ?? 50) || a.id.localeCompare(b.id));
+export const MODULES: VpModule[] = [agents, archive, assets, beats, engine, explainer, factcheck, ideas, ledger, media, qa, queue, run, scaffold, series, shorts, shots, standard, studio, styles, youtube].sort((a, b) => (a.order ?? 50) - (b.order ?? 50) || a.id.localeCompare(b.id));

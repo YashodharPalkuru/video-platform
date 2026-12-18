@@ -1,0 +1,52 @@
+{
+  "id": "equation-build",
+  "title": "Equation build",
+  "category": "maths",
+  "summary": "An equation writes itself term by term as each is spoken, each term coloured like the thing it stands for in the picture.",
+  "intents": [
+    "focus",
+    "cause"
+  ],
+  "fits": "A formula the script explains piece by piece.",
+  "length": [
+    4,
+    10
+  ],
+  "steps": [
+    {
+      "at": 0,
+      "what": "The picture with its parts in their variable colours"
+    },
+    {
+      "at": 0.15,
+      "what": "First term appears, same colour as its part"
+    },
+    {
+      "at": 0.5,
+      "what": "Next terms on their words"
+    },
+    {
+      "at": 0.85,
+      "what": "Equals sign and result; a box around the answer"
+    }
+  ],
+  "moves": [
+    "locked",
+    "drift"
+  ],
+  "made": "scene",
+  "kit": [
+    "video-math/Equation",
+    "video-math/Morph"
+  ],
+  "maxPerVideo": 3,
+  "pitfalls": [
+    "Terms appearing before they are spoken",
+    "Colours that do not match the picture"
+  ],
+  "example": {
+    "intent": "focus",
+    "scene": "EquationBuild"
+  },
+  "hits": 0
+}

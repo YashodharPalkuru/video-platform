@@ -1,0 +1,62 @@
+{
+  "id": "cold-open",
+  "title": "Cold open on the real thing",
+  "category": "open",
+  "summary": "The real object in its real world, a slow push in, and the puzzle's one word lands as the push settles.",
+  "intents": [
+    "establish"
+  ],
+  "fits": "The first line of the video: the object or place the puzzle is about.",
+  "length": [
+    4,
+    9
+  ],
+  "steps": [
+    {
+      "at": 0,
+      "what": "Wide on the object where it lives; nothing labelled yet"
+    },
+    {
+      "at": 0.15,
+      "what": "Slow push towards the part the puzzle is about"
+    },
+    {
+      "at": 0.7,
+      "what": "The push settles; one word or number appears on its spoken word"
+    },
+    {
+      "at": 0.9,
+      "what": "Hold so the question can land"
+    }
+  ],
+  "hits": 1,
+  "moves": [
+    "push",
+    "drift"
+  ],
+  "made": "either",
+  "kit": [
+    "video-core/Photo",
+    "video-core/Headline"
+  ],
+  "maxPerVideo": 1,
+  "pitfalls": [
+    "Text before the voice says it",
+    "A pretty wide shot of the wrong object: the puzzle's object must be in the first frame",
+    "More than one word on screen"
+  ],
+  "example": {
+    "intent": "establish",
+    "image": "images/open.png",
+    "motion": {
+      "zoom": [
+        1,
+        1.15
+      ],
+      "focus": [
+        0.5,
+        0.5
+      ]
+    }
+  }
+}

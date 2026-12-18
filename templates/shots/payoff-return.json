@@ -1,0 +1,43 @@
+{
+  "id": "payoff-return",
+  "title": "Return to the opening",
+  "category": "close",
+  "summary": "Back to the opening picture, the same framing, now with what we learned drawn onto it.",
+  "intents": [
+    "reveal",
+    "context"
+  ],
+  "fits": "The answer, told on the same object the video opened on.",
+  "length": [
+    4,
+    9
+  ],
+  "steps": [
+    {
+      "at": 0,
+      "what": "Opening picture, same framing as the first shot"
+    },
+    {
+      "at": 0.25,
+      "what": "What we learned draws onto it, part by part"
+    },
+    {
+      "at": 0.8,
+      "what": "Slow pull back"
+    }
+  ],
+  "hits": 1,
+  "moves": [
+    "pull",
+    "locked"
+  ],
+  "made": "either",
+  "kit": [
+    "video-core/Callouts"
+  ],
+  "maxPerVideo": 1,
+  "pitfalls": [
+    "A different picture from the opening: the return must be recognisable",
+    "New facts at the payoff"
+  ]
+}

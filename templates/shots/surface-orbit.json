@@ -1,0 +1,51 @@
+{
+  "id": "surface-orbit",
+  "title": "Surface orbit",
+  "category": "maths",
+  "summary": "A 3D surface rises from flat, shaded by height, while the camera orbits slowly so its shape reads.",
+  "intents": [
+    "context",
+    "reveal"
+  ],
+  "fits": "A quantity over two inputs: terrain, a field, a cost landscape.",
+  "length": [
+    5,
+    12
+  ],
+  "steps": [
+    {
+      "at": 0,
+      "what": "Flat sheet on arrowed axes"
+    },
+    {
+      "at": 0.15,
+      "what": "It rises into the surface, coloured by height"
+    },
+    {
+      "at": 0.4,
+      "what": "Camera orbits a quarter turn"
+    },
+    {
+      "at": 0.8,
+      "what": "Marker on the peak or valley the script names"
+    }
+  ],
+  "moves": [
+    "pan",
+    "drift"
+  ],
+  "made": "scene",
+  "kit": [
+    "video-geo/Surface3D"
+  ],
+  "maxPerVideo": 1,
+  "pitfalls": [
+    "Orbit faster than a quarter turn in 5 s",
+    "No height colour: the shape reads flat"
+  ],
+  "example": {
+    "intent": "reveal",
+    "scene": "SurfaceOrbit"
+  },
+  "hits": 0
+}

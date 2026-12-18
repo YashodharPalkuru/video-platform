@@ -1,0 +1,51 @@
+{
+  "id": "split-compare",
+  "title": "Split compare",
+  "category": "compare",
+  "summary": "Two halves with the same framing, the one difference highlighted in both, held still so it reads.",
+  "intents": [
+    "compare"
+  ],
+  "fits": "'This one versus that one', before and after, old and new.",
+  "length": [
+    3,
+    8
+  ],
+  "steps": [
+    {
+      "at": 0,
+      "what": "Left half enters"
+    },
+    {
+      "at": 0.15,
+      "what": "Right half enters, same framing"
+    },
+    {
+      "at": 0.45,
+      "what": "The difference is marked in both halves on its word"
+    },
+    {
+      "at": 0.8,
+      "what": "Hold, locked"
+    }
+  ],
+  "hits": 1,
+  "moves": [
+    "locked"
+  ],
+  "made": "either",
+  "kit": [
+    "video-core/Split",
+    "video-core/Compare",
+    "video-core/MediaSplit"
+  ],
+  "maxPerVideo": 2,
+  "pitfalls": [
+    "Different framing or scale in the two halves",
+    "Moving the camera while comparing"
+  ],
+  "example": {
+    "intent": "compare",
+    "scene": "SplitCompare"
+  }
+}

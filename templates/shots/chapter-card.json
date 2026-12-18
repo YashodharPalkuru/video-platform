@@ -1,0 +1,42 @@
+{
+  "id": "chapter-card",
+  "title": "Chapter card",
+  "category": "open",
+  "summary": "The frame clears to the ground, a section number and two to four words, held long enough to read, then the style's own transition out.",
+  "intents": [
+    "section"
+  ],
+  "fits": "The start of each section of the format.",
+  "length": [
+    2.5,
+    4.5
+  ],
+  "steps": [
+    {
+      "at": 0,
+      "what": "Previous picture leaves through the style's transition"
+    },
+    {
+      "at": 0.2,
+      "what": "Number, then the words, one after the other"
+    },
+    {
+      "at": 0.85,
+      "what": "Out through the transition into the section's first shot"
+    }
+  ],
+  "hits": 1,
+  "moves": [
+    "locked",
+    "drift"
+  ],
+  "made": "either",
+  "kit": [
+    "video-core/Headline"
+  ],
+  "maxPerVideo": 6,
+  "pitfalls": [
+    "Words held for less than the reading time",
+    "A chapter card every minute: only at the format's sections"
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "id": "beat-flash",
+  "title": "Beat flash",
+  "category": "rhythm",
+  "summary": "Three or four hard cuts on consecutive beats, each a tight crop of a different part, ending on one wide frame with one number or word.",
+  "intents": [
+    "punchline"
+  ],
+  "fits": "A list said fast, or the moment before the big answer, over music with a steady beat.",
+  "length": [
+    2,
+    4
+  ],
+  "steps": [
+    {
+      "at": 0,
+      "what": "Crop one, on a beat"
+    },
+    {
+      "at": 0.25,
+      "what": "Crop two, next beat"
+    },
+    {
+      "at": 0.5,
+      "what": "Crop three, next beat"
+    },
+    {
+      "at": 0.75,
+      "what": "Wide frame with the word, on the bar's first beat"
+    }
+  ],
+  "hits": 4,
+  "moves": [
+    "whip",
+    "locked"
+  ],
+  "made": "either",
+  "maxPerVideo": 1,
+  "pitfalls": [
+    "Music with no beat grid: cuts will not land",
+    "Using it in a calm section: it is the video's one hard hit"
+  ],
+  "kit": []
+}
