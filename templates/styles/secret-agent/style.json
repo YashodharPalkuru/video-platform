@@ -1,19 +1,18 @@
 {
   "id": "secret-agent",
   "title": "Spy Opener",
-  "summary": "For openers, chapter cards and end cards: flat scissor-cut paper in four inks, silhouettes in profile, and words that are the set, drawn as code.",
+  "summary": "For openers and the hunt for one answer: a short caper in flat scissor-cut paper, four inks, silhouettes in profile, where the words stand as the buildings and every brass stab is a cut.",
   "family": "titles",
   "bestFor": [
-    "a punchy video opener",
-    "chapter cards",
-    "a list of names or features",
-    "a mystery or a hunt for an answer"
+    "a punchy opener that sets up a mystery",
+    "a hunt for one hidden fact, name or object",
+    "naming the cast of a video: people, parts, places",
+    "a title that assembles from cut pieces at the end"
   ],
   "needs": [
     "opener",
-    "chapter",
-    "end-card",
-    "mood"
+    "discovery",
+    "end-card"
   ],
   "render": "scenes",
   "skip": [
@@ -21,7 +20,7 @@
     "images"
   ],
   "scenes": true,
-  "essence": "Four flat inks of scissor-cut paper where the words themselves are the buildings, and every music stab is a cut.",
+  "essence": "A two-minute caper in cut paper: four flat inks with scissor edges, profile silhouettes chasing one thing through a city whose buildings are the words, and each brass stab a cut.",
   "fonts": {
     "display": {
       "latin": "League Gothic",
@@ -46,43 +45,43 @@
   "camera": {
     "establish": {
       "move": "pull",
-      "how": "Open wide on a whole line of cut-paper words standing as a skyline, read in full, then a short settle back"
+      "how": "Open wide on the whole line of cut-paper words standing as a skyline, every letter readable for at least 2 s, then a 1 s settle back of about 8% so the viewer learns the city is made of the title"
     },
     "focus": {
       "move": "push",
-      "how": "Truck straight in on one letter of the line until it becomes a doorway or a window the eye goes through"
+      "how": "A 1.5-2 s truck straight in on one letter of the line until its counter (the hole in an O, the gap in an H) becomes a door the size of the frame; the eye goes through it into the next location"
     },
     "reveal": {
       "move": "locked",
-      "how": "Frame holds on a flat ground; the hidden piece is slapped down as a new paper cut-out on a stab"
+      "how": "Locked on a flat ground; the hidden piece is slapped down as a new cut-out exactly on a stab and held 2 s, so the answer arrives like a card dealt on the table"
     },
     "context": {
       "move": "pull",
-      "how": "Pull back to show the one location was a single word on a much larger page of words"
+      "how": "A 2.5 s pull back until the location we were in shrinks to one word on a page of 6-10 words, showing the chase is one step of a bigger plan"
     },
     "cause": {
       "move": "pan",
-      "how": "Track sideways in one screen direction as a silhouette runs along the word-street from cause to effect"
+      "how": "Track sideways in one screen direction at about 0.2 of the frame a second while a silhouette runs along the word-street, one stride per beat, so the viewer follows the chase from the cause to the effect at the end of the line"
     },
     "compare": {
       "move": "locked",
-      "how": "The frame splits on a 30 degree diagonal, two grounds in two inks, one item on each side, held"
+      "how": "The frame splits on a 30 degree diagonal, two grounds in two inks, one item on each side, held at least 2.5 s so the two read as rivals"
     },
     "count": {
       "move": "locked",
-      "how": "Held ground; one paper piece per spoken number lands with a slap, all left visible to count"
+      "how": "Held ground; one paper piece per spoken number lands with a slap on the beat, at most 1 per beat, all left in place so the total can be counted; hold 2 s on the last"
     },
     "punchline": {
       "move": "crash",
-      "how": "Hard cut on the stab into a frame-filling shape, then a stop-time freeze in silence"
+      "how": "Hard cut on the stab into a frame-filling shape, then a stop-time freeze of 2 beats in true silence; once a video, only for the surprise"
     },
     "breath": {
       "move": "drift",
-      "how": "One shape on a big flat ground, paper texture and a slow sideways creep, nothing new cut"
+      "how": "One shape on a big flat ground for 3-4 s, a creep of 2% sideways, nothing new cut, so the chase can catch its breath before the last act"
     },
     "section": {
       "move": "tilt",
-      "how": "Tilt down a column of stacked words like reading floors of a building; the new section's word lands last"
+      "how": "A 2 s tilt down a column of stacked words like the floors of a building; the new section's word lands last on the downbeat and holds 2 s"
     }
   },
   "feel": {
@@ -91,7 +90,7 @@
     "hold": 1.5,
     "zoom": "eased",
     "minLine": 8,
-    "notes": "Figures and letters move on twos (stepped, like puppets); the camera and sliding words move smoothly and stop dead on a beat. No bounce, no dissolves."
+    "notes": "Figures and landing letters move on twos (a new drawing every 2 frames, 15 a second), so they feel like puppets; the camera and sliding words run on ones and stop dead on the beat with a 4-frame ease-out. A credit or key word holds at least 2 s once it has landed. Run cycles are 8 drawings, one step per beat. No bounce, no dissolves; the longest the frame may sit still is a 2-beat stop-time."
   },
   "transitions": [
     {
@@ -108,9 +107,9 @@
     }
   ],
   "sound": {
-    "sfx": "Scissor snips, card slaps when letters land, paper slides, a key in a lock, a tape click; true silence on a freeze",
-    "instruments": "Original spy big band: stacked staccato brass, walking upright bass, twangy reverb guitar, bongos, vibraphone, organ stabs",
-    "ambience": "Tape hiss under the voice, hints of trains or jets panned across"
+    "sfx": "Scissor snips as a piece is cut on screen, a card slap each time a letter lands, paper slides under every sliding word, a key in a lock on the reveal, a tape click on each stab cut",
+    "instruments": "Original big-band caper: stacked staccato brass (every stab is a cut), walking upright bass, twangy reverb guitar, bongos, vibraphone, organ stabs. Voice sits 8-10 dB over the band; the band comes up to full only in the gaps between lines; the title-assembly stab is the loudest moment",
+    "ambience": "Tape hiss under the voice, a train or jet panned across between locations; a stop-time is true silence (band and foley cut to nothing for 2 beats), and the first sound after it is the punch"
   },
   "variation": [
     "the four inks (warm red set, teal and orange set, cobalt and lemon set)",
@@ -123,10 +122,11 @@
   "pitfalls": [
     "Clean vector edges: every piece needs its scissor-cut wobble, cut once and kept as the piece moves",
     "Faces: silhouettes only, an eye slit at most; never a real person's likeness",
-    "A word only ever seen in part: always show the full line once before moving into it",
+    "A word only ever seen in part: always show the full line once, at least 2 s, before moving into it",
     "Black props on a black ground read as letters: use a darker shade of the ground",
-    "Gun barrels, gadgets or a parody look: this is graphic design, not a spoof",
-    "Labels under 40 px or credits naming real people"
+    "Gun barrels, gadgets or a parody look: keep it graphic design; the chase is for a word, a number or an object",
+    "Type on flat colour fields with nothing to walk on: make the word the set (a ledge, a door, a bridge) or cut it",
+    "Card or subtitle text shrunk to fit: keep 44 px or more, and shorten the line instead"
   ],
   "uses": [
     "title",
@@ -150,7 +150,7 @@
         "establish",
         "section"
       ],
-      "how": "The words stand as cut-paper buildings on a flat ground; a silhouette crosses them and the camera trucks in through one letter"
+      "how": "0-2 s the words stand as cut-paper buildings on a flat ground, read in full; 2-4 s a silhouette runs along their rooftops, one stride per beat; 4-5.5 s the camera trucks in through the counter of one letter; on the stab at 5.5 s cut to the location behind it"
     },
     {
       "id": "shape-rhyme-run",
@@ -159,7 +159,7 @@
         "cause",
         "reveal"
       ],
-      "how": "A chain of match cuts on the same circle, each cut shorter than the last, ending on the subject"
+      "how": "A chain of match cuts on the same circle at the same centre and size: first round thing held 1.5 s, then cuts at 1 s, 0.75 s, 0.5 s, each on a stab; the last cut lands on the subject and holds 2 s"
     },
     {
       "id": "stop-time",
@@ -167,7 +167,7 @@
       "intents": [
         "punchline"
       ],
-      "how": "On a stab the whole picture freezes in silence for two beats, the key word slapped on, then everything resumes"
+      "how": "On the stab the whole picture freezes, background scroll included, for 2 beats (about 1 s) in true silence; the key word slaps on at the second beat in the hot ink; then the band and every figure resume on the next downbeat and the word holds 2 s more"
     },
     {
       "id": "title-assembly",
@@ -176,7 +176,7 @@
         "reveal",
         "section"
       ],
-      "how": "Paper pieces fly back along a diagonal grid and lock together into the title, one piece per beat"
+      "how": "0-0.5 s an empty ground; 0.5-4 s paper pieces fly back along a 30 degree grid, one piece locking in per beat with a slap; at 4 s the last piece (the accent) locks on the loudest stab; hold the finished title 2.5 s"
     }
   ],
   "library": {

@@ -1,20 +1,19 @@
 {
   "id": "neon-sign",
   "title": "Neon Sign",
-  "summary": "For night-time openers, lists of places and on-off moments: real glass neon signs on a wet street at night, words and figures bent from tubes that strike on to the beat.",
+  "summary": "For things that switch on and off: a list of places lighting one by one, working versus broken, a resource running out. Real glass neon on a wet night street, words and figures bent from tube that strike, flicker and fail to the beat.",
   "family": "titles",
   "bestFor": [
-    "a glowing title or end card",
-    "a list of places, steps or names lighting one by one",
-    "on and off, working and broken, before and after",
-    "a night-time city mood"
+    "a list of places, shops or steps lighting up one by one",
+    "on and off, working and broken, two states of one thing",
+    "something failing, cracking or running out",
+    "a night street mood for an end card"
   ],
   "needs": [
-    "opener",
-    "end-card",
-    "chapter",
+    "route",
+    "compare",
     "mood",
-    "route"
+    "end-card"
   ],
   "render": "scenes",
   "skip": [
@@ -22,7 +21,7 @@
     "images"
   ],
   "scenes": true,
-  "essence": "Every word and figure is a bent glass tube lit by real gas colour on a dark wet street, and things never move: they switch.",
+  "essence": "Bent glass tubes lit by real gas colour on painted boards above a wet night street: light is the only paint, reflections double every sign, and nothing glides, it switches on, flickers, cracks or goes out.",
   "fonts": {
     "display": {
       "latin": "Montserrat",
@@ -49,43 +48,43 @@
   "camera": {
     "establish": {
       "move": "pull",
-      "how": "Start macro on cold, unlit glass; it strikes, and the camera pulls back to show the whole sign on its wall"
+      "how": "Start macro on cold, unlit glass for 1 s; it strikes on the downbeat, and a 3 s pull back shows the whole sign on its wall and its double in the puddle, so the viewer meets the street through one light"
     },
     "focus": {
       "move": "push",
-      "how": "A slow push on one sign or one lit figure, the glow spilling on the brick around it"
+      "how": "A 3-4 s push of about 25% on one sign or one lit figure, the glow spilling on the brick around it, so the one lit idea becomes the whole frame; other signs dim to 30% as we arrive"
     },
     "reveal": {
       "move": "tilt",
-      "how": "Start on the sign's reflection in a puddle and rise to the real sign above it"
+      "how": "Start on the sign's reflection in a puddle, broken by a rain ring, and tilt up over 2 s to the real sign, so the answer is seen twice: first wavering, then sharp; hold 2 s"
     },
     "context": {
       "move": "pull",
-      "how": "Pull back and rise until the whole street of signs is in view"
+      "how": "Pull back and rise over 4 s until the whole street of 5-8 signs is in view, so the one sign takes its place among the others"
     },
     "cause": {
       "move": "pan",
-      "how": "A sideways track along the facade, signs striking one after another as the camera passes"
+      "how": "A sideways track along the facade at 0.1 of the frame a second, signs striking one per beat as the camera passes, so each lit sign is caused by the one before"
     },
     "compare": {
       "move": "locked",
-      "how": "Locked medium on one board: two outlines of one object in two gas colours swapping on the beat"
+      "how": "Locked medium on one board: two outlines of one object in two gas colours swapping on each beat, each state held at least 1.5 s, so before and after share one place"
     },
     "count": {
       "move": "locked",
-      "how": "Locked frame; tubes strike one per beat (steps, numbers, segments) and stay lit so they can be counted"
+      "how": "Locked frame; tubes strike one per beat (steps, numbers, segments) and stay lit, so they can be counted; the total holds 2 s fully lit"
     },
     "punchline": {
       "move": "whip",
-      "how": "A whip along the facade to the sign that answers, landing as it strikes"
+      "how": "A 0.3 s whip along the facade to the sign that answers, landing exactly as it strikes; at most once a video, only when the answer is a single word"
     },
     "breath": {
       "move": "drift",
-      "how": "Most signs off, one left, a slow creep down toward its still reflection; transformer hum and rain only"
+      "how": "Most signs off, one left; a 4 s creep down toward its still reflection with only hum and rain, so the one message stays with the viewer"
     },
     "section": {
       "move": "locked",
-      "how": "The street goes dark sign by sign; the new section's sign strikes alone with a double flicker"
+      "how": "The street goes dark one sign per beat over 2 s; the new section's sign strikes alone with a double flicker and holds 2 s: the dark says one part ended"
     }
   },
   "feel": {
@@ -94,7 +93,7 @@
     "hold": 1.5,
     "zoom": "eased",
     "minLine": 8,
-    "notes": "Light switches, it does not fade: a strike is a quick double flash then full. Figures change pose instantly on the beat (one tube per pose), never morph or tween. The camera moves smoothly and slowly; walls and boards never move. A faint mains shimmer on everything lit."
+    "notes": "Light switches, it does not fade: a strike is a 2-frame flash, 2 frames dark, a second flash, then full in 0.1 s, landing on a beat. A sign holds fully lit and still for at least 2 s before it counts as read. Figures change pose instantly on the beat (one tube per pose), never tween. The camera moves smoothly and slowly, at most 0.2 of the frame a second; walls and boards never move. A mains shimmer of about 3% on everything lit; ripples die within 1 s."
   },
   "transitions": [
     {
@@ -111,9 +110,9 @@
     }
   ],
   "sound": {
-    "sfx": "Transformer hum with buzzy harmonics, the click of each strike, relay clacks for chasers, crackle and a glass ting for a failing or cracked tube, rain on asphalt, drips",
-    "instruments": "Synth city pop at a dance tempo; each sign that strikes plays the next note of a rising line, signs going off play a falling one",
-    "ambience": "Rain and distant street; when the music stops, the hum stays"
+    "sfx": "Transformer hum with buzzy harmonics under every lit sign, a click on each strike landing on the beat, relay clacks for each chaser segment, crackle and a glass ting on the frame a tube cracks, rain on asphalt, drips",
+    "instruments": "Synth city pop at about 110 BPM; each sign that strikes plays the next note of a rising line, signs going off play a falling one. Voice sits 10 dB over the music; the strike of the answer sign is the loudest moment",
+    "ambience": "Rain and distant street. Before the crack in crack-and-drain the music drops out for 0.5 s and only the hum stays; when the music stops for good, the hum is the last sound"
   },
   "variation": [
     "the hero's gas colour and the contrasting colour of whoever it meets",
@@ -126,10 +125,12 @@
   "pitfalls": [
     "Flat glowing strokes on black look like vector clip art: draw the glass, the board behind and the light on the wall",
     "Impossible colours for clear glass: clear tubes are only neon red-orange or argon blue; others are coated and milky when off",
-    "Tweening or morphing a figure: it switches between poses",
+    "Tweening or morphing a figure: switch between poses on the beat instead",
     "Bloom flooding the frame in close-ups: pull back or keep most tubes off",
-    "Reading a word while it flickers or chases: let it settle before animating it",
-    "Telugu or Hindi letters bent by guesswork: lay the tube on the real glyph from Noto Sans Telugu / Devanagari"
+    "Reading a word while it flickers or chases: let it settle fully lit for 2 s before animating it",
+    "Telugu or Hindi letters bent by guesswork: lay the tube on the real glyph from Noto Sans Telugu / Devanagari",
+    "Rounded rectangles and boxes standing in for signs: bend every word and figure from tube, with electrodes at its ends",
+    "A dry black background with no street: give every shot wet ground that mirrors the signs"
   ],
   "uses": [
     "title",
@@ -153,7 +154,7 @@
         "cause",
         "count"
       ],
-      "how": "Signs flash on one per beat as the camera tracks past, each a step in the list"
+      "how": "0-1 s a dark facade, hum only; then one sign strikes per beat as the camera tracks past (4-6 signs at 110 BPM, about 0.55 s apart), each playing the next note of a rising line; on the last sign the track stops and the whole row holds lit for 2 s"
     },
     {
       "id": "crack-and-drain",
@@ -162,7 +163,7 @@
         "reveal",
         "punchline"
       ],
-      "how": "A white flash, a gap in the tube, the colour turns pale, then levels go dark one at a time"
+      "how": "0-2 s a full sign held lit; 2 s the music drops out for 0.5 s; 2.5 s a white flash and a visible gap opens in the tube with a glass ting; 2.5-3.5 s the colour turns pale; 3.5-6 s the glow retreats one section per beat toward the electrodes until one stub is left, held 1.5 s"
     },
     {
       "id": "two-circuits",
@@ -170,7 +171,7 @@
       "intents": [
         "compare"
       ],
-      "how": "Two outlines of one object in two gas colours swap on every beat"
+      "how": "0-1 s both outlines visible as cold glass; then the first gas colour strikes and holds 1.5 s, the second swaps in on the next bar and holds 1.5 s, then they alternate on every beat for 2 beats; end on the state the voice names, held 2 s"
     },
     {
       "id": "one-sign-left",
@@ -179,7 +180,7 @@
         "breath",
         "section"
       ],
-      "how": "Every sign switches off but one, doubled in a still puddle"
+      "how": "0-2.5 s the street switches off one sign per beat, falling notes with each; at 2.5 s only the message sign is lit; 2.5-6 s a slow creep down until its reflection sits still in the puddle; hold 2.5 s on hum and rain"
     }
   ],
   "library": {

@@ -6,15 +6,14 @@
   "bestFor": [
     "one big number or record",
     "rules or steps applied in order",
-    "chapter cards",
-    "a calm, exact tech explainer"
+    "chapter cards for a calm explainer",
+    "a calm, exact tech explainer",
+    "the one exception among many alike"
   ],
   "needs": [
     "number",
-    "chapter",
-    "compare",
     "spec",
-    "opener"
+    "chapter"
   ],
   "render": "scenes",
   "skip": [
@@ -47,43 +46,43 @@
   "camera": {
     "establish": {
       "move": "locked",
-      "how": "A full spread on the grid: the big statement left, the object it is about right, everything already aligned"
+      "how": "A full spread on the grid held 2.5 s: the big statement on the left page, the object it is about on the right, everything already aligned, so the viewer learns the system before anything moves"
     },
     "focus": {
       "move": "push",
-      "how": "A precise eased push into one module of the grid until that single cell fills the frame"
+      "how": "A precise 1 s eased push into one module of the grid, landing on the beat, until that single cell fills the frame: the system narrows to the one fact"
     },
     "reveal": {
       "move": "locked",
-      "how": "The frame holds; a clip-wipe uncovers the hidden block or number line by line from below its baseline"
+      "how": "The frame holds; a clip-wipe uncovers the hidden block or number one line per beat from below its baseline, so the answer is printed in front of the viewer; hold 2 s"
     },
     "context": {
       "move": "pull",
-      "how": "Pull back from one layout to a wall of many layouts made by the same rules"
+      "how": "A 2 s pull back from one layout to a wall of 9-16 layouts made by the same rules, so one page is shown as one case of a system"
     },
     "cause": {
       "move": "pan",
-      "how": "A hard eased pan by exactly one page or one column, from the rule on the left to its result on the right"
+      "how": "A 0.8 s eased pan by exactly one page or one column, landing on the beat, from the rule on the left to its result on the right, so cause and effect sit one column apart"
     },
     "compare": {
       "move": "locked",
-      "how": "The frame divides into equal cells, one case per cell, same layout in each, held still"
+      "how": "The frame divides into 2-4 equal cells, one case per cell, same layout in each, held at least 3 s so only the difference reads"
     },
     "count": {
       "move": "locked",
-      "how": "Held grid; one bar or block snaps in per spoken number, a small counter in the corner ticking up"
+      "how": "Held grid; one bar or block snaps in per spoken number, at most one per beat, a 40 px counter in the corner ticking up with it, so every item can be counted; the total holds 2 s"
     },
     "punchline": {
       "move": "crash",
-      "how": "A snap zoom onto a giant numeral or word in the signal colour, landing dead on the downbeat"
+      "how": "A 0.4 s snap zoom onto a giant numeral or word in the signal colour, landing dead on the downbeat; once a video, only for the record number"
     },
     "breath": {
       "move": "drift",
-      "how": "Mostly white space, a thin rule slowly drawing itself, the grid barely creeping"
+      "how": "Mostly white space for 3 s, one 8 px rule drawing itself linearly across, the grid creeping 1%, so the eye rests on the empty page"
     },
     "section": {
       "move": "pan",
-      "how": "The camera steps one full page sideways to a new spread with a giant section numeral flush left"
+      "how": "The camera steps one full page sideways in 1 s to a new spread with a giant section numeral flush left, held 2 s, so a new page reads as a new part"
     }
   },
   "feel": {
@@ -92,7 +91,7 @@
     "hold": 1.5,
     "zoom": "eased",
     "minLine": 8,
-    "notes": "One sharp ease (slow start, fast middle, firm stop) for every snap, linear only for lines being drawn and for the signal element. Durations are note values; arrivals land on beats. No overshoot, no bounce, no fades."
+    "notes": "One sharp ease (slow start, fast middle, firm stop) for every snap; linear only for lines being drawn and for the signal element. Durations are note values at the film's tempo (an 8th at 120 BPM is 0.25 s, a snap is 1-2 8ths); every snap starts early and lands on a beat, on a whole frame. A landed statement holds at least 2 s; the frame never sits fully still longer than 4 s (a rule draws or the grid creeps). No overshoot, no bounce, no fades."
   },
   "transitions": [
     {
@@ -109,9 +108,9 @@
     }
   ],
   "sound": {
-    "sfx": "Dry print-shop sounds close to the mic: letterpress clack, paper slap, guillotine snick, a felt thump on landings, a rubber stamp",
-    "instruments": "A steady pulse: motorik drums and bass, marimba or vibraphone patterns, a mechanical piano ostinato; one instrument added per new rule",
-    "ambience": "None; hard stops to full silence on a downbeat"
+    "sfx": "Dry print-shop sounds close to the mic, one per landing: a letterpress clack each time a word lands, a paper slap on every wipe, a guillotine snick on every knife cut, a felt thump when a bar lands, a rubber stamp on the giant numeral",
+    "instruments": "A steady pulse at 110-125 BPM: motorik drums and bass, marimba or vibraphone patterns, a mechanical piano ostinato; one instrument added per new rule. Voice sits 9 dB over the music; the giant numeral's stamp is the loudest moment",
+    "ambience": "None; the room is dry. Before the giant numeral the music stops dead on a downbeat for 1 beat of full silence, and the stamp is the first sound after it"
   },
   "variation": [
     "the signal colour (red, orange, ultramarine or green, chosen for the topic)",
@@ -123,11 +122,12 @@
   ],
   "pitfalls": [
     "Too many thin columns: it starts to read as a chart; use fewer, wider modules",
-    "Words that fly, spin or bounce: this is not lyric-video type",
-    "Gradients, shadows, glows or grain",
-    "A second accent colour: the signal colour has one meaning",
+    "Words that fly, spin or bounce: make them rise out of a clip from below the baseline instead",
+    "Gradients, shadows, glows or grain: keep every surface one flat colour",
+    "A second accent colour, or the signal colour on units and chapter blocks: set those in ink or grey and keep the signal for the one exception",
     "Rotating and labelling at once: rotate, hold, then label",
-    "Centred text stacks like a slide; set flush left on grid lines"
+    "Centred text stacks like a slide; set flush left on grid lines",
+    "Small caption rows and sub lines set smaller than 40 px: set them at 40 px or more, or drop them"
   ],
   "uses": [
     "video",
@@ -152,7 +152,7 @@
         "punchline",
         "section"
       ],
-      "how": "A numeral that fills two thirds of the frame climbs in one module at a time, beside small technical notes"
+      "how": "0-1 s small technical notes land on the right column, one per beat; 1 s the music stops for 1 beat; 1.5-3 s the numeral, two thirds of the frame high, climbs in one module per 8th note, flush left; 3 s it lands on the downbeat with the stamp; hold 2.5 s, then its unit rises in beside it"
     },
     {
       "id": "the-exception",
@@ -161,7 +161,7 @@
         "focus",
         "reveal"
       ],
-      "how": "Every block snaps on the beat except one in the signal colour, which moves linearly, off-grid, and a small readout says so"
+      "how": "0-2 s 12-20 black blocks snap into place, one per 8th note; 2-4 s one block in the signal colour drifts in linearly, off the grid, pausing halfway; 4 s a corner readout turns from on grid to off grid as the voice names it; hold 2 s"
     },
     {
       "id": "programme",
@@ -170,7 +170,7 @@
         "cause",
         "count"
       ],
-      "how": "Rules land one by one on the left page and the artifact on the right changes with each, then the same rules make a wall of variants"
+      "how": "Rules land one per bar on the left page (each a clack, about 2 s apart) and the artifact on the right changes as each rule lands; after the third or fourth rule a 2 s pull shows the same rules making a wall of 9 variants, held 2 s"
     },
     {
       "id": "knife-delete",
@@ -179,7 +179,7 @@
         "reveal",
         "compare"
       ],
-      "how": "A thin line crosses the element and it collapses to its midline; the rest re-flows to close the gap"
+      "how": "0-1.5 s the element held with its label; 1.5 s an 8 px knife line crosses it in 0.25 s with a snick, on the word that removes it; 1.75-2.25 s it collapses to its midline; 2.25-3.5 s the rest re-flows to close the gap, nearest first; hold 2 s"
     }
   ],
   "library": {
