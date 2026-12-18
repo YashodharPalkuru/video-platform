@@ -6,9 +6,10 @@
  * own. Quota is counted per call (src/youtube/quota.ts) and bulk work is refused before it would pass the daily cap.
  * Routes (under /api/channels/<ch>/):
  *   youtube/quota | releases | schedule | uploads | bulk | playlists[/<id>[/items]] | playlist-items/<id> | channel |
- *   banner | watermark | comments[/draft | /moderate | /<id>[/reply]] | reach | live
+ *   banner | watermark | comments[/draft | /translate | /meaning | /to-language | /moderate | /<id>[/reply]] | reach | live
  *   videos/<slug>/youtube[/thumbnail | /captions | /translation | /translations | /chapters | /todo | /dub]
  */
+import {cleanAnswer, meaningPrompt, toLanguagePrompt, translateComment} from '../src/youtube/translate';
 import {existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, createWriteStream} from 'node:fs';
 import type {IncomingMessage, ServerResponse} from 'node:http';
 import {dirname, join, relative} from 'node:path';
@@ -543,6 +544,22 @@ export const youtubeRoutes = (d: YtDeps) => {
           `${b.context ? `Earlier in the thread:\n${String(b.context).slice(0, 2000)}\n` : ''}Rules: under 400 characters, warm and specific, answer the actual question or thank for the specific point, ` +
           `say "I'm not sure" rather than invent facts, no links, no hashtags, no emoji unless the commenter used them, same language as the comment. Answer with the reply text only.`).catch((e) => { throw new HttpError(502, (e as Error).message); });
         send(res, 200, {text: reply.trim().replace(/^"|"$/g, '').slice(0, 9000)}); return true;
+      }
+      if (id === 'translate' && m === 'POST') {
+        const b = await readBody(req);
+        const cid = String(b.id ?? ''), text = String(b.text ?? '');
+        if (!/^[\w.-]{1,100}$/.test(cid) || !text.trim()) throw new HttpError(400, 'the comment id and text');
+        const t = await translateComment({id: cid, text, cacheFile: join(root, ch.paths.out, 'studio', 'comment-translations.json'), claude: (p) => d.claude(root, p)})
+          .catch((e) => { throw new HttpError(502, (e as Error).message); });
+        send(res, 200, t); return true;
+      }
+      if ((id === 'meaning' || id === 'to-language') && m === 'POST') {
+        const b = await readBody(req);
+        const text = String(b.text ?? '').slice(0, 9000);
+        if (!text.trim()) throw new HttpError(400, 'the reply text');
+        const prompt = id === 'meaning' ? meaningPrompt(text) : toLanguagePrompt(text, String(b.comment ?? '').slice(0, 3000));
+        const out = await d.claude(root, prompt).catch((e) => { throw new HttpError(502, (e as Error).message); });
+        send(res, 200, {text: cleanAnswer(out)}); return true;
       }
       if (id === 'moderate' && m === 'POST') {
         const b = await readBody(req);

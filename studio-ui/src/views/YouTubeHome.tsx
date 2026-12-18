@@ -12,6 +12,7 @@ import {AreaChart} from '../vendor/monodot-charts/charts.js';
 import '../vendor/monodot-charts/charts.css';
 import {ChannelTools} from './Analytics';
 import {Icon} from '../icons';
+import {CommentText, ReplyEnglish} from '../parts/Translate';
 import {fromLocal, toLocal, when} from './YouTube';
 import {todoKey} from '../../../src/youtube/manage';
 import type {ToDoSection} from '../api';
@@ -248,9 +249,10 @@ function Replies({channel, r, reload, skip, off}: {channel: string; r: YtToDo['r
             <span className="todo-what"><span className="muted sm">Comment on</span><b>{t.videoTitle || t.videoId}</b></span>
           </div>
           <span className="muted sm">{t.author} · {when(t.at)}</span>
-          <div>{t.text}</div>
+          <CommentText key={t.id} channel={channel} id={t.id} text={t.text} />
           <label className="muted sm" htmlFor={`rp-${t.id}`}>{busy === 'd' && !draft[t.id] ? <span className="row" style={{gap: 6, display: 'inline-flex'}}><span className="dot live" />Claude is drafting…</span> : 'Your reply (Claude\'s draft: edit before sending)'}</label>
           <textarea id={`rp-${t.id}`} className={`input${busy === 'd' && !draft[t.id] ? ' shimmer' : ''}`} rows={3} placeholder={busy === 'd' && !draft[t.id] ? 'Claude is writing a reply…' : ''} value={draft[t.id] ?? ''} onChange={(e) => setDraft((d) => ({...d, [t.id]: e.target.value}))} />
+          {busy === 'd' && !draft[t.id] ? null : <ReplyEnglish key={`re-${t.id}`} channel={channel} text={draft[t.id] ?? ''} comment={t.text} setText={(x) => setDraft((d) => ({...d, [t.id]: x}))} disabled={busy !== null} />}
           <div className="todo-acts" style={{justifyContent: 'flex-start'}}>
             {busy === 'd' && !draft[t.id] ? null : <>
             <button className="btn sm red" disabled={busy !== null || !(draft[t.id] ?? '').trim()} onClick={() => void run('s', () => api.yt.reply(channel, t.id, draft[t.id]), 'Reply posted').then((ok) => { if (ok) { setK(0); reload(); } })}>Send reply</button>
