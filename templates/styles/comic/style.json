@@ -179,7 +179,34 @@
     }
   ],
   "preview": {
-    "video": "previews/big-word.mp4",
-    "poster": "previews/big-word.jpg"
+    "video": "previews/reading-row.mp4",
+    "poster": "previews/reading-row.jpg"
+  },
+  "library": {
+    "style": "comic",
+    "scenes": [
+      "reading-row",
+      "big-word",
+      "side-by-side",
+      "ink-count"
+    ]
+  },
+  "review": {
+    "score": 6.5,
+    "areas": {
+      "finish": 7,
+      "hero": 6,
+      "composition": 7,
+      "type": 7,
+      "colour": 7,
+      "motion": 7
+    },
+    "against": "essence",
+    "at": "2026-12-19",
+    "notes": [
+      "The presenter is a clean line figure: give it a comic ink pass (heavier outline, halftone shade on the clothes) to reach the page around it.",
+      "Props are inked but simple: add one detailed hero object per episode with the hero prop (cut-out in the panel).",
+      "Score again next to a real Bit Explorer episode as the reference."
+    ]
   }
 }
