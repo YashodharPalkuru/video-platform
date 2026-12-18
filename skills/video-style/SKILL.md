@@ -45,13 +45,21 @@ style serves it. Work in the platform repo (the folder with `templates/styles/`)
   (3 or more, each with its fix).
 - **Gallery**: `family` (the shelf), `bestFor` (2+ plain lines on what content it is for), `needs` (2-5 tags from
   `NEEDS` in `src/styles/intents.ts`), and a `summary` that starts with what it is for ("For ...").
-- **Proof**: `preview` (a 5 s loop and a poster in the folder) and a clip per library scene in `previews/`.
+- **Proof**: `preview` (a 5 s loop and a poster in the folder), a clip per library scene in `previews/`, every
+  signature shown by a clip named after it or by the demo film's shot list, and a 30-60 s demo film (`## Demo film` in
+  style.md with times, render under `demo/`).
+- **Depth** (precise enough to direct from): camera answers with a number or limit and what the move expresses
+  ("a 3 s push until the town fills a third of the frame, so the eye lands on one stop"), signatures as timed recipes
+  (first, next, last, with seconds or the word each step lands on), pitfalls as "failure: fix", 3+ numbers in the
+  motion notes, sound that says what lands on what plus a mix rule (music N dB under the voice, where the silence
+  goes), text sizes per role in px, a role in "The look" for every colour, and what the style is not.
+- **The look review**: style.json `review`, Claude's per-area look score (AUDIT). It is 70% of the score.
 - **style.md** sections: Order, The look, Motion, Library scenes, As a guest scene (when it can be one), Hard rules,
   Pitfalls.
 - **The visual standard** in Hard rules: labels at least 40 px (credits may be smaller), meaningful lines 8-12 px (never
-  under 6), the hero at least a quarter of the frame, one accent with one meaning, nothing off screen, camera moves
-  continuous at an even rate (zooms at a log rate), a lock-on or key reading held at least 1.5 s, no move faster than
-  `feel.maxSpeed`.
+  under 6, hairlines included; only texture is exempt), the hero at least a quarter of the frame, one accent with one
+  meaning, nothing off screen, camera moves continuous at an even rate (zooms at a log rate), a lock-on or key reading
+  held at least 1.5 s, no move faster than `feel.maxSpeed`.
 - **Licence**: only our own words and code. No outside style library's name, no film, artist, studio, creator or
   channel names, no "in the style of", no adapted-code headers (the credits file is gone: styles hold only our own
   writing and code). Imagery and data rules (public domain or CC BY with credit) go in style.md where they apply.
@@ -108,46 +116,56 @@ The owner gives a link or a file, or names a study the channel already has (`sty
    proof, audit, done).
 
 ## AUDIT: score a style and list the changes
-1. **The file audit** (auto): `vp styles audit <id>` (or `--all` for the library table; `--json` for the details). The
-   files are 30% of the overall score (and lift a reviewed look by 1 point at most); they are scored 0-10 from seven
-   weighted categories: completeness 20, camera and feel 20, visual standard 15, proof 15,
-   distinctness 10, discoverability 10, licence 10. Each finding says what to change. A style with TODO left scores 6
-   at most. The studio shows the score on each Styles card and the fix list on the style's page.
-2. **The look review** (auto, you do it; required, it is 70% of the score): complete files only prove the style is
-   specified, not that a video in it looks finished. A style nobody has reviewed scores 6 at most.
-   - Frames: 3 from each library scene at 20%, 50% and 85% of its length, rendered from the CURRENT kit (the clips in
-     previews/ can be older than the kit):
-     `ffmpeg -v error -ss <t> -i templates/styles/<id>/previews/<scene>.mp4 -frames:v 1 /tmp/<id>-<n>.png`
-     (`ffprobe -v error -show_entries format=duration -of csv=p=0 <clip>` gives the length).
-   - **Reference first.** When a channel has an example-video study for this look (its `vp styles study` contact
-     sheets), put our frames next to it and score against it (`against: "reference"`). Only with no reference, score
-     against the essence (`against: "essence"`). Never commit the reference itself or name whose it is.
-   - Score 0-10 per area: **finish** (grain, light, depth, not flat vector), **hero** (detailed main objects and
-     characters, not placeholder shapes), **composition** (frame filled with intent, no half-empty frames), **type**
-     (40 px at 1080p, contrast, nothing over busy art), **colour** (palette, one accent with one meaning), **motion**
-     (moves with a purpose, holds, continuity). The look score is your overall judgement, not an average.
-   - **Score the reference first**, with the same areas, so the scale has a top: a finished film in that look is the
-     9 (calibrated 19 Dec: a finished 45 s title film scored finish 9, hero 8, composition 9, type 9, colour 9,
-     motion 8). Then score ours by how far each area falls short of it. With no reference, imagine the best finished
-     channel video in that look as the 9.
-   - What each area asks (the gaps the calibration found):
-     | Area | 9 (finished) | 5 | 3 (demo) |
-     |---|---|---|---|
-     | finish | a real medium: paper grain, torn or printed edges, light, depth | grain and vignette over clean vectors | flat vector fills |
-     | hero | detailed objects, characters with poses doing the action | clean but generic (a silhouette avatar, a box) | primitives, a broken or unreadable object |
-     | composition | full frame, fore/mid/back layers, type and picture locked together | one object centred, half the frame empty | mostly empty, things overlap by accident |
-     | type | type is part of the picture (set piece, cut, printed), readable at 40 px | clean labels, some under 40 px | small, low contrast, or on top of busy art |
-     | colour | a named set of inks used with intent, one accent with one meaning | right ground and accent, narrow range | off-palette or muddy |
-     | motion | moves carry the story (a character crosses the title), holds land | moves are clean but decorative | jitter, dead holds, or nothing moves |
+The overall score is **70% the look** (do the frames look like a finished video in this style?) and **30% the files**
+(is the spec deep enough to direct from?). Complete files lift the look by 1 point at most; a style nobody has reviewed
+scores 6 at most; a style with TODO left scores 6 at most.
+1. **The file audit** (auto): `vp styles audit <id>` (or `--all` for the library table of look, files and overall;
+   `--json` for the details). Files score 0-10 from eight weighted categories: completeness 15, camera and feel 10,
+   visual standard 10, proof 15, depth 25, distinctness 5, discoverability 10, licence 10. Structure alone (every field
+   there) lands near 7; the rest is **depth** (camera answers with a number or limit and what the move expresses,
+   signatures as timed recipes, pitfalls as "failure: fix", numbers in the motion notes, sound sync and a mix rule,
+   text sizes per role, a role for every colour, what the style is not) and **proof** (every signature shown by a clip
+   or by the demo film's shot list, and a demo film). Hairlines count as lines (6 px or more). Each finding says what
+   to change.
+2. **Pick the reference** (auto, say which), first that exists: a channel's example-video study of this look (its
+   `vp styles study` contact sheets); the frame or film the style was learned from (FROM A VIDEO); the closest library
+   style (`nearest` in the audit). When the owner has a reference library installed for their own use, its twin style's
+   poster and style frame may be read and compared, never copied (words, names, code) into the repo, and recorded only
+   as `outside`; keep notes on it outside the repo. Only with no reference at all, score against the essence.
+3. **Contact sheet** (auto): 3 frames from each library scene at 20%, 50% and 85% of its length, rendered from the
+   CURRENT kit (the clips in previews/ can be older than the kit), plus the poster:
+   `ffmpeg -v error -ss <t> -i templates/styles/<id>/previews/<scene>.mp4 -frames:v 1 /tmp/<id>-<n>.png`
+   (`ffprobe -v error -show_entries format=duration -of csv=p=0 <clip>` gives the length). Put them in one sheet next
+   to the reference frames and look at every frame.
+4. **Score per area, anchored** (auto, you do it). **Score the reference first**, with the same areas, so the scale has
+   a top: a finished film in that look is the 9 (calibrated 19 Dec: a finished 45 s title film scored finish 9, hero 8,
+   composition 9, type 9, colour 9, motion 8). Then score ours by how far each area falls short of it. With no
+   reference, imagine the best finished channel video in that look as the 9.
+   | Area | 9 (finished) | 5 | 3 (demo) |
+   |---|---|---|---|
+   | finish | a real medium: paper grain, torn or printed edges, light, depth | grain and vignette over clean vectors | flat vector fills |
+   | hero | detailed objects, characters with poses doing the action | clean but generic (a silhouette avatar, a box) | primitives, a broken or unreadable object |
+   | composition | full frame, fore/mid/back layers, type and picture locked together | one object centred, half the frame empty | mostly empty, things overlap by accident |
+   | type | type is part of the picture (set piece, cut, printed), readable at 40 px | clean labels, some under 40 px | small, low contrast, or on top of busy art |
+   | colour | a named set of inks used with intent, one accent with one meaning | right ground and accent, narrow range | off-palette or muddy |
+   | motion | moves carry the story (a character crosses the title), holds land | moves are clean but decorative | jitter, dead holds, or nothing moves |
+   - A clip in a different medium than the essence (a flat vector map for "real terrain", a photo for "painted") caps
+     **finish** at 5.
+   - Are the signatures visible, or are the clips generic scenes that could belong to any style? Is anything cut by
+     the frame edge? Is the accent one colour with one meaning across all frames?
    - Judge each frame as a frame: a 5 s library scene is not marked down for being shorter than a film, but it is
      marked down for showing less in each frame. The look score is your overall judgement, not an average; 3-4 is a
-     demo, 5 clean but placeholder, 7 convincing but missing a layer, 9 as good as the reference.
-   - Save it in style.json `review` {score, areas, against, reference (what it was, in plain words), at (date), notes
-     (at most 3, each naming the frame and the fix)}. Then `vp styles audit <id>` again.
-3. **Report** to the owner: the overall score, the look and file scores, and at most 5 changes, biggest gain first, each in plain
-   words (what to change, where). Offer a pick: make the changes now, make some (name them), or leave it.
-4. Changes that need drawing (a scene, a preview clip) go to design-studio as scene requests, never into this repo's
-   code. After changes, audit again and show the new score.
+     demo, 5 clean but placeholder, 7 convincing but missing a layer, 9 as good as the reference. Name the frame for
+     each problem.
+5. **Record it** (auto): `vp styles audit <id> --review <score> --areas finish=N,hero=N,composition=N,type=N,colour=N,motion=N
+   --against reference|essence --ref "<what it was, in plain words, or outside>" --note "<frame: fix>"` (at most 3
+   notes). It writes style.json `review` {score, areas, against, reference, at, notes} and prints the new audit.
+   Never commit the reference itself or name whose it is.
+6. **Report** to the owner: the overall score, the look and file scores, the reference and the gap to it, and at most 5
+   changes, biggest gain first ("Finished look" fixes lead when the look loses most), each in plain words (what to
+   change, where). Offer a pick: make the changes now, make some (name them), or leave it.
+7. Changes that need drawing (a scene, a preview clip, a demo film) go to design-studio as scene requests, never into
+   this repo's code. After changes, audit again (look and files) and show the new score.
 
 ## Never
 Write drawing code in video-platform (scenes come from design-studio). Copy a creator's words, characters, logos or

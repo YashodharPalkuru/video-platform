@@ -192,5 +192,24 @@
   "preview": {
     "video": "previews/trace-flow.mp4",
     "poster": "previews/trace-flow.jpg"
+  },
+  "review": {
+    "score": 5.5,
+    "areas": {
+      "finish": 6,
+      "hero": 5,
+      "composition": 5,
+      "type": 5,
+      "colour": 7,
+      "motion": 6
+    },
+    "against": "reference",
+    "reference": "study sheet of a finished film in this look, frame by frame",
+    "at": "2026-12-19",
+    "notes": [
+      "Chip is a generic \"CPU\" box with a grid die: draw a recognisable part (die photo via hero, or a detailed die).",
+      "Board is sparse: add dense real-looking parts, silkscreen and a camera that travels along a trace.",
+      "Pin labels are about 24 px: raise to 40 px."
+    ]
   }
 }

@@ -190,5 +190,24 @@
   "preview": {
     "video": "previews/photo-slide.mp4",
     "poster": "previews/photo-slide.jpg"
+  },
+  "review": {
+    "score": 5.5,
+    "areas": {
+      "finish": 7,
+      "hero": 4,
+      "composition": 6,
+      "type": 6,
+      "colour": 7,
+      "motion": 6
+    },
+    "against": "reference",
+    "reference": "study sheet of a finished film in this look, frame by frame",
+    "at": "2026-12-19",
+    "notes": [
+      "Polaroids show placeholder bar charts: put real archive photos in them (images prop, public domain).",
+      "The \"From the archive\" title is covered by the first print: keep titles on clear ground.",
+      "Add the loupe moving over a real detail as the reveal."
+    ]
   }
 }

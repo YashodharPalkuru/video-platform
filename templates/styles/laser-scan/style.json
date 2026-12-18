@@ -193,5 +193,23 @@
   "preview": {
     "video": "previews/point-sweep.mp4",
     "poster": "previews/point-sweep.jpg"
+  },
+  "review": {
+    "score": 4.5,
+    "areas": {
+      "finish": 5,
+      "hero": 4,
+      "composition": 5,
+      "type": 5,
+      "colour": 6,
+      "motion": 6
+    },
+    "against": "reference",
+    "reference": "study sheet of a finished film in this look, frame by frame",
+    "at": "2026-12-19",
+    "notes": [
+      "The scan is a ribbon of stripes, not a point cloud on terrain: draw dense points over real elevation.",
+      "Labels are small and the legend crowds the edge."
+    ]
   }
 }

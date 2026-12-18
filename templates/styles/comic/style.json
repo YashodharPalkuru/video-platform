@@ -181,5 +181,21 @@
   "preview": {
     "video": "previews/big-word.mp4",
     "poster": "previews/big-word.jpg"
+  },
+  "review": {
+    "score": 4.0,
+    "areas": {
+      "finish": 6,
+      "hero": 2,
+      "composition": 4,
+      "type": 7,
+      "colour": 6,
+      "motion": 5
+    },
+    "against": "essence",
+    "at": "2026-12-19",
+    "notes": [
+      "The preview is one empty panel with a caption: show a real comic scene with characters and objects (the channel scenes exist, the preview does not show them)."
+    ]
   }
 }
