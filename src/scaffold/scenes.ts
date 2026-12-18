@@ -132,7 +132,9 @@ export const addLibrary = (dir: string) => {
   if (!existsSync(lib) && existsSync(join(dir, 'src'))) { writeFileSync(lib, LIBRARY_FILE); changed = true; }
   if (existsSync(eps)) {
     const e = readFileSync(eps, 'utf8');
-    if (!e.includes("from './library'")) { writeFileSync(eps, `${e.replace(/\n*$/, '\n')}\n// The kit's style library (vp scenes setup --kit).\nimport {LIBRARY} from './library';\nObject.assign(ALL, LIBRARY);\n`); changed = true; }
+    // The import is spelled from parts: the package build rewrites any literal relative import in this file.
+    const spec = ['.', 'library'].join('/'), line = `import {LIBRARY} from '${spec}';`;
+    if (!e.includes(line)) { writeFileSync(eps, `${e.replace(/\n*$/, '\n')}\n// The kit's style library (vp scenes setup --kit).\n${line}\nObject.assign(ALL, LIBRARY);\n`); changed = true; }
   }
   return changed;
 };
