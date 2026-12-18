@@ -16,7 +16,7 @@ const repo = fileURLToPath(new URL('../', import.meta.url));
 
 test('every platform style and format parses with no problems', () => {
   const styles = loadStyles(repo), formats = loadFormats(repo);
-  assert.deepEqual(styles.map((s) => s.id), ['comic', 'painted']);
+  for (const id of ['comic', 'painted']) assert.ok(styles.some((s) => s.id === id), id);
   assert.ok(formats.some((f) => f.id === 'explainer'));
   for (const e of [...styles, ...formats]) assert.deepEqual(e.problems, [], e.id);
   for (const s of styles) assert.deepEqual(Object.keys(s.spec.camera).sort(), [...INTENT_IDS].sort(), `${s.id} answers every intent`);

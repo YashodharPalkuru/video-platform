@@ -27,18 +27,22 @@ export const guestProblems = (o: {shots: GuestShot[]; base: string; styles: Map<
   const runs = guestRuns(o.shots, o.base, o.times);
   const out: string[] = [];
   const titleShot = (id: string) => { const i = o.shots.findIndex((s) => s.id === id); return i === 0 || i === o.shots.length - 1 || o.shots[i].intent === 'section'; };
+  // Title styles on the first, last and section shots are exempt from the caps (count, share, minimum run).
+  const titles = new Set<GuestRun>();
   for (const r of runs) {
     const st = o.styles.get(r.style);
     if (!st) { out.push(`shots ${r.shots.join(',')}: no style "${r.style}"`); continue; }
     const asTitle = st.uses.includes('title') && r.shots.every(titleShot);
+    if (asTitle) titles.add(r);
     if (!st.uses.includes('scene') && !asTitle) out.push(`shots ${r.shots.join(',')}: style ${r.style} is not made for guest scenes (uses: ${st.uses.join(', ')})`);
     if (!asTitle && !st.bridges.length) out.push(`shots ${r.shots.join(',')}: style ${r.style} has no bridge to enter and leave by`);
     if (o.times.size && !asTitle && r.seconds < rules.minRun) out.push(`shots ${r.shots.join(',')}: the ${r.style} guest runs ${r.seconds.toFixed(1)} s, under ${rules.minRun} s`);
   }
-  const kinds = [...new Set(runs.map((r) => r.style))];
+  const scenes = runs.filter((r) => !titles.has(r));
+  const kinds = [...new Set(scenes.map((r) => r.style))];
   if (kinds.length > rules.max) out.push(`${kinds.length} guest styles (${kinds.join(', ')}): at most ${rules.max}`);
   const total = [...o.times.values()].reduce((a, [s, e]) => a + (e - s), 0);
-  const guest = runs.reduce((a, r) => a + r.seconds, 0);
+  const guest = scenes.reduce((a, r) => a + r.seconds, 0);
   if (total > 0 && guest / total > rules.share) out.push(`guest scenes are ${Math.round((100 * guest) / total)}% of the video: at most ${Math.round(rules.share * 100)}%`);
   return out;
 };

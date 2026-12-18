@@ -1,0 +1,193 @@
+{
+  "id": "data-story",
+  "title": "Living Chart",
+  "summary": "For numbers that tell a story over time: one chart drawn mark by mark on paper by a two-colour pencil, with handwritten notes pinned to the real values.",
+  "family": "numbers",
+  "bestFor": [
+    "a trend over years",
+    "a ranking or a race",
+    "one surprising number in its context",
+    "a total that means more as units"
+  ],
+  "needs": [
+    "number",
+    "trend",
+    "compare",
+    "scale"
+  ],
+  "render": "scenes",
+  "skip": [
+    "look",
+    "images"
+  ],
+  "scenes": true,
+  "essence": "A single chart on cream paper where every mark is a real number drawn by a pencil in front of you, with handwritten notes pinned to the marks; every move is a chart move.",
+  "fonts": {
+    "display": {
+      "latin": "Newsreader",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    },
+    "text": {
+      "latin": "IBM Plex Mono",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    }
+  },
+  "palette": {
+    "paper": "#f5eedf",
+    "ink": "#2a241e",
+    "grid": "#cfc5b4",
+    "graphite": "#55504a",
+    "pencil-blue": "#2f5fa8",
+    "accent": "#e5484d",
+    "ramp-cold": "#2166ac",
+    "ramp-mid": "#f7f2ea",
+    "ramp-warm": "#b2182b"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {
+      "move": "pull",
+      "how": "Open on an almost empty plot with only the unit and a handwritten question; pull back as the axes grow out of the first marks"
+    },
+    "focus": {
+      "move": "push",
+      "how": "Dive to one mark and follow its leader line to the handwritten note pinned to it"
+    },
+    "reveal": {
+      "move": "locked",
+      "how": "Held frame while the chart changes form: bars sweep into a grid of units, a map folds into a ranking"
+    },
+    "context": {
+      "move": "pull",
+      "how": "Scale switch: pull and pan out as more real data is added, one value becoming the series, the series a longer record"
+    },
+    "cause": {
+      "move": "pan",
+      "how": "Track the pencil as it draws a series, the newest mark held at about 60% of the width, past behind, future ahead"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "A slope or dumbbell chart held still, the two ends side by side, the difference pinned in red"
+    },
+    "count": {
+      "move": "locked",
+      "how": "Held unit chart; the pencil taps one mark per spoken number, each landing with a small pop"
+    },
+    "punchline": {
+      "move": "crash",
+      "how": "A two-frame punch-in on the outlier as it breaks through the top of the plot, a short decaying shake, the torn edge stays"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "Slow drift over the notes already written, the pencil lifted out of frame, nothing new drawn"
+    },
+    "section": {
+      "move": "pan",
+      "how": "Lateral pan along the sheet to a fresh plot area; the pencil strikes the old headline and writes the next one"
+    }
+  },
+  "feel": {
+    "ease": "out",
+    "maxSpeed": 0.18,
+    "notes": "The data's rhythm is the video's rhythm: marks land on a beat, and to speed up the beat divides rather than the tempo rising. The pencil acts (lifts, lands, hesitates, hurries in dense passages). Rescales click in eased steps."
+  },
+  "transitions": [
+    {
+      "id": "axis-grow",
+      "how": "The next shot arrives as a new axis growing out of the current marks"
+    },
+    {
+      "id": "rescale",
+      "how": "The scale ratchets to a new range in eased steps, the old view squeezing into the new one"
+    },
+    {
+      "id": "morph",
+      "how": "Marks sweep one after another into a new chart form, which is the next shot"
+    }
+  ],
+  "sound": {
+    "sfx": "Graphite taps on paper, scratching for handwriting, a ruler hiss for axes, ratchet clicks for rescales, a paper rip when the frame breaks, a wooden click when the pencil flips colour",
+    "instruments": "The data itself as notes: pitch follows value, soft wooden plonks turning metallic for high values, over a quiet pad, soft kick and shaker",
+    "ambience": "Real silence before a key mark; light room tone otherwise"
+  },
+  "variation": [
+    "the dataset and the chart it asks for (bars, scatter, units, slope, stripes, map)",
+    "which mark is the character",
+    "the notes and which pencil colour writes them",
+    "structure: a ranked race, a map that becomes a count, before and after",
+    "the opening: the finished chart, the object before the axis, or the question first",
+    "the ending: one mark close, back to the object, or the headline corrected"
+  ],
+  "pitfalls": [
+    "Numbers that are not in the sourced data file, or a colour ramp stretched to make a change look bigger",
+    "A dashboard: more than one idea on screen at a time",
+    "Notes pinned in screen space that collide when the scale changes: pin them to data values",
+    "A frame break so fast it is missed: hold the broken state at least half a beat",
+    "The pencil body lying across fresh marks",
+    "Handwriting or tick labels under 40 px"
+  ],
+  "uses": [
+    "video",
+    "scene"
+  ],
+  "bridges": [
+    {
+      "id": "paper-insert",
+      "how": "In: a sheet of cream paper slides into the host's frame (on a desk, a wall, a screen) and the camera pushes onto it; the pencil enters from the lower right. Out: the pencil exits, the camera pulls back and the sheet becomes a flat card in the host's world."
+    },
+    {
+      "id": "number-becomes-mark",
+      "how": "In: a number said in the host shot drops and becomes the first mark on the plot. Out: the last mark lifts off the paper and becomes the next host shot's dot or number."
+    }
+  ],
+  "signatures": [
+    {
+      "id": "one-mark",
+      "fits": "one fact with a life behind it: the first case, the first store, your own value",
+      "intents": [
+        "focus",
+        "establish"
+      ],
+      "how": "Extreme close-up on a single mark and its handwritten note, the rest of the chart still to come"
+    },
+    {
+      "id": "break-frame",
+      "fits": "a spike nobody expected: a viral moment, a flood, a price bubble",
+      "intents": [
+        "punchline"
+      ],
+      "how": "The mark tears through the top of the plot, the frame jolts and rescales, the torn edge stays as a scar"
+    },
+    {
+      "id": "morph",
+      "fits": "a total that means more as units: a budget as people, a year as days",
+      "intents": [
+        "reveal",
+        "count"
+      ],
+      "how": "Bars or a line sweep mark by mark into a unit grid or a ranking, held locked"
+    },
+    {
+      "id": "empty-cell",
+      "fits": "the value nobody knows yet: next year, the next launch",
+      "intents": [
+        "breath",
+        "punchline"
+      ],
+      "how": "A dashed empty slot after the last real mark, the pencil hovering over it"
+    }
+  ],
+  "library": {
+    "style": "chart-story",
+    "scenes": [
+      "bar-build",
+      "line-reveal"
+    ]
+  },
+  "preview": {
+    "video": "previews/bar-build.mp4",
+    "poster": "previews/bar-build.jpg"
+  }
+}

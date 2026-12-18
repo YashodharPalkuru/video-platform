@@ -62,3 +62,25 @@ The video kit (design-studio `packages/video/src/video-core/styles`, published a
 ```
 
 `vp scenes setup --kit` adds `src/library.tsx` (one composition, `StyleScene`) to the channel's scenes project and copies the kit fonts into `public/`. `vp explainer scenes` renders a library shot through `StyleScene` with its `props`, into `scenes/<scene>/` like any other scene. `scene` names the frames folder, so give each shot its own. The scene ids, what each one fits, its intents and its length are in the kit's `SCENE_CATALOG`. The scenes' built-in text is only a demo: pass the video's own words and checked numbers.
+
+## Styles gallery and suggester
+Each style says what it is for, so people and Claude can pick one by content rather than by name:
+
+- `family`: the gallery shelf (titles, where, numbers, machine, scale, history, screens, worlds, characters, painted,
+  comic). `bestFor`: plain words ("how a machine works inside"). `needs`: tags from `NEEDS` in `src/styles/intents.ts`.
+- `preview`: `{"video": "preview.mp4", "poster": "poster.jpg"}`, files inside the style's folder: a 5 s loop and a still.
+
+The suggester (`src/styles/suggest.ts`, browser-safe) finds needs in plain English with a small keyword table per need
+(`NEED_WORDS`; Hindi or Telugu lines fall back to the English topic), ranks the styles made for a whole video by the
+needs and `bestFor` words they share with the topic and shot lines, and proposes guest styles for single shots whose
+need the base style does not serve (title styles on the first, last and section shots). Guests are accepted strongest
+first while `guestProblems` stays clean, with shot lengths estimated from the words, so the format's caps hold.
+
+- `vp explainer style <slug> --suggest`: for a video (its brief, picked topic and shots.json if there is one).
+- `vp styles` lists the library by shelf; `vp styles suggest "<what the video is about>"` works without a video.
+- Studio › **Styles** (next to Templates): cards on shelves, each with its 5 s loop (plays when on screen, muted) or
+  the palette until a preview exists, "Best for", and chips for Whole video / Guest scene / Titles and Needs images.
+  "What's your video about?" marks the best base styles and good guests with the reason. A style's page shows its
+  essence, camera table, transitions, bridges, signatures, sound, pitfalls and style.md. Read-only.
+- Server: `GET /api/styles`, `GET /api/styles/<id>` (style.json + style.md), `GET /api/styles/<id>/file?p=<file>`
+  (images and clips inside that style's folder only), `POST /api/styles/suggest {topic}`.

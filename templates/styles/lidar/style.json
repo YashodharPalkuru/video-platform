@@ -1,0 +1,194 @@
+{
+  "id": "lidar",
+  "title": "3D Scan",
+  "summary": "For revealing what a real place hides: real laser-scan points floating in the dark, peeled layer by layer and condensed into a lit surface, then measured with thin lines.",
+  "family": "machine",
+  "bestFor": [
+    "what lies under trees or ground",
+    "a real site measured in 3D",
+    "how tall, deep or wide something really is",
+    "a hidden find on a real landscape"
+  ],
+  "needs": [
+    "scan",
+    "discovery",
+    "inside",
+    "scale",
+    "place"
+  ],
+  "render": "scenes",
+  "skip": [
+    "look",
+    "images"
+  ],
+  "scenes": true,
+  "essence": "A real place as a cloud of measured laser points in the dark: a moving front turns points into a solid lit surface, and one reading at a time is measured in hairlines.",
+  "fonts": {
+    "display": {
+      "latin": "Barlow Condensed",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    },
+    "text": {
+      "latin": "IBM Plex Mono",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    }
+  },
+  "palette": {
+    "void": "#05080a",
+    "low": "#1f3f35",
+    "mid": "#5c9a7a",
+    "high": "#dcefd6",
+    "ground": "#c6b28c",
+    "surface": "#bcb4a6",
+    "front": "#d6fff1",
+    "accent": "#e5484d"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {
+      "move": "tilt",
+      "how": "Start straight down on a plain aerial photo; crane down and tilt to oblique as a scan line turns the photo into points"
+    },
+    "focus": {
+      "move": "push",
+      "how": "Low, slow push close to the cloud so things stand up in 3D; the feature lights up along its length"
+    },
+    "reveal": {
+      "move": "locked",
+      "how": "Locked oblique while a cutting plane steps down by height: everything above it lifts away and fades, layer by layer, and what was hidden is there"
+    },
+    "context": {
+      "move": "pull",
+      "how": "Rising pull-back over the whole measured area, the unmeasured cloud dim around it"
+    },
+    "cause": {
+      "move": "pan",
+      "how": "Lateral track along a feature (a wall, a road, a levee) as it lights up in order"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "Same view, two surveys of one place swapped by a front, or two sections side by side on one scale"
+    },
+    "count": {
+      "move": "locked",
+      "how": "Held oblique; found features light up one by one, each with a tick, as the number is said"
+    },
+    "punchline": {
+      "move": "crash",
+      "how": "A fast push onto the section line; the profile glows and the one reading lands in red"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "Slow orbit drift around the points, no readings, only the cloud"
+    },
+    "section": {
+      "move": "tilt",
+      "how": "Tilt up out of the cloud to straight down, then back down into the next area"
+    }
+  },
+  "feel": {
+    "ease": "in-out",
+    "maxSpeed": 0.1,
+    "notes": "Quiet and exact. The camera never stops. Fronts move slowest where the subject is; cutting planes step on the beat so layers read. Points appear behind a front or by height, never by random fade; points never wobble relative to each other."
+  },
+  "transitions": [
+    {
+      "id": "front",
+      "how": "A bright plane sweeps through the cloud; behind it is the next state (surface, other year, other layer)"
+    },
+    {
+      "id": "photo-to-points",
+      "how": "A scan line crosses a flat photo and leaves points behind it"
+    },
+    {
+      "id": "fade-to-instruments",
+      "how": "The cloud fades and only the last reading and the corner instruments remain, ready for the next shot"
+    }
+  ],
+  "sound": {
+    "sfx": "Fine crackle as points arrive, a noise sweep tied to each front, a descending blip per peeled layer, a ratchet as a counter rolls, a clear ping when a reading lands",
+    "instruments": "Dry electronics while it is still points; one wooden or bowed tone (marimba, bowed vibraphone) once the surface exists; timpani for condensations",
+    "ambience": "The place's own sound (wind in leaves, water) at the start and end, thin air in between; near silence before the main reveal"
+  },
+  "variation": [
+    "the place and dataset",
+    "which layers are peeled or kept",
+    "the direction and kind of front (scan line, cutting plane, section)",
+    "the camera route",
+    "the readings shown",
+    "the opening: a photo, a black frame painted by a scan, or a map tilting up"
+  ],
+  "pitfalls": [
+    "Commercial scans or Google 3D tiles; any generated stand-in for a real scan",
+    "Points moved into shapes or wobbling: every point stays where it was measured",
+    "A dense cloud from far away reads as a flat carpet: go low and close",
+    "Rainbow height ramps",
+    "Traced features shown as fact: say 'traced'",
+    "Houses and yards in frame: keep the survey window on public or empty land",
+    "Readings under 40 px or more than one at a time"
+  ],
+  "uses": [
+    "scene"
+  ],
+  "bridges": [
+    {
+      "id": "scanner-screen",
+      "how": "In: a screen, drone view or instrument in the host's frame shows the place; the camera pushes into it and a scan line turns the picture to points. Out: the cloud fades to the last reading, which shrinks back into the host's screen."
+    },
+    {
+      "id": "photo-scan",
+      "how": "In: the host's last frame holds a picture of the place; a scan line crosses it and points rise from it. Out: a front sweeps back and leaves the host's picture."
+    }
+  ],
+  "signatures": [
+    {
+      "id": "canopy-peel",
+      "fits": "what lies under trees or soil: ruins, old roads, channels, landslide scars",
+      "intents": [
+        "reveal",
+        "punchline"
+      ],
+      "how": "A plane descends by height; returns above it lift away layer by layer while a ruler on the frame edge tracks it"
+    },
+    {
+      "id": "photo-to-points",
+      "fits": "what a photo misses: a site before a build, a real volume, a hidden slope",
+      "intents": [
+        "establish",
+        "reveal"
+      ],
+      "how": "A scan line crosses an aerial photo and leaves the place as points behind it"
+    },
+    {
+      "id": "condense",
+      "fits": "measured data becoming a model: a cliff, a street, a building",
+      "intents": [
+        "reveal",
+        "focus"
+      ],
+      "how": "A front turns the points into a solid lit surface; found features light up in order"
+    },
+    {
+      "id": "section-cut",
+      "fits": "a real height or depth: a levee, a bridge clearance, a road cut",
+      "intents": [
+        "focus",
+        "compare"
+      ],
+      "how": "A plane crosses one feature; the profile glows and a dimensioned chart of the real points hangs beside it"
+    }
+  ],
+  "library": {
+    "style": "laser-scan",
+    "scenes": [
+      "point-sweep",
+      "scan-measure"
+    ]
+  },
+  "preview": {
+    "video": "previews/point-sweep.mp4",
+    "poster": "previews/point-sweep.jpg"
+  }
+}

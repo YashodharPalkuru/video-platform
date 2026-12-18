@@ -1,0 +1,194 @@
+{
+  "id": "cutaway",
+  "title": "Inside View",
+  "summary": "For showing how a machine or object works inside: a true-to-size line drawing on warm paper, cut open and taken apart, with one colour for the path being explained.",
+  "family": "machine",
+  "bestFor": [
+    "how a machine works inside",
+    "what a device is made of",
+    "where energy or air flows through a thing",
+    "exact sizes and parts"
+  ],
+  "needs": [
+    "inside",
+    "flow",
+    "spec",
+    "scale"
+  ],
+  "render": "scenes",
+  "skip": [
+    "look",
+    "images"
+  ],
+  "scenes": true,
+  "essence": "A true-to-size object as an ink line drawing on gridded paper, opened by section cuts and lifts, with labels pinned to its parts and one colour for the one path it explains.",
+  "fonts": {
+    "display": {
+      "latin": "IBM Plex Sans Condensed",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    },
+    "text": {
+      "latin": "IBM Plex Mono",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    }
+  },
+  "palette": {
+    "paper": "#f6f4ee",
+    "grid": "#e6e3da",
+    "ink": "#161514",
+    "graphite": "#5c5a55",
+    "fill1": "#fbfaf7",
+    "fill2": "#ebe9e3",
+    "fill3": "#d6d4cd",
+    "dense": "#4b4a47",
+    "accent": "#ff5521"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {
+      "move": "pull",
+      "how": "Open close on the closed object's silhouette and ease back until the whole drawing sits on the paper, a section plane already partway across it"
+    },
+    "focus": {
+      "move": "push",
+      "how": "Slow straight push to one part; its label writes on from a pin dot while other labels wipe away"
+    },
+    "reveal": {
+      "move": "locked",
+      "how": "Frame holds while a section plane sweeps across the object and the cut faces fill with 45-degree hatching"
+    },
+    "context": {
+      "move": "pull",
+      "how": "Pull back from the part to the whole object; a dashed magnifier ring stays on the part so the eye keeps its place"
+    },
+    "cause": {
+      "move": "pan",
+      "how": "The frame follows the accent along its real route, keeping the moving head a third in from the edge"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "Locked top-down view: two parts or two cuts side by side at the same scale, with a ruler drawn between them"
+    },
+    "count": {
+      "move": "locked",
+      "how": "Layers lift one per spoken number along dashed guide lines; each lands with a numbered leader"
+    },
+    "punchline": {
+      "move": "crash",
+      "how": "Fast push into a slit or vent until hatched material fills the frame, then a circle opens on the answer"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "The whole drawing turns a few degrees on its stand; no labels, only the grid and the lines"
+    },
+    "section": {
+      "move": "tilt",
+      "how": "Tilt down onto a fresh sheet; a ruled title block cell writes the section name"
+    }
+  },
+  "feel": {
+    "ease": "in-out",
+    "maxSpeed": 0.15,
+    "notes": "Precise and unhurried, like a plotter. Lifts start fast and settle long with a tiny overshoot; text writes on left to right and wipes off the same way; nothing bounces or fades."
+  },
+  "transitions": [
+    {
+      "id": "through-the-gap",
+      "how": "Push into a part until its hatched material fills the frame, then a circle opens at the same spot onto the next view"
+    },
+    {
+      "id": "section-sweep",
+      "how": "A cutting plane crosses the frame; behind it the drawing is the next shot"
+    },
+    {
+      "id": "sheet-slide",
+      "how": "The paper slides up like the next drawing sheet in a stack, grid aligned, for a new section"
+    }
+  ],
+  "sound": {
+    "sfx": "Pen and plotter ticks as text writes, a thin noise sweep with the section plane, soft lifts and metal seat-clicks, a rising tone that follows the accent",
+    "instruments": "Vibraphone, glockenspiel, harp runs, plucked bass; quiet and exact, no drums or swells",
+    "ambience": "Quiet drafting room; two near-silences per video, before the turn and before the answer"
+  },
+  "variation": [
+    "the object and the one path the accent follows",
+    "accent hue (always one, picked to suit the subject)",
+    "opening move: section sweep, macro on the failing part, or a ruler first",
+    "structure: symptom to cause, source to end, or before and after cuts",
+    "drawing angle: three-quarter, top-down plan, or side elevation",
+    "ending: route lights once, title block, or top-down with every measure kept"
+  ],
+  "pitfalls": [
+    "All lines the same width: keep silhouette thick, hidden edges medium, small parts thin and grey",
+    "The accent used for anything but the explained path (title bars, buttons, backgrounds)",
+    "Labels that outlive their part's moment and pile up",
+    "Made-up dimensions: every size comes from facts.md, in its units",
+    "Shadows, gradients, glows or a dark background: it is ink on paper",
+    "Hands drawn as round mannequin tubes: draw them one tier lighter, tapered, fading out at the wrist"
+  ],
+  "uses": [
+    "video",
+    "scene"
+  ],
+  "bridges": [
+    {
+      "id": "paper-insert",
+      "how": "In: the host frame shrinks to a corner while a sheet of gridded paper slides in under it and the object's outline draws itself. Out: the drawing finishes, the sheet slides off sideways and the host shot is underneath."
+    },
+    {
+      "id": "trace-over",
+      "how": "In: the host's object freezes and its edges are traced in ink until the picture drops away and only the drawing remains. Out: the reverse, colour fills back in under the lines."
+    }
+  ],
+  "signatures": [
+    {
+      "id": "section-sweep",
+      "fits": "the inside of a closed object: an engine, a battery, a bridge deck, a seed",
+      "intents": [
+        "reveal",
+        "establish"
+      ],
+      "how": "A cutting plane crosses the object, the cut faces hatch, and the first label pins to what was hidden"
+    },
+    {
+      "id": "one-colour-path",
+      "fits": "anything that flows through a thing: current, air, water, a signal, a nerve impulse",
+      "intents": [
+        "cause",
+        "focus"
+      ],
+      "how": "A pulse starts at the source, the accent runs the real route at an even speed and floods the part it ends in"
+    },
+    {
+      "id": "layer-lift",
+      "fits": "something built in layers or stacked parts: a phone, a road, a temple tower's tiers",
+      "intents": [
+        "count",
+        "context"
+      ],
+      "how": "Layers rise one by one along dashed guides, each landing with its numbered leader; closing reverses it bottom first"
+    },
+    {
+      "id": "ruler-at-scale",
+      "fits": "a size comparison: a hair against a chip feature, a tyre tread against its legal minimum",
+      "intents": [
+        "compare",
+        "punchline"
+      ],
+      "how": "A ruler is drawn beside the part in the drawing's own millimetres, ticks land, then the number"
+    }
+  ],
+  "library": {
+    "style": "blueprint-cutaway",
+    "scenes": [
+      "cutaway-callouts",
+      "spec-sheet"
+    ]
+  },
+  "preview": {
+    "video": "previews/cutaway-callouts.mp4",
+    "poster": "previews/cutaway-callouts.jpg"
+  }
+}

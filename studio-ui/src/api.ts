@@ -1,7 +1,7 @@
 /** Typed client for the vp studio server (cli/studio.ts). Every write sends x-vp-studio, which the server requires. */
 import type {PanelView} from '../../src/studio/extension';
 import type {Idea, ScoutRun} from '../../src/ideas/ideas';
-import type {AiKeyInfo, ImagesBoard, SeriesSummary, StorageInfo, Template, TemplateSummary, VideoName} from '../../src/studio/api-types';
+import type {AiKeyInfo, ImagesBoard, SeriesSummary, StorageInfo, StyleDetail, StyleSuggestions, StyleSummary, Template, TemplateSummary, VideoName} from '../../src/studio/api-types';
 import type {ChannelDraft, PanelRef, Analytics, ChannelProfile, ChannelSettings, ChatState, KeyStatus, Models, NewChannel, RemoteInfo, SetupInfo, StepDetail, ToolJob, VideoView, WorkspaceInfo, StudioInfo} from '../../src/studio/api-types';
 
 import type {LiveVideo, ReleaseRow, Thread, TodoItem, Chapter, VideoEdits, Reach, ToDo, ToDoSection, Suggestions, Suggestion} from '../../src/youtube/manage';
@@ -44,6 +44,10 @@ export const api = {
   newTemplate: (text: string, video?: {channel: string; slug: string}) => call<Template>('POST', '/api/templates', {text, video}),
   draftTemplate: (o: {video?: {channel: string; slug: string}; example?: {channel: string; style: string}}) => call<{text: string}>('POST', '/api/templates/draft', o),
   talkTemplate: (messages: {role: 'you' | 'claude'; text: string}[], base?: {template?: string; channel?: string; style?: string}) => call<{reply: string; template?: string}>('POST', '/api/templates/talk', {messages, ...base}),
+  styles: () => call<{styles: StyleSummary[]}>('GET', '/api/styles'),
+  style: (id: string) => call<StyleDetail>('GET', `/api/styles/${encodeURIComponent(id)}`),
+  suggestStyles: (topic: string) => call<StyleSuggestions>('POST', '/api/styles/suggest', {topic}),
+  styleFile: (id: string, p: string) => `/api/styles/${encodeURIComponent(id)}/file?p=${encodeURIComponent(p)}`,
   templateFile: (id: string, p: string) => `/api/templates/${encodeURIComponent(id)}/file?p=${encodeURIComponent(p)}`,
   storage: () => call<StorageInfo>('GET', '/api/storage'),
   setStorage: (dir: string | null, auto?: boolean) => call<StorageInfo>('PUT', '/api/storage', {dir, auto}),
