@@ -3,15 +3,33 @@
   "title": "Word Flash",
   "summary": "For a dramatic opener, a countdown or one big reveal: giant words slammed on screen for a few frames between stark geometric places and flat cel figures, in red, black and white.",
   "family": "titles",
-  "bestFor": ["a dramatic hook in the first seconds", "a countdown or a short list of strong words", "one big reveal", "chapter cards with tension"],
-  "needs": ["opener", "chapter", "mood", "character"],
+  "bestFor": [
+    "a dramatic hook in the first seconds",
+    "a countdown or a short list of strong words",
+    "one big reveal",
+    "chapter cards with tension"
+  ],
+  "needs": [
+    "opener",
+    "chapter",
+    "mood",
+    "character"
+  ],
   "render": "hybrid",
   "skip": [],
   "scenes": true,
   "essence": "A red, black and white cut where huge single words flash between bare geometric spaces and flat figures, and the editing itself is the animation.",
   "fonts": {
-    "display": {"latin": "Noto Serif Display", "devanagari": "Noto Sans Devanagari", "telugu": "Noto Sans Telugu"},
-    "text": {"latin": "Cormorant Garamond", "devanagari": "Noto Sans Devanagari", "telugu": "Noto Sans Telugu"}
+    "display": {
+      "latin": "Noto Serif Display",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    },
+    "text": {
+      "latin": "Cormorant Garamond",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    }
   },
   "palette": {
     "red": "#d4162b",
@@ -23,16 +41,46 @@
   },
   "fps": 30,
   "camera": {
-    "establish": {"move": "push", "how": "A fast push down a perfectly symmetric one-point corridor, stair or street, cut into with a giant word card"},
-    "focus": {"move": "push", "how": "A hard push into one cell of a repeated grid (one window, one locker, one door) out of many identical ones"},
-    "reveal": {"move": "locked", "how": "A frame-filling fragment (an eye, a hand, an object) slammed in and held under a faint creep, then a word card"},
-    "context": {"move": "pull", "how": "Pull back from a tight geometric pattern to show it is one wall of a much larger stark space"},
-    "cause": {"move": "pan", "how": "A sideways track along a flat wall of repeated windows, a word card on each beat, ending on the effect"},
-    "compare": {"move": "locked", "how": "A split frame: the picture on one side, a full-height word rail in a speaker's colour on the other"},
-    "count": {"move": "locked", "how": "Numerals as full-frame cards alternating with ever-shorter place shots; each number is also held once long enough to read"},
-    "punchline": {"move": "whip", "how": "A figure seen from behind whips its head to look over the shoulder, a two-frame red and black swap, then a hard cut to colour"},
-    "breath": {"move": "drift", "how": "Extreme offset frame: a small figure at one edge, the rest empty, a slow creep and near silence"},
-    "section": {"move": "locked", "how": "A chapter card: one enormous word bleeding off an edge, a small vertical number, a colour bar cutting in"}
+    "establish": {
+      "move": "push",
+      "how": "A fast push down a perfectly symmetric one-point corridor, stair or street, cut into with a giant word card"
+    },
+    "focus": {
+      "move": "push",
+      "how": "A hard push into one cell of a repeated grid (one window, one locker, one door) out of many identical ones"
+    },
+    "reveal": {
+      "move": "locked",
+      "how": "A frame-filling fragment (an eye, a hand, an object) slammed in and held under a faint creep, then a word card"
+    },
+    "context": {
+      "move": "pull",
+      "how": "Pull back from a tight geometric pattern to show it is one wall of a much larger stark space"
+    },
+    "cause": {
+      "move": "pan",
+      "how": "A sideways track along a flat wall of repeated windows, a word card on each beat, ending on the effect"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "A split frame: the picture on one side, a full-height word rail in a speaker's colour on the other"
+    },
+    "count": {
+      "move": "locked",
+      "how": "Numerals as full-frame cards alternating with ever-shorter place shots; each number is also held once long enough to read"
+    },
+    "punchline": {
+      "move": "whip",
+      "how": "A figure seen from behind whips its head to look over the shoulder, a two-frame red and black swap, then a hard cut to colour"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "Extreme offset frame: a small figure at one edge, the rest empty, a slow creep and near silence"
+    },
+    "section": {
+      "move": "locked",
+      "how": "A chapter card: one enormous word bleeding off an edge, a small vertical number, a colour bar cutting in"
+    }
   },
   "feel": {
     "ease": "stepped",
@@ -40,10 +88,22 @@
     "notes": "Speed comes from shorter shots, not faster moves. Cards slam in slightly oversized with a two-frame jitter and settle. Figures move in steps (a jump closer per beat), never tweened. Nothing sits still more than about a second."
   },
   "transitions": [
-    {"id": "card-cut", "how": "A full-frame word card for 2 to 9 frames between two pictures, cut on the beat"},
-    {"id": "red-swap", "how": "One to six frames where white turns black and black turns red (never a colour invert), on an impact"},
-    {"id": "red-slit", "how": "Instead of a black frame, a thin red slit opens on black and widens into the next shot"},
-    {"id": "tunnel-rush", "how": "The camera rushes down a one-point tunnel of nested rectangles and cuts out at its end"}
+    {
+      "id": "card-cut",
+      "how": "A full-frame word card for 2 to 9 frames between two pictures, cut on the beat"
+    },
+    {
+      "id": "red-swap",
+      "how": "One to six frames where white turns black and black turns red (never a colour invert), on an impact"
+    },
+    {
+      "id": "red-slit",
+      "how": "Instead of a black frame, a thin red slit opens on black and widens into the next shot"
+    },
+    {
+      "id": "tunnel-rush",
+      "how": "The camera rushes down a one-point tunnel of nested rectangles and cuts out at its end"
+    }
   ],
   "sound": {
     "sfx": "A sharp synthetic card hit for each flash card (pitch rising as tension grows), a neck crack for the head turn, locker clanks, footsteps, heartbeat",
@@ -66,15 +126,66 @@
     "Generated pure red that does not match the palette red: pull it to the palette when preparing images",
     "Text inside generated images: all type is set in code"
   ],
-  "uses": ["title", "scene"],
+  "uses": [
+    "title",
+    "scene"
+  ],
   "bridges": [
-    {"id": "slit-in", "how": "In: the host's last frame swaps to red and black for two frames, then a red slit opens into the first stark place. Out: a word card slams over the last shot and the host's next shot cuts in on the card's final frame."},
-    {"id": "word-bleed", "how": "In: a word from the host's line grows until it bleeds off the frame and becomes the first flash card. Out: the last held rail line shrinks back into a normal host label."}
+    {
+      "id": "slit-in",
+      "how": "In: the host's last frame swaps to red and black for two frames, then a red slit opens into the first stark place. Out: a word card slams over the last shot and the host's next shot cuts in on the card's final frame."
+    },
+    {
+      "id": "word-bleed",
+      "how": "In: a word from the host's line grows until it bleeds off the frame and becomes the first flash card. Out: the last held rail line shrinks back into a normal host label."
+    }
   ],
   "signatures": [
-    {"id": "flash-saw", "fits": "a few strong words: a list of demands, a slogan, a countdown", "intents": ["punchline", "count"], "how": "Card, picture, card, picture: giant word cards of a few frames between short place shots, every one on the beat"},
-    {"id": "speaker-rail", "fits": "a two-person exchange, a quote, a phone call", "intents": ["compare", "focus"], "how": "A full-height column at one edge in the speaker's colour holds the line while the picture beside it keeps cutting"},
-    {"id": "head-turn", "fits": "the single big reveal or challenge of the piece", "intents": ["reveal", "punchline"], "how": "A back-turned figure in silhouette whips its head over the shoulder with a few ghost heads, settles, and cuts hard to colour with a red swap"},
-    {"id": "chapter-card", "fits": "a section title or one promise of several", "intents": ["section"], "how": "One enormous word bleeding off an edge, a vertical section number, a translation line, a colour bar cutting in"}
-  ]
+    {
+      "id": "flash-saw",
+      "fits": "a few strong words: a list of demands, a slogan, a countdown",
+      "intents": [
+        "punchline",
+        "count"
+      ],
+      "how": "Card, picture, card, picture: giant word cards of a few frames between short place shots, every one on the beat"
+    },
+    {
+      "id": "speaker-rail",
+      "fits": "a two-person exchange, a quote, a phone call",
+      "intents": [
+        "compare",
+        "focus"
+      ],
+      "how": "A full-height column at one edge in the speaker's colour holds the line while the picture beside it keeps cutting"
+    },
+    {
+      "id": "head-turn",
+      "fits": "the single big reveal or challenge of the piece",
+      "intents": [
+        "reveal",
+        "punchline"
+      ],
+      "how": "A back-turned figure in silhouette whips its head over the shoulder with a few ghost heads, settles, and cuts hard to colour with a red swap"
+    },
+    {
+      "id": "chapter-card",
+      "fits": "a section title or one promise of several",
+      "intents": [
+        "section"
+      ],
+      "how": "One enormous word bleeding off an edge, a vertical section number, a translation line, a colour bar cutting in"
+    }
+  ],
+  "library": {
+    "style": "word-flash",
+    "scenes": [
+      "word-cuts",
+      "word-stack"
+    ]
+  },
+  "preview": {
+    "video": "previews/word-cuts.mp4",
+    "poster": "previews/word-cuts.jpg"
+  }
 }

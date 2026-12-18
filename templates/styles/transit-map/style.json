@@ -3,15 +3,36 @@
   "title": "Metro Map",
   "summary": "For showing networks and connections that grow: a metro-style diagram printed on paper, drawn line by line by glowing pen tips while a real camera moves over the sheet.",
   "family": "where",
-  "bestFor": ["a transport network or one route", "a system of connected parts", "a roadmap or a career told as stops", "where two things meet"],
-  "needs": ["network", "route", "past", "compare"],
+  "bestFor": [
+    "a transport network or one route",
+    "a system of connected parts",
+    "a roadmap or a career told as stops",
+    "where two things meet"
+  ],
+  "needs": [
+    "network",
+    "route",
+    "past",
+    "compare"
+  ],
   "render": "scenes",
-  "skip": ["look", "images"],
+  "skip": [
+    "look",
+    "images"
+  ],
   "scenes": true,
   "essence": "A metro diagram printed on a sheet of paper, every line at 0, 45 or 90 degrees, drawn on by pen tips while a real camera with depth of field moves over the sheet.",
   "fonts": {
-    "display": {"latin": "Inter", "devanagari": "Noto Sans Devanagari", "telugu": "Noto Sans Telugu"},
-    "text": {"latin": "Inter", "devanagari": "Noto Sans Devanagari", "telugu": "Noto Sans Telugu"}
+    "display": {
+      "latin": "Inter",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    },
+    "text": {
+      "latin": "Inter",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    }
   },
   "palette": {
     "paper": "#f3eee3",
@@ -28,16 +49,46 @@
   },
   "fps": 30,
   "camera": {
-    "establish": {"move": "pull", "how": "From one station dot, pull back and rise until the whole network shows and the sheet's edge and the dark table come into view"},
-    "focus": {"move": "push", "how": "Push in to one segment; the rest of the network sinks under a paper veil and the red dot pulses"},
-    "reveal": {"move": "locked", "how": "Held frame; a second line arrives and its interchange capsule falls onto the paper with a shadow and rings in both line colours"},
-    "context": {"move": "pull", "how": "Continuous pull-back: minor stops and their names fade first, then interchange names, hubs stay"},
-    "cause": {"move": "pan", "how": "Ride the pen tip at a low tilt, aiming just ahead of it; stops light up behind it one by one"},
-    "compare": {"move": "locked", "how": "Top view, no blur; two lines drawn over one shared axis printed in the sheet's margin, held"},
-    "count": {"move": "locked", "how": "Top view; one stop pops per spoken number and the corner counter rolls and lands on the sourced value"},
-    "punchline": {"move": "crash", "how": "A sudden drop onto the one station that matters, the stop popping big under the lens"},
-    "breath": {"move": "drift", "how": "A low oblique sweep with shallow focus over the finished core, small trains running on built track, no new marks"},
-    "section": {"move": "pan", "how": "Glide across the sheet to another printed panel (a legend, a timeline, a new district), tilting up mid-move and settling flat"}
+    "establish": {
+      "move": "pull",
+      "how": "From one station dot, pull back and rise until the whole network shows and the sheet's edge and the dark table come into view"
+    },
+    "focus": {
+      "move": "push",
+      "how": "Push in to one segment; the rest of the network sinks under a paper veil and the red dot pulses"
+    },
+    "reveal": {
+      "move": "locked",
+      "how": "Held frame; a second line arrives and its interchange capsule falls onto the paper with a shadow and rings in both line colours"
+    },
+    "context": {
+      "move": "pull",
+      "how": "Continuous pull-back: minor stops and their names fade first, then interchange names, hubs stay"
+    },
+    "cause": {
+      "move": "pan",
+      "how": "Ride the pen tip at a low tilt, aiming just ahead of it; stops light up behind it one by one"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "Top view, no blur; two lines drawn over one shared axis printed in the sheet's margin, held"
+    },
+    "count": {
+      "move": "locked",
+      "how": "Top view; one stop pops per spoken number and the corner counter rolls and lands on the sourced value"
+    },
+    "punchline": {
+      "move": "crash",
+      "how": "A sudden drop onto the one station that matters, the stop popping big under the lens"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "A low oblique sweep with shallow focus over the finished core, small trains running on built track, no new marks"
+    },
+    "section": {
+      "move": "pan",
+      "how": "Glide across the sheet to another printed panel (a legend, a timeline, a new district), tilting up mid-move and settling flat"
+    }
   },
   "feel": {
     "ease": "out",
@@ -45,9 +96,18 @@
     "notes": "Pen tips move steadily, slowing at stations, never stopping mid-segment. Stops pop with a small overshoot and a ring; interchanges land with weight. Built geometry, labels, the paper and its light never move."
   },
   "transitions": [
-    {"id": "dot-match", "how": "Cut on a round shape: a coin, a lamp or a headlight becomes a station dot in the same place"},
-    {"id": "sheet-glide", "how": "The camera glides across the paper to the next printed panel, the sheet itself carrying the cut"},
-    {"id": "veil", "how": "A paper veil settles over the map and lifts on the next state of the network"}
+    {
+      "id": "dot-match",
+      "how": "Cut on a round shape: a coin, a lamp or a headlight becomes a station dot in the same place"
+    },
+    {
+      "id": "sheet-glide",
+      "how": "The camera glides across the paper to the next printed panel, the sheet itself carrying the cut"
+    },
+    {
+      "id": "veil",
+      "how": "A paper veil settles over the map and lifts on the next state of the network"
+    }
   ],
   "sound": {
     "sfx": "A felt-tip glide under every drawing tip, a pluck per stop, a pop and low thump for an interchange, paired rail clacks for trains, ratchet ticks for the counter, a muffled mix while a line runs under water",
@@ -71,15 +131,67 @@
     "Logos or official line bullets of a real operator",
     "Station names or labels under 40 px where they land on screen"
   ],
-  "uses": ["video", "scene"],
+  "uses": [
+    "video",
+    "scene"
+  ],
   "bridges": [
-    {"id": "dot-into-map", "how": "In: a round shape in the host's last frame (a dot, a coin, a wheel) becomes a station dot and the camera pulls back to the sheet. Out: push into one station until its white dot fills the frame and matches the next host shot's round shape."},
-    {"id": "sheet-on-desk", "how": "In: the sheet lies on a table in the host's world; the camera tilts down and pushes onto it. Out: rise until the sheet's edge shows, and the table becomes the host's ground."}
+    {
+      "id": "dot-into-map",
+      "how": "In: a round shape in the host's last frame (a dot, a coin, a wheel) becomes a station dot and the camera pulls back to the sheet. Out: push into one station until its white dot fills the frame and matches the next host shot's round shape."
+    },
+    {
+      "id": "sheet-on-desk",
+      "how": "In: the sheet lies on a table in the host's world; the camera tilts down and pushes onto it. Out: rise until the sheet's edge shows, and the table becomes the host's ground."
+    }
   ],
   "signatures": [
-    {"id": "pen-tip", "fits": "anything that grows step by step: a route, a roadmap, a career, a migration", "intents": ["cause", "establish"], "how": "A glowing tip draws one line at the camera's pace; each stop lights as the tip passes"},
-    {"id": "interchange-drop", "fits": "two things meeting for the first time: two lines, two teams, two ideas", "intents": ["reveal", "punchline"], "how": "The capsule falls from above with its shadow sharpening, lands, and rings spread in both colours"},
-    {"id": "under-water", "fits": "a crossing or a threshold: a cable under the sea, going underground, a deadline", "intents": ["reveal", "focus"], "how": "Inside the water band the line turns dashed with a casing; the camera drops low to watch it cross"},
-    {"id": "you-are-here", "fits": "an origin, a recap, the viewer's own place in a system", "intents": ["focus", "breath"], "how": "The network fades under a paper veil, one segment stays lit, a red dot pulses"}
-  ]
+    {
+      "id": "pen-tip",
+      "fits": "anything that grows step by step: a route, a roadmap, a career, a migration",
+      "intents": [
+        "cause",
+        "establish"
+      ],
+      "how": "A glowing tip draws one line at the camera's pace; each stop lights as the tip passes"
+    },
+    {
+      "id": "interchange-drop",
+      "fits": "two things meeting for the first time: two lines, two teams, two ideas",
+      "intents": [
+        "reveal",
+        "punchline"
+      ],
+      "how": "The capsule falls from above with its shadow sharpening, lands, and rings spread in both colours"
+    },
+    {
+      "id": "under-water",
+      "fits": "a crossing or a threshold: a cable under the sea, going underground, a deadline",
+      "intents": [
+        "reveal",
+        "focus"
+      ],
+      "how": "Inside the water band the line turns dashed with a casing; the camera drops low to watch it cross"
+    },
+    {
+      "id": "you-are-here",
+      "fits": "an origin, a recap, the viewer's own place in a system",
+      "intents": [
+        "focus",
+        "breath"
+      ],
+      "how": "The network fades under a paper veil, one segment stays lit, a red dot pulses"
+    }
+  ],
+  "library": {
+    "style": "metro-map",
+    "scenes": [
+      "network-grow",
+      "line-journey"
+    ]
+  },
+  "preview": {
+    "video": "previews/network-grow.mp4",
+    "poster": "previews/network-grow.jpg"
+  }
 }

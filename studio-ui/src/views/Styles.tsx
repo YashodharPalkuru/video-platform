@@ -138,6 +138,17 @@ function StyleView({id}: {id: string}) {
           {s.problems.length ? <ul className="failed">{s.problems.map((p) => <li key={p}>{p}</li>)}</ul> : null}
         </div>
       </div>
+      {sp.library?.scenes.length ? (<>
+        <h3>Scenes</h3>
+        <p className="muted" style={{margin: 0}}>Ready-made scenes from the design-studio style library (<span className="mono sm">{sp.library.style}</span>). A video in this style uses them as they are, or calls one as a guest.</p>
+        <div className="sty-scenes">{sp.library.scenes.map((sc) => s.clips.includes(sc) ? (
+          <figure key={sc} className="sty-scene">
+            <video src={api.styleFile(s.id, `previews/${sc}.mp4`)} poster={api.styleFile(s.id, `previews/${sc}.jpg`)} muted loop playsInline preload="none" controls
+              onMouseEnter={(e) => void e.currentTarget.play().catch(() => {})} aria-label={`${sp.title}: scene ${sc}`} />
+            <figcaption className="mono sm">{sc}</figcaption>
+          </figure>) : (
+          <figure key={sc} className="sty-scene"><div className="sty-pre none" aria-label={`${sc}: no clip yet`} /><figcaption className="mono sm">{sc} · clip coming</figcaption></figure>))}</div>
+      </>) : null}
       <h3>Camera</h3>
       <p className="muted" style={{margin: 0}}>How the style shows each kind of shot. Motion: {sp.feel.ease} easing{sp.feel.notes ? `. ${sp.feel.notes}` : ''}</p>
       <div className="sty-tw"><table className="sty-table" tabIndex={0}>

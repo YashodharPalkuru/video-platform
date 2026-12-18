@@ -3,15 +3,36 @@
   "title": "App Walkthrough",
   "summary": "For showing how an app, website or tool works: a screen recording that is really redrawn in code, with a smooth camera inside the screen and a small pixel mascot that does the software's work.",
   "family": "screens",
-  "bestFor": ["how an app, website or tool works", "a feature walkthrough step by step", "software doing work: reading, building, testing", "before and after a setting changes"],
-  "needs": ["screen", "spec", "flow", "compare"],
+  "bestFor": [
+    "how an app, website or tool works",
+    "a feature walkthrough step by step",
+    "software doing work: reading, building, testing",
+    "before and after a setting changes"
+  ],
+  "needs": [
+    "screen",
+    "spec",
+    "flow",
+    "compare"
+  ],
   "render": "scenes",
-  "skip": ["look", "images"],
+  "skip": [
+    "look",
+    "images"
+  ],
   "scenes": true,
   "essence": "A real product's screen redrawn sharp in code, where the cursor is the user and a chunky pixel mascot is the software at work.",
   "fonts": {
-    "display": {"latin": "Inter", "devanagari": "Noto Sans Devanagari", "telugu": "Noto Sans Telugu"},
-    "text": {"latin": "JetBrains Mono", "devanagari": "Noto Sans Devanagari", "telugu": "Noto Sans Telugu"}
+    "display": {
+      "latin": "Inter",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    },
+    "text": {
+      "latin": "JetBrains Mono",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    }
   },
   "palette": {
     "wallpaper": "#2b2f3a",
@@ -24,16 +45,46 @@
   },
   "fps": 30,
   "camera": {
-    "establish": {"move": "pull", "how": "Start close on the app's name or empty state and pull back to the full window floating on the desktop"},
-    "focus": {"move": "push", "how": "Push in to the cursor or the text caret where the action happens"},
-    "reveal": {"move": "push", "how": "Push in and darken the edges around the one badge or result that holds the promise, then hold"},
-    "context": {"move": "pull", "how": "Pull back to the whole window so the full workflow is in view (never past the screen's edge)"},
-    "cause": {"move": "whip", "how": "A blurred whip from the pane where the user acts to the pane where the result appears"},
-    "compare": {"move": "locked", "how": "The window splits into two panes side by side, two versions or two sessions, held"},
-    "count": {"move": "pan", "how": "Follow the mascot as it hops along a list, each row it lands on ticking done"},
-    "punchline": {"move": "crash", "how": "A snap push onto the result (a green check, a Saved badge) as the mascot lands on it"},
-    "breath": {"move": "drift", "how": "A slow drift over the app at rest while a long line is spoken; the mascot breathes and blinks"},
-    "section": {"move": "locked", "how": "A chapter pill wipes across the screen with the step number and name; the camera resets to the window"}
+    "establish": {
+      "move": "pull",
+      "how": "Start close on the app's name or empty state and pull back to the full window floating on the desktop"
+    },
+    "focus": {
+      "move": "push",
+      "how": "Push in to the cursor or the text caret where the action happens"
+    },
+    "reveal": {
+      "move": "push",
+      "how": "Push in and darken the edges around the one badge or result that holds the promise, then hold"
+    },
+    "context": {
+      "move": "pull",
+      "how": "Pull back to the whole window so the full workflow is in view (never past the screen's edge)"
+    },
+    "cause": {
+      "move": "whip",
+      "how": "A blurred whip from the pane where the user acts to the pane where the result appears"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "The window splits into two panes side by side, two versions or two sessions, held"
+    },
+    "count": {
+      "move": "pan",
+      "how": "Follow the mascot as it hops along a list, each row it lands on ticking done"
+    },
+    "punchline": {
+      "move": "crash",
+      "how": "A snap push onto the result (a green check, a Saved badge) as the mascot lands on it"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "A slow drift over the app at rest while a long line is spoken; the mascot breathes and blinks"
+    },
+    "section": {
+      "move": "locked",
+      "how": "A chapter pill wipes across the screen with the step number and name; the camera resets to the window"
+    }
   },
   "feel": {
     "ease": "in-out",
@@ -41,9 +92,18 @@
     "notes": "Like smooth screen-recording software: one continuous take inside the screen, zoom never below the full window. The UI moves exactly as the real product does. The cursor follows smooth spring-eased paths. The mascot alone moves stepped on its pixel grid, with crouch, stretch, squash and a little dust on landing."
   },
   "transitions": [
-    {"id": "chapter-pill", "how": "A frosted pill with the step number wipes across and the next step is behind it"},
-    {"id": "pixel-wipe", "how": "Big square pixels sweep across the screen and resolve into the next view"},
-    {"id": "theme-circle", "how": "A circle grows from a toggle and the whole screen changes to the other theme inside it"}
+    {
+      "id": "chapter-pill",
+      "how": "A frosted pill with the step number wipes across and the next step is behind it"
+    },
+    {
+      "id": "pixel-wipe",
+      "how": "Big square pixels sweep across the screen and resolve into the next view"
+    },
+    {
+      "id": "theme-circle",
+      "how": "A circle grows from a toggle and the whole screen changes to the other theme inside it"
+    }
   ],
   "sound": {
     "sfx": "Keyboard thocks with human timing, trackpad clicks, pane swishes, popup pops, notification chimes; the mascot's steps and jumps are 8-bit",
@@ -66,15 +126,67 @@
     "Blurring text the viewer must read, or zooming out past the screen",
     "Sound effects landing on a product name and masking it"
   ],
-  "uses": ["video", "scene"],
+  "uses": [
+    "video",
+    "scene"
+  ],
   "bridges": [
-    {"id": "screen-in", "how": "In: a screen, phone or laptop in the host frame is pushed into until its display is the whole frame and the redrawn app takes over. Out: pull back until the window shrinks into a device on the host's next shot."},
-    {"id": "pixel-burst", "how": "In: the mascot hops into the host frame and bursts into pixels that resolve into the app window. Out: the window collapses into pixels that reform as the host's next picture."}
+    {
+      "id": "screen-in",
+      "how": "In: a screen, phone or laptop in the host frame is pushed into until its display is the whole frame and the redrawn app takes over. Out: pull back until the window shrinks into a device on the host's next shot."
+    },
+    {
+      "id": "pixel-burst",
+      "how": "In: the mascot hops into the host frame and bursts into pixels that resolve into the app window. Out: the window collapses into pixels that reform as the host's next picture."
+    }
   ],
   "signatures": [
-    {"id": "spotlight-freeze", "fits": "the one promise to remember: saved, private, free, undone", "intents": ["reveal", "punchline"], "how": "Push in on the badge, darken the rest of the screen, freeze; a short silence lands it"},
-    {"id": "mascot-runs-list", "fits": "software working through items: checking, importing, testing", "intents": ["count", "cause"], "how": "The mascot hops row to row along a real list, each row changing state as it lands"},
-    {"id": "time-lapse", "fits": "a long job: a build, an upload, indexing", "intents": ["breath", "context"], "how": "The work runs fast with a small speed tag, the idle pane softly out of focus"},
-    {"id": "state-takeover", "fits": "a setting that changes everything: dark mode, a language switch, offline mode", "intents": ["compare", "section"], "how": "The toggle's effect escapes the preview and takes over the whole screen, then returns"}
-  ]
+    {
+      "id": "spotlight-freeze",
+      "fits": "the one promise to remember: saved, private, free, undone",
+      "intents": [
+        "reveal",
+        "punchline"
+      ],
+      "how": "Push in on the badge, darken the rest of the screen, freeze; a short silence lands it"
+    },
+    {
+      "id": "mascot-runs-list",
+      "fits": "software working through items: checking, importing, testing",
+      "intents": [
+        "count",
+        "cause"
+      ],
+      "how": "The mascot hops row to row along a real list, each row changing state as it lands"
+    },
+    {
+      "id": "time-lapse",
+      "fits": "a long job: a build, an upload, indexing",
+      "intents": [
+        "breath",
+        "context"
+      ],
+      "how": "The work runs fast with a small speed tag, the idle pane softly out of focus"
+    },
+    {
+      "id": "state-takeover",
+      "fits": "a setting that changes everything: dark mode, a language switch, offline mode",
+      "intents": [
+        "compare",
+        "section"
+      ],
+      "how": "The toggle's effect escapes the preview and takes over the whole screen, then returns"
+    }
+  ],
+  "library": {
+    "style": "screen-walkthrough",
+    "scenes": [
+      "browser-walk",
+      "terminal-type"
+    ]
+  },
+  "preview": {
+    "video": "previews/browser-walk.mp4",
+    "poster": "previews/browser-walk.jpg"
+  }
 }

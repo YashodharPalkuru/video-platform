@@ -3,15 +3,36 @@
   "title": "Signal Scope",
   "summary": "For waves, signals and maths in motion: thin glowing green lines drawn by a beam on a black scope screen, where every number shown is computed from what draws the picture.",
   "family": "numbers",
-  "bestFor": ["waves, sound and radio signals", "a formula or curve built up step by step", "frequencies and how signals add up", "measuring a period, a peak or an error"],
-  "needs": ["signal", "trend", "number", "flow"],
+  "bestFor": [
+    "waves, sound and radio signals",
+    "a formula or curve built up step by step",
+    "frequencies and how signals add up",
+    "measuring a period, a peak or an error"
+  ],
+  "needs": [
+    "signal",
+    "trend",
+    "number",
+    "flow"
+  ],
   "render": "scenes",
-  "skip": ["look", "images"],
+  "skip": [
+    "look",
+    "images"
+  ],
   "scenes": true,
   "essence": "Real mathematics drawn as light by a beam on a dark scope screen with a dotted grid; nothing is filled, and every readout is computed from the same values that draw the trace.",
   "fonts": {
-    "display": {"latin": "STIX Two Text", "devanagari": "Noto Sans Devanagari", "telugu": "Noto Sans Telugu"},
-    "text": {"latin": "JetBrains Mono", "devanagari": "Noto Sans Devanagari", "telugu": "Noto Sans Telugu"}
+    "display": {
+      "latin": "STIX Two Text",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    },
+    "text": {
+      "latin": "JetBrains Mono",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    }
   },
   "palette": {
     "screen": "#020503",
@@ -24,16 +45,46 @@
   },
   "fps": 30,
   "camera": {
-    "establish": {"move": "pull", "how": "Start close on the beam's writing point and pull back as the first curve completes on the graticule"},
-    "focus": {"move": "push", "how": "Knob zoom onto one point: the grid refines and the per-division readouts shrink as the camera flies in, line widths stay the same"},
-    "reveal": {"move": "locked", "how": "STOP: the trace freezes in place and the hidden feature (an overshoot, a crossing) flashes white-hot"},
-    "context": {"move": "pull", "how": "Pull back over the whole curve so the result reads as one shape"},
-    "cause": {"move": "pan", "how": "Ride the moving point along the trace: a rotation on the left becomes the wave on the right as the beam writes it"},
-    "compare": {"move": "locked", "how": "Two channels on one screen at the same scale, held, cursors between them"},
-    "count": {"move": "locked", "how": "Held screen; one term is added per spoken number (a new circle, a new harmonic) and the live readout of N ticks up"},
-    "punchline": {"move": "crash", "how": "A ten-times dive into one corner in under a second, the grid snapping finer, the error suddenly huge"},
-    "breath": {"move": "drift", "how": "Barely moving screen, the signal running with its afterglow, no new readouts"},
-    "section": {"move": "tilt", "how": "The beam writes the section title, then the title drops and straightens into the next shot's axis"}
+    "establish": {
+      "move": "pull",
+      "how": "Start close on the beam's writing point and pull back as the first curve completes on the graticule"
+    },
+    "focus": {
+      "move": "push",
+      "how": "Knob zoom onto one point: the grid refines and the per-division readouts shrink as the camera flies in, line widths stay the same"
+    },
+    "reveal": {
+      "move": "locked",
+      "how": "STOP: the trace freezes in place and the hidden feature (an overshoot, a crossing) flashes white-hot"
+    },
+    "context": {
+      "move": "pull",
+      "how": "Pull back over the whole curve so the result reads as one shape"
+    },
+    "cause": {
+      "move": "pan",
+      "how": "Ride the moving point along the trace: a rotation on the left becomes the wave on the right as the beam writes it"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "Two channels on one screen at the same scale, held, cursors between them"
+    },
+    "count": {
+      "move": "locked",
+      "how": "Held screen; one term is added per spoken number (a new circle, a new harmonic) and the live readout of N ticks up"
+    },
+    "punchline": {
+      "move": "crash",
+      "how": "A ten-times dive into one corner in under a second, the grid snapping finer, the error suddenly huge"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "Barely moving screen, the signal running with its afterglow, no new readouts"
+    },
+    "section": {
+      "move": "tilt",
+      "how": "The beam writes the section title, then the title drops and straightens into the next shot's axis"
+    }
   },
   "feel": {
     "ease": "out",
@@ -41,9 +92,18 @@
     "notes": "Rotations run at their true, even rate (the frequencies are the maths). New parts grow from where they attach in under half a second with a white-hot flash. Additions speed up: one, a few, too many to count. Readouts update every frame at a precision that holds still."
   },
   "transitions": [
-    {"id": "text-to-shape", "how": "The letters just written by the beam morph into the next shot's subject: a circle, an axis, a wave"},
-    {"id": "stop-dive", "how": "STOP freezes the signal and the camera dives into the frozen picture"},
-    {"id": "power-off", "how": "The picture collapses to a horizontal line, then to a dot, which becomes the next shot's starting point"}
+    {
+      "id": "text-to-shape",
+      "how": "The letters just written by the beam morph into the next shot's subject: a circle, an axis, a wave"
+    },
+    {
+      "id": "stop-dive",
+      "how": "STOP freezes the signal and the camera dives into the frozen picture"
+    },
+    {
+      "id": "power-off",
+      "how": "The picture collapses to a horizontal line, then to a dot, which becomes the next shot's starting point"
+    }
   ],
   "sound": {
     "sfx": "Relay clacks for STOP and RUN, knob detent clicks during zooms, short blips for readouts and cursors, a tick per glyph written, noise sweeps for dives, a falling zap for power-off",
@@ -67,15 +127,67 @@
     "Glow on text, or readouts under 40 px",
     "Any hue other than green, white-hot, the measuring amber and the channel accent"
   ],
-  "uses": ["scene", "video"],
+  "uses": [
+    "scene",
+    "video"
+  ],
   "bridges": [
-    {"id": "scope-screen", "how": "In: a screen or instrument in the host's frame powers on (dot, line, grid) and the camera pushes until it fills the frame. Out: power-off collapses the picture to a dot that sits where the next host shot's dot or point is."},
-    {"id": "wave-match", "how": "In: a curve, wave or circle drawn in the host shot is matched by a beam trace of the same shape at the same place. Out: the trace freezes and the host style redraws the same shape over it."}
+    {
+      "id": "scope-screen",
+      "how": "In: a screen or instrument in the host's frame powers on (dot, line, grid) and the camera pushes until it fills the frame. Out: power-off collapses the picture to a dot that sits where the next host shot's dot or point is."
+    },
+    {
+      "id": "wave-match",
+      "how": "In: a curve, wave or circle drawn in the host shot is matched by a beam trace of the same shape at the same place. Out: the trace freezes and the host style redraws the same shape over it."
+    }
   ],
   "signatures": [
-    {"id": "epicycles", "fits": "anything built from rotations: Fourier series, AC phasors, how a sound is made of tones", "intents": ["cause", "count"], "how": "Circles on circles whose tip writes a curve with afterglow, one circle added per step"},
-    {"id": "knob-zoom", "fits": "the fine detail that changes the story: an edge, a crossing, an error near a limit", "intents": ["focus", "punchline"], "how": "A dive with the grid refining and the scale readouts changing as the camera flies in"},
-    {"id": "cursor-measure", "fits": "a measured verdict: a period, a rise time, a peak height", "intents": ["compare", "breath"], "how": "Two amber cursors, an arrow and the computed difference, held still"},
-    {"id": "text-to-shape", "fits": "naming a thing before it appears: a theorem, a wave, a chapter", "intents": ["section", "establish"], "how": "The beam writes the word, then its letters morph into the subject"}
-  ]
+    {
+      "id": "epicycles",
+      "fits": "anything built from rotations: Fourier series, AC phasors, how a sound is made of tones",
+      "intents": [
+        "cause",
+        "count"
+      ],
+      "how": "Circles on circles whose tip writes a curve with afterglow, one circle added per step"
+    },
+    {
+      "id": "knob-zoom",
+      "fits": "the fine detail that changes the story: an edge, a crossing, an error near a limit",
+      "intents": [
+        "focus",
+        "punchline"
+      ],
+      "how": "A dive with the grid refining and the scale readouts changing as the camera flies in"
+    },
+    {
+      "id": "cursor-measure",
+      "fits": "a measured verdict: a period, a rise time, a peak height",
+      "intents": [
+        "compare",
+        "breath"
+      ],
+      "how": "Two amber cursors, an arrow and the computed difference, held still"
+    },
+    {
+      "id": "text-to-shape",
+      "fits": "naming a thing before it appears: a theorem, a wave, a chapter",
+      "intents": [
+        "section",
+        "establish"
+      ],
+      "how": "The beam writes the word, then its letters morph into the subject"
+    }
+  ],
+  "library": {
+    "style": "scope-maths",
+    "scenes": [
+      "scope-wave",
+      "lissajous"
+    ]
+  },
+  "preview": {
+    "video": "previews/scope-wave.mp4",
+    "poster": "previews/scope-wave.jpg"
+  }
 }

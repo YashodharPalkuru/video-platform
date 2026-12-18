@@ -830,7 +830,8 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
     }
     if (entry && !parts[3] && req.method === 'GET') {
       const md = join(entry.dir, 'style.md');
-      return send(res, 200, {...styleSummary(entry), spec: entry.spec, text: existsSync(md) ? readFileSync(md, 'utf8') : ''});
+      const clips = (entry.spec.library?.scenes ?? []).filter((sc) => existsSync(join(entry.dir, 'previews', `${sc}.mp4`)));
+      return send(res, 200, {...styleSummary(entry), spec: entry.spec, text: existsSync(md) ? readFileSync(md, 'utf8') : '', clips});
     }
   }
   // Setup › Storage: where finished videos' renders go, and each video's share of this computer's disk.

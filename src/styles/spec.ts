@@ -57,6 +57,10 @@ export const Style = z.object({
   bestFor: z.array(z.string().min(3)).default([]),
   /** Content needs it serves, from NEEDS: the suggester's tags. */
   needs: z.array(z.enum(NEED_IDS as [Need, ...Need[]])).default([]),
+  /** Where the style's drawn scenes live: the design-studio style library (@studio/video-core styles). `style` is the
+   *  library's style id (it may differ from this id), `scenes` its scene ids in library order. The platform never
+   *  draws scenes itself; a channel imports them from the package. */
+  library: z.object({style: z.string().regex(/^[a-z][a-z0-9-]{0,40}$/), scenes: z.array(z.string().min(1)).default([])}).optional(),
   /** A short look at the style: a 5 s looping clip and a poster still, files inside the style's folder. */
   preview: z.object({video: z.string().min(1).optional(), poster: z.string().min(1)}).optional(),
 }).strict();

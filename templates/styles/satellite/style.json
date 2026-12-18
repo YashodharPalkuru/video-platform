@@ -3,15 +3,36 @@
   "title": "Satellite Zoom",
   "summary": "For showing where something is on Earth: one dive from orbit to a real place over public-domain satellite imagery, greyed like an analyst's screen and measured with thin white marks.",
   "family": "where",
-  "bestFor": ["a real place on Earth", "where you are, or where it happened", "how a place changed over the years", "a real distance on the ground"],
-  "needs": ["place", "scale", "compare", "discovery"],
+  "bestFor": [
+    "a real place on Earth",
+    "where you are, or where it happened",
+    "how a place changed over the years",
+    "a real distance on the ground"
+  ],
+  "needs": [
+    "place",
+    "scale",
+    "compare",
+    "discovery"
+  ],
   "render": "scenes",
-  "skip": ["look", "images"],
+  "skip": [
+    "look",
+    "images"
+  ],
   "scenes": true,
   "essence": "The ground is a real, licence-clean photograph of the actual place, greyed down; only thin white measuring marks and one red point are drawn on it, and the camera moves by changing scale.",
   "fonts": {
-    "display": {"latin": "Barlow Condensed", "devanagari": "Noto Sans Devanagari", "telugu": "Noto Sans Telugu"},
-    "text": {"latin": "Space Mono", "devanagari": "Noto Sans Devanagari", "telugu": "Noto Sans Telugu"}
+    "display": {
+      "latin": "Barlow Condensed",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    },
+    "text": {
+      "latin": "Space Mono",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    }
   },
   "palette": {
     "space": "#04070a",
@@ -24,16 +45,46 @@
   },
   "fps": 30,
   "camera": {
-    "establish": {"move": "pull", "how": "The whole globe in true colour with a thin atmosphere rim, the limb in frame; a slow pull so the place sits small inside the planet"},
-    "focus": {"move": "push", "how": "A dive in log distance (about one tenfold step a second) onto one point; the grade turns grey on the way down and the reticle snaps on with a small overshoot"},
-    "reveal": {"move": "locked", "how": "Straight-down frame, held with a faint creep; a soft scan front crosses it and the other date (or the ground under the map) is underneath"},
-    "context": {"move": "pull", "how": "Climb back up through the plates; the scale bar steps, the altitude rises and the marked spot shrinks to a red dot inside its region"},
-    "cause": {"move": "pan", "how": "Track along a real line on the ground (river, road, coast) at one altitude while a ticked range line grows ahead and its reading counts up"},
-    "compare": {"move": "locked", "how": "Two places, or two dates of one place, at the same scale and grade side by side with one shared scale bar"},
-    "count": {"move": "locked", "how": "Locked straight-down frame; white brackets land one by one on each counted feature as the number is said"},
-    "punchline": {"move": "crash", "how": "Several tenfold zoom steps in under a second, the reticle slamming shut on the spot with the lock-on ping"},
-    "breath": {"move": "drift", "how": "Held view with a very slow rotation or creep; no new marks, the ground carries the moment"},
-    "section": {"move": "tilt", "how": "Tilt up from straight down to the horizon and the curve of the Earth, then down onto the next place"}
+    "establish": {
+      "move": "pull",
+      "how": "The whole globe in true colour with a thin atmosphere rim, the limb in frame; a slow pull so the place sits small inside the planet"
+    },
+    "focus": {
+      "move": "push",
+      "how": "A dive in log distance (about one tenfold step a second) onto one point; the grade turns grey on the way down and the reticle snaps on with a small overshoot"
+    },
+    "reveal": {
+      "move": "locked",
+      "how": "Straight-down frame, held with a faint creep; a soft scan front crosses it and the other date (or the ground under the map) is underneath"
+    },
+    "context": {
+      "move": "pull",
+      "how": "Climb back up through the plates; the scale bar steps, the altitude rises and the marked spot shrinks to a red dot inside its region"
+    },
+    "cause": {
+      "move": "pan",
+      "how": "Track along a real line on the ground (river, road, coast) at one altitude while a ticked range line grows ahead and its reading counts up"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "Two places, or two dates of one place, at the same scale and grade side by side with one shared scale bar"
+    },
+    "count": {
+      "move": "locked",
+      "how": "Locked straight-down frame; white brackets land one by one on each counted feature as the number is said"
+    },
+    "punchline": {
+      "move": "crash",
+      "how": "Several tenfold zoom steps in under a second, the reticle slamming shut on the spot with the lock-on ping"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "Held view with a very slow rotation or creep; no new marks, the ground carries the moment"
+    },
+    "section": {
+      "move": "tilt",
+      "how": "Tilt up from straight down to the horizon and the curve of the Earth, then down onto the next place"
+    }
   },
   "feel": {
     "ease": "in-out",
@@ -41,10 +92,22 @@
     "notes": "Distance always moves in log space at a near-even rate; the camera never fully stops (a 2-5% creep on every hold). Marks are made in front of the viewer: lines grow, brackets snap, counters roll and land. Instruments never move."
   },
   "transitions": [
-    {"id": "plate-dive", "how": "Zoom through nested imagery plates, each finer plate dissolving in under the camera: the cut is a change of altitude"},
-    {"id": "scan-swap", "how": "A soft satellite-pass front sweeps across a locked frame and swaps one date (or layer) for another"},
-    {"id": "reticle-open", "how": "The lock-on brackets open out to the frame edges and become the frame of the next shot"},
-    {"id": "scan-exit", "how": "A scan line wipes the imagery away; only the red point stays, exactly where the next shot needs it"}
+    {
+      "id": "plate-dive",
+      "how": "Zoom through nested imagery plates, each finer plate dissolving in under the camera: the cut is a change of altitude"
+    },
+    {
+      "id": "scan-swap",
+      "how": "A soft satellite-pass front sweeps across a locked frame and swaps one date (or layer) for another"
+    },
+    {
+      "id": "reticle-open",
+      "how": "The lock-on brackets open out to the frame edges and become the frame of the next shot"
+    },
+    {
+      "id": "scan-exit",
+      "how": "A scan line wipes the imagery away; only the red point stays, exactly where the next shot needs it"
+    }
   ],
   "sound": {
     "sfx": "A clear ping on lock-on, faint telemetry ticks each time the scale bar steps, filtered noise sweeps for scan fronts, a ratchet while a range line grows",
@@ -67,15 +130,68 @@
     "Marks that drift off the ground they measure: every mark goes through the same world-to-screen function",
     "Labels under 40 px, or more than one finding on screen at a time"
   ],
-  "uses": ["scene", "video"],
+  "uses": [
+    "scene",
+    "video"
+  ],
   "bridges": [
-    {"id": "globe-match", "how": "In: the host's last frame ends on a drawn globe or circle; the satellite globe appears at the same place and size, the host's marks linger half a second and fade, then the dive starts. Out: scan-exit, leaving only the red point where the next host shot picks it up."},
-    {"id": "screen-feed", "how": "In: a screen, window or panel in the host's frame shows the satellite feed; the camera pushes through it until the feed fills the frame. Out: the feed shrinks back into that screen, or a scan line wipes it to the host's ground."}
+    {
+      "id": "globe-match",
+      "how": "In: the host's last frame ends on a drawn globe or circle; the satellite globe appears at the same place and size, the host's marks linger half a second and fade, then the dive starts. Out: scan-exit, leaving only the red point where the next host shot picks it up."
+    },
+    {
+      "id": "screen-feed",
+      "how": "In: a screen, window or panel in the host's frame shows the satellite feed; the camera pushes through it until the feed fills the frame. Out: the feed shrinks back into that screen, or a scan line wipes it to the host's ground."
+    }
   ],
   "signatures": [
-    {"id": "dive", "fits": "locating anything real: where you are, where it happened, a scale reveal", "intents": ["establish", "focus", "punchline"], "how": "One continuous log zoom from orbit to a few hundred metres over nested public-domain plates, grey grade on the way down, reticle lock-on with altitude readout and scale bar"},
-    {"id": "range-line", "fits": "a real distance: how far a shore moved, a village to its well, a city to its airport", "intents": ["cause", "count"], "how": "Mark A and B, grow a ticked hairline between them while the reading counts up, land on the sourced number, then pull back to show the whole span"},
-    {"id": "time-rings", "fits": "one place changing over years: a glacier, a city, a lake", "intents": ["reveal", "compare"], "how": "Locked frame; dated plates scan in one by one, each leaving a thin outline so the change between rings reads"},
-    {"id": "colour-returns", "fits": "the turn of the story at one place: the field that greened, the water that came back", "intents": ["reveal", "punchline"], "how": "Inside the grey frame only the subject regains true colour, the rest stays analyst grey"}
-  ]
+    {
+      "id": "dive",
+      "fits": "locating anything real: where you are, where it happened, a scale reveal",
+      "intents": [
+        "establish",
+        "focus",
+        "punchline"
+      ],
+      "how": "One continuous log zoom from orbit to a few hundred metres over nested public-domain plates, grey grade on the way down, reticle lock-on with altitude readout and scale bar"
+    },
+    {
+      "id": "range-line",
+      "fits": "a real distance: how far a shore moved, a village to its well, a city to its airport",
+      "intents": [
+        "cause",
+        "count"
+      ],
+      "how": "Mark A and B, grow a ticked hairline between them while the reading counts up, land on the sourced number, then pull back to show the whole span"
+    },
+    {
+      "id": "time-rings",
+      "fits": "one place changing over years: a glacier, a city, a lake",
+      "intents": [
+        "reveal",
+        "compare"
+      ],
+      "how": "Locked frame; dated plates scan in one by one, each leaving a thin outline so the change between rings reads"
+    },
+    {
+      "id": "colour-returns",
+      "fits": "the turn of the story at one place: the field that greened, the water that came back",
+      "intents": [
+        "reveal",
+        "punchline"
+      ],
+      "how": "Inside the grey frame only the subject regains true colour, the rest stays analyst grey"
+    }
+  ],
+  "library": {
+    "style": "orbit-view",
+    "scenes": [
+      "zoom-to-site",
+      "range-line"
+    ]
+  },
+  "preview": {
+    "video": "previews/range-line.mp4",
+    "poster": "previews/range-line.jpg"
+  }
 }
