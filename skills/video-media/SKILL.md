@@ -49,6 +49,12 @@ Never: NC, ND, editorial or unknown licences; AI images of real people, places o
 2. `npx vp media sheet <slug>` writes `videos/<slug>/media/sheet.png`. Look at it: is each pick the real thing the line names, sharp enough for 1080p, and free of watermarks and text that fights ours? Replace weak picks.
 3. Tell the owner in a few lines: how many scenes have real media, the strongest three picks, and any file that needs them (people, logos, share-alike).
 
+## 4. When there is no real picture
+
+- **Generated pictures** (a mechanism, a hero object with no free photo, an abstract idea): `npx vp explainer image <slug> --out images/<name>.png --prompt "..." [--ref <image>]`. It paints on the owner's plan with the agent `channel.yaml explainer.images` names: `codex` (ChatGPT) or `agy` (Gemini). Both cost nothing per image and are logged in `vp ledger`. The Gemini quota runs out after about a dozen images and comes back a few hours later ("quota is used up"): stop, tell the owner, and offer ChatGPT in Setup; never retry in a loop. Never a generated picture of a real person, place or event shown as real.
+- **Hero for a library scene**: a cutout (real or generated) of the shot's object can be the scene's `hero` (video-explainer); the scene grades it to the video's style, so pick the cleanest silhouette, not the prettiest photo.
+- **Example videos** (the owner gives a link or file for a look, not for footage): run `npx vp style add <link|file>` in the channel. It writes a study in `style/<id>/` (contact sheets, transcript, measured pace) and deletes the video. A video with no captions is transcribed on this computer with whisper (`vp dictation setup` installs it once). Turning a study into a style is video-style's job. Never use frames of someone else's video in ours.
+
 ## Fit pass (Visuals runs it; for reference)
 
 After the storyboard exists, every image it shows must be checked for its own scene in its final layout (gate at Visuals): the scene's shot in shots.json carries a `checks` entry for that file at 6+. A scene that now needs a picture the Media step didn't find gets a new shot, searched and checked the same way. The owner can swap any pick for another candidate in the studio's Shots tab.

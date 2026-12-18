@@ -39,10 +39,11 @@ Default: **Studio export** (the owner downloads CSVs into `videos/<slug>/inputs/
 2. **Baseline**: own median from `history.csv` (videos 7+ days old). Under 5 own videos: early-phase reference numbers from `benchmarks.md` for views; absolute lines in `diagnosis.md` for CTR and 0:30 retention.
 3. **Diagnose**: `diagnosis.md` stages in order. Root cause = first failing stage; later ones are secondary.
 4. **Locate**: map each retention dip > 5 pts to a scene id with `out/<slug>/<base>/plan.json` (`<base>` = `channel.yaml baseLanguage`) (frames → seconds) or the voice manifest. Quote the narration.
-5. **Compare**: one table vs own median and the reference early median.
-6. **Lessons**: max 3 per video: finding, evidence (metric + scene), proposed rule, target area (topic/script/thumbnail), confidence. Append to `lessons/<area>.md` as `candidate`; promote to `confirmed` per the confidence table.
-7. **Write** `videos/<slug>/report-d<N>.md` and append to `performance/history.csv`.
-8. **Gate**: show the owner. Confirmed lessons change the channel's playbook only after the owner approves; never edit these platform skills for one channel's lesson.
+5. **Look at the dips**: `vp watch <slug> --scenes <ids>` makes timestamped sheets with the narration for each dip's scenes; look at them before naming a cause. The render's own checks are evidence too: `vp qa <slug>` (frozen frames, gaps between visual beats, camera motion) and `vp film <slug>` (new pictures a minute, calm between changes, dead air). A cause in the video's style (a move too fast, a hold too short) names the style id; a fix for the style itself goes to video-style (`vp styles audit <id>`), never into one channel's copy.
+6. **Compare**: one table vs own median and the reference early median.
+7. **Lessons**: max 3 per video: finding, evidence (metric + scene), proposed rule, target area (topic/script/thumbnail/visuals), confidence. Append to `lessons/<area>.md` as `candidate`; promote to `confirmed` per the confidence table.
+8. **Write** `videos/<slug>/report-d<N>.md` (with the video's cost from `vp ledger --by slug`) and append to `performance/history.csv`.
+9. **Gate**: show the owner. Confirmed lessons change the channel's playbook only after the owner approves; never edit these platform skills for one channel's lesson.
 
 ## history.csv columns
 `slug,publish_date,format,length_s,topic_type(evergreen|news),views_7d,views_28d,impressions_7d,ctr_7d,ret_30s,avd_s,avg_pct,rel_retention,subs_7d,top_traffic_source,thumbnail_variant,notes,lang`

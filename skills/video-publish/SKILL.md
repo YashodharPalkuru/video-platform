@@ -23,7 +23,10 @@ Files here: `policy.md` (YouTube rules with source URLs; **re-check URLs older t
 | Render plan | `out/<slug>/<lang>/plan.json` | exact chapter times |
 | Storyboard | `storyboard.json` | estimated chapter times before render |
 | Thumbnail pick | `thumbnails/` + the owner's pick | title (exact); line 1 must not repeat thumbnail text |
-| Assets | `visuals/assets.json` | attributions |
+| Assets | `visuals/assets.json`, `vp media credits <slug>` | attributions |
+| Music | `music.json` | the soundtrack's credit and licence |
+| Style | `style.json` + `style.md` | thumbnails in the video's palette and fonts (video-thumbnail; painted styles: `vp explainer image ... --out publish/thumb-<n>.png` with the look as `--ref`) |
+| Series | `vp series` | the playlist (`vp series playlist <series>`) and the episode line |
 | Lessons | `lessons/*.md` | confirmed rules |
 
 Only VERIFIED or ESTIMATE numbers (keep the hedge). If a WRONG claim is still in the script, stop and say so. `vp check <slug> --stage upload` must pass, or its errors go in **Blockers**. List every open item (no title pick, estimated times, unfixed claims, missing gate edits) in a **Blockers** table at the top.
@@ -53,8 +56,9 @@ Only VERIFIED or ESTIMATE numbers (keep the hedge). If a WRONG claim is still in
 6. **Settings.** Category, language and audience from the playbook (default Science & Technology; `channel.yaml` main language; not made for kids). Captions: the render's `.srt` per language. Paid promotion No unless sponsored. AI use per the table below. Write the decisions also as a fenced `yaml` block under `## Settings` so `vp publish` uses them (keys: `category`, `madeForKids`, `containsSyntheticMedia`, `paidPromotion`, `privacy` private|unlisted, `playlist`, `language`; leave out what `channel.yaml youtube.defaults` already says).
 7. **Pinned comment.** ≤3 short paragraphs, no links: one extra fact from story finds, the steelman answered, one question that invites real answers. No "like and subscribe".
 8. **End screen and cards.** End screen in the last 20 s (min 5 s, ≤4 elements): Subscribe + one video. The render's end card (the last 12 s by default) already leaves marked places for them: in YouTube Studio, put the video element on the left frame and Subscribe on the right circle, from the card's first second to the end. End screens can't be set through the API, so this stays an owner step on the checklist. Cards (max 5): own videos only, at the chapter where the topic comes up.
-9. **Upload checklist** (below) and **self-check**, then `python3 <skill>/pack.py check videos/<slug>/publish/pack.md` until PASS.
-10. **Dry run.** `vp publish <slug>` (no upload; add `--lang <l>` for `pack.<l>.md`). Put any `BLOCK` line in **Blockers**. The owner runs `vp publish <slug> --upload` (private), then schedules or publishes from the studio (Manage on YouTube, YouTube › Releases); never run `--upload` yourself.
+9. **Shorts** (if the playbook asks): explainer videos cut theirs with `vp explainer shorts <slug>`, storyboard videos with `vp shorts <slug>`; list each Short (title, hook, file) under Open questions for the owner.
+10. **Upload checklist** (below) and **self-check**, then `python3 <skill>/pack.py check videos/<slug>/publish/pack.md` until PASS.
+11. **Dry run.** `vp publish <slug>` (no upload; add `--lang <l>` for `pack.<l>.md`). Put any `BLOCK` line in **Blockers**. The owner runs `vp publish <slug> --upload` (private), then schedules or publishes from the studio (Manage on YouTube, YouTube › Releases); never run `--upload` yourself.
 
 ## AI use / altered or synthetic content
 Rule (support.google.com/youtube/answer/14328491, `policy.md`): disclose **realistic** altered or synthetic content.

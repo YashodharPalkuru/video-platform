@@ -81,7 +81,7 @@ Date: <YYYY-MM-DD>. Mode: research|fact-check.
 ```
 2. `videos/<slug>/claims.json` (what `vp check` reads; schema: `vp facts schema`). One claim per research row: `id` kebab-case, `ref` = C#, `text`, `kind`, `values` (every number the narration or a chart uses, including years), `phrases` for numberless claims ("billions of switches"), `scenes` (once a storyboard exists), `sources` (url, title, publisher, type primary|secondary|tertiary, quote), `checked`, `confidence`, `status`, `onScreenCite`. **`verified` stays false**: only a person sets it, with `verifiedBy`.
    With a storyboard: `vp facts init <slug>` stubs every unsourced number; fill them, then `vp check <slug>` must show no NUMBER_UNSOURCED / DATA_UNSOURCED.
-3. Quantities in the storyboard take `source` = the claim id.
+3. Quantities in the storyboard take `source` = the claim id. Numbers a shot will draw (a chart, a count, a date stamp: a library scene's `values`) are claims too, each in `values` with its source.
 
 ## Handoff
 

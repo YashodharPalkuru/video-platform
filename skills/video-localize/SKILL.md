@@ -56,3 +56,6 @@ Workflow: write `adaptations.md` → one draft per language (`draft-<lang>.json`
 Also:
 - On-screen words keep the base sizes (the platform standard `docs/standard.md` and the channel's `standard.doc` set them). If a translated keyword or label is too wide to sit beside its object without covering it, shorten it (1-3 words); never shrink the type.
 - Every `{#marker}` from the base language must be in each language before the draft voice: missing markers give rough on-screen timing.
+- Voices for a language: `vp voices list --lang <lang>` and `vp voices find "<what the narrator needs>" --lang <lang>` (both free, with previews). Spending on voice is the owner's.
+- A video with a style (`style.json`): its `fonts` name the face for each script (latin, devanagari, telugu). Check translated on-screen words render in that face; a missing glyph is a blocker, not a fallback.
+- YouTube audio tracks: `vp youtube dub <slug> --lang <lang>` writes a language render's sound as WAV for YouTube Studio (the owner uploads it).
