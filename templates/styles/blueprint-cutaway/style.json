@@ -193,5 +193,23 @@
   "preview": {
     "video": "previews/cutaway-callouts.mp4",
     "poster": "previews/cutaway-callouts.jpg"
+  },
+  "review": {
+    "score": 4.5,
+    "areas": {
+      "finish": 5,
+      "hero": 3,
+      "composition": 5,
+      "type": 6,
+      "colour": 6,
+      "motion": 5
+    },
+    "against": "reference",
+    "reference": "study sheet of a finished film in this look, frame by frame",
+    "at": "2026-12-19",
+    "notes": [
+      "The engine is an outline of boxes: draw a detailed cutaway (blades, casing, shaft) or use a hero render with the blueprint treatment.",
+      "Spec sheet is a plain grid of numbers: tie each number to a callout on the object."
+    ]
   }
 }

@@ -192,5 +192,23 @@
   "preview": {
     "video": "previews/neon-title.mp4",
     "poster": "previews/neon-title.jpg"
+  },
+  "review": {
+    "score": 4.0,
+    "areas": {
+      "finish": 6,
+      "hero": 3,
+      "composition": 4,
+      "type": 6,
+      "colour": 7,
+      "motion": 5
+    },
+    "against": "reference",
+    "reference": "study sheet of a finished film in this look, frame by frame",
+    "at": "2026-12-19",
+    "notes": [
+      "Neon floats on a plain wall with a pink blob behind it: place it in a street scene (wall, window, reflection).",
+      "Icons are empty squares: draw real neon pictograms."
+    ]
   }
 }

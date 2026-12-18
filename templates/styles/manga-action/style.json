@@ -186,5 +186,23 @@
   "preview": {
     "video": "previews/speed-lines-hit.mp4",
     "poster": "previews/speed-lines-hit.jpg"
+  },
+  "review": {
+    "score": 3.5,
+    "areas": {
+      "finish": 6,
+      "hero": 2,
+      "composition": 4,
+      "type": 5,
+      "colour": 6,
+      "motion": 5
+    },
+    "against": "reference",
+    "reference": "study sheet of a finished film in this look, frame by frame",
+    "at": "2026-12-19",
+    "notes": [
+      "No drawn characters or inked art, only speed lines and words: needs illustration (image generation in an ink style).",
+      "\"THE CHIP WAKES UP\" is cut off at the panel edge, and the first frame is half empty."
+    ]
   }
 }

@@ -192,5 +192,23 @@
   "preview": {
     "video": "previews/grid-chapter.mp4",
     "poster": "previews/grid-chapter.jpg"
+  },
+  "review": {
+    "score": 6.0,
+    "areas": {
+      "finish": 6,
+      "hero": 5,
+      "composition": 6,
+      "type": 8,
+      "colour": 7,
+      "motion": 6
+    },
+    "against": "reference",
+    "reference": "study sheet of a finished film in this look, frame by frame",
+    "at": "2026-12-19",
+    "notes": [
+      "Strong type; frames are sparse: build a layered poster on the grid, not one number.",
+      "Chapter card leaves the right half empty."
+    ]
   }
 }

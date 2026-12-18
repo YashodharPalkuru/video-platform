@@ -190,5 +190,23 @@
   "preview": {
     "video": "previews/word-cuts.mp4",
     "poster": "previews/word-cuts.jpg"
+  },
+  "review": {
+    "score": 3.5,
+    "areas": {
+      "finish": 5,
+      "hero": 2,
+      "composition": 4,
+      "type": 6,
+      "colour": 6,
+      "motion": 5
+    },
+    "against": "reference",
+    "reference": "study sheet of a finished film in this look, frame by frame",
+    "at": "2026-12-19",
+    "notes": [
+      "Words only: cut them against images or characters.",
+      "\"FOURFOUR / CLOCKS.CLOCKS.\" repeats words across the frame like a bug; PHONE is clipped."
+    ]
   }
 }

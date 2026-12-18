@@ -196,5 +196,23 @@
   "preview": {
     "video": "previews/network-grow.mp4",
     "poster": "previews/network-grow.jpg"
+  },
+  "review": {
+    "score": 5.5,
+    "areas": {
+      "finish": 6,
+      "hero": 5,
+      "composition": 5,
+      "type": 6,
+      "colour": 7,
+      "motion": 6
+    },
+    "against": "reference",
+    "reference": "study sheet of a finished film in this look, frame by frame",
+    "at": "2026-12-19",
+    "notes": [
+      "Follow-camera frames cut station names at the edge (\"ce\", \"cket\").",
+      "The network frame starts nearly empty with stray dots: build from the first line."
+    ]
   }
 }

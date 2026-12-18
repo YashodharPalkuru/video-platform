@@ -191,5 +191,23 @@
   "preview": {
     "video": "previews/browser-walk.mp4",
     "poster": "previews/browser-walk.jpg"
+  },
+  "review": {
+    "score": 5.0,
+    "areas": {
+      "finish": 6,
+      "hero": 4,
+      "composition": 5,
+      "type": 6,
+      "colour": 6,
+      "motion": 6
+    },
+    "against": "reference",
+    "reference": "study sheet of a finished film in this look, frame by frame",
+    "at": "2026-12-19",
+    "notes": [
+      "Browser walk shows grey placeholder stripes, not a real page: render a real-looking UI (or a real screenshot via hero).",
+      "Cursor and focus are small: add a spotlight or zoom on the element being used."
+    ]
   }
 }
