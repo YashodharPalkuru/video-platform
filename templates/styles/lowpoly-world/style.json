@@ -197,21 +197,21 @@
     "poster": "previews/island-orbit.jpg"
   },
   "review": {
-    "score": 6.5,
+    "score": 5.0,
     "areas": {
-      "finish": 7,
+      "finish": 5,
       "hero": 5,
       "composition": 5,
-      "type": 4,
-      "colour": 6.5,
-      "motion": 6.5
+      "type": 7,
+      "colour": 6,
+      "motion": 5
     },
     "against": "reference",
-    "reference": "outside",
+    "reference": "study sheet of a finished film in this look, frame by frame",
     "at": "2026-12-19",
     "notes": [
-      "island-orbit and tiny-build: a flat-shaded low-poly island and houses popping in with a coral count, friendly and readable. But there are no hexagon tiles, the island sits on a flat disc, and at 20% the Forest tag overlaps the Hill tag. Tags about 24 px.",
-      "Converted from the 19 Dec single look score (6.5) over island-orbit@20%|50%|85%, tiny-build@20%|50%|85%, poster; not separately reviewed: colour, motion (given the overall score)."
+      "Flat lighting, no shadows or time of day: add a key light, shadows and an evening pass.",
+      "Village island is a flat slab on an oval sea: build terrain and water with depth."
     ]
   }
 }

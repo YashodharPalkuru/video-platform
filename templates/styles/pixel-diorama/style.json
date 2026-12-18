@@ -195,21 +195,21 @@
     "poster": "previews/pixel-walk.jpg"
   },
   "review": {
-    "score": 5.5,
+    "score": 4.0,
     "areas": {
-      "finish": 6,
-      "hero": 5.5,
-      "composition": 4,
-      "type": 4,
-      "colour": 5.5,
-      "motion": 5.5
+      "finish": 5,
+      "hero": 4,
+      "composition": 5,
+      "type": 6,
+      "colour": 6,
+      "motion": 5
     },
     "against": "reference",
-    "reference": "outside",
+    "reference": "study sheet of a finished film in this look, frame by frame",
     "at": "2026-12-19",
     "notes": [
-      "pixel-walk: a side-on pixel scene with soft light rays and a dialogue box; quest-map: a flat top-down tile map with a dotted path. The high-above miniature set with fog and a narrow band of focus is not there (no tilt, no depth of field). Dialogue text about 26 px; the box is empty at 20%.",
-      "Converted from the 19 Dec single look score (5.5) over pixel-walk@20%|50%|85%, quest-map@20%|50%|85%, poster; not separately reviewed: hero, colour, motion (given the overall score)."
+      "Flat 2D side-scroller, not a lit diorama: needs depth, light sources and depth of field (three.js).",
+      "A dark blob sits in the foreground of the opener."
     ]
   }
 }

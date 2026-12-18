@@ -183,21 +183,19 @@
     "poster": "previews/big-word.jpg"
   },
   "review": {
-    "score": 5,
+    "score": 4.0,
     "areas": {
-      "finish": 7,
-      "hero": 3,
-      "composition": 3,
-      "type": 5,
-      "colour": 7,
+      "finish": 6,
+      "hero": 2,
+      "composition": 4,
+      "type": 7,
+      "colour": 6,
       "motion": 5
     },
-    "against": "reference",
-    "reference": "closest library style: manga-action",
+    "against": "essence",
     "at": "2026-12-19",
     "notes": [
-      "big-word only: a cream halftone panel on a dark page, hand-lettered words and one red burst, true to the essence; but it is one clip of words only (no figures, no panel grid), and big-word at 20% is an empty panel. Signatures side-by-side, reading-row and ink-count are unseen.",
-      "Converted from the 19 Dec single look score (5) over big-word@20%|50%|85%, poster; not separately reviewed: type, motion (given the overall score)."
+      "The preview is one empty panel with a caption: show a real comic scene with characters and objects (the channel scenes exist, the preview does not show them)."
     ]
   }
 }

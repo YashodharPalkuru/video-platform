@@ -201,21 +201,21 @@
     "poster": "previews/heat-reveal.jpg"
   },
   "review": {
-    "score": 6,
+    "score": 4.5,
     "areas": {
-      "finish": 4,
-      "hero": 4,
-      "composition": 6,
-      "type": 4,
+      "finish": 6,
+      "hero": 3,
+      "composition": 5,
+      "type": 6,
       "colour": 8,
-      "motion": 4
+      "motion": 5
     },
     "against": "reference",
-    "reference": "outside",
+    "reference": "study sheet of a finished film in this look, frame by frame",
     "at": "2026-12-19",
     "notes": [
-      "heat-reveal: one magma palette, a 20-100 scale bar and crosshair readings read as a thermal camera; but the picture is smooth blobs on flat rectangles, not a coarse noisy heat image of a real object. heat-compare at 20%: dark inverted rings before the heat arrives look like an error. Readings about 22 px.",
-      "Converted from the 19 Dec single look score (6) over heat-reveal@20%|50%|85%, heat-compare@20%|50%|85%, poster; not separately reviewed: composition (given the overall score)."
+      "Phones and laptop are flat rounded rectangles with blobs: put a real scene or object through the thermal palette (hero, thermal treatment).",
+      "Frames are mostly empty background: fill with the subject."
     ]
   }
 }

@@ -193,21 +193,21 @@
     "poster": "previews/browser-walk.jpg"
   },
   "review": {
-    "score": 5,
+    "score": 5.0,
     "areas": {
-      "finish": 4,
-      "hero": 3,
+      "finish": 6,
+      "hero": 4,
       "composition": 5,
-      "type": 3,
-      "colour": 5,
-      "motion": 5
+      "type": 6,
+      "colour": 6,
+      "motion": 6
     },
     "against": "reference",
-    "reference": "outside",
+    "reference": "study sheet of a finished film in this look, frame by frame",
     "at": "2026-12-19",
     "notes": [
-      "browser-walk: a grey wireframe page with a cursor and step chips; terminal-type: a terminal typing commands. No pixel mascot (half the essence), and the page is a placeholder, not a real product redrawn sharp. Address bar text about 14 px.",
-      "Converted from the 19 Dec single look score (5) over browser-walk@20%|50%|85%, terminal-type@20%|50%|85%, poster; not separately reviewed: composition, colour, motion (given the overall score)."
+      "Browser walk shows grey placeholder stripes, not a real page: render a real-looking UI (or a real screenshot via hero).",
+      "Cursor and focus are small: add a spotlight or zoom on the element being used."
     ]
   }
 }

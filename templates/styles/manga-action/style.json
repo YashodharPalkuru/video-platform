@@ -188,21 +188,21 @@
     "poster": "previews/speed-lines-hit.jpg"
   },
   "review": {
-    "score": 7,
+    "score": 3.5,
     "areas": {
-      "finish": 8,
-      "hero": 6,
-      "composition": 5,
-      "type": 4,
-      "colour": 8,
-      "motion": 7
+      "finish": 6,
+      "hero": 2,
+      "composition": 4,
+      "type": 5,
+      "colour": 6,
+      "motion": 5
     },
     "against": "reference",
-    "reference": "outside",
+    "reference": "study sheet of a finished film in this look, frame by frame",
     "at": "2026-12-19",
     "notes": [
-      "speed-lines-hit and panel-page: black ink, dot screentone, speed lines and one red underline: the essence. panel-page at 85%: the camera crops the page so the big line runs off the frame; caption boxes about 20 px; the outline-only sound word is weak.",
-      "Converted from the 19 Dec single look score (7) over speed-lines-hit@20%|50%|85%, panel-page@20%|50%|85%, poster; not separately reviewed: motion (given the overall score)."
+      "No drawn characters or inked art, only speed lines and words: needs illustration (image generation in an ink style).",
+      "\"THE CHIP WAKES UP\" is cut off at the panel edge, and the first frame is half empty."
     ]
   }
 }

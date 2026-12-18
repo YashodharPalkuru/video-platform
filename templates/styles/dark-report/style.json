@@ -200,21 +200,21 @@
     "poster": "previews/radar-find.jpg"
   },
   "review": {
-    "score": 7,
+    "score": 5.0,
     "areas": {
-      "finish": 8,
-      "hero": 5,
-      "composition": 7,
-      "type": 5,
-      "colour": 8,
-      "motion": 7
+      "finish": 6,
+      "hero": 4,
+      "composition": 5,
+      "type": 7,
+      "colour": 6,
+      "motion": 5
     },
     "against": "reference",
-    "reference": "outside",
+    "reference": "study sheet of a finished film in this look, frame by frame",
     "at": "2026-12-19",
     "notes": [
-      "radar-find: black ground, a sweep that lights echoes, one red contact box with readings: the essence exactly. date-stamp: a serif year with a red rule, clean. slow-push-quote: grey placeholder rectangles stand in for a photo, so it reads unfinished. Instrument readings (bearing, range, sweep) about 18 px.",
-      "Converted from the 19 Dec single look score (7) over radar-find@20%|50%|85%, date-stamp@20%|50%|85%, slow-push-quote@20%|50%|85%, poster; not separately reviewed: composition, motion (given the overall score)."
+      "Quote scene shows an empty grey photo frame: needs a real photo (hero, mono treatment).",
+      "No atmosphere: add haze, rain or light shafts so it reads as a set, not a slide."
     ]
   }
 }

@@ -197,21 +197,21 @@
     "poster": "previews/route-draw.jpg"
   },
   "review": {
-    "score": 4.5,
+    "score": 6.0,
     "areas": {
-      "finish": 3,
-      "hero": 3,
+      "finish": 6,
+      "hero": 6,
       "composition": 6,
-      "type": 4,
-      "colour": 5,
-      "motion": 4.5
+      "type": 6,
+      "colour": 7,
+      "motion": 6
     },
     "against": "reference",
-    "reference": "outside",
+    "reference": "study sheet of a finished film in this look, frame by frame",
     "at": "2026-12-19",
     "notes": [
-      "route-draw and region-fill: a flat cream vector map with a red route and a red choropleth, clean and readable, but the essence promises real terrain with heights stood up, a low warm sun and one glowing layer; none of it is in any frame. Bar labels about 20 px; the route line runs through a city label.",
-      "Converted from the 19 Dec single look score (4.5) over route-draw@20%|50%|85%, region-fill@20%|50%|85%, poster; not separately reviewed: motion (given the overall score)."
+      "City labels sit on top of their markers (\"Delhi\" over the dot): offset them.",
+      "Flat paper map only: add terrain or relief for the hero moment."
     ]
   }
 }
