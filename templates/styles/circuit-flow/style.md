@@ -1,0 +1,68 @@
+# Style: Circuit Flow (circuit-flow)
+
+The subject is redrawn as a printed circuit board seen from straight above, written as Remotion code. Places are
+pads, routes are copper traces, words are white silkscreen, and whatever moves through the system (power, data,
+water, goods) is light travelling along the copper. The way the light moves is the explanation. The camera rides
+that light and passes between the scale of a whole map and the scale of one component without changing medium. No
+generated images, so the Look and Images steps are skipped.
+
+## Order
+Topic → Facts → Story → Shots → Voice → Soundtrack → **Scenes** → Build → Review → Audit → Publish.
+Before drawing, list in facts.md what each station, route and flow stands for: the board only holds real things.
+
+## Scenes, act by act
+1. Give every shot `"scene": "circuit-flow-<shot id>"` in shots.json.
+2. Design the board once in `scenes/src/<slug>-board.tsx`: outline, traces (point lists routed at 0/45/90 degrees),
+   pads, vias, clearances (rivers, gaps), labels with positions. Nested boards are separate boards drawn into a
+   footprint, each in its own units.
+3. One file per act (`scenes/src/<slug>-a1.tsx`) exporting `SCENES` with `'circuit-flow-<shot id>'` keys, imported in
+   `scenes/src/episodes.ts`.
+4. Three stills first (whole board, a macro on a lit pad, a ride mid-trace), then the first act only, owner pick on
+   step "scenes", then the rest.
+
+## Code
+- Until this style's kit lands, keep the board drawing (pour with clearances, trace with rim, pad, via, silk text,
+  light layer) in the channel's `scenes/src/<slug>-board.tsx`.
+- One camera function: board point → screen point, with centre, zoom and a small roll. Everything goes through it.
+- Each frame is a function of time only; beats come from the voice's word times (`useWhen` pattern from
+  `templates/styles/comic/kit/time.tsx`).
+- Small details (vias, rims, micro text) fade out before they get tiny, so zooms never shimmer.
+
+## The look
+- Layers bottom up: dark laminate; green copper pour with a clearance cut around everything; traces with a lighter
+  rim; gold pads and vias; off-white silkscreen; light on top with a soft bloom.
+- The board stays green for the whole video. Gold for metal, one off-white for all silk.
+- Light is the only saturated colour, and each colour is one kind of flow: amber for energy, cyan for a second flow
+  (data, water, goods). Red only for a fault, at most once.
+- How flows look: alternating current as short dashes rocking back and forth; one-way flow as a lit stream behind a
+  moving head with a slow fade behind it; a step-down as a thinner trace with smaller dashes; a liquid or goods as
+  parallel streamlines at different speeds.
+- Pads flash when the light arrives, then glow steadily. A component conducts by its symbol lighting from inside.
+- Fill the board with real texture: stitching vias, via fences along clearances, faint mask mottling.
+
+## Motion rules
+- The board never moves: only the camera and the light.
+- Silk text appears only by plotting stroke by stroke and stays on the board.
+- Transitions are motion into motion or matched symbols; no fades, wipes or page turns.
+- Hold on a hole before plunging into it (at least 0.6 s), or the plunge reads as a black frame.
+
+## Hard rules
+- On screen: only words and numbers from the shot's line or facts.md. The board prints key words and values, never
+  whole sentences.
+- One meaning per light colour for the whole video.
+- Text ≥ 40 px; a label must be fully in frame for its whole reading time, including during rides. Nothing in the
+  vignette edges or the subtitle band.
+- Telugu and Hindi labels are set in Noto Sans Telugu / Noto Sans Devanagari in a single weight close to the trace
+  width, off-white like the silk. Check conjuncts in a still. Latin labels may be set in capitals in the display face.
+- Maps of India follow India's official boundaries; draw nothing contested at all rather than a foreign version.
+- For kids channels keep the flows few (one or two) and the stations named with everyday words.
+
+## Pitfalls
+- Decorative routing: viewers ask what each trace is. Draw only real routes.
+- A board edge appearing by accident in a close shot: keep the view well inside the outline unless the whole board is
+  the subject.
+- Over-bright bloom on wide traces.
+- A zoom across many scales in one coordinate system loses precision: nest boards instead.
+
+## Kit
+Kit: coming (templates/styles/circuit-flow/kit/).

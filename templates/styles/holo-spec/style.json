@@ -1,0 +1,190 @@
+{
+  "id": "holo-spec",
+  "title": "Hologram Specs",
+  "summary": "For walking through a device's parts and numbers: the object scanned into a glowing wireframe above a projector pad, with target boxes locking onto parts and values rolling into place.",
+  "family": "machine",
+  "bestFor": [
+    "a product's specs part by part",
+    "a teardown of a device",
+    "an old version against a new one",
+    "a short loop of key facts"
+  ],
+  "needs": [
+    "spec",
+    "inside",
+    "number",
+    "compare"
+  ],
+  "render": "scenes",
+  "skip": [
+    "look",
+    "images"
+  ],
+  "scenes": true,
+  "essence": "An object made only of glowing wire lines over a projector pad on a dark stage, read like scanned data: parts are locked, pulled apart and given numbers that compute in front of you.",
+  "fonts": {
+    "display": {
+      "latin": "Exo 2",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    },
+    "text": {
+      "latin": "Space Mono",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    }
+  },
+  "palette": {
+    "stage": "#05090c",
+    "plate": "#0b1418",
+    "hue": "#5ff2d0",
+    "hueDim": "#1f6b5c",
+    "hot": "#e8fff8",
+    "accent": "#ff9a3c",
+    "text": "#e6f4f0"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {
+      "move": "drift",
+      "how": "High three-quarter view craning slowly down while a scan plane grows the wireframe up from the pad"
+    },
+    "focus": {
+      "move": "push",
+      "how": "Push in three-quarter onto one part as an oversized target box snaps down to fit it"
+    },
+    "reveal": {
+      "move": "locked",
+      "how": "Frame holds while the part's shell slides out along its own axis and the inner pieces stay put and glow hot"
+    },
+    "context": {
+      "move": "pull",
+      "how": "Pull back to the whole object; a loupe circle keeps the small part enlarged in a corner"
+    },
+    "cause": {
+      "move": "pan",
+      "how": "Lateral glide along a long part (a cable, a shaft) following a light wave travelling through it"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "Eye-level profile, locked: old and new versions share the pad, old values dim, new values roll in"
+    },
+    "count": {
+      "move": "locked",
+      "how": "Nearly still frame; each finished value docks as a chip on the side rail, one per spoken number"
+    },
+    "punchline": {
+      "move": "whip",
+      "how": "Whip with the target box to the one part that matters; its number rolls and locks in the accent on the word"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "Slow turntable of the whole wireframe; HUD text quiet, only the pad rings turning"
+    },
+    "section": {
+      "move": "tilt",
+      "how": "Crane to a top-down plan view; the pad becomes a dial and the section name rolls in like a value"
+    }
+  },
+  "feel": {
+    "ease": "out",
+    "maxSpeed": 0.25,
+    "notes": "Clean and confident. Target boxes snap in about a fifth of a second; the camera moves ahead of the next lock; parts open over a beat or two and close fast. Only scrambled characters step."
+  },
+  "transitions": [
+    {
+      "id": "scan-wipe",
+      "how": "A bright scan plane erases the current object and grows the next one"
+    },
+    {
+      "id": "loupe-iris",
+      "how": "A circular loupe opens on a part and becomes the whole frame of the next shot"
+    },
+    {
+      "id": "glitch",
+      "how": "Three frames of signal glitch on the single biggest change of the video, at most once"
+    }
+  ],
+  "sound": {
+    "sfx": "A lock is a thump, a click and a two-tone beep; rolling digits tick per frame; servo slides and soft pneumatic puffs when parts open",
+    "instruments": "Synth arpeggio with delay, square pulse, eighth-note bass, light synth hats, wide pads; a drop for the biggest change",
+    "ambience": "Low projector hum and room tone; one beat of true silence somewhere before the payoff"
+  },
+  "variation": [
+    "line hue and the one accent (mint and orange, ice and red, violet and lime)",
+    "use: spec walkthrough, teardown, upgrade, assembly order or a silent loop",
+    "opening: scan growth, one part first, or a flat outline extruding",
+    "order and number of parts (2 to 5)",
+    "ending: one value at eye level, parts laid out top-down, or a power-down",
+    "whether the solid-hologram moment is spent, and where"
+  ],
+  "pitfalls": [
+    "A rendered solid object: it stays a wireframe (it may gain translucent faces once, lines on top)",
+    "The accent on anything but a value at the moment it becomes true",
+    "Text on top of the wireframe: every text block sits on its own dark plate",
+    "Parts that float unconnected: every piece is attached to something",
+    "Generic boxes for parts: give each its real silhouette",
+    "Long leaders that point at the wrong part: put the ring on the part and flash the part"
+  ],
+  "uses": [
+    "scene"
+  ],
+  "bridges": [
+    {
+      "id": "scan-in",
+      "how": "In: the host's object freezes and a scan plane passes over it, leaving the wireframe on a dark stage. Out: the wireframe fills back with the host picture as the scan plane returns."
+    },
+    {
+      "id": "screen-push",
+      "how": "In: a screen or tablet in the host shot lights up with the projector pad and the camera pushes through it. Out: pull back out of the screen into the host scene."
+    }
+  ],
+  "signatures": [
+    {
+      "id": "target-lock",
+      "fits": "a list of parts: a car's sensors, a phone's cameras, a robot arm's joints",
+      "intents": [
+        "focus",
+        "count"
+      ],
+      "how": "An oversized box rotated 45 degrees snaps to fit the part, flashes once on the beat, a leader pulls out to its card"
+    },
+    {
+      "id": "rolling-value",
+      "fits": "the one number that pays off: a temperature, a tolerance, a speed, a price",
+      "intents": [
+        "punchline",
+        "reveal"
+      ],
+      "how": "Characters scramble and lock right to left; the value turns accent on the word and docks to the side rail"
+    },
+    {
+      "id": "local-explode",
+      "fits": "why a number is true: the layers of a lens, a battery pack, a shoe sole",
+      "intents": [
+        "reveal",
+        "context"
+      ],
+      "how": "The shell slides along its assembly axis, the contents stay and glow, the camera pushes in a little"
+    },
+    {
+      "id": "version-swap",
+      "fits": "an upgrade, old versus new",
+      "intents": [
+        "compare"
+      ],
+      "how": "The old part is scan-erased, the new one scans in on the same pad, each number rolls from old to new"
+    }
+  ],
+  "library": {
+    "style": "holo-spec",
+    "scenes": [
+      "hud-scan",
+      "spec-panels"
+    ]
+  },
+  "preview": {
+    "video": "previews/hud-scan.mp4",
+    "poster": "previews/hud-scan.jpg"
+  }
+}

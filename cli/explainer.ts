@@ -38,6 +38,7 @@ import {explainerFiles} from '../src/explainer/files';
 import {ShotList, shotProblems} from '../src/explainer/shots';
 import {narrationKey, stepViews} from '../src/explainer/progress';
 import {loadFormats, loadStyles} from '../src/styles/library';
+import {styleIdOf} from '../src/styles/aliases';
 import {Format, type Style} from '../src/styles/spec';
 import type {Intent} from '../src/styles/intents';
 import {suggestionLines, suggestStyles} from '../src/styles/suggest';
@@ -265,7 +266,7 @@ switch (sub) {
     // a Remotion project) times a FORMAT (templates/formats/<id>: format.json + format.md). Picking one copies its two
     // files into the video. `format --use comic|painted` (from before styles existed) picks that style.
     const styles = loadStyles(platformRoot()), formats = loadFormats(platformRoot());
-    const use = arg('use');
+    const use = arg('use') && styleIdOf(arg('use')!);
     const kind = sub === 'style' || (use && !formats.some((x) => x.id === use) && styles.some((x) => x.id === use)) ? 'style' : 'format';
     const curOf = (p: string) => { try { return readJson(p).id as string; } catch { return undefined; } };
     if (kind === 'style' && flag('suggest')) {
