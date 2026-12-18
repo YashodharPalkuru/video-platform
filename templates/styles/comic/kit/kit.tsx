@@ -1,8 +1,8 @@
-/* The comic-book drawing kit (video-platform format "comic"). Flat ink-and-paper panels on a dark page, halftone
+/* The comic-book drawing kit (video-platform style "comic"). Flat ink-and-paper panels on a dark page, halftone
    shading, hand lettering, caption boxes, bursts and speed lines. Palette: ink, cream paper, navy, one red.
-   Import it in a scene file:  import {Page, Panel, Say, Cap, ...} from './formats/comic/kit';
-   Timing comes from the voice:  import {useT, useWhen, useDuration, ease, ramp, smooth, clamp} from './formats/comic/time';
-   Platform file: copied into the channel by `vp explainer format <slug> --use comic`; `--use comic --update` refreshes it.
+   Import it in a scene file:  import {Page, Panel, Say, Cap, ...} from './styles/comic/kit';
+   Timing comes from the voice:  import {useT, useWhen, useDuration, ease, ramp, smooth, clamp} from './styles/comic/time';
+   Platform file: copied into the channel by `vp explainer style <slug> --use comic`; `--use comic --update` refreshes it.
    Don't edit it in the channel (an update would overwrite it): put channel pieces (your hero) in your own files. */
 import React from 'react';
 import {AbsoluteFill} from 'remotion';

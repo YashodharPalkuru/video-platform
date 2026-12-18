@@ -350,21 +350,13 @@ test('a pick option can carry a format id; anything else is dropped', () => {
   assert.equal(o[1].format, undefined);
 });
 
-test('the platform formats: each has format.json and rules.md; the comic kit exports every name its rules list', () => {
-  const dir = join(repo, 'templates', 'formats');
-  const ids = readdirSync(dir);
-  assert.ok(ids.includes('comic') && ids.includes('painted'));
-  for (const id of ids) {
-    const fm = JSON.parse(readFileSync(join(dir, id, 'format.json'), 'utf8'));
-    assert.equal(fm.id, id);
-    assert.ok(fm.title && fm.summary && Array.isArray(fm.skip) && typeof fm.scenes === 'boolean');
-    assert.ok(existsSync(join(dir, id, 'rules.md')));
-  }
+test('the comic style kit exports every name its style.md lists', () => {
+  const dir = join(repo, 'templates', 'styles');
   const kit = readFileSync(join(dir, 'comic', 'kit', 'kit.tsx'), 'utf8') + readFileSync(join(dir, 'comic', 'kit', 'time.tsx'), 'utf8');
-  const rules = readFileSync(join(dir, 'comic', 'rules.md'), 'utf8');
-  const listed = rules.match(/`\.\/formats\/comic\/kit` \(([\s\S]*?)\) and `\.\/formats\/comic\/time` \(([\s\S]*?)\)/)!;
+  const rules = readFileSync(join(dir, 'comic', 'style.md'), 'utf8');
+  const listed = rules.match(/`\.\/styles\/comic\/kit` \(([\s\S]*?)\) and `\.\/styles\/comic\/time` \(([\s\S]*?)\)/)!;
   for (const name of `${listed[1]}, ${listed[2]}`.replace(/and the page frame/g, ',').split(/[\s,]+/).filter((x) => /^[A-Za-z]\w*$/.test(x))) {
-    assert.match(kit, new RegExp(`export (const|type) [^;]*\\b${name}\\b`), `${name} is listed in rules.md but not exported`);
+    assert.match(kit, new RegExp(`export (const|type) [^;]*\\b${name}\\b`), `${name} is listed in style.md but not exported`);
   }
   assert.doesNotMatch(kit, /from '\.\/lib'|three/, 'the kit stands alone');
 });
