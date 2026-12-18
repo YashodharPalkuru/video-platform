@@ -89,6 +89,9 @@
   "feel": {
     "ease": "in-out",
     "maxSpeed": 0.3,
+    "hold": 2,
+    "zoom": "eased",
+    "minLine": 6,
     "notes": "Like smooth screen-recording software: one continuous take inside the screen, zoom never below the full window. The UI moves exactly as the real product does. The cursor follows smooth spring-eased paths. The mascot alone moves stepped on its pixel grid, with crouch, stretch, squash and a little dust on landing."
   },
   "transitions": [

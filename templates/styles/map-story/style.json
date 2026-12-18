@@ -93,6 +93,9 @@
   "feel": {
     "ease": "in-out",
     "maxSpeed": 0.12,
+    "hold": 2,
+    "zoom": "log-even",
+    "minLine": 6,
     "notes": "Smooth and weighty: distance in log space, monotone keys, holds keep a slow drift. Data arrives by being drawn (lines grow from their source, pillars slab by slab). Depth of field, fog and glow change with height, never pop."
   },
   "transitions": [

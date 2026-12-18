@@ -51,3 +51,11 @@ The scenes come after the voice because every beat is timed to a spoken word.
   keep every word inside its panel and the frame, and never let labels overlap.
 - A shot opens with its panel already in place (no near-black first frame), and content arrives with the cut.
 - Ticks, bars and counts are honest: one tick per unit the voice names, widths in proportion to the values.
+
+## Signatures
+- `big-word`: one big panel, the key word lettered as it is said, a burst behind it.
+- `side-by-side`: two equal panels held still, the difference lettered in red.
+- `reading-row`: three panels in a row read left to right at an even pace, one step per panel.
+- `ink-count`: one held panel, items inking in on each number, the total lettered last.
+
+Every lettered word, count or caption stays still for at least `feel.hold` seconds before the next pop.

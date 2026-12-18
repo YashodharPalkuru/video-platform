@@ -92,6 +92,9 @@
   "feel": {
     "ease": "overshoot",
     "maxSpeed": 0.25,
+    "hold": 1.5,
+    "zoom": "eased",
+    "minLine": 8,
     "notes": "Puppets move on twos with springy overshoot (hop, wind-up, strike, settle); the camera and shadows move every frame. Paper lands with weight: a shadow shrinks as it comes down, a small shake on the slap. Serious panels slow everything down."
   },
   "transitions": [

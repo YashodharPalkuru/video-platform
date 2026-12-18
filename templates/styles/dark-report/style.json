@@ -91,6 +91,9 @@
   "feel": {
     "ease": "out",
     "maxSpeed": 0.12,
+    "hold": 2,
+    "zoom": "eased",
+    "minLine": 6,
     "notes": "The sweep surges on the beat with a steady drift underneath, so it never stops dead: its speed is the pulse. Echoes fade smoothly, nothing blinks. Machines move with weight and leave line after-images. Text is written on by a scan bar, never typed or popped."
   },
   "transitions": [

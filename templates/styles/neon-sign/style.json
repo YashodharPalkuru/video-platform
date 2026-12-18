@@ -91,6 +91,9 @@
   "feel": {
     "ease": "stepped",
     "maxSpeed": 0.2,
+    "hold": 1.5,
+    "zoom": "eased",
+    "minLine": 8,
     "notes": "Light switches, it does not fade: a strike is a quick double flash then full. Figures change pose instantly on the beat (one tube per pose), never morph or tween. The camera moves smoothly and slowly; walls and boards never move. A faint mains shimmer on everything lit."
   },
   "transitions": [

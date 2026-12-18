@@ -89,6 +89,9 @@
   "feel": {
     "ease": "out",
     "maxSpeed": 0.25,
+    "hold": 2,
+    "zoom": "eased",
+    "minLine": 6,
     "notes": "Clean and confident. Target boxes snap in about a fifth of a second; the camera moves ahead of the next lock; parts open over a beat or two and close fast. Only scrambled characters step."
   },
   "transitions": [

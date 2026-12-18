@@ -13,6 +13,8 @@ Find the channel root (folder with `channel.yaml`, here or above; none → ask w
 
 Brand files (channel repo `playbook/thumbnail/`): `tokens.json` (size, colours dark/light with `accent` and `accentText`, fonts by role, type scale, dot grid), `fonts.json` (`[[family, file-pattern, [weights]]]`), `fonts/*.woff2`. The playbook states the font roles and accent rule; pick `theme` (light or dark palette) per thumbnail for contrast and the series look; videos have no light/dark mode, so it is not taken from the video; the platform standard (`docs/standard.md`, §7 Thumbnails) applies, and the channel's `standard.doc` (usually `playbook/visual-standard.md`) wins where it differs.
 
+**The video's style.** When the video folder has `style.json` + `style.md` (platform `docs/styles.md`), the thumbnail belongs to the same video: take colours from the style's `palette` and fonts from its `fonts` (the channel's brand files still give the size, type scale and logo rules, and win where they differ), and draw the hero in the style's medium so its `essence` (the one line that never changes) reads at phone size. One accent, with one meaning: the style's accent colour marks the answer or the number, nothing else. Never borrow the outside works a style was learned from (an example video, a film, a game, another channel's art): use the style, not its sources. A guest style in the video does not change the thumbnail.
+
 Files here: `render.py` (spec JSON → PNGs + contact sheet at full / home feed / phone sizes; needs Chrome; `--brand <dir>`, default the channel's `playbook/thumbnail/`), `visuals.py` (line-art SVG kit: `dot_sphere`, `phone`, `rings`, `target` = the accent focal point, `map_grid`, `label`, `svg`; add hero objects here only if generic, else in the channel's `playbook/thumbnail/` folder, e.g. `parts.py`). It reads the channel's `tokens.json` (`THUMB_BRAND`, else the nearest channel's `playbook/thumbnail/`).
 
 ## Inputs
@@ -64,6 +66,7 @@ python3 <skill>/render.py <spec.json> videos/<slug>/thumbnails
 Check every row of `<slug>-sheet.png`:
 - [ ] Readable at the 168 px phone size
 - [ ] One accent idea only; fonts used in their playbook roles
+- [ ] With a style: its palette, fonts and essence; nothing from its sources
 - [ ] Headline does not overlap the hero
 - [ ] Timestamp corner empty; nothing clipped
 - [ ] Thumbnail text and title differ and make one promise the video keeps

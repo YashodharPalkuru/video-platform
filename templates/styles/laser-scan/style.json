@@ -91,6 +91,9 @@
   "feel": {
     "ease": "in-out",
     "maxSpeed": 0.1,
+    "hold": 2,
+    "zoom": "eased",
+    "minLine": 6,
     "notes": "Quiet and exact. The camera never stops. Fronts move slowest where the subject is; cutting planes step on the beat so layers read. Points appear behind a front or by height, never by random fade; points never wobble relative to each other."
   },
   "transitions": [

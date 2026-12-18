@@ -399,7 +399,9 @@ that means something, real media, text, sound, presenter or running example, end
 - **Pace:** 96×54, one frame every 0.2 s. A pixel changed if mean |ΔRGB| > 20; `frac` = share changed.
   - *Frozen:* a sample changes if `frac` > 1%; the longest run without change must be ≤ `pace.maxFrozenS`.
   - *Big changes:* an event when `frac` > max(2%, 2 × local median of ±10 samples) and the previous sample was not
-    one; no gap over `pace.maxBeatGapS`.
+    one; no gap over `pace.maxBeatGapS`. A steady camera move counts as change too: 1 s or more of samples where
+    content (mean |RGB − bg| > 60) changed on over 2% of the frame and in 6+ of 9 tiles breaks a gap (`camera_s`), so a
+    smooth zoom or pan is not flagged; a held frame, a creep, a ticking counter or one object looping still is.
 - **Framing (`--framing`):** 192×108, one frame every 1.5 s; background = median of border pixels; content = mean
   |RGB − bg| > 60. Median coverage must be inside `framing.solid`; median centre of content inside
   `framing.focalBand`. Margins are reported. Text in the safe area (rule 7) is measured by `vp qa` ([qa.md](qa.md)); other content is checked by eye on the contact sheet.

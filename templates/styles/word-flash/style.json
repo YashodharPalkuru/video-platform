@@ -85,6 +85,9 @@
   "feel": {
     "ease": "stepped",
     "maxSpeed": 0.4,
+    "hold": 1,
+    "zoom": "eased",
+    "minLine": 8,
     "notes": "Speed comes from shorter shots, not faster moves. Cards slam in slightly oversized with a two-frame jitter and settle. Figures move in steps (a jump closer per beat), never tweened. Nothing sits still more than about a second."
   },
   "transitions": [

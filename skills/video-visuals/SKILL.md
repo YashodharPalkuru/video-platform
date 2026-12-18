@@ -22,9 +22,19 @@ Find the channel root (folder with `channel.yaml`, here or above; none → ask w
 
 The playbook holds the channel's **design frame**: grounds, fonts and roles, accent rule, treatment of real images, any motion standard. Components come from the channel registry (`channel.yaml remotion.registry`), usually built on design-studio `video-core` / `video-math`.
 
+## Style and format (when the video has them)
+
+A video is a **style** (how it looks, moves and sounds: `templates/styles/<id>`) times a **format** (what it does, in what order, at what pace: `templates/formats/<id>`). See the platform's `docs/styles.md`. When the video folder has `style.json` + `style.md` and `format.json` + `format.md` (`vp explainer style <slug> --use <id>` copies them in), read both before the plan. They win over the defaults in this skill where they differ; the channel's playbook still wins over both.
+
+- **Pick a style by content, not by name.** No style yet? `vp explainer style <slug> --suggest` ranks the library for this video (its brief, topic and shots) and proposes guests; `vp styles suggest "<what the video is about>"` works before there is a video, and `vp styles` lists every style by shelf. Offer the top 3 to the owner with the reason the suggester gives.
+- **Every beat has an intent.** Add an intent column to the visual plan: establish, focus, reveal, context, cause, compare, count, punchline, breath or section (`src/styles/intents.ts`), taken from the format's section. The style's `camera` answers each intent with one move (push, pull, pan, tilt, drift, locked, whip, crash) and how that move looks in its medium: use that answer, not a move you like. The format's camera budget holds: at least its `minMoves` different moves, at most `maxHits` whips or crashes, one signature shot, never the same move more than `maxRepeat` shots in a row.
+- **Transitions and feel come from the style.** Use only the style's own `transitions` (they replace the transition list under §The hand-made layer when the video has a style), its `feel` (easing, top speed) and its `sound`. Plan with its `variation` list so this video differs from the last one in the same style, and read its `pitfalls` before the style frames.
+- **Guest scenes.** A moment another style shows better (a zoom from orbit for "where", a chart for numbers, a cutaway for "inside") can borrow that style for one shot: `"style": "<id>"` plus an `"intent"` on the shot, only a style whose `uses` include `scene`. Keep guests rare: at most 3 guest styles, at most 30% of the runtime, each guest run at least 4 s (the format's `guests` may set other caps). Each guest enters and leaves through a `bridges` entry of the base style, never a bare cut. Title styles (openers, chapter cards, end cards) are exempt on the first, last and section shots. `vp explainer check <slug>` reports guest problems.
+- **Library scenes before new code.** The video kit draws 24 styles with two signature scenes each (design-studio `video-core/styles`, its `SCENE_CATALOG` says what each fits, its intents and length). A shot uses one with `"library": {"scene": "<style>/<scene>", "props": {...}}` and its own `scene` name for the frames (unique per shot), after `vp scenes setup --kit`. Pass the shot's real words and checked numbers in `props`: the built-in text is only a demo. Reach for the style's `signatures` the same way, on the content each one fits.
+
 ## 1. Visual plan
 
-Columns: scene id (section prefix + 2 digits) · ground (§Grounds below) · narration (first words and markers) · shot type (real object | map | device | globe/space | diagram | data | type | breath) · what the viewer sees (hero object and what changes) · motion (camera + element moves) · beats (one big beat per clause: its `{#marker}` and the gap to the next beat) · component (existing, NEW-CORE, NEW-CHANNEL or NEW-ASSET) · assets (ids) · accent (the one accent element) · sfx (optional).
+Columns: scene id (section prefix + 2 digits) · ground (§Grounds below) · narration (first words and markers) · shot type (real object | map | device | globe/space | diagram | data | type | breath) · intent (when the video has a style; its camera answer is the motion) · what the viewer sees (hero object and what changes) · motion (camera + element moves) · beats (one big beat per clause: its `{#marker}` and the gap to the next beat) · component (existing, NEW-CORE, NEW-CHANNEL or NEW-ASSET) · assets (ids) · accent (the one accent element) · sfx (optional).
 
 Shot rules:
 - Show the real thing first, then the diagram.
@@ -176,3 +186,4 @@ For mechanism and explanation scenes (the picture has to act out the line: a loc
 7. Units per channel on screen; narration names nothing the picture doesn't show.
 8. Frames approved by the owner.
 9. Storyboard validates; `vp check` clean; contact sheet checked.
+10. With a style: every beat has an intent and the style's move for it; camera budget, guest caps and bridges hold (`vp explainer check`); library scenes carry the video's own words and numbers.

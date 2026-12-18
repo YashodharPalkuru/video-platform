@@ -89,6 +89,9 @@
   "feel": {
     "ease": "in-out",
     "maxSpeed": 0.15,
+    "hold": 2,
+    "zoom": "log-even",
+    "minLine": 6,
     "notes": "Distance always moves in log space at a near-even rate; the camera never fully stops (a 2-5% creep on every hold). Marks are made in front of the viewer: lines grow, brackets snap, counters roll and land. Instruments never move."
   },
   "transitions": [

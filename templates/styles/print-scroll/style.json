@@ -86,6 +86,9 @@
   "feel": {
     "ease": "in-out",
     "maxSpeed": 0.12,
+    "hold": 2,
+    "zoom": "eased",
+    "minLine": 6,
     "notes": "One long glide with momentum through key points, easing gently into every hold. No bounce and no shake (one frame at most for an impact). Mountains, sky and trees never move; animals switch between a few flat poses. The paper texture flickers at a slow 12 steps a second."
   },
   "transitions": [
