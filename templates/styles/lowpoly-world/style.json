@@ -1,0 +1,196 @@
+{
+  "id": "lowpoly-world",
+  "title": "Tiny World",
+  "summary": "For showing something being built or growing over time: a small faceted world of tiles and blocks seen from an isometric angle, where every new piece arrives with a bounce and a note.",
+  "family": "worlds",
+  "bestFor": [
+    "something being built or growing step by step",
+    "a day, a season or years passing in one place",
+    "one among many, from close to very far",
+    "calm stories for kids"
+  ],
+  "needs": [
+    "world",
+    "scale",
+    "network",
+    "mood"
+  ],
+  "render": "scenes",
+  "skip": [
+    "look",
+    "images"
+  ],
+  "scenes": true,
+  "essence": "A tiny flat-shaded world of hexagon tiles and simple blocks floating in a soft colour sky, seen through a flat isometric lens, where everything new arrives with a bounce and a note.",
+  "fonts": {
+    "display": {
+      "latin": "Josefin Sans",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    },
+    "text": {
+      "latin": "Nunito",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    }
+  },
+  "palette": {
+    "skyTop": "#a8c8e8",
+    "skyLow": "#f4dcc8",
+    "sea": "#6fb4c4",
+    "shallow": "#a6dcd4",
+    "sand": "#ecd8a8",
+    "grass": "#9cc48a",
+    "rock": "#b0aaa4",
+    "roof": "#e2806a",
+    "wall": "#f6eee2",
+    "glow": "#ffcc70",
+    "textShadow": "#2a3a5a"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {
+      "move": "pull",
+      "how": "Flat zoom out from one tile until the whole island floats in its sky"
+    },
+    "focus": {
+      "move": "push",
+      "how": "Flat zoom in on one piece as it lands with a bounce and a splash ring"
+    },
+    "reveal": {
+      "move": "locked",
+      "how": "Locked wide; the new thing rises from the sea or drops and stacks into place, every piece on its own note"
+    },
+    "context": {
+      "move": "pull",
+      "how": "Pure zoom out until the world is a speck among other worlds"
+    },
+    "cause": {
+      "move": "pan",
+      "how": "Side-on truck following a mover (a boat, a cart, a bus) across the frame, never towards the lens"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "Locked three-quarter wide with two islands or two halves of one, held while they change"
+    },
+    "count": {
+      "move": "locked",
+      "how": "Locked wide; trees, houses or lamps pop up one per spoken number"
+    },
+    "punchline": {
+      "move": "crash",
+      "how": "A fast zoom to one final piece landing with the biggest bounce and splash"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "Slow turntable of the finished world; mills turn, boats bob, no new pieces"
+    },
+    "section": {
+      "move": "tilt",
+      "how": "Raise the view to a high map angle while the sun sweeps and recolours every facet for the new part"
+    }
+  },
+  "feel": {
+    "ease": "overshoot",
+    "maxSpeed": 0.15,
+    "notes": "Calm camera, springy arrivals. Pieces rise with an overshoot and settle, drop with a squash, pop with a small spring. Growth sits on the music grid: one piece per beat slot, faster by density, not tempo. The projection never changes."
+  },
+  "transitions": [
+    {
+      "id": "time-of-day",
+      "how": "The sun sweeps and every facet recolours: dawn to noon to dusk carries the cut"
+    },
+    {
+      "id": "sky-zoom",
+      "how": "Zoom out through the sky until the world is a dot, and in again on the next world"
+    },
+    {
+      "id": "beat-cut",
+      "how": "A hard cut between wide and close on a beat, the same moment from two distances"
+    }
+  ],
+  "sound": {
+    "sfx": "A bubble and splash for rising tiles, a wooden knock for floors, a ceramic clack for roofs, a glass tink for lamps, a low hum when something switches on",
+    "instruments": "Marimba, kalimba, wood blocks, bells, vibraphone, celesta, a soft pad; pentatonic so any order of notes sounds right; no piano or strings",
+    "ambience": "Soft water, distant birds, wind; crickets at night"
+  },
+  "variation": [
+    "the world: island, village, farm, factory floor, a planet",
+    "the palette within the soft range (sand and coral, snow and pine, red earth and turquoise)",
+    "what grows or changes, and the order",
+    "structure: growth, erosion piece by piece, two worlds joining, or four seasons on one world",
+    "opening: mid-construction, top-down map tilting down, or the full world then a push into one tile",
+    "ending: one last piece landing, the world packing itself away, or dawn flooding the world"
+  ],
+  "pitfalls": [
+    "Perspective or a horizon: the lens is flat isometric and the distance melts into the sky gradient",
+    "Textures, outlines or pure black: flat colour per facet, shadows and seams are the only darks",
+    "Two pieces landing on the same beat: each gets its own note",
+    "Smooth rounded shading: every facet is flat",
+    "The camera too close for its zoom so the bottom of the frame shows under the sea",
+    "A copy-paste Western town for an Indian story: tiled sloping roofs, palm and neem trees, a temple tank, paddy fields"
+  ],
+  "uses": [
+    "video",
+    "scene"
+  ],
+  "bridges": [
+    {
+      "id": "tile-rise",
+      "how": "In: the host shot sinks under a soft sea and a tile rises out of it, the world building around it. Out: the camera zooms out through the sky until the world is a dot that becomes a point in the host's next picture."
+    },
+    {
+      "id": "snow-globe",
+      "how": "In: a small faceted world sits as an object in the host's frame and the camera zooms into it. Out: zoom back out so it is an object again."
+    }
+  ],
+  "signatures": [
+    {
+      "id": "growth-on-the-beat",
+      "fits": "something built over time: a startup's first year, a village growing, a coral reef recovering",
+      "intents": [
+        "reveal",
+        "count"
+      ],
+      "how": "Tiles rise, floors stack and trees pop, one per beat slot, each with its own note; a later sweep replays them as a tune"
+    },
+    {
+      "id": "light-as-clock",
+      "fits": "time passing in one place: a day at a market, a year on a farm, a festival night",
+      "intents": [
+        "section",
+        "breath"
+      ],
+      "how": "The camera stays still while the sun sweeps; shadows move and every facet recolours"
+    },
+    {
+      "id": "one-among-many",
+      "fits": "scale: one user among millions, a village on a continent, a data centre in a network",
+      "intents": [
+        "context",
+        "punchline"
+      ],
+      "how": "One object fills the frame, then a pure zoom out turns the world into a speck among many"
+    },
+    {
+      "id": "lights-in-the-dark",
+      "fits": "a network going live, a town at nightfall, volunteers joining",
+      "intents": [
+        "count",
+        "cause"
+      ],
+      "how": "Night desaturates the world; warm windows and lamps switch on one by one, the only bright things"
+    }
+  ],
+  "library": {
+    "style": "lowpoly-world",
+    "scenes": [
+      "island-orbit",
+      "tiny-build"
+    ]
+  },
+  "preview": {
+    "video": "previews/island-orbit.mp4",
+    "poster": "previews/island-orbit.jpg"
+  }
+}

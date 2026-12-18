@@ -57,7 +57,7 @@ shots.json, with an `"intent"` so the guest's camera grammar picks the move.
 The video kit (design-studio `packages/video/src/video-core/styles`, published as `@studio/video-core/styles` from 0.11.0) draws 24 styles with two signature scenes each. A shot uses one with `library`:
 
 ```json
-{"id": "s04", "line": "...", "intent": "count", "style": "data-story", "scene": "s04-bars",
+{"id": "s04", "line": "...", "intent": "count", "style": "chart-story", "scene": "s04-bars",
  "library": {"scene": "chart-story/bar-build", "props": {"title": "Chips shipped", "items": ["2022", "2023", "2024"], "values": [34, 58, 97], "label": "millions"}}}
 ```
 

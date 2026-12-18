@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import {Style} from '../src/styles/spec';
 import {NEED_IDS} from '../src/styles/intents';
 import {NEED_WORDS, needsFor, suggestStyles} from '../src/styles/suggest';
-import {guestProblems} from '../src/styles/guests';
+import {guestProblems, guestRuns} from '../src/styles/guests';
+import {styleIdOf} from '../src/styles/aliases';
 
 const camera = Object.fromEntries(['establish', 'focus', 'reveal', 'context', 'cause', 'compare', 'count', 'punchline', 'breath', 'section'].map((i) => [i, {move: 'drift', how: 'slowly'}]));
 const style = (id: string, o: Partial<Style>) => Style.parse({
@@ -14,7 +15,7 @@ const style = (id: string, o: Partial<Style>) => Style.parse({
 const LIB = [
   style('orbit-view', {needs: ['place', 'route', 'scale'], bestFor: ['a place on Earth', 'borders and routes from above']}),
   style('chart', {needs: ['trend', 'number', 'compare'], bestFor: ['change over time', 'one big number']}),
-  style('cutaway', {needs: ['inside', 'flow', 'spec'], bestFor: ['how a machine works inside']}),
+  style('blueprint-cutaway', {needs: ['inside', 'flow', 'spec'], bestFor: ['how a machine works inside']}),
   style('archive', {needs: ['past', 'document'], bestFor: ['history told through documents']}),
   style('opener', {uses: ['title', 'scene'], needs: ['opener', 'chapter', 'end-card'], bestFor: ['a punchy opener']}),
   style('guestonly', {uses: ['scene'], needs: ['place']}),
@@ -39,7 +40,7 @@ test('"where it stands on Earth" puts the place style first; a trend topic puts 
   assert.ok(!a.base.some((b) => b.id === 'guestonly' || b.id === 'opener'), 'only styles made for a whole video are base styles');
   const b = suggestStyles(LIB, {topic: 'How the price of rice rose over time since 1960'});
   assert.equal(b.base[0].id, 'chart');
-  assert.equal(suggestStyles(LIB, {topic: 'Inside a jet engine: how the parts work'}).base[0].id, 'cutaway');
+  assert.equal(suggestStyles(LIB, {topic: 'Inside a jet engine: how the parts work'}).base[0].id, 'blueprint-cutaway');
 });
 
 test('guests: a shot that needs what the base lacks gets a style that serves it; title styles on the first and last shots', () => {
@@ -50,14 +51,14 @@ test('guests: a shot that needs what the base lacks gets a style that serves it;
     {id: 's4', line: 'Its pump pushes the coolant round and round through every part of the engine.'},
     {id: 's5', line: 'Thanks for watching, and subscribe for the next one.'},
   ];
-  const r = suggestStyles(LIB, {topic: 'How a giant cooling machine works inside', shots, current: 'cutaway'});
+  const r = suggestStyles(LIB, {topic: 'How a giant cooling machine works inside', shots, current: 'blueprint-cutaway'});
   const by = Object.fromEntries(r.guests.map((g) => [g.shot, g]));
   assert.equal(by.s3?.need, 'place');
   assert.match(by.s3.style, /orbit-view|guestonly/);
   assert.match(by.s3.why, /the line mentions .*→ place/);
   assert.equal(by.s1?.style, 'opener');
   assert.equal(by.s5?.style, 'opener');
-  assert.ok(!r.guests.some((g) => g.style === 'cutaway'), 'the base style is never a guest');
+  assert.ok(!r.guests.some((g) => g.style === 'blueprint-cutaway'), 'the base style is never a guest');
   assert.ok(!by.s2 && !by.s4, 'shots the base style serves stay in it');
 });
 
@@ -68,16 +69,23 @@ test('guest proposals keep inside the format caps', () => {
   const filler = 'The machine inside has parts and a motor and a pump that move the fuel through every pipe in turn.';
   const shots = [filler, place, filler, trend, filler, past, filler, place, filler].map((line, i) => ({id: `s${i + 2}`, line}));
   const caps = {max: 1, share: 0.3, minRun: 4};
-  const r = suggestStyles(LIB, {topic: 'how a machine works inside', shots, current: 'cutaway', format: {guests: caps}});
+  const r = suggestStyles(LIB, {topic: 'how a machine works inside', shots, current: 'blueprint-cutaway', format: {guests: caps}});
   assert.ok(r.guests.length > 0);
   assert.equal(new Set(r.guests.filter((g) => g.style !== 'opener').map((g) => g.style)).size, 1, 'at most one guest style (titles on the first and last shots are exempt)');
-  const strict = suggestStyles(LIB, {topic: 'how a machine works inside', shots, current: 'cutaway', format: {guests: {max: 3, share: 0.12, minRun: 4}}});
+  const strict = suggestStyles(LIB, {topic: 'how a machine works inside', shots, current: 'blueprint-cutaway', format: {guests: {max: 3, share: 0.12, minRun: 4}}});
   assert.ok(strict.guests.filter((g) => g.style !== 'opener').length <= 1, 'a small share leaves room for one shot at most');
   // what it proposes passes the same check vp explainer check runs
   const byId = new Map(LIB.map((s) => [s.id, s]));
   const times = new Map(shots.map((s, i) => [s.id, [i * 7, i * 7 + 7] as const]));
   const st = new Map(r.guests.map((g) => [g.shot, g.style]));
-  assert.deepEqual(guestProblems({shots: shots.map((s) => ({id: s.id, style: st.get(s.id)})), base: 'cutaway', styles: byId, format: {guests: caps}, times}), []);
-  const long = suggestStyles(LIB, {topic: 'x', shots: [{id: 'a', line: 'the map'}], current: 'cutaway', format: {guests: {max: 3, share: 1, minRun: 4}}});
+  assert.deepEqual(guestProblems({shots: shots.map((s) => ({id: s.id, style: st.get(s.id)})), base: 'blueprint-cutaway', styles: byId, format: {guests: caps}, times}), []);
+  const long = suggestStyles(LIB, {topic: 'x', shots: [{id: 'a', line: 'the map'}], current: 'blueprint-cutaway', format: {guests: {max: 3, share: 1, minRun: 4}}});
   assert.deepEqual(long.guests, [], 'a guest run under minRun is not proposed');
+});
+
+test('renamed style ids still resolve (aliases)', () => {
+  assert.equal(styleIdOf('spy-titles'), 'secret-agent');
+  assert.equal(styleIdOf('secret-agent'), 'secret-agent');
+  const runs = guestRuns([{id: 'a', style: 'data-story'}, {id: 'b'}], 'cutaway', new Map());
+  assert.equal(runs[0].style, 'chart-story');
 });

@@ -1,0 +1,193 @@
+{
+  "id": "swiss-grid",
+  "title": "Bold Grid",
+  "summary": "For big numbers, rules and step-by-step lists: flat type and bars on a strict grid in black and grey with one signal colour, every move snapping to the beat.",
+  "family": "titles",
+  "bestFor": [
+    "one big number or record",
+    "rules or steps applied in order",
+    "chapter cards",
+    "a calm, exact tech explainer"
+  ],
+  "needs": [
+    "number",
+    "chapter",
+    "compare",
+    "spec",
+    "opener"
+  ],
+  "render": "scenes",
+  "skip": [
+    "look",
+    "images"
+  ],
+  "scenes": true,
+  "essence": "A strict modular grid of flat type and bars in black and grey, where one signal colour is the only thing allowed to break the rules.",
+  "fonts": {
+    "display": {
+      "latin": "Inter",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    },
+    "text": {
+      "latin": "Inter",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    }
+  },
+  "palette": {
+    "page": "#eae9e5",
+    "paper": "#ffffff",
+    "ink": "#111111",
+    "grey": "#b9b7b1",
+    "greyLight": "#d6d4ce",
+    "signal": "#e30613"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {
+      "move": "locked",
+      "how": "A full spread on the grid: the big statement left, the object it is about right, everything already aligned"
+    },
+    "focus": {
+      "move": "push",
+      "how": "A precise eased push into one module of the grid until that single cell fills the frame"
+    },
+    "reveal": {
+      "move": "locked",
+      "how": "The frame holds; a clip-wipe uncovers the hidden block or number line by line from below its baseline"
+    },
+    "context": {
+      "move": "pull",
+      "how": "Pull back from one layout to a wall of many layouts made by the same rules"
+    },
+    "cause": {
+      "move": "pan",
+      "how": "A hard eased pan by exactly one page or one column, from the rule on the left to its result on the right"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "The frame divides into equal cells, one case per cell, same layout in each, held still"
+    },
+    "count": {
+      "move": "locked",
+      "how": "Held grid; one bar or block snaps in per spoken number, a small counter in the corner ticking up"
+    },
+    "punchline": {
+      "move": "crash",
+      "how": "A snap zoom onto a giant numeral or word in the signal colour, landing dead on the downbeat"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "Mostly white space, a thin rule slowly drawing itself, the grid barely creeping"
+    },
+    "section": {
+      "move": "pan",
+      "how": "The camera steps one full page sideways to a new spread with a giant section numeral flush left"
+    }
+  },
+  "feel": {
+    "ease": "in-out",
+    "maxSpeed": 0.3,
+    "notes": "One sharp ease (slow start, fast middle, firm stop) for every snap, linear only for lines being drawn and for the signal element. Durations are note values; arrivals land on beats. No overshoot, no bounce, no fades."
+  },
+  "transitions": [
+    {
+      "id": "wipe",
+      "how": "A flat field wipes across along a grid line and the next layout is underneath"
+    },
+    {
+      "id": "knife-cut",
+      "how": "A thin line crosses the frame, the old layout collapses to that line, the next one opens from it"
+    },
+    {
+      "id": "re-flow",
+      "how": "Blocks rearrange into the next layout, nearest to the change first, then the rest in order of distance"
+    }
+  ],
+  "sound": {
+    "sfx": "Dry print-shop sounds close to the mic: letterpress clack, paper slap, guillotine snick, a felt thump on landings, a rubber stamp",
+    "instruments": "A steady pulse: motorik drums and bass, marimba or vibraphone patterns, a mechanical piano ostinato; one instrument added per new rule",
+    "ambience": "None; hard stops to full silence on a downbeat"
+  },
+  "variation": [
+    "the signal colour (red, orange, ultramarine or green, chosen for the topic)",
+    "what the grid means (hours, floors, years, steps)",
+    "the exception element, or none",
+    "spread layout: left programme and right artifact, or full-frame grid",
+    "opening: one dot growing into a grid, a finished layout taken apart, a giant numeral",
+    "ending: an empty grid, a single word in a corner, the exception leaving the frame"
+  ],
+  "pitfalls": [
+    "Too many thin columns: it starts to read as a chart; use fewer, wider modules",
+    "Words that fly, spin or bounce: this is not lyric-video type",
+    "Gradients, shadows, glows or grain",
+    "A second accent colour: the signal colour has one meaning",
+    "Rotating and labelling at once: rotate, hold, then label",
+    "Centred text stacks like a slide; set flush left on grid lines"
+  ],
+  "uses": [
+    "video",
+    "title",
+    "scene"
+  ],
+  "bridges": [
+    {
+      "id": "grid-wipe",
+      "how": "In: thin grey grid lines draw over the host's last frame, then a paper field wipes across along one of them and the guest layout snaps into the grid. Out: a knife line crosses the layout, it collapses to the line and the host shot opens from it."
+    },
+    {
+      "id": "module-push",
+      "how": "In: one rectangle of the host frame (a panel, a screen, a card) is outlined in the signal colour and the camera pushes until it is the whole grid. Out: pull back until the layout is one module again, which becomes the host's next shot."
+    }
+  ],
+  "signatures": [
+    {
+      "id": "giant-numeral",
+      "fits": "one record number, a year or a price",
+      "intents": [
+        "punchline",
+        "section"
+      ],
+      "how": "A numeral that fills two thirds of the frame climbs in one module at a time, beside small technical notes"
+    },
+    {
+      "id": "the-exception",
+      "fits": "the one outlier, inventor or rebel among many alike",
+      "intents": [
+        "focus",
+        "reveal"
+      ],
+      "how": "Every block snaps on the beat except one in the signal colour, which moves linearly, off-grid, and a small readout says so"
+    },
+    {
+      "id": "programme",
+      "fits": "a set of rules or steps applied to one thing",
+      "intents": [
+        "cause",
+        "count"
+      ],
+      "how": "Rules land one by one on the left page and the artifact on the right changes with each, then the same rules make a wall of variants"
+    },
+    {
+      "id": "knife-delete",
+      "fits": "something removed: a cut, an edit, a feature dropped",
+      "intents": [
+        "reveal",
+        "compare"
+      ],
+      "how": "A thin line crosses the element and it collapses to its midline; the rest re-flows to close the gap"
+    }
+  ],
+  "library": {
+    "style": "swiss-grid",
+    "scenes": [
+      "grid-chapter",
+      "big-number"
+    ]
+  },
+  "preview": {
+    "video": "previews/grid-chapter.mp4",
+    "poster": "previews/grid-chapter.jpg"
+  }
+}

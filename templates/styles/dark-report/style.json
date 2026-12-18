@@ -1,0 +1,199 @@
+{
+  "id": "dark-report",
+  "title": "Radar Discovery",
+  "summary": "For a discovery or a search in the dark: a black world that exists only where a sweep of light has passed, settling into cold fading echoes with small instrument readings beside the subject.",
+  "family": "history",
+  "bestFor": [
+    "a search or a detection",
+    "a machine or vehicle at work in the dark",
+    "a historic mission or expedition",
+    "a signal travelling to its target"
+  ],
+  "needs": [
+    "discovery",
+    "past",
+    "signal",
+    "inside",
+    "mood"
+  ],
+  "render": "scenes",
+  "skip": [
+    "look",
+    "images"
+  ],
+  "scenes": true,
+  "essence": "Black until a sweep passes: what the sweep touches lights up, then settles into cold fading echo lines, and facts arrive as small instrument readings beside the thing they describe.",
+  "fonts": {
+    "display": {
+      "latin": "IBM Plex Sans",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    },
+    "text": {
+      "latin": "JetBrains Mono",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    }
+  },
+  "palette": {
+    "black": "#030507",
+    "echo": "#b0d8ff",
+    "front": "#ffffff",
+    "text-1": "#eef2f6",
+    "text-2": "#c4ced8",
+    "text-3": "#96a2b0",
+    "overcast": "#3b3f44",
+    "accent": "#e5484d"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {
+      "move": "drift",
+      "how": "Slow dolly with a fixed view while the first sweep crosses the landscape; the place exists only behind the beam"
+    },
+    "focus": {
+      "move": "push",
+      "how": "Low, slow push onto the machine or object; its cold rim keeps the silhouette off the black"
+    },
+    "reveal": {
+      "move": "locked",
+      "how": "Locked frame, black, until the sweep passes and the subject is there, settling into echoes"
+    },
+    "context": {
+      "move": "pull",
+      "how": "Pull back and up; range rings spread out across the ground from the subject"
+    },
+    "cause": {
+      "move": "pan",
+      "how": "Track with the sweep or the signal from its source to its target, the echo trail marking the path"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "Two readings held still side by side, each written on by its own sweep"
+    },
+    "count": {
+      "move": "locked",
+      "how": "Held frame; one radial ping per spoken number, each lighting one more target"
+    },
+    "punchline": {
+      "move": "crash",
+      "how": "The sweep hits the target and the camera snaps in with a struck metallic ring; the target lights in the accent"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "Echoes slowly fading in a nearly still frame, no new sweep"
+    },
+    "section": {
+      "move": "tilt",
+      "how": "Tilt up to the night sky where stars appear only behind the beam, then down into the next space"
+    }
+  },
+  "feel": {
+    "ease": "out",
+    "maxSpeed": 0.12,
+    "notes": "The sweep surges on the beat with a steady drift underneath, so it never stops dead: its speed is the pulse. Echoes fade smoothly, nothing blinks. Machines move with weight and leave line after-images. Text is written on by a scan bar, never typed or popped."
+  },
+  "transitions": [
+    {
+      "id": "scan-wipe",
+      "how": "A thin bright edge sweeps across and the next view is behind it"
+    },
+    {
+      "id": "scan-rewrite",
+      "how": "In one shot a second sweep replaces one state with another (night with day, then with now), erasing old labels as it passes"
+    },
+    {
+      "id": "crt-collapse",
+      "how": "The picture collapses into one bright line, and that line is the next shot's sweep"
+    },
+    {
+      "id": "shape-match",
+      "how": "Cut from one rectangle or circle to another: a monitor's screen into the picture it shows"
+    }
+  ],
+  "sound": {
+    "sfx": "An air surge per sweep push, a clean sonar ping with two quieter echoes panned with the sweep, a struck metal ring when the sweep meets the subject, motors, gear teeth and a heavy clank for machines, short beeps and hiss for signals",
+    "instruments": "Low strings and bowed vibraphone held long, a vibraphone pulse when the signal arrives, glockenspiel for stars, one bright chord at the turn",
+    "ambience": "Low slow wind, rain hiss or room tone, dropping away in space; at least two near-silences"
+  },
+  "variation": [
+    "the subject (a bridge, a dish, a dam, a rig, a lander, a ruin)",
+    "the space: terrain at night or on a grey day, space, an interior, underwater with sonar",
+    "the sweep shape: a plane, a radial ping, a cone from a source, a vertical sweep",
+    "the readings: angles, traces, distances, a timeline",
+    "the ending: a last ping across the land, echoes fading to black, or a pull back in weather"
+  ],
+  "pitfalls": [
+    "Too dark to read: give the subject a rim and lift exposure on reading shots",
+    "A grey day left black: day must read as a lit grey",
+    "A sweep passing right in front of the lens: fade it near the camera",
+    "Flickering stars: keep them large enough and do not rotate the camera on star shots",
+    "Floating models with no ground contact, or two boxes standing in for a recognisable machine",
+    "Gauges with invented numbers: label only sourced values",
+    "Readings under 40 px, or more than one accent element per frame"
+  ],
+  "uses": [
+    "scene",
+    "video"
+  ],
+  "bridges": [
+    {
+      "id": "display-in",
+      "how": "In: a screen or round display in the host's frame goes dark and a sweep starts on it; the camera pushes in until the display is the frame. Out: crt-collapse to a single line that the next host shot opens on, or the picture shrinks back into the host's display."
+    },
+    {
+      "id": "ping-out",
+      "how": "In: a point in the host's frame sends out a ring; everything goes dark behind it and the ring becomes the first sweep. Out: a last radial ping, and the host's world is drawn back in behind the ring."
+    }
+  ],
+  "signatures": [
+    {
+      "id": "sweep-reveal",
+      "fits": "a subject appearing for the first time: a machine, a site, a find",
+      "intents": [
+        "reveal",
+        "establish"
+      ],
+      "how": "Black frame, a plane of light sweeps across, the subject exists behind it and settles into echoes"
+    },
+    {
+      "id": "radial-ping",
+      "fits": "a source reaching out: a transmitter, a searcher, a beacon",
+      "intents": [
+        "count",
+        "context"
+      ],
+      "how": "The subject sends a ring of light across the ground and the range rings flash"
+    },
+    {
+      "id": "rewrite-time",
+      "fits": "one place in two times: then and now, night and day, before and after",
+      "intents": [
+        "compare",
+        "reveal"
+      ],
+      "how": "A second sweep replaces the old state in one shot and wipes its labels as it passes"
+    },
+    {
+      "id": "motion-echo",
+      "fits": "a machine moving against a limit: an arm, a dish turning, a lander settling",
+      "intents": [
+        "cause",
+        "focus"
+      ],
+      "how": "The moving part leaves fading line after-images that record its path"
+    }
+  ],
+  "library": {
+    "style": "dark-report",
+    "scenes": [
+      "radar-find",
+      "slow-push-quote",
+      "date-stamp"
+    ]
+  },
+  "preview": {
+    "video": "previews/radar-find.mp4",
+    "poster": "previews/radar-find.jpg"
+  }
+}

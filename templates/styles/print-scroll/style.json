@@ -1,0 +1,194 @@
+{
+  "id": "print-scroll",
+  "title": "Etched Journey",
+  "summary": "For journeys through a landscape and stories of a place over time: one long camera glide through a world cut in ink and paper, with a single red thing to follow.",
+  "family": "worlds",
+  "bestFor": [
+    "a journey along a river, road or coast",
+    "how a place changed over the years",
+    "a calm devotional or nature story",
+    "a title cut into the sky"
+  ],
+  "needs": [
+    "journey",
+    "past",
+    "place",
+    "mood"
+  ],
+  "render": "scenes",
+  "skip": [
+    "look",
+    "images"
+  ],
+  "scenes": true,
+  "essence": "A deep 3D world drawn only in ink and paper with knife-cut lines, travelled in one unbroken glide, with one small red thing as the subject.",
+  "fonts": {
+    "display": {
+      "latin": "Noto Serif",
+      "devanagari": "Noto Serif Devanagari",
+      "telugu": "Noto Serif Telugu"
+    },
+    "text": {
+      "latin": "Noto Serif",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    }
+  },
+  "palette": {
+    "ink": "#16171b",
+    "paper": "#ede5cd",
+    "red": "#c4332b",
+    "lamp": "#dfa443"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {
+      "move": "push",
+      "how": "A high wide view of the whole place, sinking and pushing in so the layers of hills, forest and water slide apart"
+    },
+    "focus": {
+      "move": "push",
+      "how": "Ease into a hold on a long lens over a carved board or plate with the one number or name on it"
+    },
+    "reveal": {
+      "move": "push",
+      "how": "Pass through a gate, bridge or tunnel; on the other side it is a different time, light or place"
+    },
+    "context": {
+      "move": "pull",
+      "how": "Rise and pull back to the opening angle: the same place, now changed"
+    },
+    "cause": {
+      "move": "pan",
+      "how": "Follow a flying or floating subject (a bird, a leaf, a boat) sideways; it leads the camera to the next place"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "A locked frame of one place; the top print peels away from the corner to show the same place in another year"
+    },
+    "count": {
+      "move": "locked",
+      "how": "Held frame; the red appears point by point (lamps, flags, windows) one per spoken number and stays"
+    },
+    "punchline": {
+      "move": "crash",
+      "how": "A sudden low rush over water or snow toward the subject, foreground marks streaking past, stopping hard on it"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "A slow glide at the same height, no words, layers sliding gently, only the world's sounds"
+    },
+    "section": {
+      "move": "tilt",
+      "how": "Tilt up to the sky, where the section's words are cut into it as a block of type"
+    }
+  },
+  "feel": {
+    "ease": "in-out",
+    "maxSpeed": 0.12,
+    "notes": "One long glide with momentum through key points, easing gently into every hold. No bounce and no shake (one frame at most for an impact). Mountains, sky and trees never move; animals switch between a few flat poses. The paper texture flickers at a slow 12 steps a second."
+  },
+  "transitions": [
+    {
+      "id": "through-structure",
+      "how": "The camera passes through a bridge, gate or arch and comes out somewhere else"
+    },
+    {
+      "id": "steam-pass",
+      "how": "A cloud of paper-cut steam, fog or snow fills the frame for under half a second"
+    },
+    {
+      "id": "sheet-peel",
+      "how": "The top print peels from a corner to show the next print underneath"
+    },
+    {
+      "id": "seal-press",
+      "how": "A red seal presses onto the frame and lifts to show the next place"
+    }
+  ],
+  "sound": {
+    "sfx": "Print sounds on transitions and verdicts only: a knife through paper, a block's thump, a sheet torn away, a seal pressed",
+    "instruments": "A small chamber group: bowed vibraphone, harp, horn, low strings, pizzicato bass, glockenspiel, timpani; no synth pads, no drum kit",
+    "ambience": "The place's own matter: water, wind in three weights, steps on snow, birds; silence before a verdict, then one low stroke"
+  },
+  "variation": [
+    "the land: snowy valley, coastline, river delta, paddy fields, a hill temple, a city on its hills",
+    "what is red: a lamp, a flag, a boat, a bird, a temple flag",
+    "time of day and season (night of sparse cuts, dense day sky, dawn carved row by row)",
+    "the route of the glide (river, road, flight line)",
+    "opening: carving the sky open, a single red waking, starting inside fog",
+    "ending: return to the opening angle, a title cut into the sky, the last red point going out"
+  ],
+  "pitfalls": [
+    "Grey fills or smooth shading: every tone is a density of cut lines on ink or paper",
+    "A second accent colour: only the one red, and yellow only for light itself",
+    "Lines that slide on the screen as the camera moves: anchor them to the world",
+    "Empty paper: keep at least three layers (sky, far band, middle, foreground) in every held frame",
+    "Pushing close to 3D props makes them look like toys: keep living things at mid distance as flat silhouettes",
+    "The camera passing through trees or posts: clear the path and check every low pass frame by frame",
+    "Centred title cards: words live in the world (boards, plates, the sky)"
+  ],
+  "uses": [
+    "video",
+    "scene"
+  ],
+  "bridges": [
+    {
+      "id": "print-peel",
+      "how": "In: the host's last frame peels away from a corner like a sheet, uncovering the ink-and-paper world beneath. Out: the etched frame peels the same way to show the host's next shot."
+    },
+    {
+      "id": "fog-pass",
+      "how": "In: the host frame whitens into paper-cut fog for under half a second and the glide comes out of it. Out: the glide flies into fog and the host shot appears from it."
+    }
+  ],
+  "signatures": [
+    {
+      "id": "one-red-waking",
+      "fits": "things appearing across a place: lamps along a river, first lit windows, flowers opening",
+      "intents": [
+        "count",
+        "reveal"
+      ],
+      "how": "In a field of ink and paper, the single red appears point by point across the frame"
+    },
+    {
+      "id": "printed-again",
+      "fits": "the same place in different years: a coast retreating, a town growing, a forest replanted",
+      "intents": [
+        "compare",
+        "context"
+      ],
+      "how": "A locked frame; the top print peels from the corner to show the next year's print beneath"
+    },
+    {
+      "id": "sky-carved-open",
+      "fits": "a dawn, a first day, a beginning",
+      "intents": [
+        "establish",
+        "section"
+      ],
+      "how": "The sky is cut from the horizon up one row at a time, the newest row still running across"
+    },
+    {
+      "id": "type-in-the-sky",
+      "fits": "a title, chapter name or dedication over a landscape",
+      "intents": [
+        "section",
+        "breath"
+      ],
+      "how": "The words are a block of ink with paper letters cut into the sky, part of the same world"
+    }
+  ],
+  "library": {
+    "style": "print-scroll",
+    "scenes": [
+      "paper-scroll",
+      "press-reveal"
+    ]
+  },
+  "preview": {
+    "video": "previews/paper-scroll.mp4",
+    "poster": "previews/paper-scroll.jpg"
+  }
+}

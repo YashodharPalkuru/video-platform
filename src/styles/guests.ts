@@ -4,12 +4,14 @@
  * usable as a scene and able to enter through a bridge. Browser-safe.
  */
 import type {Format, Style} from './spec';
+import {styleIdOf} from './aliases';
 
 export type GuestShot = {id: string; style?: string; intent?: string};
 export type GuestRun = {style: string; shots: string[]; seconds: number};
 
 /** Consecutive shots in the same guest style, with their length from the voice timings (id -> [start, end] s). */
 export const guestRuns = (shots: GuestShot[], base: string, times: Map<string, readonly [number, number]>): GuestRun[] => {
+  shots = shots.map((s) => (s.style ? {...s, style: styleIdOf(s.style)} : s)); base = styleIdOf(base);
   const runs: GuestRun[] = [];
   for (const sh of shots) {
     const st = sh.style && sh.style !== base ? sh.style : undefined;
