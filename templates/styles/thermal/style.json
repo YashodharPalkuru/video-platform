@@ -1,0 +1,86 @@
+{
+  "id": "thermal",
+  "title": "Heat Vision",
+  "summary": "For showing heat and things hidden from the eye: the world seen through a heat camera, where brighter always means warmer and the camera's own meters read the temperatures.",
+  "family": "machine",
+  "bestFor": ["where heat or energy is lost", "a hidden fault in a machine or wall", "living things in the dark", "before and after a repair"],
+  "needs": ["heat", "inside", "discovery", "compare"],
+  "render": "scenes",
+  "skip": ["look", "images"],
+  "scenes": true,
+  "essence": "The picture is temperature: a coarse, slightly noisy heat image in one palette where brighter always means warmer, with the camera's own meters on screen and every number read from the image.",
+  "fonts": {
+    "display": {"latin": "Inter", "devanagari": "Noto Sans Devanagari", "telugu": "Noto Sans Telugu"},
+    "text": {"latin": "IBM Plex Mono", "devanagari": "Noto Sans Devanagari", "telugu": "Noto Sans Telugu"}
+  },
+  "palette": {
+    "iron-0": "#000008",
+    "iron-1": "#140656",
+    "iron-2": "#4e0a92",
+    "iron-3": "#981494",
+    "iron-4": "#d93452",
+    "iron-5": "#f77914",
+    "iron-6": "#ffc023",
+    "iron-7": "#fffadc",
+    "isotherm": "#2bd14a",
+    "overlay": "#ffffff",
+    "accent": "#7dffa0"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {"move": "push", "how": "Slow push on the ordinary picture of the place; a scan line crosses it and behind the line everything is heat"},
+    "focus": {"move": "push", "how": "Push onto one spot meter: the crosshair collapses onto its point and the number rolls up from room temperature and lands"},
+    "reveal": {"move": "locked", "how": "Locked frame while the scale's range narrows; faint structure (pipes, joists, veins, damp) appears out of the flat colour"},
+    "context": {"move": "tilt", "how": "Tilt or crane over an edge to see how far the heat spreads: a roof, a field, a row of machines"},
+    "cause": {"move": "pan", "how": "Truck past a fixed split: one side ordinary, the other heat, so the eye follows the source to where its heat goes"},
+    "compare": {"move": "locked", "how": "Two frames on the same locked scale, side by side, read and judged"},
+    "count": {"move": "locked", "how": "Held frame; a box meter lands on each item as it is counted, or the isotherm marks each one green"},
+    "punchline": {"move": "crash", "how": "The hot-spot marker jumps to a new hottest point and the camera snaps in on it as the isotherm alarm fires"},
+    "breath": {"move": "drift", "how": "The camera barely moves; heat moves on its own (a plume rising, breath, slow cooling)"},
+    "section": {"move": "pull", "how": "Pull back as the detector's shutter clacks for one frozen frame, and the next place appears on its own scale"}
+  },
+  "feel": {
+    "ease": "out",
+    "maxSpeed": 0.15,
+    "notes": "Mechanical and calm: scan lines cross at a steady pace (1-3 s), overlays snap in with a short ease, meters refresh a few times a second. Sensor noise is new every frame; heat moves the way heat moves (plumes waver, cooling is slow). The scale bar and time stamp never move."
+  },
+  "transitions": [
+    {"id": "scan-line", "how": "A thin white line crosses the frame; on one side the ordinary picture, on the other heat (or back)"},
+    {"id": "travelling-split", "how": "A fixed split stays put while the camera moves, sliding the world from heat into plain sight"},
+    {"id": "shutter", "how": "The detector's flat-field shutter: one frozen frame with a clack, then the next picture"},
+    {"id": "span-change", "how": "The scale's range snaps to new numbers and the image re-maps, which is the cut"}
+  ],
+  "sound": {
+    "sfx": "A faint fan hum whenever the camera is on; electric hum and a noise sweep for scans; a beep with a roll of ticks on lock-on; a two-tone alarm for the isotherm; a soft clack for the shutter; a click for range changes",
+    "instruments": "Sparse and cold: bowed vibraphone, glass, harp, celesta, low strings; a pulse that can become a heartbeat; one warm chord for the verdict",
+    "ambience": "The world's heat as sound: wind and cold air, water in pipes, an engine ticking as it cools, breath close and dry"
+  },
+  "variation": [
+    "the subject (a house, a machine, an animal, a device)",
+    "night or day",
+    "the palette (iron or white-hot; one per video)",
+    "the scale strategy: wide overview vs narrow range to find faint structure",
+    "which meters appear (spot, box, isotherm, tracker)",
+    "the opening: a scan line, a warm hand print seen only in heat, or an alarm before we know why"
+  ],
+  "pitfalls": [
+    "Seeing through glass: heat cameras cannot see through windows",
+    "Reading shiny metal or glass as its own temperature: they reflect the sky or a lamp",
+    "A clean smooth gradient: without noise and a coarse grid it looks like a render",
+    "Numbers that do not match the colours, or comparisons on different scales",
+    "A hot-spot marker that jitters between two equal spots: pin it to the object",
+    "Red as an accent: in heat, red means warm; the accent is the pale green verdict and 'you' is a white ring with the word",
+    "Labels under 40 px or covering the spot they measure"
+  ],
+  "uses": ["scene"],
+  "bridges": [
+    {"id": "camera-screen", "how": "In: a device in the host's frame (a phone, a handheld camera, a screen) is held up to the subject; the camera pushes until its screen fills the frame. Out: the picture shrinks back into the device's screen in the host's world."},
+    {"id": "scan-in-out", "how": "In: a scan line crosses the host's last frame and turns it into heat (the host's shapes become warm and cold). Out: a scan line crosses back and the next host shot is behind it."}
+  ],
+  "signatures": [
+    {"id": "scan-to-heat", "fits": "the invisible made visible: a room at night, a machine running, a forest edge", "intents": ["establish", "reveal"], "how": "A scan line crosses the ordinary picture and leaves heat behind it"},
+    {"id": "travelling-split", "fits": "hidden structure: pipes in a floor, wiring behind a panel, blood flow under skin", "intents": ["cause", "compare"], "how": "A fixed vertical split while the camera trucks past, the world sliding from heat into plain sight"},
+    {"id": "isotherm-alarm", "fits": "something over a limit: an overheating part, a leaking seal, a fever", "intents": ["punchline", "count"], "how": "Everything above a threshold turns one green, with a two-tone alarm"},
+    {"id": "same-scale", "fits": "before and after: a repair, a fever going down, a machine after service", "intents": ["compare", "breath"], "how": "Two frames on one locked scale, side by side, meters read, verdict in pale green"}
+  ]
+}

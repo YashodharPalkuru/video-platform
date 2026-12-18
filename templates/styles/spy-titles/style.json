@@ -1,0 +1,79 @@
+{
+  "id": "spy-titles",
+  "title": "Spy Opener",
+  "summary": "For openers, chapter cards and end cards: flat scissor-cut paper in four inks, silhouettes in profile, and words that are the set, drawn as code.",
+  "family": "titles",
+  "bestFor": ["a punchy video opener", "chapter cards", "a list of names or features", "a mystery or a hunt for an answer"],
+  "needs": ["opener", "chapter", "end-card", "mood"],
+  "render": "scenes",
+  "skip": ["look", "images"],
+  "scenes": true,
+  "essence": "Four flat inks of scissor-cut paper where the words themselves are the buildings, and every music stab is a cut.",
+  "fonts": {
+    "display": {"latin": "League Gothic", "devanagari": "Noto Sans Devanagari", "telugu": "Noto Sans Telugu"},
+    "text": {"latin": "League Spartan", "devanagari": "Noto Sans Devanagari", "telugu": "Noto Sans Telugu"}
+  },
+  "palette": {
+    "ink": "#1b1714",
+    "paper": "#efe4c9",
+    "paperShade": "#d9cba8",
+    "hot": "#d23a22",
+    "warm": "#e2a52a",
+    "groundDark": "#2e2620"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {"move": "pull", "how": "Open wide on a whole line of cut-paper words standing as a skyline, read in full, then a short settle back"},
+    "focus": {"move": "push", "how": "Truck straight in on one letter of the line until it becomes a doorway or a window the eye goes through"},
+    "reveal": {"move": "locked", "how": "Frame holds on a flat ground; the hidden piece is slapped down as a new paper cut-out on a stab"},
+    "context": {"move": "pull", "how": "Pull back to show the one location was a single word on a much larger page of words"},
+    "cause": {"move": "pan", "how": "Track sideways in one screen direction as a silhouette runs along the word-street from cause to effect"},
+    "compare": {"move": "locked", "how": "The frame splits on a 30 degree diagonal, two grounds in two inks, one item on each side, held"},
+    "count": {"move": "locked", "how": "Held ground; one paper piece per spoken number lands with a slap, all left visible to count"},
+    "punchline": {"move": "crash", "how": "Hard cut on the stab into a frame-filling shape, then a stop-time freeze in silence"},
+    "breath": {"move": "drift", "how": "One shape on a big flat ground, paper texture and a slow sideways creep, nothing new cut"},
+    "section": {"move": "tilt", "how": "Tilt down a column of stacked words like reading floors of a building; the new section's word lands last"}
+  },
+  "feel": {
+    "ease": "out",
+    "maxSpeed": 0.25,
+    "notes": "Figures and letters move on twos (stepped, like puppets); the camera and sliding words move smoothly and stop dead on a beat. No bounce, no dissolves."
+  },
+  "transitions": [
+    {"id": "stab-cut", "how": "A hard cut exactly on a brass stab to a new ground colour; the ground colour tells the viewer the place changed"},
+    {"id": "shape-rhyme", "how": "A circle (wheel, coin, clock) sits at the same centre and size across the cut and becomes the next round thing"},
+    {"id": "diagonal-shatter", "how": "The frame is sliced into strips along a diagonal; strips slide away alternately to show the next shot beneath"}
+  ],
+  "sound": {
+    "sfx": "Scissor snips, card slaps when letters land, paper slides, a key in a lock, a tape click; true silence on a freeze",
+    "instruments": "Original spy big band: stacked staccato brass, walking upright bass, twangy reverb guitar, bongos, vibraphone, organ stabs",
+    "ambience": "Tape hiss under the voice, hints of trains or jets panned across"
+  },
+  "variation": [
+    "the four inks (warm red set, teal and orange set, cobalt and lemon set)",
+    "what is pursued: a fact, an object, a number, a name",
+    "the silhouette cast (hat, coat cut, one accent colour)",
+    "structure: chase, countdown, or a returning heist",
+    "opening: full title that shatters, a ringing phone, a figure already falling",
+    "ending: title assembles, title missing one piece, freeze on the last stab"
+  ],
+  "pitfalls": [
+    "Clean vector edges: every piece needs its scissor-cut wobble, cut once and kept as the piece moves",
+    "Faces: silhouettes only, an eye slit at most; never a real person's likeness",
+    "A word only ever seen in part: always show the full line once before moving into it",
+    "Black props on a black ground read as letters: use a darker shade of the ground",
+    "Gun barrels, gadgets or a parody look: this is graphic design, not a spoof",
+    "Labels under 40 px or credits naming real people"
+  ],
+  "uses": ["title", "scene"],
+  "bridges": [
+    {"id": "letter-door", "how": "In: a word from the host's caption or label is re-cut as paper and the camera trucks through one of its letters into the cut-paper set. Out: the set collapses to one flat shape on a stab and the host's next shot cuts in on the same shape's position."},
+    {"id": "diagonal-slice", "how": "In: the host frame is sliced on a diagonal and slides away to reveal the paper ground. Out: the paper frame slices the same way and the host shot is underneath."}
+  ],
+  "signatures": [
+    {"id": "word-skyline", "fits": "a title, a chapter name, or a short list of names (features, places, steps)", "intents": ["establish", "section"], "how": "The words stand as cut-paper buildings on a flat ground; a silhouette crosses them and the camera trucks in through one letter"},
+    {"id": "shape-rhyme-run", "fits": "three to five round things that are linked (coin, planet, clock, eye)", "intents": ["cause", "reveal"], "how": "A chain of match cuts on the same circle, each cut shorter than the last, ending on the subject"},
+    {"id": "stop-time", "fits": "a surprise number, a near miss, or a joke", "intents": ["punchline"], "how": "On a stab the whole picture freezes in silence for two beats, the key word slapped on, then everything resumes"},
+    {"id": "title-assembly", "fits": "the video's name or the final takeaway", "intents": ["reveal", "section"], "how": "Paper pieces fly back along a diagonal grid and lock together into the title, one piece per beat"}
+  ]
+}

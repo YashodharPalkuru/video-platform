@@ -1,0 +1,81 @@
+{
+  "id": "silhouette-rhythm",
+  "title": "Silhouette Beat",
+  "summary": "For music-led openers, teamwork stories and emotional moments: solid black figures against a huge sunset sun, changing pose on every beat and freezing on the key one while the sky keeps moving.",
+  "family": "titles",
+  "bestFor": ["a music-led opener or end card", "a team, a crowd or a relay doing something together", "a moment of triumph or a record", "a calm devotional dawn or dusk"],
+  "needs": ["opener", "end-card", "mood", "character"],
+  "render": "scenes",
+  "skip": ["look", "images"],
+  "scenes": true,
+  "essence": "Pure black silhouettes on a blazing warm sky and its reflection in water, every pose landing on the beat, the sky the only clock.",
+  "fonts": {
+    "display": {"latin": "Anton", "devanagari": "Noto Sans Devanagari", "telugu": "Noto Sans Telugu"},
+    "text": {"latin": "Barlow Condensed", "devanagari": "Noto Sans Devanagari", "telugu": "Noto Sans Telugu"}
+  },
+  "palette": {
+    "figure": "#090307",
+    "sun": "#fff6dc",
+    "gold": "#ffb347",
+    "coral": "#fc4d2b",
+    "magenta": "#e0245c",
+    "violet": "#380a52",
+    "night": "#1a083d"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {"move": "pull", "how": "Start on a long lens with the sun filling half the frame and a single figure in it, then ease back to show the shore and the water"},
+    "focus": {"move": "push", "how": "A slow push on a long lens until one figure's one gesture fills a third of the frame against the disc"},
+    "reveal": {"move": "whip", "how": "A whip along the waterline with true motion blur, landing on who or what was out of frame"},
+    "context": {"move": "pull", "how": "A high wide slow pull back: the figures small but still standing on the bright band of light"},
+    "cause": {"move": "pan", "how": "A side-on pan following an action passed along a line of figures, one figure per beat"},
+    "compare": {"move": "locked", "how": "Locked side view, two groups on two banks or two halves of the sun, answering each other on alternate beats"},
+    "count": {"move": "locked", "how": "Locked medium shot; figures step in or rise one per beat, each landing with a ripple on the water, left in place to count"},
+    "punchline": {"move": "crash", "how": "A fast push on the key beat into the freeze: figures and droplets stop mid-air while the sky colour keeps sinking"},
+    "breath": {"move": "drift", "how": "Almost still: the sun lower, water glittering, no figure moving, only wind and small ripples"},
+    "section": {"move": "tilt", "how": "Tilt down from the sky to the water as the sun drops a step lower; the new section word lands on the water on the beat"}
+  },
+  "feel": {
+    "ease": "overshoot",
+    "maxSpeed": 0.2,
+    "notes": "Poses snap into place in about four frames with a small overshoot and hold until the next beat. Feet stay planted. The camera is smooth and slow except one whip; the horizon never tilts. Cuts follow sections, not every beat: the beat lives in the poses."
+  },
+  "transitions": [
+    {"id": "black-wipe", "how": "A near figure walks across the lens and its black shape wipes the frame into the next shot"},
+    {"id": "pose-match", "how": "Cut on the same pose in the same place, a new figure or a new place around it"},
+    {"id": "cut-to-freeze", "how": "Cut straight into a frozen moment, the sky still moving"}
+  ],
+  "sound": {
+    "sfx": "Water in every size (step, splash, drip, plop), wing pushes, wind; each kind of figure has its own percussive voice landing on its gesture",
+    "instruments": "Marimba, kalimba, vibraphone, glockenspiel, plucked bass, a dry kit, claps and shakers; strings only to hold a chord under a freeze",
+    "ambience": "Water lapping and wind; the music cuts dead before the key beat and the first sound after it matters most"
+  },
+  "variation": [
+    "the cast: birds, dancers, athletes, a temple procession, machines, vehicles",
+    "where the light is: sunset, sunrise, a full moon, a lit wall",
+    "the colour journey inside the warm range (gold to magenta, or coral to violet)",
+    "the tempo and how the beat divides",
+    "opening: footfalls against the disc, a lone runner, a row of clapping hands",
+    "ending: the crowd freezes as the sun drops, the last figure leaves the disc empty, shadows merge into one line"
+  ],
+  "pitfalls": [
+    "A black figure on dark water or a violet sky disappears: keep every figure on light",
+    "Overlapping figures merge into a blob: leave air between outlines at key moments",
+    "Limbs or wings seen face-on lose their shape: keep things in profile",
+    "Puppet-like humans: use a few hand-made correct poses, or animals",
+    "Cutting on every beat: the beat is in the poses; cuts follow sections",
+    "Blue sky, green or grey: warm hues only",
+    "Detail inside a silhouette (eyes, outlines, gradients): the figure is one flat black shape"
+  ],
+  "uses": ["title", "scene", "video"],
+  "bridges": [
+    {"id": "walk-across", "how": "In: a black figure walks across the host frame close to the lens and its shape wipes into the sunset. Out: another near figure crosses the other way and wipes back to the host's next shot."},
+    {"id": "sun-disc", "how": "In: a round thing in the host's frame (a ball, a clock, a planet, a lamp) is pushed into until it becomes the sun disc. Out: pull back from the sun until it shrinks into the host's next round shape."}
+  ],
+  "signatures": [
+    {"id": "beat-in-unison", "fits": "a team, a choir, a production line, with one member out of step", "intents": ["establish", "focus"], "how": "A row of figures changes pose together on every beat; one is late, and the camera finds it"},
+    {"id": "cascade", "fits": "a relay, a chain of decisions, a crowd rising", "intents": ["cause", "count"], "how": "The same action passes down a line, one figure per beat, under a side-on pan"},
+    {"id": "sky-freeze", "fits": "a record, a goal, the last note, a blessing", "intents": ["punchline", "breath"], "how": "Everything stops on the hit, droplets hanging in the air, while the sky colour keeps sinking; the camera may circle slowly"},
+    {"id": "line-across-sun", "fits": "a journey, a migration, a team walking out, an end card", "intents": ["context", "section"], "how": "A line of figures crosses the sun's disc, doubled in the water below"}
+  ]
+}

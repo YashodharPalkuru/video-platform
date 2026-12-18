@@ -1,0 +1,85 @@
+{
+  "id": "manga",
+  "title": "Manga Panels",
+  "summary": "For fast, emotional stories with characters: a black-and-white manga page that moves, with inked figures, dot shading, one spot colour, panels that open on the beat and big drawn sound effects.",
+  "family": "characters",
+  "bestFor": ["a story with a hero and a big moment", "fast montages and countdowns", "a product or object as the hero", "energetic stories for older kids and teens"],
+  "needs": ["character", "mood", "opener", "compare"],
+  "render": "hybrid",
+  "skip": ["look"],
+  "scenes": true,
+  "essence": "Only ink and paper with dot-pattern greys and one spot colour, where a new panel inking in is the cut and lettering is drawn, slammed and alive.",
+  "fonts": {
+    "display": {
+      "latin": "Anton",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    },
+    "text": {
+      "latin": "Noto Serif",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    }
+  },
+  "palette": {
+    "paper": "#f2efe6",
+    "ink": "#131313",
+    "spot": "#ef3d22"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {"move": "pull", "how": "Open on a full-figure title page, then pull back to the page of panels that begins the story"},
+    "focus": {"move": "push", "how": "Push into one point in a panel (an eye, a hand, the hero object) while dot shading wipes away around it"},
+    "reveal": {"move": "locked", "how": "Static frame; the hero breaks out of the panel border with a paper rim around it on the beat"},
+    "context": {"move": "pull", "how": "Pull back from one panel to the whole page, so the moment becomes part of the story"},
+    "cause": {"move": "pan", "how": "Pan across a page wider than the frame in reading order, left to right, following the action"},
+    "compare": {"move": "locked", "how": "Static frame: the same composition in consecutive panels with one thing changed each time"},
+    "count": {"move": "locked", "how": "Static frame; one panel splits into 2, 4, 8 on consecutive spoken numbers, each cell numbered"},
+    "punchline": {"move": "crash", "how": "Fast push into a panel, cut on a two-frame inverted impact frame, a sound effect slams in"},
+    "breath": {"move": "drift", "how": "One wide quiet panel on a bare page: the subject at rest, no lettering, no speed lines, a held silence"},
+    "section": {"move": "whip", "how": "A panel splits along a slanted gutter and the new page slides in with an impact frame"}
+  },
+  "feel": {
+    "ease": "overshoot",
+    "maxSpeed": 0.3,
+    "notes": "Panels ink in fast in the reading direction and their content slams in and settles with a small overshoot. Speed comes from more panels per beat; calm comes from one big panel and a slow push. Lines and lettering boil a few times a second; drawings stay still."
+  },
+  "transitions": [
+    {"id": "panel-ink-in", "how": "The next panel wipes in along the reading direction: the panel is the cut"},
+    {"id": "impact-frame", "how": "Two frames of inverted paper and ink with focus lines, on a section change or the biggest hit"},
+    {"id": "gutter-split", "how": "A panel splits along a slanted gutter and the halves slide apart onto the next page"}
+  ],
+  "sound": {
+    "sfx": "An ink-brush swish for every panel ink-in, paper rustle for camera travel, hits and a metallic glint, heartbeats, footsteps",
+    "instruments": "Driving rock for montage (guitars, melodic bass, tight drums) or a quieter cue under narration; percussion can borrow the hero object's own sound",
+    "ambience": "Almost none: a true half-second silence after the biggest hit"
+  },
+  "variation": [
+    "the spot colour (default vermilion, or the channel's brand colour) and the one subject it belongs to",
+    "the characters and the hero object",
+    "structure: a four-panel gag strip, a battle page, or a how-to in panels",
+    "opening: a cover inked line by line, a single sound effect on an empty page, or a title page",
+    "how many panels per beat (fast) against single big panels (calm)",
+    "ending: 'to be continued' box, pull back to a volume's spine, or the last panel left empty with a dashed border"
+  ],
+  "pitfalls": [
+    "Smooth grey anywhere: every grey is dots or lines, and fades are wipes, not transparency",
+    "The spot colour leaking onto clothes, lettering or effects: one subject only",
+    "Dots turning to mush on a small image: screen each image at the size it is shown",
+    "A panel held still for more than a beat with nothing alive in it",
+    "Page-turn transitions: push into a point, split a gutter, or cut on an impact frame instead",
+    "Characters drawn in code: they come from generated images",
+    "Lettering covering a face"
+  ],
+  "uses": ["video", "scene"],
+  "bridges": [
+    {"id": "panel-ink-in", "how": "In: the host shot freezes, drains to ink and dot shading, and a panel border draws around it as the page appears. Out: the camera pushes into the last panel until it fills the frame, an impact frame, and the host shot is back."},
+    {"id": "break-the-frame", "how": "In: the hero object from the host shot leaps out with a paper rim onto a manga page. Out: it leaps back into the host frame."}
+  ],
+  "signatures": [
+    {"id": "panel-burst", "fits": "a fast motion taken apart, many options at once, growth", "intents": ["count", "reveal"], "how": "One panel splits 1 to 2 to 4 to 8 on consecutive beats, each cell one moment of the motion, a flash per new cell"},
+    {"id": "spread-merge", "fits": "the moment everything comes together: the team assembled, the answer, the climax", "intents": ["punchline", "context"], "how": "The gutters shrink to nothing and all panels become one big double-page picture"},
+    {"id": "anticipation-three", "fits": "the second before a decision or a launch", "intents": ["focus", "cause"], "how": "Three panels, ready then action then close-up, each closer than the last"},
+    {"id": "quiet-panel", "fits": "the breath after the biggest hit, the moment after a decision", "intents": ["breath"], "how": "A hard cut to one wide panel on a bare page, the subject at rest, no lettering, held through real silence"}
+  ]
+}

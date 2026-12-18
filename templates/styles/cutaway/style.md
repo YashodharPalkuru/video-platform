@@ -1,0 +1,75 @@
+# Style: Inside View (cutaway)
+
+Every shot is a technical line drawing that Claude writes as Remotion code: one real object, drawn true to size in
+black ink on warm gridded paper, cut open, lifted apart and measured, with labels hanging from its parts. One colour
+belongs to the one thing the video follows through the object (a current, an airflow, a signal). No generated
+images, so the Look and Images steps are skipped.
+
+## Order
+Topic → Facts → Story → Shots → Voice → Soundtrack → **Scenes** → Build → Review → Audit → Publish.
+Facts come first for a reason here: the drawing is built from real dimensions, so facts.md must hold the object's
+sizes (with sources) and the route the accent will follow before a single line is drawn.
+
+## Scenes, act by act
+1. Give every shot `"scene": "cutaway-<shot id>"` in shots.json.
+2. Build the object once, in the channel's `scenes/src/<slug>-object.tsx`: its parts as simple shapes (slabs,
+   cylinders, rounded boxes) in millimetres, each part with an id, a line tier and, if the accent passes through it,
+   its position along the path. Every shot draws this same object from a different angle, cut or lift.
+3. Write one file per act (`scenes/src/<slug>-a1.tsx`) exporting
+   `export const SCENES: Record<string, React.FC> = {'cutaway-<shot id>': Comp, ...}` and import it in
+   `scenes/src/episodes.ts`.
+4. Prove the look with 3 stills (closed object, a section, a lift) before any motion. Then render the first act only
+   (`vp explainer scenes <slug> --only id,id`), show the owner frames, ask a pick on step "scenes", and do the other
+   acts after the owner likes the first.
+5. Render all, then build.
+
+## Code
+- Until this style's kit lands, keep shared drawing helpers (line tiers, hatch fill, pin label, dimension line,
+  magnifier ring) in the channel's `scenes/src/<slug>-object.tsx`, never inside an act file.
+- Drive every beat from the voice's word times (the comic kit's `useWhen` pattern in
+  `templates/styles/comic/kit/time.tsx`: copy that file into the channel if it has none).
+- Deterministic only: no Math.random, no Date. 1920×1080.
+- Labels, dimension lines and magnifier links are computed from the part's projected position every frame, so they
+  stay attached while the drawing turns. Only the subtitles and the end card live in screen space.
+
+## The look
+- Ground: warm paper with a faint 40 px grid and small crosses every 200 px. It never moves.
+- Lines in tiers: the outer silhouette thickest (about 3 px), edges where one part hides another medium (about 2 px),
+  creases and small parts thin and graphite (about 1 px). A hand or tool that is not the subject is one tier lighter
+  still, almost white, and fades out at the wrist.
+- Volume from light flat greys only. No shadows, glows, reflections, blur or dark backgrounds; a dark fill only where
+  the real part is dark (a battery cell, a chip).
+- Cut faces get 45-degree hatching; a different material gets a lighter hatch, so a section reads part by part.
+- Label: a pin dot on a visible face of the part, a straight leader, the name, and at most one spec line in mono. It
+  writes on left to right like a plotter, and wipes off before the camera leaves the part.
+- Dimension lines grow from their middle, then the arrowheads land, then the number with its unit.
+- The accent travels the real route at a steady speed with a slightly lighter head, then floods the part it ends in.
+  Turning it off drains it back the same way.
+- Big statements (the question, the answer) sit in one column on the left while the object stays on the right.
+
+## Motion rules
+- Long, continuous moves: a push, a slow turn, a lift. When a cut is needed it goes through a shape (push into a part,
+  open a circle in the next shot).
+- Lifts: layers rise one at a time with a fast start and a long settle, tiny overshoot; dashed guides grow as they
+  rise. Closing reverses it, bottom first, each layer seating with a click.
+- Cuts fall between sentences, never inside a word. No fades and no wipes from outside the medium.
+
+## Hard rules
+- On screen: only words and numbers in the shot's line or facts.md. Never invent a dimension, part name or figure.
+- One accent, one meaning: if it appears anywhere except the explained path and the labels pointing at it, remove it.
+- Text ≥ 40 px for labels and spec lines; titles larger. Size every label box from its string; nothing off screen,
+  nothing overlapping, nothing in the subtitle band (keep the subject above y 900).
+- Telugu and Hindi labels use Noto Sans Telugu / Noto Sans Devanagari at the same visual size as the Latin; check
+  that conjuncts render (no dotted circles) in a still before animating.
+- For kids and devotional channels: a lamp, a temple bell, a pressure cooker or a hand pump are good objects; draw
+  them as the real Indian thing (the right spout, the right handle), not a generic Western stand-in.
+- The subject fills at least a third of the frame height at key moments.
+
+## Pitfalls
+- A uniform line width makes the drawing look like a mesh preview.
+- A pin dot placed on a hidden part floats on top of the part in front: pin it to a visible face.
+- Two flush parts draw no line between them: recess one slightly or give it its own hatch.
+- Too many labels at once: one part is the subject at a time.
+
+## Kit
+Kit: coming (templates/styles/cutaway/kit/).

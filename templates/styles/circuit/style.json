@@ -1,0 +1,89 @@
+{
+  "id": "circuit",
+  "title": "Circuit Flow",
+  "summary": "For showing how something flows through a system: the subject redrawn as a green circuit board seen from above, with power, data or goods travelling as light along copper traces.",
+  "family": "machine",
+  "bestFor": ["how power, data or goods move through a system", "a process with stations, step by step", "a network or supply chain", "zooming from the big picture to one part"],
+  "needs": ["flow", "network", "route", "scale"],
+  "render": "scenes",
+  "skip": ["look", "images"],
+  "scenes": true,
+  "essence": "A straight-down circuit board where every trace, pad and label stands for something real, and the explanation is how light moves along the copper.",
+  "fonts": {
+    "display": {
+      "latin": "Chakra Petch",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    },
+    "text": {
+      "latin": "JetBrains Mono",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    }
+  },
+  "palette": {
+    "laminate": "#06190f",
+    "pour": "#1d6a45",
+    "rim": "#4ba876",
+    "gold": "#d8b15c",
+    "silk": "#f1eee2",
+    "energy": "#ffbe55",
+    "second": "#aad6e2",
+    "fault": "#e0483c"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {"move": "pull", "how": "Start on one pad in macro and lift straight up until the whole board, and the shape of the system, is in frame"},
+    "focus": {"move": "push", "how": "Straight-down push onto one component; its silkscreen label plots itself stroke by stroke"},
+    "reveal": {"move": "push", "how": "Hold on a via, then plunge through it and come out of a hole on a smaller nested board: the inside of that part"},
+    "context": {"move": "pull", "how": "One continuous pull-out across nested boards until the part is a footprint on the big board"},
+    "cause": {"move": "pan", "how": "Ride the light: the camera locks to the travelling head and carries it from one station to the next"},
+    "compare": {"move": "locked", "how": "Locked macro: two traces or two pads side by side, their values plotted in silk, held until both are read"},
+    "count": {"move": "locked", "how": "Held frame; pads light one per spoken number with a quick bloom that settles to a steady glow"},
+    "punchline": {"move": "crash", "how": "Fast zoom onto the pad where the light arrives; it flashes once on the word"},
+    "breath": {"move": "drift", "how": "A slow drift over unlit copper; only the faint hum of current in one trace and the vias catching light"},
+    "section": {"move": "whip", "how": "Whip along a trace to the next region of the board, where the section name is printed as silk"}
+  },
+  "feel": {
+    "ease": "out",
+    "maxSpeed": 0.3,
+    "notes": "The board never moves, only the camera and the light. Rides are smooth and steady; arrivals are crisp; text appears only by plotting, copper never pops in."
+  },
+  "transitions": [
+    {"id": "via-plunge", "how": "Hold on a via, push into its dark bore, and come out of another hole in the next shot's board"},
+    {"id": "matched-symbol", "how": "Keep one component symbol centred at the same size while the board around it changes scale"},
+    {"id": "ride-cut", "how": "Cut while riding the light, so motion continues into motion on the next trace"}
+  ],
+  "sound": {
+    "sfx": "Relay clicks for arrivals, a faint scratch while silk plots, a soft burst when a pad lights, a step-lower relay for each step-down",
+    "instruments": "Synth tones, pulse waves, FM bells and glockenspiel, soft kick and ticks; a steady tone for one-way flow, a tremolo tone for alternating",
+    "ambience": "A low mains hum tuned to the music's key; outside sounds only muffled, as if through a wall"
+  },
+  "variation": [
+    "what the board stands for: a city, a supply chain, a device, a process",
+    "which flows get which light (energy amber, a second flow cyan)",
+    "the scales visited and how deep the nesting goes",
+    "structure: one packet's round trip, routes raced side by side, or a board revealed part by part",
+    "opening: a via in macro, a whole board diving to one pad, or one silk label plotting in the dark",
+    "ending: the last pad lights, a pull-out to many boards, or the board's title block printing the answer"
+  ],
+  "pitfalls": [
+    "Decorative traces that mean nothing: every route stands for something in the subject",
+    "Flat empty green: fill with stitching vias, fences along clearances and mask texture, not invented routes",
+    "Two traces crossing on one layer: route around or drop through a via",
+    "Glow so wide traces turn into white bars: keep a coloured body and a thin bright core",
+    "Labels that slide out of frame during a ride before they are read",
+    "Any perspective, glass panels or floating UI: it is a flat board seen from straight above"
+  ],
+  "uses": ["scene", "video"],
+  "bridges": [
+    {"id": "into-the-chip", "how": "In: the camera pushes into a device or chip in the host shot until its surface fills the frame and becomes the board. Out: pull back up through the board's outline into the host's object."},
+    {"id": "map-to-board", "how": "In: a host map or diagram is redrawn as copper (roads become traces, towns become pads) over a few beats. Out: the copper fades back into the host's map lines."}
+  ],
+  "signatures": [
+    {"id": "pulse-path", "fits": "a process with stages: a payment's clearing, a parcel through sorting hubs, a message across a network", "intents": ["cause", "count"], "how": "Every stage is a component on one trace; the light changes how it moves at each one (rocking, streaming, thinning) and that is the explanation"},
+    {"id": "map-board", "fits": "geography as a system: a power grid across a state, a river and its canals, a rail corridor", "intents": ["establish", "context"], "how": "The region is routed as copper at 0/45/90 degrees; rivers and coasts are cut channels, towns are test pads, corridors are buses of parallel traces"},
+    {"id": "nested-boards", "fits": "levels inside levels: country to city to building to device, or chip to core to transistor", "intents": ["reveal", "context"], "how": "A footprint on one board is a full board of its own; plunge in, or pull out through every level in one move"},
+    {"id": "timestamp-tags", "fits": "a race or a delay between two points: latency, travel time, before and after", "intents": ["compare", "punchline"], "how": "Silk frames print the time at two stations; the second repeats the first's format above its own value so the gap reads"}
+  ]
+}
