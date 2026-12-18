@@ -24,8 +24,9 @@ export const THREE_D_DEV = {'@types/three': '^0.187.0'} as const;
 /** The video kit (design-studio packages/video), published to GitHub Packages under the platform's owner scope and
  *  installed under the @studio/* names its code imports. 0.10.0 is the first with WarpGrid, Surface3D and physics;
  *  0.11.0 the first with the style library (@studio/video-core/styles: 24 styles, 48 scenes); 0.12.0 adds the
- *  finish layer, StyleSequence joins and the hero slot, and the circuit-flow / holo-spec / dark-report names. */
-export const KIT_VERSION = '0.12.0';
+ *  finish layer, StyleSequence joins and the hero slot, and the circuit-flow / holo-spec / dark-report names; 0.13 adds the comic library style
+ *  (reading-row, big-word, side-by-side, ink-count) and its inked presenter. */
+export const KIT_VERSION = '0.13.1';
 export const KIT = ['video-core', 'video-math', 'video-geo'] as const;
 /** The kit pins these peers exactly (design-studio packages/video/package.json); other versions fail npm install.
  *  @remotion/fonts and @remotion/three take the project's Remotion version. */
