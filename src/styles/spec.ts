@@ -82,6 +82,10 @@ export const Style = z.object({
   }).optional(),
   /** A short look at the style: a 5 s looping clip and a poster still, files inside the style's folder. */
   preview: z.object({video: z.string().min(1).optional(), poster: z.string().min(1)}).optional(),
+  /** Whether it ships: `draft` until its demo film is built and its look review is 8 or more (READY_SCORE in
+   *  src/styles/audit.ts), then `ready`. A new style starts as draft; `vp styles audit <id> --review` sets it. Missing
+   *  on older styles: the auditor works it out from the same bar. */
+  status: z.enum(['draft', 'ready']).optional(),
 }).strict();
 export type Style = z.infer<typeof Style>;
 /** What a style's `feel` means when it leaves the optional fields out. */

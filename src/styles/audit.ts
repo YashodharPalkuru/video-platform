@@ -29,6 +29,13 @@
  *   OVERALL = 0.7 x look + 0.3 x files, and complete files lift the look by 1 point at most. A style nobody has looked
  *   at scores UNREVIEWED_CAP at most; one with TODO left, UNFINISHED_CAP at most.
  *
+ *   HONESTY: a look review older than the latest change to the style's frames (previews, demo film, poster, kit) is
+ *   flagged "re-review" (the score is from frames that are gone). A style is READY only with a look review of
+ *   READY_SCORE or more that is current, a built demo film whose shot list spends every signature, and no TODO;
+ *   otherwise it is a draft, whatever style.json `status` says. Every fix carries its gain: how much the overall
+ *   score rises when it alone is done; the fix list is ordered by it (prerequisites, like a missing or stale review,
+ *   first).
+ *
  * Browser-safe: no fs; the caller passes the files (src/styles/library.ts auditInput reads them on Node).
  */
 import {HIT_MOVES, INTENT_IDS, type Intent, type Move} from './intents';
@@ -42,11 +49,21 @@ export type AuditInput = {
   files: string[];
   /** The style's own code (kit/ and project/src text), joined; '' when it has none. */
   code?: string;
+  /** Day (YYYY-MM-DD) of the latest change to what the look review scored: previews/, demo/, film/, kit/, the
+   *  poster. library.ts auditInput reads it from git (or file times for uncommitted changes). */
+  changed?: string;
 };
 export type CategoryId = 'look' | 'completeness' | 'camera' | 'standard' | 'proof' | 'depth' | 'distinctness' | 'discoverability' | 'licence';
-export type AuditCategory = {id: CategoryId; title: string; weight: number; score: number; fixes: string[]};
-/** score = the overall; files = the file categories alone; look = the reviewed look (undefined: nobody has looked). */
-export type StyleAudit = {id: string; score: number; files: number; look?: number; categories: AuditCategory[]; nearest?: {id: string; similarity: number}};
+/** One fix: what to change, and how much the overall score rises when it alone is done (gain, in score points).
+ *  `first`: a prerequisite (record or redo the look review) that leads the list whatever its gain. */
+export type AuditFix = {fix: string; gain: number; first?: boolean};
+/** fixes = items' text, biggest gain first. */
+export type AuditCategory = {id: CategoryId; title: string; weight: number; score: number; fixes: string[]; items: AuditFix[]};
+/** score = the overall; files = the file categories alone; look = the reviewed look (undefined: nobody has looked).
+ *  status = what the style honestly is (ready only when notReady is empty); declared = style.json `status`;
+ *  stale = the review predates the latest change to the frames. */
+export type StyleAudit = {id: string; score: number; files: number; look?: number; categories: AuditCategory[]; nearest?: {id: string; similarity: number};
+  status: 'draft' | 'ready'; declared?: 'draft' | 'ready'; notReady: string[]; stale?: {review: string; changed: string}};
 
 export const AUDIT_WEIGHTS: Record<CategoryId, {weight: number; title: string}> = {
   look: {weight: 0, title: 'Finished look'},
@@ -81,6 +98,8 @@ const MD_SECTIONS: [RegExp, string][] = [
   [/^## Hard rules/m, '## Hard rules (the standard numbers this style keeps)'],
   [/^## Pitfalls/m, '## Pitfalls (what goes wrong and the fix)'],
 ];
+/** The look review a style needs to ship as ready (and the default `vp styles audit --gate`). */
+export const READY_SCORE = 8;
 /** The look's share of the overall score, and the most a style nobody has looked at can score. */
 export const LOOK_SHARE = 0.7;
 export const UNREVIEWED_CAP = 6;
@@ -97,16 +116,26 @@ const jaccard = <T>(a: Set<T>, b: Set<T>) => { if (!a.size && !b.size) return 0;
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 /** All prose in a style.json (camera hows, transitions, pitfalls...), for the number and name scans. */
-const jsonText = (s: Style) => JSON.stringify({...s, palette: undefined, fonts: undefined, preview: undefined, library: undefined});
+const jsonText = (s: Style) => JSON.stringify({...s, palette: undefined, fonts: undefined, preview: undefined, library: undefined, review: undefined, status: undefined});
+/** A pitfall's fix only: the part after "failure:" (or —, →, ;, " - ", "instead"). The failure clause quotes what goes
+ *  wrong ("labels at 20-30 px"), which is not a size the style sets. */
+export const pitfallFix = (p: string) => { const m = /[:—→;]|\s[-–]\s|\binstead\b/.exec(p); return m ? p.slice(m.index + m[0].length) : ''; };
+/** Spec prose for the size and hold scans: style.json and style.md with every pitfall cut down to its fix. */
+const mdRules = (md: string) => md.split(/^(?=## )/m).map((sec) => (/^## pitfalls?/i.test(sec)
+  ? sec.split('\n').map((l) => (/^\s*[-*]/.test(l) ? `- ${pitfallFix(l.replace(/^\s*[-*]\s*/, ''))}` : l)).join('\n') : sec)).join('');
+const ruleText = (s: Style, md: string) => `${JSON.stringify({...JSON.parse(jsonText(s)), pitfalls: s.pitfalls.map(pitfallFix)})}\n${mdRules(md)}`;
 
 /** How alike two styles are, 0-1: shared needs (40%), bestFor words (30%) and essence words (30%). */
 export const similarity = (a: Style, b: Style) =>
   0.4 * jaccard(new Set(a.needs), new Set(b.needs)) + 0.3 * jaccard(contentWords(a.bestFor.join(' ')), contentWords(b.bestFor.join(' '))) + 0.3 * jaccard(contentWords(a.essence), contentWords(b.essence));
 
-type Finding = {cost: number; fix: string};
-const cat = (id: CategoryId, f: Finding[]): AuditCategory => {
-  const fixes = [...f].sort((a, b) => b.cost - a.cost);
-  return {id, title: AUDIT_WEIGHTS[id].title, weight: AUDIT_WEIGHTS[id].weight, score: r1(Math.max(0, 10 - fixes.reduce((t, x) => t + x.cost, 0))), fixes: fixes.map((x) => x.fix)};
+/** cost: points the category loses; todo: this finding is the TODO left (doing it also lifts the unfinished cap). */
+type Finding = {cost: number; fix: string; todo?: boolean};
+type Scored = {cat: AuditCategory; findings: Finding[]};
+const catScore = (f: Finding[]) => r1(Math.max(0, 10 - f.reduce((t, x) => t + x.cost, 0)));
+const cat = (id: CategoryId, f: Finding[]): Scored => {
+  const findings = [...f].sort((a, b) => b.cost - a.cost);
+  return {findings, cat: {id, title: AUDIT_WEIGHTS[id].title, weight: AUDIT_WEIGHTS[id].weight, score: catScore(findings), fixes: findings.map((x) => x.fix), items: []}};
 };
 
 function completeness({spec: s, md}: AuditInput): Finding[] {
@@ -131,7 +160,7 @@ function completeness({spec: s, md}: AuditInput): Finding[] {
     if (s.uses.includes('scene') && !/^## As a guest/m.test(md)) f.push({cost: 0.5, fix: 'Add "## As a guest scene" to style.md: what it is for inside another style\'s video and how it comes in and goes out.'});
   }
   const todo = (jsonText(s).match(/TODO/g)?.length ?? 0) + (md.match(/TODO/g)?.length ?? 0);
-  if (todo) f.push({cost: Math.min(6, 1 + todo * 0.25), fix: `Finish the ${todo} TODO part${todo > 1 ? 's' : ''} in style.json and style.md (an unfinished style scores ${UNFINISHED_CAP} at most).`});
+  if (todo) f.push({todo: true, cost: Math.min(6, 1 + todo * 0.25), fix: `Finish the ${todo} TODO part${todo > 1 ? 's' : ''} in style.json and style.md (an unfinished style scores ${UNFINISHED_CAP} at most).`});
   return f;
 }
 
@@ -178,9 +207,19 @@ const TEXTY = /label|text|type|font|caption|tick|note|title|letter|word|subtitle
 const LINEY = /line|stroke|trace|outline|rule|border|leader|arrow|edge/;
 const NOT_MEANING = /grid|texture|grain|shadow|blur|fibre|fiber|scan ?line|halftone|noise|glow|dot/;
 
+/** The palette colours marked as the accent: a key with "accent" in it, else a colour-role line in style.md that names
+ *  a palette key or its hex and calls it the accent ("- red (#c8372d) is the accent: a stop on the journey"). */
+export const accentKeys = (s: Style, md: string): string[] => {
+  const pal = Object.entries(s.palette ?? {});
+  const keyed = pal.filter(([k]) => /accent/i.test(k)).map(([k]) => k);
+  if (keyed.length) return keyed;
+  const lines = md.split(/[.;\n]/).filter((l) => /\baccent\b/i.test(l));
+  return pal.filter(([k, hex]) => lines.some((l) => l.toLowerCase().includes(hex.toLowerCase()) || new RegExp(`(^|[^\\p{L}])${k.replace(/[-_]/g, '[-_ ]')}([^\\p{L}]|$)`, 'iu').test(l))).map(([k]) => k);
+};
+
 function standard({spec: s, md}: AuditInput): Finding[] {
   const f: Finding[] = [];
-  const text = `${jsonText(s)}\n${md}`;
+  const text = ruleText(s, md);
   for (const h of pxHits(text)) {
     const ctx = h.context.toLowerCase().replace(/[\d.]+(\s*[–-]\s*[\d.]+)?\s*px$/, '');
     if (/credit/.test(ctx)) continue;
@@ -191,9 +230,9 @@ function standard({spec: s, md}: AuditInput): Finding[] {
     }
   }
   if (!new RegExp(`${STANDARD.labelPx}\\s*px`).test(text)) f.push({cost: 1, fix: `Say the label minimum in style.md's hard rules: labels at least ${STANDARD.labelPx} px, nothing off screen.`});
-  const accents = Object.keys(s.palette ?? {}).filter((k) => /accent/i.test(k));
+  const accents = accentKeys(s, md);
   if (accents.length > 1) f.push({cost: 1.5, fix: `${accents.length} accent colours (${accents.join(', ')}): keep one accent with one meaning.`});
-  else if (!accents.length && !/accent/i.test(text)) f.push({cost: 1.5, fix: 'Name the one accent colour (palette key "accent") and say in style.md what it means; nothing else uses it.'});
+  else if (!accents.length) f.push({cost: /accent/i.test(text) ? 0.75 : 1.5, fix: 'Mark which palette colour is the accent (a palette key "accent", or a colour-role line in "The look": "red (#c8372d) is the accent: <its one meaning>"); nothing else uses it.'});
   else if (!/one meaning|means one thing|means only|one accent|single accent|accent (is|means|marks|only)/i.test(md)) f.push({cost: 0.5, fix: 'Say in style.md what the accent means, and that it means only that (one accent, one meaning).'});
   const sp = s.feel.maxSpeed;
   if (sp > STANDARD.maxSpeed[1]) f.push({cost: /fast|cut|snap|punch/i.test(s.feel.notes ?? '') ? 0.75 : 1.5, fix: `feel.maxSpeed ${sp} is above the standard's ${STANDARD.maxSpeed[1]} of the frame per second: lower it, or say in feel.notes why this style runs fast and what still holds still.`});
@@ -202,7 +241,8 @@ function standard({spec: s, md}: AuditInput): Finding[] {
   if (s.feel.minLine !== undefined && s.feel.minLine < STANDARD.lineMin) f.push({cost: 1.5, fix: `feel.minLine is ${s.feel.minLine} px: a line that carries meaning is never under ${STANDARD.lineMin} px (aim for ${STANDARD.lineGood}-12).`});
   if (!s.feel.zoom && !/even rate|constant (rate|speed)|steady|log(arithmic)? (rate|zoom|scale)|even speed|one continuous/i.test(text)) f.push({cost: 0.5, fix: 'Set feel.zoom (log-even for dives across scales, eased for one push or pull) and say in Motion that moves run continuously at an even rate, with no stop-start.'});
   for (const m of text.matchAll(/hold[^.;\n]{0,30}?(\d+(?:\.\d+)?)\s*s\b/gi)) {
-    if (Number(m[1]) < STANDARD.holdS && !/at least|min|over|beyond|longer/.test(m[0])) f.push({cost: 1, fix: `"${m[0].trim()}": a key reading holds at least ${STANDARD.holdS} s.`});
+    // "nothing holds still more than 1 s" is a cap on stillness, not a short hold.
+    if (Number(m[1]) < STANDARD.holdS && !/at least|min|over|beyond|longer|more than|at most|no more|max|nothing|never|still for/i.test(m[0])) f.push({cost: 1, fix: `"${m[0].trim()}": a key reading holds at least ${STANDARD.holdS} s.`});
   }
   return f;
 }
@@ -219,21 +259,60 @@ const GENERIC_ID = new Set(['scene', 'shot', 'the', 'view', 'story', 'style', 'l
 const idWords = (id: string) => id.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !GENERIC_ID.has(w)).map((w) => w.replace(/(ing|es|s)$/, ''));
 const DEMO_SECTION = /demo film|demo|proof film/;
 /** A demo film: a render or its source under demo/ or film/, or a "## Demo film" section with the shot list. */
-export const hasDemoFilm = (files: string[], md: string) =>
-  files.some((f) => /^(demo|film)\//.test(f) || /(^|\/)(demo|film)[^/]*\.mp4$/.test(f)) || mdSection(md, DEMO_SECTION).trim().length > 200;
+const DEMO_FILE = (f: string) => /^(demo|film)\/.+\.(mp4|mov|webm)$/i.test(f) || /^(demo|film)[^/]*\.(mp4|mov|webm)$/i.test(f);
+/** A demo film exists: rendered (a clip under demo/ or film/), or at least written ("## Demo film" with a shot list).
+ *  Only a rendered one proves anything (demoFilm().built); a written one is a plan. */
+export const hasDemoFilm = (files: string[], md: string) => files.some(DEMO_FILE) || mdSection(md, DEMO_SECTION).trim().length > 200;
 
-/** Signatures no clip and no demo shot shows: a clip proves a signature when their ids share a word ("dive" in
- *  "imagery-dive"); a demo film's shot list proves it when it names the signature. */
-export const unprovenSignatures = ({spec: s, files, md}: AuditInput): string[] => {
+const TIME = /\b\d+(?:\.\d+)?\s*(?:[–-]\s*\d+(?:\.\d+)?\s*)?(?:s|sec|seconds?)\b|\b\d+:\d{2}\b/i;
+const PLACEHOLDER = /placeholder|grey box|gray box|stand-in box|dummy|lorem ipsum|generic (?:shape|box|object)/i;
+export type DemoFilm = {
+  /** A render on disk: demo/*.mp4 (or film/, or demo*.mp4 in the folder). */
+  built: boolean;
+  /** Lines of "## Demo film" that carry a time: the shot list. */
+  shots: number;
+  /** Signatures the shot list names on a timed line, and the ones it misses. */
+  covered: string[]; missing: string[];
+  /** The film's length in seconds as the section says it (the largest time), if any. */
+  seconds?: number;
+  /** The section says the hero is a placeholder. */
+  placeholder: boolean;
+};
+/** The demo film: is it built, does its shot list (times on each line) spend every signature, how long is it. */
+export const demoFilm = ({spec: s, files, md}: AuditInput): DemoFilm => {
+  const sec = mdSection(md, DEMO_SECTION);
+  const lines = sec.toLowerCase().split(/[;\n]/).filter((l) => TIME.test(l));
+  const named = (id: string) => { const w = idWords(id); return w.length > 0 && lines.some((l) => w.every((t) => l.includes(t))); };
+  const covered = s.signatures.filter((x) => named(x.id)).map((x) => x.id);
+  const times = [...sec.matchAll(/(\d+(?:\.\d+)?)\s*(?:s|sec|seconds?)\b/gi)].map((m) => Number(m[1])).filter((n) => n <= 600);
+  return {
+    built: files.some(DEMO_FILE),
+    shots: sec.split('\n').filter((l) => TIME.test(l)).length,
+    covered, missing: s.signatures.filter((x) => !covered.includes(x.id)).map((x) => x.id),
+    ...(times.length ? {seconds: Math.max(...times)} : {}),
+    placeholder: PLACEHOLDER.test(sec),
+  };
+};
+
+/** Signatures nothing rendered shows: a clip proves a signature when their ids share a word ("dive" in
+ *  "imagery-dive"); a demo film proves it when the film is rendered and its shot list names the signature. A shot
+ *  list with nothing rendered proves nothing (plannedSignatures: partial credit only). */
+export const unprovenSignatures = (input: AuditInput): string[] => {
+  const {spec: s, files, md} = input;
   const has = (p: string) => files.includes(p);
   const clips = s.library ? s.library.scenes.filter((sc) => has(`previews/${sc}.mp4`)) : files.filter((f) => /^previews\/.+\.mp4$/.test(f)).map((f) => f.slice(9, -4));
   const clipWords = new Set(clips.flatMap(idWords));
-  const demo = mdSection(md, DEMO_SECTION).toLowerCase();
+  const demo = files.some(DEMO_FILE) ? mdSection(md, DEMO_SECTION).toLowerCase() : '';
   return s.signatures.filter((x) => {
     const w = idWords(x.id);
     if (w.some((t) => clipWords.has(t))) return false;
     return !(demo && w.length && w.every((t) => demo.includes(t)));
   }).map((x) => x.id);
+};
+/** Unproven signatures that an unbuilt demo film's shot list at least plans. */
+export const plannedSignatures = (input: AuditInput): string[] => {
+  const d = demoFilm(input);
+  return d.built ? [] : unprovenSignatures(input).filter((id) => d.covered.includes(id));
 };
 
 function proof(input: AuditInput): Finding[] {
@@ -248,7 +327,7 @@ function proof(input: AuditInput): Finding[] {
   }
   if (!s.library) f.push(s.render === 'painted'
     ? {cost: 1, fix: 'A painted style has no drawn scenes: keep 3 proof stills in previews/ so the look can be checked.'}
-    : hasDemoFilm(files, md) ? {cost: 1, fix: 'The demo film proves the drawing exists, but there are no reusable scenes: ask design-studio to lift its signature moments into library scenes and set "library": {"style", "scenes"}.'}
+    : demoFilm(input).built ? {cost: 1, fix: 'The demo film proves the drawing exists, but there are no reusable scenes: ask design-studio to lift its signature moments into library scenes and set "library": {"style", "scenes"}.'}
     : {cost: 3, fix: 'No library link: ask design-studio (video-core/styles) for this style\'s scenes, one per signature, then set "library": {"style", "scenes"}. Never draw them in video-platform.'});
   else {
     if (!s.library.scenes.length) f.push({cost: 2, fix: `The library link (${s.library.style}) lists no scenes: add the scene ids from the kit's catalogue.`});
@@ -258,19 +337,31 @@ function proof(input: AuditInput): Finding[] {
   }
   // Spec vs proof: a signature nobody has seen is a promise, not a reason to pick the style.
   const unproven = unprovenSignatures(input);
-  if (s.signatures.length && unproven.length) f.push({cost: Math.min(4, (4 * unproven.length) / s.signatures.length), fix: `${unproven.length} of ${s.signatures.length} signatures are shown by no clip and no demo shot (${unproven.join(', ')}): ask design-studio for a scene per signature named after it, or show it in the demo film, or drop it.`});
+  // A signature only planned in an unbuilt demo film's shot list earns a quarter of the credit, no more.
+  const planned = plannedSignatures(input);
+  const weightOf = (n: number, p: number) => (4 * (n - p) + 3 * p) / s.signatures.length;
+  if (s.signatures.length && unproven.length) f.push({cost: Math.min(4, weightOf(unproven.length, planned.length)), fix: `${unproven.length} of ${s.signatures.length} signatures are shown by no clip and no rendered demo film (${unproven.join(', ')})${planned.length ? `; ${planned.join(', ')} ${planned.length > 1 ? 'are' : 'is'} only written in the demo film's shot list` : ''}: ask design-studio for a scene per signature named after it, or build the demo film that spends it, or drop it.`});
   if (!hasDemoFilm(files, md)) f.push({cost: 1.5, fix: 'No demo film: make one 30-60 s piece on a real subject that spends the signatures in order, and keep its shot list with times in style.md "## Demo film" (render under demo/). Short scene loops prove parts; only a film proves the style holds together.'});
+  else {
+    // The demo film check: built, a timed shot list, every signature spent, 30-60 s, a real hero.
+    const d = demoFilm(input);
+    if (!d.built) f.push({cost: 1, fix: `The demo film is a plan only: ask design-studio to build it from the shot list and render it to demo/${s.id}.mp4. A shot list proves nothing until it plays.`});
+    if (!d.shots) f.push({cost: 0.75, fix: 'The demo film has no shot list with times: write it in style.md "## Demo film" (one line per shot: time, what the hero does, the move, the signature it spends).'});
+    else if (d.missing.length) f.push({cost: Math.min(1.5, (1.5 * d.missing.length) / Math.max(1, s.signatures.length)), fix: `The demo film's shot list spends no ${d.missing.join(', ')}: give each signature a timed shot named after it, so the film proves every reason to pick the style.`});
+    if (d.seconds !== undefined && (d.seconds < 30 || d.seconds > 60) && d.shots) f.push({cost: 0.25, fix: `The demo film runs about ${d.seconds} s: 30-60 s is long enough to hold together and short enough to rebuild.`});
+    if (d.placeholder) f.push({cost: 0.5, fix: 'The demo film\'s hero is a placeholder: use a real object, person or place, so the look review judges a finished frame.'});
+  }
   return f;
 }
 
 /** A concrete number or limit: digits with a unit, or a spoken measure ("half a second", "a third of the frame"). */
-const CONCRETE = /\d+(?:\.\d+)?\s*(?:%|px|ms\b|s\b|sec|seconds?|km\b|m\b|x\b|×|°|fps|frames?|beats?|bpm|db\b|lufs|times|steps?)|\b(?:half|one|two|three|a|an) (?:second|beat|frame|bar)s?\b|per second|a second\b|tenfold|twofold|a (?:third|quarter|half) of|under a second|\b\d+\s*[–-]\s*\d+/i;
+const CONCRETE = /\d+(?:\.\d+)?\s*(?:%|px|ms\b|s\b|sec|seconds?|km\b|m\b|x\b|×|°|fps|frames?|beats?|bpm|db\b|lufs|times|steps?)|\b(?:half|one|two|three|four|five|six|ten|a|an) (?:second|beat|frame|bar|step)s?\b|per second|a second\b|tenfold|twofold|\b(?:a|one|two) (?:third|quarter|half|fifth|tenth)s?\b|\bhalf (?:the|a|of)\b|under a second|\b\d+\s*[–-]\s*\d+|\bdoubles?\b|\btwice the\b/i;
 /** A limit a director can hold a move to: how often, never what, only when. */
 const LIMIT = /\b(once|twice|at most|no more than|never|only (?:when|on|for|once)|without (?:a|any) (?:cut|stop))\b/i;
 /** What a move is for: the meaning it carries or when to use it. */
-const PURPOSE = /\b(so (?:that|the|a|it|we|you)?|to show|shows?|means?|reads? as|says|when|feels?|makes?|carries|lets|for (?:a|an|the|one|each|every)|until|as if|like a|the way|only (?:for|when|on)|never)\b/i;
+const PURPOSE = /\b(so\b|to (?:show|make|give|let|keep|put|mark|land|draw|build|stress|feel|read|say|tell|hide|reveal)|shows?|tells?|gives?|means?|reads? as|says|signals?|marks?|stresses|builds?|lands?|weight|draws? the eye|which|when|feels?|makes?|carries|lets|for (?:a|an|the|one|each|every)|until|as if|like a|the way|only (?:for|when|on)|never)\b/i;
 const STEPS = /,|;|\bthen\b|→|\band\b/g;
-const SYNC = /\bon (?:the |each |every |a )?(?:lock|beat|word|hit|landing|cut|stamp|reveal|downbeat|number|count|tick)|lands? on|as (?:the|each|it|a) [^.,;]{0,30}(?:lands|is said|appears|hits)|each time|every time|when (?:the|a|each)|in sync|on cue/i;
+const SYNC = /\bon (?:the |a )?(?:lock|beat|word|hit|landing|cut|stamp|reveal|downbeat|number|count|tick|verdict|ring)|\bon (?:each|every) [\p{L}-]+|\b(?:with|per|for) (?:each|every) [\p{L}-]+|lands? on|as (?:the|each|it|a) [^.,;]{0,30}(?:lands|is said|appears|hits)|each time|every time|when (?:the|a|each)|in sync|on cue/iu;
 const MIX = /\d+(?:\.\d+)?\s*(?:db|lufs)\b|under the voice|below the voice|ducks?|ducked|duck(?:ing)?|silence|suck-?out|drops? out|loudest/i;
 const NOT_LINE = /\b(it is not|is not a|isn't a|not a |not an |never a |never an |what it is not|never looks like|never becomes|never reads as|unlike)\b/i;
 
@@ -303,7 +394,7 @@ function depth(input: AuditInput): Finding[] {
   const sound = `${s.sound.sfx} ${s.sound.instruments} ${s.sound.ambience ?? ''}\n${mdSection(md, /sound/)}`;
   if (!SYNC.test(sound)) f.push({cost: 0.75, fix: 'Say what the sound lands on (a hit on each stamp, a tick per step, a ping on the lock-on): sync is what makes motion feel made.'});
   if (!MIX.test(sound)) f.push({cost: 0.75, fix: 'Give the sound a mix rule: music under the voice by how many dB, where the silence or drop-out goes before the biggest hit, which moment is loudest.'});
-  const typeLines = md.split('\n').filter((l) => /type|text|label|reading|readout|caption|title|font|instrument|number|subtitle/i.test(l));
+  const typeLines = mdRules(md).split('\n').filter((l) => /type|text|label|reading|readout|caption|title|font|instrument|number|subtitle/i.test(l));
   const textSizes = new Set(typeLines.flatMap((l) => [...l.matchAll(/(\d+(?:\.\d+)?)\s*(?:[–-]\s*\d+\s*)?px\b/g)].map((m) => Number(m[1]))));
   if (textSizes.size < 2) f.push({cost: 1, fix: 'Give text sizes per role in px at 1080p (the big reading, labels, instruments or captions); "labels at least 40 px" sets a floor, not a hierarchy.'});
   const pal = Object.entries(s.palette ?? {});
@@ -352,44 +443,98 @@ function licence({spec: s, md, code = ''}: AuditInput): Finding[] {
   return f;
 }
 
-function lookCategory(s: Style): AuditCategory {
+/** The look's fixes with their share of what a reference-level look (9) would add: weak areas 60%, notes the rest. */
+function lookCategory(s: Style, stale: StyleAudit['stale'], gainTo9: number): AuditCategory {
   const r = s.review;
-  if (!r) return {id: 'look', title: AUDIT_WEIGHTS.look.title, weight: 0, score: 0,
-    fixes: [`Nobody has scored the look yet: run the look review (skills/video-style AUDIT) and record it with vp styles audit <id> --review (style.json "review"). Until then the style scores ${UNREVIEWED_CAP} at most.`]};
+  const out = (score: number, items: AuditFix[]): AuditCategory => ({id: 'look', title: AUDIT_WEIGHTS.look.title, weight: 0, score, fixes: items.map((x) => x.fix), items});
+  if (!r) return out(0, [{first: true, gain: 0, fix: `Nobody has scored the look yet: run the look review (skills/video-style AUDIT) and record it with vp styles audit <id> --review (style.json "review"). Until then the style scores ${UNREVIEWED_CAP} at most.`}]);
+  const items: AuditFix[] = [];
+  if (stale) items.push({first: true, gain: 0, fix: `Re-review: the frames changed on ${stale.changed}, after the look review of ${stale.review}; the look score is from frames that are gone. Score the current frames again (skills/video-style AUDIT).`});
   const weak = Object.entries(r.areas).filter(([, v]) => v < 6).sort((a, b) => a[1] - b[1]).map(([k, v]) => `${LOOK_AREAS[k] ?? k} ${v}/10`);
-  const fixes = [...(weak.length ? [`Weakest in the look: ${weak.join(', ')}. These need drawing work in design-studio, not spec edits.`] : []), ...r.notes];
-  if (r.against === 'essence') fixes.push('Scored against the essence only: when a channel has a reference video study, score it next to that.');
-  return {id: 'look', title: AUDIT_WEIGHTS.look.title, weight: 0, score: r.score, fixes};
+  const share = r.notes.length ? 0.4 / r.notes.length : 0;
+  if (weak.length) items.push({gain: gainTo9 * (r.notes.length ? 0.6 : 1), fix: `Weakest in the look: ${weak.join(', ')}. These need drawing work in design-studio, not spec edits.`});
+  for (const n of r.notes) items.push({gain: gainTo9 * (weak.length ? share : 1 / r.notes.length), fix: n});
+  if (r.against === 'essence') items.push({gain: 0, fix: 'Scored against the essence only: when a channel has a reference video study, score it next to that.'});
+  return out(r.score, items);
 }
+
+/** The overall from a look and a files score (the formula above). */
+const overallOf = (look: number | undefined, files: number, unfinished: boolean) => {
+  const s = look === undefined ? Math.min(UNREVIEWED_CAP, files) : Math.min(look + 1, r1(LOOK_SHARE * look + (1 - LOOK_SHARE) * files));
+  return unfinished ? Math.min(UNFINISHED_CAP, s) : s;
+};
+
+/** Why a style is not ready to ship (empty: ready). */
+export const readiness = (input: AuditInput, a: Pick<StyleAudit, 'look' | 'stale'>): string[] => {
+  const out: string[] = [];
+  if (a.look === undefined) out.push('no look review');
+  else if (a.look < READY_SCORE) out.push(`look ${a.look} under ${READY_SCORE}`);
+  if (a.stale) out.push(`look review ${a.stale.review} is older than the frames (${a.stale.changed}): re-review`);
+  const d = demoFilm(input);
+  if (!d.built) out.push('no demo film built');
+  else if (d.missing.length) out.push(`demo film misses ${d.missing.join(', ')}`);
+  if (/TODO/.test(jsonText(input.spec)) || /TODO/.test(input.md)) out.push('TODO left');
+  return out;
+};
+
+const byGain = (a: AuditFix, b: AuditFix) => Number(!!b.first) - Number(!!a.first) || b.gain - a.gain;
 
 /** Score one style against the rest of the library. */
 export const auditStyle = (input: AuditInput, others: Style[] = []): StyleAudit => {
   const d = distinctness(input, others);
-  const fileCats = [
+  const scored = [
     cat('completeness', completeness(input)), cat('camera', camera(input)), cat('standard', standard(input)), cat('proof', proof(input)),
     cat('depth', depth(input)), cat('distinctness', d.findings), cat('discoverability', discoverability(input)), cat('licence', licence(input)),
   ];
-  const total = fileCats.reduce((t, c) => t + c.weight, 0);
+  const total = scored.reduce((t, c) => t + c.cat.weight, 0);
   const unfinished = /TODO/.test(jsonText(input.spec)) || /TODO/.test(input.md);
-  const files = r1(fileCats.reduce((t, c) => t + c.score * c.weight, 0) / total);
+  const filesOf = (cats: {score: number; weight: number}[]) => r1(cats.reduce((t, c) => t + c.score * c.weight, 0) / total);
+  const files = filesOf(scored.map((x) => x.cat));
   const look = input.spec.review?.score;
   // Complete files lift a reviewed look by 1 point at most: a weak look never beats an unreviewed one.
-  let score = look === undefined ? Math.min(UNREVIEWED_CAP, files) : Math.min(look + 1, r1(LOOK_SHARE * look + (1 - LOOK_SHARE) * files));
-  if (unfinished) score = Math.min(UNFINISHED_CAP, score);
-  return {id: input.spec.id, score, files, ...(look !== undefined ? {look} : {}), categories: [lookCategory(input.spec), ...fileCats], ...(d.nearest ? {nearest: d.nearest} : {})};
+  const score = overallOf(look, files, unfinished);
+  // Gain of each file finding: the overall with that finding alone fixed, minus the overall now.
+  for (const sc of scored) {
+    sc.cat.items = sc.findings.map((f) => {
+      const without = sc.findings.filter((x) => x !== f);
+      const filesNow = filesOf(scored.map((x) => (x === sc ? {score: catScore(without), weight: x.cat.weight} : x.cat)));
+      return {fix: f.fix, gain: Math.round(Math.max(0, overallOf(look, filesNow, unfinished && !f.todo) - score) * 100) / 100};
+    }).sort(byGain);
+    sc.cat.fixes = sc.cat.items.map((x) => x.fix);
+  }
+  const r = input.spec.review;
+  const stale = r && input.changed && input.changed.slice(0, 10) > r.at.slice(0, 10) ? {review: r.at.slice(0, 10), changed: input.changed.slice(0, 10)} : undefined;
+  const lookCat = lookCategory(input.spec, stale, look === undefined ? 0 : Math.max(0, overallOf(9, files, unfinished) - score));
+  const notReady = readiness(input, {look, stale});
+  const declared = input.spec.status;
+  return {id: input.spec.id, score, files, ...(look !== undefined ? {look} : {}), categories: [lookCat, ...scored.map((x) => x.cat)], ...(d.nearest ? {nearest: d.nearest} : {}),
+    status: declared !== 'draft' && !notReady.length ? 'ready' : 'draft', ...(declared ? {declared} : {}), notReady, ...(stale ? {stale} : {})};
 };
 
 /** Every style against the others. */
 export const auditAll = (inputs: AuditInput[]): StyleAudit[] => inputs.map((i) => auditStyle(i, inputs.map((x) => x.spec)));
 
-/** Weighted points a category loses: the look carries LOOK_SHARE of the overall, the files the rest. */
+/** Weighted points a category loses: the look carries LOOK_SHARE of the overall, the files the rest (the tie-break
+ *  when gains are equal, e.g. under the unreviewed cap where no file fix moves the score). */
 const lost = (a: StyleAudit, c: AuditCategory) => c.id === 'look' ? (10 - c.score) * LOOK_SHARE * 100 : (10 - c.score) * c.weight * (a.look === undefined ? 1 : 1 - LOOK_SHARE);
-/** The fixes worth doing first: from the categories that lose the most weighted points. */
-export const topFixes = (a: StyleAudit, n = 3) =>
-  a.categories.filter((c) => c.fixes.length).sort((x, y) => lost(a, y) - lost(a, x)).flatMap((c) => c.fixes.map((fix) => ({category: c.id, fix}))).slice(0, n);
+/** The fixes worth doing first: prerequisites, then the biggest gain in the overall score, then the category that loses
+ *  the most weighted points. */
+export const topFixes = (a: StyleAudit, n = 3): {category: CategoryId; fix: string; gain: number}[] =>
+  a.categories.flatMap((c) => c.items.map((x, i) => ({c, x, i}))).sort((p, q) => byGain(p.x, q.x) || lost(a, q.c) - lost(a, p.c) || p.i - q.i)
+    .slice(0, n).map(({c, x}) => ({category: c.id, fix: x.fix, gain: x.gain}));
+
+/** Styles a loop has not finished: under the gate score, a stale look review, or (with ready) not ready to ship. */
+export const gateFailures = (audits: StyleAudit[], min = READY_SCORE, ready = false) => audits.flatMap((a) => {
+  const why = [...(a.score < min ? [`${a.score} under ${min}`] : []), ...(a.stale ? [`re-review (frames changed ${a.stale.changed})`] : []),
+    ...(ready && a.status !== 'ready' ? a.notReady.filter((x) => !/re-review/.test(x)) : [])];
+  return why.length ? [{id: a.id, score: a.score, why, next: topFixes(a, 1)[0]?.fix}] : [];
+});
 
 /** Plain-text report for the CLI. */
+const gainTag = (x: AuditFix) => (x.first ? '[first] ' : x.gain >= 0.05 ? `[+${x.gain.toFixed(1)}] ` : '');
 export const auditLines = (a: StyleAudit): string[] => [
   `${a.id}: ${a.score}/10 (look ${a.look ?? 'not reviewed'}, files ${a.files}; overall = ${LOOK_SHARE * 100}% look + ${Math.round((1 - LOOK_SHARE) * 100)}% files, at most look + 1)${a.nearest ? `  (nearest: ${a.nearest.id}, ${Math.round(a.nearest.similarity * 100)}% alike)` : ''}`,
-  ...a.categories.flatMap((c) => [`  ${c.title.padEnd(17)} ${c.id === 'look' && a.look === undefined ? ' n/a' : String(c.score).padStart(4)}  (${c.id === 'look' ? `${LOOK_SHARE * 100}% of the score` : `weight ${c.weight}`})`, ...c.fixes.map((x) => `      - ${x}`)]),
+  `  status: ${a.status}${a.declared === 'ready' && a.status !== 'ready' ? ' (style.json says ready)' : ''}${a.notReady.length ? `: ${a.notReady.join('; ')}` : ''}`,
+  ...a.categories.flatMap((c) => [`  ${c.title.padEnd(17)} ${c.id === 'look' && a.look === undefined ? ' n/a' : String(c.score).padStart(4)}  (${c.id === 'look' ? `${LOOK_SHARE * 100}% of the score` : `weight ${c.weight}`})`, ...c.items.map((x) => `      - ${gainTag(x)}${x.fix}`)]),
+  ...(topFixes(a, 3).length ? ['  Biggest gains first:', ...topFixes(a, 3).map((x, i) => `    ${i + 1}. ${x.gain >= 0.05 ? `+${x.gain.toFixed(1)} ` : ''}${x.fix}`)] : []),
 ];

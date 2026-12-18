@@ -357,7 +357,7 @@ const styleSummary = (e: {id: string; spec: Style; problems: string[]}, a?: Styl
   id: e.id, title: e.spec.title, summary: e.spec.summary, ...(e.spec.family ? {family: e.spec.family} : {}), bestFor: e.spec.bestFor, needs: e.spec.needs, uses: e.spec.uses,
   render: e.spec.render, palette: Object.values(e.spec.palette ?? {}).slice(0, 6), signatures: e.spec.signatures.map((x) => ({id: x.id, fits: x.fits})),
   ...(e.spec.preview ? {preview: e.spec.preview} : {}), problems: e.problems,
-  ...(a ? {audit: {score: a.score, files: a.files, ...(a.look !== undefined ? {look: a.look} : {}), ...(topFixes(a, 1)[0] ? {top: topFixes(a, 1)[0].fix} : {})}} : {}),
+  ...(a ? {audit: {score: a.score, files: a.files, status: a.status, ...(a.look !== undefined ? {look: a.look} : {}), ...(topFixes(a, 1)[0] ? {top: topFixes(a, 1)[0].fix} : {})}} : {}),
 });
 /** Jobs a channel panel starts (no video): kept under this name in out/studio/jobs/. */
 const CHANNEL_JOBS = '_channel';

@@ -127,7 +127,7 @@ most), makes contact sheets, takes the transcript from its captions or Whisper, 
 downloaded video is deleted afterwards. **Read my YouTube channel** (once YouTube is connected) saves your channel's
 description and recent titles as `style/youtube-channel.md`. Every video reads the style guides (a "Style references"
 line in CLAUDE.md), and **Rewrite with Claude** folds the brief, the guides and the YouTube notes into the instructions
-for you to read and save. The same from a terminal: `vp style add <link|file>`, `vp style youtube`, `vp style list`.
+for you to read and save. The same from a terminal: `vp style add <link|file>`, `vp style measure <file>` (the deep measures alone), `vp style youtube`, `vp style list`.
 
 ## Talking instead of typing
 
