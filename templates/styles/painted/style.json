@@ -163,5 +163,9 @@
       "devanagari": "Noto Sans Devanagari",
       "telugu": "Noto Sans Telugu"
     }
+  },
+  "preview": {
+    "video": "previews/slow-push.mp4",
+    "poster": "previews/slow-push.jpg"
   }
 }

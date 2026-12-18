@@ -51,6 +51,7 @@
     "docs/youtube.md",
     "templates",
     "docs/qa.md",
+    "docs/capabilities.md",
     "voices",
     "skills",
     ".claude-plugin",

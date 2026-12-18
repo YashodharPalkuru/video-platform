@@ -88,7 +88,7 @@ The beat sheet is the narration's source of truth: the Voice step reads it strai
 | Scene id | Section prefix (`cold-`, `primer-`, `problem-`, `mech-`, `hist-`, `twist-`, `big-`, `close-`) + two digits; publish builds chapters from them |
 | Narration | The line with its markers. Physical numbers as `{q:key}` (each language speaks its own units, `channel.yaml units`) |
 | Picture | The idea the picture must show |
-| Intent | When the video has a format: the shot's intent, from its section's list |
+| Intent | When the video has a format: the shot's `intent`, from its section's list (`src/styles/intents.ts`) |
 | On-screen text | ≤ `factcheck.screenWords` (default 6) words, never a copy of the narration; quantities show both unit systems when the channel's languages differ |
 | Claim | Claim id behind any number |
 

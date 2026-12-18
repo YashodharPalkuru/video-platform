@@ -19,3 +19,8 @@ scenes for some shots, when the channel has a scenes project.
 ## Preview
 Not made yet: it needs one public-domain painting downloaded with the owner's OK. When added, record here the
 painting, artist, date, source URL and licence, and render a 5 s slow push into `previews/`.
+
+## Preview source
+`previews/slow-push.mp4`: a 5 s slow push over "View of the Earth seen by the Apollo 17 crew traveling toward the moon"
+(NASA, Apollo 17, 7 Dec 1972, image AS17-148-22727, NASA Image and Video Library). NASA imagery is not copyrighted
+(public domain in the US). Grain and vignette added as the painted finish.
