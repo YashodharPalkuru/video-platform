@@ -31,19 +31,44 @@ Topic → Facts → Story → Shots → Voice → Soundtrack → **Scenes** → 
 - Everything a closed function of time; deterministic only.
 
 ## The look
-- Black is "not yet seen", not shadow. Echoes cold blue-white, the front white, text in three cold greys.
-- One accent: the channel's (red on Bit Explorer, "you" or the target): the target and its signal path, at most one
-  accent element per frame.
-- A grey overcast day may lift the frame to a lit grey; day must never look like night.
-- Type: IBM Plex Sans (light) for the one title and big numbers, JetBrains Mono for readings, Noto Sans Devanagari /
-  Noto Sans Telugu for Indic. All ≥ 40 px (larger than an instrument would use: our viewers read on phones). Labels sit
-  beside their object on a leader; numbers sit on their instrument (an arc, a trace). Never centred, never a header
-  strip. Every text is written by a scan bar growing left to right.
+- **Essence.** Black means "not yet seen", not shadow. The world exists only where a sweep of light has passed: the
+  front is white, what it touched glows briefly, then cools into blue-white echo lines that fade. Facts are small
+  instrument readings beside the thing they describe, written on by the same sweep.
+- **What it is not.** It is not a glowing sci-fi display (no floating wireframe panels, no chrome, no neon colours;
+  the echoes are cold and sparse) and not a thriller title sequence (no paper cut-outs, no bold graphic shapes). It is
+  also not a dark slide deck: no header strips, no centred stacks of text, no empty picture frames.
+- **Palette.** `black` (#030507) is the unseen world and fills most of every frame. `echo` (#b0d8ff) is the cold
+  after-image: contours, range rings, edges, the subject's rim. `front` (#ffffff) is only the sweep's leading edge and
+  the brief glow behind it. Text uses three greys: `text-1` (#eef2f6) for the big number and the title, `text-2`
+  (#c4ced8) for labels, `text-3` (#96a2b0) for units and sources. `overcast` (#3b3f44) lifts the frame on a grey day,
+  because day must never read as night.
+- **The accent.** `accent` (#e5484d) is the target (or "you") and its signal path, and means only that: one accent, one
+  meaning, at most one accent element per frame.
+- **Atmosphere.** Every space has weather or air: low haze, slanting rain, dust, a light shaft. A frame with only black
+  and lines reads as a slide, not a place.
+- **Type, sizes per role at 1080p.** The one title of the video: IBM Plex Sans Light 72-90 px, sentence case, never
+  centred. Big numbers (an angle, a range, a time): IBM Plex Sans Light 110-150 px on their instrument. Readings and
+  labels beside objects on a leader: JetBrains Mono 40-48 px, caps, tracked. Units and sources: JetBrains Mono 40 px in
+  `text-3`. Credits: 24 px, the only text under 40 px. Indic text uses Noto Sans Devanagari / Noto Sans Telugu at the
+  label size. All text is written on by a scan bar growing left to right.
+- **Composition.** A large object keeps its ground, horizon and base in frame; the subject fills at least a third of the
+  frame height; readings sit beside it, never over it.
 
 ## Motion
-- The sweep surges on the beat over a steady drift: its speed is the pulse. Echoes fade smoothly; nothing blinks.
-- Machines move with weight (anticipation, a long ease, a bump at the stop) and leave line after-images.
-- Stars never move on screen: on star shots the camera only translates.
+- The sweep surges on the beat over a steady drift: each surge an ease-out push of 0.4-0.6 s, a full pass 2-4 s.
+- A swept subject glows about 0.5 s; its echoes fade over 4-6 s, smoothly; nothing blinks.
+- A reading holds at least 2 s after it is written; text writes on in 0.4-0.8 s.
+- Machines move with weight: a 0.3 s anticipation, a long ease, a bump at the stop, line after-images every 0.25 s.
+- The longest a frame may sit without a sweep or fade in progress is 1 s. Stars never move on screen: on star shots
+  the camera only translates.
+
+## Sound
+- **Sync.** An air surge on each sweep push; a ping with two echoes on every radial ring; the struck metal ring
+  exactly as the sweep meets the subject; a clank on each machine stop; a vibraphone pulse when a signal arrives.
+- **Mix.** Voice about 10 dB over the music, the voice's range left clear. The struck ring of the find is the loudest
+  moment of the video; the bright chord at the turn is second.
+- **Silence.** At least two near-silences per video: about 0.5 s with ambience only before the find, and one under the
+  verdict. In space the ambience drops away entirely.
 
 ## As a guest scene
 - A device guest: a screen or round display in the host's frame goes dark and a sweep starts on it; the camera pushes
@@ -55,12 +80,30 @@ Topic → Facts → Story → Shots → Voice → Soundtrack → **Scenes** → 
 ## Hard rules
 - On screen only readings from `facts.md`; one title per video.
 - Ground, horizon and base of a large object stay in frame; no floating models.
-- Text ≥ 40 px, nothing off screen, one accent meaning.
+- Text at least 40 px (credits excepted), echo and meaningful lines at least 6 px, nothing off screen: labels, leaders
+  and readings stay inside the 5% safe area.
+- One accent, one meaning: red is the target.
 
 ## Pitfalls
 - Too dark to read: rim the subject and lift exposure on reading shots.
 - A sweep passing right in front of the lens blows out the frame: fade it near the camera.
 - Tiny stars flicker: keep them a little over a pixel and below the glow threshold.
+- Grey placeholder rectangles where a photo should be: a real public-domain photo in mono, or no frame at all.
+- A clean black void with no air: add haze, rain or a light shaft so it is a place.
+
+## Demo film
+A 50 s piece on a real deep-space dish tracking a distant probe at night. Render under `demo/` when built.
+
+| Time | Shot | Signature | What lands |
+|---|---|---|---|
+| 0-7 s | Black valley; a sweep surges across, hills and the dish exist behind it | sweep-reveal | the struck ring; the site's name scanned on |
+| 7-13 s | Low push on the dish; it turns to its target leaving line after-images, clank at the stop | motion-echo | the pointing angle, held 2 s |
+| 13-18 s | Tilt up: stars appear only behind the beam | section | the sky, no text |
+| 18-26 s | The dish pings; rings run out across the valley; three ranges flash, one per count | radial-ping | three distances counted |
+| 26-32 s | Track along the signal path from the dish into the sky in the accent | cause | the light-time to the probe |
+| 32-40 s | Same valley: a second sweep turns night into day, old labels wipe, new date scanned on | rewrite-time | both dates held 2 s |
+| 40-44 s | Near silence; the signal arrives; camera snaps in on the dish as it lights red | punchline | the signal strength |
+| 44-50 s | Echoes fade in light rain; pull back and up | breath | end card scanned on |
 
 ## Kit
 Kit: coming (templates/styles/dark-report/kit/).

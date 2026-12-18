@@ -30,21 +30,45 @@ Facts → **Heat model** → Shot line → Voice → **Scene** → Build → Rev
 - Deterministic noise (seeded by frame), no Math.random.
 
 ## The look
-- One palette per video (iron, or white-hot); brighter means warmer, always. Out-of-range values clip to the ends.
-- The scale is part of the story: wide for overview, narrow to reveal faint structure, locked when comparing.
-- Overlays white with a dark halo. The isotherm owns one green and means only "above the threshold".
-- Accent: pale green for the verdict. Red is never an accent here (in heat, red means warm); on Bit Explorer "you" is a
-  white ring with the word YOU.
-- The ordinary picture keeps natural colour and is never tinted to match.
-- Type: IBM Plex Mono for readings, scale ends and time stamp; Inter for labels; Noto Sans Devanagari / Noto Sans
-  Telugu for Indic. All ≥ 40 px; a meter's value beside its crosshair, labels on leader lines, scale and time stamp at
-  the frame edges.
+- **Essence.** Temperature is the picture. Every pixel is a reading mapped through one palette on one visible scale;
+  brighter always means warmer. It must look like a sensor: a coarse grid blown up, soft optics, noise that changes
+  every frame, faint column stripes, darker corners. Physics, not drama, decides what glows.
+- **What it is not.** It is not a glowing sci-fi display (no wireframes, no invented interface chrome; every overlay
+  is a real camera meter) and not a neon colour grade (no false colour without a scale beside it). It is also not a
+  chart: heat is never shown as bars or lines.
+- **Palette.** The iron ramp, `iron-0` (#000008, coldest) through `iron-3` (#981494) and `iron-5` (#f77914) up to
+  `iron-7` (#fffadc, hottest), is the only colour the heat image uses; out-of-range values clip to its ends. One
+  palette per video (iron, or white-hot instead), never both.
+- **The scale is part of the story**: wide span for an overview, narrow span to reveal faint structure, locked when
+  comparing. Its ends are always on screen whenever a number is.
+- **Overlays.** `overlay` (#ffffff) white with a dark halo: crosshairs, boxes, leader lines, 6 px at 1080p.
+- **Isotherm.** `isotherm` (#2bd14a) is outside the ramp and means only "above the threshold".
+- **The accent.** `accent` (#7dffa0), a pale green, is the verdict and means only that: one accent, one meaning. Red is
+  never an accent here (in heat, red means warm); "you" is a white ring with the word YOU.
+- **The ordinary picture** keeps natural colour and real light; it is never tinted to match.
+- **Type, sizes per role at 1080p.** The one big reading (the number of the shot): IBM Plex Mono 96-120 px, one
+  decimal, beside its crosshair. Meter values on secondary spots: IBM Plex Mono 48 px. Labels on leader lines: Inter
+  44-52 px. Scale ends and the time stamp at the frame edges: IBM Plex Mono 40 px. The "simulated" credit line: 24 px,
+  the only text under 40 px. Indic labels use Noto Sans Devanagari / Noto Sans Telugu at the label size.
+- **Composition.** The reading subject sits away from the scale bar (right edge) and the time stamp (bottom left);
+  a reading never covers the spot it measures; the subject fills at least half the frame.
 
 ## Motion
-- Scan lines cross at a steady mechanical pace (1-3 s) with a thin white edge.
-- Crosshairs collapse onto their point; numbers roll up from the ambient value and land; meters refresh a few times a
-  second, the read value is the measured median.
-- Heat moves like heat: plumes waver and rise, breath flickers, cooling is slow.
+- Scan lines cross at a steady mechanical pace, 1.5-2.5 s per frame width, with a thin white edge.
+- Crosshairs collapse onto their point in 0.3 s; numbers roll up from the ambient value for about 1 s and land; meters
+  refresh about 6 times a second, and the value held for reading is the median. A reading holds at least 2 s.
+- Span changes run over 2-3 s, never as a jump, so the structure appears to surface.
+- Heat moves like heat: plumes waver and rise, breath flickers, cooling takes seconds. The camera stays under 0.15 of
+  the frame a second outside the one crash; the frame never sits fully still, because the noise is always live.
+- Never moves: the scale bar, the time stamp, a locked comparison frame.
+
+## Sound
+- **Sync.** A scan sweep exactly as long as each scan line; a beep and a roll of ticks on each lock-on as the number
+  lands; a click on every span change; the two-tone alarm when the isotherm fires; a clack on the shutter.
+- **Mix.** Voice about 10 dB over the music; tones and foley over the music; music ducks about 8 dB under readings and
+  living sounds. The alarm or the verdict chord is the loudest moment; only one of them per scene.
+- **Silence.** 0.4 s of silence (the fan hum stays) before the isotherm alarm or the verdict; the first sound after it
+  is the hit.
 
 ## As a guest scene
 - A device guest: a phone, handheld camera or screen in the host's frame is held up to the subject; the camera pushes
@@ -56,12 +80,30 @@ Facts → **Heat model** → Shot line → Voice → **Scene** → Build → Rev
 - Numbers match colours: every value comes from the same temperature image that is coloured, with the scale visible.
 - Compare only on one locked scale.
 - No seeing through glass; shiny metal and glass reflect, they do not show their own temperature.
-- Text ≥ 40 px, nothing off screen, one accent meaning.
+- Text at least 40 px (the credit line excepted), meaningful lines at least 6 px, nothing off screen: meters, labels
+  and the scale stay inside the 5% safe area.
+- One accent, one meaning: pale green is the verdict.
 
 ## Pitfalls
 - Too clean reads as a render: noise, blur and the coarse grid are the look.
-- Fine railings and grilles make moiré: render finer and blur before shrinking.
+- Fine railings and grilles make moire: render finer and blur before shrinking.
 - A hot-spot marker that jumps between two equal spots: find it once and pin it to the object.
+- Smooth blobs on boxes: give the subject real structure (studs, pipes, fins) so the heat has somewhere to live.
+- A compare frame with dark rings before the heat arrives: start both frames already on the shared scale.
+- Thin hot features vanish at distance: frame closer, or read them with a box maximum.
+
+## Demo film
+A 40 s piece on one real house on a winter night, showing where its heat escapes. Render under `demo/` when built.
+
+| Time | Shot | Signature | What lands |
+|---|---|---|---|
+| 0-6 s | The house at dusk in natural colour, slow push; a scan line turns it to heat | scan-to-heat | outside air and roof readings, held 2 s |
+| 6-13 s | Inside, camera trucks along a wall past a fixed split; studs and a hot pipe cross into heat | travelling-split | the pipe's label on its leader at 10 s |
+| 13-18 s | Locked on the wall, span narrows from 30 °C to 6 °C; damp patch surfaces | reveal | the damp patch's temperature |
+| 18-24 s | Threshold written; silence; every leak above it turns isotherm green with the alarm | isotherm-alarm | three leaks counted, worst maximum held |
+| 24-28 s | Tilt over the roof ridge: the leaks are a pattern across the whole roof | context | the roof's span |
+| 28-36 s | Before and after insulation, one locked scale side by side; verdict border in pale green | same-scale | the difference in °C, held 2.5 s |
+| 36-40 s | Plume of warm air from the chimney drifts; scan back to the ordinary picture | breath | end on the plain house |
 
 ## Kit
 Kit: coming (templates/styles/heat-vision/kit/).

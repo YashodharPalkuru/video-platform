@@ -49,43 +49,43 @@
   "camera": {
     "establish": {
       "move": "drift",
-      "how": "Slow dolly with a fixed view while the first sweep crosses the landscape; the place exists only behind the beam"
+      "how": "A 6-8 s dolly with the view fixed, under 0.05 of the frame a second, while the first sweep crosses the landscape in about 4 s; the place exists only behind the beam, so the viewer feels the world is being surveyed, not shown"
     },
     "focus": {
       "move": "push",
-      "how": "Low, slow push onto the machine or object; its cold rim keeps the silhouette off the black"
+      "how": "Camera low near the ground, a 5 s push of about 15% onto the machine; its cold rim keeps the silhouette off the black, so the object feels heavy and present"
     },
     "reveal": {
       "move": "locked",
-      "how": "Locked frame, black, until the sweep passes and the subject is there, settling into echoes"
+      "how": "Locked black frame for at least 1 s, then the sweep passes in 2-3 s and the subject is there, settling into echoes over 2 s: the find arrives the way a searcher would find it"
     },
     "context": {
       "move": "pull",
-      "how": "Pull back and up; range rings spread out across the ground from the subject"
+      "how": "Pull back and up about twofold over 4 s; range rings spread across the ground from the subject every 1 s, so one object is shown inside the distance it covers"
     },
     "cause": {
       "move": "pan",
-      "how": "Track with the sweep or the signal from its source to its target, the echo trail marking the path"
+      "how": "Track with the signal from source to target at the sweep's own speed (at most 0.12 of the frame a second); the echo trail marks the path so the eye follows what reaches what"
     },
     "compare": {
       "move": "locked",
-      "how": "Two readings held still side by side, each written on by its own sweep"
+      "how": "Two readings held still side by side for at least 3 s, each written on by its own sweep 1 s apart, so the difference reads without motion"
     },
     "count": {
       "move": "locked",
-      "how": "Held frame; one radial ping per spoken number, each lighting one more target"
+      "how": "Held frame; one radial ping per spoken number, at least 0.6 s apart, each lighting one more target so every one can be counted; hold 2 s on the last"
     },
     "punchline": {
       "move": "crash",
-      "how": "The sweep hits the target and the camera snaps in with a struck metallic ring; the target lights in the accent"
+      "how": "Only when the sweep finds the target: the camera snaps in twofold in 0.3 s on a struck metal ring and the target lights in the accent; once a video"
     },
     "breath": {
       "move": "drift",
-      "how": "Echoes slowly fading in a nearly still frame, no new sweep"
+      "how": "Echoes fade for 3-5 s in a nearly still frame, no new sweep, ambience only, so the find can sink in"
     },
     "section": {
       "move": "tilt",
-      "how": "Tilt up to the night sky where stars appear only behind the beam, then down into the next space"
+      "how": "A 3 s tilt up to the night sky, stars appearing only behind the beam, then down into the next space: the sky between spaces says a new part begins"
     }
   },
   "feel": {
@@ -94,7 +94,7 @@
     "hold": 2,
     "zoom": "eased",
     "minLine": 6,
-    "notes": "The sweep surges on the beat with a steady drift underneath, so it never stops dead: its speed is the pulse. Echoes fade smoothly, nothing blinks. Machines move with weight and leave line after-images. Text is written on by a scan bar, never typed or popped."
+    "notes": "The sweep surges on the beat over a steady drift, so it never stops dead: each surge is an ease-out push of 0.4-0.6 s, and a full pass takes 2-4 s. Its speed is the pulse. A swept subject glows for about 0.5 s and its echoes fade over 4-6 s; nothing blinks. A reading holds at least 2 s after it is written. Machines move with weight (anticipation, a 1 s ease, a bump at the stop) and leave line after-images that fade in 1 s. Text is written on by a scan bar in 0.4-0.8 s, never typed or popped. On star shots the camera only translates."
   },
   "transitions": [
     {
@@ -115,9 +115,9 @@
     }
   ],
   "sound": {
-    "sfx": "An air surge per sweep push, a clean sonar ping with two quieter echoes panned with the sweep, a struck metal ring when the sweep meets the subject, motors, gear teeth and a heavy clank for machines, short beeps and hiss for signals",
-    "instruments": "Low strings and bowed vibraphone held long, a vibraphone pulse when the signal arrives, glockenspiel for stars, one bright chord at the turn",
-    "ambience": "Low slow wind, rain hiss or room tone, dropping away in space; at least two near-silences"
+    "sfx": "An air surge on each sweep push, a clean sonar ping with two quieter echoes panned with the sweep, a struck metal ring when the sweep meets the subject, motors, gear teeth and a heavy clank on each machine stop, short beeps and hiss for signals that clean up when the source improves",
+    "instruments": "Low strings and bowed vibraphone held long, a vibraphone pulse when the signal arrives, glockenspiel for stars, one bright chord at the turn. Voice about 10 dB over the music; leave the voice's range clear; the struck ring of the find is the loudest moment",
+    "ambience": "Low slow wind, rain hiss or room tone, dropping away to near silence in space; at least two near-silences per video, one just before the find (about 0.5 s, ambience only)"
   },
   "variation": [
     "the subject (a bridge, a dish, a dam, a rig, a lander, a ruin)",
@@ -131,9 +131,10 @@
     "A grey day left black: day must read as a lit grey",
     "A sweep passing right in front of the lens: fade it near the camera",
     "Flickering stars: keep them large enough and do not rotate the camera on star shots",
-    "Floating models with no ground contact, or two boxes standing in for a recognisable machine",
+    "Floating models with no ground contact, or two boxes standing in for a recognisable machine: keep ground and base in frame and draw the machine's recognisable parts from public-domain reference",
     "Gauges with invented numbers: label only sourced values",
-    "Readings under 40 px, or more than one accent element per frame"
+    "Readings under 40 px, or more than one accent element per frame: keep readings at 40 px or more and red on the target only",
+    "An empty grey picture frame in a quote or photo shot: use a real public-domain photo in mono, or drop the frame"
   ],
   "uses": [
     "scene",
@@ -157,7 +158,7 @@
         "reveal",
         "establish"
       ],
-      "how": "Black frame, a plane of light sweeps across, the subject exists behind it and settles into echoes"
+      "how": "0-1.5 s black with only wind; 1.5-4.5 s a plane of light sweeps left to right in three surges on the beat, the subject existing behind it; 4.5 s the struck ring as the front leaves its edge; 4.5-6.5 s the glow dies to cold echo lines and the first reading is scanned on beside it; hold 2 s"
     },
     {
       "id": "radial-ping",
@@ -166,7 +167,7 @@
         "count",
         "context"
       ],
-      "how": "The subject sends a ring of light across the ground and the range rings flash"
+      "how": "0-1 s the source alone, rimmed; 1 s a ping, and a ring of light runs out across the ground over 1.5 s; each range ring flashes as it is crossed, one per count, and its distance is scanned on; repeat up to three pings 1.2 s apart; last ring holds 2 s while the camera pulls back"
     },
     {
       "id": "rewrite-time",
@@ -175,7 +176,7 @@
         "compare",
         "reveal"
       ],
-      "how": "A second sweep replaces the old state in one shot and wipes its labels as it passes"
+      "how": "0-2 s the old state held, its date reading on screen; 2-5 s a second sweep crosses and behind it the new state appears while ahead of it the old one keeps fading; the old labels wipe as the front reaches them and the new date is scanned on at 5 s; hold 2 s on both dates"
     },
     {
       "id": "motion-echo",
@@ -184,7 +185,7 @@
         "cause",
         "focus"
       ],
-      "how": "The moving part leaves fading line after-images that record its path"
+      "how": "0-1 s the machine at rest with a 0.3 s anticipation; 1-4 s the part moves on a long ease, leaving a line after-image every 0.25 s that fades over 1 s; 4 s it bumps against its stop with a clank; the angle or travel reading lands as the after-images clear; hold 2 s"
     }
   ],
   "library": {
