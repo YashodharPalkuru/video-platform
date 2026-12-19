@@ -40,6 +40,9 @@ import {copyPreviews, draftFromExamplePrompt, draftFromVideoPrompt, talkPrompt, 
 import {bibleFile} from '../src/series/series';
 import {readConfig as readStudioConfig, setArchive} from '../src/studio/workspaces';
 import {Tools} from './studio-tools';
+import {StoreSync} from '../src/studio/storesync';
+import {importChannel} from '../src/store/import';
+import {openLocalStore} from '../src/store/local';
 import {readRecord, studioUrl} from '../src/youtube/record';
 import {authorizeUrl, clientFile, exchangeCode, loadClient, loadToken, pkce, revoke, saveToken, SCOPES} from '../src/youtube/auth';
 import {YouTubeApi} from '../src/youtube/api';
@@ -104,7 +107,15 @@ const WS_DIR = loaded.dir;
 applyAiKeys(WS_DIR);
 let WS = loaded.ws;
 const PLATFORM = WS.platform ? abs(WS_DIR, WS.platform) : PKG;
-const channels = () => WS.channels.map((c) => ({id: basename(abs(WS_DIR, c)), root: abs(WS_DIR, c)})).filter((c) => existsSync(c.root));
+// workspace.yaml `store: true`: channels are the store's cache folders, kept in step with the store (src/studio/storesync.ts).
+const SYNC = WS.store ? new StoreSync({stores: openLocalStore()}) : undefined;
+const channelRoot = (c: string) => (SYNC ? SYNC.root(basename(abs(WS_DIR, c))) : abs(WS_DIR, c));
+if (SYNC) {
+  console.log(`vp studio: channels from the store (${SYNC.cache}, holder ${SYNC.holder})`);
+  await SYNC.prepare(WS.channels.map((c) => basename(abs(WS_DIR, c))));
+  SYNC.start();
+}
+const channels = () => WS.channels.map((c) => ({id: basename(abs(WS_DIR, c)), root: channelRoot(c)})).filter((c) => existsSync(c.root));
 class HttpError extends Error { constructor(public code: number, msg: string) { super(msg); } }
 const channelById = (id: string) => {
   const c = channels().find((x) => x.id === id);
@@ -196,6 +207,8 @@ const chat = new StudioChat({
   run: (c, tool, only) => tools.start({...c, label: runsOf(c.slug, only)[tool].label, args: runsOf(c.slug, only)[tool].args}).id,
   steps: (c) => { try { return railOf(c.root, c.ch, c.slug).map((s) => ({id: s.id, name: s.name, state: s.stale ? 'stale' : s.state})); } catch { return undefined; } },
   model: (c) => { const m = readModels(c.root).chat; return process.env.STUDIO_CLAUDE_MODEL || (m === 'account' ? undefined : m.replace(/^claude:/, '')); },
+  onStart: (c) => { void SYNC?.open(c.channel, c.slug); },
+  onEnd: (c) => { void SYNC?.save(c.channel, c.slug, 'claude'); },
 });
 /** Claude for one-off drafts (new channel, instructions): the chat's model, read-only. */
 const claudeRun = (root?: string) => {
@@ -276,6 +289,7 @@ const auditStep = (c: Ctx, j: {id: string; label: string; status: string; log: s
 /** When a tool the owner started finishes, Claude hears about it and carries on (voice made → images, upload done → Shorts). */
 const tools = new Tools({platform: PLATFORM, onDone: (j, root, ch) => {
   const id = channels().find((c) => c.root === root)?.id;
+  if (id && SYNC) void SYNC.save(id, j.slug === CHANNEL_JOBS ? undefined : j.slug, 'tool');
   if (!id || j.slug === CHANNEL_JOBS) return;
   const c: Ctx = {channel: id, root, ch, slug: j.slug};
   if (auditStep(c, j)) return;
@@ -361,6 +375,10 @@ const styleSummary = (e: {id: string; spec: Style; problems: string[]}, a?: Styl
 });
 /** Jobs a channel panel starts (no video): kept under this name in out/studio/jobs/. */
 const CHANNEL_JOBS = '_channel';
+// A job on a video takes its lease first (the push after it needs it).
+if (SYNC) { const start = tools.start.bind(tools); tools.start = (o) => { if (o.slug !== CHANNEL_JOBS) void SYNC.open(o.channel, o.slug); return start(o); }; }
+/** Push what is open and give the leases back before the process ends (at most 15 s: launchd waits 20). */
+const closeStore = () => (SYNC ? Promise.race([SYNC.close(), new Promise((r) => setTimeout(r, 15_000))]) : Promise.resolve());
 /** Jobs started from a module panel: when they end Claude gets a note, not a turn (a dry run should not spend plan quota). */
 const QUIET = new Set<string>();
 const files = (root: string, ch: Channel, slug: string) => {
@@ -940,6 +958,10 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
     if (typeof b.brief === 'string' && b.brief.trim()) writeFileSync(join(dir, 'brief.md'), `# What the owner said about this channel\n\n${b.brief.trim().slice(0, 20000)}\n`);
     const g = (...x: string[]) => spawnSync('git', x, {cwd: dir, stdio: 'ignore'}).status === 0;
     const git = g('init', '-q') && g('add', '-A') && g('commit', '-q', '-m', `New channel: ${a.data.name} (video-platform ${platformPins(PLATFORM).vp_version})`);
+    // On the store: the new channel goes into the store and the studio works on its cache folder, like the others.
+    if (SYNC) {
+      try { await importChannel({repo: dir, ch: folder, stores: SYNC.stores}); await SYNC.prepare([folder]); } catch (e) { throw new HttpError(500, `channel made in ${dir}, but not put in the store: ${(e as Error).message}`); }
+    }
     WS = {...WS, channels: [...WS.channels, folder]};
     // Started on one channel repo: its parent folder becomes a workspace now, so both channels are there after a restart.
     writeFileSync(join(WS_DIR, WORKSPACE_FILE), workspaceYaml(WS));
@@ -1157,6 +1179,7 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       if (!SLUG.test(slug)) throw new HttpError(400, 'bad video name');
       if (!existsSync(join(root, ch.paths.videos, slug))) throw new HttpError(404, `no video ${slug}`);
       const c: Ctx = {channel: parts[2], root, ch, slug};
+      if (!parts[5] && req.method === 'GET') void SYNC?.open(parts[2], slug);
       if (!parts[5] && req.method === 'GET') return send(res, 200, {...videoView(parts[2], root, ch, slug), panels: panelsFor(pctx(slug), 'video')});
       if (parts[5] === 'panels' && parts[6] && parts[7] && req.method === 'GET') return send(res, 200, await panelView(pctx(slug), parts[6], parts[7]));
       if (parts[5] === 'panel-action' && req.method === 'POST') {
@@ -1352,11 +1375,11 @@ function quit(how: 'restart' | 'stop') {
     const out = createWriteStream(log, {flags: 'a'});
     out.on('open', (fd) => {
       spawn('/bin/sh', ['-c', 'sleep 2; exec "$0" "$@"', process.execPath, process.env.VP_BIN ?? fileURLToPath(new URL('./vp.mjs', import.meta.url)), 'studio', ...args], {detached: true, stdio: ['ignore', fd, fd], cwd: process.cwd(), env: process.env}).unref();
-      server.close(); setTimeout(() => process.exit(0), 500);
+      server.close(); void closeStore().then(() => setTimeout(() => process.exit(0), 500));
     });
     return;
   }
   server.close();
-  setTimeout(() => process.exit(how === 'restart' ? RESTART_CODE : 0), 500);
+  void closeStore().then(() => setTimeout(() => process.exit(how === 'restart' ? RESTART_CODE : 0), 500));
 }
-for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => { console.log(`vp studio: ${sig}, stopping`); server.close(); setTimeout(() => process.exit(0), 1500); });
+for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => { console.log(`vp studio: ${sig}, stopping`); server.close(); void closeStore().then(() => setTimeout(() => process.exit(0), 1500)); });

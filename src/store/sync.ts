@@ -187,7 +187,9 @@ export const releaseLease = async (s: Stores, ch: string, slug: string, holder: 
 
 export type SyncOpts = {cache?: string; ch: string; video?: string; holder: string; now?: number;
   /** The channel folder itself, instead of <cache>/<ch> (vp import reads a channel repo in place). */
-  dir?: string};
+  dir?: string;
+  /** Only the channel's own files (playbook, ledger …), none of any video's (no lease needed). */
+  channelOnly?: boolean};
 export type PullOpts = SyncOpts & {steal?: 'expired' | 'force'; force?: boolean};
 export type PullResult = {dir: string; written: string[]; same: number; removed: string[]; lease?: string};
 
@@ -290,6 +292,7 @@ export const syncStatus = (o: SyncOpts): SyncStatus => {
     if (rel === MANIFEST || rel === SYNC_LOCK || rel === GENERATED) continue;
     if (o.video && !inVideo(rel, o.video)) continue;
     const t = fileTarget(o.ch, rel);
+    if (o.channelOnly && t.sync && t.slug) continue;
     if (!t.sync) { if (t.why === 'unmapped' || t.why === 'unsafe' || t.rule?.pattern === '**') st.unmapped.push(rel); else st.notSynced++; continue; }
     const sha = sha256(readFileSync(localFile(dir, rel)));
     if (generated[rel] === sha && !m.files[rel]) { st.notSynced++; continue; } // written by vp store runtime, unchanged
@@ -301,6 +304,7 @@ export const syncStatus = (o: SyncOpts): SyncStatus => {
   for (const rel of Object.keys(m.files)) {
     if (seen.has(rel) || (o.video && !inVideo(rel, o.video))) continue;
     const t = fileTarget(o.ch, rel);
+    if (t.sync && o.channelOnly && t.slug) continue;
     if (t.sync) st.changes.push({rel, kind: 'delete', target: t});
   }
   return st;

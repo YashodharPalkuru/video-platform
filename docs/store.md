@@ -8,7 +8,7 @@ repository. Phase 1 keeps it in files on the Mac. Phase 2 moves it to AWS behind
 | Code | `src/store`: `types.ts` (interfaces), `local.ts` (local adapters), `model.ts` (data model, file map, version helpers) |
 | Root | `VP_STORE_DIR`, default `~/StudioData` |
 | Commands | `vp pull`, `vp push`, `vp store init / status / verify / plan / lease` |
-| Used by | Only these commands so far. The studio (step 6) and the import of channel repos (step 5) come next. |
+| Used by | `vp pull` / `vp push` / `vp import` / `vp store`, and the studio when workspace.yaml has `store: true` |
 
 ## Two stores
 
@@ -308,3 +308,21 @@ Same `DocStore` and `BlobStore` interfaces, new adapters through the AWS SDK; ca
 
 The contract suite (`test/store-contract.ts`) runs against each adapter. The Mac stays the only writer until
 phase 2; a second computer writing at the same time needs it.
+
+## The studio on the store
+
+`store: true` in workspace.yaml switches the studio from the channel repos to the store (one line; remove it to go
+back). Each channel in `channels` is then `~/StudioCache/<id>` (`VP_CACHE_DIR`), kept in step with `~/StudioData`
+(`VP_STORE_DIR`) by `src/studio/storesync.ts`, as the studio's holder (`VP_HOLDER`, default user@host):
+
+| When | The studio |
+|---|---|
+| it starts | pulls every channel and gives it the platform runtime; a channel with unpushed edits is left as it is |
+| a video is opened, a job starts on it, or Claude starts an answer | takes the video's lease (and pulls it when the lease is new) |
+| a job ends, or Claude's answer ends | pushes the video's changes and the channel's own files (playbook, ledger …); keeps the lease |
+| every 15 min | renews the leases in use; a video idle for 30 min is pushed and its lease given back |
+| it stops (page, launchd, Ctrl-C) | pushes every open video and gives the leases back (at most 15 s) |
+| a new channel is made | puts it in the store (`vp import`) and works on its cache folder like the others |
+
+A video someone else holds is not pushed: the studio's edits stay in the cache (logged) until the lease comes back.
+One operation at a time per channel; errors are logged in the studio log and never stop the studio.
