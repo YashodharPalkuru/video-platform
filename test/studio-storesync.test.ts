@@ -185,3 +185,21 @@ test('studio store: workspace.yaml store flag', () => {
   assert.equal(Workspace.parse({version: 1, channels: ['a'], store: true}).store, true);
   assert.equal(existsSync(join(process.cwd(), 'src', 'studio', 'storesync.ts')), true);
 });
+
+test('studio store: a new channel written straight into its cache folder (no git) goes into the store and stays clean', async () => {
+  const e = await setup();
+  try {
+    const {importChannel} = await import('../src/store/import');
+    const {syncStatus} = await import('../src/store/sync');
+    const dir = e.sync.root('fresh');
+    write(dir, 'channel.yaml', 'name: fresh\nlanguages: [en]\n');
+    write(dir, 'CLAUDE.md', '# Fresh\n');
+    await importChannel({repo: dir, ch: 'fresh', stores: e.s});
+    await e.sync.prepare(['fresh']);
+    assert.equal(existsSync(join(dir, '.git')), false);
+    assert.equal(readFileSync(join(dir, 'channel.yaml'), 'utf8'), 'name: fresh\nlanguages: [en]\n');
+    const st = syncStatus({cache: join(e.root, 'cache'), ch: 'fresh', holder: 'studio@mac'});
+    assert.deepEqual(st.changes, []);
+    assert.ok(await e.s.docs.get(keys.channel('fresh').pk, keys.channel('fresh').sk));
+  } finally { e.cleanup(); }
+});
