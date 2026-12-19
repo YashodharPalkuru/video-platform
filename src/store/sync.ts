@@ -15,6 +15,7 @@ import {homedir, hostname, userInfo} from 'node:os';
 import {dirname, join, relative, sep} from 'node:path';
 import {currentVersion, keys, mapPath, newVersion, type FileRule, type HeadInit, type HeadKey} from './model';
 import {pidAlive} from '../queue/store';
+import {GENERATED, readGenerated} from './runtime';
 import {ConditionFailed, isConditionFailed, type Item, type Stores} from './types';
 
 export const cacheRoot = (env: NodeJS.ProcessEnv = process.env) => env.VP_CACHE_DIR || join(homedir(), 'StudioCache');
@@ -53,7 +54,7 @@ export type FileTarget =
 /** Where a channel-folder file lives in the store (or why it does not). rel uses "/" on every system. */
 export const fileTarget = (ch: string, relPath: string): FileTarget => {
   const rel = relPath.split(sep).join('/');
-  if (rel.split('/').some((p) => p === '..' || p === '' || p === '.') || rel === MANIFEST || rel === SYNC_LOCK) return {sync: false, rel, why: 'unsafe'};
+  if (rel.split('/').some((p) => p === '..' || p === '' || p === '.') || rel === MANIFEST || rel === SYNC_LOCK || rel === GENERATED) return {sync: false, rel, why: 'unsafe'};
   const m = mapPath(rel);
   if (!m) return {sync: false, rel, why: 'unmapped'};
   if (NOT_SYNCED.has(m.rule.item)) return {sync: false, rel, rule: m.rule, why: 'not-synced'};
@@ -274,13 +275,15 @@ export const syncStatus = (o: SyncOpts): SyncStatus => {
   const m = readManifest(dir, o.ch);
   const st: SyncStatus = {dir, changes: [], unchanged: 0, unmapped: [], notSynced: 0};
   const seen = new Set<string>();
+  const generated = readGenerated(dir);
   for (const rel of walkFiles(dir)) {
-    if (rel === MANIFEST || rel === SYNC_LOCK) continue;
+    if (rel === MANIFEST || rel === SYNC_LOCK || rel === GENERATED) continue;
     if (o.video && !inVideo(rel, o.video)) continue;
     const t = fileTarget(o.ch, rel);
     if (!t.sync) { if (t.why === 'unmapped' || t.why === 'unsafe') st.unmapped.push(rel); else st.notSynced++; continue; }
-    seen.add(rel);
     const sha = sha256(readFileSync(localFile(dir, rel)));
+    if (generated[rel] === sha && !m.files[rel]) { st.notSynced++; continue; } // written by vp store runtime, unchanged
+    seen.add(rel);
     const base = m.files[rel];
     if (base?.sha256 === sha) st.unchanged++;
     else st.changes.push({rel, kind: base ? 'edit' : 'new', target: t, sha256: sha});

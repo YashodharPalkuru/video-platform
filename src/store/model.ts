@@ -251,6 +251,11 @@ export type FileRule = {pattern: string; item: Placement; kind?: string; note: s
  * <id>, <n>: one path segment; *: any name in one folder; **: anything below.
  */
 export const FILE_MAP: FileRule[] = [
+  // --- anywhere: installs and caches never sync ---
+  {pattern: 'node_modules/**', item: 'local', note: ''},
+  {pattern: '**/node_modules/**', item: 'local', note: ''},
+  {pattern: '**/.DS_Store', item: 'never', note: ''},
+  {pattern: '**/__pycache__/**', item: 'never', note: 'Python cache'},
   // --- per video: videos/<slug>/ ---
   {pattern: 'videos/<slug>/video.json', item: 'Video', note: 'series, episode, dropped, done: Video attributes'},
   {pattern: 'videos/<slug>/archived.json', item: 'Video', note: 'status archived + its record in extra'},
@@ -294,7 +299,6 @@ export const FILE_MAP: FileRule[] = [
   {pattern: 'videos/<slug>/audit/**', item: 'Artifact', kind: 'audit', note: 'key = round + file; sheets in blobs'},
   {pattern: 'videos/<slug>/look/**', item: 'Artifact', kind: 'look-study', note: 'look trials: frames, demo clips, scripts'},
   {pattern: 'videos/<slug>/music/**', item: 'Artifact', kind: 'music-preview', note: 'track previews; same bytes as the channel library are stored once'},
-  {pattern: '**/__pycache__/**', item: 'never', note: 'Python cache'},
   {pattern: 'videos/<slug>/**', item: 'Artifact', kind: 'file', note: 'anything else in a video folder, key = its path (kept, never lost)'},
   // --- out/: renders and working files stay on the Mac ---
   {pattern: 'out/studio/chat/<slug>.json', item: 'Message', note: 'the video chat (today git-ignored, so not backed up): one Message per turn'},
@@ -321,7 +325,8 @@ export const FILE_MAP: FileRule[] = [
   {pattern: 'ledger/**', item: 'CostEntry', note: 'one item per jsonl line'},
   {pattern: 'scenes/**', item: 'Doc', kind: 'scene-code', note: 'channel scene code (a Remotion project) until the platform owns it'},
   // --- made by the platform (step 4), so not stored ---
-  {pattern: 'remotion/**', item: 'generated', note: 'Remotion entry + registry, written by the platform'},
+  {pattern: 'remotion/registry.*', item: 'Doc', kind: 'registry-code', note: 'the channel\'s component registry (the template one is written by the platform when none is stored)'},
+  {pattern: 'remotion/**', item: 'generated', note: 'Remotion entry (and sample), written by the platform from channel.yaml'},
   {pattern: 'CLAUDE.md', item: 'generated', note: ''},
   {pattern: 'README.md', item: 'generated', note: ''},
   {pattern: 'package.json', item: 'generated', note: ''},
@@ -329,12 +334,9 @@ export const FILE_MAP: FileRule[] = [
   {pattern: 'tsconfig.json', item: 'generated', note: ''},
   {pattern: '.npmrc', item: 'generated', note: ''},
   {pattern: '.gitignore', item: 'generated', note: ''},
-  {pattern: 'node_modules/**', item: 'local', note: ''},
-  {pattern: '**/node_modules/**', item: 'local', note: ''},
   {pattern: '.env.example', item: 'generated', note: ''},
   {pattern: '.env', item: 'never', note: 'secrets: never stored (Keychain in the Mac app)'},
   {pattern: '.env.*', item: 'never', note: 'secrets'},
-  {pattern: '**/.DS_Store', item: 'never', note: ''},
   {pattern: '**/*.log', item: 'local', note: ''},
 ];
 
