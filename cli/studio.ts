@@ -928,7 +928,8 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
     const st = claudeNow(!!url.searchParams.get('fresh'));
     const others = (['codex', 'agy'] as const).map((id) => agentStatus(id, WS_DIR));
     const py = existsSync(join(process.env.VP_EXPLAINER_VENV ?? join(process.env.HOME ?? '', '.cache', 'video-platform', 'explainer-py'), 'bin', 'python'));
-    return send(res, 200, {checks: [...machineChecks(st), ...agentChecks(others),
+    // On the store a channel gets the platform by links: the GitHub Packages token (for installing it into a repo) is not needed.
+    return send(res, 200, {checks: [...machineChecks(st).filter((k) => !(SYNC && k.id === 'packages-token')), ...agentChecks(others),
       (() => { const d = dictationStatus(); return {id: 'dictation', label: 'Dictation (speech-to-text on this computer, whisper.cpp)', ok: d.ready, required: false, detail: d.ready ? 'large-v3-turbo' : undefined, ...(d.ready ? {} : {fix: d.fix, command: d.command})}; })(),
       {id: 'explainer', label: 'Render engine (Python with Pillow)', ok: py || !!process.env.VP_PYTHON, required: true, ...(py ? {} : {fix: 'Run once in a terminal', command: 'vp explainer setup'})},
       ...scenesChecks(channels().flatMap((c) => { try { const ch = loadChannelAt(c.root); return [{name: ch.name, root: c.root, scenes: scenesState(scenesDir(c.root, ch))}]; } catch { return []; } }))],
