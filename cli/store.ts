@@ -1,8 +1,8 @@
 /**
  * The local store (src/store, docs/store.md).
- *   vp pull <ch> [video] [--steal] [--yes] [--force]      current versions -> ~/StudioCache/<ch>/ (VP_CACHE_DIR); takes the video's lease
+ *   vp pull <ch> [video] [--steal] [--yes] [--force] [--no-runtime]      current versions -> ~/StudioCache/<ch>/ (VP_CACHE_DIR); takes the video's lease
  *   vp push <ch> [video] [--by owner|claude|tool] [--keep] [--dry-run]   changed files -> new versions; gives the lease back
- *   vp store init | status [ch] | verify | plan <channel-dir> [--json] | lease <ch> <video> --renew|--release
+ *   vp store init | status [ch] | verify | plan <channel-dir> [--json] | runtime <channel-folder> | lease <ch> <video> --renew|--release
  * Store root: VP_STORE_DIR (default ~/StudioData). Holder: VP_HOLDER (default user@host). created_by: --by or VP_CREATED_BY.
  */
 import {createInterface} from 'node:readline/promises';
@@ -10,6 +10,9 @@ import {initStore, planImport, storeStatus, verifyStore} from '../src/store/admi
 import {openLocalStore} from '../src/store/local';
 import {acquireLease, cacheRoot, holderId, leaseState, pull, push, releaseLease, renewLease, syncStatus} from '../src/store/sync';
 import {keys} from '../src/store/model';
+import {existsSync} from 'node:fs';
+import {join} from 'node:path';
+import {ensureRuntime} from '../src/store/runtime';
 
 const args = process.argv.slice(2);
 const flag = (k: string) => args.includes(`--${k}`);
@@ -49,6 +52,10 @@ switch (sub) {
     }
     const r = await pull(s, {ch, video, holder, steal, force: flag('force')});
     console.log(`pulled ${ch}${video ? `/${video}` : ''} -> ${r.dir}: ${r.written.length} written, ${r.same} unchanged, ${r.removed.length} removed${r.lease ? `; lease until ${r.lease}` : ''}`);
+    if (!flag('no-runtime') && existsSync(join(r.dir, 'channel.yaml'))) {
+      const rt = ensureRuntime(r.dir);
+      if (rt.mode === 'platform') console.log(`runtime: platform packages and Remotion entry (${rt.wrote.join(', ')})`);
+    }
     break;
   }
   case 'push': {
@@ -101,6 +108,13 @@ switch (sub) {
     for (const u of p.unmapped) console.log(`unmapped: ${u.path}`);
     break;
   }
+  case 'runtime': {
+    const [dir] = rest;
+    if (!dir) usage('usage: vp store runtime <channel-folder>');
+    const rt = ensureRuntime(dir);
+    console.log(rt.mode === 'repo' ? `${dir} has its own node_modules: left as it is` : `runtime ready in ${dir}: ${rt.wrote.join(', ')}`);
+    break;
+  }
   case 'lease': {
     const [ch, video] = rest;
     if (!ch || !video || (!flag('renew') && !flag('release') && !flag('take'))) usage('usage: vp store lease <channel> <video> --take|--renew|--release');
@@ -110,5 +124,5 @@ switch (sub) {
     break;
   }
   default:
-    usage('usage: vp store init | status [ch] | verify | plan <channel-dir> [--json] | lease <ch> <video> --take|--renew|--release');
+    usage('usage: vp store init | status [ch] | verify | plan <channel-dir> [--json] | runtime <channel-folder> | lease <ch> <video> --take|--renew|--release');
 }

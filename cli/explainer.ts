@@ -54,6 +54,8 @@ import {snapCuts, onBeatShare, type BeatGrid} from '../src/beats/grid';
 import {agentBin} from '../src/agents/setup';
 import {platformRoot} from '../src/scaffold/channel';
 import {browserReady, ensureScenes, scenesDir} from '../src/scaffold/scenes';
+import {RUNTIME_MARK} from '../src/store/runtime';
+import {renderSceneSequence} from './scene-runtime';
 
 const argv = process.argv.slice(2);
 const [sub, ...rest] = argv;
@@ -334,7 +336,9 @@ switch (sub) {
     const proj = scenesDir(process.cwd(), ch);
     if (!existsSync(join(proj, 'package.json'))) die(`no Remotion project at ${proj} (package.json): vp scenes setup makes one, or set explainer.scenes in channel.yaml`);
     const bin = join(proj, 'node_modules', '.bin', process.platform === 'win32' ? 'remotion.cmd' : 'remotion');
-    if (!existsSync(bin)) die(`Remotion is not installed in ${proj}: vp scenes setup`);
+    // A channel folder from the store (vp pull) has the scene code but no install: render with the platform's Remotion.
+    const platformRuntime = !existsSync(bin) && existsSync(join(proj, 'node_modules', RUNTIME_MARK));
+    if (!existsSync(bin) && !platformRuntime) die(`Remotion is not installed in ${proj}: vp scenes setup`);
     if (!browserReady(proj)) console.log("Remotion's browser is not downloaded yet: this first render downloads it (about 460 MB). vp scenes setup does it ahead.");
     const entry = ['src/index.ts', 'src/index.tsx', 'src/index.js'].find((e) => existsSync(join(proj, e))) ?? die(`no src/index.ts in ${proj}`);
     const times = new Map((readJson(f.times) as [string, number, number][]).map(([id, a, b]) => [id, [a, b] as const]));
@@ -360,7 +364,9 @@ switch (sub) {
       const out = resolve(f.dir, 'scenes', sh.scene!), tmp = `${out}-rendering`;
       rmSync(tmp, {recursive: true, force: true});
       console.log(`== ${sh.scene}${sh.library ? ` = ${sh.library.scene}` : ''} (shot ${sh.id}, ${duration.toFixed(1)} s)`);
-      const r = spawnSync(bin, ['render', entry, comp, tmp, '--sequence', '--image-format=png', '--gl=angle', '--concurrency=4', `--props=${JSON.stringify(props)}`], {cwd: proj, stdio: 'inherit'});
+      const r = platformRuntime
+        ? await renderSceneSequence({proj, entry, comp, outDir: tmp, props}).then(() => ({status: 0}), (e) => { console.error(String(e?.message ?? e)); return {status: 1}; })
+        : spawnSync(bin, ['render', entry, comp, tmp, '--sequence', '--image-format=png', '--gl=angle', '--concurrency=4', `--props=${JSON.stringify(props)}`], {cwd: proj, stdio: 'inherit'});
       if (r.status !== 0) { rmSync(tmp, {recursive: true, force: true}); die(`Remotion could not render ${sh.scene} (exit ${r.status})`); }
       // Swap in only when the whole render worked: a stopped render keeps the old frames.
       rmSync(out, {recursive: true, force: true});

@@ -82,6 +82,10 @@ every rule.
 
 | Path | Stored as | Kind | Note |
 |---|---|---|---|
+| `node_modules/**` | local |  |  |
+| `**/node_modules/**` | local |  |  |
+| `**/.DS_Store` | never |  |  |
+| `**/__pycache__/**` | never |  | Python cache |
 | `videos/<slug>/video.json` | Video |  | series, episode, dropped, done: Video attributes |
 | `videos/<slug>/archived.json` | Video |  | status archived + its record in extra |
 | `videos/<slug>/brief.md` | Artifact | brief |  |
@@ -124,7 +128,6 @@ every rule.
 | `videos/<slug>/audit/**` | Artifact | audit | key = round + file; sheets in blobs |
 | `videos/<slug>/look/**` | Artifact | look-study | look trials: frames, demo clips, scripts |
 | `videos/<slug>/music/**` | Artifact | music-preview | track previews; same bytes as the channel library are stored once |
-| `**/__pycache__/**` | never |  | Python cache |
 | `videos/<slug>/**` | Artifact | file | anything else in a video folder, key = its path (kept, never lost) |
 | `out/studio/chat/<slug>.json` | Message |  | the video chat (today git-ignored, so not backed up): one Message per turn |
 | `out/queue/**` | Job |  | queue.json + jobs/*.json; logs stay local |
@@ -148,7 +151,8 @@ every rule.
 | `series/<id>/bible.md` | Doc | series-bible | key = series id |
 | `ledger/**` | CostEntry |  | one item per jsonl line |
 | `scenes/**` | Doc | scene-code | channel scene code (a Remotion project) until the platform owns it |
-| `remotion/**` | generated |  | Remotion entry + registry, written by the platform |
+| `remotion/registry.*` | Doc | registry-code | the channel's component registry (the template one is written by the platform when none is stored) |
+| `remotion/**` | generated |  | Remotion entry (and sample), written by the platform from channel.yaml |
 | `CLAUDE.md` | generated |  |  |
 | `README.md` | generated |  |  |
 | `package.json` | generated |  |  |
@@ -156,12 +160,9 @@ every rule.
 | `tsconfig.json` | generated |  |  |
 | `.npmrc` | generated |  |  |
 | `.gitignore` | generated |  |  |
-| `node_modules/**` | local |  |  |
-| `**/node_modules/**` | local |  |  |
 | `.env.example` | generated |  |  |
 | `.env` | never |  | secrets: never stored (Keychain in the Mac app) |
 | `.env.*` | never |  | secrets |
-| `**/.DS_Store` | never |  |  |
 | `**/*.log` | local |  |  |
 
 ## Sync: `vp pull` / `vp push`
@@ -197,6 +198,33 @@ Rules:
 - A pull checks for unpushed edits before it takes the lease: a refused pull takes nobody's lease.
 - A deleted file marks its head `deleted_at` (versions stay); the next pull removes the file. Writing it again brings it back.
 - Text files are stored as text (inline up to 334 KB); everything else is a blob.
+
+## Runtime: rendering a pulled channel
+
+A pulled channel folder has no install of its own. `vp pull` (or `vp store runtime <folder>`) gives it the platform's:
+
+| Written | What | Stored? |
+|---|---|---|
+| `package.json` | `{"type": "module"}` only, no dependencies | generated |
+| `node_modules/` | links to the platform's packages + a shim of the platform (`@studio/video-platform` -> this checkout's `src`); marked `node_modules/.vp-runtime` | local |
+| `remotion/index.tsx` | the template entry with the channel's `languages` (`vp create-channel` writes the same text) | generated |
+| `remotion/registry.tsx` | the template registry, only when the channel stored none | stored when the channel has its own |
+| `scenes/node_modules/` | the same links, for a channel's `scenes/` project (its code is stored) | local |
+
+A folder with its own installed `node_modules` (a channel repo) is left as it is. `vp explainer scenes` renders a scene
+project without its own Remotion through the platform's bundler and renderer (`cli/scene-runtime.ts`), with the same
+`element-NNN.png` frames.
+
+Scene libraries the platform added for this (exact pins, the versions the scene projects use): `three` 0.169.0,
+`@react-three/fiber` 8.18.0, `@remotion/three` 4.0.549. `@react-three/postprocessing` and `postprocessing` are listed
+in a scene project's package.json but no scene imports them, so they were not added.
+
+Proof (a copy of the largest channel, loaded into a temp store and pulled into a temp cache):
+
+| Render | Channel repo copy (own install) | Pulled folder (platform runtime) |
+|---|---|---|
+| `vp render hello --draft` (720p) | 6.0 s video | byte-identical mp4 |
+| 3D scene `n1943`, 120 frames, 1080p | `remotion render … --sequence` | 116/120 frames byte-identical; PSNR min 116 dB, SSIM 1.000000 |
 
 ## What is stored: one channel measured
 
