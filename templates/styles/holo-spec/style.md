@@ -73,3 +73,14 @@ leaves by scan-erasing top to bottom into the host's next shot. Keep the host's 
 
 ## Kit
 Kit: coming (templates/styles/holo-spec/kit/).
+
+## Demo film
+
+One survey drone, 29 s, the same wireframe model in every shot. Rendered with sound under demo/holo-spec.mp4 (built from the kit's ShowcaseStyleDemo story).
+
+- 0-4.8 s: hud-scan: the drone scans in on the projector
+- 4.8-9.7 s: target-lock: parts lock 0/4 to 4/4, a spec card per part
+- 9.7-14.8 s: local-explode: the battery cells lift out of the shell, why 34 minutes
+- 14.8-18.9 s: spec-panels: speed and range panels slide in beside the model
+- 18.9-23.3 s: rolling-value: top speed rolls to 68 km/h, the model docks small
+- 23.3-28.8 s: version-swap: version 3 erases, version 4 scans in, each spec rolls to its new value

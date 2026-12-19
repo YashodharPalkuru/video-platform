@@ -81,3 +81,12 @@ turning the page to the host's next shot.
 - `ink-count`: one held panel, items inking in on each number, the total lettered last.
 
 Every lettered word, count or caption stays still for at least `feel.hold` seconds before the next pop.
+
+## Demo film
+
+Why your phone gets warm, 21 s, one presenter and one phone throughout. Rendered with sound under demo/comic.mp4 (built from the kit's ShowcaseStyleDemo story).
+
+- 0-5.8 s: reading-row page: plug in, power rushes into the cell, HOT! lands in the tilted panel; push join
+- 5.8-10.8 s: side-by-side: fast charger 45 W next to old charger 5 W, 9x THE POWER lettered in red; whip join
+- 10.8-15.8 s: ink-count: charger, cell, chip, phone ink in on their numbers, ALL OF IT WARMS; match join
+- 15.8-21.3 s: big-word: the presenter points, 1 IN 10 lands in the burst, watts lost as heat while it charges
