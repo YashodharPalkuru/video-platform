@@ -17,7 +17,7 @@
  */
 import {createHash} from 'node:crypto';
 import {z} from 'zod';
-import {isConditionFailed, SHA256, SPILL_BYTES, type Item, type Stores} from './types';
+import {ConditionFailed, isConditionFailed, SHA256, SPILL_BYTES, type Item, type Stores} from './types';
 
 // ---------- key parts ----------
 
@@ -71,8 +71,10 @@ const Head = {
   sha256: Sha,
   bytes: z.number().int().min(0),
   updated_at: Iso,
-  /** Where it came from in a channel repo (import, step 5), e.g. videos/<slug>/story.md. */
+  /** Its file in a channel folder, e.g. videos/<slug>/story.md: where vp pull writes it. */
   path: z.string().optional(),
+  /** Deleted by a vp push (the versions stay); vp pull removes the file. */
+  deleted_at: Iso.optional(),
 };
 
 export const Channel = z.object({...Key, type: z.literal('Channel'), ch: z.string().regex(SEG), title: z.string(),
@@ -149,7 +151,9 @@ export type ItemType = keyof typeof ITEM_SCHEMAS;
 /** Text this size or less is kept inline in its version item; the rest (and all binary) goes to the BlobStore. */
 export const INLINE_MAX = SPILL_BYTES - 16 * 1024;
 
-export type VersionMeta = {created_by: z.infer<typeof CreatedBy>; job_id?: string; parent?: number; note?: string; media_type?: string; at?: string};
+export type VersionMeta = {created_by: z.infer<typeof CreatedBy>; job_id?: string; parent?: number; note?: string; media_type?: string; at?: string;
+  /** Refuse (ConditionFailed) unless the head is at this version now (0 = no head, or a deleted one). For sync pushes. */
+  expectCurrent?: number};
 export type HeadKey = {pk: string; sk: string};
 /** The head's own fields for a new head (type, ch, kind …); kept on later versions. */
 export type HeadInit = Record<string, unknown> & {type: 'Doc' | 'Artifact'};
@@ -158,7 +162,9 @@ const sha256Of = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
 
 /**
  * Store content as the next version of a Doc or Artifact and move its head to it. Same bytes as the current version:
- * nothing new is written and the current version is returned. Safe with several writers (conditional puts, retried).
+ * nothing new is written and the current version is returned. Safe with several writers (conditional puts, retried);
+ * with meta.expectCurrent, a head that moved is a ConditionFailed instead of a retry. Writing to a deleted head
+ * (deleted_at) brings it back.
  */
 export const newVersion = async (s: Stores, head: HeadKey, content: string | Uint8Array, meta: VersionMeta, init?: HeadInit) => {
   const text = typeof content === 'string';
@@ -168,7 +174,9 @@ export const newVersion = async (s: Stores, head: HeadKey, content: string | Uin
   for (let attempt = 0; attempt < 20; attempt++) {
     const cur = await s.docs.get(head.pk, head.sk);
     if (!cur && !init) throw new Error(`no ${head.sk} in ${head.pk}: pass init to create it`);
-    if (cur?.sha256 === sha256) return (await s.docs.get(keys.version(head, cur.current as number).pk, keys.version(head, cur.current as number).sk))!;
+    const have = cur && !cur.deleted_at ? (cur.current as number) : 0;
+    if (meta.expectCurrent !== undefined && have !== meta.expectCurrent) throw new ConditionFailed(head.pk, head.sk, `current version ${meta.expectCurrent || 'none'}`, have);
+    if (cur?.sha256 === sha256 && !cur.deleted_at) return (await s.docs.get(keys.version(head, cur.current as number).pk, keys.version(head, cur.current as number).sk))!;
     const n = ((cur?.current as number | undefined) ?? 0) + 1;
     const vk = keys.version(head, n);
     const inline = text && bytes.byteLength <= INLINE_MAX;
@@ -179,12 +187,13 @@ export const newVersion = async (s: Stores, head: HeadKey, content: string | Uin
       version = await s.docs.put({...vk, type: 'Version', n, ...(inline ? {content} : {blob_sha256: blob}), text, sha256, bytes: bytes.byteLength, media_type,
         created_by: meta.created_by, parent: meta.parent ?? (cur ? n - 1 : undefined), job_id: meta.job_id, note: meta.note, created_at: at}, {ifNotExists: true});
     } catch (e) {
+      if (isConditionFailed(e) && meta.expectCurrent !== undefined) throw new ConditionFailed(head.pk, head.sk, `current version ${meta.expectCurrent || 'none'}`, n);
       if (isConditionFailed(e)) continue; // another writer took n: read again
       throw e;
     }
     try {
       const {_v, ...rest} = cur ?? {};
-      await s.docs.put({...(cur ? rest : init), ...head, current: n, sha256, bytes: bytes.byteLength, media_type, updated_at: at}, {ifVersion: cur?._v ?? 0});
+      await s.docs.put({...(cur ? rest : init), ...head, current: n, sha256, bytes: bytes.byteLength, media_type, updated_at: at, deleted_at: undefined}, {ifVersion: cur?._v ?? 0});
       return version;
     } catch (e) {
       if (!isConditionFailed(e)) throw e;
@@ -251,7 +260,7 @@ export const FILE_MAP: FileRule[] = [
   {pattern: 'videos/<slug>/images/**', item: 'Artifact', kind: 'image', note: 'bytes in a blob; key = file name'},
   {pattern: 'videos/<slug>/photos/**', item: 'Artifact', kind: 'photo', note: 'bytes in a blob + Blob META licence'},
   {pattern: 'videos/<slug>/visuals/**', item: 'Artifact', kind: 'style-frame', note: 'bytes in a blob'},
-  {pattern: 'videos/<slug>/scenes/**', item: 'Artifact', kind: 'scene-element', note: 'bytes in a blob; key = scene + file'},
+  {pattern: 'videos/<slug>/scenes/**', item: 'local', note: 'derived: Remotion frames that vp explainer scenes renders from the scene code + shots.json + voice timings'},
   {pattern: 'videos/<slug>/voice/voice.mp3', item: 'Artifact', kind: 'voice', note: 'per language: lang set; bytes in a blob'},
   {pattern: 'videos/<slug>/voice/voice.json', item: 'Artifact', kind: 'voice-meta', note: ''},
   {pattern: 'videos/<slug>/voice/alignment.json', item: 'Artifact', kind: 'alignment', note: ''},
@@ -267,6 +276,9 @@ export const FILE_MAP: FileRule[] = [
   {pattern: 'videos/<slug>/shorts/cuts.json', item: 'Artifact', kind: 'short-cuts', note: ''},
   {pattern: 'videos/<slug>/audit/loop.json', item: 'Artifact', kind: 'audit-loop', note: ''},
   {pattern: 'videos/<slug>/audit/**', item: 'Artifact', kind: 'audit', note: 'key = round + file; sheets in blobs'},
+  {pattern: 'videos/<slug>/look/**', item: 'Artifact', kind: 'look-study', note: 'look trials: frames, demo clips, scripts'},
+  {pattern: 'videos/<slug>/music/**', item: 'Artifact', kind: 'music-preview', note: 'track previews; same bytes as the channel library are stored once'},
+  {pattern: '**/__pycache__/**', item: 'never', note: 'Python cache'},
   {pattern: 'videos/<slug>/**', item: 'Artifact', kind: 'file', note: 'anything else in a video folder, key = its path (kept, never lost)'},
   // --- out/: renders and working files stay on the Mac ---
   {pattern: 'out/studio/chat/<slug>.json', item: 'Message', note: 'the video chat (today git-ignored, so not backed up): one Message per turn'},
@@ -281,6 +293,7 @@ export const FILE_MAP: FileRule[] = [
   {pattern: 'lessons/**', item: 'Doc', kind: 'lesson', note: ''},
   {pattern: 'topics/**', item: 'Doc', kind: 'topics', note: ''},
   {pattern: 'performance/**', item: 'Doc', kind: 'performance', note: 'history.csv'},
+  {pattern: 'style/_uploads/**', item: 'local', note: 'downloaded reference videos (not ours): fetched again from the source URL in the style study'},
   {pattern: 'style/**', item: 'Doc', kind: 'style', note: 'channel styles; uploads in blobs'},
   {pattern: 'music/library.json', item: 'Doc', kind: 'music-library', note: ''},
   {pattern: 'music/**', item: 'Doc', kind: 'music-track', note: 'bytes in a blob + Blob META licence'},

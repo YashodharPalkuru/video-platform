@@ -146,6 +146,18 @@ export class LocalBlobStore implements BlobStore {
   }
   /** The bytes as a stream (for big media). */
   stream(sha256: string) { return createReadStream(this.path(sha256)); }
+  /** Every blob, with leftover temp files (for vp store verify). */
+  async list(): Promise<{blobs: string[]; temp: string[]}> {
+    const out = {blobs: [] as string[], temp: [] as string[]};
+    let dirs: string[];
+    try { dirs = await readdir(this.root); } catch (e) { if (errno(e) === 'ENOENT') return out; throw e; }
+    for (const d of dirs) {
+      if (d.endsWith('.tmp')) { out.temp.push(d); continue; }
+      if (!/^[0-9a-f]{2}$/.test(d)) continue;
+      for (const f of await readdir(join(this.root, d))) (SHA256.test(f) ? out.blobs : out.temp).push(SHA256.test(f) ? f : `${d}/${f}`);
+    }
+    return out;
+  }
   async has(sha256: string) { return (await this.stat(sha256)) !== undefined; }
   async stat(sha256: string): Promise<BlobStat | undefined> {
     try { return {sha256, bytes: (await stat(this.path(sha256))).size}; } catch (e) {
@@ -163,7 +175,8 @@ type Spilled = {pk: string; sk: string; _v: number; _spill: string};
 export class LocalDocStore implements DocStore {
   constructor(readonly root: string, readonly blobs: BlobStore, readonly spillBytes = SPILL_BYTES) {}
 
-  private dir(pk: string) { return join(this.root, encodeKey(pk)); }
+  /** The folder of a partition. */
+  dir(pk: string) { return join(this.root, encodeKey(pk)); }
   private file(pk: string, sk: string) { return join(this.dir(pk), `${encodeKey(sk)}.json`); }
 
   private async load(file: string): Promise<Item | undefined> {
@@ -199,6 +212,14 @@ export class LocalDocStore implements DocStore {
   }
 
   async get(pk: string, sk: string) { return this.load(this.file(pk, sk)); }
+
+  /** Every partition key (a full scan, for vp store status / verify; DynamoDB: Scan). */
+  async partitions(): Promise<string[]> {
+    try { return (await readdir(this.root, {withFileTypes: true})).filter((e) => e.isDirectory()).map((e) => decodeKey(e.name)).sort(byBytes); } catch (e) {
+      if (errno(e) === 'ENOENT') return [];
+      throw e;
+    }
+  }
 
   async query(pk: string, opts: QueryOptions = {}): Promise<Item[]> {
     let names: string[];

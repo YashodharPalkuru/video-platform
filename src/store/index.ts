@@ -2,3 +2,5 @@
 export * from './types';
 export * from './local';
 export * from './model';
+export * from './sync';
+export * from './admin';

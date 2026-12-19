@@ -56,4 +56,5 @@ Commands the owner or the platform runs, not a skill step:
 `vp agents` (which coding agents are signed in) · `vp archive` (move finished renders to a drive) · `vp bench` (render
 speed) · `vp panel` (local keys page) · `vp queue` (batch renders) · `vp where` (where each step runs) ·
 `vp create-channel` (new channel repo) · `vp studio` (the studio app) · `vp workspace` (the studio's workspace) ·
-`vp make` (validate, voice, stills, render in one go) · `vp audition` (paid voice comparison, the owner's).
+`vp make` (validate, voice, stills, render in one go) · `vp audition` (paid voice comparison, the owner's) ·
+`vp pull` / `vp push` (sync a channel folder with the store) · `vp store` (store folders, status, verify, import plan, leases).
