@@ -76,3 +76,13 @@ back out through the footprint into the host's next shot.
 
 ## Kit
 Kit: coming (templates/styles/circuit-flow/kit/).
+
+## Demo film
+
+Power from the grid to the chip, 24 s, one glowing board throughout. Rendered with sound under demo/circuit-flow.mp4 (built from the kit's ShowcaseStyleDemo story).
+
+- 0-4.8 s: map-board: the grid as a board, towns as test pads, the river milled through the copper
+- 4.8-9.2 s: pulse-path: trace-flow pulses data along the traces into the chip
+- 9.2-14.3 s: power-path: wall to chip through fuse, rectifier, smoothing and regulator, volts falling at each part
+- 14.3-18.9 s: timestamp-tags: the signal leaves the sensor at 0.0 ns and reaches the chip at 2.4 ns over 36 cm
+- 18.9-23.9 s: nested-boards: chip-zoom pushes into the package, the board inside the board, five pins labelled

@@ -71,3 +71,12 @@ leaves the same way back out to the host's next picture. Keep the host's caption
 - A keypress sound on a product name masks the word: shift effects off the start of spoken words.
 - The voice mispronouncing the product's name: test spellings before recording.
 - Blur on a scaled layer smears the pixel sprite: blur only an unscaled wrapper, only on whips.
+
+## Demo film
+
+Shipping dark mode in one day, 22 s, numbered steps 1 to 4. Rendered with sound under demo/screen-walkthrough.mp4 (built from the kit's ShowcaseStyleDemo story).
+
+- 0-5.3 s: mascot-runs-list: add Ship dark mode, the mascot hops down the list ticking Design, Test and Docs tasks
+- 5.3-10.6 s: time-lapse: npm run build fast-forwards at x8, Build ready
+- 10.6-16.0 s: state-takeover: the dark mode toggle grows over the settings window and folds into the preview
+- 16.0-22.0 s: spotlight-freeze: Dark mode is live is sent, the clock freezes on Undo, the app dims, Sending undone
