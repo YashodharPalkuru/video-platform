@@ -55,7 +55,6 @@ import {agentBin} from '../src/agents/setup';
 import {platformRoot} from '../src/scaffold/channel';
 import {browserReady, ensureScenes, scenesDir} from '../src/scaffold/scenes';
 import {RUNTIME_MARK} from '../src/store/runtime';
-import {renderSceneSequence} from './scene-runtime';
 
 const argv = process.argv.slice(2);
 const [sub, ...rest] = argv;
@@ -365,7 +364,7 @@ switch (sub) {
       rmSync(tmp, {recursive: true, force: true});
       console.log(`== ${sh.scene}${sh.library ? ` = ${sh.library.scene}` : ''} (shot ${sh.id}, ${duration.toFixed(1)} s)`);
       const r = platformRuntime
-        ? await renderSceneSequence({proj, entry, comp, outDir: tmp, props}).then(() => ({status: 0}), (e) => { console.error(String(e?.message ?? e)); return {status: 1}; })
+        ? await import('./scene-runtime').then(({renderSceneSequence}) => renderSceneSequence({proj, entry, comp, outDir: tmp, props})).then(() => ({status: 0}), (e) => { console.error(String(e?.message ?? e)); return {status: 1}; })
         : spawnSync(bin, ['render', entry, comp, tmp, '--sequence', '--image-format=png', '--gl=angle', '--concurrency=4', `--props=${JSON.stringify(props)}`], {cwd: proj, stdio: 'inherit'});
       if (r.status !== 0) { rmSync(tmp, {recursive: true, force: true}); die(`Remotion could not render ${sh.scene} (exit ${r.status})`); }
       // Swap in only when the whole render worked: a stopped render keeps the old frames.

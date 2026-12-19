@@ -208,12 +208,16 @@ A pulled channel folder has no install of its own. `vp pull` (or `vp store runti
 | `package.json` | `{"type": "module"}` only, no dependencies | generated |
 | `node_modules/` | links to the platform's packages + a shim of the platform (`@studio/video-platform` -> this checkout's `src`); marked `node_modules/.vp-runtime` | local |
 | `remotion/index.tsx` | the template entry with the channel's `languages` (`vp create-channel` writes the same text) | generated |
-| `remotion/registry.tsx` | the template registry, only when the channel stored none | stored when the channel has its own |
+| `remotion/registry.tsx` | the template registry, only when the channel stored none | not pushed while unchanged; once edited it is the channel's own, stored and never replaced |
 | `scenes/node_modules/` | the same links, for a channel's `scenes/` project (its code is stored) | local |
+| `.vp-generated.json` | each file written here with its sha256 (how push tells the template registry from the channel's) | local |
 
-A folder with its own installed `node_modules` (a channel repo) is left as it is. `vp explainer scenes` renders a scene
-project without its own Remotion through the platform's bundler and renderer (`cli/scene-runtime.ts`), with the same
-`element-NNN.png` frames.
+A channel.yaml without a `remotion:` section has the `.ts` defaults: the code goes in `.tsx` files beside them and the
+`.ts` files re-export it (JSX does not compile in `.ts`).
+
+A channel repo is left as it is: one with git, its own installed `node_modules`, or its own `package.json`, installed or
+not. `vp explainer scenes` renders a scene project without its own Remotion through the platform's bundler and renderer
+(`cli/scene-runtime.ts`, loaded only for that render), with the same `element-NNN.png` frames.
 
 Scene libraries the platform added for this (exact pins, the versions the scene projects use): `three` 0.169.0,
 `@react-three/fiber` 8.18.0, `@remotion/three` 4.0.549. `@react-three/postprocessing` and `postprocessing` are listed

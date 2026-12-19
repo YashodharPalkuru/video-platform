@@ -12,6 +12,7 @@
  * One copy of each library for check and render, and the same versions the platform tests with. A folder that has its
  * own node_modules (a channel repo) is left as it is. Every file written here is local only (FILE_MAP: generated/local).
  */
+import {createHash} from 'node:crypto';
 import {existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {dirname, join, relative} from 'node:path';
@@ -20,6 +21,12 @@ import {parse} from 'yaml';
 import {platformRoot} from '../scaffold/channel';
 
 export const RUNTIME_MARK = '.vp-runtime';
+/** Files ensureRuntime wrote, with their sha256: push skips them while they are unchanged (they are not the channel's). */
+export const GENERATED = '.vp-generated.json';
+const sha = (b: string | Uint8Array) => createHash('sha256').update(b).digest('hex');
+export const readGenerated = (dir: string): Record<string, string> => {
+  try { return JSON.parse(readFileSync(join(dir, GENERATED), 'utf8')) as Record<string, string>; } catch { return {}; }
+};
 
 /** The folder the platform's packages are installed in (its own node_modules, or the one it is hoisted into). */
 export const platformModules = (root = platformRoot()) =>
@@ -74,11 +81,38 @@ export const entrySource = (languages: string[], sample: string, root = platform
 
 export type RuntimeResult = {mode: 'platform' | 'repo'; wrote: string[]};
 
-/** Give a channel folder the platform's runtime. A folder with its own installed node_modules is a repo: left alone. */
-export const ensureRuntime = (dir: string, root = platformRoot()): RuntimeResult => {
+/**
+ * A channel repo, not a folder pulled from the store: it has git, its own installed node_modules, or its own
+ * package.json (not the one written here). Left alone, installed or not.
+ */
+export const isChannelRepo = (dir: string) => {
   const nm = join(dir, 'node_modules');
-  if (existsSync(nm) && !isFarm(nm)) return {mode: 'repo', wrote: []};
+  if (existsSync(join(dir, '.git')) || (existsSync(nm) && !isFarm(nm))) return true;
+  const pkg = join(dir, 'package.json');
+  if (!existsSync(pkg)) return false;
+  try { return !(JSON.parse(readFileSync(pkg, 'utf8')) as {vpRuntime?: unknown}).vpRuntime; } catch { return true; }
+};
+
+/** Give a channel folder the platform's runtime. A channel repo (isChannelRepo) is left alone. */
+export const ensureRuntime = (dir: string, root = platformRoot()): RuntimeResult => {
+  if (isChannelRepo(dir)) return {mode: 'repo', wrote: []};
+  const nm = join(dir, 'node_modules');
   const wrote: string[] = [];
+  const generated = readGenerated(dir);
+  /** Write a generated file. JSX needs .tsx: a .ts path gets the code in a .tsx beside it and re-exports it. */
+  const put = (rel: string, text: string) => {
+    const files: [string, string][] = rel.endsWith('.ts') && /<[A-Za-z]/.test(text)
+      ? [[rel.replace(/\.ts$/, '.tsx'), text], [rel, `export * from './${rel.split('/').pop()!.replace(/\.ts$/, '.tsx')}';\n`]]
+      : [[rel, text]];
+    for (const [r, t] of files) {
+      const f = join(dir, ...r.split('/'));
+      if (existsSync(f) && readFileSync(f, 'utf8') === t) continue;
+      mkdirSync(dirname(f), {recursive: true});
+      writeFileSync(f, t);
+      generated[r] = sha(t);
+      wrote.push(r);
+    }
+  };
   linkModules(nm, root); wrote.push('node_modules/');
   // ESM, like a channel repo: no dependencies here (they come from the platform), only the module type.
   const pkg = join(dir, 'package.json');
@@ -86,22 +120,22 @@ export const ensureRuntime = (dir: string, root = platformRoot()): RuntimeResult
   const ch = (parse(readFileSync(join(dir, 'channel.yaml'), 'utf8')) ?? {}) as {languages?: string[]; remotion?: {entry?: string; registry?: string}};
   const entry = ch.remotion?.entry ?? 'remotion/index.ts';
   const registry = ch.remotion?.registry ?? 'remotion/registry.ts';
-  if (!existsSync(join(dir, registry))) {
-    mkdirSync(dirname(join(dir, registry)), {recursive: true});
-    writeFileSync(join(dir, registry), readFileSync(join(root, 'templates', 'channel', 'remotion', 'registry.tsx')));
-    wrote.push(registry);
-  }
+  // The channel's own registry (stored) wins; the template one is only for a channel that has none.
+  const regFile = join(dir, registry);
+  const ownRegistry = existsSync(regFile) && (generated[registry] === undefined || sha(readFileSync(regFile)) !== generated[registry]);
+  if (ownRegistry) delete generated[registry]; // edited (or pulled from the store): the channel's own, never replaced
+  else put(registry, readFileSync(join(root, 'templates', 'channel', 'remotion', 'registry.tsx'), 'utf8'));
   // The entry imports a sample storyboard for Remotion Studio: the channel's hello video, or the platform's own.
-  let sample = relative(dirname(join(dir, entry)), join(dir, 'videos', 'hello', 'storyboard.json')).split('\\').join('/');
+  const entryFile = entry.endsWith('.ts') ? entry.replace(/\.ts$/, '.tsx') : entry;
+  let sample = relative(dirname(join(dir, entryFile)), join(dir, 'videos', 'hello', 'storyboard.json')).split('\\').join('/');
   if (!existsSync(join(dir, 'videos', 'hello', 'storyboard.json'))) {
     const base = (ch.languages ?? ['en'])[0];
-    writeFileSync(join(dirname(join(dir, entry)), 'sample.json'), readFileSync(join(root, 'templates', 'channel', 'videos', 'hello', 'storyboard.json.tmpl'), 'utf8')
+    put(`${dirname(entry)}/sample.json`, readFileSync(join(root, 'templates', 'channel', 'videos', 'hello', 'storyboard.json.tmpl'), 'utf8')
       .replaceAll('{{base}}', base).replaceAll('{{name_text}}', 'Sample'));
     sample = './sample.json';
   }
-  const src = entrySource(ch.languages ?? ['en'], sample.startsWith('.') ? sample : `./${sample}`, root);
-  mkdirSync(dirname(join(dir, entry)), {recursive: true});
-  if (!existsSync(join(dir, entry)) || readFileSync(join(dir, entry), 'utf8') !== src) { writeFileSync(join(dir, entry), src); wrote.push(entry); }
+  put(entry, entrySource(ch.languages ?? ['en'], sample.startsWith('.') ? sample : `./${sample}`, root));
+  writeFileSync(join(dir, GENERATED), JSON.stringify(generated, null, 2) + '\n');
   if (existsSync(join(dir, 'scenes', 'package.json')) && linkModules(join(dir, 'scenes', 'node_modules'), root)) wrote.push('scenes/node_modules/');
   return {mode: 'platform', wrote};
 };
