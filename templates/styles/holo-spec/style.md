@@ -26,6 +26,13 @@ and `"scene": "holo-spec-<shot id>"`. Keep the guest run at least 4 s, enter and
   scrambled characters use a seeded sequence, never Math.random.
 
 ## The look
+- Colours: stage (#05090c) is the dark room; plate (#0b1418) sits under every block of text; hue (#5ff2d0) draws the
+  wireframe and HUD; hueDim (#1f6b5c) is the far side of the model and the idle furniture; hot (#e8fff8) marks the one
+  part in focus; accent (#ff9a3c) is the one accent: a value at the moment it becomes true, and nothing else.
+- It is not a sci-fi movie UI (no random gauges, no glitch for its own sake) and not a CAD screenshot (no grey shaded
+  solids, no toolbars): one real object, projected, with only the numbers the voice says.
+- Type at 1080p: the title 110 px, values on cards 54 px, card names 40 px, HUD furniture 18-22 px (texture, never
+  read aloud).
 - Three depth layers always: a faint dot grid behind (slow parallax), the wireframe on its pad, and HUD furniture in
   front (corner brackets, rulers, a status line) that parallaxes a little faster.
 - One cold hue for lines, HUD and fills, in a few brightness levels. Near-white only for what is active now (the scan
@@ -43,6 +50,7 @@ and `"scene": "holo-spec-<shot id>"`. Keep the guest run at least 4 s, enter and
 - No cuts or fades inside the scene: only scan wipes and the loupe iris; one glitch at most.
 
 ## Hard rules
+- Nothing off screen: the model, its target boxes, leaders and cards stay inside the frame at every turn.
 - Only values in facts.md. A value that rolls is still a fact: never roll to an invented number.
 - Text ≥ 40 px including the docked chips; cards, chip rail, subtitles and loupe never overlap and never leave the
   frame. Shorten an explode rather than fly a part into text.
@@ -51,6 +59,11 @@ and `"scene": "holo-spec-<shot id>"`. Keep the guest run at least 4 s, enter and
 - The subject fills at least a third of the frame height at key moments.
 - For devotional channels this style suits objects (a temple bell's casting, a lamp's wick holder) but never deities
   or sacred images as wireframes.
+
+## As a guest scene
+Use it inside another style's video for the one moment a real object's specs matter: a drone, a phone, an engine. It
+comes in by scanning up from a pad that appears on the host's last frame, stays 5-10 s for one or two locks, and
+leaves by scan-erasing top to bottom into the host's next shot. Keep the host's captions; the HUD furniture stays.
 
 ## Pitfalls
 - Target boxes that balloon around a whole assembly: lock on parts in their rest pose.

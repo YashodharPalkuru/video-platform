@@ -49,43 +49,43 @@
   "camera": {
     "establish": {
       "move": "pull",
-      "how": "Open on the full page, panel already in place, a slow pull that settles"
+      "how": "Open on the full page with the panel already in place and a slow 1.5 s pull that settles, so the first frame is never empty"
     },
     "focus": {
       "move": "push",
-      "how": "Slow push into one panel; the detail gets a caption box"
+      "how": "Slow push to 1.3x into one panel over 0.8 s so the panel fills the frame whole (never cropped); the detail gets a caption box"
     },
     "reveal": {
       "move": "locked",
-      "how": "Panel holds; a cutaway or burst pops in on the spoken word"
+      "how": "Panel holds; a cutaway or burst pops in on the spoken word with a 0.25 s overshoot, so the answer lands on the voice; hold 1.5 s"
     },
     "context": {
       "move": "pull",
-      "how": "Pull back from one panel to the whole page of panels"
+      "how": "Pull back over 0.8 s from one panel to the whole page of panels, so the step sits in the sequence"
     },
     "cause": {
       "move": "pan",
-      "how": "Read across the panels left to right, like a reader's eye"
+      "how": "Read across the panels left to right like a reader's eye, each panel framed whole for about 1.3 s, one panel per step said, so cause runs into effect"
     },
     "compare": {
       "move": "locked",
-      "how": "Two or three panels side by side, same size, held still; the difference letters in on the word, one panel at a time"
+      "how": "Two or three panels side by side, same size, held still for at least 2 s; the difference letters in on the word, one panel at a time"
     },
     "count": {
       "move": "locked",
-      "how": "Held panel; items ink in one by one on each spoken number, the total held at least as long as the feel says"
+      "how": "Held panel; items ink in one by one on each spoken number, 0.35 s apart at most, the total held at least 1.5 s"
     },
     "punchline": {
       "move": "crash",
-      "how": "Fast push into a burst with a sound-effect word"
+      "how": "Fast 0.3 s push into a burst with a sound-effect word, only on the line that pays off (once or twice per video)"
     },
     "breath": {
       "move": "drift",
-      "how": "Barely moving page; halftone and paper only, no new marks"
+      "how": "Barely moving page, a drift of at most 3% over 4 s; halftone and paper only, no new marks, so the viewer rests"
     },
     "section": {
       "move": "pan",
-      "how": "Turn to the next page: the old page slides off, a title panel lands"
+      "how": "Turn to the next page in 0.5 s: the old page slides off, a title panel lands, so each chapter is a new page"
     }
   },
   "feel": {
@@ -94,7 +94,7 @@
     "hold": 1.5,
     "zoom": "eased",
     "minLine": 8,
-    "notes": "Pops land on spoken words with a small overshoot; everything else glides. Calm and readable: an explainer first."
+    "notes": "Pops land on spoken words with a 0.25 s overshoot of about 10%; everything else glides with in-out easing at a calm speed. Each lettered word holds at least 1.5 s; the frame never sits fully still more than 2 s (a slow page zoom keeps it alive). Calm and readable: an explainer first."
   },
   "transitions": [
     {
@@ -111,9 +111,9 @@
     }
   ],
   "sound": {
-    "sfx": "Short dry hits for pops, paper slides for page turns, sound-effect words get a matching sound",
+    "sfx": "A short dry hit on each pop, a paper slide on each page turn, a dry tick per inked item, and each sound-effect word gets its matching sound on the word",
     "instruments": "Light drums, plucked bass, brass stabs on punchlines",
-    "ambience": "Soft room tone"
+    "ambience": "Soft room tone; music 14 dB under the voice; it drops out for a beat before the punchline burst, which is the loudest moment"
   },
   "variation": [
     "page layout (1, 2 or 3 panels)",
@@ -125,9 +125,9 @@
   ],
   "pitfalls": [
     "Realistic faces of real people: use silhouettes, hands or photos laid on top",
-    "Too many small panels: fewer, bigger panels",
-    "Glows, gradients or colours outside the palette",
-    "Text under 40 px or overflowing its panel",
+    "Too many small panels: use fewer, bigger panels (one, or two to three for a comparison)",
+    "Glows, gradients or colours outside the palette: use ink, cream, navy and red only, halftone for shade",
+    "Text under 40 px or overflowing its panel: size every box with capW and keep words inside the panel",
     "A near-black first frame: open with the panel in place",
     "Pops faster than the words: one pop per spoken beat, and a lettered word held long enough to read",
     "Red for two things in one video: red means the one idea that matters, every time"
@@ -150,7 +150,7 @@
         "punchline",
         "focus"
       ],
-      "how": "One big panel, the word lettered as it is said, a burst behind it"
+      "how": "One big panel; the burst grows behind in 0.25 s, then the word is lettered as it is said, then it holds 1.5 s"
     },
     {
       "id": "side-by-side",
@@ -158,7 +158,7 @@
       "intents": [
         "compare"
       ],
-      "how": "Two equal panels, same layout, held still; the difference lettered in red"
+      "how": "Two equal panels land together on the cut, held still; the first difference letters in red on its word, then the second on its word 1-2 s later; hold both at least 2 s"
     },
     {
       "id": "reading-row",
@@ -167,7 +167,7 @@
         "cause",
         "context"
       ],
-      "how": "Three panels in a row; the camera reads left to right at an even pace, each panel landing as its step is said"
+      "how": "A page of three panels: the camera frames the first panel whole for 1.3 s as its step is said, glides 0.5 s to the next, then the third; last, it pulls back over 0.9 s to the whole page"
     },
     {
       "id": "ink-count",
@@ -175,7 +175,7 @@
       "intents": [
         "count"
       ],
-      "how": "One held panel; each item inks in on its number with a dry tick, the total lettered last"
+      "how": "One held panel; each item inks in on its number with a dry tick, 0.35 s apart at most; then the total is lettered last and holds 1.5 s"
     }
   ],
   "preview": {

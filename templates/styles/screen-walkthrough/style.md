@@ -25,6 +25,12 @@ As a guest: mark the shot `"style": "screen-walkthrough"` with an intent, then V
 Kit: coming (templates/styles/screen-walkthrough/kit/)
 
 ## The look
+- Colours: the wallpaper (#2b2f3a) is the calm ground; the window is white (#ffffff) or the dark window (#1e1f24) for
+  terminals; uiText (#1f2328) is the ink of the app; uiLine (#d0d7de) draws dividers and borders; glass (#f4f5f7) is the
+  title bar and sidebars; the mascot orange (#ff7a1a) is the accent: it means "the software is working" and nothing
+  else uses it.
+- It is not a real screen recording (no captured pixels, no compression blur) and not a cartoon (no drawn hands, no
+  wobble): a sharp, true app with one pixel character in it.
 - The app window floats on a calm desktop wallpaper with a soft shadow. The product's own colours and type rule.
 - The mascot and its props (a pencil, a "!", sparkles, dust) are hard-edged big pixels: a low-resolution sprite in a
   sharp world. That contrast is the look.
@@ -46,10 +52,19 @@ Kit: coming (templates/styles/screen-walkthrough/kit/)
 
 ## Hard rules
 - Nothing on screen that the product does not really have. If it is not in the docs, it is not in the video.
-- Caption pills and labels at least 40 px, never over the element being discussed, never under the mascot.
+- Type sizes at 1080p: app headings 48 px; caption pills 40 px; the chapter pill 40 px; list rows and buttons are read
+  only at the 1.35x push, where they are at least 40 px on screen (UI text the voice does not name is scenery).
+- Caption pills and labels never over the element being discussed, never under the mascot.
+- Nothing off screen: the window, its labels and the mascot stay inside the frame at every zoom.
 - The mascot stands only on the top edges of real elements, never over text to be read.
 - Zoom never shows past the edge of the screen.
 - No hands or fingers: the cursor is the user.
+
+## As a guest scene
+Use it inside another style's video when the story needs a real screen for a few seconds: the app a viewer will
+use, a setting to change, a build that runs. It comes in through screen-in (push into a device in the host frame
+until the redrawn window fills it) or pixel-burst (the mascot hops in and bursts into the window), stays 4-12 s, and
+leaves the same way back out to the host's next picture. Keep the host's captions; drop the chapter pill.
 
 ## Pitfalls
 - The mascot drifting off its element: measure the element's position each frame, never hand-place it.
