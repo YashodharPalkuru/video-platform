@@ -183,7 +183,8 @@
     "style": "holo-spec",
     "scenes": [
       "hud-scan",
-      "spec-panels"
+      "spec-panels",
+      "version-swap"
     ]
   },
   "preview": {

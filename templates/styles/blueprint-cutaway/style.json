@@ -187,7 +187,8 @@
     "style": "blueprint-cutaway",
     "scenes": [
       "cutaway-callouts",
-      "spec-sheet"
+      "spec-sheet",
+      "ruler-at-scale"
     ]
   },
   "preview": {
