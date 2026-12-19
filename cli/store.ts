@@ -173,7 +173,7 @@ switch (sub) {
       if (what === 'unschedule') { if (existsSync(f)) rmSync(f); console.log('daily backup off'); break; }
       const vp = join(platformRoot(), 'cli', 'vp.mjs'), log = join(dirname(stateFile()), 'backup.log');
       mkdirSync(dirname(f), {recursive: true});
-      writeFileSync(f, backupPlist({node: process.execPath, vp, storeDir: root, log, ...(process.env.PATH ? {path: process.env.PATH} : {})}));
+      writeFileSync(f, backupPlist({node: process.execPath.replace(/\/Cellar\/node\/[^/]+\/bin\/node$/, '/bin/node'), vp, storeDir: root, log, ...(process.env.PATH ? {path: process.env.PATH} : {})}));
       const b = run('launchctl', ['bootstrap', `gui/${uid}`, f]);
       if (b.status !== 0) usage(`could not start the schedule: ${b.stderr.trim()}`);
       console.log(`daily backup on: 02:00 (a missed run starts when the Mac wakes); log ${log}`);
