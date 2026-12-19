@@ -42,6 +42,7 @@ import {readConfig as readStudioConfig, setArchive} from '../src/studio/workspac
 import {Tools} from './studio-tools';
 import {StoreSync} from '../src/studio/storesync';
 import {importChannel} from '../src/store/import';
+import {keys} from '../src/store/model';
 import {openLocalStore} from '../src/store/local';
 import {readRecord, studioUrl} from '../src/youtube/record';
 import {authorizeUrl, clientFile, exchangeCode, loadClient, loadToken, pkce, revoke, saveToken, SCOPES} from '../src/youtube/auth';
@@ -108,7 +109,9 @@ applyAiKeys(WS_DIR);
 let WS = loaded.ws;
 const PLATFORM = WS.platform ? abs(WS_DIR, WS.platform) : PKG;
 // workspace.yaml `store: true`: channels are the store's cache folders, kept in step with the store (src/studio/storesync.ts).
-const SYNC = WS.store ? new StoreSync({stores: openLocalStore()}) : undefined;
+const SYNC = WS.store ? new StoreSync({stores: openLocalStore(), busy: (ch, slug) => storeBusy(ch, slug)}) : undefined;
+/** A job or a Claude answer is still writing this video (set once tools and chat exist). */
+let storeBusy: (ch: string, slug: string) => boolean = () => false;
 const channelRoot = (c: string) => (SYNC ? SYNC.root(basename(abs(WS_DIR, c))) : abs(WS_DIR, c));
 if (SYNC) {
   console.log(`vp studio: channels from the store (${SYNC.cache}, holder ${SYNC.holder})`);
@@ -376,7 +379,15 @@ const styleSummary = (e: {id: string; spec: Style; problems: string[]}, a?: Styl
 /** Jobs a channel panel starts (no video): kept under this name in out/studio/jobs/. */
 const CHANNEL_JOBS = '_channel';
 // A job on a video takes its lease first (the push after it needs it).
-if (SYNC) { const start = tools.start.bind(tools); tools.start = (o) => { if (o.slug !== CHANNEL_JOBS) void SYNC.open(o.channel, o.slug); return start(o); }; }
+if (SYNC) {
+  const start = tools.start.bind(tools); tools.start = (o) => { if (o.slug !== CHANNEL_JOBS) void SYNC.open(o.channel, o.slug); return start(o); };
+  storeBusy = (id, slug) => {
+    const c = channels().find((x) => x.id === id);
+    if (!c) return false;
+    const ch = loadChannelAt(c.root);
+    return chat.busy({channel: id, root: c.root, ch, slug}) || tools.list(c.root, ch, slug).some((j) => j.status === 'running' || j.status === 'queued');
+  };
+}
 /** Push what is open and give the leases back before the process ends (at most 15 s: launchd waits 20). */
 const closeStore = () => (SYNC ? Promise.race([SYNC.close(), new Promise((r) => setTimeout(r, 15_000))]) : Promise.resolve());
 /** Jobs started from a module panel: when they end Claude gets a note, not a turn (a dry run should not spend plan quota). */
@@ -952,6 +963,7 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
     if (!/^[\w][\w.-]*$/.test(folder)) throw new HttpError(400, 'folder: letters, digits, dot, dash');
     const dir = join(WS_DIR, folder);
     if (channels().some((c) => c.root === dir)) throw new HttpError(409, `${folder} is already a channel here`);
+    if (SYNC && await SYNC.stores.docs.get(keys.channel(folder).pk, keys.channel(folder).sk)) throw new HttpError(409, `${folder} is already a channel in the store: add it to workspace.yaml instead`);
     try { writeChannel(dir, renderChannel(a.data, PLATFORM)); } catch (e) { throw new HttpError(409, (e as Error).message); }
     if (b.instructions?.trim()) writeFileSync(join(dir, 'CLAUDE.md'), withSection(readFileSync(join(dir, 'CLAUDE.md'), 'utf8'), b.instructions));
     // The owner's own words stay with the channel: a later rewrite of the instructions starts from them.
@@ -1179,7 +1191,7 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       if (!SLUG.test(slug)) throw new HttpError(400, 'bad video name');
       if (!existsSync(join(root, ch.paths.videos, slug))) throw new HttpError(404, `no video ${slug}`);
       const c: Ctx = {channel: parts[2], root, ch, slug};
-      if (!parts[5] && req.method === 'GET') void SYNC?.open(parts[2], slug);
+      if (!parts[5] && req.method === 'GET') void SYNC?.open(parts[2], slug, {touch: false});
       if (!parts[5] && req.method === 'GET') return send(res, 200, {...videoView(parts[2], root, ch, slug), panels: panelsFor(pctx(slug), 'video')});
       if (parts[5] === 'panels' && parts[6] && parts[7] && req.method === 'GET') return send(res, 200, await panelView(pctx(slug), parts[6], parts[7]));
       if (parts[5] === 'panel-action' && req.method === 'POST') {
@@ -1373,9 +1385,10 @@ function quit(how: 'restart' | 'stop') {
   if (how === 'restart' && process.env[SERVICE_ENV] !== '1') {
     const log = join(WS_DIR, '.studio.log');
     const out = createWriteStream(log, {flags: 'a'});
-    out.on('open', (fd) => {
+    out.on('open', async (fd) => {
+      await closeStore(); // the new studio starts after this one gave its leases back
       spawn('/bin/sh', ['-c', 'sleep 2; exec "$0" "$@"', process.execPath, process.env.VP_BIN ?? fileURLToPath(new URL('./vp.mjs', import.meta.url)), 'studio', ...args], {detached: true, stdio: ['ignore', fd, fd], cwd: process.cwd(), env: process.env}).unref();
-      server.close(); void closeStore().then(() => setTimeout(() => process.exit(0), 500));
+      server.close(); setTimeout(() => process.exit(0), 500);
     });
     return;
   }
