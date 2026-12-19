@@ -5,7 +5,7 @@ import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, 
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ensureRuntime, entrySource, platformModules, RUNTIME_MARK} from '../src/store/runtime';
+import {ensureRuntime, entrySource, linkModules, platformModules, RUNTIME_MARK} from '../src/store/runtime';
 import {mapPath} from '../src/store/model';
 import {openLocalStore} from '../src/store/local';
 import {push, syncStatus} from '../src/store/sync';
@@ -114,4 +114,24 @@ test('runtime: vp validate works in a channel folder with no install of its own'
     const r = vp('validate', 'hello');
     assert.equal(r.status, 0, r.stdout + r.stderr);
   } finally { rmSync(d, {recursive: true, force: true}); }
+});
+
+test('runtime: Remotion\'s browser is one shared copy in the platform, kept when the links are rebuilt', () => {
+  const t = mkdtempSync(join(tmpdir(), 'vp-rt-browser-'));
+  try {
+    const src = join(t, 'platform', 'node_modules'); mkdirSync(join(src, 'remotion'), {recursive: true});
+    writeFileSync(join(src, 'remotion', 'package.json'), '{}');
+    const nm = join(t, 'chan', 'node_modules');
+    // A channel that downloaded its own browser before: it becomes the shared one.
+    mkdirSync(join(nm, '.remotion', 'chrome-headless-shell', 'v1'), {recursive: true}); writeFileSync(join(nm, RUNTIME_MARK), '{}');
+    linkModules(nm, undefined, src);
+    assert.ok(existsSync(join(src, '.remotion', 'chrome-headless-shell', 'v1')), 'moved to the platform');
+    assert.equal(realpathSync(join(nm, '.remotion')), realpathSync(join(src, '.remotion')), 'linked back');
+    // Rebuilding the links (every studio start) keeps it; a second channel shares it.
+    linkModules(nm, undefined, src);
+    const nm2 = join(t, 'chan2', 'node_modules'); linkModules(nm2, undefined, src);
+    assert.ok(existsSync(join(src, '.remotion', 'chrome-headless-shell', 'v1')));
+    assert.ok(existsSync(join(nm2, '.remotion', 'chrome-headless-shell', 'v1')));
+    assert.ok(existsSync(join(nm2, 'remotion', 'package.json')));
+  } finally { rmSync(t, {recursive: true, force: true}); }
 });

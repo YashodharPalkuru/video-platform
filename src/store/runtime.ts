@@ -13,7 +13,7 @@
  * own node_modules (a channel repo) is left as it is. Every file written here is local only (FILE_MAP: generated/local).
  */
 import {createHash} from 'node:crypto';
-import {existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {dirname, join, relative} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -45,13 +45,20 @@ const link = (target: string, at: string) => {
 };
 
 /** (Re)build a node_modules of links to the platform's packages. Never touches a node_modules the channel installed. */
-export const linkModules = (nm: string, root = platformRoot()) => {
+export const linkModules = (nm: string, root = platformRoot(), src = platformModules(root)) => {
   if (existsSync(nm) && !isFarm(nm)) return false;
-  const src = platformModules(root);
+  // Remotion's browser (about 460 MB) lives in node_modules/.remotion of the folder that renders. One shared copy in the
+  // platform's node_modules, linked into every channel: downloaded once, and not lost when the links are rebuilt.
+  const shared = join(src, '.remotion'), own = join(nm, '.remotion');
+  // A browser a channel downloaded before (its own folder, not the link) becomes the shared one if there is none yet.
+  try {
+    if (!lstatSync(own).isSymbolicLink() && !existsSync(join(shared, 'chrome-headless-shell'))) { rmSync(shared, {recursive: true, force: true}); renameSync(own, shared); }
+  } catch { /* none here, or another disk: it downloads again on first render */ }
+  mkdirSync(shared, {recursive: true});
   rmSync(nm, {recursive: true, force: true});
   mkdirSync(nm, {recursive: true});
   for (const e of readdirSync(src, {withFileTypes: true})) {
-    if (e.name.startsWith('.') && e.name !== '.bin') continue;
+    if (e.name.startsWith('.') && e.name !== '.bin' && e.name !== '.remotion') continue;
     if (e.name.startsWith('@')) {
       mkdirSync(join(nm, e.name), {recursive: true});
       for (const p of readdirSync(join(src, e.name))) link(join(src, e.name, p), join(nm, e.name, p));
