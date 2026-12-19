@@ -86,6 +86,16 @@ every rule.
 | `**/node_modules/**` | local |  |  |
 | `**/.DS_Store` | never |  |  |
 | `**/__pycache__/**` | never |  | Python cache |
+| `**/.venv/**` | local |  | Python environments |
+| `**/venv/**` | local |  | Python environments |
+| `**/dist/**` | local |  | build output |
+| `**/build/**` | local |  | build output |
+| `**/.env` | never |  | secrets: never stored (Keychain in the Mac app) |
+| `**/.env.*` | never |  | secrets |
+| `**/.*/**` | never |  | dot folders (.claude, .vscode …): local settings, may hold secrets |
+| `**/.*` | never |  | dotfiles: local settings, may hold secrets |
+| `**/*.swp` | never |  | editor swap files |
+| `**/*.tmp` | never |  | temp files |
 | `videos/<slug>/video.json` | Video |  | series, episode, dropped, done: Video attributes |
 | `videos/<slug>/archived.json` | Video |  | status archived + its record in extra |
 | `videos/<slug>/brief.md` | Artifact | brief |  |
@@ -160,13 +170,8 @@ every rule.
 | `package.json` | generated |  |  |
 | `package-lock.json` | generated |  |  |
 | `tsconfig.json` | generated |  |  |
-| `.npmrc` | generated |  |  |
-| `.gitignore` | generated |  |  |
-| `.env.example` | generated |  |  |
-| `.env` | never |  | secrets: never stored (Keychain in the Mac app) |
-| `.env.*` | never |  | secrets |
 | `**/*.log` | local |  |  |
-| `**` | Doc | file | catch-all: no rule above; stored so nothing is lost |
+| `**` | never |  | catch-all: no rule above; listed as unmapped, never stored by default (add a rule to store it) |
 
 ## Sync: `vp pull` / `vp push`
 
@@ -235,7 +240,7 @@ Proof (a copy of the largest channel, loaded into a temp store and pulled into a
 
 ## Import: `vp import`
 
-`vp import <channel-repo> --id <channel-id> [--store <dir>] [--dry-run] [--json]` reads a channel repo in place (it never
+`vp import <channel-repo> --id <channel-id> [--store <dir>] [--dry-run] [--force] [--json]` reads a channel repo in place (it never
 writes to it) and stores:
 
 | What | As |
@@ -251,7 +256,12 @@ writes to it) and stores:
 | `publish/youtube*.json` | Publication items |
 | the run | an Import item: provenance, counts, skipped lines |
 
-Running it again makes no new versions for unchanged files. (`--id`, not `--channel`: `vp --channel <dir>` already
+Once a channel is in the store, the store is the truth: a second import is refused. `--force` imports again with the
+repo winning (changed files become new versions, unchanged ones make none). It never takes a lease another editor holds
+(refused, nothing written); its own leases last 10 minutes and are given back at the end. Entries with no usable time
+get a fixed one (1970-01-01, told apart by order), and times with an offset are stored as UTC, so a re-import rewrites
+the same Pick, Message and CostEntry items and never duplicates them; one pick per step stays current. Files no rule
+covers are not stored: the import lists them as unmapped. (`--id`, not `--channel`: `vp --channel <dir>` already
 means "run in that folder".)
 
 Trial (copies of the 3 channel repos -> a trial store -> `vp pull` into a trial cache -> compared byte for byte):

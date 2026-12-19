@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join, relative, sep} from 'node:path';
 import {openLocalStore} from '../src/store/local';
 import {keys} from '../src/store/model';
-import {fileTarget, pull} from '../src/store/sync';
+import {acquireLease, fileTarget, pull} from '../src/store/sync';
 import {verifyStore} from '../src/store/admin';
 import {importChannel} from '../src/store/import';
 
@@ -88,12 +88,84 @@ test('import: files byte-identical through pull, structured items, provenance, t
     for (const p of stored) assert.ok(readFileSync(join(r, p)).equals(readFileSync(join(cache, 'demo', p))), p);
     assert.ok(stored.includes('out/studio/chat/gone.json') && !stored.includes('out/alpha/en/alpha-en.mp4') && !stored.includes('videos/alpha/scenes/s/element-00.png'));
 
-    const again = await importChannel({repo: r, ch: 'demo', stores: s});
+    await assert.rejects(importChannel({repo: r, ch: 'demo', stores: s}), /already in the store/);
+    const again = await importChannel({repo: r, ch: 'demo', stores: s, force: true});
     assert.equal(again.files.versions, 0);
     assert.equal(again.files.unchanged, res.files.stored);
     write(r, 'videos/alpha/story.md', '# Alpha v2\n');
-    assert.equal((await importChannel({repo: r, ch: 'demo', stores: s})).files.versions, 1);
+    assert.equal((await importChannel({repo: r, ch: 'demo', stores: s, force: true})).files.versions, 1);
     assert.deepEqual((await verifyStore(s)).problems, []);
+  } finally { rmSync(root, {recursive: true, force: true}); }
+});
+
+test('import: --force never takes a lease another editor holds; an expired one is taken; its own leases are short and given back', async () => {
+  const root = tmp();
+  try {
+    const {r} = makeRepo(root);
+    const s = openLocalStore(join(root, 'store'));
+    await importChannel({repo: r, ch: 'demo', stores: s});
+    const vk = keys.video('demo', 'alpha');
+    await acquireLease(s, 'demo', 'alpha', {holder: 'mac-b'});
+    write(r, 'videos/alpha/story.md', '# repo edit\n');
+    await assert.rejects(importChannel({repo: r, ch: 'demo', stores: s, force: true}), /being edited: alpha \(mac-b\)/);
+    assert.equal((await s.docs.get(vk.pk, vk.sk))?.lease_holder, 'mac-b');
+    assert.equal((await s.docs.query(keys.videoPk('demo', 'alpha'), {skPrefix: 'ART#story#_#story.md#V#'})).length, 1, 'nothing written');
+    const later = Date.now() + 3 * 60 * 60 * 1000; // mac-b's lease ran out
+    const res = await importChannel({repo: r, ch: 'demo', stores: s, force: true, now: later});
+    assert.equal(res.files.versions, 1);
+    assert.equal((await s.docs.get(vk.pk, vk.sk))?.lease_holder, undefined, 'released');
+  } finally { rmSync(root, {recursive: true, force: true}); }
+});
+
+test('import: entries without a usable time get stable keys: re-import never duplicates costs, messages or picks', async () => {
+  const root = tmp();
+  try {
+    const {r} = makeRepo(root);
+    write(r, 'ledger/extra.jsonl', ['{"provider":"anthropic","usd":1}', '{"provider":"anthropic","usd":2}', '{"at":"2026-12-15T20:08:19+05:30","provider":"x","usd":3}'].join('\n'));
+    write(r, 'out/studio/chat/beta.json', JSON.stringify({messages: [{role: 'you', text: 'no time'}, {role: 'claude', text: 'none here either'}]}));
+    write(r, 'videos/beta/picks.json', JSON.stringify({story: {title: 'B'}}));
+    const s = openLocalStore(join(root, 'store'));
+    const count = async () => [(await s.docs.query('CH#demo', {skPrefix: 'COST#'})).length, (await s.docs.query(keys.videoPk('demo', 'beta'), {skPrefix: 'MSG#'})).length,
+      (await s.docs.query(keys.videoPk('demo', 'beta'), {skPrefix: 'PICK#'})).length];
+    await importChannel({repo: r, ch: 'demo', stores: s, now: Date.parse('2026-12-18T00:00:00Z')});
+    const first = await count();
+    assert.deepEqual(first, [5, 2, 1]);
+    await importChannel({repo: r, ch: 'demo', stores: s, force: true, now: Date.parse('2026-12-19T00:00:00Z')});
+    assert.deepEqual(await count(), first);
+    assert.equal((await s.docs.query('CH#demo', {skPrefix: 'COST#2026-12#2026-12-15T14:38:19.000Z'})).length, 1, 'an offset time is stored as UTC');
+  } finally { rmSync(root, {recursive: true, force: true}); }
+});
+
+test('import: a newer pick replaces the current one; only one pick per step is current', async () => {
+  const root = tmp();
+  try {
+    const {r} = makeRepo(root);
+    const s = openLocalStore(join(root, 'store'));
+    await importChannel({repo: r, ch: 'demo', stores: s});
+    write(r, 'videos/alpha/picks.json', JSON.stringify({story: {title: 'Option D', option: 'd', at: '2026-12-18T09:00:00.000Z'}}));
+    await importChannel({repo: r, ch: 'demo', stores: s, force: true});
+    const picks = await s.docs.query(keys.videoPk('demo', 'alpha'), {skPrefix: 'PICK#story#'});
+    assert.deepEqual(picks.filter((p) => p.current).map((p) => (p.choice as {title: string}).title), ['Option D']);
+  } finally { rmSync(root, {recursive: true, force: true}); }
+});
+
+test('import: unclassified files, dot folders, secrets and build output are never stored; unclassified ones are listed', async () => {
+  const root = tmp();
+  try {
+    const {r} = makeRepo(root);
+    write(r, '.claude/settings.local.json', '{"token": "secret"}');
+    write(r, '.env.production', 'KEY=secret');
+    write(r, '.venv/lib/x.py', 'x');
+    write(r, 'dist/app.js', 'x');
+    write(r, 'videos/alpha/.notes.swp', 'x');
+    write(r, 'notes/random.txt', 'who knows');
+    const s = openLocalStore(join(root, 'store'));
+    const res = await importChannel({repo: r, ch: 'demo', stores: s});
+    assert.deepEqual(res.files.unmapped, ['notes/random.txt']);
+    for (const p of ['.claude/settings.local.json', '.env.production', '.venv/lib/x.py', 'dist/app.js', 'videos/alpha/.notes.swp', 'notes/random.txt']) assert.equal(fileTarget('demo', p).sync, false, p);
+    const cache = join(root, 'cache');
+    await pull(s, {cache, ch: 'demo', holder: 'me'});
+    for (const p of ['.claude', '.env.production', '.venv', 'dist', 'notes']) assert.equal(existsSync(join(cache, 'demo', p)), false, p);
   } finally { rmSync(root, {recursive: true, force: true}); }
 });
 

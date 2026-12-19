@@ -6,7 +6,10 @@
  *      Pick (picks.json + picks-history.json), CostEntry (ledger lines), Job (queue history), Idea, Series, Publication
  *   3. an Import item records where it came from: repo path, git commit, branch, uncommitted files, counts, time
  *
- * Safe to run again: unchanged files make no new versions, and structured items are rewritten in place.
+ * Once a channel is in the store, the store is the truth: a second import is refused unless force (the repo wins:
+ * changed files become new versions). It never takes a lease another editor holds, and its own leases last 10 min.
+ * Structured items have stable keys (an entry with no usable time gets a fixed one), so a re-import rewrites them in
+ * place and never duplicates costs, messages or picks.
  */
 import {spawnSync} from 'node:child_process';
 import {existsSync, readdirSync, readFileSync} from 'node:fs';
@@ -14,11 +17,12 @@ import {join, resolve} from 'node:path';
 import {parse} from 'yaml';
 import {keys} from './model';
 import {planImport} from './admin';
-import {acquireLease, push, releaseLease} from './sync';
-import type {ItemInput, Stores} from './types';
+import {acquireLease, leaseState, push, releaseLease} from './sync';
+import {isConditionFailed, type ItemInput, type Stores} from './types';
 
 const SAFE = /^[A-Za-z0-9._-]+$/;
 const HOLDER = 'vp-import';
+const IMPORT_LEASE_MS = 10 * 60 * 1000;
 
 export type Provenance = {repo: string; commit?: string; branch?: string; remote?: string; dirty: number; dirtyFiles: string[]};
 
@@ -32,8 +36,14 @@ export const provenance = (repo: string): Provenance => {
 };
 
 const readJson = <T = unknown>(f: string): T | undefined => { try { return JSON.parse(readFileSync(f, 'utf8')) as T; } catch { return undefined; } };
-const ISO = /^\d{4}-\d{2}-\d{2}T[0-9:.]+Z$/;
-const isoOr = (v: unknown, fallback: string) => (typeof v === 'string' && ISO.test(v) ? v : fallback);
+/** An entry with no usable time gets this fixed one (its key stays the same on every import; the n suffix tells them apart). */
+export const NO_TIME = '1970-01-01T00:00:00.000Z';
+/** Any time Date can read (with Z or an offset), as UTC ISO; else NO_TIME. Never the import time: keys must not change. */
+const isoOr = (v: unknown, _unused?: string) => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(v)) return NO_TIME;
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? new Date(t).toISOString() : NO_TIME;
+};
 const ROLE: Record<string, string> = {you: 'owner', owner: 'owner', user: 'owner', claude: 'claude', assistant: 'claude', studio: 'system', system: 'system', tool: 'tool'};
 
 /** The structured items a repo holds (derived from its files). Pure apart from reading files. */
@@ -143,7 +153,9 @@ export const structuredItems = (repo: string, ch: string, at: string) => {
   return {items, slugs, skipped};
 };
 
-export type ImportOpts = {repo: string; ch: string; stores: Stores; dryRun?: boolean; now?: number};
+export type ImportOpts = {repo: string; ch: string; stores: Stores; dryRun?: boolean; now?: number;
+  /** Import into a channel that is already in the store (the repo's files win). Still never takes a live lease. */
+  force?: boolean};
 export type ImportResult = {ch: string; provenance: Provenance; files: {stored: number; bytes: number; versions: number; unchanged: number; unmapped: string[]};
   items: Record<string, number>; skipped: string[]; ms: number; dryRun: boolean};
 
@@ -168,34 +180,61 @@ export const importChannel = async (o: ImportOpts): Promise<ImportResult> => {
   const config = (parse(readFileSync(join(repo, 'channel.yaml'), 'utf8')) ?? {}) as Record<string, unknown>;
   const ck = keys.channel(o.ch);
   const prevCh = await s.docs.get(ck.pk, ck.sk);
+  if (prevCh && !o.force)
+    throw new Error(`${o.ch} is already in the store (imported ${(prevCh.imported_from as {at?: string} | undefined)?.at ?? 'before'}): the store is the truth now. vp import --force makes the repo's changed files new versions`);
+  // Never take a lease someone holds (their unpushed edits), even with force.
+  const chatDir0 = join(repo, 'out', 'studio', 'chat');
+  const leased = [...new Set([...slugs, ...(existsSync(chatDir0) ? readdirSync(chatDir0).filter((x) => x.endsWith('.json')).map((x) => x.slice(0, -5)).filter((x) => SAFE.test(x)) : [])])];
+  const held: string[] = [];
+  for (const slug of leased) {
+    const v = await s.docs.get(keys.video(o.ch, slug).pk, keys.video(o.ch, slug).sk);
+    if (v?.lease_holder && v.lease_holder !== HOLDER && leaseState(v, HOLDER, o.now ?? Date.now()) === 'held') held.push(`${slug} (${v.lease_holder})`);
+  }
+  if (held.length) throw new Error(`import refused, nothing written: being edited: ${held.join(', ')}. Push and release those first`);
   await s.docs.put({...ck, type: 'Channel', ch: o.ch, title: String(config.name ?? o.ch), config, created_at: (prevCh?.created_at as string) ?? at,
     imported_from: {repo: prov.repo, commit: prov.commit, branch: prov.branch, remote: prov.remote, at}});
 
-  // Files, as one push with every video's lease held by the importer.
-  const chatDir = join(repo, 'out', 'studio', 'chat');
-  const leased = [...new Set([...slugs, ...(existsSync(chatDir) ? readdirSync(chatDir).filter((x) => x.endsWith('.json')).map((x) => x.slice(0, -5)).filter((x) => SAFE.test(x)) : [])])];
-  for (const slug of leased) await acquireLease(s, o.ch, slug, {holder: HOLDER, steal: 'force'});
+  // Files, as one push with every video's lease held by the importer (short leases: a killed import frees them soon).
+  for (const slug of leased) await acquireLease(s, o.ch, slug, {holder: HOLDER, steal: 'expired', ms: IMPORT_LEASE_MS, now: o.now});
   try {
     const r = await push(s, {dir: repo, ch: o.ch, holder: HOLDER, createdBy: 'tool', jobId: 'import', note: `import ${prov.commit ?? 'no-git'}${prov.dirty ? ` +${prov.dirty} uncommitted` : ''}`,
-      writeManifest: false, force: true, keepLease: true, now: o.now});
+      writeManifest: false, force: true, keepLease: true, now: o.now, leaseMs: IMPORT_LEASE_MS});
     result.files.versions = r.versions;
     result.files.unchanged = r.unchanged;
   } finally {
     for (const slug of leased) await releaseLease(s, o.ch, slug, HOLDER);
   }
 
-  // Video attributes from video.json / archived.json (the Video items exist: the leases made them).
+  // Video attributes from video.json / archived.json (the Video items exist: the leases made them). Conditional:
+  // a lease someone takes meanwhile is kept.
   for (const slug of slugs) {
     const vk = keys.video(o.ch, slug);
-    const cur = await s.docs.get(vk.pk, vk.sk);
     const vj = readJson<Record<string, unknown>>(join(repo, 'videos', slug, 'video.json')) ?? {};
     const archived = existsSync(join(repo, 'videos', slug, 'archived.json'));
     const status = archived ? 'archived' : vj.dropped ? 'dropped' : (vj.youtube || existsSync(join(repo, 'videos', slug, 'publish', 'youtube.json'))) ? 'published' : vj.done ? 'done' : 'making';
-    const {_v, ...rest} = (cur ?? {}) as Record<string, unknown>;
     const {series, episode, ...extra} = vj;
-    await s.docs.put({...rest, ...vk, type: 'Video', ch: o.ch, slug, status, series: typeof series === 'string' ? series : undefined, episode: typeof episode === 'number' ? episode : undefined,
-      langs: (rest.langs as string[] | undefined) ?? [], created_at: (rest.created_at as string) ?? at, updated_at: at,
-      extra: {...extra, ...(archived ? {archived: readJson(join(repo, 'videos', slug, 'archived.json'))} : {})}});
+    for (let attempt = 0; ; attempt++) {
+      const cur = await s.docs.get(vk.pk, vk.sk);
+      const {_v, ...rest} = (cur ?? {}) as Record<string, unknown>;
+      try {
+        await s.docs.put({...rest, ...vk, type: 'Video', ch: o.ch, slug, status, series: typeof series === 'string' ? series : undefined, episode: typeof episode === 'number' ? episode : undefined,
+          langs: (rest.langs as string[] | undefined) ?? [], created_at: (rest.created_at as string) ?? at, updated_at: at,
+          extra: {...extra, ...(archived ? {archived: readJson(join(repo, 'videos', slug, 'archived.json'))} : {})}}, {ifVersion: (_v as number | undefined) ?? 0});
+        break;
+      } catch (e) {
+        if (!isConditionFailed(e) || attempt >= 10) throw e;
+      }
+    }
+  }
+  // One current pick per step: an older pick this import does not mark current stops being current.
+  const currentPicks = new Set(items.filter((i) => i.type === 'Pick' && i.current).map((i) => `${i.pk}|${i.sk}`));
+  for (const slug of slugs) {
+    for (const p of await s.docs.query(keys.videoPk(o.ch, slug), {skPrefix: 'PICK#'})) {
+      if (p.current && !currentPicks.has(`${p.pk}|${p.sk}`) && items.some((i) => i.type === 'Pick' && i.pk === p.pk && i.current && i.step === p.step)) {
+        const {_v, ...rest} = p;
+        await s.docs.put({...rest, current: false}, {ifVersion: _v}).catch((e) => { if (!isConditionFailed(e)) throw e; });
+      }
+    }
   }
   for (const i of items) await s.docs.put(i);
   await s.docs.put({...keys.import(o.ch, at), type: 'Import', provenance: prov, files: result.files, items: count, skipped});

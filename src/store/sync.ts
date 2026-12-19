@@ -163,7 +163,7 @@ export const acquireLease = async (s: Stores, ch: string, slug: string, o: Lease
 };
 
 /** Renew a lease this holder has (the studio calls it every RENEW_MS while the video is open). */
-export const renewLease = async (s: Stores, ch: string, slug: string, o: {holder: string; now?: number}) => {
+export const renewLease = async (s: Stores, ch: string, slug: string, o: {holder: string; now?: number; ms?: number}) => {
   const cur = await s.docs.get(keys.video(ch, slug).pk, keys.video(ch, slug).sk);
   if (cur?.lease_holder !== o.holder) throw new LeaseError(`${ch}/${slug}: you do not hold the lease${cur?.lease_holder ? ` (${cur.lease_holder} does)` : ''}: vp pull ${ch} ${slug}`);
   return acquireLease(s, ch, slug, {...o, steal: 'expired'});
@@ -260,6 +260,8 @@ const pullLocked = async (s: Stores, o: PullOpts, dir: string): Promise<PullResu
 // ---------- push ----------
 
 export type PushOpts = SyncOpts & {createdBy?: 'owner' | 'claude' | 'tool'; jobId?: string; keepLease?: boolean;
+  /** Length of the lease the push renews (default LEASE_MS). */
+  leaseMs?: number;
   /** A note on every new version (vp import: the source commit). */
   note?: string;
   /** false: do not write .vp-sync.json into the folder (vp import leaves the source repo untouched). */
@@ -288,7 +290,7 @@ export const syncStatus = (o: SyncOpts): SyncStatus => {
     if (rel === MANIFEST || rel === SYNC_LOCK || rel === GENERATED) continue;
     if (o.video && !inVideo(rel, o.video)) continue;
     const t = fileTarget(o.ch, rel);
-    if (!t.sync) { if (t.why === 'unmapped' || t.why === 'unsafe') st.unmapped.push(rel); else st.notSynced++; continue; }
+    if (!t.sync) { if (t.why === 'unmapped' || t.why === 'unsafe' || t.rule?.pattern === '**') st.unmapped.push(rel); else st.notSynced++; continue; }
     const sha = sha256(readFileSync(localFile(dir, rel)));
     if (generated[rel] === sha && !m.files[rel]) { st.notSynced++; continue; } // written by vp store runtime, unchanged
     seen.add(rel);
@@ -309,7 +311,8 @@ export const syncStatus = (o: SyncOpts): SyncStatus => {
  * this holder's lease or any base version moved since the pull. Gives the lease back unless keepLease.
  */
 export const push = async (s: Stores, o: PushOpts): Promise<PushResult> =>
-  withCacheLock(join(o.cache ?? cacheRoot(), o.ch), () => pushLocked(s, o));
+  o.writeManifest === false ? pushLocked(s, o) // a folder that is not a cache (vp import's repo): no manifest, no lock file in it
+    : withCacheLock(o.dir ?? join(o.cache ?? cacheRoot(), o.ch), () => pushLocked(s, o));
 
 const pushLocked = async (s: Stores, o: PushOpts): Promise<PushResult> => {
   const st = syncStatus(o);
@@ -334,7 +337,7 @@ const pushLocked = async (s: Stores, o: PushOpts): Promise<PushResult> => {
   const r: PushResult = {...st, versions: 0, released: []};
   const by = o.createdBy ?? 'owner';
   // renew each lease once (a long push must not outlive it), then check it is still ours before every write
-  for (const slug of slugs) if (st.changes.some((c) => c.target.slug === slug)) await renewLease(s, o.ch, slug, {holder: o.holder, now: o.now});
+  for (const slug of slugs) if (st.changes.some((c) => c.target.slug === slug)) await renewLease(s, o.ch, slug, {holder: o.holder, now: o.now, ms: o.leaseMs});
   const stillMine = async (slug: string) => {
     const v = await s.docs.get(keys.video(o.ch, slug).pk, keys.video(o.ch, slug).sk);
     if (leaseState(v, o.holder, o.now ?? Date.now()) !== 'mine')

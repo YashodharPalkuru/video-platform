@@ -258,6 +258,16 @@ export const FILE_MAP: FileRule[] = [
   {pattern: '**/node_modules/**', item: 'local', note: ''},
   {pattern: '**/.DS_Store', item: 'never', note: ''},
   {pattern: '**/__pycache__/**', item: 'never', note: 'Python cache'},
+  {pattern: '**/.venv/**', item: 'local', note: 'Python environments'},
+  {pattern: '**/venv/**', item: 'local', note: 'Python environments'},
+  {pattern: '**/dist/**', item: 'local', note: 'build output'},
+  {pattern: '**/build/**', item: 'local', note: 'build output'},
+  {pattern: '**/.env', item: 'never', note: 'secrets: never stored (Keychain in the Mac app)'},
+  {pattern: '**/.env.*', item: 'never', note: 'secrets'},
+  {pattern: '**/.*/**', item: 'never', note: 'dot folders (.claude, .vscode …): local settings, may hold secrets'},
+  {pattern: '**/.*', item: 'never', note: 'dotfiles: local settings, may hold secrets'},
+  {pattern: '**/*.swp', item: 'never', note: 'editor swap files'},
+  {pattern: '**/*.tmp', item: 'never', note: 'temp files'},
   // --- per video: videos/<slug>/ ---
   {pattern: 'videos/<slug>/video.json', item: 'Video', note: 'series, episode, dropped, done: Video attributes'},
   {pattern: 'videos/<slug>/archived.json', item: 'Video', note: 'status archived + its record in extra'},
@@ -336,14 +346,9 @@ export const FILE_MAP: FileRule[] = [
   {pattern: 'package.json', item: 'generated', note: ''},
   {pattern: 'package-lock.json', item: 'generated', note: ''},
   {pattern: 'tsconfig.json', item: 'generated', note: ''},
-  {pattern: '.npmrc', item: 'generated', note: ''},
-  {pattern: '.gitignore', item: 'generated', note: ''},
-  {pattern: '.env.example', item: 'generated', note: ''},
-  {pattern: '.env', item: 'never', note: 'secrets: never stored (Keychain in the Mac app)'},
-  {pattern: '.env.*', item: 'never', note: 'secrets'},
   {pattern: '**/*.log', item: 'local', note: ''},
-  // --- anything else at channel level: kept (vp store plan lists these so a better rule can be added) ---
-  {pattern: '**', item: 'Doc', kind: 'file', note: 'catch-all: no rule above; stored so nothing is lost'},
+  // --- anything else at channel level: not stored until a rule says so (vp store plan / vp import list these) ---
+  {pattern: '**', item: 'never', note: 'catch-all: no rule above; listed as unmapped, never stored by default'},
 ];
 
 const compile = (p: string) => new RegExp('^' + p.split(/(<[a-z]+>|\*\*\/|\*\*|\*)/).map((t) =>

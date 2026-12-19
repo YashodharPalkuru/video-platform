@@ -2,7 +2,7 @@
  * The local store (src/store, docs/store.md).
  *   vp pull <ch> [video] [--steal] [--yes] [--force] [--no-runtime]      current versions -> ~/StudioCache/<ch>/ (VP_CACHE_DIR); takes the video's lease
  *   vp push <ch> [video] [--by owner|claude|tool] [--keep] [--dry-run]   changed files -> new versions; gives the lease back
- *   vp import <repo> --id <channel-id> [--store <dir>] [--dry-run] [--json]   a channel repo -> the store (the repo is only read)
+ *   vp import <repo> --id <channel-id> [--store <dir>] [--dry-run] [--force] [--json]   a channel repo -> the store (the repo is only read)
  *   vp store init | status [ch] | verify | plan <channel-dir> [--json] | runtime <channel-folder> | lease <ch> <video> --renew|--release
  * Store root: VP_STORE_DIR (default ~/StudioData). Holder: VP_HOLDER (default user@host). created_by: --by or VP_CREATED_BY.
  */
@@ -78,8 +78,8 @@ switch (sub) {
   case 'import': {
     const [repo] = rest;
     const ch = opt('id');
-    if (!repo || !ch) usage('usage: vp import <channel-repo> --id <channel-id> [--store <dir>] [--dry-run] [--json]');
-    const r = await importChannel({repo, ch: ch!, stores: s, dryRun: flag('dry-run')});
+    if (!repo || !ch) usage('usage: vp import <channel-repo> --id <channel-id> [--store <dir>] [--dry-run] [--force] [--json]');
+    const r = await importChannel({repo, ch: ch!, stores: s, dryRun: flag('dry-run'), force: flag('force')});
     if (flag('json')) { console.log(JSON.stringify(r, null, 2)); break; }
     const p = r.provenance;
     console.log(`${r.dryRun ? 'would import' : 'imported'} ${p.repo} -> ${ch} in ${s.root} (${(r.ms / 1000).toFixed(1)} s)`);
