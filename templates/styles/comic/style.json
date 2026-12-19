@@ -192,11 +192,11 @@
     ]
   },
   "review": {
-    "score": 7.0,
+    "score": 7.3,
     "areas": {
       "finish": 7,
       "hero": 7,
-      "composition": 7,
+      "composition": 8,
       "type": 7,
       "colour": 8,
       "motion": 7
@@ -204,8 +204,8 @@
     "against": "essence",
     "at": "2026-12-19",
     "notes": [
-      "Presenter now inked (heavy outline, halftone shade) and rooms have windows, shelves, sockets and floorboards; the phone opens up to show its battery filling.",
-      "Next: speech balloons get cut at the panel edge while the camera moves; props are still small next to the presenter; every page uses the same grid (add tilted and inset panels).",
+      "Reading row is now a real comic page (one tall panel, two wide, the last tilted); the camera frames each panel whole so balloons are never cut, then pulls back to the full page. Props in big-word and ink-count are about 30% bigger.",
+      "Next: drawn sound-effect lettering, more presenter poses and expressions, inset panels and a page-turn join.",
       "Score again next to a real Bit Explorer episode as the reference."
     ]
   }
