@@ -10,6 +10,7 @@ import type {VideoResource} from './api';
 import {QUOTA, categoryId, metadataProblems, LIMITS, type ApiMethod} from './limits';
 import {parsePack} from './pack';
 import {readRecord, type PublishRecord, type UploadRecord} from './record';
+import {fullVideoOf, watchUrl, withFullVideoLink} from './shortlink';
 import {readSeries, readVideoSeries, seriesPlaylist, SERIES_DIR} from '../series/series';
 
 export type Step = {id: 'upload' | 'thumbnail' | 'captions' | 'playlist'; method: ApiMethod; detail: string; skip?: string};
@@ -99,6 +100,17 @@ export const buildPublishPlan = (ch: Channel, slug: string, o: PlanOptions = {})
       const intro = pack.description.split(/\n\s*\n/)[0].split('\n').filter((l) => !/^\d{1,2}:\d{2}\s/.test(l)).join('\n').trim();
       pack.title = `${o.short.title} #Shorts`.slice(0, 100);
       pack.description = `${intro}\n\n#Shorts`.trim();
+      // Every Short links to its full video (the upload from this folder): first line of the description.
+      const full = fullVideoOf(join(o.root ?? '', ch.paths.videos, slug, 'publish'), lang);
+      if (!full) warnings.push('the full video is not on YouTube yet, so this Short has no "Full video" link: upload the video first');
+      else {
+        pack.description = withFullVideoLink(pack.description, full.videoId);
+        // When the Short goes public before the full video, its link shows "unavailable" until the full video is out.
+        const shortAt = o.publishAt ? Date.parse(o.publishAt) : o.privacy ? Infinity : Date.now();
+        const fullAt = full.privacy === 'public' ? 0 : full.publishAt ? Date.parse(full.publishAt) : Infinity;
+        if (shortAt !== Infinity && fullAt > shortAt) warnings.push(`the full video is not public ${full.publishAt ? `until ${full.publishAt}` : 'yet'}: its link in this Short shows "unavailable" until then`);
+        warnings.push(`set "Related video" on this Short in YouTube Studio after upload (the API can't): ${watchUrl(full.videoId)}`);
+      }
     }
     blockers.push(...pack.problems, ...metadataProblems(pack));
     if (!o.short && !/^\d{1,2}:\d{2}\s/m.test(pack.description)) warnings.push('no chapters in the description (fine for Shorts)');

@@ -4,7 +4,7 @@
  * straight to YouTube through the owner's own sign-in. What no API can do is listed with a link to the exact Studio page.
  */
 import {Fragment, useCallback, useEffect, useMemo, useState} from 'react';
-import {api, type Quota, type ReleaseRow, type YtChannel, type YtItem, type YtListed, type YtPlaylist, type YtThread} from '../api';
+import {type ShortLinkItem, api, type Quota, type ReleaseRow, type YtChannel, type YtItem, type YtListed, type YtPlaylist, type YtThread} from '../api';
 import {errText, useStudio} from '../App';
 import {href} from '../route';
 import {count} from '../format';
@@ -203,6 +203,48 @@ function Releases({channel, onQuota}: {channel: string; onQuota: (q: Quota) => v
 
 // ---- All uploads --------------------------------------------------------------------------------------------------
 
+/** Shorts on YouTube without their full video's link: check (1 unit), see the planned description, add on confirm (50 units each). */
+function ShortsLinks({channel, onQuota}: {channel: string; onQuota: (q: Quota) => void}) {
+  const {toast} = useStudio();
+  const [items, setItems] = useState<ShortLinkItem[] | null>(null);
+  const [per, setPer] = useState(50);
+  const [busy, setBusy] = useState(false);
+  const check = async () => { setBusy(true); try { const r = await api.yt.shortsLinks(channel); setItems(r.items); setPer(r.cost.perShort); onQuota(r.quota); } catch (e) { toast(errText(e), true); } finally { setBusy(false); } };
+  const missing = (items ?? []).filter((i) => i.state === 'missing');
+  const apply = async () => {
+    if (!confirm(`Add the full video link to ${missing.length} Short${missing.length === 1 ? '' : 's'} on YouTube? Uses ${missing.length * per} quota units.`)) return;
+    setBusy(true);
+    try {
+      const r = await api.yt.addShortsLinks(channel, missing.map((i) => i.videoId)); onQuota(r.quota);
+      toast(r.failed.length ? `${r.done.length} done, ${r.failed.length} failed: ${r.failed[0].error}` : `Link added to ${r.done.length} Short${r.done.length === 1 ? '' : 's'}`, !!r.failed.length);
+      await check();
+    } catch (e) { toast(errText(e), true); } finally { setBusy(false); }
+  };
+  return (
+    <section className="panel shorts-links">
+      <div className="row" style={{gap: 8, alignItems: 'center', flexWrap: 'wrap'}}>
+        <b>Shorts → full video link</b>
+        <span className="muted" style={{fontSize: 13}}>New Shorts get it at upload. Check the ones already on YouTube.</span>
+        <span style={{flex: 1}} />
+        {missing.length ? <button className="btn sm inv" disabled={busy} onClick={() => void apply()}>Add link to {missing.length} Short{missing.length === 1 ? '' : 's'} ({missing.length * per} units)</button> : null}
+        <button className="btn sm" disabled={busy} onClick={() => void check()}>{busy ? 'Working…' : items ? 'Check again' : 'Check Shorts'}</button>
+      </div>
+      {items ? (items.length === 0 ? <span className="muted">No Shorts on YouTube yet.</span> : (
+        <div className="group" style={{gap: 10}}>
+          {items.map((i) => (
+            <div key={i.videoId} className="job" style={{gap: 6}}>
+              <div className="h"><b>{i.title}</b><span className={`mono sm${i.state === 'missing' ? ' acct' : ''}`}>{i.state === 'missing' ? 'No link' : i.state === 'linked' ? 'Linked' : i.state}</span></div>
+              {i.full ? <span className="muted" style={{fontSize: 12}}>Full video: {i.full.title}</span> : null}
+              {i.planned ? <pre className="planned" style={{whiteSpace: 'pre-wrap', margin: 0, fontSize: 13, background: 'var(--bg)', borderRadius: 8, padding: 10}}>{i.planned.split('\n')[0]}<span className="muted">{'\n' + i.planned.split('\n').slice(1).join('\n')}</span></pre> : null}
+              <a className="btn sm ghost" style={{alignSelf: 'flex-start'}} href={i.related} target="_blank" rel="noreferrer" title="YouTube Studio: set Related video (the API can't)">Set Related video in YouTube Studio <Icon name="ext" size={13} /></a>
+            </div>
+          ))}
+        </div>
+      )) : null}
+    </section>
+  );
+}
+
 function Uploads({channel, onQuota}: {channel: string; onQuota: (q: Quota) => void}) {
   const {toast} = useStudio();
   const [items, setItems] = useState<YtListed[] | null>(null);
@@ -240,7 +282,8 @@ function Uploads({channel, onQuota}: {channel: string; onQuota: (q: Quota) => vo
   if (err && !items) return <p className="failed">{err}</p>;
   if (!items) return <div className="empty">Loading…</div>;
   const all = items.length > 0 && items.every((x) => sel.has(x.id));
-  return (
+  return (<>
+    <ShortsLinks channel={channel} onQuota={onQuota} />
     <section className="panel">
       <div className="row" style={{gap: 8, flexWrap: 'wrap', alignItems: 'center', position: 'sticky', top: 'var(--toph)', background: 'var(--sf)', zIndex: 2, padding: '6px 0'}}>
         <span className="mono sm">{sel.size ? `${sel.size} picked` : `${total ?? items.length} videos`}</span>
@@ -271,7 +314,7 @@ function Uploads({channel, onQuota}: {channel: string; onQuota: (q: Quota) => vo
       </div>
       {next ? <button className="btn sm" style={{alignSelf: 'center'}} onClick={() => void load(next)}>Load 50 more</button> : null}
     </section>
-  );
+  </>);
 }
 
 // ---- Playlists ----------------------------------------------------------------------------------------------------
