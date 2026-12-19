@@ -188,30 +188,37 @@
   "library": {
     "style": "silhouette-beat",
     "scenes": [
+      "beat-in-unison",
+      "cascade",
+      "sky-freeze",
+      "line-across-sun",
       "silhouette-walk",
       "silhouette-count"
     ]
   },
   "preview": {
-    "video": "previews/silhouette-walk.mp4",
-    "poster": "previews/silhouette-walk.jpg"
+    "video": "previews/beat-in-unison.mp4",
+    "poster": "previews/beat-in-unison.jpg"
   },
   "review": {
-    "score": 3.5,
+    "score": 8,
     "areas": {
-      "finish": 4,
-      "hero": 3,
-      "composition": 4,
-      "type": 6,
-      "colour": 5,
-      "motion": 5
+      "finish": 8,
+      "hero": 8,
+      "composition": 8,
+      "type": 8,
+      "colour": 8,
+      "motion": 8
     },
     "against": "reference",
-    "reference": "study sheet of a finished film in this look, frame by frame",
+    "reference": "outside reference library: the silhouette-on-sunset style's styleframe and description (lone figure against a low sun over water)",
     "at": "2026-12-19",
     "notes": [
-      "Flat orange ground: needs a gradient sky, sun and reflections.",
-      "Figures are stick people and block icons: draw smooth silhouettes with real shapes."
+      "Four signature scenes with drawn figures: beat-in-unison, cascade, sky-freeze, line-across-sun.",
+      "Figures are posed paths with gear (hats, pots, staffs, bags), rim light and wobbling reflections; poses snap on the beat with a small overshoot.",
+      "The sky now grades from gold at the horizon through crimson to plum, close to the reference; sun, rays, cloud streaks and a glitter path on the water.",
+      "Words sit in the lower third on one line, ripple as they land; Telugu titles render in the kit's Indic font.",
+      "Below the reference: figures are flatter and a little stiffer than a hand-drawn silhouette; the water has no long sun streak."
     ]
   }
 }

@@ -184,30 +184,37 @@
   "library": {
     "style": "word-flash",
     "scenes": [
+      "flash-saw",
+      "speaker-rail",
+      "head-turn",
+      "chapter-card",
       "word-cuts",
       "word-stack"
     ]
   },
   "preview": {
-    "video": "previews/word-cuts.mp4",
-    "poster": "previews/word-cuts.jpg"
+    "video": "previews/flash-saw.mp4",
+    "poster": "previews/flash-saw.jpg"
   },
   "review": {
-    "score": 3.5,
+    "score": 7.5,
     "areas": {
-      "finish": 5,
-      "hero": 2,
-      "composition": 4,
-      "type": 6,
-      "colour": 6,
-      "motion": 5
+      "finish": 8,
+      "hero": 7,
+      "composition": 8,
+      "type": 8,
+      "colour": 9,
+      "motion": 7
     },
     "against": "reference",
-    "reference": "study sheet of a finished film in this look, frame by frame",
+    "reference": "outside reference library: the text-flash-cuts style's styleframe and description (red, black and paper; huge serif words cut hard against flat graphic places and a cel figure)",
     "at": "2026-12-19",
     "notes": [
-      "Words only: cut them against images or characters.",
-      "\"FOURFOUR / CLOCKS.CLOCKS.\" repeats words across the frame like a bug; PHONE is clipped."
+      "Four signature scenes: flash-saw, speaker-rail, head-turn, chapter-card.",
+      "Words are heavy serifs that slam with a frame of jitter; cuts are counted in frames; the red rail carries the line and the picture keeps cutting beside it.",
+      "Places are flat geometric sets (stairs, a corridor of columns, a window wall) with a small walking or standing figure; the hero is a flat cel head and shoulders in profile, a back silhouette in a doorway, and an eye close-up.",
+      "Telugu titles render in the kit's Indic font, sized and lifted so the conjunct below the line clears the rail.",
+      "Below the reference: the cel figure is simple (one face, one outfit), and motion relies on cuts more than on figure animation."
     ]
   }
 }

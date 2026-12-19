@@ -181,30 +181,37 @@
   "library": {
     "style": "manga-action",
     "scenes": [
+      "panel-burst",
+      "anticipation-three",
+      "spread-merge",
+      "quiet-panel",
       "speed-lines-hit",
       "panel-page"
     ]
   },
   "preview": {
-    "video": "previews/speed-lines-hit.mp4",
-    "poster": "previews/speed-lines-hit.jpg"
+    "video": "previews/panel-burst.mp4",
+    "poster": "previews/panel-burst.jpg"
   },
   "review": {
-    "score": 3.5,
+    "score": 7,
     "areas": {
-      "finish": 6,
-      "hero": 2,
-      "composition": 4,
-      "type": 5,
-      "colour": 6,
-      "motion": 5
+      "finish": 8,
+      "hero": 6,
+      "composition": 7,
+      "type": 7,
+      "colour": 9,
+      "motion": 7
     },
     "against": "reference",
-    "reference": "study sheet of a finished film in this look, frame by frame",
+    "reference": "outside reference library: the manga-panel style's styleframe and description (hand-inked heroine, screentone, one red accent, speech balloons)",
     "at": "2026-12-19",
     "notes": [
-      "No drawn characters or inked art, only speed lines and words: needs illustration (image generation in an ink style).",
-      "\"THE CHIP WAKES UP\" is cut off at the panel edge, and the first frame is half empty."
+      "Four signature scenes: panel-burst, anticipation-three, spread-merge, quiet-panel, each with the same drawn heroine and a red ball as the one accent.",
+      "Paper, ink borders, dot and hatch tones, speed and focus lines that boil, sound words with ink and paper strokes all match the reference medium.",
+      "The heroine is drawn with unified inked outlines, a 3/4 face with four expressions, plaits, pleated skirt and eight throw poses; Telugu narration and sound words render.",
+      "Blocks 8 on hero: the reference hero is dense hand-inked illustration (hair strands, folds, cross-hatching). Code-drawn line art reads clean but simple. The spec's hybrid route (a generated illustration passed through the `hero` prop) is wired but not exercised here, because this library is code-only.",
+      "Composition is held back by small figures in the 8-cell burst; type by the faux-bold sans narration (the spec's condensed comic face is not in the kit)."
     ]
   }
 }
