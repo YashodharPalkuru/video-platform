@@ -187,31 +187,37 @@
   "library": {
     "style": "scale-zoom",
     "scenes": [
+      "through-the-ring",
+      "true-size",
+      "sight-line",
+      "scale-ribbon",
       "size-ladder",
       "size-compare"
     ]
   },
   "preview": {
-    "video": "previews/size-ladder.mp4",
-    "poster": "previews/size-ladder.jpg"
+    "video": "previews/through-the-ring.mp4",
+    "poster": "previews/through-the-ring.jpg"
   },
   "review": {
-    "score": 3.5,
+    "score": 8,
     "areas": {
-      "finish": 5,
-      "hero": 2,
-      "composition": 3,
-      "type": 3,
-      "colour": 6,
-      "motion": 4
+      "finish": 8,
+      "hero": 7,
+      "composition": 8,
+      "type": 8,
+      "colour": 8,
+      "motion": 8
     },
     "against": "reference",
-    "reference": "study sheet of an example video, compared frame by frame",
+    "reference": "outside reference library: the flat space-explainer style's styleframe and description (a small yellow guide pod, flat two-tone worlds on deep indigo, a corner field-of-view readout)",
     "at": "2026-12-19",
     "notes": [
-      "Size ladder: the first object (grain of sand) draws as a broken yellow blob that fills the frame, with its label on top of it in low contrast. Fix the object, and put the label on clear ground.",
-      "Objects are flat primitives (circles, a cone mountain) and frames are mostly empty sky: each step needs a detailed object and a scale bar.",
-      "A separate 19 Dec look check scored 5.5 against an outside reference, from the older preview clips (size-compare, size-ladder): no rings to dive through and no corner zoom readout, the two things the essence names; axis labels about 14 px. This review (current kit, per area) stands."
+      "Four signature scenes: through-the-ring, true-size, sight-line, scale-ribbon.",
+      "A drawn guide (yellow pod, lens eye that blinks and looks, mint fins, antenna, flame) appears in every scene; Earth with smooth two-tone continents and cloud strokes; a city of split blocks, avenues, parks and a lake; a milled coin; galaxy, sun, cell and atom icons.",
+      "Readout in the corner rolls its value and fills its bar; labels wipe in with a leader to the ring that locks on the stop; true scale is kept (the guide shrinks to 2 mm against a 20 mm coin; the station sits 408 km over a true-curvature limb).",
+      "Telugu labels render in the kit's Indic font without letter-spacing.",
+      "Below the reference: our galaxy and Earth are simpler than its richly speckled galaxy; one leader on the Telugu true-size label still grazes the tag."
     ]
   }
 }
