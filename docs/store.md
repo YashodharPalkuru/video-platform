@@ -7,7 +7,8 @@ repository. Phase 1 keeps it in files on the Mac. Phase 2 moves it to AWS behind
 |---|---|
 | Code | `src/store`: `types.ts` (interfaces), `local.ts` (local adapters), `model.ts` (data model, file map, version helpers) |
 | Root | `VP_STORE_DIR`, default `~/StudioData` |
-| Used by | Nothing yet. `vp pull` / `vp push` (step 3) and the import of channel repos (step 5) come next. |
+| Commands | `vp pull`, `vp push`, `vp store init / status / verify / plan / lease` |
+| Used by | Only these commands so far. The studio (step 6) and the import of channel repos (step 5) come next. |
 
 ## Two stores
 
@@ -105,7 +106,7 @@ every rule.
 | `videos/<slug>/images/**` | Artifact | image | bytes in a blob; key = file name |
 | `videos/<slug>/photos/**` | Artifact | photo | bytes in a blob + Blob META licence |
 | `videos/<slug>/visuals/**` | Artifact | style-frame | bytes in a blob |
-| `videos/<slug>/scenes/**` | Artifact | scene-element | bytes in a blob; key = scene + file |
+| `videos/<slug>/scenes/**` | local |  | derived: Remotion frames that vp explainer scenes renders from the scene code + shots.json + voice timings |
 | `videos/<slug>/voice/voice.mp3` | Artifact | voice | per language: lang set; bytes in a blob |
 | `videos/<slug>/voice/voice.json` | Artifact | voice-meta |  |
 | `videos/<slug>/voice/alignment.json` | Artifact | alignment |  |
@@ -121,6 +122,9 @@ every rule.
 | `videos/<slug>/shorts/cuts.json` | Artifact | short-cuts |  |
 | `videos/<slug>/audit/loop.json` | Artifact | audit-loop |  |
 | `videos/<slug>/audit/**` | Artifact | audit | key = round + file; sheets in blobs |
+| `videos/<slug>/look/**` | Artifact | look-study | look trials: frames, demo clips, scripts |
+| `videos/<slug>/music/**` | Artifact | music-preview | track previews; same bytes as the channel library are stored once |
+| `**/__pycache__/**` | never |  | Python cache |
 | `videos/<slug>/**` | Artifact | file | anything else in a video folder, key = its path (kept, never lost) |
 | `out/studio/chat/<slug>.json` | Message |  | the video chat (today git-ignored, so not backed up): one Message per turn |
 | `out/queue/**` | Job |  | queue.json + jobs/*.json; logs stay local |
@@ -133,6 +137,7 @@ every rule.
 | `lessons/**` | Doc | lesson |  |
 | `topics/**` | Doc | topics |  |
 | `performance/**` | Doc | performance | history.csv |
+| `style/_uploads/**` | local |  | downloaded reference videos (not ours): fetched again from the source URL in the style study |
 | `style/**` | Doc | style | channel styles; uploads in blobs |
 | `music/library.json` | Doc | music-library |  |
 | `music/**` | Doc | music-track | bytes in a blob + Blob META licence |
@@ -158,6 +163,59 @@ every rule.
 | `.env.*` | never |  | secrets |
 | `**/.DS_Store` | never |  |  |
 | `**/*.log` | local |  |  |
+
+## Sync: `vp pull` / `vp push`
+
+Tools keep working on plain files: a pull writes a channel folder in today's exact layout, a push stores what changed.
+
+```
+~/StudioCache/<ch>/            VP_CACHE_DIR; same layout as a channel repo
+  .vp-sync.json                per file: pk, sk, the version pulled (n) and its sha256 = the base of the next push
+  .vp-sync.lock                held while a pull or push runs: one at a time per folder (studio and CLI share it)
+```
+
+| Command | Does |
+|---|---|
+| `vp pull <ch>` | every current file of the channel; no lease (reading) |
+| `vp pull <ch> <video>` | that video's files, and takes its lease (2 h) |
+| `vp pull … --steal` | takes a lease that ran out; a live one only after a yes (`--yes` skips the question) |
+| `vp pull … --force` | overwrites edits that were not pushed (refused otherwise) |
+| `vp push <ch> [video]` | changed, new and deleted files -> new versions; gives the lease back (`--keep` holds it) |
+| `vp push … --by claude` | `created_by` of the new versions (or `VP_CREATED_BY`); `job_id` from `VP_QUEUE_JOB` |
+| `vp push … --dry-run` | lists what would be pushed |
+| `vp store lease <ch> <video> --take / --renew / --release` | the studio renews every 15 min while a video is open, and releases on close |
+| `vp store init / status [ch] / verify` | make the folders; counts, leases and the cache's changes; re-hash every blob and check every pointer |
+| `vp store plan <channel-dir>` | dry run of an import: what each file would become, with sizes; reads only |
+
+Rules:
+- Each file is a versioned head holding its exact bytes, so pull then push changes nothing (0 new versions).
+- A push checks everything first, and writes nothing when a changed video file has no lease held by you
+  (`VP_HOLDER`, default user@host), or when a file's version in the store moved since your pull.
+- Two pushes on the same base: one wins, the other is refused (conditional writes).
+- While it writes, a push renews each lease once and re-checks it before every file of that video: a lease taken
+  away mid-push stops it there. A delete re-checks its base too, so it never deletes someone's newer version.
+- A pull checks for unpushed edits before it takes the lease: a refused pull takes nobody's lease.
+- A deleted file marks its head `deleted_at` (versions stay); the next pull removes the file. Writing it again brings it back.
+- Text files are stored as text (inline up to 334 KB); everything else is a blob.
+
+## What is stored: one channel measured
+
+A dry run (`vp store plan`) on a copy of the largest channel folder (1.6 GB, without node_modules):
+
+| Class | Files | Size |
+|---|---|---|
+| Stored (items + blobs) | 507 | 639 MB; 516 MB after same-bytes dedupe |
+| local: derived scene frames, out/ previews, reference uploads | 1,623 | 505 MB |
+| Render (record only; the mp4 stays local) | 9 | 147 MB |
+| never (replaced images, caches) | 4 | 4 MB |
+| unmapped | 0 | |
+
+Biggest video stored: 468 MB (look trials 151 MB, images 142 MB, music previews 100 MB, audit 32 MB, photos 29 MB).
+
+**Scene element PNGs** (`videos/<slug>/scenes/<scene>/element-N.png`) are Remotion frames: `vp explainer scenes`
+renders each shot's composition from the channel's scene code (or the video kit's style library), `shots.json` and
+the voice timings. They are derived like `out/`: not stored, rendered again after a pull. The largest set is 937
+frames, 249 MB, for one video. Their inputs (scene code, shots, voice) are stored.
 
 ## Phase 2: AWS
 
