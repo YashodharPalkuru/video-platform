@@ -9,12 +9,13 @@
  * versioned head (Doc in CH#<ch>, Artifact in VID#<ch>#<slug>) holding the exact bytes, so pull -> push is a no-op.
  * Which files sync comes from FILE_MAP: local, generated, never, Render and Job files stay out.
  */
-import {createHash} from 'node:crypto';
-import {existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
+import {createHash, randomBytes} from 'node:crypto';
+import {closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync} from 'node:fs';
 import {homedir, hostname, userInfo} from 'node:os';
 import {dirname, join, relative, sep} from 'node:path';
 import {currentVersion, keys, mapPath, newVersion, type FileRule, type HeadInit, type HeadKey} from './model';
-import {isConditionFailed, type Item, type Stores} from './types';
+import {pidAlive} from '../queue/store';
+import {ConditionFailed, isConditionFailed, type Item, type Stores} from './types';
 
 export const cacheRoot = (env: NodeJS.ProcessEnv = process.env) => env.VP_CACHE_DIR || join(homedir(), 'StudioCache');
 export const MANIFEST = '.vp-sync.json';
@@ -28,7 +29,7 @@ const SAFE = /^[A-Za-z0-9._-]+$/;
 const sha256 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 const atomicWrite = (file: string, data: Uint8Array | string) => {
   mkdirSync(dirname(file), {recursive: true});
-  const tmp = `${file}.${process.pid}.vp-tmp`;
+  const tmp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.vp-tmp`;
   writeFileSync(tmp, data);
   renameSync(tmp, file);
 };
@@ -52,7 +53,7 @@ export type FileTarget =
 /** Where a channel-folder file lives in the store (or why it does not). rel uses "/" on every system. */
 export const fileTarget = (ch: string, relPath: string): FileTarget => {
   const rel = relPath.split(sep).join('/');
-  if (rel.split('/').some((p) => p === '..' || p === '' || p === '.') || rel === MANIFEST) return {sync: false, rel, why: 'unsafe'};
+  if (rel.split('/').some((p) => p === '..' || p === '' || p === '.') || rel === MANIFEST || rel === SYNC_LOCK) return {sync: false, rel, why: 'unsafe'};
   const m = mapPath(rel);
   if (!m) return {sync: false, rel, why: 'unmapped'};
   if (NOT_SYNCED.has(m.rule.item)) return {sync: false, rel, rule: m.rule, why: 'not-synced'};
@@ -92,6 +93,32 @@ export const readManifest = (dir: string, ch: string): Manifest => {
 const writeManifest = (dir: string, m: Manifest) => {
   const files = Object.fromEntries(Object.entries(m.files).sort(([a], [b]) => (a < b ? -1 : 1)));
   atomicWrite(join(dir, MANIFEST), JSON.stringify({...m, files}, null, 2) + '\n');
+};
+
+/**
+ * One pull or push at a time per cache folder (the studio and the CLI can share one): <dir>/.vp-sync.lock, created
+ * with O_EXCL. A lock whose process is gone (same host) is taken over; otherwise wait up to 30 s, then refuse.
+ */
+export const SYNC_LOCK = '.vp-sync.lock';
+export const withCacheLock = async <T>(dir: string, fn: () => Promise<T>): Promise<T> => {
+  mkdirSync(dir, {recursive: true});
+  const f = join(dir, SYNC_LOCK);
+  const started = Date.now();
+  for (;;) {
+    try {
+      const fd = openSync(f, 'wx');
+      try { writeSync(fd, JSON.stringify({pid: process.pid, host: hostname(), at: new Date().toISOString()})); } finally { closeSync(fd); }
+      break;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+      let l: {pid?: number; host?: string} | undefined;
+      try { l = JSON.parse(readFileSync(f, 'utf8')); } catch { l = undefined; }
+      if (l?.host === hostname() && l.pid && !pidAlive(l.pid)) { rmSync(f, {force: true}); continue; }
+      if (Date.now() - started > 30_000) throw new Error(`another vp pull/push is running in ${dir}${l?.pid ? ` (pid ${l.pid} on ${l.host})` : ''}; delete ${SYNC_LOCK} if none is`);
+      await new Promise((r) => setTimeout(r, 50 + Math.random() * 100));
+    }
+  }
+  try { return await fn(); } finally { rmSync(f, {force: true}); }
 };
 
 // ---------- leases ----------
@@ -180,8 +207,10 @@ const fileSha = (f: string) => (existsSync(f) ? sha256(readFileSync(f)) : undefi
 export const pull = async (s: Stores, o: PullOpts): Promise<PullResult> => {
   if (!SAFE.test(o.ch)) throw new Error(`bad channel id "${o.ch}"`);
   const dir = join(o.cache ?? cacheRoot(), o.ch);
-  let lease: string | undefined;
-  if (o.video) lease = (await acquireLease(s, o.ch, o.video, {holder: o.holder, now: o.now, steal: o.steal})).lease_until as string;
+  return withCacheLock(dir, () => pullLocked(s, o, dir));
+};
+
+const pullLocked = async (s: Stores, o: PullOpts, dir: string): Promise<PullResult> => {
   const m = readManifest(dir, o.ch);
   const heads = await headsFor(s, o.ch, o.video);
   const plan: {rel: string; head: Item; action: 'write' | 'same' | 'remove'}[] = [];
@@ -203,6 +232,8 @@ export const pull = async (s: Stores, o: PullOpts): Promise<PullResult> => {
     plan.push({rel, head: h, action: 'write'});
   }
   if (dirty.length) throw new Error(`pull would overwrite ${dirty.length} edited file${dirty.length > 1 ? 's' : ''} in ${dir}: ${dirty.slice(0, 8).join(', ')}${dirty.length > 8 ? ' …' : ''}. vp push them first, or vp pull --force to drop the edits`);
+  // the lease only after the checks: a refused pull takes nobody's lease
+  const lease = o.video ? (await acquireLease(s, o.ch, o.video, {holder: o.holder, now: o.now, steal: o.steal})).lease_until as string : undefined;
   const r: PullResult = {dir, written: [], same: 0, removed: [], lease};
   for (const p of plan) {
     const f = localFile(dir, p.rel);
@@ -210,10 +241,14 @@ export const pull = async (s: Stores, o: PullOpts): Promise<PullResult> => {
     if (p.action === 'write') {
       const cur = await currentVersion(s, {pk: p.head.pk, sk: p.head.sk});
       if (!cur) throw new Error(`${p.head.pk} / ${p.head.sk} has no version ${p.head.current}: vp store verify`);
-      atomicWrite(f, typeof cur.content === 'string' ? cur.content : cur.content);
+      atomicWrite(f, cur.content);
       r.written.push(p.rel);
-    } else r.same++;
-    m.files[p.rel] = {pk: p.head.pk, sk: p.head.sk, n: p.head.current as number, sha256: p.head.sha256 as string};
+      // record the version actually written (the head may have moved since the plan)
+      m.files[p.rel] = {pk: p.head.pk, sk: p.head.sk, n: cur.version.n as number, sha256: cur.version.sha256 as string};
+    } else {
+      r.same++;
+      m.files[p.rel] = {pk: p.head.pk, sk: p.head.sk, n: p.head.current as number, sha256: p.head.sha256 as string};
+    }
   }
   writeManifest(dir, {...m, holder: o.holder, pulled_at: new Date(o.now ?? Date.now()).toISOString()});
   return r;
@@ -240,7 +275,7 @@ export const syncStatus = (o: SyncOpts): SyncStatus => {
   const st: SyncStatus = {dir, changes: [], unchanged: 0, unmapped: [], notSynced: 0};
   const seen = new Set<string>();
   for (const rel of walkFiles(dir)) {
-    if (rel === MANIFEST) continue;
+    if (rel === MANIFEST || rel === SYNC_LOCK) continue;
     if (o.video && !inVideo(rel, o.video)) continue;
     const t = fileTarget(o.ch, rel);
     if (!t.sync) { if (t.why === 'unmapped' || t.why === 'unsafe') st.unmapped.push(rel); else st.notSynced++; continue; }
@@ -262,7 +297,10 @@ export const syncStatus = (o: SyncOpts): SyncStatus => {
  * Store the cache's changes as new versions. Checks everything first and writes nothing if any video file lacks
  * this holder's lease or any base version moved since the pull. Gives the lease back unless keepLease.
  */
-export const push = async (s: Stores, o: PushOpts): Promise<PushResult> => {
+export const push = async (s: Stores, o: PushOpts): Promise<PushResult> =>
+  withCacheLock(join(o.cache ?? cacheRoot(), o.ch), () => pushLocked(s, o));
+
+const pushLocked = async (s: Stores, o: PushOpts): Promise<PushResult> => {
   const st = syncStatus(o);
   const m = readManifest(st.dir, o.ch);
   const now = o.now ?? Date.now();
@@ -284,13 +322,24 @@ export const push = async (s: Stores, o: PushOpts): Promise<PushResult> => {
   if (problems.length) throw new Error(`push refused, nothing written:\n  ${problems.join('\n  ')}`);
   const r: PushResult = {...st, versions: 0, released: []};
   const by = o.createdBy ?? 'owner';
+  // renew each lease once (a long push must not outlive it), then check it is still ours before every write
+  for (const slug of slugs) if (st.changes.some((c) => c.target.slug === slug)) await renewLease(s, o.ch, slug, {holder: o.holder, now: o.now});
+  const stillMine = async (slug: string) => {
+    const v = await s.docs.get(keys.video(o.ch, slug).pk, keys.video(o.ch, slug).sk);
+    if (leaseState(v, o.holder, o.now ?? Date.now()) !== 'mine')
+      throw new LeaseError(`push stopped at videos/${slug}: ${v?.lease_holder && v.lease_holder !== o.holder ? `${v.lease_holder} took the lease` : 'your lease ran out'}. ${r.versions} version${r.versions === 1 ? '' : 's'} were written and are recorded; vp pull ${o.ch} ${slug}`);
+  };
   for (const c of st.changes) {
     const base = m.files[c.rel]?.n ?? 0;
+    if (c.target.slug) await stillMine(c.target.slug);
     if (c.kind === 'delete') {
-      const h = (await s.docs.get(c.target.head.pk, c.target.head.sk))!;
-      const {_v, ...rest} = h;
+      const h = await s.docs.get(c.target.head.pk, c.target.head.sk);
+      const have = h && !h.deleted_at ? (h.current as number) : 0;
+      if (have !== base) throw new ConditionFailed(c.target.head.pk, c.target.head.sk, `current version ${base} (your pull) to delete ${c.rel}`, have);
+      const {_v, ...rest} = h!;
       await s.docs.put({...rest, deleted_at: new Date(now).toISOString()}, {ifVersion: _v});
       delete m.files[c.rel];
+      writeManifest(st.dir, m);
       continue;
     }
     const bytes = readFileSync(localFile(st.dir, c.rel));

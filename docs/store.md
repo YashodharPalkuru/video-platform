@@ -171,6 +171,7 @@ Tools keep working on plain files: a pull writes a channel folder in today's exa
 ```
 ~/StudioCache/<ch>/            VP_CACHE_DIR; same layout as a channel repo
   .vp-sync.json                per file: pk, sk, the version pulled (n) and its sha256 = the base of the next push
+  .vp-sync.lock                held while a pull or push runs: one at a time per folder (studio and CLI share it)
 ```
 
 | Command | Does |
@@ -191,6 +192,9 @@ Rules:
 - A push checks everything first, and writes nothing when a changed video file has no lease held by you
   (`VP_HOLDER`, default user@host), or when a file's version in the store moved since your pull.
 - Two pushes on the same base: one wins, the other is refused (conditional writes).
+- While it writes, a push renews each lease once and re-checks it before every file of that video: a lease taken
+  away mid-push stops it there. A delete re-checks its base too, so it never deletes someone's newer version.
+- A pull checks for unpushed edits before it takes the lease: a refused pull takes nobody's lease.
 - A deleted file marks its head `deleted_at` (versions stay); the next pull removes the file. Writing it again brings it back.
 - Text files are stored as text (inline up to 334 KB); everything else is a blob.
 

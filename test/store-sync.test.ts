@@ -2,12 +2,12 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {hostname, tmpdir} from 'node:os';
 import {join, relative, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {openLocalStore} from '../src/store/local';
 import {keys, listVersions} from '../src/store/model';
-import {acquireLease, fileTarget, LeaseError, leaseState, MANIFEST, pathKey, planImport, pull, push, readManifest, releaseLease, renewLease, storeStatus, syncStatus, verifyStore} from '../src/store';
+import {acquireLease, fileTarget, LeaseError, leaseState, MANIFEST, pathKey, planImport, pull, push, readManifest, releaseLease, renewLease, storeStatus, syncStatus, SYNC_LOCK, verifyStore} from '../src/store';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const VP = join(repo, 'cli', 'vp.mjs');
@@ -124,6 +124,78 @@ test('sync: two pushes racing on one base: exactly one wins', async () => {
     assert.equal(rs.filter((r) => r.status === 'fulfilled').length, 1);
     assert.match(String((rs.find((r) => r.status === 'rejected') as PromiseRejectedResult).reason), /changed in the store|current version/);
     assert.equal((await listVersions(e.s, keys.artifact(CH, 'alpha', 'shots', undefined, 'shots.json'))).length, 2);
+  } finally { e.cleanup(); }
+});
+
+/** The store, but run `once` (another machine acting) right after the first new version this push writes. */
+const hooked = (s: ReturnType<typeof openLocalStore>, once: () => Promise<unknown>) => {
+  let fired = false;
+  const docs = Object.assign(Object.create(Object.getPrototypeOf(s.docs)), s.docs);
+  docs.put = async (it: {type?: string}, o?: object) => {
+    const r = await s.docs.put(it as never, o);
+    if (it.type === 'Version' && !fired) { fired = true; await once(); }
+    return r;
+  };
+  return {...s, docs};
+};
+
+test('sync: a delete re-checks its base at write time: another machine\'s newer edit is never deleted', async () => {
+  const e = await setup();
+  try {
+    const a = join(e.root, 'cache-a'), b = join(e.root, 'cache-b');
+    await pull(e.s, {...e.o, cache: a});
+    await pull(e.s, {...e.o, cache: b, holder: 'mac-b'});
+    write(join(a, CH), 'channel.yaml', 'name: demo2\n'); // pushed first
+    rmSync(join(a, CH, 'playbook', 'script.md')); // deleted second
+    const other = async () => { write(join(b, CH), 'playbook/script.md', '# B rules\n'); await push(e.s, {...e.o, cache: b, holder: 'mac-b'}); };
+    await assert.rejects(push(hooked(e.s, other), {...e.o, cache: a}), /current version 1 \(your pull\) to delete playbook\/script.md/);
+    const t = fileTarget(CH, 'playbook/script.md');
+    assert.ok(t.sync);
+    const h = await e.s.docs.get(t.head.pk, t.head.sk);
+    assert.equal(h?.deleted_at, undefined);
+    assert.equal(h?.current, 2);
+    assert.equal(readManifest(join(a, CH), CH).files['channel.yaml'].n, 2); // what was written is recorded
+  } finally { e.cleanup(); }
+});
+
+test('sync: a lease taken away mid-push stops the push before the next file of that video', async () => {
+  const e = await setup();
+  try {
+    const a = join(e.root, 'cache-a');
+    await pull(e.s, {...e.o, cache: a, video: 'alpha'});
+    write(join(a, CH), 'videos/alpha/shots.json', '{"a": 1}\n');
+    write(join(a, CH), 'videos/alpha/story.md', 'A edit\n');
+    const steal = () => acquireLease(e.s, CH, 'alpha', {holder: 'mac-b', steal: 'force'});
+    await assert.rejects(push(hooked(e.s, steal), {...e.o, cache: a}), /mac-b took the lease/);
+    const versions = (await listVersions(e.s, keys.artifact(CH, 'alpha', 'shots', undefined, 'shots.json'))).length + (await listVersions(e.s, keys.artifact(CH, 'alpha', 'story', undefined, 'story.md'))).length;
+    assert.equal(versions, 3); // one of the two edits, not both
+    assert.equal(leaseState(await e.s.docs.get(keys.video(CH, 'alpha').pk, keys.video(CH, 'alpha').sk), 'mac-b'), 'mine');
+  } finally { e.cleanup(); }
+});
+
+test('sync: a refused pull takes no lease; one pull/push at a time per cache folder', async () => {
+  const e = await setup();
+  try {
+    const b = join(e.root, 'cache-b');
+    await pull(e.s, {...e.o, cache: b, holder: 'mac-b'});
+    write(join(b, CH), 'videos/alpha/story.md', 'B edit\n');
+    await pull(e.s, {...e.o, video: 'alpha'});
+    write(e.dir, 'videos/alpha/story.md', 'A edit\n');
+    await push(e.s, {...e.o, video: 'alpha'}); // releases alpha
+    await assert.rejects(pull(e.s, {...e.o, cache: b, holder: 'mac-b', video: 'alpha'}), /overwrite 1 edited file/);
+    assert.equal(leaseState(await e.s.docs.get(keys.video(CH, 'alpha').pk, keys.video(CH, 'alpha').sk), 'mac-b'), 'free');
+    // a live sync lock (this process) makes a pull wait; a dead one is taken over
+    const lock = join(b, CH, SYNC_LOCK);
+    writeFileSync(lock, JSON.stringify({pid: process.pid, host: hostname()}));
+    let done = false;
+    const p = pull(e.s, {...e.o, cache: b, holder: 'mac-b', force: true}).then(() => { done = true; });
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(done, false);
+    rmSync(lock);
+    await p;
+    writeFileSync(lock, JSON.stringify({pid: 999_999, host: hostname()}));
+    await pull(e.s, {...e.o, cache: b, holder: 'mac-b'});
+    assert.equal(existsSync(lock), false);
   } finally { e.cleanup(); }
 });
 
