@@ -9,6 +9,7 @@
  *   banner | watermark | comments[/draft | /translate | /meaning | /to-language | /moderate | /<id>[/reply]] | reach | live
  *   videos/<slug>/youtube[/thumbnail | /captions | /translation | /translations | /chapters | /todo | /dub]
  */
+import {cleanReply, replyPrompt} from '../src/youtube/reply';
 import {cleanAnswer, meaningPrompt, toLanguagePrompt, translateComment} from '../src/youtube/translate';
 import {existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, createWriteStream} from 'node:fs';
 import type {IncomingMessage, ServerResponse} from 'node:http';
@@ -539,11 +540,10 @@ export const youtubeRoutes = (d: YtDeps) => {
         const text = String(b.text ?? '').slice(0, 3000);
         if (!text) throw new HttpError(400, 'the comment to answer');
         const rules = existsSync(join(root, 'CLAUDE.md')) ? readFileSync(join(root, 'CLAUDE.md'), 'utf8').slice(0, 4000) : '';
-        const reply = await d.claude(root, `You help the owner of the YouTube channel "${ch.name}" answer a comment. Draft ONE reply in the channel's voice. ` +
-          `The owner reads and edits it before anything is sent.\nChannel notes:\n${rules}\n\nVideo: ${String(b.videoTitle ?? '').slice(0, 200)}\nComment by ${String(b.author ?? 'a viewer').slice(0, 80)}:\n${text}\n` +
-          `${b.context ? `Earlier in the thread:\n${String(b.context).slice(0, 2000)}\n` : ''}Rules: under 400 characters, warm and specific, answer the actual question or thank for the specific point, ` +
-          `say "I'm not sure" rather than invent facts, no links, no hashtags, no emoji unless the commenter used them, same language as the comment. Answer with the reply text only.`).catch((e) => { throw new HttpError(502, (e as Error).message); });
-        send(res, 200, {text: reply.trim().replace(/^"|"$/g, '').slice(0, 9000)}); return true;
+        const reply = await d.claude(root, replyPrompt({channel: ch.name, rules, videoTitle: String(b.videoTitle ?? ''), author: String(b.author ?? 'a viewer'), text,
+          ...(b.context ? {context: String(b.context)} : {}), ...(b.previous ? {previous: String(b.previous)} : {}), ...(b.change ? {change: String(b.change)} : {})}))
+          .catch((e) => { throw new HttpError(502, (e as Error).message); });
+        send(res, 200, {text: cleanReply(reply)}); return true;
       }
       if (id === 'translate' && m === 'POST') {
         const b = await readBody(req);
@@ -572,6 +572,13 @@ export const youtubeRoutes = (d: YtDeps) => {
         const text = String(b.text ?? '').trim();
         if (!text || text.length > 9000) throw new HttpError(400, 'a reply of 1-9,000 characters');
         budget(ch, 50); send(res, 200, {id: await api(ch).reply(id, text).catch(fail), quota: quota(ch)}); return true;
+      }
+      // Change a reply the channel already posted (comments.update). YouTube only lets the author edit, and shows it as edited.
+      if (id && /^[\w.-]{10,100}$/.test(id) && !parts[6] && m === 'PUT') {
+        const b = await readBody(req);
+        const text = String(b.text ?? '').trim();
+        if (!text || text.length > 9000) throw new HttpError(400, 'a reply of 1-9,000 characters');
+        budget(ch, 50); send(res, 200, {text: await api(ch).editComment(id, text).catch(fail), quota: quota(ch)}); return true;
       }
       if (id && /^[\w.-]{10,100}$/.test(id) && !parts[6] && m === 'DELETE') { budget(ch, 50); await api(ch).deleteComment(id).catch(fail); send(res, 200, {ok: true}); return true; }
     }

@@ -324,6 +324,12 @@ export class YouTubeApi {
     const j = await this.json(`${DATA}/comments?part=snippet`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({snippet: {parentId, textOriginal: text}})});
     return j.id as string;
   }
+  /** comments.update (50 units): new text for a comment or reply the channel wrote. YouTube marks it edited. */
+  async editComment(id: string, text: string): Promise<string> {
+    this.spent('comments.update');
+    const j = await this.json(`${DATA}/comments?part=snippet`, {method: 'PUT', headers: {'content-type': 'application/json'}, body: JSON.stringify({id, snippet: {textOriginal: text}})});
+    return (j.snippet?.textOriginal as string | undefined) ?? text;
+  }
   /** comments.setModerationStatus (50 units): publish a held comment, or reject it. */
   async moderate(ids: string[], status: 'published' | 'heldForReview' | 'rejected') {
     this.spent('comments.setModerationStatus');

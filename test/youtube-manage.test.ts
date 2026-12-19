@@ -300,3 +300,37 @@ test('studio routes: To do lists cut Shorts and waiting uploads; dashboard, sugg
   assert.equal(l.body.file, join('lessons', 'youtube.md'));
   assert.match(readFileSync(join(dir, 'lessons/youtube.md'), 'utf8'), /\(tides\): Keep intros short/);
 });
+
+test('studio routes: redraft a reply with the owner\'s guidance; edit a posted reply with comments.update', async () => {
+  process.env.VP_CONFIG_DIR = mkdtempSync(join(tmpdir(), 'vp-rt-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vp-studio-yt-'));
+  const ch = Channel.parse({version: 1, name: 'T', languages: ['en'], paths: {videos: 'videos', out: 'out', ledger: 'l', lessons: 'l', performance: 'perf'}});
+  const puts: any[] = [];
+  const f = (async (u: any, init: any = {}) => {
+    const url = new URL(String(u));
+    if (url.pathname === '/youtube/v3/comments' && init.method === 'PUT') { const b = JSON.parse(String(init.body)); puts.push(b); return new Response(JSON.stringify({id: b.id, snippet: b.snippet}), {status: 200}); }
+    return new Response(JSON.stringify({error: {message: 'no route'}}), {status: 404});
+  }) as typeof fetch;
+  const prompts: string[] = [];
+  const sent: {code: number; body: any}[] = [];
+  const routes = youtubeRoutes({HttpError: Http as any, send: (_r, code, body) => { sent.push({code, body}); }, readBody: async (req) => { let s = ''; for await (const c of req) s += c; return s ? JSON.parse(s) : {}; },
+    claude: async (_root: string, p: string) => { prompts.push(p); return '"Warmer reply"'; }, startJob: () => ({}), api: () => new YouTubeApi(f, async () => 't', 0, (m) => spend('t', m))});
+  mkdirSync(join(process.env.VP_CONFIG_DIR, 'tokens'), {recursive: true});
+  writeFileSync(join(process.env.VP_CONFIG_DIR, 'client_secret.json'), JSON.stringify({installed: {client_id: 'x.apps.googleusercontent.com'}}));
+  writeFileSync(join(process.env.VP_CONFIG_DIR, 'tokens', 't.json'), JSON.stringify({accessToken: 'a', expiresAt: 0, scopes: []}));
+  const run = async (method: string, parts: string[], body?: unknown) => {
+    const req = Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))]) as any; req.method = method; req.headers = {};
+    try { assert.ok(await routes.channel(req, {} as any, new URL('http://x/'), parts, dir, ch)); return sent.at(-1)!; }
+    catch (e) { return {code: (e as Http).code, body: {error: (e as Error).message}}; }
+  };
+  const red = await run('POST', ['api', 'channels', 'c', 'youtube', 'comments', 'draft'], {text: 'Part 2?', author: 'A', previous: 'Thanks!', change: 'warmer'});
+  assert.equal(red.body.text, 'Warmer reply');
+  assert.match(prompts[0], /Current draft:\nThanks!/);
+  assert.match(prompts[0], /What the owner wants changed: warmer/);
+  const ed = await run('PUT', ['api', 'channels', 'c', 'youtube', 'comments', 'UgxReply0000001'], {text: 'Fixed typo'});
+  assert.equal(ed.code, 200, JSON.stringify(ed.body));
+  assert.equal(ed.body.text, 'Fixed typo');
+  assert.deepEqual(puts, [{id: 'UgxReply0000001', snippet: {textOriginal: 'Fixed typo'}}]);
+  assert.equal((await run('PUT', ['api', 'channels', 'c', 'youtube', 'comments', 'UgxReply0000001'], {text: ''})).code, 400);
+  assert.equal(readQuota('t').calls?.['comments.update'], 1);
+});

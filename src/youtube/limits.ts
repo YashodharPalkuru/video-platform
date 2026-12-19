@@ -31,6 +31,7 @@ export const QUOTA = {
   'watermarks.unset': {units: 50, bucket: 'default (10,000/day)'},
   'commentThreads.list': {units: 1, bucket: 'default (10,000/day)'},
   'comments.insert': {units: 50, bucket: 'default (10,000/day)'},
+  'comments.update': {units: 50, bucket: 'default (10,000/day)'},
   'comments.setModerationStatus': {units: 50, bucket: 'default (10,000/day)'},
   'comments.delete': {units: 50, bucket: 'default (10,000/day)'},
 } as const;

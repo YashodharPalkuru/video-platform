@@ -413,6 +413,28 @@ export function TodoPanel({items, onTick}: {items: {id: string; label: string; w
   );
 }
 
+/** A reply the channel posted: Edit changes it on YouTube (comments.update, 50 units), after a confirm. */
+function MyReply({channel, reply, busy, onSave}: {channel: string; reply: {id: string; text: string}; busy: boolean; onSave: (text: string) => Promise<boolean>}) {
+  const [text, setText] = useState<string | null>(null);
+  if (text === null) return (
+    <div className="my-reply" style={{fontSize: 14}}><b>You</b><CommentText small channel={channel} id={reply.id} text={reply.text} />
+      <button className="btn sm ghost" style={{alignSelf: 'flex-start'}} onClick={() => setText(reply.text)} aria-label="Edit your reply">Edit</button></div>
+  );
+  const changed = text.trim() && text.trim() !== reply.text.trim();
+  return (
+    <div className="my-reply editing group" style={{gap: 6}}>
+      <b style={{fontSize: 14}}>You</b>
+      <textarea className="input" style={{minHeight: 60}} value={text} onChange={(e) => setText(e.target.value)} aria-label="Your reply" autoFocus />
+      <div className="row" style={{gap: 8}}>
+        <button className="btn sm ghost" onClick={() => setText(null)}>Cancel</button>
+        <button className="btn sm inv" disabled={busy || !changed} onClick={() => {
+          if (confirm('Change this reply on YouTube? Viewers see it marked as edited.')) void onSave(text.trim()).then((ok) => { if (ok) setText(null); });
+        }}>{busy ? 'Saving…' : 'Save on YouTube'}</button>
+      </div>
+    </div>
+  );
+}
+
 // ---- Comments -----------------------------------------------------------------------------------------------------
 
 function Comments({channel, onQuota}: {channel: string; onQuota: (q: Quota) => void}) {
@@ -421,6 +443,10 @@ function Comments({channel, onQuota}: {channel: string; onQuota: (q: Quota) => v
   const [threads, setThreads] = useState<YtThread[] | null>(null);
   const [next, setNext] = useState<string | undefined>();
   const [draft, setDraft] = useState<Record<string, string>>({});
+  // Claude's drafts per comment, oldest first, so a redraft never loses one the owner liked better.
+  const [drafts, setDrafts] = useState<Record<string, string[]>>({});
+  const [change, setChange] = useState<Record<string, string>>({});
+  const addDraft = (id: string, text: string) => { setDrafts((d) => ({...d, [id]: [...(d[id] ?? []), text]})); setDraft((d) => ({...d, [id]: text})); };
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const status = mode === 'heldForReview' || mode === 'likelySpam' ? mode : undefined;
@@ -430,7 +456,7 @@ function Comments({channel, onQuota}: {channel: string; onQuota: (q: Quota) => v
   };
   useEffect(() => { setThreads(null); void load(); }, [channel, mode]);
   const shown = (threads ?? []).filter((t) => mode !== 'reply' || t.needsReply);
-  const go = async (id: string, fn: () => Promise<unknown>, msg: string) => { setBusy(id); try { await fn(); toast(msg); } catch (e) { toast(errText(e), true); } finally { setBusy(null); } };
+  const go = async (id: string, fn: () => Promise<unknown>, msg: string) => { setBusy(id); try { await fn(); toast(msg); return true; } catch (e) { toast(errText(e), true); return false; } finally { setBusy(null); } };
   return (
     <section className="panel">
       <div className="seg" role="group" aria-label="Which comments">
@@ -441,7 +467,10 @@ function Comments({channel, onQuota}: {channel: string; onQuota: (q: Quota) => v
           <div className="h"><b>{t.author}</b><span className="mono sm">{when(t.at)}</span></div>
           <span className="muted" style={{fontSize: 12}}>on {t.videoTitle || t.videoId}{t.likes ? ` · ${t.likes} likes` : ''}</span>
           <CommentText channel={channel} id={t.id} text={t.text} />
-          {t.replies.length ? <div className="group" style={{gap: 6, paddingLeft: 14, borderLeft: '2px solid var(--line)'}}>{t.replies.map((r) => <div key={r.id} style={{fontSize: 14}}><b>{r.mine ? 'You' : r.author}</b><CommentText small channel={channel} id={r.id} text={r.text} /></div>)}</div> : null}
+          {t.replies.length ? <div className="group" style={{gap: 6, paddingLeft: 14, borderLeft: '2px solid var(--line)'}}>{t.replies.map((r) => r.mine ? <MyReply key={r.id} channel={channel} reply={r} busy={busy === r.id}
+            onSave={(text) => go(r.id, async () => { const x = await api.yt.editReply(channel, r.id, text); onQuota(x.quota);
+              setThreads((ts) => (ts ?? []).map((th) => th.id !== t.id ? th : {...th, replies: th.replies.map((y) => y.id === r.id ? {...y, text: x.text} : y)})); }, 'Reply changed on YouTube')} />
+            : <div key={r.id} style={{fontSize: 14}}><b>{r.author}</b><CommentText small channel={channel} id={r.id} text={r.text} /></div>)}</div> : null}
           {status ? (
             <div className="row" style={{gap: 8}}>
               <button className="btn sm inv" disabled={busy === t.id} onClick={() => void go(t.id, async () => { await api.yt.moderate(channel, [t.id], 'published'); setThreads(threads.filter((x) => x.id !== t.id)); }, 'Published')}>Publish</button>
@@ -450,13 +479,32 @@ function Comments({channel, onQuota}: {channel: string; onQuota: (q: Quota) => v
           ) : (<>
             <textarea className="input" style={{minHeight: 70}} placeholder="Your reply" value={draft[t.id] ?? ''} onChange={(e) => setDraft({...draft, [t.id]: e.target.value})} aria-label={`Reply to ${t.author}`} />
             <ReplyEnglish channel={channel} text={draft[t.id] ?? ''} comment={t.text} setText={(x) => setDraft((d) => ({...d, [t.id]: x}))} disabled={busy === t.id} />
+            {(drafts[t.id]?.length ?? 0) > 1 ? (
+              <div className="row draft-versions" style={{gap: 6, flexWrap: 'wrap'}} role="group" aria-label="Claude's drafts">
+                <span className="mono sm">Drafts</span>
+                {drafts[t.id].map((x, k) => <button key={k} className={`btn sm${draft[t.id] === x ? ' on' : ''}`} onClick={() => setDraft((d) => ({...d, [t.id]: x}))} title={x}>{k + 1}</button>)}
+              </div>
+            ) : null}
+            {(draft[t.id] ?? '').trim() ? (
+              <div className="row redraft" style={{gap: 8}}>
+                <input className="input" style={{flex: 1}} placeholder="Tell Claude what to change: shorter, warmer, mention part 2…" value={change[t.id] ?? ''}
+                  onChange={(e) => setChange({...change, [t.id]: e.target.value})} aria-label={`What to change in the reply to ${t.author}`}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && (change[t.id] ?? '').trim()) (e.currentTarget.nextElementSibling as HTMLButtonElement | null)?.click(); }} />
+                <button className="btn sm" disabled={busy === t.id || !(change[t.id] ?? '').trim()} onClick={() => void go(t.id, async () => {
+                  const r = await api.yt.draftReply(channel, {text: t.text, author: t.author, videoTitle: t.videoTitle, context: t.replies.map((x) => `${x.mine ? 'Channel' : x.author}: ${x.text}`).join('\n'),
+                    previous: draft[t.id], change: change[t.id]});
+                  if (!drafts[t.id]?.includes(draft[t.id])) setDrafts((d) => ({...d, [t.id]: [...(d[t.id] ?? []), draft[t.id]]}));
+                  addDraft(t.id, r.text); setChange((c) => ({...c, [t.id]: ''}));
+                }, 'Claude redrafted the reply: read it, edit, then Send')}>{busy === t.id ? 'Working…' : 'Redraft'}</button>
+              </div>
+            ) : null}
             <div className="row" style={{gap: 8, flexWrap: 'wrap'}}>
               <button className="btn sm" disabled={busy === t.id} onClick={() => void go(t.id, async () => {
                 const r = await api.yt.draftReply(channel, {text: t.text, author: t.author, videoTitle: t.videoTitle, context: t.replies.map((x) => `${x.mine ? 'Channel' : x.author}: ${x.text}`).join('\n')});
-                setDraft((d) => ({...d, [t.id]: r.text}));
+                addDraft(t.id, r.text);
               }, 'Claude drafted a reply: read it, edit, then Send')}>{busy === t.id ? 'Working…' : 'Draft with Claude'}</button>
               <button className="btn sm inv" disabled={busy === t.id || !(draft[t.id] ?? '').trim()} onClick={() => void go(t.id, async () => {
-                await api.yt.reply(channel, t.id, draft[t.id]); setDraft((d) => ({...d, [t.id]: ''})); await load();
+                await api.yt.reply(channel, t.id, draft[t.id]); setDraft((d) => ({...d, [t.id]: ''})); setDrafts((d) => ({...d, [t.id]: []})); await load();
               }, 'Reply posted')}>Send reply</button>
               <a className="btn sm ghost" href={`https://www.youtube.com/watch?v=${t.videoId}&lc=${t.id}`} target="_blank" rel="noreferrer" title="Heart or pin it on YouTube (no API)">Heart or pin <Icon name="ext" size={13} /></a>
               {!t.mine ? <button className="btn sm ghost" disabled={busy === t.id} onClick={() => { if (confirm('Hide this comment? YouTube rejects it, so nobody else sees it.')) void go(t.id, async () => { await api.yt.moderate(channel, [t.id], 'rejected'); setThreads(threads.filter((x) => x.id !== t.id)); }, 'Comment hidden'); }}>Hide</button> : null}
