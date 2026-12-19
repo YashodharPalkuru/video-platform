@@ -1,0 +1,81 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {backupNow, backupPaths, backupPlist, backupRepo, driveFolder, forgetArgs, parseSummary, pruneDue, readState, resticEnv, type Run} from '../src/store/backup';
+
+const store = () => {
+  const d = mkdtempSync(join(tmpdir(), 'vp-bk-'));
+  for (const p of ['db/x', 'blobs/ab', 'settings/templates/t', 'settings/.studio/bin', 'settings/.vp-studio']) mkdirSync(join(d, p), {recursive: true});
+  writeFileSync(join(d, 'store.json'), '{}'); writeFileSync(join(d, 'settings/workspace.yaml'), 'version: 1\n');
+  writeFileSync(join(d, 'settings/.studio/keys.env'), 'SECRET=1'); writeFileSync(join(d, 'settings/.vp-studio/remote.json'), '{}');
+  return d;
+};
+
+test('backup: what goes in (store + settings people make) and what stays out (tools, keys, sign-in token)', () => {
+  const d = store();
+  try {
+    assert.deepEqual(backupPaths(d), ['db', 'blobs', 'store.json', 'settings/workspace.yaml', 'settings/templates']);
+  } finally { rmSync(d, {recursive: true, force: true}); }
+});
+
+test('backup: the password comes from the Keychain on macOS, never from a file the platform writes', () => {
+  const home = mkdtempSync(join(tmpdir(), 'vp-home-'));
+  assert.equal(driveFolder(home), null);
+  assert.throws(() => backupRepo({}, home), /Google Drive for Desktop is not signed in/);
+  mkdirSync(join(home, 'Library/CloudStorage/GoogleDrive-me@example.com/My Drive'), {recursive: true});
+  const e = resticEnv({}, 'darwin', home);
+  assert.equal(e.RESTIC_REPOSITORY, join(home, 'Library/CloudStorage/GoogleDrive-me@example.com/My Drive/StudioData-backup'));
+  rmSync(home, {recursive: true, force: true});
+  assert.equal(e.RESTIC_PASSWORD_COMMAND, 'security find-generic-password -s vp-studio-backup -w');
+  assert.equal(resticEnv({VP_BACKUP_REPO: '/x', RESTIC_PASSWORD_FILE: '/p'}, 'linux').RESTIC_REPOSITORY, '/x');
+  assert.throws(() => resticEnv({VP_BACKUP_REPO: '/x'}, 'linux'), /RESTIC_PASSWORD_COMMAND/);
+});
+
+test('backup: first run creates the repository, backs up, prunes on Sundays only, records the result', () => {
+  const d = store(), state = join(d, 'state.json');
+  const calls: string[][] = [];
+  let made = false;
+  const run: Run = (_c, args) => {
+    calls.push(args);
+    if (args[0] === 'cat') return {status: made ? 0 : 1, stdout: '', stderr: 'no repo'};
+    if (args[0] === 'init') { made = true; return {status: 0, stdout: '', stderr: ''}; }
+    if (args[0] === 'backup') return {status: 0, stdout: '{"message_type":"status"}\n{"message_type":"summary","snapshot_id":"abc123","files_new":3,"files_unmodified":2,"data_added":2048}\n', stderr: ''};
+    return {status: 0, stdout: '', stderr: ''};
+  };
+  try {
+    const wed = new Date(2026, 11, 16, 2, 0);
+    const r = backupNow(d, {run, env: {RESTIC_PASSWORD: 'x', VP_BACKUP_REPO: '/repo'}, now: wed, state});
+    assert.ok(r.ok, r.error);
+    assert.equal(r.snapshot, 'abc123'); assert.equal(r.files, 5); assert.equal(r.added, 2048);
+    assert.deepEqual(calls.map((c) => c[0]), ['cat', 'init', 'backup'], 'no prune midweek');
+    assert.ok(calls[2].includes('settings/workspace.yaml') && !calls[2].some((a) => a.includes('.studio')));
+    assert.equal(readState(state)!.snapshot, 'abc123');
+    calls.length = 0;
+    backupNow(d, {run, env: {RESTIC_PASSWORD: 'x', VP_BACKUP_REPO: '/repo'}, now: new Date(2026, 11, 20, 2, 0), state});
+    assert.deepEqual(calls.map((c) => c[0]), ['cat', 'backup', 'forget'], 'Sunday: prune; the repository exists now');
+    assert.deepEqual(forgetArgs().slice(-7), ['--keep-daily', '7', '--keep-weekly', '4', '--keep-monthly', '12', '--prune']);
+  } finally { rmSync(d, {recursive: true, force: true}); }
+});
+
+test('backup: a failure is recorded with restic\'s message, not thrown', () => {
+  const d = store(), state = join(d, 'state.json');
+  const run: Run = (_c, args) => args[0] === 'cat' ? {status: 0, stdout: '', stderr: ''} : {status: 1, stdout: '', stderr: 'Fatal: unable to open repository: token expired'};
+  try {
+    const r = backupNow(d, {run, env: {RESTIC_PASSWORD: 'x', VP_BACKUP_REPO: '/repo'}, now: new Date(2026, 11, 16), state});
+    assert.equal(r.ok, false);
+    assert.match(r.error!, /backup failed: Fatal: unable to open repository: token expired/);
+    assert.equal(backupNow(join(d, 'nope'), {run, env: {RESTIC_PASSWORD: 'x', VP_BACKUP_REPO: '/repo'}, state}).ok, false);
+  } finally { rmSync(d, {recursive: true, force: true}); }
+});
+
+test('backup: summary parsing, prune day, the daily launchd job', () => {
+  assert.equal(parseSummary('noise\n{"message_type":"summary","snapshot_id":"s1"}')!.snapshot_id, 's1');
+  assert.equal(parseSummary('no summary'), null);
+  assert.ok(pruneDue(new Date(2026, 11, 20)) && !pruneDue(new Date(2026, 11, 16)) && pruneDue(new Date(2026, 11, 16), true));
+  const p = backupPlist({node: '/n', vp: '/v/cli/vp.mjs', storeDir: '/Users/a/StudioData', log: '/l'});
+  assert.match(p, /<string>store<\/string><string>backup<\/string>/);
+  assert.match(p, /<key>Hour<\/key><integer>2<\/integer>/);
+  assert.doesNotMatch(p, /PASSWORD/);
+});
