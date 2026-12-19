@@ -47,43 +47,43 @@
   "camera": {
     "establish": {
       "move": "drift",
-      "how": "High three-quarter view craning slowly down while a scan plane grows the wireframe up from the pad"
+      "how": "High three-quarter view craning down by about 12 degrees over 4-5 s while a scan plane grows the wireframe up from the pad in 1.2 s, so the object is built in front of the viewer before any number appears"
     },
     "focus": {
       "move": "push",
-      "how": "Push in three-quarter onto one part as an oversized target box snaps down to fit it"
+      "how": "Push in about 10% onto one part as an oversized target box snaps down to fit it in 0.28 s, so the eye goes to the part the voice names"
     },
     "reveal": {
       "move": "locked",
-      "how": "Frame holds while the part's shell slides out along its own axis and the inner pieces stay put and glow hot"
+      "how": "Frame holds while the part's shell slides out along its own axis over 0.8 s and the inner pieces stay put and glow hot, so the inside reads as the answer; hold 1.5 s"
     },
     "context": {
       "move": "pull",
-      "how": "Pull back to the whole object; a loupe circle keeps the small part enlarged in a corner"
+      "how": "Pull back over 1 s to the whole object; a loupe circle keeps the small part enlarged 3x in a corner, linked by a dashed line, so the viewer keeps its place"
     },
     "cause": {
       "move": "pan",
-      "how": "Lateral glide along a long part (a cable, a shaft) following a light wave travelling through it"
+      "how": "Lateral glide along a long part (a cable, a shaft) at the speed of a light wave travelling through it, 1-2 s end to end, so the effect follows its cause"
     },
     "compare": {
       "move": "locked",
-      "how": "Eye-level profile, locked: old and new versions share the pad, old values dim, new values roll in"
+      "how": "Eye-level profile, locked for at least 2 s: old and new versions share the pad, old values dim to 40%, new values roll in, so the change is the only thing moving"
     },
     "count": {
       "move": "locked",
-      "how": "Nearly still frame; each finished value docks as a chip on the side rail, one per spoken number"
+      "how": "Nearly still frame; each finished value docks as a card on the side rail, one per spoken number, 0.85 s apart at most, so the total builds with the voice"
     },
     "punchline": {
       "move": "whip",
-      "how": "Whip with the target box to the one part that matters; its number rolls and locks in the accent on the word"
+      "how": "Whip in 0.3 s with the target box to the one part that matters; its number rolls and locks in the accent on the word; only once per video"
     },
     "breath": {
       "move": "drift",
-      "how": "Slow turntable of the whole wireframe; HUD text quiet, only the pad rings turning"
+      "how": "Slow turntable of the whole wireframe, about 0.16 rad per second; HUD text quiet, only the pad rings turning, so the viewer rests for 3-5 s"
     },
     "section": {
       "move": "tilt",
-      "how": "Crane to a top-down plan view; the pad becomes a dial and the section name rolls in like a value"
+      "how": "Crane to a top-down plan view over 1 s; the pad becomes a dial and the section name rolls in like a value, so each chapter opens on the same instrument"
     }
   },
   "feel": {
@@ -92,7 +92,7 @@
     "hold": 2,
     "zoom": "eased",
     "minLine": 6,
-    "notes": "Clean and confident. Target boxes snap in about a fifth of a second; the camera moves ahead of the next lock; parts open over a beat or two and close fast. Only scrambled characters step."
+    "notes": "Clean and confident. Target boxes snap in 0.28 s and flash once for 0.14 s; the camera moves ahead of the next lock and never sits still more than 2 s; parts open over 0.8 s and close in 0.4 s. Each value holds at least 1.5 s after it locks. Only scrambled characters step; the wireframe flickers by at most 8%."
   },
   "transitions": [
     {
@@ -109,9 +109,9 @@
     }
   ],
   "sound": {
-    "sfx": "A lock is a thump, a click and a two-tone beep; rolling digits tick per frame; servo slides and soft pneumatic puffs when parts open",
+    "sfx": "On each lock: a thump, a click and a two-tone beep; rolling digits tick per frame until the value locks; servo slides and soft pneumatic puffs when parts open",
     "instruments": "Synth arpeggio with delay, square pulse, eighth-note bass, light synth hats, wide pads; a drop for the biggest change",
-    "ambience": "Low projector hum and room tone; one beat of true silence somewhere before the payoff"
+    "ambience": "Low projector hum and room tone; music 12 dB under the voice; one beat of true silence before the payoff, and the final lock is the loudest moment"
   },
   "variation": [
     "line hue and the one accent (mint and orange, ice and red, violet and lime)",
@@ -123,7 +123,7 @@
   ],
   "pitfalls": [
     "A rendered solid object: it stays a wireframe (it may gain translucent faces once, lines on top)",
-    "The accent on anything but a value at the moment it becomes true",
+    "The accent on anything but a value at the moment it becomes true: keep labels, boxes and leaders in the cold hue; only a locked value turns orange",
     "Text on top of the wireframe: every text block sits on its own dark plate",
     "Parts that float unconnected: every piece is attached to something",
     "Generic boxes for parts: give each its real silhouette",
@@ -150,7 +150,7 @@
         "focus",
         "count"
       ],
-      "how": "An oversized box rotated 45 degrees snaps to fit the part, flashes once on the beat, a leader pulls out to its card"
+      "how": "An oversized box rotated 45 degrees snaps to fit the part in 0.28 s, flashes once on the beat, then a leader pulls out to its card over 0.45 s"
     },
     {
       "id": "rolling-value",
@@ -159,7 +159,7 @@
         "punchline",
         "reveal"
       ],
-      "how": "Characters scramble and lock right to left; the value turns accent on the word and docks to the side rail"
+      "how": "Characters scramble, then lock right to left at 0.05 s each; the value turns accent on the word and docks to the side rail in 0.3 s"
     },
     {
       "id": "local-explode",
@@ -168,7 +168,7 @@
         "reveal",
         "context"
       ],
-      "how": "The shell slides along its assembly axis, the contents stay and glow, the camera pushes in a little"
+      "how": "The target locks on the part (0.28 s), then the shell slides 0.45 units along its assembly axis over 0.8 s while the contents stay and glow hot, and the camera pushes in about 10%; hold 1.5 s, then the shell closes in 0.4 s"
     },
     {
       "id": "version-swap",
@@ -176,7 +176,7 @@
       "intents": [
         "compare"
       ],
-      "how": "The old part is scan-erased, the new one scans in on the same pad, each number rolls from old to new"
+      "how": "The old part is scan-erased top to bottom in 0.6 s, the new one scans in on the same pad in 1.2 s, then each number rolls from old to new (0.05 s per character) and turns accent on the word"
     }
   ],
   "library": {
@@ -191,21 +191,20 @@
     "poster": "previews/hud-scan.jpg"
   },
   "review": {
-    "score": 6.5,
+    "score": 7.0,
     "areas": {
       "finish": 7,
       "hero": 7,
-      "composition": 6,
+      "composition": 7,
       "type": 7,
       "colour": 7,
       "motion": 7
     },
     "against": "reference",
-    "reference": "study sheet of a finished film in this look, frame by frame",
     "at": "2026-12-19",
     "notes": [
-      "Dense drone wireframe drawn in 3D by our own code; scan build from the pad, target locks, rolling values on a side rail, shell lift, loupe.",
-      "Next: thicker lines and one translucent solid moment; route leaders around the model."
+      "Round 2: see-through faces give the drone volume and it fills in when a part locks; thicker lines with flicker and scan lines; landing skids; haloed leaders; spec panels fit the whole drone and the zoom circle links to the nearest motor.",
+      "Next: leaders still cross the model in the scan scene; the zoomed motor is only lines; add a second object."
     ]
   }
 }

@@ -33,9 +33,16 @@ sizes (with sources) and the route the accent will follow before a single line i
   stay attached while the drawing turns. Only the subtitles and the end card live in screen space.
 
 ## The look
+- Colours: paper (#f6f4ee) and grid (#e6e3da) are the sheet; ink (#161514) draws; graphite (#5c5a55) is secondary text
+  and dimensions; fill1 (#fbfaf7), fill2 (#ebe9e3) and fill3 (#d6d4cd) are flat tones for near, middle and far faces;
+  dense (#4b4a47) is metal and the cut core; accent (#ff5521) is the accent: the one path being explained.
+- It is not a blueprint (no white lines on blue) and not a 3D render (no shading, gradients or shadows): ink on paper,
+  like a patent or service-manual drawing.
+- Type at 1080p: the title 64 px, subtitle 40 px, part names on pins 40 px, specs 32 px under their name, the sheet
+  title block is texture (never read aloud).
 - Ground: warm paper with a faint 40 px grid and small crosses every 200 px. It never moves.
-- Lines in tiers: the outer silhouette thickest (about 3 px), edges where one part hides another medium (about 2 px),
-  creases and small parts thin and graphite (about 1 px). A hand or tool that is not the subject is one tier lighter
+- Lines in tiers: the outer silhouette and the explained path 6-8 px; inner edges, creases and small parts are
+  texture, thinner and in graphite, never the thing being explained. A hand or tool that is not the subject is one tier lighter
   still, almost white, and fades out at the wrist.
 - Volume from light flat greys only. No shadows, glows, reflections, blur or dark backgrounds; a dark fill only where
   the real part is dark (a battery cell, a chip).
@@ -55,6 +62,7 @@ sizes (with sources) and the route the accent will follow before a single line i
 - Cuts fall between sentences, never inside a word. No fades and no wipes from outside the medium.
 
 ## Hard rules
+- Nothing off screen: the object, its pins and their labels stay inside the frame through every lift and push.
 - On screen: only words and numbers in the shot's line or facts.md. Never invent a dimension, part name or figure.
 - One accent, one meaning: if it appears anywhere except the explained path and the labels pointing at it, remove it.
 - Text ≥ 40 px for labels and spec lines; titles larger. Size every label box from its string; nothing off screen,
@@ -64,6 +72,11 @@ sizes (with sources) and the route the accent will follow before a single line i
 - For kids and devotional channels: a lamp, a temple bell, a pressure cooker or a hand pump are good objects; draw
   them as the real Indian thing (the right spout, the right handle), not a generic Western stand-in.
 - The subject fills at least a third of the frame height at key moments.
+
+## As a guest scene
+Use it inside another style's video to open up one object and show what is inside or how it fits together. It
+comes in by drawing the host's object as a line drawing on paper (the host frame fades to paper over 0.5 s), cuts or
+lifts it in 5-10 s, and leaves by the sheet sliding off to the host's next shot.
 
 ## Pitfalls
 - A uniform line width makes the drawing look like a mesh preview.

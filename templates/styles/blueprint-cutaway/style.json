@@ -49,43 +49,43 @@
   "camera": {
     "establish": {
       "move": "pull",
-      "how": "Open close on the closed object's silhouette and ease back until the whole drawing sits on the paper, a section plane already partway across it"
+      "how": "Open close on the closed object's silhouette and ease back over 1.5 s until the whole drawing sits on the paper, a section plane already partway across it, so the viewer knows what will be opened"
     },
     "focus": {
       "move": "push",
-      "how": "Slow straight push to one part; its label writes on from a pin dot while other labels wipe away"
+      "how": "Slow straight push of about 5% over 2-3 s to one part; its label writes on from a pin dot in 0.45 s while other labels wipe away, so only the named part is read"
     },
     "reveal": {
       "move": "locked",
-      "how": "Frame holds while a section plane sweeps across the object and the cut faces fill with 45-degree hatching"
+      "how": "Frame holds while a section plane sweeps across the object in 1.4 s and the cut faces fill with 45-degree hatching, so the hidden inside is the answer; hold 1.5 s"
     },
     "context": {
       "move": "pull",
-      "how": "Pull back from the part to the whole object; a dashed magnifier ring stays on the part so the eye keeps its place"
+      "how": "Pull back over 1 s from the part to the whole object; a dashed magnifier ring stays on the part, so the eye keeps its place"
     },
     "cause": {
       "move": "pan",
-      "how": "The frame follows the accent along its real route, keeping the moving head a third in from the edge"
+      "how": "The frame follows the accent along its real route at an even speed, keeping the moving head a third in from the edge, so the effect follows its cause"
     },
     "compare": {
       "move": "locked",
-      "how": "Locked top-down view: two parts or two cuts side by side at the same scale, with a ruler drawn between them"
+      "how": "Locked top-down view for at least 2 s: two parts or two cuts side by side at the same scale, with a ruler drawn between them, so sizes compare honestly"
     },
     "count": {
       "move": "locked",
-      "how": "Layers lift one per spoken number along dashed guide lines; each lands with a numbered leader"
+      "how": "Layers lift one per spoken number along dashed guide lines, 0.45 s apart; each lands with a numbered leader, so the count builds with the voice"
     },
     "punchline": {
       "move": "crash",
-      "how": "Fast push into a slit or vent until hatched material fills the frame, then a circle opens on the answer"
+      "how": "Fast push in 0.3 s into a slit or vent until hatched material fills the frame, then a circle opens on the answer; only once per video"
     },
     "breath": {
       "move": "drift",
-      "how": "The whole drawing turns a few degrees on its stand; no labels, only the grid and the lines"
+      "how": "The whole drawing turns a few degrees over 4 s on its stand; no labels, only the grid and the lines, so the viewer rests"
     },
     "section": {
       "move": "tilt",
-      "how": "Tilt down onto a fresh sheet; a ruled title block cell writes the section name"
+      "how": "Tilt down onto a fresh sheet over 0.6 s; a ruled title block cell writes the section name, so each chapter is a new sheet"
     }
   },
   "feel": {
@@ -94,7 +94,7 @@
     "hold": 2,
     "zoom": "eased",
     "minLine": 6,
-    "notes": "Precise and unhurried, like a plotter. Lifts start fast and settle long with a tiny overshoot; text writes on left to right and wipes off the same way; nothing bounces or fades."
+    "notes": "Precise and unhurried, like a plotter. Lifts start fast and settle over 0.9 s with a 4% overshoot; text writes on left to right in 0.45 s and wipes off the same way; each label holds at least 1.5 s; the camera drifts at most 5% over a shot. Nothing bounces or fades."
   },
   "transitions": [
     {
@@ -111,9 +111,9 @@
     }
   ],
   "sound": {
-    "sfx": "Pen and plotter ticks as text writes, a thin noise sweep with the section plane, soft lifts and metal seat-clicks, a rising tone that follows the accent",
+    "sfx": "Pen and plotter ticks as each label writes, a thin noise sweep with the section plane, soft lifts and a metal seat-click on each landing, a rising tone that follows the accent",
     "instruments": "Vibraphone, glockenspiel, harp runs, plucked bass; quiet and exact, no drums or swells",
-    "ambience": "Quiet drafting room; two near-silences per video, before the turn and before the answer"
+    "ambience": "Quiet drafting room; music 14 dB under the voice; two near-silences per video, before the turn and before the answer; the flood of the accent is the loudest moment"
   },
   "variation": [
     "the object and the one path the accent follows",
@@ -125,8 +125,8 @@
   ],
   "pitfalls": [
     "All lines the same width: keep silhouette thick, hidden edges medium, small parts thin and grey",
-    "The accent used for anything but the explained path (title bars, buttons, backgrounds)",
-    "Labels that outlive their part's moment and pile up",
+    "The accent used for anything but the explained path (title bars, buttons, backgrounds): draw those in ink and greys; orange only runs the route",
+    "Labels that outlive their part's moment and pile up: wipe each off as the next part is named, at most 4 on screen",
     "Made-up dimensions: every size comes from facts.md, in its units",
     "Shadows, gradients, glows or a dark background: it is ink on paper",
     "Hands drawn as round mannequin tubes: draw them one tier lighter, tapered, fading out at the wrist"
@@ -153,7 +153,7 @@
         "reveal",
         "establish"
       ],
-      "how": "A cutting plane crosses the object, the cut faces hatch, and the first label pins to what was hidden"
+      "how": "The section line appears at the left, sweeps across the object in 1.4 s, the cut faces hatch as it passes, then the first label pins to what was hidden 0.4 s later"
     },
     {
       "id": "one-colour-path",
@@ -162,7 +162,7 @@
         "cause",
         "focus"
       ],
-      "how": "A pulse starts at the source, the accent runs the real route at an even speed and floods the part it ends in"
+      "how": "A pulse starts at the source (the plug), the accent runs the real route at an even speed over about 0.9 s, then floods the part it ends in over 0.4 s; the result (bubbles, a counting temperature) follows on the next word"
     },
     {
       "id": "layer-lift",
@@ -171,7 +171,7 @@
         "count",
         "context"
       ],
-      "how": "Layers rise one by one along dashed guides, each landing with its numbered leader; closing reverses it bottom first"
+      "how": "Layers rise one by one along dashed guides, 0.45 s apart, each settling over 0.9 s and landing with its numbered leader; closing reverses it bottom first"
     },
     {
       "id": "ruler-at-scale",
@@ -180,7 +180,7 @@
         "compare",
         "punchline"
       ],
-      "how": "A ruler is drawn beside the part in the drawing's own millimetres, ticks land, then the number"
+      "how": "A ruler line is drawn beside the part in the drawing's own millimetres over 1.2 s, then the ticks land, then the number writes on last and holds 1.5 s"
     }
   ],
   "library": {
@@ -195,21 +195,20 @@
     "poster": "previews/cutaway-callouts.jpg"
   },
   "review": {
-    "score": 6.8,
+    "score": 7.2,
     "areas": {
       "finish": 7,
       "hero": 7,
       "composition": 7,
       "type": 7,
       "colour": 8,
-      "motion": 6
+      "motion": 7
     },
     "against": "reference",
-    "reference": "study sheet of a finished film in this look, frame by frame",
     "at": "2026-12-19",
     "notes": [
-      "Rebuilt to the spec: ink on warm gridded paper, line tiers, hatched section, one orange path, pin labels writing on, layer lift with a dimension line.",
-      "Next: a slow turn of the object before the cut; water should move once the coil is hot; each video needs its own object drawn."
+      "Round 2: once the coil is hot, bubbles rise, two convection loops draw in the water and a temperature tag counts 22 to 100 °C; the section line no longer crosses the title.",
+      "Next: turn the kettle before the cut, steam in the spec sheet, more objects than a kettle."
     ]
   }
 }

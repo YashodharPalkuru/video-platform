@@ -35,7 +35,13 @@ The scenes come after the voice because every beat is timed to a spoken word.
 - Dark page with a faint halftone; cream panels with an 8 px ink border, a cream outline and a hard black drop shadow;
   halftone shading; heavy condensed hand lettering (Say) with an ink outline and offset shadow; narrator caption boxes
   (Cap); jagged bursts; speed lines; sound-effect words (CLACK!, WHOOSH!) used sparingly where something happens.
-- Palette: ink, cream, navy, red. No other colours, no glows, no gradients beyond the kit's.
+- Palette: ink (#15100c) draws and letters; paper (#f3ead6) and paper2 (#e2d3b0) are the panel and its halftone
+  shade; navy (#1a2438) and navy2 (#2b3b5e) are rooms and the page behind (page #0b101c); white (#fffaf0) is balloons
+  and highlights; red (#d4553f) is the one accent: the one idea that matters, and nothing else. No other colours, no
+  glows, no gradients beyond the kit's.
+- It is not a manga page (no screentone drama, no speed-line backgrounds everywhere) and not a newspaper strip (no
+  tiny panels, no punchline gag rhythm): a big-panel explainer comic.
+- Type at 1080p: big words 120-160 px, balloons and lettering 40-56 px, caption boxes 44 px.
 - Fewer, bigger panels: one big panel (PX, PY, PW, PH), or 2–3 for a comparison.
 - Shots that follow each other keep the same layout, so the cut feels like turning to the next panel.
 - Something moves gently at all times (a slow page zoom, a line drawing itself), with pops landing on spoken words.
@@ -47,10 +53,26 @@ The scenes come after the voice because every beat is timed to a spoken word.
   named people come from `photos/` as cards the build lays on top: read the matching `photo_*` function in
   overlays.py and keep that area free.
 - Keep x < 330 px clear when the video uses the shelf overlay. Panels live in x 330–1860, y 40–1040.
+- Nothing off screen: panels, balloons, bursts and props stay inside the frame at every camera move.
 - Lettering ≥ 40 px, captions ≥ 44 px. Heavy caps run about 0.58 × size px per character: size every box with capW,
   keep every word inside its panel and the frame, and never let labels overlap.
 - A shot opens with its panel already in place (no near-black first frame), and content arrives with the cut.
 - Ticks, bars and counts are honest: one tick per unit the voice names, widths in proportion to the values.
+
+## Motion
+- Pops land on the spoken word in 0.25 s with about 10% overshoot; glides take 0.5-0.9 s with in-out easing.
+- Every lettered word, count or caption holds at least 1.5 s before the next pop.
+- The camera frames a panel whole (never half a balloon); something moves gently at all times, at most 3% drift.
+
+## As a guest scene
+Use it inside another style's video for a short story beat with a person in it: who did what, a before and after.
+It comes in as a page that slides over the host frame in 0.5 s, plays one to three panels in 4-10 s, and leaves by
+turning the page to the host's next shot.
+
+## Pitfalls
+- Panels cropped mid-move: frame each panel whole and pull back only after it has been read.
+- Props tiny next to the presenter: give the object the voice names at least a third of its panel.
+- A pop on every word: one pop per spoken beat, the rest glides.
 
 ## Signatures
 - `big-word`: one big panel, the key word lettered as it is said, a burst behind it.

@@ -47,43 +47,43 @@
   "camera": {
     "establish": {
       "move": "pull",
-      "how": "Start close on the app's name or empty state and pull back to the full window floating on the desktop"
+      "how": "Start close on the app's name or empty state and pull back over 1.5 s to the full window floating on the desktop, so the viewer knows which app we are in before anything moves"
     },
     "focus": {
       "move": "push",
-      "how": "Push in to the cursor or the text caret where the action happens"
+      "how": "A 0.6 s eased push to 1.3x on the cursor or text caret where the action happens, so the eye lands on the click before it happens; hold until the keystroke ends"
     },
     "reveal": {
       "move": "push",
-      "how": "Push in and darken the edges around the one badge or result that holds the promise, then hold"
+      "how": "Push in to 1.2x over 0.35 s and darken the rest of the screen to 55% around the one badge or result that holds the promise, then hold 1.5 s so it reads as the takeaway"
     },
     "context": {
       "move": "pull",
-      "how": "Pull back to the whole window so the full workflow is in view (never past the screen's edge)"
+      "how": "Pull back over 0.5 s to the whole window so the full workflow is in view; never past the screen's edge, so the app always fills at least 80% of the frame"
     },
     "cause": {
-      "move": "whip",
-      "how": "A blurred whip from the pane where the user acts to the pane where the result appears"
+      "move": "push",
+      "how": "A calm 0.6 s push from the pane where the user acts to the pane where the result appears, one take with no cut, so cause and effect read as one action"
     },
     "compare": {
       "move": "locked",
-      "how": "The window splits into two panes side by side, two versions or two sessions, held"
+      "how": "The window splits into two panes side by side, two versions or two sessions, held at least 2 s so both can be read"
     },
     "count": {
-      "move": "pan",
-      "how": "Follow the mascot as it hops along a list, each row it lands on ticking done"
+      "move": "locked",
+      "how": "Hold the list still while the mascot hops row to row, 0.4 s per row, each landing ticking one done and moving the counter, so the count reads as the software's work"
     },
     "punchline": {
       "move": "crash",
-      "how": "A snap push onto the result (a green check, a Saved badge) as the mascot lands on it"
+      "how": "A snap 0.25 s push onto the result (a green check, a Saved badge) as the mascot lands on it; only once per video, on the line that pays off the promise"
     },
     "breath": {
       "move": "drift",
-      "how": "A slow drift over the app at rest while a long line is spoken; the mascot breathes and blinks"
+      "how": "A slow drift of at most 6% over 4-6 s over the app at rest while a long line is spoken; the mascot breathes and blinks so the frame is never dead"
     },
     "section": {
       "move": "locked",
-      "how": "A chapter pill wipes across the screen with the step number and name; the camera resets to the window"
+      "how": "A chapter pill wipes across in 0.4 s with the step number and name; the camera resets to the full window behind it, so each chapter starts from the same place"
     }
   },
   "feel": {
@@ -92,7 +92,7 @@
     "hold": 2,
     "zoom": "eased",
     "minLine": 6,
-    "notes": "Like smooth screen-recording software: one continuous take inside the screen, zoom never below the full window. The UI moves exactly as the real product does. The cursor follows smooth spring-eased paths. The mascot alone moves stepped on its pixel grid, with crouch, stretch, squash and a little dust on landing."
+    "notes": "Like smooth screen-recording software: one continuous take inside the screen, zoom never below the full window. Camera moves run 0.35-0.6 s with in-out easing; the frame may sit still at most 2 s before the cursor, the mascot or a drift moves it; every reading holds at least 1.5 s. The tempo is set by the voice: a click or a landing on the stressed word. The UI moves exactly as the real product does. The cursor follows smooth eased paths at a calm speed. The mascot alone moves stepped on its pixel grid, 8 px cells, a hop every 0.4 s, with crouch, stretch, squash and dust on landing (dust clears in 0.35 s)."
   },
   "transitions": [
     {
@@ -109,9 +109,9 @@
     }
   ],
   "sound": {
-    "sfx": "Keyboard thocks with human timing, trackpad clicks, pane swishes, popup pops, notification chimes; the mascot's steps and jumps are 8-bit",
+    "sfx": "Keyboard thocks with human timing (one per typed letter), a trackpad click on each click, pane swishes on each camera push, a pop when a popup appears, a chime when the build or task is done; the mascot's hops are 8-bit, one blip on each landing",
     "instruments": "Two resolutions: a real band (piano, bass, light kit, glockenspiel) for the world and a chiptune pulse voice for the mascot, trading or playing together",
-    "ambience": "Quiet room tone; a short drop to room tone before the key promise"
+    "ambience": "Quiet room tone. Music sits 14 dB under the voice; it drops out to room tone for the spotlight freeze, and the done chime is the loudest moment"
   },
   "variation": [
     "the product and its own light or dark theme",
@@ -123,11 +123,11 @@
   ],
   "pitfalls": [
     "Invented buttons, modes or shortcuts: every label must match the real product's documentation",
-    "Real screenshots or screen captures: redraw it so text stays sharp at every zoom",
-    "A hand or finger on screen: the cursor is the user",
-    "The mascot floating or covering text: it stands only on top edges of real elements, in a lane kept clear of text",
-    "Blurring text the viewer must read, or zooming out past the screen",
-    "Sound effects landing on a product name and masking it"
+    "Real screenshots or screen captures: redraw the UI in code so text stays sharp at every zoom",
+    "A hand or finger on screen: the cursor is the user, always",
+    "The mascot floating or covering text: it stands only on the top edges of real elements, in a lane kept clear of text",
+    "Blurring text the viewer must read, or zooming out past the screen: blur only the idle pane, and keep zoom at 1x or more",
+    "Sound effects landing on a product name and masking it: move the click 80 ms off the start of the spoken word"
   ],
   "uses": [
     "video",
@@ -151,7 +151,7 @@
         "reveal",
         "punchline"
       ],
-      "how": "Push in on the badge, darken the rest of the screen, freeze; a short silence lands it"
+      "how": "Push in to 1.2x over 0.35 s on the badge, darken the rest of the screen to 55%, freeze for 1.5 s; the music drops out for the freeze and comes back on the next word"
     },
     {
       "id": "mascot-runs-list",
@@ -160,7 +160,7 @@
         "count",
         "cause"
       ],
-      "how": "The mascot hops row to row along a real list, each row changing state as it lands"
+      "how": "The mascot crouches on the window's top edge, hops to the first row (0.4 s), and each landing ticks that row and moves the 'N done' counter; after the last row it turns to camera and the counter badge gets the spotlight"
     },
     {
       "id": "time-lapse",
@@ -169,7 +169,7 @@
         "breath",
         "context"
       ],
-      "how": "The work runs fast with a small speed tag, the idle pane softly out of focus"
+      "how": "The command is typed and Enter is shown (0.8 s), then the work runs x8 with a speed tag for 2-3 s while the idle pane blurs; on done the speed tag goes, the window glows green and a 'ready' toast slides in over 0.4 s"
     },
     {
       "id": "state-takeover",
@@ -178,7 +178,7 @@
         "compare",
         "section"
       ],
-      "how": "The toggle's effect escapes the preview and takes over the whole screen, then returns"
+      "how": "The cursor clicks the toggle, the new state grows as a circle from the toggle over 0.6 s, takes over the whole screen for 1.5 s while the line is spoken, then shrinks back into the preview in 0.4 s"
     }
   ],
   "library": {
@@ -193,21 +193,20 @@
     "poster": "previews/browser-walk.jpg"
   },
   "review": {
-    "score": 6.6,
+    "score": 7.0,
     "areas": {
       "finish": 7,
       "hero": 7,
       "composition": 7,
       "type": 7,
-      "colour": 6,
+      "colour": 7,
       "motion": 7
     },
     "against": "reference",
-    "reference": "study sheet of a finished film in this look, frame by frame",
     "at": "2026-12-19",
     "notes": [
-      "Real-looking app window on a calm desktop; our own pixel bot hops down the list ticking rows; keystroke, chapter and caption pills; spotlight freeze; time-lapse terminal build.",
-      "Next: an images slot for real product screens, bot eyes that follow the cursor, a state-takeover moment."
+      "Round 2: the camera pushes in on the click and the typing, eases out for the hops and lands on the badge; bot eyes follow the cursor; the app has an Upcoming group and a progress bar; the terminal lists ten distinct steps with ticks and timings and ends on a Build ready toast.",
+      "Next: real screenshots in the window, curved cursor paths, more bot reactions."
     ]
   }
 }

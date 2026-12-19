@@ -29,6 +29,11 @@ Before drawing, list in facts.md what each station, route and flow stands for: t
 - Small details (vias, rims, micro text) fade out before they get tiny, so zooms never shimmer.
 
 ## The look
+- Colours: energy (#ffbe55) is the accent: current flowing now, and nothing else glows that colour.
+- It is not a sci-fi motherboard wallpaper (no random glowing lines, no perspective tilt) and not a schematic (no
+  symbols on white): a real, dense board from straight above, where only the explained path lights.
+- Type at 1080p: titles 64-66 px, part names in silk 58 px (100 px in the wide shot), meters 46 px, pin and bus names
+  20-24 px (texture, never read aloud).
 - Layers bottom up: dark laminate; green copper pour with a clearance cut around everything; traces with a lighter
   rim; gold pads and vias; off-white silkscreen; light on top with a soft bloom.
 - The board stays green for the whole video. Gold for metal, one off-white for all silk.
@@ -56,6 +61,11 @@ Before drawing, list in facts.md what each station, route and flow stands for: t
   width, off-white like the silk. Check conjuncts in a still. Latin labels may be set in capitals in the display face.
 - Maps of India follow India's official boundaries; draw nothing contested at all rather than a foreign version.
 - For kids channels keep the flows few (one or two) and the stations named with everyday words.
+
+## As a guest scene
+Use it inside another style's video to show where power or data goes inside a device. It comes in by pushing into a
+board or chip in the host frame until its copper fills the frame, rides one path for 5-10 s, and leaves by pulling
+back out through the footprint into the host's next shot.
 
 ## Pitfalls
 - Decorative routing: viewers ask what each trace is. Draw only real routes.

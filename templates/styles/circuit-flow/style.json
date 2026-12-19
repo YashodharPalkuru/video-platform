@@ -48,31 +48,31 @@
   "camera": {
     "establish": {
       "move": "pull",
-      "how": "Start on one pad in macro and lift straight up until the whole board, and the shape of the system, is in frame"
+      "how": "Start on one pad in macro and lift straight up over 1.5-2 s until the whole board, and the shape of the system, is in frame, so the viewer sees where the story will travel"
     },
     "focus": {
       "move": "push",
-      "how": "Straight-down push onto one component; its silkscreen label plots itself stroke by stroke"
+      "how": "Straight-down push to 1.25x onto one component over 0.6 s; its silkscreen label plots itself stroke by stroke, so the part is named as the voice names it"
     },
     "reveal": {
       "move": "push",
-      "how": "Hold on a via, then plunge through it and come out of a hole on a smaller nested board: the inside of that part"
+      "how": "Hold 1.5 s on a via, then plunge through it in 0.5 s and come out of a hole on a smaller nested board: the inside of that part, so the answer is literally inside"
     },
     "context": {
       "move": "pull",
-      "how": "One continuous pull-out across nested boards until the part is a footprint on the big board"
+      "how": "One continuous pull-out over 1 s across nested boards until the part is a footprint on the big board, so the viewer knows where it sits"
     },
     "cause": {
       "move": "pan",
-      "how": "Ride the light: the camera locks to the travelling head and carries it from one station to the next"
+      "how": "Ride the light: the camera locks to the travelling head at 1.25x and carries it from one station to the next, about 0.7 s per station, slowing at each so the cause reads part by part"
     },
     "compare": {
       "move": "locked",
-      "how": "Locked macro: two traces or two pads side by side, their values plotted in silk, held until both are read"
+      "how": "Locked macro: two traces or two pads side by side, their values plotted in silk, held at least 2 s until both are read"
     },
     "count": {
       "move": "locked",
-      "how": "Held frame; pads light one per spoken number with a quick bloom that settles to a steady glow"
+      "how": "Held frame; pads light one per spoken number with a 0.2 s bloom that settles to a steady glow, so each count lands on its word"
     },
     "punchline": {
       "move": "crash",
@@ -80,11 +80,11 @@
     },
     "breath": {
       "move": "drift",
-      "how": "A slow drift over unlit copper; only the faint hum of current in one trace and the vias catching light"
+      "how": "A slow drift of at most 5% over 4 s over unlit copper; only the faint hum of current in one trace and the vias catching light, so the viewer rests"
     },
     "section": {
       "move": "whip",
-      "how": "Whip along a trace to the next region of the board, where the section name is printed as silk"
+      "how": "Whip along a trace in 0.3 s to the next region of the board, where the section name is printed as silk; only at a chapter change, so the change reads as travel across one board"
     }
   },
   "feel": {
@@ -93,7 +93,7 @@
     "hold": 1.5,
     "zoom": "eased",
     "minLine": 6,
-    "notes": "The board never moves, only the camera and the light. Rides are smooth and steady; arrivals are crisp; text appears only by plotting, copper never pops in."
+    "notes": "The board never moves, only the camera and the light. Rides are smooth and steady, about 0.7 s between stations with in-out easing; arrivals are crisp (0.2 s bloom); labels hold at least 1.5 s; the frame never sits still more than 2 s while current is flowing. Text appears only by plotting, copper never pops in."
   },
   "transitions": [
     {
@@ -112,7 +112,7 @@
   "sound": {
     "sfx": "Relay clicks for arrivals, a faint scratch while silk plots, a soft burst when a pad lights, a step-lower relay for each step-down",
     "instruments": "Synth tones, pulse waves, FM bells and glockenspiel, soft kick and ticks; a steady tone for one-way flow, a tremolo tone for alternating",
-    "ambience": "A low mains hum tuned to the music's key; outside sounds only muffled, as if through a wall"
+    "ambience": "A low mains hum tuned to the music's key; music 12 dB under the voice; it ducks for each arrival click, outside sounds only muffled, and the final arrival at the chip is the loudest moment"
   },
   "variation": [
     "what the board stands for: a city, a supply chain, a device, a process",
@@ -127,7 +127,7 @@
     "Flat empty green: fill with stitching vias, fences along clearances and mask texture, not invented routes",
     "Two traces crossing on one layer: route around or drop through a via",
     "Glow so wide traces turn into white bars: keep a coloured body and a thin bright core",
-    "Labels that slide out of frame during a ride before they are read",
+    "Labels that slide out of frame during a ride before they are read: hold the ride 1.5 s on each label, or place the label ahead of the head",
     "Any perspective, glass panels or floating UI: it is a flat board seen from straight above"
   ],
   "uses": [
@@ -152,7 +152,7 @@
         "cause",
         "count"
       ],
-      "how": "Every stage is a component on one trace; the light changes how it moves at each one (rocking, streaming, thinning) and that is the explanation"
+      "how": "Current starts at the source and travels the one trace, about 0.7 s per stage; at each part it slows, the part glows and its silk name plots, and the meter shows the new value; at the end the camera pulls back over 0.9 s and the values plot along the path"
     },
     {
       "id": "map-board",
@@ -161,7 +161,7 @@
         "establish",
         "context"
       ],
-      "how": "The region is routed as copper at 0/45/90 degrees; rivers and coasts are cut channels, towns are test pads, corridors are buses of parallel traces"
+      "how": "First the region is routed as copper at 0/45/90 degrees over 1.5 s; then rivers and coasts cut in as channels and towns light as test pads, one per spoken name; last, corridors fill as buses of parallel traces"
     },
     {
       "id": "nested-boards",
@@ -170,7 +170,7 @@
         "reveal",
         "context"
       ],
-      "how": "A footprint on one board is a full board of its own; plunge in, or pull out through every level in one move"
+      "how": "Hold 1.5 s on a footprint, plunge in 0.5 s through its via, and land on a full board of its own; pull out the same way through every level in one 1-2 s move"
     },
     {
       "id": "timestamp-tags",
@@ -179,7 +179,7 @@
         "compare",
         "punchline"
       ],
-      "how": "Silk frames print the time at two stations; the second repeats the first's format above its own value so the gap reads"
+      "how": "A silk frame prints the time at the first station as the current reaches it; then the current travels on; at the second station a frame repeats the first's format above its own value, and the gap is plotted between them in 0.4 s"
     }
   ],
   "library": {
@@ -195,21 +195,20 @@
     "poster": "previews/power-path.jpg"
   },
   "review": {
-    "score": 6.8,
+    "score": 7.2,
     "areas": {
       "finish": 7,
       "hero": 7,
-      "composition": 7,
+      "composition": 8,
       "type": 7,
       "colour": 7,
       "motion": 7
     },
     "against": "reference",
-    "reference": "study sheet of a finished film in this look, frame by frame",
     "at": "2026-12-19",
     "notes": [
-      "Current now travels a real board: connector, fuse, rectifier, capacitor, regulator, chip; the camera rides it and pulls back.",
-      "Next: parts are top view only (add depth/tilt); numbers on the labels could count up; sound hits on each part come from the platform."
+      "Round 2: a probe meter counts rail volts during the ride; the pull-back draws a volts-along-the-path plot (20 V, ripple after the rectifier, smoothed, regulator step to 1 V) aligned with the parts; chip has a laser mark instead of a CPU label.",
+      "Next: parts are top view only (add tilt for depth); wide-shot labels are small on a phone."
     ]
   }
 }
