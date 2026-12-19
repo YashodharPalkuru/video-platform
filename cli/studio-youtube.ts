@@ -540,7 +540,13 @@ export const youtubeRoutes = (d: YtDeps) => {
         const text = String(b.text ?? '').slice(0, 3000);
         if (!text) throw new HttpError(400, 'the comment to answer');
         const rules = existsSync(join(root, 'CLAUDE.md')) ? readFileSync(join(root, 'CLAUDE.md'), 'utf8').slice(0, 4000) : '';
-        const reply = await d.claude(root, replyPrompt({channel: ch.name, rules, videoTitle: String(b.videoTitle ?? ''), author: String(b.author ?? 'a viewer'), text,
+        // The real links Claude may use: the comment's video, the full video when it is a Short, and the channel's public videos.
+        const vid = typeof b.videoId === 'string' ? b.videoId : undefined;
+        const pub = (await releases(root, ch, false)).rows.filter((r) => r.videoId && (r.privacy === 'public' || (!!r.publishAt && Date.parse(r.publishAt) <= Date.now())));
+        const here = vid ? pub.find((r) => r.videoId === vid) : undefined;
+        const full = here?.kind === 'short' ? (pub.find((r) => r.slug === here.slug && r.kind === 'video' && r.lang === here.lang) ?? pub.find((r) => r.slug === here.slug && r.kind === 'video')) : undefined;
+        const links = {...(full ? {full: {title: full.title, videoId: full.videoId!, kind: 'video' as const}} : {}), videos: pub.map((r) => ({title: r.title, videoId: r.videoId!, kind: r.kind}))};
+        const reply = await d.claude(root, replyPrompt({...links,channel: ch.name, rules, videoTitle: String(b.videoTitle ?? ''), ...(b.videoId ? {videoId: String(b.videoId)} : {}), author: String(b.author ?? 'a viewer'), text,
           ...(b.context ? {context: String(b.context)} : {}), ...(b.previous ? {previous: String(b.previous)} : {}), ...(b.change ? {change: String(b.change)} : {})}))
           .catch((e) => { throw new HttpError(502, (e as Error).message); });
         send(res, 200, {text: cleanReply(reply)}); return true;

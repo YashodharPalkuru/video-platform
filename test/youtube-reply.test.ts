@@ -20,8 +20,22 @@ test('reply prompt: a redraft carries the current draft and what the owner wants
   assert.match(p, /never invent facts/);
 });
 
-test('reply prompt: guidance without a draft is a first draft', () => {
-  assert.match(replyPrompt({...base, change: 'shorter'}), /Draft ONE reply/);
+test('reply prompt: guidance without a draft is a first draft that follows it', () => {
+  const p = replyPrompt({...base, change: 'shorter'});
+  assert.match(p, /Draft ONE reply/);
+  assert.match(p, /What the owner wants in the reply: shorter/);
+});
+
+test('reply prompt: real links only: the video, the full video of a Short, the channel list', () => {
+  const p = replyPrompt({...base, videoId: 'short000001', full: {title: 'Tides, the full story', videoId: 'full0000001'},
+    videos: [{title: 'Tides, the full story', videoId: 'full0000001', kind: 'video'}, {title: 'Waves', videoId: 'waves000001', kind: 'video'}, {title: 'bad', videoId: 'x y'}],
+    previous: 'Yes.', change: 'add the full video link at the end'});
+  assert.match(p, /\(link: https:\/\/www\.youtube\.com\/watch\?v=short000001\)/);
+  assert.match(p, /This is a Short\. The full video: "Tides, the full story" https:\/\/www\.youtube\.com\/watch\?v=full0000001/);
+  assert.match(p, /- Waves: https:\/\/www\.youtube\.com\/watch\?v=waves000001/);
+  assert.doesNotMatch(p, /x y/);
+  assert.equal(p.match(/full0000001/g)!.length, 1, 'the full video is listed once');
+  assert.match(p, /never invent facts or links/);
 });
 
 test('reply text: quotes trimmed, capped at the YouTube limit', () => {

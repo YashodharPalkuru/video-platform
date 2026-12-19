@@ -323,10 +323,19 @@ test('studio routes: redraft a reply with the owner\'s guidance; edit a posted r
     try { assert.ok(await routes.channel(req, {} as any, new URL('http://x/'), parts, dir, ch)); return sent.at(-1)!; }
     catch (e) { return {code: (e as Http).code, body: {error: (e as Error).message}}; }
   };
+  // A published video and its Short: a comment on the Short gets the full video's real link.
+  const pub = join(dir, 'videos/tides/publish'); mkdirSync(pub, {recursive: true});
+  const up = (videoId: string, privacy: 'private' | 'unlisted', publishAt?: string) => ({version: 1 as const, uploads: {en: {sha256: 'x', file: 'f', bytes: 1, videoId, privacy, ...(publishAt ? {publishAt} : {}), captions: {}, playlists: {}}}, previous: []});
+  writeRecord(join(pub, 'youtube.json'), up('fullVideo01', 'private', '2026-01-01T00:00:00Z'));
+  writeRecord(join(pub, 'youtube-short-1.json'), up('theShort001', 'private', '2026-01-02T00:00:00Z'));
+  const full = await run('POST', ['api', 'channels', 'c', 'youtube', 'comments', 'draft'], {text: 'gpus', videoId: 'theShort001', previous: 'Thanks!', change: 'add the full video link at the end'});
+  assert.equal(full.code, 200, JSON.stringify(full.body));
+  assert.match(prompts.at(-1)!, /This is a Short\. The full video: .* https:\/\/www\.youtube\.com\/watch\?v=fullVideo01/);
+  assert.match(prompts.at(-1)!, /never invent facts or links/);
   const red = await run('POST', ['api', 'channels', 'c', 'youtube', 'comments', 'draft'], {text: 'Part 2?', author: 'A', previous: 'Thanks!', change: 'warmer'});
   assert.equal(red.body.text, 'Warmer reply');
-  assert.match(prompts[0], /Current draft:\nThanks!/);
-  assert.match(prompts[0], /What the owner wants changed: warmer/);
+  assert.match(prompts.at(-1)!, /Current draft:\nThanks!/);
+  assert.match(prompts.at(-1)!, /What the owner wants changed: warmer/);
   const ed = await run('PUT', ['api', 'channels', 'c', 'youtube', 'comments', 'UgxReply0000001'], {text: 'Fixed typo'});
   assert.equal(ed.code, 200, JSON.stringify(ed.body));
   assert.equal(ed.body.text, 'Fixed typo');

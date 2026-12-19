@@ -148,7 +148,7 @@ export const api = {
     },
     removeWatermark: (ch: string) => call<{ok: true}>('DELETE', `${c(ch)}/youtube/watermark`),
     comments: (ch: string, o: {status?: string; video?: string; page?: string} = {}) => call<{threads: YtThread[]; next?: string; me: string; quota: Quota}>('GET', `${c(ch)}/youtube/comments?${new URLSearchParams(Object.entries(o).filter(([, x]) => x) as [string, string][])}`),
-    draftReply: (ch: string, b: {text: string; author?: string; videoTitle?: string; context?: string; previous?: string; change?: string}) => call<{text: string}>('POST', `${c(ch)}/youtube/comments/draft`, b),
+    draftReply: (ch: string, b: {text: string; author?: string; videoTitle?: string; videoId?: string; context?: string; previous?: string; change?: string}) => call<{text: string}>('POST', `${c(ch)}/youtube/comments/draft`, b),
     translate: (ch: string, id: string, text: string) => call<{lang: string; name: string; english: string}>('POST', `${c(ch)}/youtube/comments/translate`, {id, text}),
     meaning: (ch: string, text: string) => call<{text: string}>('POST', `${c(ch)}/youtube/comments/meaning`, {text}),
     toLanguage: (ch: string, text: string, comment: string) => call<{text: string}>('POST', `${c(ch)}/youtube/comments/to-language`, {text, comment}),
