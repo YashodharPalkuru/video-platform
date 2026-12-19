@@ -485,22 +485,22 @@ function Comments({channel, onQuota}: {channel: string; onQuota: (q: Quota) => v
                 {drafts[t.id].map((x, k) => <button key={k} className={`btn sm${draft[t.id] === x ? ' on' : ''}`} onClick={() => setDraft((d) => ({...d, [t.id]: x}))} title={x}>{k + 1}</button>)}
               </div>
             ) : null}
-            {(draft[t.id] ?? '').trim() ? (
+            {(
               <div className="row redraft" style={{gap: 8}}>
-                <input className="input" style={{flex: 1}} placeholder="Tell Claude what to change: shorter, warmer, mention part 2…" value={change[t.id] ?? ''}
+                <input className="input" style={{flex: 1}} placeholder={(draft[t.id] ?? '').trim() ? 'Tell Claude what to change: shorter, warmer, add the full video link…' : 'Tell Claude what to write: thank them, add the full video link…'} value={change[t.id] ?? ''}
                   onChange={(e) => setChange({...change, [t.id]: e.target.value})} aria-label={`What to change in the reply to ${t.author}`}
                   onKeyDown={(e) => { if (e.key === 'Enter' && (change[t.id] ?? '').trim()) (e.currentTarget.nextElementSibling as HTMLButtonElement | null)?.click(); }} />
                 <button className="btn sm" disabled={busy === t.id || !(change[t.id] ?? '').trim()} onClick={() => void go(t.id, async () => {
-                  const r = await api.yt.draftReply(channel, {text: t.text, author: t.author, videoTitle: t.videoTitle, context: t.replies.map((x) => `${x.mine ? 'Channel' : x.author}: ${x.text}`).join('\n'),
-                    previous: draft[t.id], change: change[t.id]});
-                  if (!drafts[t.id]?.includes(draft[t.id])) setDrafts((d) => ({...d, [t.id]: [...(d[t.id] ?? []), draft[t.id]]}));
+                  const r = await api.yt.draftReply(channel, {text: t.text, author: t.author, videoTitle: t.videoTitle, videoId: t.videoId, context: t.replies.map((x) => `${x.mine ? 'Channel' : x.author}: ${x.text}`).join('\n'),
+                    ...((draft[t.id] ?? '').trim() ? {previous: draft[t.id]} : {}), change: change[t.id]});
+                  if ((draft[t.id] ?? '').trim() && !drafts[t.id]?.includes(draft[t.id])) setDrafts((d) => ({...d, [t.id]: [...(d[t.id] ?? []), draft[t.id]]}));
                   addDraft(t.id, r.text); setChange((c) => ({...c, [t.id]: ''}));
-                }, 'Claude redrafted the reply: read it, edit, then Send')}>{busy === t.id ? 'Working…' : 'Redraft'}</button>
+                }, 'Claude wrote the reply your way: read it, edit, then Send')}>{busy === t.id ? 'Working…' : (draft[t.id] ?? '').trim() ? 'Redraft' : 'Draft'}</button>
               </div>
-            ) : null}
+            )}
             <div className="row" style={{gap: 8, flexWrap: 'wrap'}}>
               <button className="btn sm" disabled={busy === t.id} onClick={() => void go(t.id, async () => {
-                const r = await api.yt.draftReply(channel, {text: t.text, author: t.author, videoTitle: t.videoTitle, context: t.replies.map((x) => `${x.mine ? 'Channel' : x.author}: ${x.text}`).join('\n')});
+                const r = await api.yt.draftReply(channel, {text: t.text, author: t.author, videoTitle: t.videoTitle, videoId: t.videoId, context: t.replies.map((x) => `${x.mine ? 'Channel' : x.author}: ${x.text}`).join('\n')});
                 addDraft(t.id, r.text);
               }, 'Claude drafted a reply: read it, edit, then Send')}>{busy === t.id ? 'Working…' : 'Draft with Claude'}</button>
               <button className="btn sm inv" disabled={busy === t.id || !(draft[t.id] ?? '').trim()} onClick={() => void go(t.id, async () => {
