@@ -1,0 +1,176 @@
+# Store
+
+One place for all of a channel's work, so a video can be made again from the store alone, with no channel Git
+repository. Phase 1 keeps it in files on the Mac. Phase 2 moves it to AWS behind the same interfaces.
+
+| | |
+|---|---|
+| Code | `src/store`: `types.ts` (interfaces), `local.ts` (local adapters), `model.ts` (data model, file map, version helpers) |
+| Root | `VP_STORE_DIR`, default `~/StudioData` |
+| Used by | Nothing yet. `vp pull` / `vp push` (step 3) and the import of channel repos (step 5) come next. |
+
+## Two stores
+
+| Store | Shaped like | Holds | Calls |
+|---|---|---|---|
+| `DocStore` | DynamoDB table (pk + sk) | items: small JSON records | `put(item, {ifNotExists, ifVersion})`, `get(pk, sk)`, `query(pk, {skPrefix, limit, reverse})`, `delete(pk, sk, {ifVersion})` |
+| `BlobStore` | S3 bucket keyed by sha256 | bytes: images, audio, big text | `put(bytes or stream) -> {sha256, bytes}`, `get`, `has`, `stat` |
+
+- Every item has `_v`: 1 on create, +1 on every put. `ifVersion` is optimistic locking; a failed condition throws `ConditionFailed`.
+- `query` sorts by the UTF-8 bytes of `sk`, as DynamoDB does.
+- A blob is written once and never changed. The same bytes always give the same sha256, so a second put stores nothing.
+- An item over 350 KB is stored as a blob and read back whole (DynamoDB's item limit is 400 KB).
+
+## Local layout
+
+```
+~/StudioData/
+  db/<key(pk)>/<key(sk)>.json      one item per file (temp file + rename: never half a file)
+  blobs/<sha[0:2]>/<sha256>        bytes (temp file + rename; never overwritten)
+```
+
+`key()` makes a file name that works on Windows, macOS and Linux and stays unique on a case-insensitive disk (APFS
+and NTFS by default): `a-z 0-9 _ - .` stay, an upper-case letter becomes `^` + the letter (`CH#a` -> `^c^h%23a`), every
+other byte becomes `%xx`. Plain `encodeURIComponent` would put `ART#A` and `ART#a` in the same file on a Mac.
+
+Writers on one Mac (the studio, `vp`, queue jobs) are safe together: a put or delete holds the item's lock file
+(`<item>.json.lock`, created exclusively). A lock left by a dead process, or older than 30 s, is taken over.
+
+## Keys
+
+| Item | pk | sk |
+|---|---|---|
+| Channel | `CH#<ch>` | `META` |
+| Doc (playbook, lesson, style …) | `CH#<ch>` | `DOC#<kind>#<key>` |
+| Doc version | `CH#<ch>` | `DOC#<kind>#<key>#V#<000001>` |
+| Video (with `lease_holder`, `lease_until`) | `CH#<ch>` | `VID#<slug>` |
+| Job | `CH#<ch>` | `JOB#<queue>#<job>` |
+| CostEntry | `CH#<ch>` | `COST#<yyyy-mm>#<iso>` |
+| Idea / Series | `CH#<ch>` | `IDEA#<id>` / `SERIES#<id>` |
+| Artifact | `VID#<ch>#<slug>` | `ART#<kind>#<lang or _>#<key>` |
+| Artifact version | `VID#<ch>#<slug>` | `ART#<kind>#<lang or _>#<key>#V#<000001>` |
+| Pick | `VID#<ch>#<slug>` | `PICK#<step>#<iso>` |
+| Render (`input_versions`, `platform_version`) | `VID#<ch>#<slug>` | `RENDER#<lang>#<iso>` |
+| Publication | `VID#<ch>#<slug>` | `PUB#<lang>#<iso>` |
+| Message (video chat) | `VID#<ch>#<slug>` | `MSG#<iso>#<nnn>` |
+| Blob meta + licence | `BLOB#<sha256>` | `META` |
+
+Read patterns: one `query('CH#<ch>', {skPrefix: 'VID#'})` lists a channel's videos; one `query('VID#<ch>#<slug>')`
+loads everything about a video. Key parts allow letters, digits, `. _ -` only (no `#`).
+
+## Versions
+
+A Doc or an Artifact is a **head** item (`current`, `sha256`, `bytes`, `media_type`) plus one item per version
+(`created_by` owner, claude or tool; `job_id`; `parent`). Text up to 334 KB is inline in the version; bigger text and
+every binary file is a blob (`blob_sha256`).
+
+| Helper | Does |
+|---|---|
+| `newVersion(stores, head, content, meta, init?)` | writes version n+1 and moves the head; same bytes as now = no new version; safe with concurrent writers |
+| `currentVersion(stores, head, n?)` | the head, the version item and its content (string or bytes) |
+| `listVersions(stores, head)` | every version, oldest first |
+
+A render records `input_versions` (artifact sk -> version) and `platform_version`, so it can be made again exactly.
+
+## Channel files -> items
+
+`FILE_MAP` in `src/store/model.ts`, first match wins (`mapPath(path)`). Paths are relative to the channel root.
+`local` = stays on the Mac and is rebuilt; `generated` = written by the platform (step 4); `never` = never stored.
+A test checks that every file of `templates/channel` and `src/explainer/files.ts` has a rule, and that this table lists
+every rule.
+
+| Path | Stored as | Kind | Note |
+|---|---|---|---|
+| `videos/<slug>/video.json` | Video |  | series, episode, dropped, done: Video attributes |
+| `videos/<slug>/archived.json` | Video |  | status archived + its record in extra |
+| `videos/<slug>/brief.md` | Artifact | brief |  |
+| `videos/<slug>/research.md` | Artifact | research |  |
+| `videos/<slug>/claims.json` | Artifact | claims |  |
+| `videos/<slug>/facts.md` | Artifact | facts |  |
+| `videos/<slug>/story.md` | Artifact | story | the script |
+| `videos/<slug>/script.md` | Artifact | story | older name of the script |
+| `videos/<slug>/drafts/*` | Artifact | draft | key = file name |
+| `videos/<slug>/shots.json` | Artifact | shots |  |
+| `videos/<slug>/storyboard.json` | Artifact | storyboard | all languages in one file |
+| `videos/<slug>/look.json` | Artifact | look |  |
+| `videos/<slug>/format.json` | Artifact | format |  |
+| `videos/<slug>/format.md` | Artifact | format-rules |  |
+| `videos/<slug>/style.json` | Artifact | style |  |
+| `videos/<slug>/style.md` | Artifact | style-rules |  |
+| `videos/<slug>/template.md` | Artifact | template |  |
+| `videos/<slug>/music.json` | Artifact | music | the pick; the track is a blob |
+| `videos/<slug>/overlays.py` | Artifact | overlays |  |
+| `videos/<slug>/images/prompts.tsv` | Artifact | image-prompts |  |
+| `videos/<slug>/images/.old/**` | never |  | replaced images: the older versions are already kept as versions |
+| `videos/<slug>/images/**` | Artifact | image | bytes in a blob; key = file name |
+| `videos/<slug>/photos/**` | Artifact | photo | bytes in a blob + Blob META licence |
+| `videos/<slug>/visuals/**` | Artifact | style-frame | bytes in a blob |
+| `videos/<slug>/scenes/**` | Artifact | scene-element | bytes in a blob; key = scene + file |
+| `videos/<slug>/voice/voice.mp3` | Artifact | voice | per language: lang set; bytes in a blob |
+| `videos/<slug>/voice/voice.json` | Artifact | voice-meta |  |
+| `videos/<slug>/voice/alignment.json` | Artifact | alignment |  |
+| `videos/<slug>/voice/shot-times.json` | Artifact | shot-times |  |
+| `videos/<slug>/voice/samples/**` | Artifact | voice-sample | bytes in a blob |
+| `videos/<slug>/picks.json` | Pick |  | one Pick item per step |
+| `videos/<slug>/picks-history.json` | Pick |  | older picks: more Pick items (sk has the time) |
+| `videos/<slug>/publish/pack.md` | Artifact | publish-pack |  |
+| `videos/<slug>/publish/thumbnail.png` | Artifact | thumbnail | the chosen one; bytes in a blob |
+| `videos/<slug>/publish/thumb-*` | Artifact | thumbnail-variant | key = n |
+| `videos/<slug>/publish/youtube.json` | Publication |  | the upload record |
+| `videos/<slug>/publish/youtube-short-*` | Publication |  | kind short |
+| `videos/<slug>/shorts/cuts.json` | Artifact | short-cuts |  |
+| `videos/<slug>/audit/loop.json` | Artifact | audit-loop |  |
+| `videos/<slug>/audit/**` | Artifact | audit | key = round + file; sheets in blobs |
+| `videos/<slug>/**` | Artifact | file | anything else in a video folder, key = its path (kept, never lost) |
+| `out/studio/chat/<slug>.json` | Message |  | the video chat (today git-ignored, so not backed up): one Message per turn |
+| `out/queue/**` | Job |  | queue.json + jobs/*.json; logs stay local |
+| `out/<slug>/shorts/*.mp4` | Render |  | a Render record of kind short; the mp4 stays local |
+| `out/<slug>/<lang>/*.mp4` | Render |  | a Render record (inputs, hash); the mp4 itself stays local |
+| `out/**` | local |  | previews, stills, audit videos, caches: rebuilt from the store |
+| `channel.yaml` | Channel |  | config |
+| `brief.md` | Doc | channel-brief |  |
+| `playbook/**` | Doc | playbook | key = path below playbook/ |
+| `lessons/**` | Doc | lesson |  |
+| `topics/**` | Doc | topics |  |
+| `performance/**` | Doc | performance | history.csv |
+| `style/**` | Doc | style | channel styles; uploads in blobs |
+| `music/library.json` | Doc | music-library |  |
+| `music/**` | Doc | music-track | bytes in a blob + Blob META licence |
+| `public/voice/**` | local |  | voice copies for Remotion, rebuilt from voice artifacts |
+| `public/**` | Doc | sound | sounds and fonts; bytes in blobs |
+| `ideas/ideas.json` | Idea |  | one Idea item per idea; runs as a Doc |
+| `series/<id>/series.yaml` | Series |  |  |
+| `series/<id>/bible.md` | Doc | series-bible | key = series id |
+| `ledger/**` | CostEntry |  | one item per jsonl line |
+| `scenes/**` | Doc | scene-code | channel scene code (a Remotion project) until the platform owns it |
+| `remotion/**` | generated |  | Remotion entry + registry, written by the platform |
+| `CLAUDE.md` | generated |  |  |
+| `README.md` | generated |  |  |
+| `package.json` | generated |  |  |
+| `package-lock.json` | generated |  |  |
+| `tsconfig.json` | generated |  |  |
+| `.npmrc` | generated |  |  |
+| `.gitignore` | generated |  |  |
+| `node_modules/**` | local |  |  |
+| `**/node_modules/**` | local |  |  |
+| `.env.example` | generated |  |  |
+| `.env` | never |  | secrets: never stored (Keychain in the Mac app) |
+| `.env.*` | never |  | secrets |
+| `**/.DS_Store` | never |  |  |
+| `**/*.log` | local |  |  |
+
+## Phase 2: AWS
+
+Same `DocStore` and `BlobStore` interfaces, new adapters through the AWS SDK; callers do not change.
+
+| Local | AWS |
+|---|---|
+| `db/<pk>/<sk>.json` | DynamoDB table, pk + sk, on-demand |
+| `put` with `ifNotExists` / `ifVersion` | `PutItem` with `attribute_not_exists(pk)` / `#v = :v` |
+| `query` with `skPrefix`, `limit`, `reverse` | `Query` with `begins_with(sk, :p)`, `Limit`, `ScanIndexForward=false` |
+| item over 350 KB -> blob | same rule (400 KB item limit) |
+| `blobs/<sha[0:2]>/<sha256>` | S3 object `blobs/<sha256>`, `If-None-Match: *` on put |
+| item lock file | not needed: DynamoDB conditions are atomic |
+
+The contract suite (`test/store-contract.ts`) runs against each adapter. The Mac stays the only writer until
+phase 2; a second computer writing at the same time needs it.
