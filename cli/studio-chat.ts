@@ -33,6 +33,10 @@ type Deps = {
   steps?: (c: Ctx) => {id: string; name: string; state: string}[] | undefined;
   /** Start a long step as a studio job (Claude's run block): the job's id. Throws when it cannot start. */
   run?: (c: Ctx, tool: RunTool, only?: string) => string;
+  /** Claude starts an answer on this video (the store takes its lease). */
+  onStart?: (c: Ctx) => void;
+  /** Claude's answer ended, however it ended (the store pushes what it changed). */
+  onEnd?: (c: Ctx) => void;
 };
 const MAX_MESSAGES = 300;
 /** One answer may take a while: images are 2-3 minutes each. The owner can stop it any time. */
@@ -178,6 +182,7 @@ export class StudioChat {
     const model = this.d.model(c);
     const args = ag.args({prompt, addDirs: [this.d.platform], promptsFlag: cl.promptsFlag, resume: s.session, model, stdin: true});
     let child: ReturnType<typeof spawn>;
+    try { this.d.onStart?.(c); } catch { /* the store logs its own errors */ }
     try {
       child = spawn(cl.bin, args, {cwd: c.root, env: ag.env(process.env), stdio: ['pipe', 'pipe', 'pipe']});
     } catch (e) {
@@ -230,6 +235,7 @@ export class StudioChat {
       this.kids.delete(key);
       this.live.delete(key);
       closing = true;
+      try { this.d.onEnd?.(c); } catch { /* the store logs its own errors */ }
       if (earlier) result = [earlier, result].filter(Boolean).join('\n\n');
       if (sid) this.saveSession(c, sid);
       // Claude reports the SESSION's total so far: the ledger keeps this answer's own share (and the total beside it).

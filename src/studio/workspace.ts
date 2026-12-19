@@ -22,6 +22,11 @@ export const Workspace = z.object({
   channels: z.array(z.string()).default([]),
   /** Extra studio extensions: module paths (relative to this file), each default-exporting a StudioExtension. */
   extensions: z.array(z.string()).default([]),
+  /**
+   * The studio works on the local store instead of the channel repos: each channel is ~/StudioCache/<id> (VP_CACHE_DIR,
+   * the folder's name in `channels`), kept in step with ~/StudioData (VP_STORE_DIR). See src/studio/storesync.ts.
+   */
+  store: z.boolean().optional(),
   /** Reviewer name written into approvals and comments. Default: git user.name, else "owner". */
   reviewer: z.string().optional(),
 });
