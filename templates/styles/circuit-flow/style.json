@@ -187,7 +187,8 @@
     "scenes": [
       "power-path",
       "trace-flow",
-      "chip-zoom"
+      "chip-zoom",
+      "timestamp-tags"
     ]
   },
   "preview": {

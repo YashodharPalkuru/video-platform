@@ -185,7 +185,8 @@
     "style": "screen-walkthrough",
     "scenes": [
       "browser-walk",
-      "terminal-type"
+      "terminal-type",
+      "state-takeover"
     ]
   },
   "preview": {
