@@ -293,6 +293,32 @@ renders each shot's composition from the channel's scene code (or the video kit'
 the voice timings. They are derived like `out/`: not stored, rendered again after a pull. The largest set is 937
 frames, 249 MB, for one video. Their inputs (scene code, shots, voice) are stored.
 
+## Backup: encrypted, off-site, daily
+
+`src/store/backup.ts`, with [restic](https://restic.net) (encryption, dedupe, snapshots) and [rclone](https://rclone.org) for Google Drive.
+restic encrypts on this computer, so Drive only ever holds encrypted packs.
+
+| Item | Value |
+|---|---|
+| Repository | `rclone:studio-gdrive:StudioData-backup` (rclone remote `studio-gdrive`, Drive folder `StudioData-backup`, scope `drive.file`); `VP_BACKUP_REPO` points it anywhere restic can write |
+| Password | macOS Keychain item `vp-studio-backup`, read by `security` when restic needs it. Never in the store, a file, git or a log. **Keep a copy in a password manager**: without it the backup can't be read |
+| What | `db/`, `blobs/`, `store.json`, `ROLLBACK.md`, `settings/workspace.yaml`, `settings/templates` |
+| Not | `settings/.studio` (tools and API keys: reinstall from Setup), `settings/.vp-studio` (remote sign-in token), logs, `~/StudioCache` (made again from the store) |
+| When | Daily at 02:00 (launchd `com.video-platform.backup`; a run missed while asleep starts on wake) |
+| Keep | 7 daily, 4 weekly, 12 monthly; pruned on Sundays |
+
+```
+brew install restic rclone
+rclone config create studio-gdrive drive scope=drive.file   # sign in to Google in the browser
+vp store backup               # back up now (creates the repository the first time)
+vp store backup schedule      # daily at 02:00   (unschedule: off)
+vp store backup status        # last result + snapshots
+vp store backup check         # repository integrity (--read-data reads every pack)
+vp store restore --to <empty dir> [--snapshot <id>] [--include <path>]
+```
+
+Restore into a new folder, compare, then stop the studio and swap folders. Never restore over the live store.
+
 ## Phase 2: AWS
 
 Same `DocStore` and `BlobStore` interfaces, new adapters through the AWS SDK; callers do not change.
