@@ -959,17 +959,20 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
     // A suggested name that is taken (two names with no Latin letters both suggest "channel") gets a number.
     const same = channels().find((c) => { try { return loadChannelAt(c.root).name === a.data.name; } catch { return false; } });
     if (same) throw new HttpError(409, `${a.data.name} is already a channel here (${same.id})`);
-    if (!b.folder?.trim()) for (let n = 2, base = folder; existsSync(join(WS_DIR, folder)); n++) folder = `${base}-${n}`;
+    // On the store a channel lives in its cache folder (no repo); otherwise it is a folder of the workspace.
+    const home = (f: string) => SYNC ? SYNC.root(f) : join(WS_DIR, f);
+    if (!b.folder?.trim()) for (let n = 2, base = folder; existsSync(home(folder)); n++) folder = `${base}-${n}`;
     if (!/^[\w][\w.-]*$/.test(folder)) throw new HttpError(400, 'folder: letters, digits, dot, dash');
-    const dir = join(WS_DIR, folder);
+    const dir = home(folder);
     if (channels().some((c) => c.root === dir)) throw new HttpError(409, `${folder} is already a channel here`);
     if (SYNC && await SYNC.stores.docs.get(keys.channel(folder).pk, keys.channel(folder).sk)) throw new HttpError(409, `${folder} is already a channel in the store: add it to workspace.yaml instead`);
     try { writeChannel(dir, renderChannel(a.data, PLATFORM)); } catch (e) { throw new HttpError(409, (e as Error).message); }
     if (b.instructions?.trim()) writeFileSync(join(dir, 'CLAUDE.md'), withSection(readFileSync(join(dir, 'CLAUDE.md'), 'utf8'), b.instructions));
     // The owner's own words stay with the channel: a later rewrite of the instructions starts from them.
     if (typeof b.brief === 'string' && b.brief.trim()) writeFileSync(join(dir, 'brief.md'), `# What the owner said about this channel\n\n${b.brief.trim().slice(0, 20000)}\n`);
+    // On the store there is no git: the store keeps every version. Without it the channel starts as a repo.
     const g = (...x: string[]) => spawnSync('git', x, {cwd: dir, stdio: 'ignore'}).status === 0;
-    const git = g('init', '-q') && g('add', '-A') && g('commit', '-q', '-m', `New channel: ${a.data.name} (video-platform ${platformPins(PLATFORM).vp_version})`);
+    const git = !SYNC && g('init', '-q') && g('add', '-A') && g('commit', '-q', '-m', `New channel: ${a.data.name} (video-platform ${platformPins(PLATFORM).vp_version})`);
     // On the store: the new channel goes into the store and the studio works on its cache folder, like the others.
     if (SYNC) {
       try { await importChannel({repo: dir, ch: folder, stores: SYNC.stores}); await SYNC.prepare([folder]); } catch (e) { throw new HttpError(500, `channel made in ${dir}, but not put in the store: ${(e as Error).message}`); }

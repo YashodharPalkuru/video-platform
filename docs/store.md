@@ -322,7 +322,7 @@ back). Each channel in `channels` is then `~/StudioCache/<id>` (`VP_CACHE_DIR`),
 | a job ends, or Claude's answer ends | pushes the video's changes and the channel's own files (playbook, ledger …); keeps the lease |
 | every 15 min | renews the leases in use; a video idle for 30 min is pushed and its lease given back |
 | it stops (page, launchd, Ctrl-C) | pushes every open video and gives the leases back (at most 15 s) |
-| a new channel is made | puts it in the store (`vp import`) and works on its cache folder like the others |
+| a new channel is made | writes it straight into its cache folder (no git repo, no folder in the workspace), puts it in the store and works on it like the others |
 
 A video someone else holds is not pushed: the studio's edits stay in the cache (logged) until the lease comes back.
 One operation at a time per channel; errors are logged in the studio log and never stop the studio.
