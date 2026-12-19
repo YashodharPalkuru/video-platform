@@ -187,30 +187,35 @@
   "library": {
     "style": "pixel-diorama",
     "scenes": [
+      "lights-one-by-one",
+      "shadows-swing",
+      "carried-light",
+      "chapter-card",
       "pixel-walk",
       "quest-map"
     ]
   },
   "preview": {
-    "video": "previews/pixel-walk.mp4",
-    "poster": "previews/pixel-walk.jpg"
+    "video": "previews/lights-one-by-one.mp4",
+    "poster": "previews/lights-one-by-one.jpg"
   },
   "review": {
-    "score": 4.0,
+    "score": 7.5,
     "areas": {
-      "finish": 5,
-      "hero": 4,
-      "composition": 5,
-      "type": 6,
-      "colour": 6,
-      "motion": 5
+      "finish": 8,
+      "hero": 7,
+      "composition": 7,
+      "type": 7,
+      "colour": 8,
+      "motion": 7
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
     "at": "2026-12-19",
     "notes": [
-      "Flat 2D side-scroller, not a lit diorama: needs depth, light sources and depth of field (three.js).",
-      "A dark blob sits in the foreground of the opener."
+      "Kit 0.18.0: voxel village at night in real 3D with lamp light: lights-one-by-one, shadows-swing (lamp oil gauge), carried-light, chapter-card (English and Telugu).",
+      "carried-light opens with half the frame on dark roofs; figures are small at this camera height; the italic caption is under 40 px."
     ]
-  }
+  },
+  "status": "draft"
 }

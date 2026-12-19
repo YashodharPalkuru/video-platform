@@ -174,19 +174,21 @@
     "poster": "previews/slow-push.jpg"
   },
   "review": {
-    "score": 3.5,
+    "score": 7.5,
     "areas": {
-      "finish": 3,
-      "hero": 6,
-      "composition": 5,
-      "type": 5,
-      "colour": 6,
-      "motion": 6
+      "finish": 8,
+      "hero": 8,
+      "composition": 8,
+      "type": 7,
+      "colour": 8,
+      "motion": 7
     },
-    "against": "essence",
+    "against": "reference",
+    "reference": "study sheet of a finished film in this look, frame by frame",
     "at": "2026-12-19",
     "notes": [
-      "The preview is a plain photo on black with a push: nothing looks painted. Needs a painted image (image generation) or a paint treatment."
+      "Kit 0.18.0: oil-paint engine with a Telugu village: slow-push (gopuram at golden hour), two-pictures (1960 and today), reveal-by-light (lamp-lit story), wide-pan.",
+      "reveal-by-light spends its first second almost black; wide-pan ends with the gopuram cut at the right edge; caption type is thin over the sky."
     ]
   },
   "palette": {
@@ -195,5 +197,15 @@
     "leader": "#d9d2c5",
     "shade": "#0b0c0e",
     "accent": "#f2b134"
-  }
+  },
+  "library": {
+    "style": "painted",
+    "scenes": [
+      "slow-push",
+      "two-pictures",
+      "reveal-by-light",
+      "wide-pan"
+    ]
+  },
+  "status": "draft"
 }
