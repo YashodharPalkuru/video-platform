@@ -174,21 +174,21 @@
     "poster": "previews/slow-push.jpg"
   },
   "review": {
-    "score": 7.5,
+    "score": 8,
     "areas": {
       "finish": 8,
       "hero": 8,
       "composition": 8,
-      "type": 7,
+      "type": 8,
       "colour": 8,
-      "motion": 7
+      "motion": 8
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
     "at": "2026-12-19",
     "notes": [
       "Kit 0.18.0: oil-paint engine with a Telugu village: slow-push (gopuram at golden hour), two-pictures (1960 and today), reveal-by-light (lamp-lit story), wide-pan.",
-      "reveal-by-light spends its first second almost black; wide-pan ends with the gopuram cut at the right edge; caption type is thin over the sky."
+      "Fixed (design-studio #121): reveal-by-light lamp-lit from frame one, wide-pan ends with the gopuram whole, captions firmer (stroked titles, 600-weight subs). Type 7 to 8, motion 7 to 8."
     ]
   },
   "palette": {
