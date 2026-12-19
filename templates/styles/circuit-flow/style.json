@@ -185,31 +185,31 @@
   "library": {
     "style": "circuit-flow",
     "scenes": [
+      "power-path",
       "trace-flow",
       "chip-zoom"
     ]
   },
   "preview": {
-    "video": "previews/trace-flow.mp4",
-    "poster": "previews/trace-flow.jpg"
+    "video": "previews/power-path.mp4",
+    "poster": "previews/power-path.jpg"
   },
   "review": {
-    "score": 5.5,
+    "score": 6.8,
     "areas": {
-      "finish": 6,
-      "hero": 5,
-      "composition": 5,
-      "type": 5,
+      "finish": 7,
+      "hero": 7,
+      "composition": 7,
+      "type": 7,
       "colour": 7,
-      "motion": 6
+      "motion": 7
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
     "at": "2026-12-19",
     "notes": [
-      "Chip is a generic \"CPU\" box with a grid die: draw a recognisable part (die photo via hero, or a detailed die).",
-      "Board is sparse: add dense real-looking parts, silkscreen and a camera that travels along a trace.",
-      "Pin labels are about 24 px: raise to 40 px."
+      "Current now travels a real board: connector, fuse, rectifier, capacitor, regulator, chip; the camera rides it and pulls back.",
+      "Next: parts are top view only (add depth/tilt); numbers on the labels could count up; sound hits on each part come from the platform."
     ]
   }
 }
