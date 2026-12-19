@@ -163,7 +163,7 @@ export const acquireLease = async (s: Stores, ch: string, slug: string, o: Lease
 };
 
 /** Renew a lease this holder has (the studio calls it every RENEW_MS while the video is open). */
-export const renewLease = async (s: Stores, ch: string, slug: string, o: {holder: string; now?: number}) => {
+export const renewLease = async (s: Stores, ch: string, slug: string, o: {holder: string; now?: number; ms?: number}) => {
   const cur = await s.docs.get(keys.video(ch, slug).pk, keys.video(ch, slug).sk);
   if (cur?.lease_holder !== o.holder) throw new LeaseError(`${ch}/${slug}: you do not hold the lease${cur?.lease_holder ? ` (${cur.lease_holder} does)` : ''}: vp pull ${ch} ${slug}`);
   return acquireLease(s, ch, slug, {...o, steal: 'expired'});
@@ -185,7 +185,9 @@ export const releaseLease = async (s: Stores, ch: string, slug: string, holder: 
 
 // ---------- pull ----------
 
-export type SyncOpts = {cache?: string; ch: string; video?: string; holder: string; now?: number};
+export type SyncOpts = {cache?: string; ch: string; video?: string; holder: string; now?: number;
+  /** The channel folder itself, instead of <cache>/<ch> (vp import reads a channel repo in place). */
+  dir?: string};
 export type PullOpts = SyncOpts & {steal?: 'expired' | 'force'; force?: boolean};
 export type PullResult = {dir: string; written: string[]; same: number; removed: string[]; lease?: string};
 
@@ -257,7 +259,15 @@ const pullLocked = async (s: Stores, o: PullOpts, dir: string): Promise<PullResu
 
 // ---------- push ----------
 
-export type PushOpts = SyncOpts & {createdBy?: 'owner' | 'claude' | 'tool'; jobId?: string; keepLease?: boolean};
+export type PushOpts = SyncOpts & {createdBy?: 'owner' | 'claude' | 'tool'; jobId?: string; keepLease?: boolean;
+  /** Length of the lease the push renews (default LEASE_MS). */
+  leaseMs?: number;
+  /** A note on every new version (vp import: the source commit). */
+  note?: string;
+  /** false: do not write .vp-sync.json into the folder (vp import leaves the source repo untouched). */
+  writeManifest?: boolean;
+  /** The folder is the source of truth (vp import): no base check; files equal to the store's are skipped. */
+  force?: boolean};
 export type Change = {rel: string; kind: 'new' | 'edit' | 'delete'; target: Extract<FileTarget, {sync: true}>; sha256?: string};
 export type SyncStatus = {dir: string; changes: Change[]; unchanged: number; unmapped: string[]; notSynced: number};
 export type PushResult = SyncStatus & {versions: number; released: string[]};
@@ -271,7 +281,7 @@ const walkFiles = (root: string, d = root): string[] => (existsSync(d) ? readdir
 
 /** What a push would do: changed, new and deleted files against the manifest (no store reads). */
 export const syncStatus = (o: SyncOpts): SyncStatus => {
-  const dir = join(o.cache ?? cacheRoot(), o.ch);
+  const dir = o.dir ?? join(o.cache ?? cacheRoot(), o.ch);
   const m = readManifest(dir, o.ch);
   const st: SyncStatus = {dir, changes: [], unchanged: 0, unmapped: [], notSynced: 0};
   const seen = new Set<string>();
@@ -280,7 +290,7 @@ export const syncStatus = (o: SyncOpts): SyncStatus => {
     if (rel === MANIFEST || rel === SYNC_LOCK || rel === GENERATED) continue;
     if (o.video && !inVideo(rel, o.video)) continue;
     const t = fileTarget(o.ch, rel);
-    if (!t.sync) { if (t.why === 'unmapped' || t.why === 'unsafe') st.unmapped.push(rel); else st.notSynced++; continue; }
+    if (!t.sync) { if (t.why === 'unmapped' || t.why === 'unsafe' || t.rule?.pattern === '**') st.unmapped.push(rel); else st.notSynced++; continue; }
     const sha = sha256(readFileSync(localFile(dir, rel)));
     if (generated[rel] === sha && !m.files[rel]) { st.notSynced++; continue; } // written by vp store runtime, unchanged
     seen.add(rel);
@@ -301,7 +311,8 @@ export const syncStatus = (o: SyncOpts): SyncStatus => {
  * this holder's lease or any base version moved since the pull. Gives the lease back unless keepLease.
  */
 export const push = async (s: Stores, o: PushOpts): Promise<PushResult> =>
-  withCacheLock(join(o.cache ?? cacheRoot(), o.ch), () => pushLocked(s, o));
+  o.writeManifest === false ? pushLocked(s, o) // a folder that is not a cache (vp import's repo): no manifest, no lock file in it
+    : withCacheLock(o.dir ?? join(o.cache ?? cacheRoot(), o.ch), () => pushLocked(s, o));
 
 const pushLocked = async (s: Stores, o: PushOpts): Promise<PushResult> => {
   const st = syncStatus(o);
@@ -316,7 +327,7 @@ const pushLocked = async (s: Stores, o: PushOpts): Promise<PushResult> => {
     if (ls !== 'mine' && st.changes.some((c) => c.target.slug === slug))
       problems.push(`${slug}: ${ls === 'held' ? `${v!.lease_holder} holds the lease` : ls === 'expired' && v?.lease_holder === o.holder ? 'your lease ran out' : 'you do not hold the lease'}: vp pull ${o.ch} ${slug}`);
   }
-  for (const c of st.changes) {
+  for (const c of o.force ? [] : st.changes) {
     const h = await s.docs.get(c.target.head.pk, c.target.head.sk);
     const have = h && !h.deleted_at ? (h.current as number) : 0;
     const base = m.files[c.rel]?.n ?? 0;
@@ -326,7 +337,7 @@ const pushLocked = async (s: Stores, o: PushOpts): Promise<PushResult> => {
   const r: PushResult = {...st, versions: 0, released: []};
   const by = o.createdBy ?? 'owner';
   // renew each lease once (a long push must not outlive it), then check it is still ours before every write
-  for (const slug of slugs) if (st.changes.some((c) => c.target.slug === slug)) await renewLease(s, o.ch, slug, {holder: o.holder, now: o.now});
+  for (const slug of slugs) if (st.changes.some((c) => c.target.slug === slug)) await renewLease(s, o.ch, slug, {holder: o.holder, now: o.now, ms: o.leaseMs});
   const stillMine = async (slug: string) => {
     const v = await s.docs.get(keys.video(o.ch, slug).pk, keys.video(o.ch, slug).sk);
     if (leaseState(v, o.holder, o.now ?? Date.now()) !== 'mine')
@@ -345,16 +356,24 @@ const pushLocked = async (s: Stores, o: PushOpts): Promise<PushResult> => {
       writeManifest(st.dir, m);
       continue;
     }
+    if (o.force) {
+      const h = await s.docs.get(c.target.head.pk, c.target.head.sk);
+      if (h && !h.deleted_at && h.sha256 === c.sha256) {
+        r.unchanged++;
+        m.files[c.rel] = {pk: h.pk, sk: h.sk, n: h.current as number, sha256: h.sha256 as string};
+        continue;
+      }
+    }
     const bytes = readFileSync(localFile(st.dir, c.rel));
     const media_type = mediaType(c.rel);
     const content = TEXT.test(media_type) && isUtf8(bytes) ? bytes.toString('utf8') : new Uint8Array(bytes);
-    const v = await newVersion(s, c.target.head, content, {created_by: by, job_id: o.jobId, media_type, expectCurrent: base, at: new Date(now).toISOString()},
+    const v = await newVersion(s, c.target.head, content, {created_by: by, job_id: o.jobId, note: o.note, media_type, expectCurrent: o.force ? undefined : base, at: new Date(now).toISOString()},
       {...c.target.init, media_type});
     r.versions++;
     m.files[c.rel] = {pk: c.target.head.pk, sk: c.target.head.sk, n: v.n as number, sha256: v.sha256 as string};
-    writeManifest(st.dir, m); // after each file: a stopped push resumes where it was
+    if (o.writeManifest !== false) writeManifest(st.dir, m); // after each file: a stopped push resumes where it was
   }
-  writeManifest(st.dir, m);
+  if (o.writeManifest !== false) writeManifest(st.dir, m);
   if (!o.keepLease) for (const slug of slugs) if (await releaseLease(s, o.ch, slug, o.holder)) r.released.push(slug);
   return r;
 };

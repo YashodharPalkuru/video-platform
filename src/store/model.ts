@@ -42,7 +42,9 @@ export const keys = {
   doc: (ch: string, kind: string, key: string) => ({pk: `CH#${seg('channel', ch)}`, sk: `DOC#${seg('kind', kind)}#${seg('key', key)}`}),
   video: (ch: string, slug: string) => ({pk: `CH#${seg('channel', ch)}`, sk: `VID#${seg('slug', slug)}`}),
   job: (ch: string, queue: string, job: string) => ({pk: `CH#${seg('channel', ch)}`, sk: `JOB#${seg('queue', queue)}#${seg('job', job)}`}),
-  cost: (ch: string, at: string) => ({pk: `CH#${seg('channel', ch)}`, sk: `COST#${at.slice(0, 7)}#${iso(at)}`}),
+  /** n > 0 tells apart entries with the same time. */
+  cost: (ch: string, at: string, n = 0) => ({pk: `CH#${seg('channel', ch)}`, sk: `COST#${at.slice(0, 7)}#${iso(at)}${n ? `#${String(n).padStart(3, '0')}` : ''}`}),
+  import: (ch: string, at: string) => ({pk: `CH#${seg('channel', ch)}`, sk: `IMPORT#${iso(at)}`}),
   idea: (ch: string, id: string) => ({pk: `CH#${seg('channel', ch)}`, sk: `IDEA#${seg('idea', id)}`}),
   series: (ch: string, id: string) => ({pk: `CH#${seg('channel', ch)}`, sk: `SERIES#${seg('series', id)}`}),
   /** Partition of everything about one video. */
@@ -256,6 +258,16 @@ export const FILE_MAP: FileRule[] = [
   {pattern: '**/node_modules/**', item: 'local', note: ''},
   {pattern: '**/.DS_Store', item: 'never', note: ''},
   {pattern: '**/__pycache__/**', item: 'never', note: 'Python cache'},
+  {pattern: '**/.venv/**', item: 'local', note: 'Python environments'},
+  {pattern: '**/venv/**', item: 'local', note: 'Python environments'},
+  {pattern: '**/dist/**', item: 'local', note: 'build output'},
+  {pattern: '**/build/**', item: 'local', note: 'build output'},
+  {pattern: '**/.env', item: 'never', note: 'secrets: never stored (Keychain in the Mac app)'},
+  {pattern: '**/.env.*', item: 'never', note: 'secrets'},
+  {pattern: '**/.*/**', item: 'never', note: 'dot folders (.claude, .vscode …): local settings, may hold secrets'},
+  {pattern: '**/.*', item: 'never', note: 'dotfiles: local settings, may hold secrets'},
+  {pattern: '**/*.swp', item: 'never', note: 'editor swap files'},
+  {pattern: '**/*.tmp', item: 'never', note: 'temp files'},
   // --- per video: videos/<slug>/ ---
   {pattern: 'videos/<slug>/video.json', item: 'Video', note: 'series, episode, dropped, done: Video attributes'},
   {pattern: 'videos/<slug>/archived.json', item: 'Video', note: 'status archived + its record in extra'},
@@ -323,6 +335,8 @@ export const FILE_MAP: FileRule[] = [
   {pattern: 'series/<id>/series.yaml', item: 'Series', note: ''},
   {pattern: 'series/<id>/bible.md', item: 'Doc', kind: 'series-bible', note: 'key = series id'},
   {pattern: 'ledger/**', item: 'CostEntry', note: 'one item per jsonl line'},
+  {pattern: 'strategy/**', item: 'Doc', kind: 'strategy', note: 'channel strategy notes and their pictures'},
+  {pattern: 'brand/**', item: 'Doc', kind: 'brand', note: 'brand and character sheets'},
   {pattern: 'scenes/**', item: 'Doc', kind: 'scene-code', note: 'channel scene code (a Remotion project) until the platform owns it'},
   // --- made by the platform (step 4), so not stored ---
   {pattern: 'remotion/registry.*', item: 'Doc', kind: 'registry-code', note: 'the channel\'s component registry (the template one is written by the platform when none is stored)'},
@@ -332,12 +346,9 @@ export const FILE_MAP: FileRule[] = [
   {pattern: 'package.json', item: 'generated', note: ''},
   {pattern: 'package-lock.json', item: 'generated', note: ''},
   {pattern: 'tsconfig.json', item: 'generated', note: ''},
-  {pattern: '.npmrc', item: 'generated', note: ''},
-  {pattern: '.gitignore', item: 'generated', note: ''},
-  {pattern: '.env.example', item: 'generated', note: ''},
-  {pattern: '.env', item: 'never', note: 'secrets: never stored (Keychain in the Mac app)'},
-  {pattern: '.env.*', item: 'never', note: 'secrets'},
   {pattern: '**/*.log', item: 'local', note: ''},
+  // --- anything else at channel level: not stored until a rule says so (vp store plan / vp import list these) ---
+  {pattern: '**', item: 'never', note: 'catch-all: no rule above; listed as unmapped, never stored by default'},
 ];
 
 const compile = (p: string) => new RegExp('^' + p.split(/(<[a-z]+>|\*\*\/|\*\*|\*)/).map((t) =>

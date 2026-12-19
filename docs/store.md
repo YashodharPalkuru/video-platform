@@ -86,6 +86,16 @@ every rule.
 | `**/node_modules/**` | local |  |  |
 | `**/.DS_Store` | never |  |  |
 | `**/__pycache__/**` | never |  | Python cache |
+| `**/.venv/**` | local |  | Python environments |
+| `**/venv/**` | local |  | Python environments |
+| `**/dist/**` | local |  | build output |
+| `**/build/**` | local |  | build output |
+| `**/.env` | never |  | secrets: never stored (Keychain in the Mac app) |
+| `**/.env.*` | never |  | secrets |
+| `**/.*/**` | never |  | dot folders (.claude, .vscode …): local settings, may hold secrets |
+| `**/.*` | never |  | dotfiles: local settings, may hold secrets |
+| `**/*.swp` | never |  | editor swap files |
+| `**/*.tmp` | never |  | temp files |
 | `videos/<slug>/video.json` | Video |  | series, episode, dropped, done: Video attributes |
 | `videos/<slug>/archived.json` | Video |  | status archived + its record in extra |
 | `videos/<slug>/brief.md` | Artifact | brief |  |
@@ -150,6 +160,8 @@ every rule.
 | `series/<id>/series.yaml` | Series |  |  |
 | `series/<id>/bible.md` | Doc | series-bible | key = series id |
 | `ledger/**` | CostEntry |  | one item per jsonl line |
+| `strategy/**` | Doc | strategy | channel strategy notes and their pictures |
+| `brand/**` | Doc | brand | brand and character sheets |
 | `scenes/**` | Doc | scene-code | channel scene code (a Remotion project) until the platform owns it |
 | `remotion/registry.*` | Doc | registry-code | the channel's component registry (the template one is written by the platform when none is stored) |
 | `remotion/**` | generated |  | Remotion entry (and sample), written by the platform from channel.yaml |
@@ -158,12 +170,8 @@ every rule.
 | `package.json` | generated |  |  |
 | `package-lock.json` | generated |  |  |
 | `tsconfig.json` | generated |  |  |
-| `.npmrc` | generated |  |  |
-| `.gitignore` | generated |  |  |
-| `.env.example` | generated |  |  |
-| `.env` | never |  | secrets: never stored (Keychain in the Mac app) |
-| `.env.*` | never |  | secrets |
 | `**/*.log` | local |  |  |
+| `**` | never |  | catch-all: no rule above; listed as unmapped, never stored by default (add a rule to store it) |
 
 ## Sync: `vp pull` / `vp push`
 
@@ -229,6 +237,42 @@ Proof (a copy of the largest channel, loaded into a temp store and pulled into a
 |---|---|---|
 | `vp render hello --draft` (720p) | 6.0 s video | byte-identical mp4 |
 | 3D scene `n1943`, 120 frames, 1080p | `remotion render … --sequence` | 116/120 frames byte-identical; PSNR min 116 dB, SSIM 1.000000 |
+
+## Import: `vp import`
+
+`vp import <channel-repo> --id <channel-id> [--store <dir>] [--dry-run] [--force] [--json]` reads a channel repo in place (it never
+writes to it) and stores:
+
+| What | As |
+|---|---|
+| every file FILE_MAP stores | versioned heads, exact bytes, `created_by: tool`, note `import <commit>` |
+| `channel.yaml` | Channel item, with `imported_from` (repo, commit, branch, remote, time) |
+| `video.json`, `archived.json` | Video attributes: status (making, done, published, dropped, archived), series, episode |
+| `out/studio/chat/<slug>.json` | one Message per turn (`you` -> owner) |
+| `picks.json`, `picks-history.json` | one Pick per step and time (`current: true` on today's pick) |
+| `ledger/*.jsonl` | one CostEntry per line |
+| `out/queue/<id>/` | one Job per job, with its last status |
+| `ideas/ideas.json`, `series/<id>/series.yaml` | Idea and Series items |
+| `publish/youtube*.json` | Publication items |
+| the run | an Import item: provenance, counts, skipped lines |
+
+Once a channel is in the store, the store is the truth: a second import is refused. `--force` imports again with the
+repo winning (changed files become new versions, unchanged ones make none). It never takes a lease another editor holds
+(refused, nothing written); its own leases last 10 minutes and are given back at the end. Entries with no usable time
+get a fixed one (1970-01-01, told apart by order), and times with an offset are stored as UTC, so a re-import rewrites
+the same Pick, Message and CostEntry items and never duplicates them; one pick per step stays current. Files no rule
+covers are not stored: the import lists them as unmapped. (`--id`, not `--channel`: `vp --channel <dir>` already
+means "run in that folder".)
+
+Trial (copies of the 3 channel repos -> a trial store -> `vp pull` into a trial cache -> compared byte for byte):
+
+| Channel | Stored files | Size | Items | Import time | Differences |
+|---|---|---|---|---|---|
+| largest | 508 | 639 MB | 945 (493 messages, 375 cost lines, 62 picks …) | 16 s | 0 |
+| second | 36 | 67 MB | 6 | 1.3 s | 0 |
+| third | 37 | 2 MB | 6 | 0.6 s | 0 |
+
+Store on disk after dedupe: 568 MB. `vp store verify`: 2,136 items, 231 blobs, no problems.
 
 ## What is stored: one channel measured
 
