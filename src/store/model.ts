@@ -42,7 +42,9 @@ export const keys = {
   doc: (ch: string, kind: string, key: string) => ({pk: `CH#${seg('channel', ch)}`, sk: `DOC#${seg('kind', kind)}#${seg('key', key)}`}),
   video: (ch: string, slug: string) => ({pk: `CH#${seg('channel', ch)}`, sk: `VID#${seg('slug', slug)}`}),
   job: (ch: string, queue: string, job: string) => ({pk: `CH#${seg('channel', ch)}`, sk: `JOB#${seg('queue', queue)}#${seg('job', job)}`}),
-  cost: (ch: string, at: string) => ({pk: `CH#${seg('channel', ch)}`, sk: `COST#${at.slice(0, 7)}#${iso(at)}`}),
+  /** n > 0 tells apart entries with the same time. */
+  cost: (ch: string, at: string, n = 0) => ({pk: `CH#${seg('channel', ch)}`, sk: `COST#${at.slice(0, 7)}#${iso(at)}${n ? `#${String(n).padStart(3, '0')}` : ''}`}),
+  import: (ch: string, at: string) => ({pk: `CH#${seg('channel', ch)}`, sk: `IMPORT#${iso(at)}`}),
   idea: (ch: string, id: string) => ({pk: `CH#${seg('channel', ch)}`, sk: `IDEA#${seg('idea', id)}`}),
   series: (ch: string, id: string) => ({pk: `CH#${seg('channel', ch)}`, sk: `SERIES#${seg('series', id)}`}),
   /** Partition of everything about one video. */
@@ -323,6 +325,8 @@ export const FILE_MAP: FileRule[] = [
   {pattern: 'series/<id>/series.yaml', item: 'Series', note: ''},
   {pattern: 'series/<id>/bible.md', item: 'Doc', kind: 'series-bible', note: 'key = series id'},
   {pattern: 'ledger/**', item: 'CostEntry', note: 'one item per jsonl line'},
+  {pattern: 'strategy/**', item: 'Doc', kind: 'strategy', note: 'channel strategy notes and their pictures'},
+  {pattern: 'brand/**', item: 'Doc', kind: 'brand', note: 'brand and character sheets'},
   {pattern: 'scenes/**', item: 'Doc', kind: 'scene-code', note: 'channel scene code (a Remotion project) until the platform owns it'},
   // --- made by the platform (step 4), so not stored ---
   {pattern: 'remotion/registry.*', item: 'Doc', kind: 'registry-code', note: 'the channel\'s component registry (the template one is written by the platform when none is stored)'},
@@ -338,6 +342,8 @@ export const FILE_MAP: FileRule[] = [
   {pattern: '.env', item: 'never', note: 'secrets: never stored (Keychain in the Mac app)'},
   {pattern: '.env.*', item: 'never', note: 'secrets'},
   {pattern: '**/*.log', item: 'local', note: ''},
+  // --- anything else at channel level: kept (vp store plan lists these so a better rule can be added) ---
+  {pattern: '**', item: 'Doc', kind: 'file', note: 'catch-all: no rule above; stored so nothing is lost'},
 ];
 
 const compile = (p: string) => new RegExp('^' + p.split(/(<[a-z]+>|\*\*\/|\*\*|\*)/).map((t) =>

@@ -99,7 +99,7 @@ export const planImport = (channelDir: string, ch = 'channel') => {
       const cls = t.sync ? `${t.rule.item}:${t.rule.kind ?? '-'}` : t.rule ? t.rule.item : t.why;
       const tier = t.sync ? 'stored' : t.rule ? t.rule.item : 'unmapped';
       add(rows, cls, bytes);
-      if (!t.rule) unmapped.push({path: rel, bytes});
+      if (!t.rule || t.rule.pattern === '**') unmapped.push({path: rel, bytes}); // no rule, or only the catch-all
       const slug = /^videos\/([^/]+)\//.exec(rel)?.[1];
       if (slug) { const m = perVideo.get(slug) ?? new Map(); add(m, tier, bytes); if (cls !== tier) add(m, cls, bytes); perVideo.set(slug, m); }
     }

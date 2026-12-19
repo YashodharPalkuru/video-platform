@@ -2,6 +2,7 @@
  * The local store (src/store, docs/store.md).
  *   vp pull <ch> [video] [--steal] [--yes] [--force] [--no-runtime]      current versions -> ~/StudioCache/<ch>/ (VP_CACHE_DIR); takes the video's lease
  *   vp push <ch> [video] [--by owner|claude|tool] [--keep] [--dry-run]   changed files -> new versions; gives the lease back
+ *   vp import <repo> --id <channel-id> [--store <dir>] [--dry-run] [--json]   a channel repo -> the store (the repo is only read)
  *   vp store init | status [ch] | verify | plan <channel-dir> [--json] | runtime <channel-folder> | lease <ch> <video> --renew|--release
  * Store root: VP_STORE_DIR (default ~/StudioData). Holder: VP_HOLDER (default user@host). created_by: --by or VP_CREATED_BY.
  */
@@ -13,15 +14,16 @@ import {keys} from '../src/store/model';
 import {existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {ensureRuntime} from '../src/store/runtime';
+import {importChannel} from '../src/store/import';
 
 const args = process.argv.slice(2);
 const flag = (k: string) => args.includes(`--${k}`);
 const opt = (k: string) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : undefined; };
-const pos = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1] === '--by'));
+const pos = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && ['--by', '--id', '--store'].includes(args[i - 1])));
 const [sub, ...rest] = pos;
 const usage = (msg: string) => { console.error(msg); process.exit(2); };
 const mb = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${(b / 1e6).toFixed(1)} MB`);
-const s = openLocalStore();
+const s = openLocalStore(opt('store') ?? undefined);
 const holder = holderId();
 
 const confirm = async (q: string) => {
@@ -71,6 +73,21 @@ switch (sub) {
     const r = await push(s, {ch, video, holder, createdBy: createdBy(), jobId: process.env.VP_QUEUE_JOB, keepLease: flag('keep')});
     for (const u of r.unmapped) console.log(`skip   ${u} (no rule in FILE_MAP)`);
     console.log(`pushed ${ch}${video ? `/${video}` : ''}: ${r.versions} new version${r.versions === 1 ? '' : 's'}, ${r.changes.filter((c) => c.kind === 'delete').length} deleted, ${r.unchanged} unchanged${r.released.length ? `; lease given back (${r.released.join(', ')})` : ''}`);
+    break;
+  }
+  case 'import': {
+    const [repo] = rest;
+    const ch = opt('id');
+    if (!repo || !ch) usage('usage: vp import <channel-repo> --id <channel-id> [--store <dir>] [--dry-run] [--json]');
+    const r = await importChannel({repo, ch: ch!, stores: s, dryRun: flag('dry-run')});
+    if (flag('json')) { console.log(JSON.stringify(r, null, 2)); break; }
+    const p = r.provenance;
+    console.log(`${r.dryRun ? 'would import' : 'imported'} ${p.repo} -> ${ch} in ${s.root} (${(r.ms / 1000).toFixed(1)} s)`);
+    console.log(`  source: ${p.commit ?? 'not a git repo'}${p.branch ? ` on ${p.branch}` : ''}${p.dirty ? `, ${p.dirty} uncommitted files (imported as they are on disk)` : ''}`);
+    console.log(`  files: ${r.files.stored} stored (${mb(r.files.bytes)})${r.dryRun ? '' : `: ${r.files.versions} new versions, ${r.files.unchanged} unchanged`}`);
+    console.log(`  items: ${Object.entries(r.items).map(([k, n]) => `${n} ${k}`).join(', ') || 'none'}`);
+    for (const u of r.files.unmapped) console.log(`  no rule, kept by the catch-all: ${u}`);
+    for (const k of r.skipped) console.log(`  skipped: ${k}`);
     break;
   }
   case 'init': {
