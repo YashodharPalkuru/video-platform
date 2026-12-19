@@ -295,12 +295,12 @@ frames, 249 MB, for one video. Their inputs (scene code, shots, voice) are store
 
 ## Backup: encrypted, off-site, daily
 
-`src/store/backup.ts`, with [restic](https://restic.net) (encryption, dedupe, snapshots) and [rclone](https://rclone.org) for Google Drive.
-restic encrypts on this computer, so Drive only ever holds encrypted packs.
+`src/store/backup.ts`, with [restic](https://restic.net) (encryption, dedupe, snapshots), into the folder Google Drive for Desktop
+uploads. restic encrypts on this computer, so Drive only ever holds encrypted packs.
 
 | Item | Value |
 |---|---|
-| Repository | `rclone:studio-gdrive:StudioData-backup` (rclone remote `studio-gdrive`, Drive folder `StudioData-backup`, scope `drive.file`); `VP_BACKUP_REPO` points it anywhere restic can write |
+| Repository | `~/Library/CloudStorage/GoogleDrive-<account>/My Drive/StudioData-backup` (found automatically); `VP_BACKUP_REPO` points it anywhere restic can write (a disk, `rclone:…`, `s3:…`) |
 | Password | macOS Keychain item `vp-studio-backup`, read by `security` when restic needs it. Never in the store, a file, git or a log. **Keep a copy in a password manager**: without it the backup can't be read |
 | What | `db/`, `blobs/`, `store.json`, `ROLLBACK.md`, `settings/workspace.yaml`, `settings/templates` |
 | Not | `settings/.studio` (tools and API keys: reinstall from Setup), `settings/.vp-studio` (remote sign-in token), logs, `~/StudioCache` (made again from the store) |
@@ -308,8 +308,8 @@ restic encrypts on this computer, so Drive only ever holds encrypted packs.
 | Keep | 7 daily, 4 weekly, 12 monthly; pruned on Sundays |
 
 ```
-brew install restic rclone
-rclone config create studio-gdrive drive scope=drive.file   # sign in to Google in the browser
+brew install restic
+brew install --cask google-drive   # then sign in to Google Drive (Stream files is fine)
 vp store backup               # back up now (creates the repository the first time)
 vp store backup schedule      # daily at 02:00   (unschedule: off)
 vp store backup status        # last result + snapshots

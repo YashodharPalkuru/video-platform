@@ -1,7 +1,8 @@
 /**
- * Encrypted, off-site backup of the store (docs/store.md "Backup"): restic, with the repository on Google Drive through
- * rclone. restic encrypts on this computer before anything is uploaded; the password lives only in the macOS Keychain
- * (item "vp-studio-backup"), never in the store, a file, git or a log.
+ * Encrypted, off-site backup of the store (docs/store.md "Backup"): restic, with the repository in the Google Drive for
+ * Desktop folder (My Drive/StudioData-backup), which Drive uploads. restic encrypts on this computer, so Drive only holds
+ * encrypted packs; the password lives only in the macOS Keychain (item "vp-studio-backup"), never in the store, a file,
+ * git or a log. VP_BACKUP_REPO points it at any other restic repository (a disk, rclone:…, s3:…).
  *
  *   What:      db/, blobs/, store.json, ROLLBACK.md and the workspace settings people make (settings/workspace.yaml,
  *              settings/templates). Not settings/.studio (tools and API keys, reinstalled from the Setup page), not
@@ -10,14 +11,29 @@
  *   Keep:      7 daily, 4 weekly, 12 monthly; pruned on Sundays (prune rewrites packs: once a week is enough).
  */
 import {spawnSync, type SpawnSyncReturns} from 'node:child_process';
-import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
 
 export const BACKUP_LABEL = 'com.video-platform.backup';
 export const KEYCHAIN_SERVICE = 'vp-studio-backup';
-/** rclone remote "studio-gdrive", folder StudioData-backup. VP_BACKUP_REPO points it anywhere restic can write. */
-export const DEFAULT_REPO = 'rclone:studio-gdrive:StudioData-backup';
+export const REPO_FOLDER = 'StudioData-backup';
+/** Google Drive for Desktop's "My Drive" folder (~/Library/CloudStorage/GoogleDrive-<account>/My Drive), if signed in. */
+export const driveFolder = (home = homedir()): string | null => {
+  const cs = join(home, 'Library', 'CloudStorage');
+  let names: string[] = [];
+  try { names = readdirSync(cs).filter((n) => n.startsWith('GoogleDrive-')).sort(); } catch { return null; }
+  for (const n of names) for (const my of ['My Drive', 'Mon Drive', 'Meine Ablage']) if (existsSync(join(cs, n, my))) return join(cs, n, my);
+  return null;
+};
+/** Where the backup goes: VP_BACKUP_REPO, else My Drive/StudioData-backup in Google Drive for Desktop. */
+export const backupRepo = (env: NodeJS.ProcessEnv = process.env, home = homedir()) => {
+  const r = env.VP_BACKUP_REPO || env.RESTIC_REPOSITORY;
+  if (r) return r;
+  const d = driveFolder(home);
+  if (!d) throw new Error('Google Drive for Desktop is not signed in (no ~/Library/CloudStorage/GoogleDrive-*/My Drive): sign in, or set VP_BACKUP_REPO');
+  return join(d, REPO_FOLDER);
+};
 export const INCLUDE = ['db', 'blobs', 'store.json', 'ROLLBACK.md', 'settings/workspace.yaml', 'settings/templates'];
 export const KEEP = {daily: 7, weekly: 4, monthly: 12};
 
@@ -28,8 +44,8 @@ export const run: Run = (cmd, args, o = {}) => {
 };
 
 /** restic's environment: the repository and how to read the password (Keychain on macOS; elsewhere the caller's own). */
-export const resticEnv = (env: NodeJS.ProcessEnv = process.env, os = process.platform): NodeJS.ProcessEnv => {
-  const e: NodeJS.ProcessEnv = {...env, RESTIC_REPOSITORY: env.VP_BACKUP_REPO || env.RESTIC_REPOSITORY || DEFAULT_REPO};
+export const resticEnv = (env: NodeJS.ProcessEnv = process.env, os = process.platform, home = homedir()): NodeJS.ProcessEnv => {
+  const e: NodeJS.ProcessEnv = {...env, RESTIC_REPOSITORY: backupRepo(env, home)};
   if (!e.RESTIC_PASSWORD && !e.RESTIC_PASSWORD_FILE && !e.RESTIC_PASSWORD_COMMAND) {
     if (os !== 'darwin') throw new Error('set RESTIC_PASSWORD_COMMAND (or RESTIC_PASSWORD_FILE) for the backup password');
     e.RESTIC_PASSWORD_COMMAND = `security find-generic-password -s ${KEYCHAIN_SERVICE} -w`;
@@ -64,8 +80,10 @@ const errOf = (r: {stderr: string; stdout: string}) => (r.stderr || r.stdout).tr
 
 /** One backup: create the repository the first time, back up, prune when due. Writes the result for `status`. */
 export const backupNow = (root: string, o: {run?: Run; env?: NodeJS.ProcessEnv; now?: Date; prune?: boolean; state?: string} = {}): BackupState => {
-  const r = o.run ?? run, env = resticEnv(o.env), now = o.now ?? new Date(), at = now.toISOString();
+  const r = o.run ?? run, now = o.now ?? new Date(), at = now.toISOString();
   const done = (s: BackupState) => { writeState(s, o.state); return s; };
+  let env: NodeJS.ProcessEnv;
+  try { env = resticEnv(o.env); } catch (e) { return done({at, ok: false, error: (e as Error).message}); }
   if (!backupPaths(root).includes('db')) return done({at, ok: false, error: `no store at ${root}`});
   if (r('restic', ['cat', 'config'], {env}).status !== 0) {
     const init = r('restic', ['init'], {env});
