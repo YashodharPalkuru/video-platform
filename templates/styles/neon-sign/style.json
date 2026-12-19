@@ -186,30 +186,35 @@
   "library": {
     "style": "neon-sign",
     "scenes": [
+      "strike-in-sequence",
+      "crack-and-drain",
+      "two-circuits",
+      "one-sign-left",
       "neon-title",
       "neon-wires"
     ]
   },
   "preview": {
-    "video": "previews/neon-title.mp4",
-    "poster": "previews/neon-title.jpg"
+    "video": "previews/crack-and-drain.mp4",
+    "poster": "previews/crack-and-drain.jpg"
   },
   "review": {
-    "score": 4.0,
+    "score": 7,
     "areas": {
-      "finish": 6,
-      "hero": 3,
-      "composition": 4,
-      "type": 6,
-      "colour": 7,
-      "motion": 5
+      "finish": 8,
+      "hero": 6,
+      "composition": 6,
+      "type": 8,
+      "colour": 8,
+      "motion": 7
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
     "at": "2026-12-19",
     "notes": [
-      "Neon floats on a plain wall with a pink blob behind it: place it in a street scene (wall, window, reflection).",
-      "Icons are empty squares: draw real neon pictograms."
+      "Kit 0.18.0: lit tubes on a brick wall with wet-street reflections: strike-in-sequence, crack-and-drain (OPEN LATE loses letters), two-circuits (night/day), one-sign-left.",
+      "strike-in-sequence: the pan leaves signs cut at both edges (IO, HO); the reflection takes the lower third of every frame with nothing in it."
     ]
-  }
+  },
+  "status": "draft"
 }

@@ -190,30 +190,35 @@
   "library": {
     "style": "lowpoly-world",
     "scenes": [
+      "growth-on-the-beat",
+      "light-as-clock",
+      "one-among-many",
+      "lights-in-the-dark",
       "island-orbit",
       "tiny-build"
     ]
   },
   "preview": {
-    "video": "previews/island-orbit.mp4",
-    "poster": "previews/island-orbit.jpg"
+    "video": "previews/lights-in-the-dark.mp4",
+    "poster": "previews/lights-in-the-dark.jpg"
   },
   "review": {
-    "score": 5.0,
+    "score": 8,
     "areas": {
-      "finish": 5,
-      "hero": 5,
-      "composition": 5,
+      "finish": 8,
+      "hero": 8,
+      "composition": 8,
       "type": 7,
-      "colour": 6,
-      "motion": 5
+      "colour": 8,
+      "motion": 8
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
     "at": "2026-12-19",
     "notes": [
-      "Flat lighting, no shadows or time of day: add a key light, shadows and an evening pass.",
-      "Village island is a flat slab on an oval sea: build terrain and water with depth."
+      "Kit 0.18.0: real 3D hex island, low sun, soft shadows, fog: growth-on-the-beat, light-as-clock (6 AM to 6 PM), one-among-many, lights-in-the-dark.",
+      "Titles drop in letter by letter and read garbled for the first half second; the closing caption in one-among-many is small."
     ]
-  }
+  },
+  "status": "draft"
 }
