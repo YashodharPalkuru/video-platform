@@ -19,7 +19,7 @@ Adding a tool: add its row here and a line in the skill step that uses it. Chann
 | Guest scenes and bridges, held to the format's limits | `vp explainer check` | video-explainer 1 and 4, video-visuals (checklist 10) | playbook/visuals.md: which guests the channel allows |
 | Shot intents | `intent` (src/styles/intents.ts) | video-explainer 4, video-visuals 1, video-script (format and style) | none |
 | Shot cards | `vp shots list` · `vp shots show` | video-explainer 4 | none |
-| Library scenes (StyleScene, video kit 0.12.0) | `vp scenes setup --kit` · `StyleScene` | video-explainer 4 and 9 | playbook/explainer.md (own scenes vs library) |
+| Library scenes (StyleScene, video kit 0.19 or later) | `vp scenes setup --kit` · `StyleScene` · `hero` · `images` | video-explainer 4 and 9 | playbook/explainer.md (own scenes vs library) |
 | Hero picture in a library scene | `hero` (a word key must appear in backticks or quotes) | video-explainer 4, video-media 4, video-assets 1 | playbook/visuals.md (real people) |
 | Shot joins and finish | `"join"` · `finish` | video-explainer 4 | none |
 | 3D, maths and maps in the kit | `@studio/video-geo` (Surface3D, Globe, MapZoom, PhysicsScene, Object3D) · `@studio/video-math` (WarpGrid, Equation) · three.js and @remotion/three | video-explainer 9 | channel `scenes/` project exists |
