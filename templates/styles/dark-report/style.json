@@ -201,10 +201,10 @@
     "poster": "previews/radar-find.jpg"
   },
   "review": {
-    "score": 5.0,
+    "score": 5.5,
     "areas": {
       "finish": 6,
-      "hero": 4,
+      "hero": 6,
       "composition": 5,
       "type": 7,
       "colour": 6,
@@ -215,7 +215,8 @@
     "at": "2026-12-19",
     "notes": [
       "Quote scene shows an empty grey photo frame: needs a real photo (hero, mono treatment).",
-      "No atmosphere: add haze, rain or light shafts so it reads as a set, not a slide."
+      "No atmosphere: add haze, rain or light shafts so it reads as a set, not a slide.",
+      "slow-push-quote preview now uses an archive-style lab photograph instead of grey placeholder boxes (design-studio #113). Hero 4 to 6; radar-find and date-stamp still have no picture."
     ]
   }
 }

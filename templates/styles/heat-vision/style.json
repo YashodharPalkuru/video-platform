@@ -202,11 +202,11 @@
     "poster": "previews/heat-reveal.jpg"
   },
   "review": {
-    "score": 4.5,
+    "score": 5.5,
     "areas": {
       "finish": 6,
-      "hero": 3,
-      "composition": 5,
+      "hero": 7,
+      "composition": 6,
       "type": 6,
       "colour": 8,
       "motion": 5
@@ -215,8 +215,8 @@
     "reference": "study sheet of a finished film in this look, frame by frame",
     "at": "2026-12-19",
     "notes": [
-      "Phones and laptop are flat rounded rectangles with blobs: put a real scene or object through the thermal palette (hero, thermal treatment).",
-      "Frames are mostly empty background: fill with the subject."
+      "Previews now pass photos through the thermal palette (design-studio #113): a laptop with its charger filling the frame, hot spots placed on the keyboard, palm rest and charger; the phone compare shows the real phone back. Hero 3 to 7, composition 5 to 6.",
+      "Still low: motion and finish (the heat blobs are smooth gradients, not sensor noise), and only two scenes."
     ]
   }
 }
