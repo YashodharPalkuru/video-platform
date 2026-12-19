@@ -10,6 +10,7 @@
  *   videos/<slug>/youtube[/thumbnail | /captions | /translation | /translations | /chapters | /todo | /dub]
  */
 import {cleanReply, replyPrompt} from '../src/youtube/reply';
+import {hasLinkTo, studioEditUrl, withFullVideoLink} from '../src/youtube/shortlink';
 import {cleanAnswer, meaningPrompt, toLanguagePrompt, translateComment} from '../src/youtube/translate';
 import {existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, createWriteStream} from 'node:fs';
 import type {IncomingMessage, ServerResponse} from 'node:http';
@@ -358,6 +359,34 @@ export const youtubeRoutes = (d: YtDeps) => {
   const channel = async (req: IncomingMessage, res: ServerResponse, url: URL, parts: string[], root: string, ch: Channel): Promise<boolean> => {
     const sub = parts[4]; const m = req.method;
     if (sub === 'quota' && m === 'GET') { send(res, 200, quota(ch)); return true; }
+    // Shorts on YouTube that don't link to their full video yet: the planned description, applied only on confirm.
+    if (sub === 'shorts-links' && (m === 'GET' || m === 'POST')) {
+      need(ch);
+      const rows = (await releases(root, ch, false)).rows;
+      const shorts = rows.filter((r) => r.kind === 'short' && r.videoId);
+      const fullOf = (r: ReleaseRow) => rows.find((x) => x.slug === r.slug && x.kind === 'video' && x.videoId && x.lang === r.lang) ?? rows.find((x) => x.slug === r.slug && x.kind === 'video' && x.videoId);
+      const b = m === 'POST' ? await readBody(req) : {};
+      const pick: string[] | null = m === 'POST' ? (Array.isArray(b.ids) ? b.ids.map(String) : []) : null;
+      if (pick && b.confirm !== 'yes') throw new HttpError(400, 'confirm: "yes" (this changes the Shorts on YouTube)');
+      const todo = pick ? shorts.filter((r) => pick.includes(r.videoId!)) : shorts;
+      budget(ch, costOf({'videos.list': Math.ceil(todo.length / 50), ...(pick ? {'videos.update': todo.length} : {})}));
+      const y = api(ch);
+      const raws = new Map((await y.videos(todo.map((r) => r.videoId!)).catch(fail)).map((x: any) => [x.id, x]));
+      const items = todo.map((r) => {
+        const full = fullOf(r), raw = raws.get(r.videoId!), now = String(raw?.snippet?.description ?? '');
+        const state = !raw ? 'not found' : !full ? 'no full video' : hasLinkTo(now, full.videoId!) ? 'linked' : 'missing';
+        return {videoId: r.videoId!, slug: r.slug, title: raw?.snippet?.title ?? r.title, ...(full ? {full: {videoId: full.videoId!, title: full.title}} : {}), state,
+          description: now, ...(state === 'missing' ? {planned: withFullVideoLink(now, full!.videoId!)} : {}), related: studioEditUrl(r.videoId!)};
+      });
+      if (!pick) { send(res, 200, {items, cost: {perShort: costOf({'videos.update': 1})}, quota: quota(ch)}); return true; }
+      const done: string[] = [], failed: {videoId: string; error: string}[] = [];
+      for (const it of items) {
+        if (it.state !== 'missing') { if (it.state !== 'linked') failed.push({videoId: it.videoId, error: it.state}); continue; }
+        try { await y.updateVideo(updateBody(raws.get(it.videoId), {description: it.planned!}) as any); done.push(it.videoId); }
+        catch (e) { failed.push({videoId: it.videoId, error: (e as Error).message}); }
+      }
+      send(res, 200, {done, failed, quota: quota(ch)}); return true;
+    }
     if (sub === 'releases' && m === 'GET') { send(res, 200, await releases(root, ch, url.searchParams.get('live') !== '0' && (() => { try { need(ch); return true; } catch { return false; } })())); return true; }
     if (sub === 'todo' && m === 'GET') { send(res, 200, await todoList(root, ch, connected(ch))); return true; }
     if (sub === 'todo' && m === 'POST') {

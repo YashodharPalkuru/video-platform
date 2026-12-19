@@ -11,7 +11,7 @@ import {metadataProblems, tagCost, categoryId} from '../src/youtube/limits';
 import {buildPublishPlan} from '../src/youtube/plan';
 import {createSeries, savePlaylist, setVideoSeries} from '../src/series/series';
 import {executePlan} from '../src/youtube/publish';
-import {readRecord} from '../src/youtube/record';
+import {readRecord, writeRecord} from '../src/youtube/record';
 import {YouTubeApi, CHUNK} from '../src/youtube/api';
 import * as auth from '../src/youtube/auth';
 import {fetchVideoAnalytics, findDips, isoSeconds, parseCsv, scenesFromPlan, signals, upsertHistory, watchAt} from '../src/youtube/analytics';
@@ -97,6 +97,22 @@ test('plan: a Short has its own title and record, no chapters, captions or thumb
   assert.deepEqual(p.steps.map((s) => [s.id, !!s.skip]), [['upload', false], ['thumbnail', true], ['captions', true], ['playlist', true]]);
 });
 
+test('plan: a Short links to its full video once the video is on YouTube, and says when that link is not live yet', () => {
+  const {ch} = channelDir();
+  const long = buildPublishPlan(ch, 'tides');
+  const none = buildPublishPlan(ch, 'tides', {short: {id: '2', title: 'Bulge'}, video: long.files.video!});
+  assert.doesNotMatch(none.video!.snippet.description, /Full video/);
+  assert.match(none.warnings.join('\n'), /full video is not on YouTube yet/);
+  writeRecord(long.files.record, {version: 1, uploads: {en: {sha256: 'x', file: 'f', bytes: 1, videoId: 'fullVid0001', privacy: 'private', publishAt: '2099-01-01T00:00:00Z', captions: {}, playlists: {}}}, previous: []});
+  const p = buildPublishPlan(ch, 'tides', {short: {id: '2', title: 'Bulge'}, video: long.files.video!, publishAt: '2098-06-01T00:00:00Z'});
+  assert.match(p.video!.snippet.description, /^Full video: https:\/\/www\.youtube\.com\/watch\?v=fullVid0001\n\n/);
+  assert.match(p.video!.snippet.description, /#Shorts$/);
+  assert.match(p.warnings.join('\n'), /not public until 2099-01-01.*"unavailable"/);
+  assert.match(p.warnings.join('\n'), /Related video/);
+  const later = buildPublishPlan(ch, 'tides', {short: {id: '2', title: 'Bulge'}, video: long.files.video!, publishAt: '2099-02-01T00:00:00Z'});
+  assert.doesNotMatch(later.warnings.join('\n'), /unavailable/, 'the Short goes out after the full video');
+});
+
 test('plan: undecided made-for-kids / AI use, a failed standard, gates and bad schedules block', () => {
   const {ch} = channelDir({pack: pack('category: Education'), renderOk: false});
   const b = buildPublishPlan(ch, 'tides', {gates: ['fact check: X']}).blockers.join('\n');
@@ -163,7 +179,7 @@ test('publish: an interrupted upload resumes from the byte YouTube has; a differ
   const api = new YouTubeApi(yt.f, async () => 't');
   const plan = buildPublishPlan(ch, 'tides');
   // Simulate a crash after the session started and one chunk arrived.
-  const {writeRecord} = await import('../src/youtube/record');
+
   const total = statSync(plan.files.video!).size;
   writeRecord(plan.files.record, {version: 1, uploads: {en: {sha256: plan.sha256.video!, file: plan.files.video!, bytes: total, session: 'https://www.googleapis.com/upload/session/abc', sessionStartedAt: new Date().toISOString(), privacy: 'private', captions: {}, playlists: {}}}, previous: []});
   yt.setReceived(CHUNK, total);

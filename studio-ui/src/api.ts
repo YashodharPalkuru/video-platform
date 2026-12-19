@@ -17,6 +17,7 @@ export type YtListed = LiveVideo & {studio?: {slug: string; shortId?: string}; s
 export type YtPlaylist = {id: string; title: string; description: string; privacy: string; count: number; thumbnail?: string};
 export type YtItem = {id: string; videoId: string; title: string; position: number; privacy?: string; thumbnail?: string};
 export type YtChannel = {id: string; title: string; handle?: string; description: string; keywords: string; country: string; defaultLanguage: string; trailer: string; banner?: string; avatar?: string; subscribers?: number; videos?: number; todo: TodoItem[]; quota: Quota};
+export type ShortLinkItem = {videoId: string; slug: string; title: string; full?: {videoId: string; title: string}; state: 'missing' | 'linked' | 'no full video' | 'not found'; description: string; planned?: string; related: string};
 export type YtThread = Thread & {videoTitle: string; needsReply: boolean};
 export type YtBulk = {done: string[]; failed: {videoId: string; error: string}[]; quota: Quota};
 export type {LiveVideo, ReleaseRow, TodoItem, Chapter, VideoEdits, Reach};
@@ -148,6 +149,8 @@ export const api = {
     },
     removeWatermark: (ch: string) => call<{ok: true}>('DELETE', `${c(ch)}/youtube/watermark`),
     comments: (ch: string, o: {status?: string; video?: string; page?: string} = {}) => call<{threads: YtThread[]; next?: string; me: string; quota: Quota}>('GET', `${c(ch)}/youtube/comments?${new URLSearchParams(Object.entries(o).filter(([, x]) => x) as [string, string][])}`),
+    shortsLinks: (ch: string) => call<{items: ShortLinkItem[]; cost: {perShort: number}; quota: Quota}>('GET', `${c(ch)}/youtube/shorts-links`),
+    addShortsLinks: (ch: string, ids: string[]) => call<{done: string[]; failed: {videoId: string; error: string}[]; quota: Quota}>('POST', `${c(ch)}/youtube/shorts-links`, {ids, confirm: 'yes'}),
     draftReply: (ch: string, b: {text: string; author?: string; videoTitle?: string; videoId?: string; context?: string; previous?: string; change?: string}) => call<{text: string}>('POST', `${c(ch)}/youtube/comments/draft`, b),
     translate: (ch: string, id: string, text: string) => call<{lang: string; name: string; english: string}>('POST', `${c(ch)}/youtube/comments/translate`, {id, text}),
     meaning: (ch: string, text: string) => call<{text: string}>('POST', `${c(ch)}/youtube/comments/meaning`, {text}),

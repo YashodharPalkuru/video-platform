@@ -343,3 +343,49 @@ test('studio routes: redraft a reply with the owner\'s guidance; edit a posted r
   assert.equal((await run('PUT', ['api', 'channels', 'c', 'youtube', 'comments', 'UgxReply0000001'], {text: ''})).code, 400);
   assert.equal(readQuota('t').calls?.['comments.update'], 1);
 });
+
+test('studio routes: Shorts without their full-video link are listed with the planned description, changed only on confirm', async () => {
+  process.env.VP_CONFIG_DIR = mkdtempSync(join(tmpdir(), 'vp-rt-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vp-studio-yt-'));
+  const ch = Channel.parse({version: 1, name: 'T', languages: ['en'], paths: {videos: 'videos', out: 'out', ledger: 'l', lessons: 'l', performance: 'perf'}});
+  const pub = join(dir, 'videos/tides/publish'); mkdirSync(pub, {recursive: true});
+  const up = (videoId: string) => ({version: 1 as const, uploads: {en: {sha256: 'x', file: 'f', bytes: 1, videoId, privacy: 'private' as const, captions: {}, playlists: {}}}, previous: []});
+  writeRecord(join(pub, 'youtube.json'), up('fullVideo01'));
+  writeRecord(join(pub, 'youtube-short-1.json'), up('shortOne001'));
+  writeRecord(join(pub, 'youtube-short-2.json'), up('shortTwo002'));
+  const vids = [{...raw(), id: 'fullVideo01'}, {...raw(), id: 'shortOne001', snippet: {...raw().snippet, description: 'Intro.\n\n#Shorts'}},
+    {...raw(), id: 'shortTwo002', snippet: {...raw().snippet, description: 'Watch https://youtu.be/fullVideo01\n#Shorts'}}];
+  const yt = fakeYouTube({videos: vids});
+  const puts: any[] = [];
+  const f = (async (u: any, init: any = {}) => {
+    const url = new URL(String(u));
+    if (url.pathname === '/youtube/v3/videos' && init.method === 'PUT') { const b = JSON.parse(String(init.body)); puts.push(b); return new Response(JSON.stringify(b), {status: 200}); }
+    return yt.f(u, init);
+  }) as typeof fetch;
+  const sent: {code: number; body: any}[] = [];
+  const routes = youtubeRoutes({HttpError: Http as any, send: (_r, code, body) => { sent.push({code, body}); }, readBody: async (req) => { let s = ''; for await (const c of req) s += c; return s ? JSON.parse(s) : {}; },
+    claude: async () => '', startJob: () => ({}), api: () => new YouTubeApi(f, async () => 't', 0, (m) => spend('t', m))});
+  mkdirSync(join(process.env.VP_CONFIG_DIR, 'tokens'), {recursive: true});
+  writeFileSync(join(process.env.VP_CONFIG_DIR, 'client_secret.json'), JSON.stringify({installed: {client_id: 'x.apps.googleusercontent.com'}}));
+  writeFileSync(join(process.env.VP_CONFIG_DIR, 'tokens', 't.json'), JSON.stringify({accessToken: 'a', expiresAt: 0, scopes: []}));
+  const run = async (method: string, body?: unknown) => {
+    const req = Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))]) as any; req.method = method; req.headers = {};
+    try { assert.ok(await routes.channel(req, {} as any, new URL('http://x/'), ['api', 'channels', 'c', 'youtube', 'shorts-links'], dir, ch)); return sent.at(-1)!; }
+    catch (e) { return {code: (e as Http).code, body: {error: (e as Error).message}}; }
+  };
+  const list = await run('GET');
+  assert.equal(list.code, 200, JSON.stringify(list.body));
+  const by = Object.fromEntries(list.body.items.map((i: any) => [i.videoId, i]));
+  assert.equal(by.shortOne001.state, 'missing');
+  assert.equal(by.shortOne001.planned, 'Full video: https://www.youtube.com/watch?v=fullVideo01\n\nIntro.\n\n#Shorts');
+  assert.equal(by.shortTwo002.state, 'linked', 'a youtu.be link counts');
+  assert.match(by.shortOne001.related, /studio\.youtube\.com\/video\/shortOne001\/edit/);
+  assert.equal(puts.length, 0, 'listing changes nothing');
+  assert.equal((await run('POST', {ids: ['shortOne001']})).code, 400, 'needs confirm');
+  const done = await run('POST', {ids: ['shortOne001', 'shortTwo002'], confirm: 'yes'});
+  assert.deepEqual(done.body.done, ['shortOne001']);
+  assert.deepEqual(done.body.failed, []);
+  assert.equal(puts.length, 1);
+  assert.match(puts[0].snippet.description, /^Full video: https:\/\/www\.youtube\.com\/watch\?v=fullVideo01\n\nIntro\./);
+  assert.equal(puts[0].snippet.title, 'Old title', 'the rest of the snippet is kept');
+});
