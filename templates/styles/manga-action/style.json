@@ -194,10 +194,10 @@
     "poster": "previews/panel-burst.jpg"
   },
   "review": {
-    "score": 7,
+    "score": 7.5,
     "areas": {
       "finish": 8,
-      "hero": 6,
+      "hero": 8,
       "composition": 7,
       "type": 7,
       "colour": 9,
@@ -210,8 +210,9 @@
       "Four signature scenes: panel-burst, anticipation-three, spread-merge, quiet-panel, each with the same drawn heroine and a red ball as the one accent.",
       "Paper, ink borders, dot and hatch tones, speed and focus lines that boil, sound words with ink and paper strokes all match the reference medium.",
       "The heroine is drawn with unified inked outlines, a 3/4 face with four expressions, plaits, pleated skirt and eight throw poses; Telugu narration and sound words render.",
-      "Blocks 8 on hero: the reference hero is dense hand-inked illustration (hair strands, folds, cross-hatching). Code-drawn line art reads clean but simple. The spec's hybrid route (a generated illustration passed through the `hero` prop) is wired but not exercised here, because this library is code-only.",
-      "Composition is held back by small figures in the 8-cell burst; type by the faux-bold sans narration (the spec's condensed comic face is not in the kit)."
+      "Composition is held back by small figures in the 8-cell burst; type by the faux-bold sans narration (the spec's condensed comic face is not in the kit).",
+      "Previews now pass generated hand-inked drawings through `images` (design-studio #111): dense hair, folds and cross-hatching, six moments of the throw, and the ball drawn red prints in the spot colour. Hero 6 to 8.",
+      "Still under 8: composition (small figures in the 8-cell burst) and type (spread-merge caption box cuts its text at the right edge)."
     ]
   }
 }
