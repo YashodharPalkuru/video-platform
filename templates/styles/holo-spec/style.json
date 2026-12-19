@@ -191,22 +191,21 @@
     "poster": "previews/hud-scan.jpg"
   },
   "review": {
-    "score": 4.5,
+    "score": 6.5,
     "areas": {
-      "finish": 6,
-      "hero": 3,
-      "composition": 5,
-      "type": 5,
+      "finish": 7,
+      "hero": 7,
+      "composition": 6,
+      "type": 7,
       "colour": 7,
-      "motion": 5
+      "motion": 7
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
     "at": "2026-12-19",
     "notes": [
-      "Hero is a wireframe box: needs a detailed wireframe object (many edges, parts that separate).",
-      "System status bars read as a generic dashboard: lead with the object, numbers around it.",
-      "HUD labels about 20 px: raise to 40 px."
+      "Dense drone wireframe drawn in 3D by our own code; scan build from the pad, target locks, rolling values on a side rail, shell lift, loupe.",
+      "Next: thicker lines and one translucent solid moment; route leaders around the model."
     ]
   }
 }

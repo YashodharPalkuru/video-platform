@@ -193,21 +193,21 @@
     "poster": "previews/browser-walk.jpg"
   },
   "review": {
-    "score": 5.0,
+    "score": 6.6,
     "areas": {
-      "finish": 6,
-      "hero": 4,
-      "composition": 5,
-      "type": 6,
+      "finish": 7,
+      "hero": 7,
+      "composition": 7,
+      "type": 7,
       "colour": 6,
-      "motion": 6
+      "motion": 7
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
     "at": "2026-12-19",
     "notes": [
-      "Browser walk shows grey placeholder stripes, not a real page: render a real-looking UI (or a real screenshot via hero).",
-      "Cursor and focus are small: add a spotlight or zoom on the element being used."
+      "Real-looking app window on a calm desktop; our own pixel bot hops down the list ticking rows; keystroke, chapter and caption pills; spotlight freeze; time-lapse terminal build.",
+      "Next: an images slot for real product screens, bot eyes that follow the cursor, a state-takeover moment."
     ]
   }
 }
