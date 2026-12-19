@@ -1,13 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
-import {homedir, tmpdir} from 'node:os';
+import {existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync} from 'node:fs';
+import {homedir, hostname, tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {decodeKey, encodeKey, openLocalStore, storeRoot} from '../src/store/local';
 import {
-  Artifact, ArtifactVersion, Channel, currentVersion, FILE_MAP, INLINE_MAX, ITEM_SCHEMAS, keys, listVersions, mapPath, newVersion, Video,
+  Artifact, ArtifactVersion, Channel, currentVersion, FILE_MAP, INLINE_MAX, ITEM_SCHEMAS, keys, listVersions, mapPath, newVersion, ORPHAN_MS, Video,
 } from '../src/store/model';
 import {explainerFiles} from '../src/explainer/files';
 import {storeContract} from './store-contract';
@@ -87,6 +87,39 @@ test('store local: a lock left by a dead process is taken over', async () => {
   } finally { rmSync(root, {recursive: true, force: true}); }
 });
 
+test('store local: an empty or untouched lock is stale after 30 s; a live, recently touched lock is never taken', async () => {
+  const root = tmp();
+  try {
+    const s = openLocalStore(root);
+    await s.docs.put({pk: 'P', sk: 'x'});
+    const lock = join(root, 'db', '^p', 'x.json.lock');
+    writeFileSync(lock, ''); // a crash between create and write (old format)
+    const old = new Date(Date.now() - 60_000);
+    utimesSync(lock, old, old);
+    assert.equal((await s.docs.put({pk: 'P', sk: 'x'}))._v, 2);
+    // a live holder whose start time is old but who keeps touching the lock: wait for it, do not take it
+    writeFileSync(lock, JSON.stringify({pid: process.pid, host: hostname(), at: 0, token: 'live'}));
+    let done = false;
+    const p = s.docs.put({pk: 'P', sk: 'x'}).then((it) => { done = true; return it; });
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(done, false);
+    assert.equal(JSON.parse(readFileSync(lock, 'utf8')).token, 'live');
+    rmSync(lock);
+    assert.equal((await p)._v, 3);
+    assert.equal(existsSync(lock), false);
+  } finally { rmSync(root, {recursive: true, force: true}); }
+});
+
+test('store local: many writers storing the same bytes at once all succeed; one blob', async () => {
+  const root = tmp();
+  try {
+    const s = openLocalStore(root);
+    const out = await Promise.all(Array.from({length: 8}, () => s.blobs.put(Buffer.from('same bytes'))));
+    assert.equal(new Set(out.map((b) => b.sha256)).size, 1);
+    assert.deepEqual(walk(join(root, 'blobs')).filter((f) => f.includes('/')).length, 1);
+  } finally { rmSync(root, {recursive: true, force: true}); }
+});
+
 // ---------- model ----------
 
 test('store model: key builders', () => {
@@ -156,6 +189,36 @@ test('store model: concurrent newVersion calls each get their own version number
     assert.deepEqual(out.map((v) => v.n).sort((a, b) => (a as number) - (b as number)), [2, 3, 4, 5, 6, 7, 8, 9]);
     assert.equal((await s.docs.get(head.pk, head.sk))?.current, 9);
     assert.equal((await listVersions(s, head)).length, 9);
+  } finally { rmSync(root, {recursive: true, force: true}); }
+});
+
+test('store model: a version left behind by a crashed writer does not block the head', async () => {
+  const root = tmp();
+  try {
+    const s = openLocalStore(root);
+    const head = keys.doc('c', 'playbook', 'script.md');
+    await newVersion(s, head, 'v1', {created_by: 'owner'}, {type: 'Doc', ch: 'c', kind: 'playbook', key: 'script.md'});
+    const vk = keys.version(head, 2);
+    const longAgo = new Date(Date.now() - 2 * ORPHAN_MS).toISOString();
+    await s.docs.put({...vk, type: 'Version', n: 2, content: 'lost', text: true, sha256: 'a'.repeat(64), bytes: 4, media_type: 'text/plain', created_by: 'claude', created_at: longAgo, written_at: longAgo});
+    const v = await newVersion(s, head, 'v2', {created_by: 'owner'});
+    assert.equal(v.n, 2);
+    assert.equal((await currentVersion(s, head))?.content, 'v2');
+  } finally { rmSync(root, {recursive: true, force: true}); }
+});
+
+test('store model: a failed head write removes the new version instead of leaving it behind', async () => {
+  const root = tmp();
+  try {
+    const s = openLocalStore(root);
+    const head = keys.doc('c', 'playbook', 'script.md');
+    await newVersion(s, head, 'v1', {created_by: 'owner'}, {type: 'Doc', ch: 'c', kind: 'playbook', key: 'script.md'});
+    const failing = {...s, docs: Object.assign(Object.create(Object.getPrototypeOf(s.docs)), s.docs, {
+      put: (it: {sk: string}, o?: object) => (it.sk === head.sk ? Promise.reject(Object.assign(new Error('disk full'), {code: 'ENOSPC'})) : s.docs.put(it as never, o)),
+    })};
+    await assert.rejects(newVersion(failing, head, 'v2', {created_by: 'owner'}), /disk full/);
+    assert.equal(await s.docs.get(keys.version(head, 2).pk, keys.version(head, 2).sk), undefined);
+    assert.equal((await newVersion(s, head, 'v2', {created_by: 'owner'})).n, 2);
   } finally { rmSync(root, {recursive: true, force: true}); }
 });
 

@@ -99,6 +99,8 @@ export const ArtifactVersion = z.object({...Key, type: z.literal('Version'), n: 
   content: z.string().optional(), blob_sha256: Sha.optional(), text: z.boolean(),
   sha256: Sha, bytes: z.number().int().min(0), media_type: z.string(),
   created_by: CreatedBy, job_id: z.string().optional(),
+  /** When the item was written (wall clock), unlike created_at which an import can set to the file's history. */
+  written_at: z.string().optional(),
   /** The version this one was made from (an edit of n-1, or a revert to an older one). */
   parent: z.number().int().min(1).optional(),
   note: z.string().optional(), created_at: Iso,
@@ -166,6 +168,7 @@ export const newVersion = async (s: Stores, head: HeadKey, content: string | Uin
   const sha256 = sha256Of(bytes);
   const at = meta.at ?? new Date().toISOString();
   for (let attempt = 0; attempt < 20; attempt++) {
+    if (attempt) await new Promise((r) => setTimeout(r, Math.random() * 10 * attempt));
     const cur = await s.docs.get(head.pk, head.sk);
     if (!cur && !init) throw new Error(`no ${head.sk} in ${head.pk}: pass init to create it`);
     if (cur?.sha256 === sha256) return (await s.docs.get(keys.version(head, cur.current as number).pk, keys.version(head, cur.current as number).sk))!;
@@ -177,21 +180,35 @@ export const newVersion = async (s: Stores, head: HeadKey, content: string | Uin
     let version: Item;
     try {
       version = await s.docs.put({...vk, type: 'Version', n, ...(inline ? {content} : {blob_sha256: blob}), text, sha256, bytes: bytes.byteLength, media_type,
-        created_by: meta.created_by, parent: meta.parent ?? (cur ? n - 1 : undefined), job_id: meta.job_id, note: meta.note, created_at: at}, {ifNotExists: true});
+        created_by: meta.created_by, parent: meta.parent ?? (cur ? n - 1 : undefined), job_id: meta.job_id, note: meta.note, created_at: at,
+        written_at: new Date().toISOString()}, {ifNotExists: true});
     } catch (e) {
-      if (isConditionFailed(e)) continue; // another writer took n: read again
-      throw e;
+      if (!isConditionFailed(e)) throw e;
+      await dropOrphan(s, head, vk); // a writer that died between its two writes left n behind
+      continue; // another writer took n: read again
     }
     try {
       const {_v, ...rest} = cur ?? {};
       await s.docs.put({...(cur ? rest : init), ...head, current: n, sha256, bytes: bytes.byteLength, media_type, updated_at: at}, {ifVersion: cur?._v ?? 0});
       return version;
     } catch (e) {
+      // head moved (or the write failed): drop our version so it never blocks n, then retry or give up
+      await s.docs.delete(vk.pk, vk.sk, {ifVersion: version._v}).catch(() => undefined);
       if (!isConditionFailed(e)) throw e;
-      await s.docs.delete(vk.pk, vk.sk, {ifVersion: version._v}).catch(() => undefined); // head moved: drop ours, try again
     }
   }
   throw new Error(`could not write a new version of ${head.pk} / ${head.sk}: too many concurrent writers`);
+};
+
+/** A version item no live writer will finish: older than this, and the head still points below it. */
+export const ORPHAN_MS = 30_000;
+const dropOrphan = async (s: Stores, head: HeadKey, vk: HeadKey) => {
+  const v = await s.docs.get(vk.pk, vk.sk);
+  const h = await s.docs.get(head.pk, head.sk);
+  if (!v || ((h?.current as number | undefined) ?? 0) >= (v.n as number)) return;
+  const written = Date.parse((v.written_at as string | undefined) ?? (v.created_at as string | undefined) ?? '');
+  if (!(Date.now() - written > ORPHAN_MS)) return; // probably a writer between its two writes: let it finish
+  await s.docs.delete(vk.pk, vk.sk, {ifVersion: v._v}).catch(() => undefined);
 };
 
 /** The head's current version and its content (string for text, bytes for binary), or undefined if there is none. */
