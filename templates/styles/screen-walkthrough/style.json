@@ -195,11 +195,11 @@
     "poster": "previews/browser-walk.jpg"
   },
   "review": {
-    "score": 7,
+    "score": 7.2,
     "areas": {
       "finish": 7,
       "hero": 7,
-      "composition": 6,
+      "composition": 7,
       "type": 7,
       "colour": 7,
       "motion": 8
@@ -208,7 +208,7 @@
     "reference": "study sheet of a finished film in this look, frame by frame",
     "at": "2026-12-19",
     "notes": [
-      "Round 3 (kit 0.17.0): spotlight-freeze dims the app and freezes on the Sending undone toast.",
+      "Kit 0.19.4: push-ins keep the app window whole (spotlight-freeze no longer crops the left edge); story film ships dark mode across the four steps, task tags and mail subject follow it.",
       "spotlight-freeze end: the push-in crops the app window at the left edge; keep the whole window or cut to the toast."
     ]
   },
