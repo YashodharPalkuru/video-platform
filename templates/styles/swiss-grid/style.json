@@ -194,11 +194,11 @@
     "poster": "previews/grid-chapter.jpg"
   },
   "review": {
-    "score": 6.0,
+    "score": 6.5,
     "areas": {
       "finish": 6,
-      "hero": 5,
-      "composition": 6,
+      "hero": 7,
+      "composition": 7,
       "type": 8,
       "colour": 7,
       "motion": 6
@@ -208,7 +208,7 @@
     "at": "2026-12-19",
     "notes": [
       "Strong type; frames are sparse: build a layered poster on the grid, not one number.",
-      "Chapter card leaves the right half empty."
+      "Previews now set black-and-white photos on the grid (design-studio #116): a phone mast under the chapter title fills the right half; the Moon sits behind 384,400. Hero 5 to 7, composition 6 to 7."
     ]
   }
 }
