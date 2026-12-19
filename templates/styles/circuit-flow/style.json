@@ -188,7 +188,8 @@
       "power-path",
       "trace-flow",
       "chip-zoom",
-      "timestamp-tags"
+      "timestamp-tags",
+      "map-board"
     ]
   },
   "preview": {
@@ -196,20 +197,22 @@
     "poster": "previews/power-path.jpg"
   },
   "review": {
-    "score": 7.2,
+    "score": 7.5,
     "areas": {
       "finish": 7,
       "hero": 7,
       "composition": 8,
       "type": 7,
-      "colour": 7,
-      "motion": 7
+      "colour": 8,
+      "motion": 8
     },
     "against": "reference",
+    "reference": "study sheet of a finished film in this look, frame by frame",
     "at": "2026-12-19",
     "notes": [
-      "Round 2: a probe meter counts rail volts during the ride; the pull-back draws a volts-along-the-path plot (20 V, ripple after the rectifier, smoothed, regulator step to 1 V) aligned with the parts; chip has a laser mark instead of a CPU label.",
-      "Next: parts are top view only (add tilt for depth); wide-shot labels are small on a phone."
+      "Round 3 (kit 0.17.0): map-board draws a power grid as a glowing board, towns as test pads, a river cut through the copper.",
+      "Next: pad labels are small (about 24 px); the board has no part detail between the traces."
     ]
-  }
+  },
+  "status": "draft"
 }

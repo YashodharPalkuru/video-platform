@@ -186,7 +186,8 @@
     "scenes": [
       "browser-walk",
       "terminal-type",
-      "state-takeover"
+      "state-takeover",
+      "spotlight-freeze"
     ]
   },
   "preview": {
@@ -194,20 +195,22 @@
     "poster": "previews/browser-walk.jpg"
   },
   "review": {
-    "score": 7.0,
+    "score": 7,
     "areas": {
       "finish": 7,
       "hero": 7,
-      "composition": 7,
+      "composition": 6,
       "type": 7,
       "colour": 7,
-      "motion": 7
+      "motion": 8
     },
     "against": "reference",
+    "reference": "study sheet of a finished film in this look, frame by frame",
     "at": "2026-12-19",
     "notes": [
-      "Round 2: the camera pushes in on the click and the typing, eases out for the hops and lands on the badge; bot eyes follow the cursor; the app has an Upcoming group and a progress bar; the terminal lists ten distinct steps with ticks and timings and ends on a Build ready toast.",
-      "Next: real screenshots in the window, curved cursor paths, more bot reactions."
+      "Round 3 (kit 0.17.0): spotlight-freeze dims the app and freezes on the Sending undone toast.",
+      "spotlight-freeze end: the push-in crops the app window at the left edge; keep the whole window or cut to the toast."
     ]
-  }
+  },
+  "status": "draft"
 }
