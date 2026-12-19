@@ -184,7 +184,10 @@
     "scenes": [
       "hud-scan",
       "spec-panels",
-      "version-swap"
+      "version-swap",
+      "target-lock",
+      "rolling-value",
+      "local-explode"
     ]
   },
   "preview": {
@@ -192,20 +195,22 @@
     "poster": "previews/hud-scan.jpg"
   },
   "review": {
-    "score": 7.0,
+    "score": 7.5,
     "areas": {
       "finish": 7,
       "hero": 7,
-      "composition": 7,
-      "type": 7,
-      "colour": 7,
-      "motion": 7
+      "composition": 8,
+      "type": 8,
+      "colour": 8,
+      "motion": 8
     },
     "against": "reference",
+    "reference": "study sheet of a finished film in this look, frame by frame",
     "at": "2026-12-19",
     "notes": [
-      "Round 2: see-through faces give the drone volume and it fills in when a part locks; thicker lines with flicker and scan lines; landing skids; haloed leaders; spec panels fit the whole drone and the zoom circle links to the nearest motor.",
-      "Next: leaders still cross the model in the scan scene; the zoomed motor is only lines; add a second object."
+      "Round 3 (kit 0.17.0): target-lock counts parts locked 1/4 to 4/4 with spec cards; rolling-value rolls 70 to 68 km/h; local-explode lifts the battery cells out of the shell.",
+      "Next: the drone is still lines only, no lit faces; corner HUD text is under 40 px."
     ]
-  }
+  },
+  "status": "draft"
 }
