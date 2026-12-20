@@ -205,7 +205,7 @@
   "review": {
     "score": 7.7,
     "areas": {
-      "finish": 7,
+      "finish": 7.5,
       "hero": 8,
       "composition": 8,
       "type": 7,
@@ -214,11 +214,12 @@
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-19",
+    "at": "2026-12-21",
     "notes": [
       "Kit 0.18.0: map panels with two puppet rulers and balloons: cut-and-paste (scissors), layer-on-layer (four rulers), wont-lie-flat, pin-on-the-map.",
       "Previews now use the hand-coloured card puppets with matching printed arm pieces (design-studio #111, images[2..5]); the arms swing on brass pins and match the coats. Hero 7 to 8.",
-      "Still under 8: panel-strip and comic-timeline are the older flat scenes with stick figures, and pin-on-the-map cuts NORTHMARK at the left edge."
+      "Still under 8: panel-strip and comic-timeline are the older flat scenes with stick figures, and pin-on-the-map cuts NORTHMARK at the left edge.",
+      "design-studio #146: pin-on-the-map stays inside the map (no cream page strip), NORTHMARK whole. Finish 7 to 7.5. Still: panel-strip and comic-timeline use the older flat figures."
     ]
   },
   "status": "draft"
