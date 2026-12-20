@@ -201,24 +201,25 @@
     "poster": "previews/beat-in-unison.jpg"
   },
   "review": {
-    "score": 8,
+    "score": 8.2,
     "areas": {
-      "finish": 8,
+      "finish": 8.5,
       "hero": 8,
       "composition": 8,
       "type": 8,
-      "colour": 8,
+      "colour": 8.5,
       "motion": 8
     },
     "against": "reference",
     "reference": "outside reference library: the silhouette-on-sunset style's styleframe and description (lone figure against a low sun over water)",
-    "at": "2026-12-19",
+    "at": "2026-12-21",
     "notes": [
       "Four signature scenes with drawn figures: beat-in-unison, cascade, sky-freeze, line-across-sun.",
       "Figures are posed paths with gear (hats, pots, staffs, bags), rim light and wobbling reflections; poses snap on the beat with a small overshoot.",
       "The sky now grades from gold at the horizon through crimson to plum, close to the reference; sun, rays, cloud streaks and a glitter path on the water.",
       "Words sit in the lower third on one line, ripple as they land; Telugu titles render in the kit's Indic font.",
-      "Below the reference: figures are flatter and a little stiffer than a hand-drawn silhouette; the water has no long sun streak."
+      "Below the reference: figures are flatter and a little stiffer than a hand-drawn silhouette; the water has no long sun streak.",
+      "design-studio #147: a soft sun streak runs down the water under the sun, widening toward us, with a slow shimmer. Colour and finish 8 to 8.5. Still: figures a little stiff."
     ]
   }
 }
