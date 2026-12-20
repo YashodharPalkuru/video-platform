@@ -195,11 +195,11 @@
   },
   "status": "draft",
   "review": {
-    "score": 7.3,
+    "score": 7.8,
     "areas": {
       "finish": 8,
-      "hero": 7,
-      "composition": 7,
+      "hero": 9,
+      "composition": 8,
       "type": 7,
       "colour": 8,
       "motion": 7
@@ -207,7 +207,7 @@
     "against": "essence",
     "at": "2026-12-20",
     "notes": [
-      "Round 2 (kit 0.21.1): dyed-hide mottle and grain, cast shadow on the cloth, holes glow through the hide, petal halo, knee joints in the walk, punched rosettes. Still: hands are blocks, walk is on the spot, no second hero design."
+      "Pictures (kit 0.22.0): painted leather Rama, Hanuman and the ten-headed giant, lit through the cloth with shadow and depth blur; they dip, lean and bound. Still: one-piece puppets (no jointed arms), drawn scenery is plainer than the puppets."
     ]
   }
 }

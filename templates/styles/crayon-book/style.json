@@ -194,10 +194,10 @@
   },
   "status": "draft",
   "review": {
-    "score": 7.3,
+    "score": 7.5,
     "areas": {
       "finish": 8,
-      "hero": 7,
+      "hero": 8,
       "composition": 7,
       "type": 7,
       "colour": 8,
@@ -206,7 +206,7 @@
     "against": "essence",
     "at": "2026-12-20",
     "notes": [
-      "Round 2 (kit 0.21.1): a real mango (beak, blush, stalk, leaf), title words lettered in crayon (light fill, waxy edge), smiling sun, flowers in the grass, child with pigtails and cheeks. Still: one stick-figure child, no page-turn join, elephant plain."
+      "Pictures (kit 0.22.0): a painted picture-book girl and baby elephant coloured in by a crayon edge, multiplied on the paper. Still: the painted girl is richer than the crayon house and tree beside her; count-along and wash-reveal are all crayon."
     ]
   }
 }
