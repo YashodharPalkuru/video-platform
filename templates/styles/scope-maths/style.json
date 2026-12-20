@@ -195,21 +195,22 @@
     "poster": "previews/scope-wave.jpg"
   },
   "review": {
-    "score": 7.0,
+    "score": 7.7,
     "areas": {
       "finish": 8,
       "hero": 7,
-      "composition": 7,
-      "type": 5,
+      "composition": 8,
+      "type": 8,
       "colour": 8,
       "motion": 7
     },
     "against": "reference",
     "reference": "study sheet of an example video, compared frame by frame",
-    "at": "2026-12-19",
+    "at": "2026-12-21",
     "notes": [
-      "Formula and readout labels are about 20 px: raise to 40 px at 1080p.",
-      "Only the curve is on screen: add a second layer (readout, marker, an annotation) so it tells a story, not only draws a curve."
+      "Labels at 40 px (design-studio #138). Type 5 to 8.",
+      "A second layer: FREQ / PER / AMPL panel and a cursor that reads the trace; Lissajous shows RATIO, PHASE and the dot coordinates. Composition 7 to 8.",
+      "Still: only two scenes; hero is the curve alone."
     ]
   }
 }

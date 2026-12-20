@@ -195,21 +195,22 @@
     "poster": "previews/bar-build.jpg"
   },
   "review": {
-    "score": 7.0,
+    "score": 7.4,
     "areas": {
       "finish": 7,
       "hero": 7,
-      "composition": 7,
-      "type": 6,
+      "composition": 7.5,
+      "type": 8,
       "colour": 8,
       "motion": 7
     },
     "against": "reference",
     "reference": "study sheet of an example video, compared frame by frame",
-    "at": "2026-12-19",
+    "at": "2026-12-21",
     "notes": [
-      "Axis labels and units are about 16-18 px: raise to 40 px or drop them.",
-      "Editorial notes are one line each: let a note carry the meaning (a date and what happened), not just \"the turn\"."
+      "Every label is 40 px or more (design-studio #138): ticks, years, units, notes. Type 6 to 8.",
+      "line-reveal notes carry a date and what happened (2010, 2012, 2020); right-edge notes anchor to their end. Composition 7 to 7.5.",
+      "Still: flat white ground with no texture; motion is grow-and-reveal only."
     ]
   }
 }
