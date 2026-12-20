@@ -194,11 +194,11 @@
   },
   "status": "draft",
   "review": {
-    "score": 7.7,
+    "score": 7.9,
     "areas": {
       "finish": 8,
       "hero": 7,
-      "composition": 7,
+      "composition": 8,
       "type": 8,
       "colour": 8,
       "motion": 8
@@ -206,7 +206,7 @@
     "against": "essence",
     "at": "2026-12-20",
     "notes": [
-      "Pictures (kit 0.22.0): a real hand with a marker draws every mark. Still: doodles are basic icons, split board is plain text."
+      "Round A (kit 0.22.1): hatch shading in doodles, each side of the split board gets its subject early; doodles still simple icons"
     ]
   }
 }

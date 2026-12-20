@@ -195,11 +195,11 @@
   },
   "status": "draft",
   "review": {
-    "score": 7.6,
+    "score": 7.8,
     "areas": {
       "finish": 8,
       "hero": 9,
-      "composition": 7,
+      "composition": 8,
       "type": 7,
       "colour": 8,
       "motion": 6
@@ -207,7 +207,7 @@
     "against": "essence",
     "at": "2026-12-20",
     "notes": [
-      "Pictures (kit 0.22.0): painted village, court and battle panels in scroll-unroll and panel-to-panel. Still: procession and framed-one are drawn and plainer than the panels; figures move as stiff cut-outs."
+      "Round A (kit 0.22.1): painted god in the arch, painted villagers walking in the procession; figures still slide rather than walk"
     ]
   }
 }
