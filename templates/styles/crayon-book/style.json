@@ -1,0 +1,214 @@
+{
+  "id": "crayon-book",
+  "title": "Crayon Book",
+  "summary": "For the youngest viewers (2 to 4): a picture book drawn in wax crayon in front of them, one simple thing at a time, with big hand-lettered words, bright colours and a bounce when things arrive.",
+  "render": "scenes",
+  "skip": [
+    "look",
+    "images"
+  ],
+  "scenes": true,
+  "essence": "Everything is a wax-crayon mark on toothy cream paper that a child could have made: wobbly outlines, colour scribbled in back and forth past the line, paper showing through every stroke, and each picture drawn in front of the viewer before it moves.",
+  "fonts": {
+    "display": {
+      "latin": "Alegreya Sans",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    },
+    "text": {
+      "latin": "Alegreya Sans",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    }
+  },
+  "palette": {
+    "ground": "#f7f0e1",
+    "ground2": "#efe4cc",
+    "ink": "#3b3170",
+    "mute": "#8d84a6",
+    "fill": "#f6c531",
+    "accent": "#e4462c"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {
+      "move": "locked",
+      "how": "Frame held on the empty page; the picture draws itself in 3-4 s, sky and ground first, then the place, then the one character, so a toddler sees the world built before anything happens in it"
+    },
+    "focus": {
+      "move": "push",
+      "how": "A slow 2 s push of at most 15% towards the thing being named, ending with it at about half the frame height; it then does one bounce, so the eye knows which thing the word is"
+    },
+    "reveal": {
+      "move": "locked",
+      "how": "Frame held while the hidden thing appears the crayon way: a watercolour wash sweeps across in 3 s and the white-crayon drawing shines through, or a scribble fills a shape in 1 s, so the surprise feels made, not cut to"
+    },
+    "context": {
+      "move": "pull",
+      "how": "A gentle 2 s pull of about 15% so the named thing sits back in its whole picture, everything still boiling"
+    },
+    "cause": {
+      "move": "pan",
+      "how": "A slow pan of at most 0.08 of the frame a second along one long page, from the first thing to what it caused, each stop holding 2 s, so the effect is found further along the same page"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "Two things drawn side by side at their true size difference, then their words land under them sized like what they mean (BIG huge, small tiny); held 2.5 s"
+    },
+    "count": {
+      "move": "locked",
+      "how": "Held page; one thing pops in per spoken number with its numeral above it, at most one every 0.55 s, then the total bounces in at the bottom and holds 1.5 s, so every thing can be counted out loud"
+    },
+    "punchline": {
+      "move": "crash",
+      "how": "A 0.4 s bounce zoom of 20% onto the surprise with a squash on landing; at most once a video"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "The finished page held 3 s with only the line boil and one small living thing (a bird, a wave of a hand); no new marks"
+    },
+    "section": {
+      "move": "pan",
+      "how": "A 1 s page turn: the old page slides off left as a new blank page slides in, and the new picture starts drawing at once, so a new part starts like turning a page of a book"
+    }
+  },
+  "feel": {
+    "ease": "overshoot",
+    "maxSpeed": 0.12,
+    "hold": 1.5,
+    "zoom": "eased",
+    "minLine": 7,
+    "notes": "Bouncy and slow enough for a toddler: one new thing every 0.6-1 s, never two at once. Outlines draw at about 600 px a second, scribble fills in 0.5-1 s, arrivals overshoot by about 12% and settle in 0.4 s. Finished lines boil (redraw) 6 times a second so nothing is dead. A word or number stays at least 1.5 s; the page never sits fully still (boil keeps it alive)."
+  },
+  "transitions": [
+    {
+      "id": "page-turn",
+      "how": "The page slides off like a book page while the next blank page slides in; drawing starts before the slide ends"
+    },
+    {
+      "id": "scribble-out",
+      "how": "A thick scribble of the next scene's main colour covers the page in 0.6 s and the new picture draws on top of it"
+    },
+    {
+      "id": "wash-across",
+      "how": "A watercolour wash sweeps across, carrying the next page in its wet edge"
+    }
+  ],
+  "sound": {
+    "sfx": "A soft crayon scratch for as long as a line draws, a squeaky pop for each bounce-in, a xylophone note per counted thing rising one step each time, a gentle chime for the reveal",
+    "instruments": "Ukulele, glockenspiel, soft hand claps and shakers; major key, around 100 BPM. Music sits about 12 dB under the voice and drops out for counting so each number is heard",
+    "ambience": "Light birdsong or a quiet room; a 0.4 s hush before the surprise"
+  },
+  "variation": [
+    "the child and the place the story lives in",
+    "which crayon colours lead (warm sunny day or cool night)",
+    "a whole page drawn in one go, or one big thing drawn large",
+    "how much is scribbled in versus left as outline",
+    "the animal or object family being counted",
+    "night scenes with wax resist versus day scenes in plain crayon"
+  ],
+  "pitfalls": [
+    "Clean vector fills: every fill must be a scribble with paper showing through, or it reads as clip art",
+    "Too many things at once: a toddler follows one new thing at a time, one every 0.6 s at most",
+    "Thin pale lines: outlines at least 7 px and dark enough to read on cream on a phone",
+    "Words smaller than 90 px or more than five words on a page: toddlers do not read, parents glance",
+    "Fast cuts or whips: use page turns and scribble-outs; a hard cut startles small viewers",
+    "Scary depth or dark frames outside a wax-resist night page: keep the page bright and warm"
+  ],
+  "uses": [
+    "video",
+    "scene"
+  ],
+  "bridges": [
+    {
+      "id": "crayon-frame",
+      "how": "In: the host frame becomes a page; a crayon outline traces the host's main shape and the page fills in around it. Out: scribble-out in the host's main colour, then the host resumes."
+    },
+    {
+      "id": "page-turn",
+      "how": "In: a page turn carries the host's last frame off like a book page. Out: the crayon page turns over to the host's next shot."
+    }
+  ],
+  "signatures": [
+    {
+      "id": "scribble-in",
+      "fits": "opening a story: a place draws itself, then its name",
+      "intents": [
+        "establish",
+        "section"
+      ],
+      "how": "0-1 s sky scribbles in, 0.6-1.6 s grass, 1.1-2.5 s the house (outline then fill), 1.9-3.1 s the tree, 2.6-3.6 s the child, 3-3.6 s birds; 3.8 s the child waves; 4-5 s the title is written letter by letter; hold 1.5 s"
+    },
+    {
+      "id": "count-along",
+      "fits": "counting a few things out loud (one to seven)",
+      "intents": [
+        "count"
+      ],
+      "how": "0-0.8 s the question is written; 0.3 s a shelf line draws; from 0.9 s one thing bounces in every 0.55 s with its numeral above (the last numeral in red); 0.3 s after the last, the total (\"5 mangoes!\") bounces in; hold 1.5 s"
+    },
+    {
+      "id": "wash-reveal",
+      "fits": "a hidden thing appears: stars at night, a surprise, the answer",
+      "intents": [
+        "reveal",
+        "punchline"
+      ],
+      "how": "0-0.5 s blank cream page (the white crayon hides); 0.5-3.5 s a blue-violet wash sweeps left to right with a wet edge and the white wax drawing and its words appear through it; from 3.6 s the stars twinkle; hold 2 s"
+    },
+    {
+      "id": "big-small",
+      "fits": "two things that differ: big and small, fast and slow, many and few",
+      "intents": [
+        "compare"
+      ],
+      "how": "0-0.5 s ground line; 0.2-1.8 s the big thing draws in; 1.5-2.4 s the small thing; 2.5 s BIG lands huge under the big one; 3.1 s the big one does its action (trumpet); 3.3 s small lands tiny; 3.9 s the small one hops; hold 1.5 s"
+    }
+  ],
+  "family": "characters",
+  "bestFor": [
+    "first words and first ideas for toddlers: colours, shapes, animals, sizes",
+    "counting along out loud, one to seven",
+    "a tiny story with one child, one place and one surprise",
+    "songs and rhymes where pictures arrive on the beat"
+  ],
+  "needs": [
+    "character",
+    "world",
+    "compare",
+    "number",
+    "mood"
+  ],
+  "library": {
+    "style": "crayon-book",
+    "scenes": [
+      "scribble-in",
+      "count-along",
+      "wash-reveal",
+      "big-small"
+    ]
+  },
+  "preview": {
+    "video": "previews/scribble-in.mp4",
+    "poster": "previews/scribble-in.jpg"
+  },
+  "status": "draft",
+  "review": {
+    "score": 6.8,
+    "areas": {
+      "finish": 7,
+      "hero": 6,
+      "composition": 7,
+      "type": 6,
+      "colour": 8,
+      "motion": 7
+    },
+    "against": "essence",
+    "at": "2026-12-20",
+    "notes": [
+      "Wax texture, paper tooth, scribble fills and the line boil read as real crayon; wax resist works.",
+      "Hero drawings are simple (a stick child, an egg mango); type is a clean font jittered, not hand lettering.",
+      "Next: a cast sheet child in more poses, hand-lettered numerals, page-turn join."
+    ]
+  }
+}

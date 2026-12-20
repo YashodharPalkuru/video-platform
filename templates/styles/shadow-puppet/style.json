@@ -1,0 +1,215 @@
+{
+  "id": "shadow-puppet",
+  "title": "Shadow Puppet",
+  "summary": "For myths, legends and folk tales told the way a village puppeteer tells them: jointed leather puppets dyed in strong colours, glowing on a lamp-lit cloth screen, their words on the dark band below.",
+  "render": "scenes",
+  "skip": [
+    "look",
+    "images"
+  ],
+  "scenes": true,
+  "essence": "Translucent dyed leather puppets, jointed at shoulder, elbow and hip and punched with rows of holes that let pure light through, pressed against a warm lamp-lit cloth screen; a puppet pulled back towards the lamp grows huge and soft, and all words sit on the dark band under the screen.",
+  "fonts": {
+    "display": {
+      "latin": "Alegreya SC",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    },
+    "text": {
+      "latin": "Alegreya Sans",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    }
+  },
+  "palette": {
+    "ground": "#2a0d07",
+    "ground2": "#4a1a0c",
+    "ink": "#fbe6bd",
+    "mute": "#c08a5c",
+    "fill": "#ffd98a",
+    "accent": "#f0a93a"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {
+      "move": "locked",
+      "how": "The screen is the stage and never moves: the lamp catches in 1 s (a flicker, then warm light), and the first puppet comes from the lamp's blur to press sharp on the cloth in 1.5 s"
+    },
+    "focus": {
+      "move": "push",
+      "how": "A slow 2 s push of at most 12% towards the speaking puppet's face and hands, stopping while the whole upper body is in frame, so the eye goes to who is speaking"
+    },
+    "reveal": {
+      "move": "locked",
+      "how": "The stage holds while the reveal comes through depth: a puppet rises huge and blurred from the lamp, then slams onto the cloth sharp in 0.35 s with a lamp flare, so the threat grows out of the light itself"
+    },
+    "context": {
+      "move": "pull",
+      "how": "A 2 s pull back to show the whole screen and the proscenium band, so the scene sits as one picture"
+    },
+    "cause": {
+      "move": "pan",
+      "how": "The puppet walks on the spot while scenery pieces slide past at an even 330 px a second; each piece is named on the band as it reaches the centre, so the journey reads as one walk through the tale"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "Two puppets face each other at the same height, held at least 3 s; whoever speaks leans in and works an arm, so both sides are seen while they argue"
+    },
+    "count": {
+      "move": "locked",
+      "how": "Held screen; figures or objects enter one per spoken number, each with a small rod jerk on arrival, at most one every 0.6 s, so each arrival can be counted"
+    },
+    "punchline": {
+      "move": "crash",
+      "how": "A 0.35 s slam of a puppet from deep blur to sharp with a screen shake and a lamp flare; once a video, only for the one turn the tale exists for"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "The lamp flickers on an empty or quiet screen for 3 s; puppets sway slightly on their rods; nothing new, so the story can land before the next scene"
+    },
+    "section": {
+      "move": "locked",
+      "how": "The lamp dims to near dark in 0.8 s and rises again on the new scene, the new chapter name on the band, so a new chapter starts like a new act in the theatre"
+    }
+  },
+  "feel": {
+    "ease": "out",
+    "maxSpeed": 0.1,
+    "hold": 2,
+    "zoom": "eased",
+    "minLine": 6,
+    "notes": "Rod-driven and slightly jerky like a real puppeteer: limbs swing on pins with a short overshoot, bodies bob 3-6 px at walking pace, and arms snap to a gesture in 0.3-0.5 s then settle. Depth changes (lamp to cloth) take 1-1.5 s, except the slam (0.35 s). A spoken line holds at least 2 s on the band; the lamp never stops flickering. Moves run at most 0.1 of the frame a second; the spoken line sets the tempo."
+  },
+  "transitions": [
+    {
+      "id": "lamp-dim",
+      "how": "The lamp dims to near dark and rises again on the next scene"
+    },
+    {
+      "id": "walk-off",
+      "how": "The puppet walks out of the screen and the next scene's puppet walks in from the other side"
+    },
+    {
+      "id": "depth-swap",
+      "how": "The current puppet pulls back to blur while the next presses forward to sharp in the same place"
+    }
+  ],
+  "sound": {
+    "sfx": "A dry wooden clack when a puppet lands on the cloth, rod taps on gestures, a whoosh for depth moves, a big drum hit on the slam, cymbal on chapter changes",
+    "instruments": "Mridangam and dholak rhythm, harmonium drone, a nadaswaram or flute melody; around 90 BPM. Music 12 dB under the voice; a drum roll under a giant rising",
+    "ambience": "Oil-lamp crackle and a soft night village (crickets); a hush of 0.5 s before the slam"
+  },
+  "variation": [
+    "the cast: hero, giant, sage, villager, animal",
+    "the lamp position (centre, left, low) and so where the hot spot falls",
+    "scenery pieces of the tale: forest, river, temple, palace",
+    "how many puppets share the screen (one, two, a crowd)",
+    "the dye palette of the cast (green hero, red giant, yellow sage)",
+    "how much of the scene is told by depth (blur) versus side-by-side"
+  ],
+  "pitfalls": [
+    "Opaque flat shapes: puppets must glow (multiply over the lit screen) and carry punched holes, or they read as cut paper",
+    "Words on the screen itself: all text goes on the dark band below",
+    "Smooth floating motion: puppets move on rods, so limbs swing on pins with a little overshoot, never glide",
+    "A dead lamp: the screen light always flickers slightly; a steady gradient looks like a slide",
+    "Too many puppets: more than three at once turns the screen into clutter",
+    "Realistic faces: keep the craft's profile head with one big almond eye"
+  ],
+  "uses": [
+    "video",
+    "scene"
+  ],
+  "bridges": [
+    {
+      "id": "lamp-in",
+      "how": "In: the host frame warms and dims to the lamp glow, and the screen fades up around it. Out: the lamp dims to dark and the host resumes."
+    },
+    {
+      "id": "cloth-frame",
+      "how": "In: a frame or window in the host becomes the cloth screen and the camera pushes into it. Out: the camera pulls back out through it."
+    }
+  ],
+  "signatures": [
+    {
+      "id": "lamp-up",
+      "fits": "opening a tale: the lamp catches and the hero arrives",
+      "intents": [
+        "establish",
+        "section"
+      ],
+      "how": "0.1-1.2 s the lamp flickers and the screen warms; 1-2.5 s the hero comes from the lamp's blur to press sharp on the cloth; 2.7-3.2 s a blessing gesture; 3.1 s the title fades up on the band; hold 2 s"
+    },
+    {
+      "id": "two-face",
+      "fits": "two characters talk or argue, line by line",
+      "intents": [
+        "compare",
+        "cause"
+      ],
+      "how": "Two puppets face each other; from 0.3 s each line gets an equal share of 5.4 s: the speaker leans in over 0.35 s, works an arm, and the name and line appear on the band on their side"
+    },
+    {
+      "id": "shadow-grow",
+      "fits": "a threat or a giant appears; the turn in the story",
+      "intents": [
+        "reveal",
+        "punchline"
+      ],
+      "how": "0.4-2.2 s the giant rises huge and blurred from the lamp; the lamp dims 25%; 2.6-2.95 s it slams onto the cloth sharp; 2.95-3.4 s screen shake and lamp flare; 2.9 s the hero recoils; 3.3 s the line lands on the band; hold 2 s"
+    },
+    {
+      "id": "long-road",
+      "fits": "a journey through places, each named as it passes",
+      "intents": [
+        "context",
+        "cause"
+      ],
+      "how": "The hero walks on the spot; scenery (tree, river, temple) slides past at 330 px a second; each piece's name rises on the band as it reaches the centre and leaves 2.1 s later"
+    }
+  ],
+  "family": "characters",
+  "bestFor": [
+    "epics and myths: heroes, giants, gods, battles",
+    "folk tales with two or three characters who talk",
+    "a journey through forests, rivers and temples",
+    "a dramatic reveal: a giant rising, a villain appearing"
+  ],
+  "needs": [
+    "character",
+    "past",
+    "mood",
+    "opener"
+  ],
+  "library": {
+    "style": "shadow-puppet",
+    "scenes": [
+      "lamp-up",
+      "two-face",
+      "shadow-grow",
+      "long-road"
+    ]
+  },
+  "preview": {
+    "video": "previews/lamp-up.mp4",
+    "poster": "previews/lamp-up.jpg"
+  },
+  "status": "draft",
+  "review": {
+    "score": 6.5,
+    "areas": {
+      "finish": 6,
+      "hero": 6,
+      "composition": 7,
+      "type": 7,
+      "colour": 7,
+      "motion": 7
+    },
+    "against": "essence",
+    "at": "2026-12-20",
+    "notes": [
+      "Lamp-lit cloth, punched holes, jointed rods and the depth blur for the giant read as shadow theatre.",
+      "Puppets are flat vector shapes: no leather grain or translucent dye variation, ornament thinner than the craft's.",
+      "Next: leather texture and dye mottling in the hide, more ornate crowns and jewellery, walk cycle with knee joints."
+    ]
+  }
+}
