@@ -203,21 +203,22 @@
     "poster": "previews/lights-in-the-dark.jpg"
   },
   "review": {
-    "score": 8,
+    "score": 8.2,
     "areas": {
       "finish": 8,
       "hero": 8,
-      "composition": 8,
-      "type": 7,
+      "composition": 8.5,
+      "type": 8.5,
       "colour": 8,
       "motion": 8
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-19",
+    "at": "2026-12-21",
     "notes": [
       "Kit 0.18.0: real 3D hex island, low sun, soft shadows, fog: growth-on-the-beat, light-as-clock (6 AM to 6 PM), one-among-many, lights-in-the-dark.",
-      "Titles drop in letter by letter and read garbled for the first half second; the closing caption in one-among-many is small."
+      "Titles drop in letter by letter and read garbled for the first half second; the closing caption in one-among-many is small.",
+      "design-studio #147: titles rise word by word and read from the first frames; the closing line is 58 px; one-among-many ends with a ring around our village. Type 7 to 8.5, composition 8 to 8.5."
     ]
   },
   "status": "draft"

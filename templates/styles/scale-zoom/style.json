@@ -200,24 +200,25 @@
     "poster": "previews/through-the-ring.jpg"
   },
   "review": {
-    "score": 8,
+    "score": 8.1,
     "areas": {
       "finish": 8,
-      "hero": 7,
+      "hero": 8,
       "composition": 8,
-      "type": 8,
+      "type": 8.5,
       "colour": 8,
       "motion": 8
     },
     "against": "reference",
     "reference": "outside reference library: the flat space-explainer style's styleframe and description (a small yellow guide pod, flat two-tone worlds on deep indigo, a corner field-of-view readout)",
-    "at": "2026-12-19",
+    "at": "2026-12-21",
     "notes": [
       "Four signature scenes: through-the-ring, true-size, sight-line, scale-ribbon.",
       "A drawn guide (yellow pod, lens eye that blinks and looks, mint fins, antenna, flame) appears in every scene; Earth with smooth two-tone continents and cloud strokes; a city of split blocks, avenues, parks and a lake; a milled coin; galaxy, sun, cell and atom icons.",
       "Readout in the corner rolls its value and fills its bar; labels wipe in with a leader to the ring that locks on the stop; true scale is kept (the guide shrinks to 2 mm against a 20 mm coin; the station sits 408 km over a true-curvature limb).",
       "Telugu labels render in the kit's Indic font without letter-spacing.",
-      "Below the reference: our galaxy and Earth are simpler than its richly speckled galaxy; one leader on the Telugu true-size label still grazes the tag."
+      "Below the reference: our galaxy and Earth are simpler than its richly speckled galaxy; one leader on the Telugu true-size label still grazes the tag.",
+      "design-studio #147: the galaxy is a speckled two-arm spiral with a bright bulge; leaders meet labels above the tag or below the line, never across the words. Hero 7 to 8, type 8 to 8.5."
     ]
   }
 }
