@@ -194,10 +194,10 @@
   },
   "status": "draft",
   "review": {
-    "score": 7.2,
+    "score": 7.6,
     "areas": {
-      "finish": 7,
-      "hero": 6,
+      "finish": 8,
+      "hero": 7,
       "composition": 7,
       "type": 8,
       "colour": 8,
@@ -206,9 +206,7 @@
     "against": "essence",
     "at": "2026-12-20",
     "notes": [
-      "The drawing hand leads every mark; Caveat handwriting, red circle and highlighter carry the one point well.",
-      "Doodles are basic (bulb filament, tower) and the board is very empty between marks.",
-      "Next: richer doodle set, small shading hatch, board wipe and sheet-slide joins."
+      "Round 2 (kit 0.21.1): doodles flooded with a marker tint after drawing, coiled filament, smaller hand, marker edges wander. Still: split board is plain text, tower/person doodles untinted."
     ]
   }
 }

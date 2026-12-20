@@ -195,21 +195,19 @@
   },
   "status": "draft",
   "review": {
-    "score": 6.5,
+    "score": 7.3,
     "areas": {
-      "finish": 6,
-      "hero": 6,
+      "finish": 8,
+      "hero": 7,
       "composition": 7,
       "type": 7,
-      "colour": 7,
+      "colour": 8,
       "motion": 7
     },
     "against": "essence",
     "at": "2026-12-20",
     "notes": [
-      "Lamp-lit cloth, punched holes, jointed rods and the depth blur for the giant read as shadow theatre.",
-      "Puppets are flat vector shapes: no leather grain or translucent dye variation, ornament thinner than the craft's.",
-      "Next: leather texture and dye mottling in the hide, more ornate crowns and jewellery, walk cycle with knee joints."
+      "Round 2 (kit 0.21.1): dyed-hide mottle and grain, cast shadow on the cloth, holes glow through the hide, petal halo, knee joints in the walk, punched rosettes. Still: hands are blocks, walk is on the spot, no second hero design."
     ]
   }
 }
