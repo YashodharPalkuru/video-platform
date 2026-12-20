@@ -1,0 +1,218 @@
+{
+  "id": "picture-book",
+  "title": "Picture Book",
+  "summary": "For small children's stories, counting, nature and festival videos in Telugu or English: a storybook that moves, painted in soft watercolour and wax crayon on cotton paper, with a friendly girl and her baby elephant, big round words and a page that turns between scenes.",
+  "family": "characters",
+  "bestFor": [
+    "bedtime stories and moral tales for children aged 3-7",
+    "counting, numbers and first words in Telugu or English",
+    "nature for small children: the moon, rain, trees, animals",
+    "festivals and everyday village life told to a child"
+  ],
+  "needs": [
+    "character",
+    "world",
+    "number",
+    "journey"
+  ],
+  "render": "hybrid",
+  "skip": [
+    "look"
+  ],
+  "scenes": true,
+  "essence": "A children's picture book that moves: every frame is a page painted in soft watercolour and wax crayon on cotton paper, rounded big-eyed characters act slowly with a bob and a squash, words are set big and round for a five-year-old, and a page turns between scenes.",
+  "fonts": {
+    "display": {
+      "latin": "Alegreya Sans",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    },
+    "text": {
+      "latin": "Alegreya Sans",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    }
+  },
+  "palette": {
+    "paper": "#f7eedb",
+    "shade": "#e6d6b4",
+    "ink": "#4b3326",
+    "page": "#fffaf0",
+    "sky": "#a8d4ee",
+    "grass": "#b6d77a",
+    "sun": "#f7c948",
+    "dusk": "#8c78b8",
+    "pencil": "#9a8670",
+    "accent": "#d9412f"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {
+      "move": "pull",
+      "how": "The book is seen whole on the table, then the page turns (1.8 s) and the camera eases in from 100% to 110% over 2.4 s onto the spread, so the child enters the book before the story begins"
+    },
+    "focus": {
+      "move": "push",
+      "how": "A slow 3 s push, at most 0.06 of the frame a second, until the character's face fills about a third of the frame height, so a small child sees exactly who is feeling what"
+    },
+    "reveal": {
+      "move": "tilt",
+      "how": "A 5 s tilt up of about 50 px as the big thing rises (moon, rainbow, tall tree) at under 0.06 of the frame a second; the word lands 0.5 s after it settles and holds 2.5 s, so the wonder is felt before it is named"
+    },
+    "context": {
+      "move": "pull",
+      "how": "A 3 s pull from the character to the whole page, from 115% to 100%, so the child sees where the character is: the village, the river, the hill"
+    },
+    "cause": {
+      "move": "pan",
+      "how": "The land scrolls past the walking pair in four layers (far hills 0.25, trees 0.5, path 1, grass 1.35 times) with the near layer at 150 px a second, so the journey from here to there feels like walking, never travelling fast"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "A double spread held at least 3 s: one picture on each page at the same scale, the gutter between them, one word under each, so the one difference reads"
+    },
+    "count": {
+      "move": "locked",
+      "how": "The page holds still; things pop in one by one 0.7 s apart with a soft squash, a red numeral under each, the total held at least 1.5 s, so a child can count along"
+    },
+    "punchline": {
+      "move": "push",
+      "how": "A 0.8 s gentle push of 8% with a squash-pop of the word on the beat, once a video at most: the funny or surprising page; never a whip or a crash in this style"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "A quiet page held 4-5 s, the camera drifting under 1%, only breathing and a twinkle moving, so a bedtime moment can settle"
+    },
+    "section": {
+      "move": "locked",
+      "how": "The page turns: a 1.8 s turn of the right-hand page over the spine reveals the next spread, the camera holding still so the page itself is the move"
+    }
+  },
+  "feel": {
+    "ease": "overshoot",
+    "maxSpeed": 0.1,
+    "hold": 2,
+    "zoom": "eased",
+    "minLine": 8,
+    "notes": "Slow and bouncy, never fast. Characters bob as they walk (1.6 steps a second, 12 px at the top of each step) and things pop in over 0.55 s with about 10% overshoot and a 22% squash that settles. The camera never moves faster than 0.1 of the frame a second and most moves are under 0.06; a page turn takes 1.8 s; a word or a numeral holds at least 2 s; no page sits fully still longer than 5 s (a cloud drifts, a star twinkles). Words rise one by one, 0.16 s apart. Paper, washes and crayon never boil: the texture belongs to the page and moves with it."
+  },
+  "transitions": [
+    {
+      "id": "page-turn",
+      "how": "The right-hand page lifts at the spine and turns over to the left in 1.8 s with a soft cast shadow, its back becoming the left half of the next spread"
+    },
+    {
+      "id": "wash-bloom",
+      "how": "A wet wash of the next scene's sky colour blooms from the centre outward over 1 s with darker drying rims, and the next page paints in under it"
+    },
+    {
+      "id": "close-the-book",
+      "how": "For the end: the left page turns onto the right in 1.8 s and the closed cover rests on the table for 1.5 s"
+    }
+  ],
+  "sound": {
+    "sfx": "A paper rustle for every page turn (lands as the page passes the spine), a soft wooden pop for each thing that pops in, a xylophone note rising one step per count, a tiny chime for each star, a gentle swish for each word that rises",
+    "instruments": "Ukulele or small guitar, glockenspiel, soft flute, light hand percussion; music 14 dB under the voice and about -14 LUFS overall, rising to 8 dB under only on wordless pages",
+    "ambience": "Birdsong by day, crickets at dusk, a breeze in the trees, kept low. Before the big reveal 0.6 s of near silence (only the ambience) so the moon or rainbow arrives on a single soft chime"
+  },
+  "variation": [
+    "time of day (morning, noon, dusk, night) and its wash colours",
+    "season and festival (monsoon rain, Sankranti kites, Diwali lamps)",
+    "the counted things (mangoes, birds, lamps, flowers)",
+    "the place on the page (village, river, forest, hill)",
+    "which friend walks with the girl (elephant, calf, parrot)",
+    "the language of the words (Telugu or English, never both on one page)"
+  ],
+  "pitfalls": [
+    "Flat vector shapes with clean edges read as clip-art: paint every shape as a wash with a wet, darker rim and outline it in crayon",
+    "Fast moves and snappy cuts frighten small children and break the bedtime feel: keep every move under 0.1 of the frame a second and turn pages instead of cutting",
+    "Too many words on a page: one short sentence a page, at least 56 px, one word in red at most",
+    "Red used for decoration (ribbons, flowers, roofs) blurs what the child is learning: keep the accent for the word or number to learn only",
+    "Characters that change between pages: generate every pose of a character from one reference sheet with the same description",
+    "Text over a busy part of the picture: set words in the sky or on plain paper, with a paper halo behind them"
+  ],
+  "uses": [
+    "video",
+    "scene",
+    "title"
+  ],
+  "bridges": [
+    {
+      "id": "book-on-the-table",
+      "how": "In: the host's last frame shrinks onto the right page of an open book lying on a table and the page turns to the story spread. Out: the page turns back to a plain page, which the host's next shot fills"
+    },
+    {
+      "id": "wash-in",
+      "how": "In: a watercolour wash blooms over the host's frame from the centre in 1 s and the page paints in under it. Out: the page dries to paper colour and the host's next shot rises out of it"
+    }
+  ],
+  "signatures": [
+    {
+      "id": "page-turn",
+      "fits": "the opening of a story, a new chapter, a story title and its hero",
+      "intents": [
+        "establish",
+        "section"
+      ],
+      "how": "0-0.6 s the open book on the table, the first page with a small painted spot (the elephant) and 'Once upon a time...'; 0.6-2.4 s the page turns over the spine; 2.35 s the title rises word by word, the word to learn in red; 2.3-5.5 s the girl walks slowly onto the right page, bobbing; 3.4 s the sub-line rises; 3.6-6 s an eased push from 100% to 110%"
+    },
+    {
+      "id": "walk-together",
+      "fits": "a journey or a friendship: two friends going somewhere, a trip to the river or the fair",
+      "intents": [
+        "context",
+        "cause"
+      ],
+      "how": "From 0 s the land scrolls past in four layers (near path 150 px a second) while the girl and the baby elephant walk in step, bobbing on opposite beats; 0.5 s the sentence rises word by word at the top, its last word in red; hold to 6 s"
+    },
+    {
+      "id": "wonder",
+      "fits": "something big appears: the moon, a rainbow, a festival lamp, a tall tree; nature for small children",
+      "intents": [
+        "reveal",
+        "breath"
+      ],
+      "how": "0 s the girl on a hill at dusk; 0.2-3.4 s the moon rises from behind the hills as the camera tilts up 50 px; from 1.2 s stars pop in one every 0.16 s; from 1.8 s fireflies glow; 2.9 s 'Look up! The moon!' rises with 'moon' in red; hold to 5.5 s"
+    },
+    {
+      "id": "count-together",
+      "fits": "counting one to five: fruits, birds, lamps; numbers and number words in Telugu or English",
+      "intents": [
+        "count"
+      ],
+      "how": "0.2 s 'Let's count!' rises; 1.0, 1.7, 2.4, 3.1, 3.8 s a mango pops in with a squash, its red numeral pops under it 0.12 s later, the number word below changes and the girl nods; 4.4 s the total ('Five mangoes!', the thing in red) rises and holds to 6 s"
+    }
+  ],
+  "preview": {
+    "video": "previews/page-turn.mp4",
+    "poster": "previews/page-turn.jpg"
+  },
+  "library": {
+    "style": "picture-book",
+    "scenes": [
+      "page-turn",
+      "walk-together",
+      "wonder",
+      "count-together"
+    ]
+  },
+  "status": "draft",
+  "review": {
+    "score": 7.5,
+    "areas": {
+      "finish": 8,
+      "hero": 8,
+      "composition": 7,
+      "type": 7.5,
+      "colour": 8,
+      "motion": 7
+    },
+    "against": "essence",
+    "at": "2026-12-20",
+    "notes": [
+      "backgrounds are code-drawn and flatter than the painted children; paint full spreads",
+      "slow to render: 5-12 min a 6 s clip even after the 1.6x fix",
+      "page-turn: the sub line types in small; give it a beat longer"
+    ]
+  }
+}
