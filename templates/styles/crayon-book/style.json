@@ -194,21 +194,19 @@
   },
   "status": "draft",
   "review": {
-    "score": 6.8,
+    "score": 7.3,
     "areas": {
-      "finish": 7,
-      "hero": 6,
+      "finish": 8,
+      "hero": 7,
       "composition": 7,
-      "type": 6,
+      "type": 7,
       "colour": 8,
       "motion": 7
     },
     "against": "essence",
     "at": "2026-12-20",
     "notes": [
-      "Wax texture, paper tooth, scribble fills and the line boil read as real crayon; wax resist works.",
-      "Hero drawings are simple (a stick child, an egg mango); type is a clean font jittered, not hand lettering.",
-      "Next: a cast sheet child in more poses, hand-lettered numerals, page-turn join."
+      "Round 2 (kit 0.21.1): a real mango (beak, blush, stalk, leaf), title words lettered in crayon (light fill, waxy edge), smiling sun, flowers in the grass, child with pigtails and cheeks. Still: one stick-figure child, no page-turn join, elephant plain."
     ]
   }
 }

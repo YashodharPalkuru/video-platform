@@ -195,10 +195,10 @@
   },
   "status": "draft",
   "review": {
-    "score": 6.7,
+    "score": 7.2,
     "areas": {
-      "finish": 6,
-      "hero": 6,
+      "finish": 7,
+      "hero": 8,
       "composition": 7,
       "type": 7,
       "colour": 8,
@@ -207,9 +207,7 @@
     "against": "essence",
     "at": "2026-12-20",
     "notes": [
-      "Vermilion sown ground, flat inked figures, flowered borders and cartouches read as a painted scroll.",
-      "Figures are simple and stiff (short torsos, one face for all); the paint has no brush texture.",
-      "Next: varied faces and poses, painted texture in the flat fills, animals (bullock, cow, peacock)."
+      "Round 3 (kit 0.21.2): painted finish (mottle, cloth weave, brush edges), varied skin, jewellery and kohl eyes, cow, village well, parrots, four-armed god with halo, garland and lotus. Still: figures move as stiff cut-outs, one face shape."
     ]
   }
 }
