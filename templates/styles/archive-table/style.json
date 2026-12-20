@@ -197,21 +197,21 @@
     "poster": "previews/negative-develops.jpg"
   },
   "review": {
-    "score": 7.5,
+    "score": 7.8,
     "areas": {
       "finish": 8,
       "hero": 8,
-      "composition": 7,
-      "type": 7,
+      "composition": 8,
+      "type": 7.5,
       "colour": 8,
       "motion": 7
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-19",
+    "at": "2026-12-21",
     "notes": [
       "Kit 0.17.0: real archive scans on a backlit table with a 2.5x magnifier: negative-develops, line-lights-up, two-records, table-index.",
-      "two-records: the date cards cover the top third of both photos; table-index: the index panel hides the prints it lists."
+      "Fixed (design-studio #142): two-records shows both prints whole below the date cards; table-index settles the table left of the index so every listed print is visible; ticks and IDs readable at 40 px. Composition 7 to 8, type 7 to 7.5. Still: motion 7."
     ]
   },
   "status": "draft"
