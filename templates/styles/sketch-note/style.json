@@ -1,0 +1,214 @@
+{
+  "id": "sketch-note",
+  "title": "Sketch Note",
+  "summary": "For explaining an idea clearly while the viewer watches it being drawn: a hand with a marker draws doodles, boxes, arrows and handwriting on a clean whiteboard, and circles the word that matters.",
+  "render": "scenes",
+  "skip": [
+    "look",
+    "images"
+  ],
+  "scenes": true,
+  "essence": "A hand holding a marker draws everything on a white board while the voice speaks: black marker doodles and boxes, blue handwritten labels, red only to circle what matters and yellow only as highlighter; nothing appears that the pen did not draw.",
+  "fonts": {
+    "display": {
+      "latin": "Caveat",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    },
+    "text": {
+      "latin": "Caveat",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    }
+  },
+  "palette": {
+    "ground": "#fbfbf8",
+    "ground2": "#eef0ee",
+    "ink": "#1d1f24",
+    "mute": "#8a8f99",
+    "fill": "#2a5bd7",
+    "accent": "#e0392b"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {
+      "move": "locked",
+      "how": "The board is held still; the hand writes the title and underlines it in 1.5 s, then draws the main doodle in the centre at about 40% of the frame height, so the viewer knows the topic before any detail"
+    },
+    "focus": {
+      "move": "push",
+      "how": "A 1.5 s push of at most 20% towards the part the hand is about to label, stopping before the doodle reaches 60% of the frame height, so the eye is at the part before its name is written"
+    },
+    "reveal": {
+      "move": "locked",
+      "how": "Held board; the hidden part is drawn by the hand on the spoken word, never cut in"
+    },
+    "context": {
+      "move": "pull",
+      "how": "A 2 s pull back so the whole board, with everything drawn so far, is in frame; the hand rests off to the side"
+    },
+    "cause": {
+      "move": "pan",
+      "how": "Steps drawn left to right in boxes joined by arrows; if the chain is wider than the frame, an even pan of at most 0.1 of the frame a second follows the pen, so the chain reads in the order it happens"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "A line is drawn down the middle; two headings, then points on each side with a tick or a cross, held 2.5 s once complete"
+    },
+    "count": {
+      "move": "locked",
+      "how": "Held board; tally marks or numbered items drawn one per spoken number, at most one every 0.5 s"
+    },
+    "punchline": {
+      "move": "crash",
+      "how": "The key word gets a highlighter swipe and a red circle in 0.6 s, then a 0.4 s push of 15% onto it; once a video, only for the one sentence the video exists to say"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "The finished board held 3 s with the hand out of frame; only a 1% drift, so the whole board can be read once"
+    },
+    "section": {
+      "move": "pan",
+      "how": "The board slides off sideways in 1 s like a fresh sheet (or a wipe of the board), and the hand starts the next title at once"
+    }
+  },
+  "feel": {
+    "ease": "out",
+    "maxSpeed": 0.1,
+    "hold": 1.5,
+    "zoom": "eased",
+    "minLine": 6,
+    "notes": "Paced by the pen: lines draw at about 1300 px a second, handwriting at about 22 letters a second, the hand travels between marks and leaves the frame 0.2 s after the last one. One mark at a time, in the order the voice names things. A finished line stays at least 1.5 s before the board changes. The camera moves at most 0.1 of the frame a second; the voice sets the tempo, one mark per named thing."
+  },
+  "transitions": [
+    {
+      "id": "board-wipe",
+      "how": "An eraser wipes the board in two strokes and the hand starts again"
+    },
+    {
+      "id": "sheet-slide",
+      "how": "The board slides off like a sheet of paper and a blank one slides in"
+    },
+    {
+      "id": "arrow-carry",
+      "how": "An arrow drawn off the edge of the frame carries the camera to the next part of a big board"
+    }
+  ],
+  "sound": {
+    "sfx": "Marker squeak for as long as a line draws, a softer scratch for handwriting, a cap click when a section ends, a pop when the highlighter lands, a light ding on the red circle",
+    "instruments": "Light acoustic guitar or ukulele with soft percussion, around 100 BPM; music 15 dB under the voice so every word is heard",
+    "ambience": "Quiet room tone; no music for 0.5 s before the circled punchline"
+  },
+  "variation": [
+    "the doodle set (devices, people, money, time, energy)",
+    "one big drawing labelled around it, or a chain of small boxes",
+    "how much colour is used (black and blue only, or with green and orange headings)",
+    "whiteboard or paper ground",
+    "the hand on screen the whole time or only while drawing",
+    "boards that fill up across a section versus one board per shot"
+  ],
+  "pitfalls": [
+    "Text that appears without being written: everything is drawn by the hand, in order",
+    "Red or yellow used for decoration: red only circles the key thing, yellow only highlights",
+    "Handwriting smaller than 56 px: keep labels at 56-70 px and titles at 80-120 px",
+    "A crowded board: at most about 8 marks per shot before the board is wiped or moved",
+    "The hand covering what was just drawn while the voice names it: it leaves the frame or moves off 0.2 s after the last mark",
+    "Smooth computer curves: lines are marker strokes with round ends, drawn in the order a person would draw them"
+  ],
+  "uses": [
+    "video",
+    "scene"
+  ],
+  "bridges": [
+    {
+      "id": "board-frame",
+      "how": "In: a frame in the host turns white and the hand starts drawing inside it, then the camera pushes in. Out: the camera pulls back into the frame and the host resumes."
+    },
+    {
+      "id": "pen-trace",
+      "how": "In: the hand traces the outline of the host's main object in marker and the host image fades away under it. Out: the board wipes to the host's next shot."
+    }
+  ],
+  "signatures": [
+    {
+      "id": "draw-explain",
+      "fits": "one thing and how it works, with three labelled parts",
+      "intents": [
+        "establish",
+        "focus"
+      ],
+      "how": "0.25 s the title is written (about 1 s) and underlined in red (0.3 s); the doodle is drawn stroke by stroke in about 2 s; then each label is written in blue (about 0.6 s) with an arrow to its part (about 0.5 s); the hand leaves 0.2 s after the last mark; hold 1.5 s"
+    },
+    {
+      "id": "arrow-chain",
+      "fits": "three or four steps in order: this, then this, then this",
+      "intents": [
+        "cause",
+        "context"
+      ],
+      "how": "For each step: a box (0.45 s), its doodle (about 1 s), its words in blue (0.5-1 s), then a red arrow to the next box (0.4 s); the hand leaves after the last step; hold 1.5 s"
+    },
+    {
+      "id": "circle-it",
+      "fits": "the one sentence to remember, its key word circled",
+      "intents": [
+        "punchline",
+        "focus"
+      ],
+      "how": "0.25-1.55 s the sentence is written; 0.3 s pause; 0.4 s yellow highlighter under the key word; 0.6 s red circle round it; 0.4 s red arrow down; the note is written in red (about 1 s); hold 1.5 s"
+    },
+    {
+      "id": "split-board",
+      "fits": "two options side by side with ticks and crosses",
+      "intents": [
+        "compare"
+      ],
+      "how": "0.35 s the middle line; each heading written and underlined in its colour (about 0.8 s each); then row by row, left then right: a green tick or a red cross (0.2-0.25 s) and the point written (about 0.5 s); hold 1.5 s"
+    }
+  ],
+  "family": "machine",
+  "bestFor": [
+    "how something works, explained step by step as it is drawn",
+    "a process or chain: this, then this, then this",
+    "pros and cons, before and after, two options side by side",
+    "the one sentence to remember, with its key word circled"
+  ],
+  "needs": [
+    "inside",
+    "flow",
+    "compare",
+    "chapter"
+  ],
+  "library": {
+    "style": "sketch-note",
+    "scenes": [
+      "draw-explain",
+      "arrow-chain",
+      "circle-it",
+      "split-board"
+    ]
+  },
+  "preview": {
+    "video": "previews/draw-explain.mp4",
+    "poster": "previews/draw-explain.jpg"
+  },
+  "status": "draft",
+  "review": {
+    "score": 7.2,
+    "areas": {
+      "finish": 7,
+      "hero": 6,
+      "composition": 7,
+      "type": 8,
+      "colour": 8,
+      "motion": 8
+    },
+    "against": "essence",
+    "at": "2026-12-20",
+    "notes": [
+      "The drawing hand leads every mark; Caveat handwriting, red circle and highlighter carry the one point well.",
+      "Doodles are basic (bulb filament, tower) and the board is very empty between marks.",
+      "Next: richer doodle set, small shading hatch, board wipe and sheet-slide joins."
+    ]
+  }
+}

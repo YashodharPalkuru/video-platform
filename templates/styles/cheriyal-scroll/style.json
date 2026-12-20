@@ -1,0 +1,215 @@
+{
+  "id": "cheriyal-scroll",
+  "title": "Cheriyal Scroll",
+  "summary": "For village tales, myths and local legends told panel by panel like a painted scroll: flat inked figures with big eyes on a hot vermilion ground sown with white flowers, and the words written on cream cartouches in the flowered borders.",
+  "render": "scenes",
+  "skip": [
+    "look",
+    "images"
+  ],
+  "scenes": true,
+  "essence": "Flat colour figures in firm black outlines, with big almond eyes and patterned cloth, set on a vermilion ground sown with tiny white flowers, stacked as panels down a scroll and parted by navy leaf-and-petal borders that carry the words on cream cartouches.",
+  "fonts": {
+    "display": {
+      "latin": "Alegreya SC",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    },
+    "text": {
+      "latin": "Noto Serif",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    }
+  },
+  "palette": {
+    "ground": "#d23a22",
+    "ground2": "#1d2f5a",
+    "ink": "#1b1410",
+    "mute": "#8a2a18",
+    "fill": "#f2b632",
+    "accent": "#f6e7c1"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {
+      "move": "locked",
+      "how": "The rolled scroll hangs on a dark wall and unrolls downward in 2 s, showing its first panel; the tale's name lands on the bottom cartouche 0.3 s after it opens"
+    },
+    "focus": {
+      "move": "push",
+      "how": "A slow 4-5 s lean of about 8% into the figure that matters while the border flowers around them, so the eye rests on the one figure that matters"
+    },
+    "reveal": {
+      "move": "tilt",
+      "how": "A 0.75 s eased slide down the scroll from one panel to the next, so what happens next is literally further down the story"
+    },
+    "context": {
+      "move": "pull",
+      "how": "A 2 s pull back to show the whole panel with its borders above and below, so the moment sits in the scroll"
+    },
+    "cause": {
+      "move": "tilt",
+      "how": "Panel to panel down the scroll: each panel holds about 2 s for its line, then a 0.75 s slide to the next, so the story reads in order down the scroll, like a storyteller pointing"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "Two panels or two figures side by side at the same scale, held 3 s; one cartouche names each, so both can be looked at before the next line"
+    },
+    "count": {
+      "move": "locked",
+      "how": "Held panel; people walk past a fixed point (a shrine) and a round counter in the border ticks as each passes, at most one every 0.7 s, so each person can be counted as they pass"
+    },
+    "punchline": {
+      "move": "crash",
+      "how": "A 0.5 s push of 15% onto the key figure as the border petals burst open; once a video, only for the one figure the tale is about"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "A panel held 3-4 s with only small life: a bird, a tree swaying, a lamp flicker, so the panel can be enjoyed before the story moves on"
+    },
+    "section": {
+      "move": "tilt",
+      "how": "A border band fills the frame as the scroll slides, and the new chapter's name sits on its cartouche for 2 s, so a new part starts at a border, as the scroll itself does"
+    }
+  },
+  "feel": {
+    "ease": "in-out",
+    "maxSpeed": 0.08,
+    "hold": 2,
+    "zoom": "eased",
+    "minLine": 6,
+    "notes": "Slow and storyteller-paced: one panel per spoken beat, slides of 0.75 s between panels, figures move as painted cut-outs (a step, a raised hand, a head turn of a few degrees), never as animated drawings. A cartouche line holds at least 2 s. The camera never cuts inside the scroll; it slides."
+  },
+  "transitions": [
+    {
+      "id": "scroll-slide",
+      "how": "The camera slides down the scroll past a flowered border to the next panel"
+    },
+    {
+      "id": "unroll",
+      "how": "A new scroll unrolls from its rod for a new tale or chapter"
+    },
+    {
+      "id": "border-wipe",
+      "how": "A border band slides across the frame and the next panel is behind it"
+    }
+  ],
+  "sound": {
+    "sfx": "A soft paper rustle on each slide, a wooden rod knock when the scroll opens, small bells on the procession steps, a temple bell for the framed figure",
+    "instruments": "Dholak and tabla with a harmonium and a folk singing voice (Telangana folk feel), around 85 BPM; music 12 dB under the voice",
+    "ambience": "Village evening: birds, distant temple bells; a short hush before the key figure"
+  },
+  "variation": [
+    "the tale's main people and their dress colours",
+    "one long procession panel versus several small panels",
+    "how dense the white flowers are on the red",
+    "day panels (sky band light) versus night panels (navy sky band with moon)",
+    "how many figures per panel (one to five)",
+    "a god or elder framed in an arch, or only villagers"
+  ],
+  "pitfalls": [
+    "Shaded or gradient figures: Cheriyal colour is flat inside black outlines",
+    "Empty red: the ground is always sown with small white flowers or it reads as a plain red slide",
+    "Words on the picture: words live on the cream cartouches in the borders",
+    "Fast cuts: the scroll slides from panel to panel; it never cuts inside a tale",
+    "Small figures: the main figure is at least a third of the panel height",
+    "Real photos or 3D: everything is painted flat"
+  ],
+  "uses": [
+    "video",
+    "scene"
+  ],
+  "bridges": [
+    {
+      "id": "scroll-in",
+      "how": "In: a scroll unrolls over the host's last frame from a rod at the top. Out: the scroll rolls up and the host is behind it."
+    },
+    {
+      "id": "border-carry",
+      "how": "In: a flowered border band slides across the host and the first panel is behind it. Out: a border slides back to the host."
+    }
+  ],
+  "signatures": [
+    {
+      "id": "scroll-unroll",
+      "fits": "the opening of a tale: its name and its first place",
+      "intents": [
+        "establish",
+        "section"
+      ],
+      "how": "0.3-2.3 s the scroll unrolls from its top rod on a dark wall; the first panel shows a tree, a hut and two villagers; 2.2 s the tale's name and line appear on the cream cartouche; 2.4 s the man raises a hand; hold 2 s"
+    },
+    {
+      "id": "panel-to-panel",
+      "fits": "three moments of a story in order",
+      "intents": [
+        "cause",
+        "context"
+      ],
+      "how": "Three panels stacked down the scroll, each with about 2.2 s: its cartouche line appears 0.25 s in; the last 0.75 s slides down to the next panel past the flowered border"
+    },
+    {
+      "id": "procession",
+      "fits": "many people going somewhere together, counted",
+      "intents": [
+        "count",
+        "context"
+      ],
+      "how": "Villagers walk left to right at 300 px a second towards a shrine; the round counter in the border ticks (with a pulse) as each passes the shrine, from about 2.2 s, one every 0.7 s; the cartouche line appears at 0.3 s"
+    },
+    {
+      "id": "framed-one",
+      "fits": "one god, hero or elder who matters most",
+      "intents": [
+        "focus",
+        "punchline"
+      ],
+      "how": "0-5 s a slow 8% lean in; 0.2-1.8 s petals bloom round the arch from the top down both sides; 1.6 s the name and line appear on the cartouche; the figure breathes (hand and head move a few degrees)"
+    }
+  ],
+  "family": "history",
+  "bestFor": [
+    "folk tales and local legends told in a few moments",
+    "myths and gods of a region, their shrines and festivals",
+    "a village and its people: work, processions, gatherings",
+    "history of a place told as a chain of events"
+  ],
+  "needs": [
+    "character",
+    "past",
+    "place",
+    "world"
+  ],
+  "library": {
+    "style": "cheriyal-scroll",
+    "scenes": [
+      "scroll-unroll",
+      "panel-to-panel",
+      "procession",
+      "framed-one"
+    ]
+  },
+  "preview": {
+    "video": "previews/scroll-unroll.mp4",
+    "poster": "previews/scroll-unroll.jpg"
+  },
+  "status": "draft",
+  "review": {
+    "score": 6.7,
+    "areas": {
+      "finish": 6,
+      "hero": 6,
+      "composition": 7,
+      "type": 7,
+      "colour": 8,
+      "motion": 6
+    },
+    "against": "essence",
+    "at": "2026-12-20",
+    "notes": [
+      "Vermilion sown ground, flat inked figures, flowered borders and cartouches read as a painted scroll.",
+      "Figures are simple and stiff (short torsos, one face for all); the paint has no brush texture.",
+      "Next: varied faces and poses, painted texture in the flat fills, animals (bullock, cow, peacock)."
+    ]
+  }
+}
