@@ -194,7 +194,7 @@
   },
   "status": "draft",
   "review": {
-    "score": 7.6,
+    "score": 7.7,
     "areas": {
       "finish": 8,
       "hero": 7,
@@ -206,7 +206,7 @@
     "against": "essence",
     "at": "2026-12-20",
     "notes": [
-      "Round 2 (kit 0.21.1): doodles flooded with a marker tint after drawing, coiled filament, smaller hand, marker edges wander. Still: split board is plain text, tower/person doodles untinted."
+      "Pictures (kit 0.22.0): a real hand with a marker draws every mark. Still: doodles are basic icons, split board is plain text."
     ]
   }
 }

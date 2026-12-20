@@ -51,7 +51,7 @@ Drawn by design-studio (video-core/styles, style `cheriyal-scroll`), never in vi
 | # | Time | Shot | Camera | Signature |
 |---|---|---|---|---|
 | 1 | 0-5.5 s | the scroll opens on the village, "The well of the thieves" | locked, unroll | scroll-unroll |
-| 2 | 4.8-11.8 s | thieves at night, the farmer hears, he tells his wife a trick | tilt down the scroll | panel-to-panel |
+| 2 | 4.8-11.8 s | painted panels: the village draws water, the king hears of the thieves, the thieves are driven out | tilt down the scroll | panel-to-panel |
 | 3 | 11.2-17.7 s | five villagers walk to the shrine, counted | locked | procession |
 | 4 | 17.25-23.25 s | the keeper of the village framed in a flowering arch | slow lean in | framed-one |
 

@@ -195,10 +195,10 @@
   },
   "status": "draft",
   "review": {
-    "score": 7.2,
+    "score": 7.6,
     "areas": {
-      "finish": 7,
-      "hero": 8,
+      "finish": 8,
+      "hero": 9,
       "composition": 7,
       "type": 7,
       "colour": 8,
@@ -207,7 +207,7 @@
     "against": "essence",
     "at": "2026-12-20",
     "notes": [
-      "Round 3 (kit 0.21.2): painted finish (mottle, cloth weave, brush edges), varied skin, jewellery and kohl eyes, cow, village well, parrots, four-armed god with halo, garland and lotus. Still: figures move as stiff cut-outs, one face shape."
+      "Pictures (kit 0.22.0): painted village, court and battle panels in scroll-unroll and panel-to-panel. Still: procession and framed-one are drawn and plainer than the panels; figures move as stiff cut-outs."
     ]
   }
 }
