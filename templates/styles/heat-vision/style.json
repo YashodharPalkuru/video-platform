@@ -202,21 +202,22 @@
     "poster": "previews/heat-reveal.jpg"
   },
   "review": {
-    "score": 5.5,
+    "score": 6.5,
     "areas": {
-      "finish": 6,
+      "finish": 7.5,
       "hero": 7,
       "composition": 6,
       "type": 6,
       "colour": 8,
-      "motion": 5
+      "motion": 6.5
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-19",
+    "at": "2026-12-21",
     "notes": [
       "Previews now pass photos through the thermal palette (design-studio #113): a laptop with its charger filling the frame, hot spots placed on the keyboard, palm rest and charger; the phone compare shows the real phone back. Hero 3 to 7, composition 5 to 6.",
-      "Still low: motion and finish (the heat blobs are smooth gradients, not sensor noise), and only two scenes."
+      "The thermal camera itself (design-studio #137): sensor noise at 12 fps, a sensor pixel grid, brackets, centre cross, ε/Hz/max readout, REC and timecode; a hand-held drift; hot spots breathe. Finish 6 to 7.5, motion 5 to 6.5.",
+      "Still: only two scenes; type is 28-30 px in the camera readout corners would be cleaner at 40; composition 6."
     ]
   }
 }
