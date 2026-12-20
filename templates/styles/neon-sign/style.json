@@ -199,21 +199,21 @@
     "poster": "previews/crack-and-drain.jpg"
   },
   "review": {
-    "score": 7,
+    "score": 7.4,
     "areas": {
       "finish": 8,
       "hero": 6,
-      "composition": 6,
+      "composition": 7.5,
       "type": 8,
       "colour": 8,
       "motion": 7
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-19",
+    "at": "2026-12-21",
     "notes": [
       "Kit 0.18.0: lit tubes on a brick wall with wet-street reflections: strike-in-sequence, crack-and-drain (OPEN LATE loses letters), two-circuits (night/day), one-sign-left.",
-      "strike-in-sequence: the pan leaves signs cut at both edges (IO, HO); the reflection takes the lower third of every frame with nothing in it."
+      "Fixed (design-studio #139): the pan frames the struck sign with the one before it, both whole; the reflection takes less of the frame. Composition 6 to 7.5. Still: hero 6."
     ]
   },
   "status": "draft"
