@@ -81,11 +81,30 @@ export const browserReady = (dir: string) => {
   return ls(b).some((v) => v.isDirectory() && ls(join(b, v.name)).some((p) => p.isDirectory() && ls(join(b, v.name, p.name)).some((x) => x.name.startsWith('chrome-headless-shell'))));
 };
 
+/** Whether an installed version meets a package.json range: exact, ^ and ~ (with an npm:alias@ prefix); any other
+ *  form (a tag, *, a git or file link) is taken as met. */
+export const satisfies = (version: string, range: string): boolean => {
+  const r = range.replace(/^npm:(?:@[^/]+\/)?[^@]+@/, '').trim();
+  const m = /^([\^~]?)(\d+)\.(\d+)\.(\d+)$/.exec(r), v = /^(\d+)\.(\d+)\.(\d+)/.exec(version);
+  if (!m) return true;
+  if (!v) return false;
+  const [a, b, c] = v.slice(1).map(Number), [x, y, z] = m.slice(2).map(Number);
+  const atLeast = a !== x ? a > x : b !== y ? b > y : c >= z;
+  if (m[1] === '') return a === x && b === y && c === z;
+  if (m[1] === '~') return a === x && b === y && c >= z;
+  return x > 0 ? a === x && atLeast : y > 0 ? a === 0 && b === y && c >= z : a === 0 && b === 0 && c === z;
+};
+
 export const scenesState = (dir: string): ScenesState => {
   const p = readPkg(dir);
   const all = p ? deps(p) : {};
   const project = !!p && 'remotion' in all;
-  const missing = Object.keys(all).filter((n) => !existsSync(join(dir, 'node_modules', n, 'package.json')));
+  // Missing = not installed, or installed at a version the pin no longer takes (package.json moved to a newer kit).
+  const missing = Object.entries(all).filter(([n, want]) => {
+    const f = join(dir, 'node_modules', n, 'package.json');
+    if (!existsSync(f)) return true;
+    try { const v = JSON.parse(readFileSync(f, 'utf8')).version; return typeof v === 'string' && !satisfies(v, want); } catch { return true; }
+  }).map(([n]) => n);
   return {dir, project, installed: project && missing.length === 0, missing, browser: project && browserReady(dir), threeD: '@remotion/three' in all && 'three' in all, kit: KIT.every((k) => `@studio/${k}` in all)};
 };
 
@@ -194,11 +213,14 @@ export const ensureScenes = (dir: string, o: EnsureOpts): ScenesState => {
   let st = scenesState(dir);
   if (!st.project) throw new Error(`${dir}/package.json has no remotion dependency: not a Remotion project`);
   if (!st.installed) {
-    log(`installing the scenes project's packages (${st.missing.length} missing; one time, a minute or two)`);
+    log(`installing the scenes project's packages (${st.missing.length} missing or out of date: ${st.missing.slice(0, 4).join(', ')}${st.missing.length > 4 ? '…' : ''})`);
     if (!run(npm(), ['install', '--no-audit', '--no-fund'])) throw new Error(`npm install failed in ${dir}: run it there by hand to see why`);
+    const after = scenesState(dir).missing;
+    if (after.length) throw new Error(`npm install left ${after.join(', ')} missing or out of date in ${dir}: run npm install there by hand to see why`);
   }
-  // The kit's scenes load its fonts from public/fonts/video-core: copy them in once the kit is installed.
-  if (st.kit && existsSync(join(dir, 'node_modules', '@studio', 'video-core', 'package.json')) && !existsSync(join(dir, 'public', 'fonts', 'video-core'))) {
+  // The kit's scenes load its fonts from public/fonts/video-core: copy them in once the kit is installed, and again
+  // after an install (a newer kit can bring new fonts).
+  if (st.kit && existsSync(join(dir, 'node_modules', '@studio', 'video-core', 'package.json')) && (!st.installed || !existsSync(join(dir, 'public', 'fonts', 'video-core')))) {
     const ok = spawnSync(process.execPath, ['--input-type=module', '-e', "import('@studio/video-core/node').then((m) => m.copyFonts('public'))"], {cwd: dir, stdio: 'inherit'}).status === 0;
     log(ok ? 'copied the kit fonts into public/fonts/video-core' : 'could not copy the kit fonts: run copyFonts from @studio/video-core/node in the scenes project');
   }
