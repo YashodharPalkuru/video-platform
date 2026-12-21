@@ -1,4 +1,4 @@
-/** `vp studio launcher` and `vp studio service ...` (cli/studio.ts hands these over before it starts a studio). */
+/** `vp studio launcher`, `vp studio service ...` and `vp studio deploy` (cli/studio.ts hands these over before it starts a studio). */
 import {existsSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -6,6 +6,7 @@ import {addWorkspace, configFile} from '../src/studio/workspaces';
 import {homedir} from 'node:os';
 import {installService, serviceState, tellLauncher, uninstallService} from '../src/studio/service';
 import {runLauncher} from './studio-launcher';
+import {deploy} from '../src/studio/deploy';
 import {tailscaleInfo} from '../src/host/remote';
 import {spawnSync} from 'node:child_process';
 
@@ -15,6 +16,14 @@ if (args[0] === 'launcher') {
   if (opt('workspace')) addWorkspace(opt('workspace')!);
   runLauncher({node: process.execPath, vp: process.env.VP_BIN ?? fileURLToPath(new URL('./vp.mjs', import.meta.url)), port: Number(opt('port') ?? 4318),
     lan: a.includes('--lan'), remote: a.includes('--remote'), autostart: !a.includes('--no-autostart')});
+} else if (args[0] === 'deploy') {
+  // vp studio deploy [--wait <minutes>] [--restart] [--dir <platform copy>]: fast-forward and restart once the studio is idle.
+  const a = args.slice(1), opt = (n: string) => { const i = a.indexOf(`--${n}`); return i >= 0 ? a[i + 1] : undefined; };
+  const wait = opt('wait') !== undefined ? Number(opt('wait')) : undefined;
+  if (wait !== undefined && !(wait >= 0)) { console.error('vp studio deploy: --wait <minutes> (0 = do not wait)'); process.exit(1); }
+  const r = await deploy({dir: opt('dir') ?? dirname(dirname(fileURLToPath(import.meta.url))), waitMin: wait, restart: a.includes('--restart')});
+  console.log(r.ok ? r.message : `vp studio deploy: ${r.message}`);
+  process.exit(r.ok ? 0 : 1);
 } else if (args[0] === 'service') {
   // vp studio service <install|status|start|stop|uninstall>: the studio as this computer's background service.
   const a = args.slice(1), opt = (n: string) => { const i = a.indexOf(`--${n}`); return i >= 0 ? a[i + 1] : undefined; };

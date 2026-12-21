@@ -13,7 +13,27 @@ import type {ToolJob} from '../src/studio/api-types';
 import {writeJson} from '../src/studio/json';
 import {stopTree} from '../src/host/os';
 
-type Rec = Omit<ToolJob, 'log'> & {channel: string; args: string[]};
+type Rec = Omit<ToolJob, 'log'> & {channel: string; args: string[];
+  /** Set when the studio restarted under it (a deploy, a crash): resumedAs names the job that carried it on. */
+  interrupted?: boolean; resumedAs?: string; resumes?: number};
+
+/** Steps safe to start again on their own after a restart: they spend nothing and only make files again.
+    A scene render skips the scenes that run already finished (--since); a build or previews start over (minutes).
+    Never: the paid voice and music, painting (paid images), uploads, audits (they spend plan quota). */
+export const resumable = (args: string[]) => args[0] === 'explainer' && ['scenes', 'build', 'previews'].includes(args[1]);
+/** At most this many restarts in a row are resumed, so a job that itself brings the studio down is not run forever. */
+export const MAX_RESUMES = 3;
+/** A job left "running" longer ago than this is old news: it is marked stopped, not started again. */
+const RESUME_WITHIN_MS = 12 * 3600_000;
+/** The arguments the resumed run gets: a scene render skips the scenes finished since the first run started. */
+export const resumeArgs = (args: string[], firstStart: string) => {
+  if (args[1] !== 'scenes') return args;
+  const i = args.indexOf('--since');
+  const rest = i >= 0 ? [...args.slice(0, i), ...args.slice(i + 2)] : args;
+  return [...rest, '--since', i >= 0 ? args[i + 1] : firstStart];
+};
+/** old: the job the restart stopped; job: its new run; late: left over from long ago (marked stopped, nobody told). */
+export type Resumed = {old: ToolJob; job?: ToolJob; error?: string; late?: boolean};
 const MAX_LOG = 60;
 
 export class Tools {
@@ -44,7 +64,7 @@ export class Tools {
   }
   running(root: string, ch: Channel, slug: string, label: string) { return this.list(root, ch, slug).some((j) => j.label === label && (j.status === 'running' || j.status === 'queued')); }
 
-  start(o: {channel: string; root: string; ch: Channel; slug: string; label: string; args: string[]}): ToolJob {
+  start(o: {channel: string; root: string; ch: Channel; slug: string; label: string; args: string[]}, resumes?: number): ToolJob {
     if (this.running(o.root, o.ch, o.slug, o.label)) throw new Error(`${o.label} is already running`);
     // A build reads the frames, images, voice and music those jobs write: starting it mid-way built from half the files.
     if (o.args[0] === 'explainer' && o.args[1] === 'build') {
@@ -57,7 +77,7 @@ export class Tools {
     mkdirSync(d, {recursive: true});
     const id = `${o.slug}.${new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14)}-${Math.random().toString(36).slice(2, 6)}`;
     const shown = `vp ${o.args.join(' ')}`;
-    const rec: Rec = {id, channel: o.channel, slug: o.slug, label: o.label, command: shown, args: o.args, status: 'running', queuedAt: new Date().toISOString(), startedAt: new Date().toISOString()};
+    const rec: Rec = {id, channel: o.channel, slug: o.slug, label: o.label, command: shown, args: o.args, status: 'running', queuedAt: new Date().toISOString(), startedAt: new Date().toISOString(), ...(resumes ? {resumes} : {})};
     const f = join(d, `${id}.json`), logF = join(d, `${id}.log`);
     writeJson(f, rec);
     const child = spawn(process.execPath, [join(this.o.platform, 'cli', 'vp.mjs'), '--channel', o.root, ...o.args], {cwd: o.root, env: {...process.env, FORCE_COLOR: '0'}, stdio: ['ignore', 'pipe', 'pipe'],
@@ -76,6 +96,33 @@ export class Tools {
       if (j) this.o.onDone?.(j, o.root, o.ch);
     });
     return this.read(o.root, o.ch, id)!;
+  }
+  /** After a restart: every job a channel left "running" or "queued" died with the old studio. Each is marked stopped
+      (interrupted); the steps that are safe to run again (resumable) start again at once, the others wait for Retry.
+      Feeding steps (scene renders) go before a build, which refuses to start while they run. */
+  resume(o: {channel: string; root: string; ch: Channel; now?: Date}): Resumed[] {
+    const d = this.dir(o.root, o.ch), now = o.now ?? new Date();
+    if (!existsSync(d)) return [];
+    const left = readdirSync(d).filter((f) => f.endsWith('.json')).sort()
+      .map((f) => { try { return JSON.parse(readFileSync(join(d, f), 'utf8')) as Rec; } catch { return null; } })
+      .filter((r): r is Rec => !!r && (r.status === 'running' || r.status === 'queued') && !this.kids.has(r.id));
+    const out: Resumed[] = [];
+    const order = (r: Rec) => (r.args[1] === 'build' ? 1 : 0);
+    for (const r of left.sort((a, b) => order(a) - order(b))) {
+      const fresh = now.getTime() - Date.parse(r.startedAt ?? r.queuedAt) < RESUME_WITHIN_MS;
+      const again = fresh && resumable(r.args) && (r.resumes ?? 0) < MAX_RESUMES;
+      const stopped: Rec = {...r, status: 'stopped', code: null, endedAt: now.toISOString(), interrupted: true};
+      writeJson(join(d, `${r.id}.json`), stopped);
+      const old = this.read(o.root, o.ch, r.id)!;
+      if (!again) { out.push({old, ...(!fresh ? {late: true} : resumable(r.args) ? {error: `it was resumed ${MAX_RESUMES} times already`} : {})}); continue; }
+      try {
+        const first = (r.args.includes('--since') ? r.args[r.args.indexOf('--since') + 1] : r.startedAt) ?? now.toISOString();
+        const job = this.start({channel: o.channel, root: o.root, ch: o.ch, slug: r.slug, label: r.label, args: resumeArgs(r.args, first)}, (r.resumes ?? 0) + 1);
+        writeJson(join(d, `${r.id}.json`), {...stopped, resumedAs: job.id});
+        out.push({old, job});
+      } catch (e) { out.push({old, error: (e as Error).message}); }
+    }
+    return out;
   }
   /** Run a failed or stopped job again, the same step with the same arguments (the owner's click). */
   retry(o: {channel: string; root: string; ch: Channel; id: string}): ToolJob {

@@ -39,7 +39,7 @@ test('backup: first run creates the repository, backs up, prunes on Sundays only
   let made = false;
   const run: Run = (_c, args) => {
     calls.push(args);
-    if (args[0] === 'cat') return {status: made ? 0 : 1, stdout: '', stderr: 'no repo'};
+    if (args[0] === 'cat') return {status: made ? 0 : 10, stdout: '', stderr: 'Fatal: repository does not exist: unable to open config file'};
     if (args[0] === 'init') { made = true; return {status: 0, stdout: '', stderr: ''}; }
     if (args[0] === 'backup') return {status: 0, stdout: '{"message_type":"status"}\n{"message_type":"summary","snapshot_id":"abc123","files_new":3,"files_unmodified":2,"data_added":2048}\n', stderr: ''};
     return {status: 0, stdout: '', stderr: ''};
@@ -78,4 +78,28 @@ test('backup: summary parsing, prune day, the daily launchd job', () => {
   assert.match(p, /<string>store<\/string><string>backup<\/string>/);
   assert.match(p, /<key>Hour<\/key><integer>2<\/integer>/);
   assert.doesNotMatch(p, /PASSWORD/);
+});
+
+test('backup: a repository that is there but cannot be opened is retried and reported, never re-created', () => {
+  const d = store(), state = join(d, 'state.json');
+  const calls: string[] = [];
+  let waits = 0, cats = 0;
+  const flaky = (failures: number): Run => (_c, args) => {
+    calls.push(args[0]);
+    if (args[0] === 'cat') return ++cats <= failures ? {status: 1, stdout: '', stderr: 'Fatal: unable to open config file: operation not permitted'} : {status: 0, stdout: '', stderr: ''};
+    if (args[0] === 'backup') return {status: 0, stdout: '{"message_type":"summary","snapshot_id":"s1"}\n', stderr: ''};
+    return {status: 0, stdout: '', stderr: ''};
+  };
+  const env = {RESTIC_PASSWORD: 'x', VP_BACKUP_REPO: '/repo'}, now = new Date(2026, 11, 16, 2, 0), wait = () => { waits++; };
+  try {
+    // Drive still waking: the second try opens it.
+    const ok = backupNow(d, {run: flaky(1), env, now, state, wait});
+    assert.ok(ok.ok, ok.error); assert.equal(waits, 1); assert.deepEqual(calls, ['cat', 'cat', 'backup']);
+    // Never opens: the real reason, and no `restic init` over the existing repository.
+    calls.length = 0; waits = 0; cats = 0;
+    const bad = backupNow(d, {run: flaky(99), env, now, state, wait});
+    assert.equal(bad.ok, false); assert.equal(waits, 3);
+    assert.ok(!calls.includes('init'), 'an existing repository is never re-created');
+    assert.match(bad.error!, /could not open the backup repository: .*operation not permitted/);
+  } finally { rmSync(d, {recursive: true, force: true}); }
 });
