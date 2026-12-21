@@ -9,7 +9,7 @@
  */
 import {loadChannel} from './channel';
 import {platformPins, platformRoot} from '../src/scaffold/channel';
-import {ensureScenes, scenesDir, scenesState} from '../src/scaffold/scenes';
+import {ensureScenes, linkSceneMedia, scenesDir, scenesState} from '../src/scaffold/scenes';
 
 import {libraryScenes} from '../src/styles/scene-contract';
 
@@ -42,6 +42,8 @@ if (sub === 'status') {
   if (!s.installed || !s.browser) { console.log('\nnot ready: vp scenes setup'); process.exit(1); }
 } else if (sub === 'setup') {
   show(ensureScenes(dir, {platform: platformRoot(), threeD: argv.includes('--3d') || argv.includes('--kit'), kit: argv.includes('--kit') ? platformPins().vp_scope : undefined}));
+  const ch = loadChannel(), linked = linkSceneMedia(dir, ch.remotion.publicDir, (ch as unknown as {media?: {dir?: string}}).media?.dir ?? 'media');
+  if (linked !== 'none') console.log(`  media:     channel media ${linked} (shots use "media/<file>" in images/hero)`);
   console.log('ok: ready to render scenes');
 } else {
   console.error('usage: vp scenes [status] | vp scenes setup [--3d] [--kit]');

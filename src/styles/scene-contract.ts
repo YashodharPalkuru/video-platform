@@ -36,6 +36,10 @@ export const contractProblems = (scene: string, props: Record<string, unknown> |
   }
   const items = c.reads.items;
   if (typeof items === 'number' && items > 0 && !(Array.isArray(p.items) && p.items.length)) out.push(`${scene} shows its ${items > 1 ? `${items} demo items` : 'demo items'}: give props.items this video's list`);
+  // Demo numbers under this video's words: the shot sets the title but the scene still counts its built-in readings.
+  const values = c.reads.values, own = ['title', 'sub', 'label', 'items'].some((f) => p[f] !== undefined && p[f] !== '');
+  if (typeof values === 'number' && values > 0 && own && !(Array.isArray(p.values) ? p.values.length : p.values !== undefined && p.values !== ''))
+    out.push(`${scene} shows its demo numbers under this video's words: give props.values this video's ${values > 1 ? `${values} numbers` : 'number'}`);
   for (const k of Object.keys(p)) if (!COMMON.has(k) && !(k in c.reads)) out.push(`${scene} does not read props.${k} (it reads ${Object.keys(c.reads).join(', ') || 'no props'})`);
   return out;
 };

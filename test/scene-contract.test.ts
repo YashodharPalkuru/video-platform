@@ -25,6 +25,12 @@ test('an unknown scene names the style\'s real scenes; a prop the scene ignores 
   assert.ok(contractProblems('comic/big-word', {title: 'WOW', sub: 'x', label: 'chip', values: [3]}).some((x) => /does not read props.values/.test(x)));
 });
 
+test('a shot with its own words but no values is stopped: the scene would count its demo numbers', () => {
+  const p = contractProblems('swiss-grid/big-number', {title: 'Length of the bridge', sub: 'over the sea', label: 'km', items: ['a', 'b']});
+  assert.ok(p.some((x) => /demo numbers/.test(x)), p.join('\n'));
+  assert.ok(!contractProblems('swiss-grid/big-number', {title: 'Length of the bridge', sub: 'over the sea', label: 'km', items: ['a', 'b'], values: [21.8]}).some((x) => /demo numbers/.test(x)));
+});
+
 test('pace fills the line within half to 1.5x speed; lines the scene cannot fill are flagged', () => {
   const s = SCENE_CONTRACT['comic/big-word'].seconds; // 4.5 s
   assert.equal(paceFor('comic/big-word', s), 1);
