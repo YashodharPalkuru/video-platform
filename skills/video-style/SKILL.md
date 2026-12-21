@@ -218,6 +218,10 @@ scores 6 at most; a style with TODO left scores 6 at most.
    change, where). Offer a pick: make the changes now, make some (name them), or leave it.
 7. Changes that need drawing (a scene, a preview clip, a demo film) go to design-studio as scene requests, never into
    this repo's code. After changes, audit again (look and files) and show the new score.
+   Before a scene change merges, run design-studio's scene lint on it (`npm run lint:scenes <style>` in
+   packages/video; cut, overlapping and under-40 px text), then with `--stress latin` and `--stress telugu`, and
+   regenerate `src/styles/scene-fit-data.ts` (`node scripts/scene-fit.mjs <design-studio>/packages/video/out/lint`):
+   the shot check uses it to stop a title too long for its scene.
    A new scene that takes `images` or `hero` gets an entry in `src/styles/scene-media.ts` in the same change (what
    to fetch, `required` when it shows a placeholder without them), so the Media step fetches them for every video.
    Render new preview clips from design-studio's merged main, never from a branch or an older checkout, or the gallery

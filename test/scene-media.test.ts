@@ -31,3 +31,14 @@ test('every entry names a style in the library', () => {
   const lib = new Set(readdirSync(dir).filter((d) => existsSync(`${dir}/${d}/style.json`)).map((d) => JSON.parse(readFileSync(`${dir}/${d}/style.json`, 'utf8')).library?.style).filter(Boolean));
   for (const k of Object.keys(SCENE_MEDIA)) assert.ok(lib.has(k.split('/')[0]), `${k}: no style uses library style ${k.split('/')[0]}`);
 });
+
+test('a title longer than the scene takes fails the gate, in its own script', async () => {
+  const {fitLimit, fitProblems} = await import('../src/styles/scene-fit');
+  assert.equal(fitLimit('swiss-grid/grid-chapter', 'title', 'abc'), 18);
+  assert.equal(fitLimit('swiss-grid/grid-chapter', 'title', 'తెలుగు'), 15);
+  assert.equal(fitProblems('swiss-grid/grid-chapter', {title: 'The longest bridge over open sea'}).length, 1);
+  assert.equal(fitProblems('swiss-grid/grid-chapter', {title: 'The longest\nbridge at sea'}).length, 0);
+  assert.equal(fitProblems('orbit-view/range-line', {title: 'x'.repeat(60)}).length, 0);
+  const list = ShotList.parse({shots: [{id: 's1', line: 'x', scene: 's1-x', library: {scene: 'neon-sign/neon-title', props: {title: 'The longest bridge over open sea in all of India'}}}]});
+  assert.ok(shotProblems(list).some((m) => m.includes('runs off the frame')));
+});
