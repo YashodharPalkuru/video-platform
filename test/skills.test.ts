@@ -51,7 +51,7 @@ test('the explainer skill names every tool the video pipeline offers', () => {
   const skill = readFileSync(root + 'video-explainer/SKILL.md', 'utf8');
   const tools: [string, RegExp][] = [
     ['style pick', /vp explainer style <slug> --use/], ['style suggester', /--suggest/], ['guest styles', /guest/i],
-    ['shot intents', /`intent`/], ['shot cards', /vp shots list/], ['library scenes', /"library": \{"scene"/],
+    ['shot intents', /`intent`/], ['shot cards', /vp shots list/], ['library scenes', /"library": \{"scene"/], ['scene menu', /vp scenes list/],
     ['hero picture', /`hero`/], ['kit setup', /vp scenes setup --kit/], ['beat grid', /beat grid/],
     ['video-math', /WarpGrid/], ['video-geo 3D', /Surface3D/], ['physics', /PhysicsScene/], ['finish', /finish/], ['shot joins', /"join"/],
   ];

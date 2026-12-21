@@ -6,6 +6,7 @@
  */
 import {mediaMet, sceneMedia} from '../styles/scene-media';
 import {fitProblems} from '../styles/scene-fit';
+import {contractProblems} from '../styles/scene-contract';
 import {z} from 'zod';
 import {INTENT_IDS, type Intent} from '../styles/intents';
 
@@ -67,6 +68,10 @@ export const Shot = z.object({
       at: z.number().optional(), palette: z.record(z.string(), z.string()).optional(),
       /** The shot's hero object as a real or generated picture (e.g. images/chip.png): the scene grades it to the style. */
       hero: z.string().optional(),
+      /** Playback speed (0.5-1.5). Left out, vp explainer scenes sets the pace that fills the shot's line. */
+      pace: z.number().min(0.25).max(2).optional(),
+      /** Who the style's drawn people are: 'everyday' or 'epic' (myth and legend). */
+      cast: z.enum(['everyday', 'epic']).optional(),
     }).strict().optional(),
   }).strict().optional(),
   /** Reference images for the image prompt besides the picked look (e.g. the hero object's shape). */
@@ -124,7 +129,7 @@ export const shotProblems = (s: ShotList, exists: (rel: string) => boolean = () 
     if (ids.has(sh.id)) out.push(`shot ${sh.id}: id used twice`);
     ids.add(sh.id);
     for (const img of sh.scene ? [] : [sh.image, sh.reveal?.image]) if (img && img !== 'grid' && !img.startsWith('#') && !exists(img)) out.push(`shot ${sh.id}: ${img} does not exist yet`);
-    if (sh.library) for (const f of fitProblems(sh.library.scene, sh.library.props)) out.push(`shot ${sh.id}: ${f}`);
+    if (sh.library) for (const f of [...contractProblems(sh.library.scene, sh.library.props), ...fitProblems(sh.library.scene, sh.library.props)]) out.push(`shot ${sh.id}: ${f}`);
     { const m = sh.library && sceneMedia(sh.library.scene);
       if (m && m.need === 'required' && !mediaMet(m, sh.library?.props)) out.push(`shot ${sh.id}: ${sh.library!.scene} needs pictures in library.props.${m.prop} (${m.what}); without them it shows a placeholder (vp media wants)`); }
     if (sh.library && !sh.scene) out.push(`shot ${sh.id}: a library scene needs "scene" too (the frames folder name, e.g. "${sh.id}-${sh.library.scene.split('/')[1]}")`);
