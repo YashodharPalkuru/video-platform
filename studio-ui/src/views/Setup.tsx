@@ -9,7 +9,8 @@ import {errText, useStudio} from '../App';
 import {go, href} from '../route';
 import {Icon} from '../icons';
 import {Storage} from '../parts/Storage';
-import {agentOf, leadNote, MODEL_OPTIONS, type AgentKey} from '../parts/models';
+import {leadNote} from '../parts/models';
+import {CATALOGUE, FIRST_PICK, joinValue, modelsOf, PROVIDERS, splitValue, type Provider} from '../../../src/agents/catalogue';
 import {DICTATION_LANGS, getDictationLang, NO_SPEECH_HINT, setDictationLang, speechUsable} from '../parts/Dictation';
 
 type Job = 'chat' | 'research' | 'story' | 'critic' | 'quick';
@@ -20,9 +21,40 @@ const ROLES: {k: Job; label: string; hint: string}[] = [
   {k: 'critic', label: 'Second opinion', hint: 'Checks a story or shot list before you see it'},
   {k: 'quick', label: 'Quick asks', hint: 'Video names, channel drafts, talking about an idea'},
 ];
-const ACCOUNT: Record<AgentKey, 'claude' | 'codex' | 'agy' | undefined> = {claude: 'claude', codex: 'codex', agy: 'agy', gemini: undefined};
+const SPEED = {deep: 'deepest', balanced: 'balanced', fast: 'fastest'} as const;
+const providerOf = (id: Provider) => PROVIDERS.find((p) => p.id === id)!;
+/** The jobs whose model is on this company (quick unset = the lead's). */
+const usedBy = (m: Models, p: Provider) => [
+  ...ROLES.filter((r) => splitValue(r.k === 'quick' ? m.quick ?? m.chat : m[r.k]).provider === p).map((r) => r.label),
+  ...(m.images === p ? ['Images'] : []),
+];
 
-const SECTIONS = [['models', 'Models'], ['keys', 'Keys and accounts'], ['computer', 'This computer'], ['storage', 'Storage'], ['dictation', 'Talk instead of type'], ['phones', 'Phones and tablets']] as const;
+/** Company, then that company's model. `value` is the saved model value; '' = the lead's (quick asks) or nothing picked. */
+function ModelPicker({label, value, onPick, sameAsLead, placeholder}: {label: string; value: string; onPick: (v: string) => void; sameAsLead?: boolean; placeholder?: boolean}) {
+  const cur = value ? splitValue(value) : undefined;
+  const list = cur ? modelsOf(cur.provider) : [];
+  const known = cur && list.some((m) => m.id === cur.id);
+  return (
+    <span className="row picker">
+      <select className="pill" aria-label={`${label}: company`} value={cur?.provider ?? ''} onChange={(e) => {
+        const p = e.target.value as Provider | '';
+        if (!p) { if (sameAsLead) onPick(''); return; }
+        onPick(joinValue(p, FIRST_PICK[p]));
+      }}>
+        {sameAsLead ? <option value="">Same as the lead</option> : placeholder || !cur ? <option value="">Pick…</option> : null}
+        {PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+      </select>
+      {cur ? (
+        <select className="pill" aria-label={`${label}: model`} value={cur.id} onChange={(e) => onPick(joinValue(cur.provider, e.target.value))}>
+          {list.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+          {!known ? <option value={cur.id}>{cur.id}</option> : null}
+        </select>
+      ) : null}
+    </span>
+  );
+}
+
+const SECTIONS = [['models', 'Models and accounts'], ['computer', 'This computer'], ['storage', 'Storage'], ['dictation', 'Talk instead of type'], ['phones', 'Phones and tablets']] as const;
 type Sec = typeof SECTIONS[number][0];
 
 export function Setup({channel}: {channel?: string}) {
@@ -69,70 +101,102 @@ export function Setup({channel}: {channel?: string}) {
           {SECTIONS.map(([k, t]) => <a key={k} href={`#/_setup${channel ? `/${encodeURIComponent(channel)}` : ''}`} aria-current={sec === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setSec(k); localStorage.setItem('setup-section', k); }}>{t}</a>)}
         </nav>
         <div className="setup-body">
-          {!s && channel && (sec === 'models' || sec === 'keys') ? <section className="panel"><span className="muted"><span className="dot live" /> Loading…</span></section> : null}
+          {!s && channel && sec === 'models' ? <section className="panel"><span className="muted"><span className="dot live" /> Loading…</span></section> : null}
 
       {sec === 'models' ? (<>
-      {s ? (
+      {s ? (<>
         <section className="panel">
           <h2>Models for each job</h2>
-          <p className="muted" style={{margin: 0}}>Any job can run on Claude, ChatGPT (Codex) or Gemini (Antigravity), each on its own plan. A video keeps the lead it started with; new videos use the lead set here.</p>
+          <p className="muted" style={{margin: 0}}>Pick the company, then its model. You only sign in to the companies your jobs use. A video keeps the lead it started with; new videos use the lead set here.</p>
           <div className="kv">
             <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>One model for everything<span className="muted" style={{fontSize: 12}}>Sets every job below at once</span></span>
-            <select className="pill" aria-label="One model for everything" value="" onChange={(e) => { const v = e.target.value; if (v) saveModels({chat: v, research: v, story: v, critic: v, quick: undefined}); }}>
-              <option value="">Pick…</option>
-              {MODEL_OPTIONS.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
-            </select>
+            <ModelPicker label="One model for everything" value="" placeholder onPick={(v) => saveModels({chat: v, research: v, story: v, critic: v, quick: undefined})} />
           </div>
           {ROLES.map((r) => {
             const value = r.k === 'quick' ? s.models.quick ?? '' : s.models[r.k];
             const used = value || s.models.chat;
-            const acct = ACCOUNT[agentOf(used)];
-            const status = acct ? s.accounts[acct] : undefined;
-            const notReady = status !== undefined && !/^Signed in/.test(status);
-            const note = [r.k === 'chat' ? leadNote(used) : '', notReady ? `Not ready: ${status}` : ''].filter(Boolean).join(' ');
+            const prov = splitValue(used).provider;
+            const status = s.accounts[prov];
+            const notReady = !/^Signed in/.test(status);
+            const note = [r.k === 'chat' ? leadNote(used) : '', notReady ? `${providerOf(prov).label} is not ready: ${status}. See Accounts below.` : ''].filter(Boolean).join(' ');
             return (
               <div key={r.k} className="kv" style={{alignItems: 'flex-start'}}>
-                <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>{r.label}<span className="muted" style={{fontSize: 12}}>{r.hint}</span>
+                <span style={{display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0}}>{r.label}<span className="muted" style={{fontSize: 12}}>{r.hint}</span>
                   {note ? <span className={notReady ? 'err-text' : 'muted'} style={{fontSize: 12}}>{note}</span> : null}
                   {tests[r.k] ? <span className={tests[r.k]!.ok === false ? 'err-text' : 'muted'} style={{fontSize: 12}} aria-live="polite">{tests[r.k]!.text}</span> : null}
                 </span>
-                <span className="row" style={{gap: 6, alignItems: 'center', flexWrap: 'nowrap'}}>
-                  <select className="pill" style={{flex: 1, minWidth: 0}} aria-label={r.label} value={value} onChange={(e) => saveModels({[r.k]: e.target.value || undefined})}>
-                    {r.k === 'quick' ? <option value="">Same as the lead</option> : null}
-                    {MODEL_OPTIONS.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
-                    {value && !MODEL_OPTIONS.some((o) => o.v === value) ? <option value={value}>{value}</option> : null}
-                  </select>
+                <span className="row jobpick">
+                  <ModelPicker label={r.label} value={value} sameAsLead={r.k === 'quick'} onPick={(v) => saveModels({[r.k]: v || undefined})} />
                   <button className="btn sm ghost" aria-label={`Test ${r.label}`} disabled={tests[r.k]?.ok === undefined && !!tests[r.k]} onClick={() => void testJob(r.k, used)}>Test</button>
                 </span>
               </div>
             );
           })}
           <div className="kv">
-            <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>Images<span className="muted" style={{fontSize: 12}}>On your ChatGPT or Google plan</span></span>
+            <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>Images<span className="muted" style={{fontSize: 12}}>Painted by the company's own image tool, on your plan</span></span>
             <select className="pill" aria-label="Images" value={s.models.images} onChange={(e) => saveModels({images: e.target.value as Models['images']})}>
               <option value="codex">ChatGPT image (Codex)</option><option value="agy">Gemini image (Antigravity)</option>
             </select>
           </div>
           <div className="kv">
-            <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>Voice<span className="muted" style={{fontSize: 12}}>The channel's ElevenLabs voice; Claude offers 3 samples when this is empty</span></span>
+            <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>Voice<span className="muted" style={{fontSize: 12}}>The channel's ElevenLabs voice; the lead offers samples when this is empty</span></span>
             <select className="pill" disabled aria-label="Voice" title="Each video's Voice step picks it"><option>{s.models.voice ? `ElevenLabs · ${s.models.voice.name ?? s.models.voice.id}` : 'Picked in each video'}</option></select>
           </div>
         </section>
-      ) : null}
-      </>) : null}
 
-      {sec === 'keys' ? (<>
-      <ClaudeSignIn setup={setup} onChange={setSetup} />
-      <AiKeys />
-      {s ? (
         <section className="panel">
-          <h2>Keys and accounts</h2>
-          <div className="kv"><span>OpenAI / ChatGPT (Codex)</span><span className="muted">{s.accounts.codex}</span></div>
-          <div className="kv"><span>Google (Antigravity)</span><span className="muted">{s.accounts.agy}</span></div>
+          <h2>Accounts</h2>
+          <p className="muted" style={{margin: 0}}>Each company runs on your own plan by default, with no bill per message. Only the companies your jobs use need a sign-in.</p>
+          {PROVIDERS.map((p) => {
+            const by = usedBy(s.models, p.id);
+            const head = (
+              <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>
+                <b style={{fontWeight: 500}}>{p.label} <span className="muted" style={{fontWeight: 400}}>· {p.company}, through {p.cli}</span></b>
+                <span className="muted" style={{fontSize: 12}}>{by.length ? `Used by: ${by.join(', ')}` : 'Not used by any job: no sign-in needed'}</span>
+              </span>
+            );
+            const body = (<>
+              {p.id === 'claude' ? <ClaudeSignIn setup={setup} onChange={setSetup} bare />
+                : <div className="kv"><span>Account</span><span className={/^Signed in/.test(s.accounts[p.id]) ? 'muted' : by.length ? 'err-text' : 'muted'}>{s.accounts[p.id]}</span></div>}
+              <AiKeys only={p.keyId} bare />
+            </>);
+            return by.length ? (
+              <div key={p.id} className="acct">{head}{body}</div>
+            ) : (
+              <details key={p.id} className="acct"><summary style={{listStyle: 'none', cursor: 'pointer'}}>{head}<span className="muted" style={{fontSize: 12}}>Set up anyway ›</span></summary>{body}</details>
+            );
+          })}
+        </section>
+
+        <section className="panel">
+          <details>
+            <summary style={{cursor: 'pointer'}}><h2 style={{display: 'inline'}}>Model details</h2> <span className="muted">· what each model is for, its API price, and which jobs use it</span></summary>
+            <table className="t models-t" style={{marginTop: 12}}>
+              <thead><tr><th>Model</th><th>Good for</th><th>API price per 1M tokens</th><th>Used by</th></tr></thead>
+              <tbody>
+                {CATALOGUE.map((m) => {
+                  const by = ROLES.filter((r) => { const v = r.k === 'quick' ? s.models.quick ?? s.models.chat : s.models[r.k]; const x = splitValue(v); return x.provider === m.provider && x.id === m.id; }).map((r) => r.label);
+                  return (
+                    <tr key={`${m.provider}-${m.id}`} className={by.length ? 'sel' : undefined}>
+                      <td><span style={{display: 'flex', flexDirection: 'column'}}>{m.label}<span className="muted" style={{fontSize: 12}}>{providerOf(m.provider).label} · {SPEED[m.speed]}</span></span></td>
+                      <td>{m.note}</td>
+                      <td className="mono" style={{fontSize: 12}}>{m.price ? `$${m.price.input} in · $${m.price.output} out` : m.provider === 'claude' ? 'Claude Code reports it' : 'not published'}</td>
+                      <td>{by.join(', ') || <span className="muted">none</span>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <p className="muted" style={{fontSize: 12}}>API prices are what the same work would cost on an API key; on your plan it is not billed per use. Model lists checked 21 Dec 2026; what your plan offers can differ, and Test tells you.</p>
+          </details>
+        </section>
+
+        <section className="panel">
+          <h2>Other keys</h2>
           {s.keys.map((k) => <KeyRow key={k.name} channel={channel!} name={k.name} label={k.label} set={k.set} from={k.from} onSaved={(keys) => setS({...s, keys})} />)}
           <span className="muted" style={{fontSize: 12}}>Keys stay in the channel's .env on this computer and are never shown again after you add them.</span>
         </section>
-      ) : null}
+      </>) : null}
       </>) : null}
 
       {sec === 'computer' ? (<>
@@ -402,7 +466,7 @@ export function ChannelPage({channel}: {channel?: string}) {
 }
 
 /** Plan or API key for Claude, ChatGPT and Gemini, for the whole studio. The plan is the default: no bill per use. */
-function AiKeys() {
+function AiKeys({only, bare}: {only?: AiKeyInfo['id']; bare?: boolean} = {}) {
   const {toast} = useStudio();
   const [list, setList] = useState<AiKeyInfo[] | null>(null);
   const [open, setOpen] = useState<AiKeyInfo['id'] | null>(null);
@@ -420,11 +484,12 @@ function AiKeys() {
     if (!confirm(`Forget the ${p.label} API key? ${p.label} goes back to your plan.`)) return;
     try { setList((await api.removeAiKey(p.id)).providers); } catch (e) { toast(errText(e), true); }
   };
+  const Wrap = bare ? 'div' : 'section';
   return (
-    <section className="panel">
-      <h2>Plan or API key</h2>
-      <p className="muted" style={{margin: 0}}>Each AI runs on your own plan by default, with no bill per message. Choose API key to run it on a key instead: you pay the company for every use, and long video chats add up.</p>
-      {!list ? <span className="muted">Checking…</span> : list.map((p) => (
+    <Wrap className={bare ? undefined : 'panel'} style={bare ? {display: 'flex', flexDirection: 'column', gap: 8} : undefined}>
+      {bare ? null : <><h2>Plan or API key</h2>
+      <p className="muted" style={{margin: 0}}>Each AI runs on your own plan by default, with no bill per message. Choose API key to run it on a key instead: you pay the company for every use, and long video chats add up.</p></>}
+      {!list ? <span className="muted">Checking…</span> : list.filter((p) => !only || p.id === only).map((p) => (
         <div key={p.id} style={{display: 'flex', flexDirection: 'column', gap: 8}}>
           <div className="kv">
             <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>{p.label}<span className="muted" style={{fontSize: 12}}>{p.mode === 'key' ? 'API key · billed per use' : p.plan}{p.keySet && p.mode === 'plan' ? ' · a key is saved' : ''}</span></span>
@@ -446,13 +511,13 @@ function AiKeys() {
           ) : null}
         </div>
       ))}
-      <span className="muted" style={{fontSize: 12}}>Keys stay in this workspace's .studio/keys.env on the studio computer, readable only by you, and are never shown again.</span>
-    </section>
+      {bare ? null : <span className="muted" style={{fontSize: 12}}>Keys stay in this workspace's .studio/keys.env on the studio computer, readable only by you, and are never shown again.</span>}
+    </Wrap>
   );
 }
 
 /** Claude, for the whole studio (not per channel): Claude Code's own sign-in, on your Claude plan. */
-function ClaudeSignIn({setup, onChange}: {setup: SetupInfo | null; onChange: (s: SetupInfo) => void}) {
+function ClaudeSignIn({setup, onChange, bare}: {setup: SetupInfo | null; onChange: (s: SetupInfo) => void; bare?: boolean}) {
   const {toast} = useStudio();
   const [waiting, setWaiting] = useState(false);
   const inst = setup?.checks.find((c) => c.id === 'claude');
@@ -466,14 +531,17 @@ function ClaudeSignIn({setup, onChange}: {setup: SetupInfo | null; onChange: (s:
     } catch (e) { toast(errText(e), true); }
     setWaiting(false);
   };
-  return (
-    <section className="panel">
-      <h2>Claude</h2>
-      <p className="muted" style={{margin: 0}}>The studio's chat runs on Claude Code with your Claude plan, so there is no per-message bill.</p>
+  const row = (
       <div className="kv">
         <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>Claude account<span className="muted" style={{fontSize: 12}}>{!setup ? 'Checking…' : !inst?.ok ? 'Claude Code is not installed: press Install everything on the studio setup page' : login?.ok ? login.detail : waiting ? 'A Terminal window opened on the studio computer: sign in in the browser it opens' : 'Not signed in'}</span></span>
         {setup && inst?.ok && !login?.ok ? <button className="btn sm" disabled={waiting} onClick={signIn}>{waiting ? 'Waiting for sign-in…' : 'Sign in to Claude'}</button> : setup && login?.ok ? <span className="muted">Signed in</span> : null}
-      </div>
+      </div>);
+  if (bare) return row;
+  return (
+    <section className="panel">
+      <h2>Claude</h2>
+      <p className="muted" style={{margin: 0}}>The studio runs Claude Code with your Claude plan, so there is no per-message bill.</p>
+      {row}
     </section>
   );
 }

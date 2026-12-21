@@ -31,7 +31,7 @@ const write = (ws: string, v: Record<string, string>) => {
   mkdirSync(dirname(f), {recursive: true});
   // .studio holds this computer's programs and keys: never part of a repo, even if the workspace is one.
   const ign = join(dirname(f), '.gitignore'); if (!existsSync(ign)) writeFileSync(ign, '*\n');
-  writeFileSync(f, `# The studio's AI keys (Setup › Keys and accounts). Owner-only; never committed.\n${Object.entries(v).map(([k, x]) => `${k}=${x}`).join('\n')}\n`, {mode: 0o600});
+  writeFileSync(f, `# The studio's AI keys (Setup › Models and accounts). Owner-only; never committed.\n${Object.entries(v).map(([k, x]) => `${k}=${x}`).join('\n')}\n`, {mode: 0o600});
   chmodSync(f, 0o600);
 };
 

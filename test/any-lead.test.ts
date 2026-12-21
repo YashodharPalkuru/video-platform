@@ -152,3 +152,18 @@ test('an unnamed Codex model is priced from ~/.codex/config.toml; the lead waits
   const p = directorPrompt({slug: 'mw', videosDir: 'videos', outDir: 'out', platform: '/p', vp: 'vp', text: 'hi', first: true, now: 'now', files: []});
   assert.match(p, /run them in the foreground and wait for the answer/);
 });
+
+test('Setup catalogue: a saved value splits into company + model and back; every model value is valid', async () => {
+  const {CATALOGUE, joinValue, splitValue} = await import('../src/agents/catalogue');
+  const {Explainer} = await import('../src/explainer/config');
+  assert.deepEqual(splitValue('opus'), {provider: 'claude', id: 'opus'});
+  assert.deepEqual(splitValue('codex'), {provider: 'codex', id: 'default'});
+  assert.deepEqual(splitValue('agy:gemini-4-neon'), {provider: 'agy', id: 'gemini-4-neon'});
+  assert.deepEqual(splitValue(undefined), {provider: 'claude', id: 'account'});
+  for (const m of CATALOGUE) {
+    const v = joinValue(m.provider, m.id);
+    assert.deepEqual(splitValue(v), {provider: m.provider, id: m.id}, v);
+    assert.ok(Explainer.safeParse({chat: v}).success, `${v} saves`);
+  }
+  assert.ok(CATALOGUE.find((m) => m.id === 'gpt-6.2-sol')?.price, 'priced from prices.ts');
+});

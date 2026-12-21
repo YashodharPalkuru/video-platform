@@ -106,7 +106,7 @@ const loadWs = (): {dir: string; ws: Workspace; lone: boolean} => {
 };
 const loaded = loadWs();
 const WS_DIR = loaded.dir;
-// Plan or API key per AI company (Setup › Keys and accounts): every tool the studio starts inherits the choice.
+// Plan or API key per AI company (Setup › Models and accounts): every tool the studio starts inherits the choice.
 applyAiKeys(WS_DIR);
 let WS = loaded.ws;
 const PLATFORM = WS.platform ? abs(WS_DIR, WS.platform) : PKG;
@@ -223,7 +223,7 @@ const LEAD_RE = /^((claude|codex|agy|gemini):)?\w[\w.\-[\]]*$/;
 /** Is this agent installed and signed in? Checked at most once a minute (the check runs the CLI). */
 const agentSeen = new Map<AgentId, {at: number; ok: boolean; label: string; login: string}>();
 const agentReady = (id: AgentId) => {
-  if (id === 'claude') { const st = claudeNow(); return {ok: !!(st.available && st.signedIn), label: 'Claude', login: 'Setup › Keys and accounts › Sign in to Claude'}; }
+  if (id === 'claude') { const st = claudeNow(); return {ok: !!(st.available && st.signedIn), label: 'Claude', login: 'Setup › Models and accounts › Sign in to Claude'}; }
   const was = agentSeen.get(id);
   if (was && Date.now() - was.at < 60_000) return was;
   const st = agentStatus(id, WS_DIR);

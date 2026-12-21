@@ -180,5 +180,5 @@ export type StyleDetail = StyleSummary & {spec: Style; text: string; clips: stri
 /** POST /api/styles/suggest {topic}: base styles ranked, the top ones with a reason; guest styles that fit a part of it. */
 export type StyleSuggestions = {base: {id: string; score: number; why: string}[]; guests: {id: string; need: string; why: string}[]};
 
-/** Setup › Keys and accounts: plan or API key for each AI company (never the key itself). */
+/** Setup › Models and accounts: plan or API key for each AI company (never the key itself). */
 export type AiKeyInfo = {id: 'anthropic' | 'openai' | 'google'; label: string; plan: string; console: string; mode: 'plan' | 'key'; keySet: boolean};
