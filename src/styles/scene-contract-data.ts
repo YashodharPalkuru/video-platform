@@ -697,7 +697,7 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "title": "CONTACT",
    "sub": "Unknown return, north-east",
    "label": "SWEEP 3",
-   "values": 3
+   "values": 0
   }
  },
  "dark-report/date-stamp": {
