@@ -27,6 +27,8 @@ try { const s = JSON.parse(readFileSync(join(ROOT, ch.paths.out, 'studio', 'chat
 const PLATFORM = [fileURLToPath(new URL('..', import.meta.url)), fileURLToPath(new URL('../..', import.meta.url))].find((d) => existsSync(join(d, 'cli', 'vp.mjs')));
 if (!PLATFORM) die('cannot find cli/vp.mjs');
 const vp = `${process.execPath} ${join(PLATFORM!, 'cli', 'vp.mjs')}`;
+// The harness splits --vp on spaces: say so plainly rather than hand it a broken command.
+if (/\s/.test(process.execPath) || /\s/.test(PLATFORM!)) die(`the harness cannot run vp from a path with spaces (${process.execPath}, ${PLATFORM}): move it to a folder without spaces`);
 let argv: string[] = [];
 try { argv = harnessArgv({cmd: h!.cmd, step, slug, lead, channel: ROOT, vp}); } catch (e) { die((e as Error).message); }
 console.log(`harness ${step} on ${lead}: ${argv.join(' ')}`);
