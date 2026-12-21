@@ -235,3 +235,13 @@ test('agy: a denied command is named even when agy reports its own error; read-o
   const s = JSON.parse(adapter('agy').args({prompt: 'p', addDirs: []}).at(-1)!).permissions.allow;
   assert.ok(s.includes('command(rg)') && s.includes('command(jq)'));
 });
+
+test('vp qa <slug> finds an explainer\'s render (no storyboard.json)', () => {
+  const root = join(mkdtempSync(join(tmpdir(), 'vp-qa-')), 'chan');
+  writeChannel(root, renderChannel({name: 'Kitchen Physics', handle: '@kitchenphysics', languages: ['en']}, repo));
+  mkdirSync(join(root, 'videos', 'tea'), {recursive: true});
+  writeFileSync(join(root, 'videos', 'tea', 'shots.json'), '{"shots": []}');
+  const r = spawnSync(process.execPath, [VP, '--channel', root, 'qa', 'tea', '--json'], {encoding: 'utf8'});
+  assert.doesNotMatch(r.stderr + r.stdout, /storyboard\.json/, r.stderr);
+  assert.match(r.stdout + r.stderr, /tea-en\.mp4|no video/);
+});
