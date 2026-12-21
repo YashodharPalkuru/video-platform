@@ -40,3 +40,6 @@ export const harnessRule = (steps: readonly string[]) => {
 
 /** The lead's rule when it has the harness tools (explainer.harness.lead). */
 export const HARNESS_TOOLS_RULE = 'You also have the harness tools (MCP server "vp"): use them for vp work where one fits, instead of running vp in a shell: video_status, video_read and video_write, video_check, shot_cards and shot_card, style_list and style_suggest, library_scenes, voices_list, helper, qa, and vp_run for any other vp command. Read channel_lessons at the start, memory_recall before a pick, and memory_propose a lesson when the owner teaches one. Every call is traced. Long steps stay run blocks to the studio, and paid or outward steps stay the owner\'s click.';
+
+/** The harness's environment for this channel: its store (local = the harness's own default in the channel folder). */
+export const harnessEnv = (h: {store?: string}): Record<string, string> => (h.store && h.store !== 'local' ? {HARNESS_STORE: h.store} : {});

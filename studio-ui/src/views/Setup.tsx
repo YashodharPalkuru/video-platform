@@ -561,7 +561,9 @@ function HarnessTrialPanel({value, onSave}: {value?: HarnessTrial; onSave: (h: H
   // A list kept as a list (a path with spaces); otherwise the typed text.
   const cmdValue = (): HarnessTrial['cmd'] => (Array.isArray(value?.cmd) && shown(value?.cmd) === cmd.trim() ? value!.cmd : cmd.trim());
   const lead = !!value?.lead;
-  const save = (next: HarnessTrial['steps'], nextLead = lead) => onSave((next.length || nextLead) && cmd.trim() ? {cmd: cmdValue(), steps: next, lead: nextLead} : null);
+  const store = value?.store ?? 'local';
+  const [table, setTable] = useState(store.startsWith('dynamo:') ? store.slice(7) : '');
+  const save = (next: HarnessTrial['steps'], nextLead = lead, nextStore = store) => onSave((next.length || nextLead) && cmd.trim() ? {cmd: cmdValue(), steps: next, lead: nextLead, store: nextStore} : null);
   return (
     <section className="panel">
       <h2>Harness trial</h2>
@@ -577,6 +579,17 @@ function HarnessTrialPanel({value, onSave}: {value?: HarnessTrial; onSave: (h: H
           <input type="checkbox" disabled={!cmd.trim()} checked={lead} onChange={(e) => save(steps, e.target.checked)} />
           Harness tools for the lead
         </label>
+      </div>
+      <div className="kv">
+        <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>Storage<span className="muted" style={{fontSize: 12}}>Lessons, approvals and jobs. Cloud = a DynamoDB table (table or table@region); needs AWS sign-in on this computer</span></span>
+        <span className="row" style={{gap: 8}}>
+          <select className="pill" aria-label="Harness storage" disabled={!(steps.length || lead)} value={store === 'local' ? 'local' : 'cloud'}
+            onChange={(e) => { if (e.target.value === 'local') save(steps, lead, 'local'); else if (table.trim()) save(steps, lead, `dynamo:${table.trim()}`); else setTable(' '); }}>
+            <option value="local">This computer (files)</option><option value="cloud">Cloud (DynamoDB)</option>
+          </select>
+          {store !== 'local' || table ? <input className="input" style={{width: 200}} aria-label="DynamoDB table" placeholder="studio-harness@ap-south-1" value={table.trim()}
+            onChange={(e) => setTable(e.target.value)} onBlur={() => { if (table.trim() && `dynamo:${table.trim()}` !== store) save(steps, lead, `dynamo:${table.trim()}`); }} /> : null}
+        </span>
       </div>
       <div className="kv">
         <span>Steps</span>
