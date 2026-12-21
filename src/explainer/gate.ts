@@ -20,6 +20,7 @@ export const explainerGate = (videoDir: string): string[] => {
   } catch (e) { out.push(`explainer: shots.json is invalid (${(e as Error).message.split('\n')[0]})`); }
   let review: unknown;
   try { review = JSON.parse(readFileSync(join(videoDir, 'picks.json'), 'utf8')).review; } catch { /* no picks */ }
+  try { if (JSON.parse(readFileSync(join(videoDir, 'voice', 'voice.json'), 'utf8')).draft) out.push('explainer: the voice is the free Mac draft voice (testing only; its licence is non-commercial): pick a real voice at the Voice step first'); } catch { /* no voice yet */ }
   if (!review) out.push('explainer: the owner has not approved the review yet (pick "approve" at the Review step in the studio)');
   return out;
 };

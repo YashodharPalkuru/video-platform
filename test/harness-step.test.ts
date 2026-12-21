@@ -11,6 +11,8 @@ import {directorPrompt, parseDirector} from '../src/studio/director';
 import {harnessArgv, harnessCmd, harnessEnv, harnessRule, leadEngine} from '../src/explainer/harness-step';
 import {Explainer} from '../src/explainer/config';
 import {adapter, priceFor} from '../src/agents';
+import {spanAlignment, shotTimes} from '../src/explainer/timing';
+import {explainerGate} from '../src/explainer/gate';
 import {harnessAttach} from '../cli/harness-attach';
 import {StudioChat, type Ctx} from '../cli/studio-chat';
 import {loadChannelAt} from '../src/studio/channels';
@@ -195,4 +197,20 @@ test('the harness store: local by default, DynamoDB by setting', () => {
 test('Antigravity\'s Helium model is priced (same as Hydrogen)', () => {
   assert.ok(priceFor('gemini-helium'));
   assert.deepEqual(priceFor('gemini-helium'), priceFor('gemini-4-hydrogen'));
+});
+
+test('draft voice: each line keeps its own span, so shot times are exact', () => {
+  const al = spanAlignment(['Heat moves.', 'Water spins.'], [[0, 1.1], [1.1, 2.5]]);
+  assert.equal(al.characters.join(''), 'Heat moves. Water spins.');
+  const t = shotTimes(al, [{id: 'a', line: 'Heat moves.'}, {id: 'b', line: 'Water spins.'}] as never);
+  assert.deepEqual(t, [['a', 0, 1.1], ['b', 1.1, 2.5]]);
+});
+
+test('a draft voice can never be published', () => {
+  const d = mkdtempSync(join(tmpdir(), 'vp-gate-'));
+  mkdirSync(join(d, 'voice'), {recursive: true});
+  writeFileSync(join(d, 'voice', 'voice.json'), JSON.stringify({voice: 'draft:Evan', draft: true}));
+  assert.ok(explainerGate(d).some((x) => /draft voice/.test(x)));
+  writeFileSync(join(d, 'voice', 'voice.json'), JSON.stringify({voice: 'abcdefghijkl'}));
+  assert.ok(!explainerGate(d).some((x) => /draft voice/.test(x)));
 });

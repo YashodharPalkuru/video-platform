@@ -432,6 +432,8 @@ const pickedVoice = (root: string, f: ReturnType<typeof files>) => {
   return typeof id === 'string' && /^[A-Za-z0-9]{10,40}$/.test(id) ? {name: String(p?.title ?? 'the same voice'), id} : undefined;
 };
 const FULL = 60_000;
+/** The Voice pick's free option: the Mac's own voice (vp explainer voice --draft), for testing only. */
+const DRAFT_VOICE = 'mac-draft';
 /** The long steps the studio runs as jobs: the owner's buttons and Claude's run blocks. */
 const runsOf = (slug: string, only?: string): Record<RunTool, {label: string; args: string[]}> => ({
   build: {label: 'Build the video', args: ['explainer', 'build', slug]},
@@ -696,7 +698,10 @@ const pick = (c: Ctx, msgId: string, blockIndex: number, optionId: string) => {
     const job = tools.start({...c, label: 'Make music', args: ['explainer', 'music', c.slug, '--make', o.music, '--confirm']});
     extra = `The studio is making this track with ElevenLabs Music now (job ${job.id}); it becomes the soundtrack when done. Meanwhile do what does not need it.`;
   }
-  if (o.voice) {
+  if (o.voice === DRAFT_VOICE) {
+    const job = tools.start({...c, label: 'Draft voice', args: ['explainer', 'voice', c.slug, '--draft']});
+    extra = `The studio is making the free draft voice (this Mac's own voice, for testing only; it can never be published) now (job ${job.id}); you will hear when it is done. Meanwhile do what does not need it.`;
+  } else if (o.voice) {
     const job = tools.start({...c, label: 'Full voice', args: ['explainer', 'voice', c.slug, '--voice', o.voice, '--confirm']});
     extra = `The studio is making the full voice with this voice now (job ${job.id}); you will hear when it is done. Meanwhile do what does not need it.`;
   }
