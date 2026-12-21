@@ -1,0 +1,39 @@
+/**
+ * The pictures each library scene needs (design-studio video-core/styles), so the pipeline fetches them instead of
+ * letting a scene fall back to a drawn stand-in. Keys are library ids `<style>/<scene>` (`<style>/*` for every scene of
+ * a style). `required`: without them the scene shows a placeholder, so the upload gate stops the video. `better`: the
+ * scene draws its own fallback, but a finished video gives it the pictures. The Media step reads this
+ * (`vp media wants <video>`) and adds each one to the shot list. A new design-studio scene that takes `images` or
+ * `hero` gets an entry here in the same change.
+ */
+export type SceneMedia = {prop: 'images' | 'hero'; what: string; need: 'required' | 'better'; min?: number};
+
+export const SCENE_MEDIA: Record<string, SceneMedia> = {
+  'archive-table/*': {prop: 'images', need: 'required', min: 2, what: 'archive scans of the subject (photographs, documents, plates), public domain, 2 to 6'},
+  'archive-table/photo-slide': {prop: 'images', need: 'required', what: 'archive photographs, one per item named'},
+  'dark-report/slow-push-quote': {prop: 'images', need: 'required', what: 'a photo of the person or place the quote is about (black and white is fine)'},
+  'dark-report/date-stamp': {prop: 'images', need: 'better', what: 'a photo of the place in that year'},
+  'orbit-view/imagery-dive': {prop: 'images', need: 'required', min: 3, what: 'the same place at 3 or 4 zoom levels, each about 4x closer, centred on one point (public-domain imagery from orbit)'},
+  'orbit-view/zoom-to-site': {prop: 'images', need: 'better', what: 'an image of the site from orbit, centred on it (closest last)'},
+  'heat-vision/heat-reveal': {prop: 'hero', need: 'better', what: 'a photo of the scene the heat is shown on (hot spots placed in values)'},
+  'heat-vision/heat-compare': {prop: 'images', need: 'better', what: 'two photos, left and right, of the things compared'},
+  'manga-action/*': {prop: 'images', need: 'better', what: 'one character drawn the same way in each pose: ready, windup, release, follow, sit, face'},
+  'history-comic/*': {prop: 'images', need: 'better', what: 'two puppet bodies (2:3 cut-outs, no arms), then arm pieces if wanted'},
+  'cheriyal-scroll/*': {prop: 'images', need: 'better', what: 'painted panels, one per panel of the story'},
+  'crayon-book/*': {prop: 'images', need: 'better', what: 'picture-book drawings: the child, then the big animal'},
+  'shadow-puppet/*': {prop: 'images', need: 'better', what: 'painted leather puppets: hero, ally, foe'},
+  'circuit-flow/chip-zoom': {prop: 'hero', need: 'better', what: 'a cut-out of the chip or board'},
+  'sketch-note/*': {prop: 'hero', need: 'better', what: 'a cut-out of the object the doodle shows'},
+  'swiss-grid/grid-chapter': {prop: 'hero', need: 'better', what: 'a photo for the chapter, black and white'},
+  'swiss-grid/big-number': {prop: 'hero', need: 'better', what: 'a photo of the thing counted'},
+};
+
+/** What a library scene (`<style>/<scene>`) needs, if anything: its own entry first, then its style's `*`. */
+export const sceneMedia = (scene: string): SceneMedia | undefined => SCENE_MEDIA[scene] ?? SCENE_MEDIA[`${scene.split('/')[0]}/*`];
+
+/** How many of the pictures a scene needs its props give (0 when none). */
+export const mediaGiven = (m: SceneMedia, props: {images?: string[]; hero?: string} | undefined): number =>
+  m.prop === 'hero' ? (props?.hero || props?.images?.length ? 1 : 0) : (props?.images?.length ?? (props?.hero ? 1 : 0));
+
+/** True when the props carry enough pictures for the scene. */
+export const mediaMet = (m: SceneMedia, props: {images?: string[]; hero?: string} | undefined) => mediaGiven(m, props) >= (m.min ?? 1);

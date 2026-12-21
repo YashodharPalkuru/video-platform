@@ -24,6 +24,8 @@ Read the script line by line (one line = one scene, ids from `beats.md`). For ev
 ]}
 ```
 
+**The style's scenes come first.** When the video has a style (`style.json`), run `npx vp media wants <slug>`: it lists every scene of the style (and every library shot already in `shots.json`) that takes real pictures, what each needs, and whether it has them (`NEED` = required, the upload gate stops the video without them; `want` = the scene draws a stand-in without them, but a finished video gives it the pictures). Add one shot per line it prints, `need` set to its words, before the script's own shots. When Visuals places the scene, the picks go into the shot's `library.props.images` (or `hero`). Run it again after the storyboard: every line should read `ok`.
+
 Kinds: `photo` (object, place, document), `screenshot` (a real page or screen), `cutout` (an object or portrait as a sticker), `footage` (a few seconds of b-roll), `artwork` (a painting or engraving), `map`. Aim for 50-70% of scenes, at least one per section, and at least two cutouts. Write the `need` from the line itself ("the NIST page announcing the three standards", not "NIST"). Several scenes about one thing still get different pictures: the outside of the machine, its chip, the lab, the person who built it, the page that announced it. Quality matters more than run cost: search properly for every shot.
 
 ## 2. Find

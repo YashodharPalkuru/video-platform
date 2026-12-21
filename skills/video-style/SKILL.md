@@ -218,6 +218,8 @@ scores 6 at most; a style with TODO left scores 6 at most.
    change, where). Offer a pick: make the changes now, make some (name them), or leave it.
 7. Changes that need drawing (a scene, a preview clip, a demo film) go to design-studio as scene requests, never into
    this repo's code. After changes, audit again (look and files) and show the new score.
+   A new scene that takes `images` or `hero` gets an entry in `src/styles/scene-media.ts` in the same change (what
+   to fetch, `required` when it shows a placeholder without them), so the Media step fetches them for every video.
    Render new preview clips from design-studio's merged main, never from a branch or an older checkout, or the gallery
    shows code that is not live. A re-review never lowers the recorded score while the frames only gained: raise the
    areas that improved, keep the rest, and say in the note which fault from the table was fixed.
