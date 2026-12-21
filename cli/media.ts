@@ -45,6 +45,9 @@ const publicDir = resolve(ch.remotion.publicDir);
 const cfg = (ch as unknown as {media: {dir: string; providers: ProviderId[]; limit: number}}).media;
 const dir = join(publicDir, cfg.dir);
 const lastSearch = join(dir, '.last-search.json');
+/** Every hit of recent searches by provider:id, so `vp media get provider:id` works after a later search too. */
+const seenHits = join(dir, '.search-hits.json');
+const readSeen = (): Record<string, Hit> => { try { return JSON.parse(readFileSync(seenHits, 'utf8')); } catch { return {}; } };
 const recordPath = (file: string) => join(dir, basename(file, extname(file)) + '.json');
 const slug = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').slice(0, 60) || 'media';
 const sha = (f: string) => createHash('sha256').update(readFileSync(f)).digest('hex');
@@ -83,6 +86,8 @@ async function main() {
       const kind = (opt('kind') ?? 'photo') as 'photo' | 'video';
       const r = await search(q, providers, {kind, limit: Number(opt('limit') ?? cfg.limit)});
       mkdirSync(dir, {recursive: true}); writeFileSync(lastSearch, JSON.stringify({q, kind, at: now(), hits: r.hits}, null, 2));
+      const seen = {...readSeen(), ...Object.fromEntries(r.hits.map((h) => [`${h.provider}:${h.id}`, h]))};
+      writeFileSync(seenHits, JSON.stringify(Object.fromEntries(Object.entries(seen).slice(-600))));
       if (json) { console.log(JSON.stringify(r, null, 2)); break; }
       r.hits.forEach((h, i) => { const v = classify({licence: h.licence}); console.log(`${String(i + 1).padStart(2)}  ${h.provider}:${h.id}  ${v.status === 'ok' ? '' : `[${v.status}] `}${h.title.slice(0, 70)}${h.author ? ` · ${h.author.slice(0, 30)}` : ''}  (${h.licence}${h.width ? `, ${h.width}x${h.height}` : ''})\n    ${h.page}`); });
       for (const s of r.skipped) console.log(`skipped ${s.provider}: ${s.reason}`);
@@ -93,10 +98,12 @@ async function main() {
 
     case 'get': {
       const ref = positional[0] ?? fail('usage: vp media get <n|provider:id> [--as name]');
-      if (!existsSync(lastSearch)) fail('no search yet: vp media search "<query>"');
-      const hits: Hit[] = JSON.parse(readFileSync(lastSearch, 'utf8')).hits;
-      const hit = /^\d+$/.test(ref) ? hits[Number(ref) - 1] : hits.find((h) => `${h.provider}:${h.id}` === ref);
-      if (!hit) return fail(`no hit ${ref} in the last search`);
+      const byRow = /^\d+$/.test(ref);
+      if (!existsSync(lastSearch) && (byRow || !existsSync(seenHits))) fail('no search yet: vp media search "<query>"');
+      const hits: Hit[] = existsSync(lastSearch) ? JSON.parse(readFileSync(lastSearch, 'utf8')).hits : [];
+      // A row number is from the last search; provider:id is any hit of a recent search.
+      const hit = byRow ? hits[Number(ref) - 1] : hits.find((h) => `${h.provider}:${h.id}` === ref) ?? readSeen()[ref];
+      if (!hit) return fail(byRow ? `no row ${ref} in the last search (${hits.length} hits)` : `no hit ${ref} in recent searches: search for it again, then vp media get ${ref}`);
       const v = classify({licence: hit.licence});
       if (v.status === 'block') fail(`refusing ${hit.provider}:${hit.id}: ${v.reasons.join('; ')}`, 1);
       const ext = (extname(new URL(hit.download).pathname) || (hit.kind === 'video' ? '.mp4' : '.jpg')).toLowerCase();

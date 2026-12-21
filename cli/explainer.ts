@@ -55,7 +55,7 @@ import {analyseBeats} from '../src/beats/run';
 import {snapCuts, onBeatShare, type BeatGrid} from '../src/beats/grid';
 import {agentBin} from '../src/agents/setup';
 import {platformRoot} from '../src/scaffold/channel';
-import {browserReady, ensureScenes, scenesDir} from '../src/scaffold/scenes';
+import {browserReady, ensureScenes, linkSceneMedia, scenesDir} from '../src/scaffold/scenes';
 import {RUNTIME_MARK} from '../src/store/runtime';
 
 const argv = process.argv.slice(2);
@@ -355,6 +355,9 @@ switch (sub) {
     if (!existsSync(bin) && !platformRuntime) die(`Remotion is not installed in ${proj}: vp scenes setup`);
     if (!browserReady(proj)) console.log("Remotion's browser is not downloaded yet: this first render downloads it (about 460 MB). vp scenes setup does it ahead.");
     const entry = ['src/index.ts', 'src/index.tsx', 'src/index.js'].find((e) => existsSync(join(proj, e))) ?? die(`no src/index.ts in ${proj}`);
+    // A shot's own photos ("media/<file>" in images or hero) come from the channel's media folder.
+    const linked = linkSceneMedia(proj, PUBLIC(), (ch as unknown as {media?: {dir?: string}}).media?.dir ?? 'media');
+    if (linked === 'linked' || linked === 'copied') console.log(`channel media ${linked} into ${relative(process.cwd(), join(proj, 'public'))}`);
     const times = new Map((readJson(f.times) as [string, number, number][]).map(([id, a, b]) => [id, [a, b] as const]));
     const words: [string, number][] = [];
     if (existsSync(f.alignment)) {

@@ -11,11 +11,31 @@
  * `scenesState` only looks; `ensureScenes` changes the project and runs npm.
  */
 import {spawnSync} from 'node:child_process';
-import {cpSync, existsSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
-import {join, resolve} from 'node:path';
+import {cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {join, relative, resolve} from 'node:path';
 
 /** Where a channel keeps its scenes project. */
 export const scenesDir = (root: string, ch: unknown) => resolve(root, (ch as {explainer?: {scenes?: string}})?.explainer?.scenes ?? 'scenes');
+
+/** The channel's media folder (<remotion.publicDir>/<media.dir>) as the scenes project's public/<media.dir>, so a shot's
+ *  "media/<file>" (images, hero) draws in its scene: a link, kept pointing at the channel's folder. A real folder already
+ *  there is left alone and gets the channel's files copied in (existing files kept). Returns what it did. */
+export const linkSceneMedia = (proj: string, publicDir: string, mediaDir = 'media'): 'linked' | 'kept' | 'copied' | 'none' => {
+  const from = resolve(publicDir, mediaDir), to = join(proj, 'public', mediaDir);
+  if (!existsSync(from) || resolve(from) === resolve(to)) return 'none';
+  let st; try { st = lstatSync(to); } catch { st = undefined; }
+  if (st?.isSymbolicLink()) {
+    if (resolve(join(proj, 'public'), readlinkSync(to)) === from) return 'kept';
+    rmSync(to, {force: true});
+  } else if (st) {
+    cpSync(from, to, {recursive: true, force: false, errorOnExist: false});
+    return 'copied';
+  }
+  mkdirSync(join(proj, 'public'), {recursive: true});
+  // A relative link keeps working when the channel folder moves; Windows takes a junction (absolute, no admin needed).
+  if (process.platform === 'win32') symlinkSync(from, to, 'junction'); else symlinkSync(relative(join(proj, 'public'), from), to, 'dir');
+  return 'linked';
+};
 
 /** Packages a 3D scene needs. @remotion/three takes the project's Remotion version. */
 export const THREE_D = {three: '^0.187.0', '@react-three/fiber': '^8.18.0', '@react-three/postprocessing': '^2.19.1', postprocessing: '^6.39.6'} as const;
