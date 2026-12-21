@@ -10,7 +10,7 @@ import {agentRunRefusal} from '../src/agents/guard';
 import {directorPrompt, parseDirector} from '../src/studio/director';
 import {harnessArgv, harnessCmd, harnessEnv, harnessRule, leadEngine} from '../src/explainer/harness-step';
 import {Explainer} from '../src/explainer/config';
-import {adapter} from '../src/agents';
+import {adapter, priceFor} from '../src/agents';
 import {harnessAttach} from '../cli/harness-attach';
 import {StudioChat, type Ctx} from '../cli/studio-chat';
 import {loadChannelAt} from '../src/studio/channels';
@@ -190,4 +190,9 @@ test('the harness store: local by default, DynamoDB by setting', () => {
   const fake = ((_b: string, _a: string[], o: {env: Record<string, string>}) => { env = o.env; return {status: 0, stdout: '{"args":[],"allowedTools":[],"allow":[]}'}; }) as never;
   harnessAttach({cmd: 'h', engine: 'codex', slug: 't', root: tmpdir(), vp: 'x', store: 'dynamo:t', spawn: fake});
   assert.equal(env.HARNESS_STORE, 'dynamo:t');
+});
+
+test('Antigravity\'s Helium model is priced (same as Hydrogen)', () => {
+  assert.ok(priceFor('gemini-helium'));
+  assert.deepEqual(priceFor('gemini-helium'), priceFor('gemini-4-hydrogen'));
 });
