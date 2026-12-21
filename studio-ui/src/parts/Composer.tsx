@@ -1,4 +1,5 @@
 /** The message box: type or talk, Enter sends (Shift+Enter for a new line). Used on the start page and in a video's chat. */
+import {modelLabel} from './models';
 import {useEffect, useRef, useState} from 'react';
 import {Icon} from '../icons';
 import {appendSpoken, useDictation} from './Dictation';
@@ -87,6 +88,7 @@ const Wave = ({levels}: {levels: number[]}) => {
 export const modelName = (m?: string) => {
   const x = (m ?? '').replace(/^claude:/, '');
   if (!x || x === 'account') return 'Claude (your default)';
+  if (/^(codex|agy|gemini)(:|$)/.test(x)) return modelLabel(x);
   const n = {opus: 'Claude Opus', sonnet: 'Claude Sonnet', haiku: 'Claude Haiku', fable: 'Claude Fable'}[x];
   return n ?? x;
 };

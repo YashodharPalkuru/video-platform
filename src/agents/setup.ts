@@ -30,7 +30,7 @@ export const agentStatus = (id: AgentId, workspace?: string, env = process.env):
   if (a.authStatus) { const s = run(a.authStatus.args); signedIn = s.ok && !a.authStatus.signedOut.test(s.out); }
   if (id === 'gemini') signedIn = !!(env.GEMINI_API_KEY || env.GOOGLE_API_KEY);
   return {id, label: a.label, available: true, bin, version: v.out.split('\n')[0], login: a.login, ...(signedIn !== undefined ? {signedIn} : {}),
-    ...(id === 'agy' ? {note: 'Headless Antigravity runs skip commands that need approval: allow vp/node in ~/.gemini/antigravity-cli/settings.json (vp agents shows the lines).'} : {})};
+    ...(id === 'agy' ? {note: 'The studio gives each Antigravity run its allowed commands (vp, node, ls, cat...); nothing to set up.'} : {})};
 };
 
 /** Optional Setup rows for the other agents: installed? signed in? (A channel only needs the ones its models name.) */

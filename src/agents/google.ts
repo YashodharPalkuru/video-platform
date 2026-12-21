@@ -7,8 +7,11 @@
  *   -p <prompt> --output-format stream-json; --model; --add-dir (repeat); --conversation <id>; --mode accept-edits|plan
  *   events {event: init | step_update | result}; step_update{conversation_id, state ACTIVE|DONE, step_type, tool_name, text_delta, usage}
  *   result{conversation_id, status, response, error, usage{input_tokens, output_tokens, thinking_tokens, cache_read_tokens, total_tokens}}
- *   Tools that need approval are soft-denied in headless runs (exit 0, notice on stderr): commands must be allowed
- *   in ~/.gemini/antigravity-cli/settings.json permissions.allow (Setup shows the lines). No per-run rule flag.
+ *   Tools that need approval are soft-denied in headless runs (exit 0, empty response, result.denied_actions): commands
+ *   must be allowed. 1.6.1 takes them per run with --settings '{"permissions":{"allow":[...]}}' (checked on the Mac,
+ *   21 Dec 2026), so nothing is written to ~/.gemini/antigravity-cli/settings.json.
+ *   1.6.1 nests events: {event, conversation_id, <event>: {...}}; step states ACTIVE | DONE | ERROR (error{type, message});
+ *   tool inputs in tool_info.parameters (CommandLine, Path); result.status SUCCESS | ERROR; result usage is per conversation.
  *   Known bug (github.com/google-antigravity/antigravity-cli/issues/76): -p can print nothing when stdin is a pipe;
  *   the executor gives every agent a closed stdin.
  *
@@ -22,9 +25,30 @@ import {zeroTokens} from '../ledger/claude';
 import type {Adapter, AgentRun, StreamEvent} from './types';
 
 const hint = (x: any) => {
-  const v = x?.file_path ?? x?.path ?? x?.absolute_path ?? x?.command ?? x?.pattern ?? x?.query ?? x?.url ?? x?.target;
+  const v = x?.file_path ?? x?.path ?? x?.absolute_path ?? x?.command ?? x?.pattern ?? x?.query ?? x?.url ?? x?.target
+    ?? x?.CommandLine ?? x?.Path ?? x?.AbsolutePath ?? x?.TargetFile ?? x?.Query ?? x?.Url ?? x?.Pattern;
   return v ? ` ${String(v).slice(0, 160)}` : '';
 };
+
+/** agy tool names in the studio's (Claude's) words, so the chat shows "Running vp…" / "Reading a.md" for any agent. */
+const AGY_TOOLS: Record<string, string> = {
+  run_command: 'Bash', read_file: 'Read', view_file: 'Read', list_dir: 'Read', write_file: 'Write', write_to_file: 'Write',
+  edit_file: 'Edit', replace_file_content: 'Edit', multi_replace_file_content: 'Edit', replace: 'Edit',
+  search_web: 'WebSearch', web_search: 'WebSearch', google_search: 'WebSearch', read_url_content: 'WebFetch', web_fetch: 'WebFetch',
+  grep_search: 'Grep', find_by_name: 'Glob', glob: 'Glob', invoke_subagent: 'Agent',
+};
+
+/**
+ * Rules for agy's permissions.allow so a headless step can run vp, node and harmless shell commands. Passed per run
+ * with --settings (nothing is saved on the computer); a combined command (a && b) passes only when every part matches.
+ * Paid or outward vp commands are stopped by vp itself in an agent run (VP_AGENT_RUN), not by this list.
+ */
+export const AGY_ALLOW = [
+  'command(regex:^(npx )?vp .*)', 'command(regex:^node .*vp\\.mjs.*)', 'command(regex:^npm run .*)', 'command(regex:^python3 .*)',
+  'command(ffprobe)', 'command(ls)', 'command(cat)', 'command(head)', 'command(tail)', 'command(wc)', 'command(grep)', 'command(find)',
+  'command(echo)', 'command(printf)', 'command(pwd)', 'command(mkdir)', 'command(cd)', 'command(test)', 'command(stat)',
+  'command(regex:^git (status|diff|log).*)',
+];
 
 export const agyArgs = (r: AgentRun) => [
   '-p', r.prompt, '--output-format', 'stream-json',
@@ -32,6 +56,7 @@ export const agyArgs = (r: AgentRun) => [
   ...(r.model ? ['--model', r.model] : []),
   ...r.addDirs.flatMap((d) => ['--add-dir', d]),
   ...(r.resume ? ['--conversation', r.resume] : []),
+  '--settings', JSON.stringify({permissions: {allow: AGY_ALLOW}}),
 ];
 
 /** agy usage -> Tokens. Whether input_tokens includes the cached part is not documented: total_tokens tells. */
@@ -44,28 +69,56 @@ export const agyTokens = (u: any) => {
   return t;
 };
 
+/**
+ * agy 1.6.1 nests each event under a key named after it ({"event":"result","result":{...}}); earlier builds put the
+ * fields at the top. Both read the same.
+ */
+const agyEvent = (m: any) => {
+  const inner = m && typeof m.event === 'string' ? m[m.event] : undefined;
+  return inner && typeof inner === 'object' && !Array.isArray(inner) ? {...m, ...inner, event: m.event} : m;
+};
+
 export const agyParser = () => {
   let text = '';
+  // The result's usage counts the whole conversation on a resumed run: this run's tokens are its steps' usage.
+  const own = zeroTokens(); let stepsCounted = false;
   return (line: string): StreamEvent => {
     let m: any;
-    try { m = JSON.parse(line); } catch { return line.trim() ? {log: line} : {}; }
-    if (m.event === 'init') return {log: `antigravity · ${m.permission_mode ?? ''}`.trim()};
+    try { m = agyEvent(JSON.parse(line)); } catch { return line.trim() ? {log: line} : {}; }
+    const session = m.conversation_id ? {session: m.conversation_id as string} : {};
+    if (m.event === 'init') return {...session, log: `antigravity${m.model ? ` ${m.model}` : ''}${m.permission_mode ? ` · ${m.permission_mode}` : ''}`};
     if (m.event === 'step_update') {
       if (m.text_delta) text += m.text_delta;
-      if (m.state !== 'DONE') return m.conversation_id ? {session: m.conversation_id} : {};
+      if (m.usage && m.state !== 'ACTIVE') { const t = agyTokens(m.usage); own.input += t.input; own.cacheRead += t.cacheRead; own.output += t.output; stepsCounted = true; }
+      if (m.state === 'ACTIVE') {
+        // A tool starts: show it now (the owner sees what runs, not only what finished).
+        if (m.step_type === 'tool' && m.tool_name) {
+          const t = text.trim(); text = '';
+          return {...session, log: [t, `→ ${AGY_TOOLS[m.tool_name] ?? m.tool_name}${hint(m.tool_info?.parameters ?? m.tool_info?.input ?? m.tool_info)}`].filter(Boolean).join('\n')};
+        }
+        return session;
+      }
       const out: string[] = [];
       if (text.trim()) { out.push(text.trim()); text = ''; }
-      if (m.tool_name) out.push(`→ ${m.tool_name}${hint(m.tool_info?.input ?? m.tool_info)}`);
-      return {...(m.conversation_id ? {session: m.conversation_id} : {}), ...(out.length ? {log: out.join('\n')} : {})};
+      if (m.state === 'ERROR') out.push(`✗ ${m.tool_name ? `${AGY_TOOLS[m.tool_name] ?? m.tool_name}: ` : ''}${errText(m.error) || 'step failed'}`);
+      return {...session, ...(out.length ? {log: out.join('\n')} : {})};
     }
     if (m.event === 'result') {
-      const bad = m.status && !/^(success|ok|done|completed)$/i.test(String(m.status));
-      return {session: m.conversation_id, result: m.response, tokens: agyTokens(m.usage), error: !!(m.error || bad),
-        log: [text.trim(), m.error ? `✗ ${typeof m.error === 'string' ? m.error : m.error.message ?? JSON.stringify(m.error)}` : ''].filter(Boolean).join('\n') || undefined};
+      const response = typeof m.response === 'string' ? m.response : '';
+      const denied: string[] = (m.denied_actions ?? []).map((d: any) => d?.display_name ?? d?.action).filter(Boolean);
+      const bad = (m.status && !/^(success|ok|done|completed)$/i.test(String(m.status))) || !!m.error;
+      // An empty answer is a failure, never a silent "done": most often a command needed a permission headless agy can't ask for.
+      const why = m.error ? errText(m.error)
+        : !response.trim() ? (denied.length ? `Antigravity stopped: it needed permission for ${[...new Set(denied)].join(', ')} (a command not on the studio's allow list), so it gave no answer` : 'Antigravity gave no answer')
+        : '';
+      return {...session, result: response, tokens: stepsCounted ? {...own} : agyTokens(m.usage), error: bad || !response.trim(),
+        log: [text.trim(), why ? `✗ ${why}` : ''].filter(Boolean).join('\n') || undefined};
     }
     return {};
   };
 };
+
+const errText = (e: any): string => (!e ? '' : typeof e === 'string' ? e : e.message ?? JSON.stringify(e));
 
 export const geminiArgs = (r: AgentRun) => [
   '-p', r.prompt, '-o', 'stream-json', '--skip-trust',
@@ -117,6 +170,3 @@ export const gemini: Adapter = {
   args: geminiArgs, env: (e) => e, parser: geminiParser,
   reportsCost: false, skills: 'path', login: 'export GEMINI_API_KEY=<paid key>',
 };
-
-/** Rules for ~/.gemini/antigravity-cli/settings.json permissions.allow so a headless step can run vp and node. */
-export const AGY_ALLOW = ['command(regex:^(npx )?vp .*)', 'command(regex:^node .*vp\\.mjs.*)', 'command(regex:^npm run .*)', 'command(regex:^python3 .*)', 'command(ffprobe)', 'command(ls)', 'command(cat)', 'command(regex:^git (status|diff|log).*)'];

@@ -1,6 +1,8 @@
 /**
- * The video's chat: one Claude Code session per video that does the work (skill video-explainer) and talks to the
- * owner. Conversation in <out>/studio/chat/<slug>.json; the session id is kept there, so a studio restart (or opening
+ * The video's chat: one agent session per video that does the work (skill video-explainer) and talks to the owner.
+ * The lead is any agent (Claude Code, Codex, Antigravity): the channel's Setup value when the video's first message
+ * goes, then locked for that video (ChatState.lead). Claude takes the owner's later messages while it works (stdin);
+ * other agents answer one message at a time and later ones wait in the queue. Conversation in <out>/studio/chat/<slug>.json; the session id is kept there, so a studio restart (or opening
  * the session in Claude Code) continues the same conversation. Each owner message resumes the session with the
  * owner's words; Claude may edit the channel repo and run vp, but never spends money or uploads (CLAUDE_DENIED), so
  * those happen on the owner's clicks (cli/studio.ts). Answers stream into the file; the app polls it.
@@ -11,22 +13,25 @@ import {spawn} from 'node:child_process';
 import {existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync} from 'node:fs';
 import {join, relative} from 'node:path';
 import type {Channel} from '../src/schema/channel';
-import {adapter} from '../src/agents';
+import {adapter, AGENT_CAPS, parseModelRef, priceFor, tokensUsd, type AgentId} from '../src/agents';
+import {AGENT_RUN_ENV} from '../src/studio/onboard';
 import type {ChatMessage, ChatState, RunTool} from '../src/studio/api-types';
 import {directorPrompt, parseDirector} from '../src/studio/director';
 import {writeJson} from '../src/studio/json';
 import {episodesOf, readSeries, readVideoSeries, SERIES_DIR} from '../src/series/series';
 import {stopTree} from '../src/host/os';
 import {appendCostEntry, readCostLedger} from '../src/ledger/store';
-import {resultTokens, runShare, zeroTokens} from '../src/ledger/claude';
+import {agentEntry, resultTokens, runShare, zeroTokens} from '../src/ledger/claude';
 
 export type Ctx = {channel: string; root: string; ch: Channel; slug: string};
 type Deps = {
-  claude: () => {bin: string; promptsFlag: boolean} | null;
+  /** The agent's binary when it is installed and signed in, else null. */
+  agent: (id: AgentId) => {bin: string; promptsFlag?: boolean} | null;
+  /** The channel's lead model value (Setup's chat job): "opus", "codex:gpt-6.2", "agy". */
+  lead: (c: Ctx) => string;
   platform: string;
   /** How Claude calls vp from the channel folder. */
   vp: string;
-  model: (c: Ctx) => string | undefined;
   /** Where the video is (the rail in one line), told to Claude with every message. */
   rail?: (c: Ctx) => string | undefined;
   /** The rail's steps, to notice when an answer took the video back to an earlier step. */
@@ -41,6 +46,8 @@ type Deps = {
 const MAX_MESSAGES = 300;
 /** One answer may take a while: images are 2-3 minutes each. The owner can stop it any time. */
 const TIMEOUT_MS = 60 * 60_000;
+/** An agent that prints nothing this long is stuck (Antigravity hung twice in the 21 Dec check). Claude is exempt: a long vp command prints nothing until it ends. */
+const IDLE_MS = 20 * 60_000;
 const TRAIL = 8;
 const LOG = 60;
 
@@ -74,6 +81,8 @@ export class StudioChat {
   /** For the app: an answer left "thinking" by a restart reads as interrupted. */
   view(c: Ctx): ChatState {
     const s = this.get(c);
+    // Not started yet: show who would lead it (the channel's value), still open to change.
+    if (!s.lead) { try { s.lead = this.leadOf(c); } catch { /* a channel without models */ } }
     if (!this.busy(c)) for (const m of s.messages) if (m.status === 'thinking') { m.status = 'failed'; m.text ||= 'Interrupted (the studio restarted). Say "go on" to continue.'; delete m.progress; }
     return s;
   }
@@ -158,13 +167,40 @@ export class StudioChat {
     catch (e) { this.note(c, `The queued message was not sent: ${(e as Error).message}`); s.messages.splice(i, 0, m); }
   }
 
-  /** The owner's message: stored at once; Claude's answer arrives in the same file. */
+  /**
+   * Who leads this video: its own value once the first message went, else the channel's. A chat from before leads
+   * were kept per video ran on Claude, so its session stays on Claude.
+   */
+  leadOf(c: Ctx): string {
+    const s = this.get(c);
+    if (s.lead) return s.lead;
+    const ch = this.d.lead(c);
+    if (s.session && parseModelRef(ch).agent !== 'claude') return 'account';
+    return ch;
+  }
+  /** Pick another lead for this video: only before its first message (then the video keeps one agent and one session). */
+  setLead(c: Ctx, value: string): ChatState {
+    const s = this.get(c);
+    if (s.leadLocked || s.session || s.messages.some((m) => m.role === 'you' && !m.queued)) throw new Error('the lead is kept for the whole video once it has started: start a new video to use another');
+    parseModelRef(value);
+    s.lead = value;
+    this.save(c, s);
+    return s;
+  }
+
+  /** The owner's message: stored at once; the lead's answer arrives in the same file. */
   ask(c: Ctx, text: string, about?: string, timeZone?: string): ChatState {
     const key = this.key(c);
-    if (this.kids.has(key)) throw new Error('Claude is still working on the last message: stop it or wait');
-    const cl = this.d.claude();
-    if (!cl) throw new Error('Claude Code is not signed in: see Setup');
+    const lead = this.leadOf(c);
+    const ref = parseModelRef(lead);
+    const ag = adapter(ref.agent);
+    const caps = AGENT_CAPS[ag.id];
+    if (this.kids.has(key)) throw new Error(`${ag.label} is still working on the last message: stop it or wait`);
+    const cl = this.d.agent(ag.id);
+    if (!cl) throw new Error(`${ag.label} is not ready on this computer: see Setup`);
     const s = this.get(c);
+    // The first message fixes the lead for the whole video.
+    if (!s.leadLocked) { s.lead = lead; s.leadLocked = true; }
     const now = new Date().toISOString();
     const stamp = Date.now().toString(36);
     s.messages.push({id: `y-${stamp}`, role: 'you', at: now, text: text.slice(0, 8000), ...(about ? {about} : {})});
@@ -178,15 +214,16 @@ export class StudioChat {
     const prompt = directorPrompt({slug: c.slug, videosDir: c.ch.paths.videos, outDir: c.ch.paths.out, platform: this.d.platform, vp: this.d.vp, text, about,
       first: !s.session, now, timeZone, files, rail: this.d.rail?.(c), series: s.session ? undefined : seriesOf(c),
       ...(!s.session && existsSync(join(vdir, 'template.md')) ? {template: `${c.ch.paths.videos}/${c.slug}/template.md`} : {})});
-    const ag = adapter('claude');
-    const model = this.d.model(c);
-    const args = ag.args({prompt, addDirs: [this.d.platform], promptsFlag: cl.promptsFlag, resume: s.session, model, stdin: true});
+    const model = ag.id === 'claude' ? process.env.STUDIO_CLAUDE_MODEL || ref.model : ref.model;
+    const live = caps.liveMessages;
+    const args = ag.args({prompt, addDirs: [this.d.platform], promptsFlag: !!cl.promptsFlag, resume: s.session, model, stdin: live, network: true});
     let child: ReturnType<typeof spawn>;
     try { this.d.onStart?.(c); } catch { /* the store logs its own errors */ }
     try {
-      child = spawn(cl.bin, args, {cwd: c.root, env: ag.env(process.env), stdio: ['pipe', 'pipe', 'pipe']});
+      // stdin closed for agents without live messages: Antigravity's -p can print nothing with an open stdin pipe.
+      child = spawn(cl.bin, args, {cwd: c.root, env: ag.env({...process.env, ...AGENT_RUN_ENV}), stdio: [live ? 'pipe' : 'ignore', 'pipe', 'pipe']});
     } catch (e) {
-      this.update(c, reply.id, (m) => { m.status = 'failed'; m.text = `Could not start Claude: ${(e as Error).message}`; delete m.progress; });
+      this.update(c, reply.id, (m) => { m.status = 'failed'; m.text = `Could not start ${ag.label}: ${(e as Error).message}`; delete m.progress; });
       return this.get(c);
     }
     this.kids.set(key, child);
@@ -199,13 +236,25 @@ export class StudioChat {
       child.stdin.write(`${JSON.stringify({type: 'user', uuid, session_id: '', parent_tool_use_id: null, message: {role: 'user', content: t}})}\n`);
       return true;
     };
-    child.stdin?.on('error', () => { closing = true; });
-    write(prompt);
-    this.live.set(key, {reply: reply.id, add: (t) => { const u = randomUUID(); if (!write(t, u)) return false; pending.add(u); return true; }});
+    if (live) {
+      child.stdin?.on('error', () => { closing = true; });
+      write(prompt);
+      this.live.set(key, {reply: reply.id, add: (t) => { const u = randomUUID(); if (!write(t, u)) return false; pending.add(u); return true; }});
+    }
     const read = ag.parser();
-    const timer = setTimeout(() => stopTree(child, 'SIGINT'), TIMEOUT_MS);
+    let limit = '';
+    const halt = (why: string) => { limit = why; stopTree(child, 'SIGINT'); setTimeout(() => { if (this.kids.get(key) === child) stopTree(child, 'SIGKILL'); }, 3000).unref(); };
+    const timer = setTimeout(() => halt(`Stopped: ${ag.label} worked for ${TIMEOUT_MS / 60_000} minutes without finishing. Say "go on" to continue.`), TIMEOUT_MS);
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    const quiet = () => {
+      if (ag.id === 'claude') return;
+      if (idle) clearTimeout(idle);
+      idle = setTimeout(() => halt(`Stopped: ${ag.label} sent nothing for ${IDLE_MS / 60_000} minutes (stuck). Say "go on" to try again.`), IDLE_MS);
+    };
+    quiet();
     let buf = '', result = '', sid = s.session, failed = false, lastErr = '', cost: number | undefined, tokens: ReturnType<typeof resultTokens>, seenModel: string | undefined;
     child.stdout!.on('data', (b: Buffer) => {
+      quiet();
       buf += b.toString();
       const lines = buf.split('\n');
       buf = lines.pop() ?? '';
@@ -214,11 +263,14 @@ export class StudioChat {
         if (e.session) sid = e.session;
         if (e.model) seenModel = e.model;
         if (e.replayed) pending.delete(e.replayed);
+        const bad = e.log?.split('\n').filter((l) => l.startsWith('✗ ')).at(-1);
+        if (bad) lastErr = bad.slice(2);
+        if (e.error && e.result === undefined) failed = true;
         if (e.result !== undefined) {
-          result = e.result; failed = !!e.error; cost = e.costUsd; if (e.tokens) tokens = {tokens: e.tokens, models: e.models ?? []};
+          result = e.result; failed = failed || !!e.error; cost = e.costUsd; if (e.tokens) tokens = {tokens: e.tokens, models: e.models ?? []};
           // An addition Claude had not taken in yet gets a turn of its own: keep this part, wait for that answer.
           if (pending.size && !failed) { earlier = [earlier, result].filter(Boolean).join('\n\n'); result = ''; }
-          else { closing = true; this.live.delete(key); child.stdin?.end(); }
+          else if (live) { closing = true; this.live.delete(key); child.stdin?.end(); }
         }
         const raw = e.log?.split('\n').filter((l) => l.startsWith('→ ')).map((l) => l.slice(2)) ?? [];
         const steps = raw.map((l) => doing(l, vdir, c.root));
@@ -231,7 +283,7 @@ export class StudioChat {
     child.stderr!.on('data', (b: Buffer) => { lastErr = b.toString().trim().split('\n').at(-1) ?? lastErr; });
     child.on('error', (e) => { lastErr = e.message; });
     child.on('close', (code) => {
-      clearTimeout(timer);
+      clearTimeout(timer); if (idle) clearTimeout(idle);
       this.kids.delete(key);
       this.live.delete(key);
       closing = true;
@@ -239,8 +291,15 @@ export class StudioChat {
       if (earlier) result = [earlier, result].filter(Boolean).join('\n\n');
       if (sid) this.saveSession(c, sid);
       // Claude reports the SESSION's total so far: the ledger keeps this answer's own share (and the total beside it).
+      // Other agents report this run's tokens: the ledger prices them (API-equivalent, never against budget caps).
       let own: number | undefined = cost;
-      if (cost !== undefined || tokens) {
+      if (ag.id !== 'claude' && tokens) {
+        try {
+          const m = seenModel ?? tokens.models[0] ?? ref.model;
+          own = tokensUsd(tokens.tokens, priceFor(m, c.ch.agents?.prices));
+          appendCostEntry(join(c.root, c.ch.paths.ledger), agentEntry({at: new Date().toISOString(), agent: ag.id, slug: c.slug, step: 'chat', session: sid, model: m, tokens: tokens.tokens, usd: own}));
+        } catch { /* the ledger is a record, not a gate */ }
+      } else if (cost !== undefined || tokens) {
         try {
           const file = join(c.root, c.ch.paths.ledger);
           const share = runShare(sid ? readCostLedger(file) : [], sid, cost ?? 0, tokens?.tokens ?? zeroTokens());
@@ -249,8 +308,12 @@ export class StudioChat {
             ...(tokens ? {tokens: share.tokens, sessionTokens: tokens.tokens} : {}), ...(cost !== undefined ? {apiEquivalentUsd: own, sessionUsd: cost} : {}), note: 'studio chat'});
         } catch { /* the ledger is a record, not a gate */ }
       }
-      if (failed || code !== 0 || !result) {
-        this.update(c, reply.id, (m) => { m.status = 'failed'; m.text = this.stopped.delete(key) ? 'Stopped.' : result || lastErr || `Claude stopped (exit ${code}).`; m.session = sid; delete m.progress; });
+      if (failed || code !== 0 || !result.trim()) {
+        const stoppedByOwner = this.stopped.delete(key);
+        this.update(c, reply.id, (m) => {
+          m.status = 'failed'; m.session = sid; delete m.progress;
+          m.text = stoppedByOwner ? 'Stopped.' : limit || (failed ? [result.trim(), lastErr].filter(Boolean).join('\n\n') : result.trim()) || lastErr || `${ag.label} stopped without an answer (exit ${code}).`;
+        });
         // After Stop or a failure, queued messages wait for the owner (Send now), unless Send now is what stopped it.
         if (this.sendAfterStop.delete(key)) setImmediate(() => this.next(c));
         return;
@@ -266,8 +329,9 @@ export class StudioChat {
         m.text = answer; m.session = sid; m.status = 'done'; delete m.progress;
         if (blocks.length) m.blocks = blocks;
         if (own !== undefined) m.costUsd = own;
-        if (onKey('anthropic')) m.billed = true;
-        if (seenModel) m.model = seenModel;
+        if (ag.id === 'claude' && onKey('anthropic')) m.billed = true;
+        m.model = seenModel ?? (ag.id === 'claude' ? undefined : `${ag.label}${ref.model ? ` ${ref.model}` : ''}`);
+        if (!m.model) delete m.model;
       });
       // A run block: the studio runs the long step as a job and wakes Claude when it ends.
       const run = blocks.find((b) => b.kind === 'run');

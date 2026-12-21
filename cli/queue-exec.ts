@@ -61,7 +61,9 @@ export const createExecutor = (o: ExecutorOptions = {}): Executor => (job, {root
   // No __pycache__ in the platform's skill folders when a run calls their Python helpers.
   // A vp step that runs Claude itself (the Watch gate's reviewers) uses the studio's Claude, not a bare `claude` on PATH:
   // the studio finds Claude in the workspace (.bin/claude), which a vp child cannot see from the channel folder.
-  const childEnv = {...process.env, ...(!claude && o.claudeBin && !process.env.STUDIO_CLAUDE_BIN ? {STUDIO_CLAUDE_BIN: o.claudeBin} : {}), ...env, FORCE_COLOR: '0', PYTHONDONTWRITEBYTECODE: '1'};
+  const childEnv = {...process.env, ...(!claude && o.claudeBin && !process.env.STUDIO_CLAUDE_BIN ? {STUDIO_CLAUDE_BIN: o.claudeBin} : {}), ...env, FORCE_COLOR: '0', PYTHONDONTWRITEBYTECODE: '1',
+    // An agent's run never spends or publishes through vp (src/agents/guard.ts); the studio's own vp jobs may.
+    ...(claude ? {VP_AGENT_RUN: '1'} : {})};
   // stdin closed for every agent: Antigravity's -p can print nothing with an open stdin pipe (src/agents/google.ts).
   const child = spawn(cmd[0], cmd.slice(1), {cwd: root, env: claude ? ag.env(childEnv) : childEnv, stdio: ['ignore', 'pipe', 'pipe']});
   const readLine = ag.parser();

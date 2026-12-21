@@ -63,7 +63,11 @@ test('models: defaults when channel.yaml says nothing, saved to explainer:, bad 
   const y = readFileSync(join(dir, 'channel.yaml'), 'utf8');
   assert.match(y, /explainer:/); assert.match(y, /research: haiku/); assert.match(y, /Brian/);
   assert.equal(readModels(dir).images, 'agy');
-  assert.ok(writeModels(dir, {...m, chat: 'codex:gpt-6'}).length > 0, 'the chat keeps a Claude session');
+  assert.deepEqual(writeModels(dir, {...m, chat: 'codex:gpt-6', quick: 'agy'}), [], 'any job, the lead included, may use any agent');
+  assert.deepEqual([readModels(dir).chat, readModels(dir).quick], ['codex:gpt-6', 'agy']);
+  assert.deepEqual(writeModels(dir, {...readModels(dir), quick: undefined}), []);
+  assert.equal(readModels(dir).quick, undefined, 'quick unset = the chat\'s model');
+  assert.ok(writeModels(dir, {...m, chat: '--dangerous'}).length > 0, 'a value never reads as a flag');
 });
 
 test('server: empty folder → setup checks → new channel → settings, keys, instructions, models', async () => {

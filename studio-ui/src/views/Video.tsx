@@ -10,6 +10,7 @@ import {YouTubeCard, YouTubeSheet} from '../parts/YouTubeVideo';
 import {api} from '../api';
 import {errText, useStudio} from '../App';
 import {Composer, modelName} from '../parts/Composer';
+import {agentOf} from '../parts/models';
 import {Markdown} from '../parts/Markdown';
 import {Icon} from '../icons';
 import {clock} from '../format';
@@ -68,6 +69,8 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
   // A refused message stays in the box (the composer puts it back when this throws).
   const send = async (text: string) => { try { await api.chat(channel, slug, text, about); setAbout(undefined); await load(); reload(); } catch (e) { toast(errText(e), true); throw e; } };
   const lastClaude = [...v.chat.messages].reverse().find((m) => m.role === 'claude');
+  // This video's lead (kept once it started), else the channel's for a video not started yet.
+  const lead = v.chat.lead ?? settings?.models.chat ?? 'account';
   const waitingStep = lastClaude?.status === 'done' ? lastClaude.blocks?.find((b) => b.kind === 'pick' && !b.picked) : undefined;
   const lastRound = v.chat.messages.map((m) => !!m.round).lastIndexOf(true);
   const round = v.chat.messages.filter((m) => m.round).length + 1;
@@ -114,7 +117,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
           {v.chat.messages.map((m, k) => <Message key={m.id} m={m} v={v} file={file} zoom={setZoom} busy={v.busy} replaced={k < lastRound}
             onPick={(i, o) => act(() => api.pick(channel, slug, m.id, i, o.id))}
             onRetry={(id) => act(() => api.retryJob(channel, id))}
-            onQueued={(id, how) => { if (how === 'send' && v.busy && !confirm('Stop Claude\'s answer and send this message now?')) return; void act(() => how === 'send' ? api.sendQueued(channel, slug, id) : api.dropQueued(channel, slug, id)); }}
+            onQueued={(id, how) => { if (how === 'send' && v.busy && !confirm('Stop the current answer and send this message now?')) return; void act(() => how === 'send' ? api.sendQueued(channel, slug, id) : api.dropQueued(channel, slug, id)); }}
             onPublish={(i, body) => act(async () => { await api.publish(channel, slug, {message: m.id, block: i, ...body}); toast('Uploading privately to YouTube'); })} />)}
           <div ref={end} />
         </div>
@@ -122,8 +125,8 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
           {(() => { const im = v.steps.find((x) => x.id === 'images'); return im?.state === 'now' && /review them/.test(im.detail ?? '') ? (
             <div className="board-cta"><span>The images are ready. Look through them shot by shot before the build.</span>
               <button className="btn inv sm" onClick={() => setBoard(true)}>Review the images</button></div>) : null; })()}
-          <Composer placeholder={v.busy ? 'Claude is working. Your message joins its answer…' : 'Message, or say what to change…'} onSend={send} busy={v.busy}
-            onStop={() => void act(() => api.stop(channel, slug))} model={modelName(settings?.models.chat)} about={about} onClearAbout={() => setAbout(undefined)} value={draft} onValue={setDraft} />
+          <Composer placeholder={v.busy ? (agentOf(lead) === 'claude' ? 'Claude is working. Your message joins its answer…' : `${modelName(lead)} is working. Your message waits, and goes when it finishes…`) : 'Message, or say what to change…'} onSend={send} busy={v.busy}
+            onStop={() => void act(() => api.stop(channel, slug))} model={modelName(lead)} about={about} onClearAbout={() => setAbout(undefined)} value={draft} onValue={setDraft} />
         </div>
       </main>
 
@@ -596,7 +599,7 @@ function StepPanel({v, channel, slug, step, file, zoom, onClose, onRedo, onVoice
             <b>Redo {s.name}?</b>
             <span style={{fontSize: 13, lineHeight: 1.5}}>{d.redoes.length ? `Claude goes back to ${s.name} and comes forward again. These are redone after it, in order: ${d.redoes.join(', ')}. Paid steps still wait for your click.` : 'Claude redoes only this step. Nothing after it changes.'}</span>
             <div className="row"><button className="btn red" disabled={v.busy} onClick={() => void onRedo()}>Go back to {s.name}</button><button className="btn" onClick={() => setAsk(false)}>Cancel</button></div>
-            {v.busy ? <span className="muted" style={{fontSize: 12}}>Claude is answering: redo when it has finished.</span> : null}
+            {v.busy ? <span className="muted" style={{fontSize: 12}}>The lead is answering: redo when it has finished.</span> : null}
           </div>
         ) : <button className="btn" onClick={() => setAsk(true)}>Redo this step</button>) : null}
       </>)}

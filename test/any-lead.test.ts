@@ -1,0 +1,132 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {existsSync, mkdtempSync, readFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {renderChannel, writeChannel} from '../src/scaffold/channel';
+import {loadChannelAt} from '../src/studio/channels';
+import {StudioChat, type Ctx} from '../cli/studio-chat';
+import {agentOnce} from '../src/studio/onboard';
+import {agentRunRefusal} from '../src/agents/guard';
+import {codexArgs, unwrap} from '../src/agents/codex';
+import {helperPrompt} from '../src/explainer/helpers';
+
+const repo = fileURLToPath(new URL('..', import.meta.url));
+const FAKE = join(repo, 'test/fixtures/agents/fake-agent.mjs');
+const log = () => join(mkdtempSync(join(tmpdir(), 'vp-lead-')), 'args.jsonl');
+const runs = (f: string) => (existsSync(f) ? readFileSync(f, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
+const until = async (f: () => boolean, ms = 10_000) => { const t = Date.now(); while (!f()) { if (Date.now() - t > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 25)); } };
+
+const channel = (): Ctx => {
+  const root = join(mkdtempSync(join(tmpdir(), 'vp-lead-')), 'chan');
+  writeChannel(root, renderChannel({name: 'Kitchen Physics', handle: '@kitchenphysics', languages: ['en']}, repo));
+  return {channel: 'k', root, ch: loadChannelAt(root), slug: 'microwave'};
+};
+const chatWith = (lead: string, bins: Record<string, string> = {codex: FAKE, agy: FAKE}) => new StudioChat({
+  agent: (id) => (bins[id] ? {bin: bins[id]} : null), lead: () => lead, platform: repo, vp: 'vp',
+});
+
+test('vp refuses paid and outward commands in an agent run, and only there', () => {
+  const env = {VP_AGENT_RUN: '1'};
+  assert.match(agentRunRefusal('voice', ['microwave', '--final', '--confirm'], env)!, /owner does that/);
+  assert.match(agentRunRefusal('publish', ['microwave', '--upload'], env)!, /--upload/);
+  assert.ok(agentRunRefusal('push', [], env));
+  assert.ok(agentRunRefusal('store', ['push'], env));
+  assert.ok(agentRunRefusal('youtube', ['dub', 'x'], env));
+  assert.equal(agentRunRefusal('youtube', ['status'], env), undefined);
+  assert.equal(agentRunRefusal('explainer', ['status', 'microwave'], env), undefined);
+  assert.equal(agentRunRefusal('voice', ['microwave', '--final', '--confirm'], {}), undefined, 'the studio\'s own jobs (owner clicks) are not agent runs');
+});
+
+test('codex: the shell wrapper is cut from commands; the lead may use the network, a check may not', () => {
+  assert.equal(unwrap("/bin/zsh -lc 'ls videos'"), 'ls videos');
+  assert.equal(unwrap('ls videos'), 'ls videos');
+  assert.ok(codexArgs({prompt: 'P', addDirs: [], network: true}).includes('sandbox_workspace_write.network_access=true'));
+  assert.ok(!codexArgs({prompt: 'P', addDirs: [], network: true, readOnly: true}).includes('sandbox_workspace_write.network_access=true'));
+});
+
+test('one-off jobs run on the agent the model names; a blank answer and a hang are errors with a reason', async () => {
+  const f = log();
+  process.env.FAKE_AGENT_LOG = f;
+  const run = {bin: '/nonexistent/claude', binFor: () => FAKE};
+  process.env.FAKE_AGENT = 'codex';
+  assert.match(await agentOnce({...run, model: 'codex:gpt-6.2'}, 'P', tmpdir()), /Three topics/);
+  const a = runs(f)[0];
+  assert.deepEqual([a.args.slice(0, 2), a.agentRun, a.args.includes('read-only'), a.args.at(-1)], [['exec', '--json'], '1', true, 'P']);
+  process.env.FAKE_AGENT = 'agy-denied';
+  await assert.rejects(agentOnce({...run, model: 'agy'}, 'P', tmpdir()), /Antigravity.*did not answer: .*needed permission for Bash/);
+  process.env.FAKE_AGENT = 'hang';
+  await assert.rejects(agentOnce({...run, model: 'agy'}, 'P', tmpdir(), [], 300), /stopped: no answer within 1 min/);
+  delete process.env.FAKE_AGENT; delete process.env.FAKE_AGENT_LOG;
+});
+
+test('the lead: the channel\'s model when the video starts, then kept; Codex answers, resumes its own session, is priced', async () => {
+  const c = channel();
+  const f = log();
+  process.env.FAKE_AGENT_LOG = f; process.env.FAKE_AGENT = 'codex';
+  const chat = chatWith('codex:gpt-6.2');
+  assert.equal(chat.view(c).lead, 'codex:gpt-6.2', 'before the first message: the channel\'s value, still open');
+  chat.setLead(c, 'codex:gpt-6.2-sol');
+  chat.ask(c, 'How does a microwave heat food?');
+  assert.throws(() => chat.setLead(c, 'opus'), /kept for the whole video/);
+  await until(() => !chat.busy(c));
+  let s = chat.get(c);
+  const reply = s.messages.at(-1)!;
+  assert.equal(reply.status, 'done', reply.text);
+  assert.equal(reply.blocks?.[0]?.kind, 'pick');
+  assert.deepEqual([s.lead, s.leadLocked, s.session], ['codex:gpt-6.2-sol', true, 'T-1']);
+  assert.match(reply.model ?? '', /OpenAI Codex gpt-6\.2-sol/);
+  const first = runs(f)[0];
+  assert.ok(first.args.includes('-m') && first.args.includes('gpt-6.2-sol'));
+  assert.equal(first.agentRun, '1', 'vp refuses paid steps inside the lead\'s run');
+  assert.ok(first.args.includes('sandbox_workspace_write.network_access=true'), 'scene installs work');
+  // Setup changes later: this video keeps its lead and its session.
+  const chat2 = chatWith('agy');
+  chat2.ask(c, 'the first one');
+  await until(() => !chat2.busy(c));
+  const second = runs(f)[1];
+  assert.deepEqual(second.args.slice(second.args.indexOf('resume'), second.args.indexOf('resume') + 2), ['resume', 'T-1']);
+  s = chat2.get(c);
+  assert.equal(s.lead, 'codex:gpt-6.2-sol');
+  const ledger = readFileSync(join(c.root, c.ch.paths.ledger), 'utf8');
+  assert.match(ledger, /codex/); assert.match(ledger, /microwave/);
+  delete process.env.FAKE_AGENT; delete process.env.FAKE_AGENT_LOG;
+});
+
+test('a lead without live messages: a message sent while it works waits in the queue and goes next', async () => {
+  const c = channel();
+  process.env.FAKE_AGENT = 'codex';
+  const chat = chatWith('codex');
+  chat.ask(c, 'start');
+  const s = chat.queue(c, 'and make it short');
+  assert.ok(s.messages.at(-1)!.queued, 'queued, not lost');
+  await until(() => !chat.busy(c) && !chat.get(c).messages.some((m) => m.queued) && chat.get(c).messages.filter((m) => m.status === 'done').length === 2);
+  delete process.env.FAKE_AGENT;
+});
+
+test('Antigravity blocked by a permission: the chat shows why, never a blank "done"', async () => {
+  const c = channel();
+  process.env.FAKE_AGENT = 'agy-denied';
+  const chat = chatWith('agy');
+  chat.ask(c, 'start');
+  await until(() => !chat.busy(c));
+  const m = chat.get(c).messages.at(-1)!;
+  assert.equal(m.status, 'failed');
+  assert.match(m.text, /needed permission for Bash/);
+  delete process.env.FAKE_AGENT;
+});
+
+test('a lead that is not set up says so; a chat from before kept leads stays on Claude', () => {
+  const c = channel();
+  assert.throws(() => chatWith('agy', {}).ask(c, 'hi'), /Antigravity.*not ready/);
+  const chat = chatWith('codex');
+  // An old chat file: a Claude session, no lead recorded.
+  (chat as unknown as {save: (c: Ctx, s: object) => void}).save(c, {version: 2, slug: c.slug, messages: [], session: 'S-old', sessionRoot: c.root});
+  assert.equal(chat.leadOf(c), 'account');
+});
+
+test('helpers: one prompt for any agent, read-only, the job\'s role and the owner\'s ask', () => {
+  const p = helperPrompt({job: 'critic', slug: 'microwave', videosDir: 'videos', platform: '/p/', ask: 'judge story-drafts.md'});
+  assert.match(p, /You are the critic/); assert.match(p, /\/p\/skills\/video-explainer\/SKILL\.md/); assert.match(p, /Only read/); assert.match(p, /judge story-drafts\.md$/);
+});

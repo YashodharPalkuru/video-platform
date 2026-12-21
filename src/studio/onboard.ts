@@ -1,5 +1,5 @@
 /**
- * Channel onboarding with Claude: the owner talks about the channel (typed or dictated), Claude drafts its name,
+ * Channel onboarding with the owner's agent (Claude unless Setup names another): the owner talks about the channel (typed or dictated), Claude drafts its name,
  * audience and instructions; example videos become style guides (style/<id>/style.md); the instructions can be
  * rewritten from the brief, the style guides and the owner's YouTube channel. Claude runs read-only, once per ask,
  * on the owner's Claude plan, and only returns text: the studio writes the files.
@@ -7,32 +7,63 @@
 import {spawn} from 'node:child_process';
 import {existsSync, readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {claudeArgs, claudeEnv, readStreamLine, type StreamEvent} from './claude';
+import {adapter, parseModelRef, type AgentId, type StreamEvent} from '../agents';
+import {agentBin} from '../agents/setup';
+import {stopTree} from '../host/os';
 
-export type ClaudeRun = {bin: string; promptsFlag?: boolean; model?: string};
+/**
+ * Which agent answers a one-off job, and how to start it. `model` is a Setup value: "opus" (Claude), "codex:gpt-6.2",
+ * "agy" (that agent's own default). `bin` is Claude's binary; other agents come from `binFor` (default: agentBin).
+ */
+export type AgentRunner = {bin: string; promptsFlag?: boolean; model?: string; binFor?: (id: AgentId) => string};
+/** @deprecated name kept for callers: any agent, not only Claude. */
+export type ClaudeRun = AgentRunner;
 
-/** One read-only Claude run → its final answer. */
-export const claudeOnce = (run: ClaudeRun, prompt: string, cwd: string, addDirs: string[] = [], timeoutMs = 6 * 60_000,
+/** Marks a process as an agent's run: vp refuses paid and outward commands in it (they happen on the owner's click). */
+export const AGENT_RUN_ENV = {VP_AGENT_RUN: '1'};
+
+/**
+ * One read-only run of the job's agent → its final answer. An empty answer, a failure or the time limit is an error
+ * with a reason the owner can read, never a silent blank.
+ */
+export const agentOnce = (run: AgentRunner, prompt: string, cwd: string, addDirs: string[] = [], timeoutMs = 6 * 60_000,
   opts: {research?: boolean; onResult?: (e: StreamEvent) => void} = {}) =>
   new Promise<string>((resolve, reject) => {
-    const args = claudeArgs({prompt, addDirs, promptsFlag: !!run.promptsFlag, readOnly: true, ...(opts.research ? {research: true} : {}), ...(run.model ? {model: run.model} : {})});
-    const child = spawn(run.bin, args, {cwd, env: claudeEnv(process.env), stdio: ['ignore', 'pipe', 'pipe']});
-    let buf = '', result: string | undefined, failed = false, err = '';
-    const t = setTimeout(() => child.kill('SIGINT'), timeoutMs);
+    const ref = parseModelRef(run.model);
+    const ag = adapter(ref.agent);
+    const bin = ag.id === 'claude' ? run.bin : (run.binFor ?? ((id: AgentId) => agentBin(id)))(ag.id);
+    const args = ag.args({prompt, addDirs, readOnly: true, promptsFlag: !!run.promptsFlag, ...(opts.research ? {research: true, web: true} : {}), ...(ref.model ? {model: ref.model} : {})});
+    // stdin closed for every agent: Antigravity's -p can print nothing with an open stdin pipe (src/agents/google.ts).
+    const child = spawn(bin, args, {cwd, env: ag.env({...process.env, ...AGENT_RUN_ENV}), stdio: ['ignore', 'pipe', 'pipe']});
+    const read = ag.parser();
+    let buf = '', result: string | undefined, failed = false, err = '', why = '', timedOut = false;
+    const t = setTimeout(() => { timedOut = true; stopTree(child, 'SIGINT'); setTimeout(() => stopTree(child, 'SIGKILL'), 3000).unref(); }, timeoutMs);
+    const take = (l: string) => {
+      const e = read(l);
+      const bad = e.log?.split('\n').filter((x) => x.startsWith('✗ ')).at(-1);
+      if (bad) why = bad.slice(2);
+      if (e.result !== undefined || e.error) { if (e.result !== undefined) result = e.result; failed = failed || !!e.error; opts.onResult?.(e); }
+    };
     child.stdout.on('data', (b: Buffer) => {
       buf += b.toString();
       const lines = buf.split('\n'); buf = lines.pop() ?? '';
-      for (const l of lines) { const e = readStreamLine(l); if (e.result !== undefined) { result = e.result; failed = !!e.error; opts.onResult?.(e); } }
+      for (const l of lines) take(l);
     });
     child.stderr.on('data', (b: Buffer) => { err = b.toString().trim().split('\n').at(-1) ?? err; });
-    child.on('error', (e) => { clearTimeout(t); reject(new Error(`could not start Claude: ${e.message}`)); });
+    child.on('error', (e) => { clearTimeout(t); reject(new Error(`could not start ${ag.label}: ${e.message}`)); });
     child.on('close', (code) => {
       clearTimeout(t);
-      if (buf.trim()) { const e = readStreamLine(buf); if (e.result !== undefined) { result = e.result; failed = !!e.error; opts.onResult?.(e); } }
-      if (result === undefined || failed) reject(new Error(`Claude did not answer${result ? `: ${result.slice(0, 200)}` : err ? `: ${err}` : ` (exit ${code})`}`));
-      else resolve(result);
+      if (buf.trim()) take(buf);
+      if (timedOut) return reject(new Error(`${ag.label} stopped: no answer within ${Math.round(timeoutMs / 60_000) || 1} min`));
+      if (result === undefined || failed || !result.trim()) {
+        const reason = why || (result?.trim() ? result.slice(0, 200) : '') || err || `exit ${code}`;
+        return reject(new Error(`${ag.label} did not answer: ${reason}`));
+      }
+      resolve(result);
     });
   });
+/** @deprecated the old name: runs whichever agent `run.model` names (Claude for a plain model). */
+export const claudeOnce = agentOnce;
 
 /** The first ```json block (or the whole answer) as an object. */
 export const jsonFrom = (text: string): Record<string, unknown> => {

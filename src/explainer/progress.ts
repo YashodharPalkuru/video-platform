@@ -70,7 +70,7 @@ export const withRunning = (steps: StepView[], jobs: {label: string; status: str
 export const holdAt = (steps: StepView[], chatStep: string | undefined): StepView[] => {
   const i = steps.findIndex((s) => s.id === chatStep), now = steps.findIndex((s) => s.state === 'now');
   if (i < 0 || (now >= 0 && now <= i)) return steps;
-  return steps.map((s, k) => k === i ? {...s, state: 'now', detail: 'With Claude now'} : k === now ? {...s, state: 'later'} : s);
+  return steps.map((s, k) => k === i ? {...s, state: 'now', detail: 'In the chat now'} : k === now ? {...s, state: 'later'} : s);
 };
 /** The step the chat is on: the latest card's step while it waits for a pick or Claude is still answering it. */
 export const chatStepOf = (messages: {role: string; status?: string; round?: number; blocks?: {kind: string; step?: string; picked?: string}[]}[]): string | undefined => {

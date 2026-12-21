@@ -10,7 +10,8 @@ import {listVideos, videoTitle} from '../studio/channels';
 import {bibleFile, episodesOf, listSeries, readDropped, readVideoSeries} from '../series/series';
 import {readRecord} from '../youtube/record';
 import {claudeOnce, type ClaudeRun} from '../studio/onboard';
-import {appendCostEntry, claudeEntry, readCostLedger, zeroTokens} from '../ledger';
+import {agentEntry, appendCostEntry, claudeEntry, readCostLedger, zeroTokens} from '../ledger';
+import {parseModelRef, priceFor, tokensUsd} from '../agents';
 import {blockedTitles, ideasConfig, isDue, mergeScout, parseScout, scoutPrompt, seriesDue, type IdeasFile, type ScoutMaterial} from './ideas';
 import {readIdeas, writeIdeas} from './store';
 
@@ -78,7 +79,7 @@ export const scout = async (root: string, ch: Channel, run: ClaudeRun, o: {ifDue
   if (!cfg.enabled && o.by === 'schedule') return {ran: false, skipped: 'ideas are off for this channel (channel.yaml ideas.enabled)'};
   if (o.ifDue && !isDue(readIdeas(root), now, cfg.times)) return {ran: false, skipped: 'not due yet'};
   if (!takeLock(root)) return {ran: false, skipped: 'a scout is already running'};
-  const model = cfg.model ?? 'opus';
+  const model = cfg.model ?? run.model ?? 'opus';
   try {
     // Checked again under the lock: another timer may have finished a run between the check above and the lock.
     if (o.ifDue && !isDue(readIdeas(root), now, cfg.times)) return {ran: false, skipped: 'not due yet'};
@@ -95,7 +96,14 @@ export const scout = async (root: string, ch: Channel, run: ClaudeRun, o: {ifDue
       return {ran: true, error: (e as Error).message};
     }
     let entry: number | undefined;
-    if (cost.usd !== undefined) {
+    const agent = parseModelRef(model).agent;
+    if (agent !== 'claude' && cost.tokens) {
+      try {
+        const usd = tokensUsd(cost.tokens, priceFor(cost.models?.[0] ?? parseModelRef(model).model, ch.agents?.prices));
+        appendCostEntry(join(root, ch.paths.ledger), agentEntry({at: new Date().toISOString(), agent, slug: '_ideas', step: 'ideas', session: cost.session, model: parseModelRef(model).model, tokens: cost.tokens, usd}));
+        entry = usd;
+      } catch { /* the ideas matter more than their ledger line */ }
+    } else if (cost.usd !== undefined) {
       try {
         const lf = join(root, ch.paths.ledger);
         const e = claudeEntry({at: new Date().toISOString(), slug: '_ideas', step: 'ideas', session: cost.session, models: cost.models, totalUsd: cost.usd, total: cost.tokens ?? zeroTokens()}, readCostLedger(lf));

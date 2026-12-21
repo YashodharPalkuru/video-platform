@@ -1,6 +1,6 @@
 /** channel.yaml `models:` (registered through the generated config list). Browser-safe: zod only. */
 import {z} from 'zod';
-import {parseModelRef, SESSION_AGENTS, type ModelRef} from '../agents/types';
+import {parseModelRef, type ModelRef} from '../agents/types';
 
 /**
  * Which Claude model each kind of studio run uses. A value is a Claude Code `--model` value: an alias (`haiku`,
@@ -38,8 +38,8 @@ export const Models = z.object({
   steps: z.partialRecord(STEP, Model).default({}),
   /** Autopilot's read-only check of a step (lead off). Platform default: haiku. */
   review: Model.optional(),
-  /** The video lead's session (briefs, and its checks when the lead is on). One model: switching inside a session loses the prompt cache. Claude only. */
-  lead: Model.refine((v) => !v.includes(':') || v.startsWith('claude:'), 'the video lead runs on Claude (it keeps a Claude Code session): a Claude model').optional(),
+  /** The video lead's session (briefs, and its checks when the lead is on). One model per video: switching inside a session loses the prompt cache. Any agent. */
+  lead: Model.optional(),
   /** Scoped fixes (a rerun that edits only named scenes). Unset: the `default` model, not the step's (a fix is small work). */
   fix: Model.optional(),
 });
@@ -70,14 +70,9 @@ export const modelFor = (m: ModelsConfig | undefined, role: ModelRole, env: {STU
   return v === ACCOUNT_DEFAULT ? undefined : v;
 };
 
-/**
- * Agent + model for a run (src/agents): `codex:gpt-6.2-sol` -> Codex. The video lead and the chat keep Claude
- * sessions, so a lead run whose value names another agent (e.g. through `all`) uses the Claude account default.
- */
-export const runModel = (m: ModelsConfig | undefined, role: ModelRole, env: {STUDIO_CLAUDE_MODEL?: string} = {}): ModelRef => {
-  const r = parseModelRef(modelFor(m, role, env));
-  return role.kind === 'lead' && !SESSION_AGENTS.includes(r.agent) ? {agent: 'claude'} : r;
-};
+/** Agent + model for a run (src/agents): `codex:gpt-6.2-sol` -> Codex. Any role, the lead included, may use any agent. */
+export const runModel = (m: ModelsConfig | undefined, role: ModelRole, env: {STUDIO_CLAUDE_MODEL?: string} = {}): ModelRef =>
+  parseModelRef(modelFor(m, role, env));
 
 /** The channel.yaml section this module owns: key = module id. */
 export const channelConfig = Models.prefault({});

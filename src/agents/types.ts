@@ -38,6 +38,10 @@ export type AgentRun = {
   promptsFlag?: boolean;
   /** The step needs live web search (research). */
   web?: boolean;
+  /** Read-only plus the web: a run that researches and answers (video ideas), never edits. */
+  research?: boolean;
+  /** Commands may reach the network (package installs for scenes): Codex's sandbox blocks it unless asked. */
+  network?: boolean;
 };
 
 /** One line of an agent's JSON stream, in the studio's terms. */
@@ -65,18 +69,27 @@ export type Adapter = {
 };
 
  /**
- * Agents that can start a session under an id the studio picks (`--session-id`) and resume it later. The video lead
- * needs that (src/studio/lead.ts); a lead on another agent falls back to Claude. Add an agent here once its adapter
- * can do the same.
+ * What each agent can do beyond one headless run. The studio works the same on all of them and uses these only to
+ * adapt: Claude takes the owner's messages while it works (stdin) and has subagents; the others answer one message at
+ * a time (later messages wait in the chat's queue) and do helper jobs in turn.
  */
-export const SESSION_AGENTS: readonly AgentId[] = ['claude'];
+export type AgentCaps = {liveMessages: boolean; subagents: boolean; resume: boolean};
+export const AGENT_CAPS: Record<AgentId, AgentCaps> = {
+  claude: {liveMessages: true, subagents: true, resume: true},
+  codex: {liveMessages: false, subagents: false, resume: true},
+  agy: {liveMessages: false, subagents: false, resume: true},
+  gemini: {liveMessages: false, subagents: false, resume: true},
+};
+/** @deprecated every agent resumes its own session now (AGENT_CAPS). */
+export const SESSION_AGENTS: readonly AgentId[] = ['claude', 'codex', 'agy', 'gemini'];
 
 /** "codex:gpt-6.2-sol" -> {agent: codex, model: gpt-6.2-sol}; "opus" -> {agent: claude, model: opus}. */
 export type ModelRef = {agent: AgentId; model?: string};
 export const parseModelRef = (v: string | undefined): ModelRef => {
-  if (!v) return {agent: 'claude'};
+  if (!v || v === 'account' || v === 'default') return {agent: 'claude'};
   const i = v.indexOf(':');
-  if (i < 0) return {agent: 'claude', model: v};
+  // A bare agent name ("codex", "agy") is that agent on its own default model.
+  if (i < 0) return isAgentId(v) ? {agent: v} : {agent: 'claude', model: v};
   const a = v.slice(0, i), m = v.slice(i + 1);
   if (!isAgentId(a)) throw new Error(`unknown agent "${a}" in model "${v}": use ${AGENT_IDS.join(', ')}`);
   return {agent: a, ...(m && m !== 'default' && m !== 'account' ? {model: m} : {})};

@@ -394,10 +394,14 @@ describe('vp studio e2e', {skip}, () => {
       }
       assert.equal(readFileSync(join(chan, 'channel.yaml'), 'utf8'), before);
     });
-    it('[BUG-04] the chat model must be a Claude model: bare "codex"/"agy" and flag-like values are refused', async () => {
+    it('[BUG-04] any agent may lead the chat (21 Dec 2026), but flag-like values are refused', async () => {
       const before = readFileSync(join(chan, 'channel.yaml'), 'utf8');
       try {
-        for (const chat of ['codex', 'agy', '--dangerously-skip-permissions']) {
+        for (const chat of ['codex', 'agy', 'codex:gpt-6.2']) {
+          const r = await api('PUT', `${B()}/models`, {chat, research: 'sonnet', story: 'opus', critic: 'sonnet', images: 'codex'});
+          assert.equal(r.status, 200, chat);
+        }
+        for (const chat of ['--dangerously-skip-permissions', '-x', 'codex:--a']) {
           const r = await api('PUT', `${B()}/models`, {chat, research: 'sonnet', story: 'opus', critic: 'sonnet', images: 'codex'});
           assert.equal(r.status, 400, chat);
         }

@@ -20,6 +20,8 @@ import {fileURLToPath} from 'node:url';
 import {loadChannel} from './channel';
 import {apiFor} from './youtube-session';
 import {claudeStatus} from '../src/studio/setup';
+import {parseModelRef, type AgentId} from '../src/agents';
+import {agentBin, agentStatus} from '../src/agents/setup';
 import {claudeOnce, markdownFrom, styleGuidePrompt} from '../src/studio/onboard';
 import {cleanTranscript, dictationStatus, transcribe} from '../src/studio/dictation';
 import {measureStudy} from './style-measure';
@@ -33,11 +35,15 @@ const die = (m: string): never => { console.error(`vp style: ${m}`); process.exi
 const sh = (bin: string, args: string[], timeout = 15 * 60_000) => spawnSync(bin, args, {encoding: 'utf8', timeout, maxBuffer: 1 << 26});
 const slugOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'example';
 
-/** Claude for this channel's workspace (the parent folder when the channel sits in one). */
+/** The channel's agent for one-off asks (Setup's quick job, else the chat's), for this channel's workspace. */
 const claude = () => {
+  let value: string | undefined;
+  try { const e = (loadChannel() as {explainer?: {quick?: string; chat?: string}}).explainer; value = e?.quick ?? e?.chat; } catch { /* no channel: Claude */ }
+  const ref = parseModelRef(value);
   const st = claudeStatus(dirname(ROOT));
-  if (!st.available || !st.signedIn) die('Claude Code is not signed in on this computer (see Setup)');
-  return {bin: st.bin, promptsFlag: st.promptsFlag};
+  if (ref.agent === 'claude' && (!st.available || !st.signedIn)) die('Claude Code is not signed in on this computer (see Setup)');
+  if (ref.agent !== 'claude') { const a = agentStatus(ref.agent, dirname(ROOT)); if (!a.available || a.signedIn === false) die(`${a.label} is not ready on this computer (${a.login}); pick another model in Setup`); }
+  return {bin: st.bin ?? 'claude', promptsFlag: st.promptsFlag, binFor: (id: AgentId) => agentBin(id, dirname(ROOT)), ...(value && value !== 'account' ? {model: value} : {})};
 };
 
 /** The CLAUDE.md line that points every video at the style guides (added once). */
