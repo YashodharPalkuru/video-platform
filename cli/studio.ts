@@ -337,7 +337,7 @@ const tools = new Tools({platform: PLATFORM, onDone: (j, root, ch) => {
   if (quiet) { chat.note(c, msg, job); return; }
   try {
     // A failed step holds the flow: the next step (look, images) needs what this one should have made.
-    const next = j.status === 'done' && j.label === 'Full voice'
+    const next = j.status === 'done' && /^(Full|Draft) voice$/.test(j.label)
       ? 'Let the owner hear it before anything else: a show block with voice/voice.mp3 (kind audio), then a pick: keep this voice and go on to the look, or try another voice. Wait for their pick.'
       : j.status === 'done' && j.label === 'Make music'
       ? 'Let the owner hear it: a show block with the new track (music.json file, as ../../<file>, kind audio), then a pick: keep it, or another track. Wait for their pick.'
@@ -429,6 +429,7 @@ const readJson = (f: string): any => { try { return JSON.parse(readFileSync(f, '
 const pickedVoice = (root: string, f: ReturnType<typeof files>) => {
   const p = readJson(at(root, f.picks))?.voice, made = readJson(at(root, f.voiceJson));
   const id = p?.voice ?? made?.voice;
+  if (id === DRAFT_VOICE || (typeof id === 'string' && id.startsWith('draft:'))) return {name: 'Free draft voice (this Mac)', id: DRAFT_VOICE};
   return typeof id === 'string' && /^[A-Za-z0-9]{10,40}$/.test(id) ? {name: String(p?.title ?? 'the same voice'), id} : undefined;
 };
 const FULL = 60_000;
@@ -1328,7 +1329,8 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
           const v = pickedVoice(root, f);
           if (!v) throw new HttpError(409, 'pick a voice in the chat first');
           if (!existsSync(at(root, f.shots))) throw new HttpError(409, 'no shot list yet');
-          try { return send(res, 200, {ok: true, job: tools.start({...c, label: 'Full voice', args: ['explainer', 'voice', slug, '--voice', v.id, '--confirm']})}); } catch (e) { throw new HttpError(409, (e as Error).message); }
+          const args = v.id === DRAFT_VOICE ? ['explainer', 'voice', slug, '--draft'] : ['explainer', 'voice', slug, '--voice', v.id, '--confirm'];
+          try { return send(res, 200, {ok: true, job: tools.start({...c, label: v.id === DRAFT_VOICE ? 'Draft voice' : 'Full voice', args})}); } catch (e) { throw new HttpError(409, (e as Error).message); }
         }
         if (parts[6] === 'short-upload') {
           const id = String(b.short ?? '');

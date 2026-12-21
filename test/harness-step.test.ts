@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {realpathSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
+import {utimesSync, realpathSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -12,7 +12,7 @@ import {harnessArgv, harnessCmd, harnessEnv, harnessRule, leadEngine} from '../s
 import {Explainer} from '../src/explainer/config';
 import {adapter, priceFor} from '../src/agents';
 import {spanAlignment, shotTimes} from '../src/explainer/timing';
-import {explainerGate} from '../src/explainer/gate';
+import {voiceGate} from '../src/explainer/gate';
 import {harnessAttach} from '../cli/harness-attach';
 import {StudioChat, type Ctx} from '../cli/studio-chat';
 import {loadChannelAt} from '../src/studio/channels';
@@ -206,11 +206,17 @@ test('draft voice: each line keeps its own span, so shot times are exact', () =>
   assert.deepEqual(t, [['a', 0, 1.1], ['b', 1.1, 2.5]]);
 });
 
-test('a draft voice can never be published', () => {
+test('a draft voice can never be published, even with --skip-facts; nor a build older than the voice', () => {
   const d = mkdtempSync(join(tmpdir(), 'vp-gate-'));
   mkdirSync(join(d, 'voice'), {recursive: true});
   writeFileSync(join(d, 'voice', 'voice.json'), JSON.stringify({voice: 'draft:Evan', draft: true}));
-  assert.ok(explainerGate(d).some((x) => /draft voice/.test(x)));
+  assert.ok(voiceGate(d).some((x) => /draft voice/.test(x)));
   writeFileSync(join(d, 'voice', 'voice.json'), JSON.stringify({voice: 'abcdefghijkl'}));
-  assert.ok(!explainerGate(d).some((x) => /draft voice/.test(x)));
+  assert.deepEqual(voiceGate(d), []);
+  const mp4 = join(d, 'en.mp4');
+  writeFileSync(mp4, 'x'); writeFileSync(join(d, 'voice', 'voice.mp3'), 'y');
+  utimesSync(mp4, new Date(1000), new Date(1000));
+  assert.ok(voiceGate(d, mp4).some((x) => /build again/.test(x)));
+  utimesSync(mp4, new Date(), new Date(Date.now() + 5000));
+  assert.deepEqual(voiceGate(d, mp4), []);
 });

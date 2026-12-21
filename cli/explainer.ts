@@ -153,9 +153,12 @@ switch (sub) {
       rmSync(tmp, {recursive: true, force: true}); mkdirSync(tmp, {recursive: true});
       const spans: [number, number][] = [], parts: string[] = [];
       let t = 0;
+      // The text as shotTimes reads it (one space between words), from a file: a line may start with "-".
+      const lines = s.shots.map((x) => x.line.replace(/\s+/g, ' ').trim());
       s.shots.forEach((x, i) => {
-        const aiff = join(tmp, `${String(i).padStart(3, '0')}.aiff`);
-        const r = spawnSync('say', ['-v', v, '-r', rate, '-o', aiff, x.line.trim()], {encoding: 'utf8'});
+        const aiff = join(tmp, `${String(i).padStart(3, '0')}.aiff`), txt = join(tmp, `${String(i).padStart(3, '0')}.txt`);
+        writeFileSync(txt, lines[i]);
+        const r = spawnSync('say', ['-v', v, '-r', rate, '-o', aiff, '-f', txt], {encoding: 'utf8'});
         if (r.status !== 0) die(`say failed on shot ${x.id}: ${r.stderr || r.error?.message}`);
         const d = Number(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', aiff], {encoding: 'utf8'}).stdout.trim());
         if (!(d > 0)) die(`no audio for shot ${x.id}`);
@@ -166,11 +169,11 @@ switch (sub) {
       writeFileSync(list, parts.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join('\n'));
       const enc = spawnSync('ffmpeg', ['-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', list, '-ar', '44100', '-ac', '1', '-b:a', '128k', f.voice], {encoding: 'utf8'});
       if (enc.status !== 0) die(`ffmpeg: ${enc.stderr}`);
-      const al = spanAlignment(s.shots.map((x) => x.line.trim()), spans);
+      const al = spanAlignment(lines, spans);
       const text = s.shots.map((x) => x.line.trim()).join(' ');
       writeFileSync(f.alignment, JSON.stringify(al));
       writeFileSync(f.voiceJson, JSON.stringify({voice: `draft:${v}`, draft: true, chars: text.length, script: narrationKey(text), at: new Date().toISOString()}, null, 1) + '\n');
-      const times = timesOf(al, s.shots);
+      const times = (() => { try { return timesOf(al, s.shots); } catch (e) { return die(`${(e as Error).message} (fix shots.json, then: vp explainer voice ${slug} --draft)`); } })();
       writeFileSync(f.times, JSON.stringify(times, null, 1) + '\n');
       rmSync(tmp, {recursive: true, force: true});
       console.log(`ok draft voice (macOS ${v}, free, testing only): ${times.length} shots, ${t.toFixed(1)} s`);

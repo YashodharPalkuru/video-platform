@@ -15,7 +15,7 @@ import {join} from 'node:path';
 import {factIssues} from './fact-gate';
 import {explainerFiles} from '../src/explainer/files';
 import {existsSync, readFileSync} from 'node:fs';
-import {explainerGate, isExplainer} from '../src/explainer/gate';
+import {voiceGate, explainerGate, isExplainer} from '../src/explainer/gate';
 import {apiFor} from './youtube-session';
 import {buildPublishPlan, type PublishPlan} from '../src/youtube/plan';
 import {executePlan} from '../src/youtube/publish';
@@ -48,7 +48,7 @@ const factGates = async () => {
 };
 // An explainer (studio chat) has its own gate: sourced facts, a valid shot list and the owner's approved review.
 const explainer = isExplainer(join(ch.paths.videos, slug));
-const gates = flag('skip-facts') ? [] : explainer ? explainerGate(join(ch.paths.videos, slug)) : await factGates();
+const gates: string[] = flag('skip-facts') ? [] : explainer ? explainerGate(join(ch.paths.videos, slug)) : await factGates();
 // --short <id>: a Short from shorts/cuts.json, with its own title and its own record (the long video's is untouched).
 const short = arg('short') ? (() => {
   const ef = explainerFiles(ch.paths.videos, ch.paths.out, slug, arg('lang') ?? ch.baseLanguage);
@@ -56,6 +56,9 @@ const short = arg('short') ? (() => {
   if (!cut) { console.error(`no cut ${arg('short')} in ${ef.cuts}`); process.exit(2); }
   return {id: String(cut.id), title: String(cut.title ?? slug), video: ef.short(String(cut.id))};
 })() : undefined;
+// The voice is checked even with --skip-facts: a draft (Mac) voice or a build older than the voice never goes out.
+const vef = explainerFiles(ch.paths.videos, ch.paths.out, slug, arg('lang') ?? ch.baseLanguage);
+if (explainer) gates.push(...voiceGate(join(ch.paths.videos, slug), arg('video') ?? short?.video ?? vef.video));
 const plan = buildPublishPlan(ch, slug, {explainer, lang: arg('lang'), privacy: privacy as 'private' | 'unlisted' | undefined, publishAt: schedule, video: short?.video ?? arg('video'), thumbnail: arg('thumbnail'), newUpload: flag('new-upload'), gates,
   ...(short ? {short: {id: short.id, title: short.title}} : {})});
 
