@@ -4,7 +4,7 @@
  * publish card). Pure functions (tested); the process is cli/studio-chat.ts.
  */
 import {RUN_TOOLS, type ChatBlock, type PickOption} from './api-types';
-import {harnessRule, isHarnessStep} from '../explainer/harness-step';
+import {HARNESS_TOOLS_RULE, harnessRule, isHarnessStep} from '../explainer/harness-step';
 
 export type DirectorInput = {slug: string; videosDir: string; outDir: string; platform: string; vp: string; text: string; first: boolean; about?: string; now: string; timeZone?: string; files: string[]; rail?: string;
   /** The video is an episode of a series (series/<id>/): its bible is read first and kept true. */
@@ -12,7 +12,9 @@ export type DirectorInput = {slug: string; videosDir: string; outDir: string; pl
   /** The video was started from a template: its copy (videos/<slug>/template.md) is the recipe. */
   template?: string;
   /** Steps the harness trial runs (channel.yaml explainer.harness.steps); absent = the trial is off. */
-  harness?: readonly string[]};
+  harness?: readonly string[];
+  /** The lead has the harness tools (explainer.harness.lead). */
+  harnessTools?: boolean};
 
 /** The first message of a video's session carries the rules; later ones only the owner's words (the session remembers). */
 export const directorPrompt = (i: DirectorInput) => {
@@ -30,6 +32,7 @@ export const directorPrompt = (i: DirectorInput) => {
     `Helpers (\`${i.vp} helper research|story|critic ${i.slug} "<ask>"\`) answer in a few minutes: run them in the foreground and wait for the answer before you reply; never end your turn while one is still running.`,
     RUN_RULE,
     ...(i.harness?.length ? [harnessRule(i.harness)] : []),
+    ...(i.harnessTools ? [HARNESS_TOOLS_RULE] : []),
     SHORTS_RULE,
     'Never spend money, upload, commit or push, and never edit picks.json: the owner\'s clicks in the studio do those.',
     `Now ${i.now}${i.timeZone ? `, owner's time zone ${i.timeZone}` : ''}.`,

@@ -7,8 +7,8 @@
 import {existsSync, readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {join} from 'node:path';
-import {fileURLToPath} from 'node:url';
 import {loadChannel} from './channel';
+import {harnessVp} from './harness-attach';
 import {harnessArgv, HARNESS_STEPS, isHarnessStep, type HarnessStep} from '../src/explainer/harness-step';
 
 const die = (m: string): never => { console.error(`vp harness-step: ${m}`); process.exit(1); };
@@ -23,12 +23,9 @@ const ROOT = process.cwd();
 if (!existsSync(join(ROOT, ch.paths.videos, slug))) die(`no video ${slug}`);
 let lead: string = ch.explainer.chat;
 try { const s = JSON.parse(readFileSync(join(ROOT, ch.paths.out, 'studio', 'chat', `${slug}.json`), 'utf8')); if (typeof s.lead === 'string' && s.lead) lead = s.lead; } catch { /* no chat yet: the channel's lead */ }
-// The launcher, from source (cli/) or the package (dist/cli/), as vp helper finds it.
-const PLATFORM = [fileURLToPath(new URL('..', import.meta.url)), fileURLToPath(new URL('../..', import.meta.url))].find((d) => existsSync(join(d, 'cli', 'vp.mjs')));
-if (!PLATFORM) die('cannot find cli/vp.mjs');
-const vp = `${process.execPath} ${join(PLATFORM!, 'cli', 'vp.mjs')}`;
-// The harness splits --vp on spaces: say so plainly rather than hand it a broken command.
-if (/\s/.test(process.execPath) || /\s/.test(PLATFORM!)) die(`the harness cannot run vp from a path with spaces (${process.execPath}, ${PLATFORM}): move it to a folder without spaces`);
+const v = harnessVp();
+if (!v.vp) die(v.why ?? 'no vp');
+const vp = v.vp!;
 let argv: string[] = [];
 try { argv = harnessArgv({cmd: h!.cmd, step, slug, lead, channel: ROOT, vp}); } catch (e) { die((e as Error).message); }
 console.log(`harness ${step} on ${lead}: ${argv.join(' ')}`);
