@@ -27,7 +27,9 @@
  *   vp explainer setup                           the Python it needs (Pillow), in a private folder
  * Files: src/explainer/files.ts. Shot list format: src/explainer/shots.ts. Render engine: cli/explainer/build.py.
  */
-import {ESTIMATE_MIN, ESTIMATE_WPS, estimateTimes, shotTimes as timesOf, type Alignment} from '../src/explainer/timing';
+import {ESTIMATE_MIN, ESTIMATE_WPS, estimateTimes, shotTimes as timesOf, spanAlignment, type Alignment} from '../src/explainer/timing';
+import {bestDraftVoice} from './voice/draft';
+import {scriptLanguage} from '../src/explainer/timing';
 import {spawn, spawnSync} from 'node:child_process';
 import {constants as fsConstants, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {homedir} from 'node:os';
@@ -142,6 +144,47 @@ switch (sub) {
     break;
   }
   case 'voice': {
+    if (flag('draft')) {
+      // The free draft voice (macOS say), for testing a video end to end without credits. Each line is spoken on its
+      // own, so every shot starts exactly where its line does. Never published: the gate refuses it (licence: personal,
+      // non-commercial use only).
+      if (process.platform !== 'darwin') die('the draft voice needs macOS `say`');
+      // The script's own language: a Telugu or Hindi script in an English channel gets that language's Mac voice.
+      const s = shotList(), said = scriptLanguage(s.shots.map((x) => x.line).join(' ')) ?? lang;
+      const v = arg('voice') ?? bestDraftVoice(said), rate = process.env[`DRAFT_RATE_${said.toUpperCase()}`] ?? '160';
+      const tmp = join(f.dir, 'voice', '.draft');
+      rmSync(tmp, {recursive: true, force: true}); mkdirSync(tmp, {recursive: true});
+      const spans: [number, number][] = [], parts: string[] = [];
+      let t = 0;
+      // The text as shotTimes reads it (one space between words), from a file: a line may start with "-".
+      const lines = s.shots.map((x) => x.line.replace(/\s+/g, ' ').trim());
+      s.shots.forEach((x, i) => {
+        const aiff = join(tmp, `${String(i).padStart(3, '0')}.aiff`), txt = join(tmp, `${String(i).padStart(3, '0')}.txt`);
+        writeFileSync(txt, lines[i]);
+        const r = spawnSync('say', ['-v', v, '-r', rate, '-o', aiff, '-f', txt], {encoding: 'utf8'});
+        if (r.status !== 0) die(`say failed on shot ${x.id}: ${r.stderr || r.error?.message}`);
+        const d = Number(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', aiff], {encoding: 'utf8'}).stdout.trim());
+        if (!(d > 0)) die(`no audio for shot ${x.id}`);
+        spans.push([+t.toFixed(3), +(t + d).toFixed(3)]); parts.push(resolve(aiff)); t += d;
+      });
+      // A voice that cannot read the script says it in a blur (or not at all): about 15 characters a second is speech.
+      const chars = lines.join(' ').length;
+      if (chars / t > 40) die(`the draft voice ${v} read ${chars} characters in ${t.toFixed(1)} s: it cannot read this script's language (${said}); install a ${said} voice in System Settings > Accessibility > Spoken Content, or pass --voice <name>`);
+      mkdirSync(dirname(f.voice), {recursive: true});
+      const list = join(tmp, 'list.txt');
+      writeFileSync(list, parts.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join('\n'));
+      const enc = spawnSync('ffmpeg', ['-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', list, '-ar', '44100', '-ac', '1', '-b:a', '128k', f.voice], {encoding: 'utf8'});
+      if (enc.status !== 0) die(`ffmpeg: ${enc.stderr}`);
+      const al = spanAlignment(lines, spans);
+      const text = s.shots.map((x) => x.line.trim()).join(' ');
+      writeFileSync(f.alignment, JSON.stringify(al));
+      writeFileSync(f.voiceJson, JSON.stringify({voice: `draft:${v}`, draft: true, chars: text.length, script: narrationKey(text), at: new Date().toISOString()}, null, 1) + '\n');
+      const times = (() => { try { return timesOf(al, s.shots); } catch (e) { return die(`${(e as Error).message} (fix shots.json, then: vp explainer voice ${slug} --draft)`); } })();
+      writeFileSync(f.times, JSON.stringify(times, null, 1) + '\n');
+      rmSync(tmp, {recursive: true, force: true});
+      console.log(`ok draft voice (macOS ${v}, free, testing only): ${times.length} shots, ${t.toFixed(1)} s`);
+      break;
+    }
     const voice = arg('voice') ?? (existsSync(f.voiceJson) ? readJson(f.voiceJson).voice : undefined) ?? die('--voice <ElevenLabs voice id> (or voice/voice.json from the Voice pick)');
     const s = shotList();
     const text = s.shots.map((x) => x.line.trim()).join(' ');

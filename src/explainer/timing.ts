@@ -33,3 +33,26 @@ export function estimateTimes(shots: {id: string; line: string}[], wps = ESTIMAT
     return [sh.id, +a.toFixed(2), +t.toFixed(2)];
   });
 }
+
+/**
+ * A character alignment for lines spoken one after another (the free draft voice): each line's characters spread evenly
+ * over its own span, one space between lines. Shot boundaries are exact; words inside a line are estimates.
+ */
+export const spanAlignment = (lines: string[], spans: [number, number][]): Alignment => {
+  const al: Alignment = {characters: [], character_start_times_seconds: [], character_end_times_seconds: []};
+  lines.forEach((line, i) => {
+    const [a, b] = spans[i], chars = [...line], step = chars.length ? (b - a) / chars.length : 0;
+    if (i > 0) { al.characters.push(' '); al.character_start_times_seconds.push(a); al.character_end_times_seconds.push(a); }
+    chars.forEach((ch, k) => { al.characters.push(ch); al.character_start_times_seconds.push(+(a + k * step).toFixed(3)); al.character_end_times_seconds.push(+(a + (k + 1) * step).toFixed(3)); });
+  });
+  return al;
+};
+
+/** The language a script is written in, when its letters say so (Indian scripts); undefined for Latin text. */
+export const scriptLanguage = (text: string): string | undefined => {
+  const n = (re: RegExp) => (text.match(re) ?? []).length;
+  const te = n(/[\u0C00-\u0C7F]/g), hi = n(/[\u0900-\u097F]/g), ta = n(/[\u0B80-\u0BFF]/g), kn = n(/[\u0C80-\u0CFF]/g);
+  const best = Math.max(te, hi, ta, kn);
+  if (best < 10) return undefined;
+  return best === te ? 'te' : best === hi ? 'hi' : best === ta ? 'ta' : 'kn';
+};

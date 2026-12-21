@@ -386,14 +386,16 @@ const listFiles = (dir: string): string[] => {
   return out.slice(0, 60);
 };
 /** The command or file behind a tool call, with the video's and the channel's folders cut from paths. */
+/** Paths an agent reports through a symlink's real path (macOS /tmp is /private/tmp) as the studio's own. */
+const unreal = (s: string, root: string) => { const r = real(root); return r !== root ? s.split(`${r}/`).join(`${root}/`) : s; };
 const shown = (line: string, vdir: string, root: string) => {
-  const [tool, ...rest] = line.split(' ');
+  const [tool, ...rest] = unreal(line, root).split(' ');
   const arg = rest.join(' ').split(`${vdir}/`).join('').split(`${root}/`).join('').trim();
   return arg ? `${tool === 'Bash' ? '$' : tool} ${arg}`.slice(0, 400) : undefined;
 };
 /** A tool call as the owner reads it: "Painting images/plane.png", not a shell line. */
 const doing = (line: string, vdir: string, root: string) => {
-  const [tool, ...rest] = line.split(' ');
+  const [tool, ...rest] = unreal(line, root).split(' ');
   let arg = rest.join(' ');
   const rel = (p: string) => { try { const r = relative(vdir, p); return r.startsWith('..') ? relative(root, p) : r; } catch { return p; } };
   if (/^\//.test(arg)) arg = rel(arg.split(' ')[0]);

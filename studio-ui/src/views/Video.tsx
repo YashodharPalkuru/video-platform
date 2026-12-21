@@ -200,13 +200,13 @@ function Block({b, i, v, file, zoom, busy, onPick, onPublish, stale: newer, repl
               {o.body ? <p>{o.body}</p> : null}
               {o.audio ? <audio src={file(o.audio)} controls preload="none" /> : null}
               {o.note ? <span className="mono sm">{o.note}</span> : null}
-              {o.voice && !b.picked && !stale ? <span className="mono sm">Picking makes the full voice (paid)</span> : null}
+              {o.voice && !b.picked && !stale ? <span className="mono sm">{o.voice === 'mac-draft' ? 'Picking makes a free draft voice on this Mac (testing only)' : 'Picking makes the full voice (paid)'}</span> : null}
               {o.music && !b.picked && !stale ? <span className="mono sm">Picking makes this track with ElevenLabs Music (paid)</span> : null}
               {o.format && !b.picked && !stale ? <span className="mono sm">Picking sets up this format for the video</span> : null}
               {o.audit && !b.picked && !stale ? <span className="mono sm">{o.audit} round{o.audit > 1 ? 's' : ''} of fixes, then a last scoring round · 3 auditors each, on your Claude plan</span> : null}
               {!b.picked && !stale ? (
                 <button className={`btn${o.recommended ? ' red' : ''}`} disabled={!!sending}
-                  onClick={() => { if (o.voice && !confirm(`Make the full voice with "${o.title}"? This uses your ElevenLabs credits.`)) return;
+                  onClick={() => { if (o.voice && o.voice !== 'mac-draft' && !confirm(`Make the full voice with "${o.title}"? This uses your ElevenLabs credits.`)) return;
                     if (o.music && !confirm(`Make a new track with ElevenLabs Music ("${o.title}")? This uses your ElevenLabs credits.`)) return; setSending(o.id); onPick(i, o); }}>
                   {sending === o.id ? 'Sending…' : o.approve ? 'Approve' : 'Pick this'}
                 </button>
@@ -403,7 +403,9 @@ function StepTools({v, channel, slug, step, act, comment, openPanel, onVoice, fi
   if (step === 'voice' && v.voice) return (
     <div className={`job${v.steps.find((x) => x.id === 'voice')?.stale ? ' failed' : ''}`}><div className="h"><b>Voice: {v.voice.name}</b></div>
       {v.steps.find((x) => x.id === 'voice')?.stale ? <span className="muted" style={{fontSize: 13}}>The script changed after the voice was made.</span> : null}
-      <div className="row"><button className="btn sm" onClick={() => { if (confirm(`Make the full voice again with "${v.voice!.name}"? This uses your ElevenLabs credits.`)) void onVoice(); }}>Make the voice again (paid)</button></div>
+      <div className="row">{v.voice.id === 'mac-draft'
+        ? <button className="btn sm" onClick={() => void onVoice()}>Make the draft voice again (free)</button>
+        : <button className="btn sm" onClick={() => { if (confirm(`Make the full voice again with "${v.voice!.name}"? This uses your ElevenLabs credits.`)) void onVoice(); }}>Make the voice again (paid)</button>}</div>
     </div>);
   if (step === 'review') return (<>
     {movie ? (

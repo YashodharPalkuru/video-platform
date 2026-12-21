@@ -46,6 +46,7 @@ const AGY_TOOLS: Record<string, string> = {
 export const AGY_ALLOW = [
   'command(regex:^(npx )?vp .*)', 'command(regex:^node .*vp\\.mjs.*)', 'command(regex:^npm run .*)', 'command(regex:^python3 .*)',
   'command(ffprobe)', 'command(ls)', 'command(cat)', 'command(head)', 'command(tail)', 'command(wc)', 'command(grep)', 'command(find)',
+  'command(rg)', 'command(jq)', 'command(sort)', 'command(uniq)', 'command(cut)', 'command(diff)',
   'command(echo)', 'command(printf)', 'command(pwd)', 'command(mkdir)', 'command(cd)', 'command(test)', 'command(stat)',
   'command(regex:^git (status|diff|log).*)',
 ];
@@ -109,7 +110,8 @@ export const agyParser = () => {
       const denied: string[] = (m.denied_actions ?? []).map((d: any) => d?.display_name ?? d?.action).filter(Boolean);
       const bad = (m.status && !/^(success|ok|done|completed)$/i.test(String(m.status))) || !!m.error;
       // An empty answer is a failure, never a silent "done": most often a command needed a permission headless agy can't ask for.
-      const why = m.error ? errText(m.error)
+      const deniedNote = denied.length ? ` (denied: ${[...new Set(denied)].join(', ')})` : '';
+      const why = m.error ? `${errText(m.error)}${deniedNote}`
         : !response.trim() ? (denied.length ? `Antigravity stopped: it needed permission for ${[...new Set(denied)].join(', ')} (a command not on the studio's allow list), so it gave no answer` : 'Antigravity gave no answer')
         : '';
       return {...session, result: response, tokens: stepsCounted ? {...own} : agyTokens(m.usage), error: bad || !response.trim(),
