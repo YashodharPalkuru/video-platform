@@ -39,6 +39,6 @@ test('a title longer than the scene takes fails the gate, in its own script', as
   assert.equal(fitProblems('swiss-grid/grid-chapter', {title: 'The longest bridge over open sea'}).length, 1);
   assert.equal(fitProblems('swiss-grid/grid-chapter', {title: 'The longest\nbridge at sea'}).length, 0);
   assert.equal(fitProblems('orbit-view/range-line', {title: 'x'.repeat(60)}).length, 0);
-  const list = ShotList.parse({shots: [{id: 's1', line: 'x', scene: 's1-x', library: {scene: 'neon-sign/neon-title', props: {title: 'The longest bridge over open sea in all of India'}}}]});
+  const list = ShotList.parse({shots: [{id: 's1', line: 'x', scene: 's1-x', library: {scene: 'swiss-grid/grid-chapter', props: {title: 'The longest bridge over open sea in all of India'}}}]});
   assert.ok(shotProblems(list).some((m) => m.includes('runs off the frame')));
 });
