@@ -93,18 +93,6 @@ export const SCENE_FIT: Record<string, Partial<Record<'title' | 'sub' | 'label',
    "telugu": 18
   }
  },
- "print-scroll/one-red-waking": {
-  "title": {
-   "latin": 26,
-   "telugu": 20
-  }
- },
- "print-scroll/printed-again": {
-  "sub": {
-   "latin": 20,
-   "telugu": 23
-  }
- },
  "sketch-note/circle-it": {
   "title": {
    "latin": 34
@@ -118,16 +106,6 @@ export const SCENE_FIT: Record<string, Partial<Record<'title' | 'sub' | 'label',
  "word-flash/chapter-card": {
   "label": {
    "telugu": 8
-  }
- },
- "history-comic/layer-on-layer": {
-  "title": {
-   "telugu": 22
-  }
- },
- "history-comic/pin-on-the-map": {
-  "title": {
-   "telugu": 15
   }
  },
  "neon-sign/one-sign-left": {
