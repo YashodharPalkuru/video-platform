@@ -97,20 +97,5 @@ export const SCENE_FIT: Record<string, Partial<Record<'title' | 'sub' | 'label',
   "title": {
    "latin": 34
   }
- },
- "word-flash/flash-saw": {
-  "title": {
-   "telugu": 26
-  }
- },
- "word-flash/chapter-card": {
-  "label": {
-   "telugu": 8
-  }
- },
- "neon-sign/one-sign-left": {
-  "title": {
-   "telugu": 21
-  }
  }
 };
