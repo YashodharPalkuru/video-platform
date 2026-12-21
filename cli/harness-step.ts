@@ -29,6 +29,8 @@ const vp = v.vp!;
 let argv: string[] = [];
 try { argv = harnessArgv({cmd: h!.cmd, step, slug, lead, channel: ROOT, vp}); } catch (e) { die((e as Error).message); }
 console.log(`harness ${step} on ${lead}: ${argv.join(' ')}`);
-const r = spawnSync(argv[0], argv.slice(1), {cwd: ROOT, stdio: 'inherit', env: {...process.env, ...harnessEnv(h!)}});
+// The engine's raw event stream stays out of the job log (the lead reads its end); the harness's own lines and the
+// trace say what happened.
+const r = spawnSync(argv[0], argv.slice(1), {cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'], env: {...process.env, ...harnessEnv(h!)}});
 if (r.error) die(`could not start the harness (${argv[0]}): ${r.error.message}`);
 process.exit(r.status ?? 1);

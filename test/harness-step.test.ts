@@ -226,3 +226,12 @@ test('the draft voice reads a script in its own language', () => {
   assert.equal(scriptLanguage('प्रोटीन मांसपेशियों को कैसे बनाता है'), 'hi');
   assert.equal(scriptLanguage('How protein builds muscle'), undefined);
 });
+
+test('agy: a denied command is named even when agy reports its own error; read-only search tools are allowed', () => {
+  const p = adapter('agy').parser();
+  const e = p(JSON.stringify({event: 'result', result: {status: 'ERROR', error: {message: 'no output produced'}, denied_actions: [{display_name: 'rg -n title shots-drafts.json'}], usage: {}}}));
+  const ev = e.log ?? '';
+  assert.match(ev, /denied: rg -n title/);
+  const s = JSON.parse(adapter('agy').args({prompt: 'p', addDirs: []}).at(-1)!).permissions.allow;
+  assert.ok(s.includes('command(rg)') && s.includes('command(jq)'));
+});
