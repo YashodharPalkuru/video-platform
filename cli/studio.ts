@@ -21,7 +21,8 @@ import {fileURLToPath} from 'node:url';
 import {abs, isChannel, loadWorkspace, Workspace, WORKSPACE_FILE, workspaceYaml} from '../src/studio/workspace';
 import {claudeBin, claudeStatus, machineChecks, scenesChecks, type ClaudeStatus} from '../src/studio/setup';
 import {scenesDir, scenesState} from '../src/scaffold/scenes';
-import {agentChecks, agentStatus} from '../src/agents/setup';
+import {agentBin, agentChecks, agentStatus} from '../src/agents/setup';
+import {parseModelRef, type AgentId} from '../src/agents';
 import {keyStatus, readModels, readProfile, setChannelKey, writeModels, writeProfile, KEY_CATALOGUE} from '../src/studio/profile';
 import {ChannelAnswers, platformPins, renderChannel, suggestedDir, writeChannel} from '../src/scaffold/channel';
 import type {ImagesBoard, BoardLayer, BoardShot} from '../src/studio/api-types';
@@ -205,21 +206,44 @@ let claude: ClaudeStatus | undefined;
 const claudeNow = (fresh = false) => (claude && !fresh ? claude : (claude = claudeStatus(WS_DIR)));
 const VP = `node "${join(PLATFORM, 'cli', 'vp.mjs')}" --channel .`;
 const chat = new StudioChat({
-  claude: () => { const st = claudeNow(); return st.available && st.signedIn ? {bin: st.bin ?? claudeBin(WS_DIR), promptsFlag: st.promptsFlag} : null; },
+  agent: (id) => {
+    if (id === 'claude') { const st = claudeNow(); return st.available && st.signedIn ? {bin: st.bin ?? claudeBin(WS_DIR), promptsFlag: st.promptsFlag} : null; }
+    return agentReady(id).ok ? {bin: agentBin(id, WS_DIR)} : null;
+  },
+  lead: (c) => readModels(c.root).chat,
   platform: PLATFORM, vp: VP,
   rail: (c) => { try { return railLine(railOf(c.root, c.ch, c.slug)); } catch { return undefined; } },
   run: (c, tool, only) => tools.start({...c, label: runsOf(c.slug, only)[tool].label, args: runsOf(c.slug, only)[tool].args}).id,
   steps: (c) => { try { return railOf(c.root, c.ch, c.slug).map((s) => ({id: s.id, name: s.name, state: s.stale ? 'stale' : s.state})); } catch { return undefined; } },
-  model: (c) => { const m = readModels(c.root).chat; return process.env.STUDIO_CLAUDE_MODEL || (m === 'account' ? undefined : m.replace(/^claude:/, '')); },
   onStart: (c) => { void SYNC?.open(c.channel, c.slug); },
   onEnd: (c) => { void SYNC?.save(c.channel, c.slug, 'claude'); },
 });
-/** Claude for one-off drafts (new channel, instructions): the chat's model, read-only. */
+/** A lead value as Setup writes it (no leading dash: it becomes a --model argument). */
+const LEAD_RE = /^((claude|codex|agy|gemini):)?\w[\w.\-[\]]*$/;
+/** Is this agent installed and signed in? Checked at most once a minute (the check runs the CLI). */
+const agentSeen = new Map<AgentId, {at: number; ok: boolean; label: string; login: string}>();
+const agentReady = (id: AgentId) => {
+  if (id === 'claude') { const st = claudeNow(); return {ok: !!(st.available && st.signedIn), label: 'Claude', login: 'Setup › Keys and accounts › Sign in to Claude'}; }
+  const was = agentSeen.get(id);
+  if (was && Date.now() - was.at < 60_000) return was;
+  const st = agentStatus(id, WS_DIR);
+  const now = {at: Date.now(), ok: st.available && st.signedIn !== false, label: st.label, login: st.available ? st.login : `install ${st.label}`};
+  agentSeen.set(id, now);
+  return now;
+};
+/** The agent for a job's model value, ready to run, or a 409 the owner can act on. */
+const runnerFor = (value: string) => {
+  const ref = parseModelRef(value);
+  const r = agentReady(ref.agent);
+  if (!r.ok) throw new HttpError(409, `${r.label} is not ready on this computer (${r.login}), or pick another model in Setup`);
+  const cl = claudeNow();
+  const model = ref.agent === 'claude' ? process.env.STUDIO_CLAUDE_MODEL || ref.model : value;
+  return {bin: cl.bin ?? claudeBin(WS_DIR), promptsFlag: cl.promptsFlag, binFor: (id: AgentId) => agentBin(id, WS_DIR), ...(model ? {model} : {})};
+};
+/** The agent for one-off asks (new channel, instructions, names, idea talk): Setup's quick job, else the chat's; read-only. */
 const claudeRun = (root?: string) => {
-  const cl = claudeNow(); if (!cl.available || !cl.signedIn) throw new HttpError(409, 'Claude is not signed in: open Setup › Keys and accounts and press Sign in to Claude');
-  const m = root ? readModels(root).chat : 'account';
-  const model = process.env.STUDIO_CLAUDE_MODEL || (m === 'account' ? undefined : m.replace(/^claude:/, ''));
-  return {bin: cl.bin ?? claudeBin(WS_DIR), promptsFlag: cl.promptsFlag, ...(model ? {model} : {})};
+  const m = root ? readModels(root) : undefined;
+  return runnerFor(m ? m.quick ?? m.chat : 'account');
 };
 /** Puts `body` under "## How this channel explains" in a CLAUDE.md, replacing what was there. */
 const withSection = (md: string, body: string, heading = '## How this channel explains') => {
@@ -580,7 +604,7 @@ const storageView = () => {
 /** Archive or bring back, as a job in the video's "Running for you" lane. */
 const archiveJob = (channel: string, root: string, ch: Channel, slug: string, restore: boolean) => {
   const c: Ctx = {channel, root, ch, slug};
-  if (chat.busy(c)) throw new HttpError(409, 'Claude is working on this video: archive it when that is done');
+  if (chat.busy(c)) throw new HttpError(409, 'The lead is working on this video: archive it when that is done');
   const other = tools.list(root, ch, slug).find((j) => j.status === 'running' || j.status === 'queued');
   if (other) throw new HttpError(409, `wait until "${other.label}" finishes`);
   if (!restore && !readStudioConfig().archive) throw new HttpError(400, 'pick where archives go first: Setup › Storage');
@@ -615,7 +639,7 @@ const videoSummary = (channel: string, root: string, ch: Channel, slug: string):
   const sr = vs.series ? (() => { try { return readSeries(root, vs.series!); } catch { return null; } })() : null;
   const dropped = readDropped(at(root, f.dir)), owner = readDone(at(root, f.dir));
   const done = rec?.videoId ? {by: 'published' as const, ...(rec.uploadedAt ? {at: rec.uploadedAt} : {})} : owner ? {by: 'owner' as const, at: owner.at} : undefined;
-  return {...(dropped ? {dropped} : {}), ...(done ? {done} : {}), slug, title: videoTitle(at(root, f.dir), slug), ...(sr ? {series: {id: sr.id, title: sr.title, ...(vs.episode ? {episode: vs.episode} : {})}} : {}), updated: Math.max(mtime(at(root, f.dir)), last ? Date.parse(last.at) : 0), ...(now ? {now: now.name} : {}), waiting, ...(() => { const j = tools.list(root, ch, slug).find((x) => x.status === 'running' || x.status === 'queued'); const b = chat.busy(c); return {busy: b || !!j, ...(j ? {job: j.label} : b ? {job: 'Claude is working'} : {})}; })(), ...(rec?.videoId ? {published: true} : {}), ...(archiveNote(root, ch.paths.videos, slug) ? {archived: true} : {}), ...((() => { const t = videoTemplate(at(root, f.dir)); return t ? {template: t} : {}; })())};
+  return {...(dropped ? {dropped} : {}), ...(done ? {done} : {}), slug, title: videoTitle(at(root, f.dir), slug), ...(sr ? {series: {id: sr.id, title: sr.title, ...(vs.episode ? {episode: vs.episode} : {})}} : {}), updated: Math.max(mtime(at(root, f.dir)), last ? Date.parse(last.at) : 0), ...(now ? {now: now.name} : {}), waiting, ...(() => { const j = tools.list(root, ch, slug).find((x) => x.status === 'running' || x.status === 'queued'); const b = chat.busy(c); return {busy: b || !!j, ...(j ? {job: j.label} : b ? {job: 'The lead is working'} : {})}; })(), ...(rec?.videoId ? {published: true} : {}), ...(archiveNote(root, ch.paths.videos, slug) ? {archived: true} : {}), ...((() => { const t = videoTemplate(at(root, f.dir)); return t ? {template: t} : {}; })())};
 };
 
 /** The owner picked an option: record it, run the paid part the pick allows, and tell Claude. */
@@ -890,7 +914,7 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
     const info = studioInfo();
     // Only on this computer: a phone has no way to start it again (the launcher answers on this computer only).
     if (parts[2] === 'stop' && client.remote) throw new HttpError(403, 'Stop works on the studio computer only: from a phone you could not start it again. Use Restart.');
-    if (info.working && !b.force) throw new HttpError(409, `Claude is answering or a job is running (${info.working}): wait for it, or stop it first`);
+    if (info.working && !b.force) throw new HttpError(409, `The lead is answering or a job is running (${info.working}): wait for it, or stop it first`);
     if (parts[2] === 'restart' && !info.canRestart) throw new HttpError(409, 'this studio cannot restart itself here: stop it and start it again with vp studio');
     send(res, 200, {ok: true, action: parts[2]});
     setTimeout(() => quit(parts[2] as 'restart' | 'stop'), 300);
@@ -1011,6 +1035,18 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       if (problems.length) throw new HttpError(400, problems.join('; '));
       return send(res, 200, {ok: true, profile: readProfile(root)});
     }
+    // Setup's Test button: one tiny ask on the model a job would use, so a sign-in or quota problem shows before a video.
+    if (parts[3] === 'models' && parts[4] === 'test' && req.method === 'POST') {
+      const value = String((await readBody(req)).value ?? '').trim();
+      if (!LEAD_RE.test(value)) throw new HttpError(400, 'value: a model such as opus, codex:gpt-6.2 or agy');
+      const t0 = Date.now();
+      try {
+        const answer = await claudeOnce(runnerFor(value), 'Reply with the single word OK and nothing else. Do not read files or run commands.', root, [], 3 * 60_000);
+        return send(res, 200, {ok: true, seconds: Math.round((Date.now() - t0) / 100) / 10, answer: answer.trim().slice(0, 200)});
+      } catch (e) {
+        return send(res, 200, {ok: false, seconds: Math.round((Date.now() - t0) / 100) / 10, error: (e instanceof HttpError ? e.message : (e as Error).message).slice(0, 400)});
+      }
+    }
     if (parts[3] === 'models' && req.method === 'PUT') {
       const problems = writeModels(root, (await readBody(req)) as Models);
       if (problems.length) throw new HttpError(400, problems.join('; '));
@@ -1129,7 +1165,11 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       const ask = {text, channel: ch.name, ...(typeof b.instructions === 'string' && b.instructions.trim() ? {instructions: b.instructions} : {}),
         ...(sr ? {series: {title: sr.title, code: sr.code, episode: nextEpisode(join(root, ch.paths.videos), sr.id)}} : {})};
       let answer = '';
-      try { answer = await claudeOnce({...claudeRun(root), model: process.env.STUDIO_NAME_MODEL || 'haiku'}, namePrompt(ask), root, [], 60_000); } catch { /* the owner's words name it */ }
+      try {
+        const run = claudeRun(root);
+        const onClaude = parseModelRef(run.model).agent === 'claude';
+        answer = await claudeOnce({...run, model: process.env.STUDIO_NAME_MODEL || (onClaude ? 'haiku' : run.model)}, namePrompt(ask), root, [], onClaude ? 60_000 : 3 * 60_000);
+      } catch { /* the owner's words name it */ }
       const n = readName(answer, ask);
       const slug = uniqueSlug(n.slug, (x) => existsSync(join(root, ch.paths.videos, x)));
       return send(res, 200, {title: n.title, slug, fromClaude: n.fromClaude, ...(ask.series ? {series: sr!.id, episode: ask.series.episode} : {})});
@@ -1154,8 +1194,14 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       if (typeof b.idea === 'string' && b.idea) { try { writeIdeas(root, markStarted(readIdeas(root), b.idea, slug)); } catch { /* the video matters more */ } }
       writeFileSync(join(vdir, 'brief.md'), `# ${title}\n\n${title !== text.replace(/\s+/g, ' ').trim() ? `The owner asked: ${text}\n\n` : ''}${notes ? `Owner's instructions for this video: ${notes}\n` : ''}`);
       const c: Ctx = {channel: parts[2], root, ch, slug};
+      // The owner may lead this video with another model than the channel's (picked on the New video form); then it is kept.
+      if (typeof b.lead === 'string' && b.lead.trim()) {
+        const lead = b.lead.trim();
+        if (!LEAD_RE.test(lead)) throw new HttpError(400, 'lead: a model such as opus, codex:gpt-6.2 or agy');
+        try { chat.setLead(c, lead); } catch (e) { throw new HttpError(400, (e as Error).message); }
+      }
       try { chat.ask(c, notes ? `${text}\n\nInstructions for this video: ${notes}` : text, undefined, typeof b.tz === 'string' ? b.tz : undefined); }
-      catch (e) { chat.note(c, `Claude could not start: ${(e as Error).message}`); return send(res, 200, {ok: true, slug, warning: (e as Error).message}); }
+      catch (e) { chat.note(c, `The lead could not start: ${(e as Error).message}`); return send(res, 200, {ok: true, slug, warning: (e as Error).message}); }
       return send(res, 200, {ok: true, slug});
     }
     if (parts[3] === 'ideas' && await ideas.handle(req, res, parts, root, ch)) return;
@@ -1221,10 +1267,16 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
         picks.images = {title: 'All images approved', at: new Date().toISOString()};
         mkdirSync(dirname(pf), {recursive: true});
         writeJson(pf, picks);
-        try { chat.queue(c, 'I went through the images on the board and I am good with all of them. Go on with the build.'); } catch (e) { chat.note(c, `Images approved. Claude could not start: ${(e as Error).message}`); }
+        try { chat.queue(c, 'I went through the images on the board and I am good with all of them. Go on with the build.'); } catch (e) { chat.note(c, `Images approved. The lead could not start: ${(e as Error).message}`); }
         return send(res, 200, {ok: true});
       }
       if (parts[5] === 'chat' && parts[6] === 'stop' && req.method === 'POST') return send(res, 200, {ok: chat.stop(c)});
+      // The video's lead: set before its first message only (409 after: the video keeps one agent).
+      if (parts[5] === 'chat' && parts[6] === 'lead' && req.method === 'POST') {
+        const lead = String((await readBody(req)).lead ?? '').trim();
+        if (!LEAD_RE.test(lead)) throw new HttpError(400, 'lead: a model such as opus, codex:gpt-6.2 or agy');
+        try { return send(res, 200, chat.setLead(c, lead)); } catch (e) { throw new HttpError(409, (e as Error).message); }
+      }
       if (parts[5] === 'chat' && parts[6] === 'queued' && parts[7] && (parts[8] === 'send' && req.method === 'POST' || !parts[8] && req.method === 'DELETE')) {
         try { return send(res, 200, parts[8] === 'send' ? chat.sendNow(c, parts[7]) : chat.unqueue(c, parts[7])); }
         catch (e) { throw new HttpError(409, (e as Error).message); }

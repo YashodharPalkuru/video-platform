@@ -64,8 +64,9 @@ limiter. The bed and whoosh are channel.yaml `sounds` entries `music/bed` (or `f
 
 ```yaml
 explainer:
-  chat: opus          # the model you talk to (Claude Code; Setup › Models)
-  research: sonnet    # helpers Claude starts; codex or agy for ChatGPT / Gemini
+  chat: opus          # the lead you talk to; any agent: opus, codex, agy, codex:<model> (Setup › Models). Kept per video once it starts
+  research: sonnet    # helpers the lead calls with `vp helper research|story|critic`; codex or agy for ChatGPT / Gemini
+  # quick: haiku      # optional: one-off asks (names, drafts, idea talk); default = chat
   story: opus
   critic: sonnet
   images: codex       # codex = ChatGPT image on your plan; agy = Gemini (Nano Banana) on your Google plan

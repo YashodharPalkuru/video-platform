@@ -224,7 +224,7 @@ test('the rail stays on the step the chat is on: a card waiting for a pick, or C
   const steps = ['images', 'build', 'review'].map((id, k) => ({id, name: id, kind: 'auto' as const, state: (['done', 'now', 'later'] as const)[k], from: []}));
   const held = holdAt(steps, 'images');
   assert.deepEqual(held.map((s) => s.state), ['now', 'later', 'later']);
-  assert.equal(held[0].detail, 'With Claude now');
+  assert.equal(held[0].detail, 'In the chat now');
   assert.deepEqual(holdAt(steps, 'review').map((s) => s.state), ['done', 'now', 'later'], 'a later card never moves the rail forward');
 });
 

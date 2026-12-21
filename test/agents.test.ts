@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {adapter, parseModelRef, priceFor, skillByPath, tokensUsd} from '../src/agents';
 import {codexArgs} from '../src/agents/codex';
-import {agyArgs, agyTokens, geminiArgs} from '../src/agents/google';
+import {AGY_ALLOW, agyArgs, agyTokens, geminiArgs} from '../src/agents/google';
 import {runModel, Models} from '../src/models/config';
 import {claudeArgs} from '../src/studio/claude';
 import {agentEntry, isAgentRun, resolvePricing, spendSoFar, summarize, type CostEntry} from '../src/ledger';
@@ -19,10 +19,12 @@ test('model values pick the agent: plain = Claude, agent:model = that CLI', () =
   assert.deepEqual(parseModelRef(undefined), {agent: 'claude'});
   assert.throws(() => parseModelRef('llama:x'), /unknown agent/);
   assert.ok(Models.safeParse({steps: {research: 'codex:gpt-6.2-sol'}, review: 'gemini:gemini-3.8-flash'}).success);
-  assert.ok(!Models.safeParse({lead: 'codex:gpt-6.2-sol'}).success, 'the lead keeps a Claude session');
+  assert.ok(Models.safeParse({lead: 'codex:gpt-6.2-sol'}).success, 'the lead may be any agent');
+  assert.deepEqual(parseModelRef('codex'), {agent: 'codex'}, 'a bare agent name = its own default model');
+  assert.deepEqual(parseModelRef('account'), {agent: 'claude'});
   const m = Models.parse({all: 'codex:gpt-6.2-sol'});
   assert.deepEqual(runModel(m, {kind: 'step', step: 'script'}), {agent: 'codex', model: 'gpt-6.2-sol'});
-  assert.deepEqual(runModel(m, {kind: 'lead'}), {agent: 'claude'}, 'all: codex does not move the lead off Claude');
+  assert.deepEqual(runModel(m, {kind: 'lead'}), {agent: 'codex', model: 'gpt-6.2-sol'}, 'the lead may run on any agent');
   assert.deepEqual(runModel(Models.parse({}), {kind: 'step', step: 'script'}), {agent: 'claude', model: 'opus'});
 });
 
@@ -66,17 +68,45 @@ test('gemini stream (real 0.73 output): session, model, error result', () => {
   assert.deepEqual(geminiArgs({...run, readOnly: true}), ['-p', 'P', '-o', 'stream-json', '--skip-trust', '--approval-mode', 'plan', '-m', 'm1', '--include-directories', '/plat,/design']);
 });
 
-test('antigravity: plan mode for checks, conversation resume, step text and result', () => {
-  assert.deepEqual(agyArgs({...run, readOnly: true, resume: 'C1'}), ['-p', 'P', '--output-format', 'stream-json', '--mode', 'plan', '--model', 'm1', '--add-dir', '/plat', '--add-dir', '/design', '--conversation', 'C1']);
+const allow = ['--settings', JSON.stringify({permissions: {allow: AGY_ALLOW}})];
+test('antigravity: plan mode for checks, conversation resume, allow rules per run', () => {
+  assert.deepEqual(agyArgs({...run, readOnly: true, resume: 'C1'}), ['-p', 'P', '--output-format', 'stream-json', '--mode', 'plan', '--model', 'm1', '--add-dir', '/plat', '--add-dir', '/design', '--conversation', 'C1', ...allow]);
   assert.ok(agyArgs(run).includes('accept-edits'));
+  assert.ok(AGY_ALLOW.includes('command(echo)'), 'combined commands with echo pass (21 Dec check: one was blocked)');
+});
+
+test('antigravity: older flat events still read', () => {
   const p = adapter('agy').parser();
   assert.deepEqual(p('{"event":"step_update","conversation_id":"C9","state":"ACTIVE","text_delta":"Hello "}'), {session: 'C9'});
-  assert.equal(p('{"event":"step_update","conversation_id":"C9","state":"DONE","text_delta":"world","tool_name":"write_file","tool_info":{"input":{"path":"a.md"}}}').log, 'Hello world\n→ write_file a.md');
+  assert.equal(p('{"event":"step_update","conversation_id":"C9","state":"DONE","text_delta":"world"}').log, 'Hello world');
   const r = p('{"event":"result","conversation_id":"C9","status":"success","response":"ok","usage":{"input_tokens":500,"output_tokens":50,"thinking_tokens":10,"cache_read_tokens":300,"total_tokens":860}}');
   assert.deepEqual([r.session, r.result, r.error], ['C9', 'ok', false]);
   assert.deepEqual(r.tokens, {input: 500, cacheRead: 300, cacheWrite: 0, output: 60});
   // total smaller than the parts: input_tokens already holds the cached part
   assert.equal(agyTokens({input_tokens: 500, output_tokens: 50, cache_read_tokens: 300, total_tokens: 550}).input, 200);
+});
+
+test('antigravity 1.6.1 (nested events, recorded on the Mac): reply, session, tools, own tokens', () => {
+  const p = adapter('agy').parser();
+  const ev = fx('agy-1.6.1-resume.jsonl').map((l) => p(l));
+  assert.ok(ev.every((e) => !e.session || e.session === '2358633a'), 'one conversation');
+  assert.equal(ev[0].session, '2358633a');
+  const logs = ev.flatMap((e) => e.log?.split('\n') ?? []);
+  assert.ok(logs.includes('→ Write videos/lead-check/facts.md'), 'tool names in the studio\'s words, path from parameters');
+  assert.ok(logs.includes('→ Bash node vp.mjs --channel . explainer status lead-check'), 'command from CommandLine');
+  const r = ev.at(-1)!;
+  assert.equal(r.error, false);
+  assert.match(r.result!, /```pick/);
+  assert.deepEqual(r.tokens, {input: 49905, cacheRead: 0, cacheWrite: 0, output: 900}, 'this run\'s steps, not the conversation total');
+});
+
+test('antigravity 1.6.1: a blocked command gives an empty reply, read as a failure with the reason', () => {
+  const p = adapter('agy').parser();
+  const ev = fx('agy-1.6.1-denied.jsonl').map((l) => p(l));
+  assert.ok(ev.some((e) => /✗ Bash: permission check failed/.test(e.log ?? '')), 'the ERROR step is shown');
+  const r = ev.at(-1)!;
+  assert.equal(r.error, true);
+  assert.match(r.log!, /needed permission for Bash/);
 });
 
 test('claude: isolate drops user settings and config MCP servers', () => {

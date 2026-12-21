@@ -7,6 +7,7 @@ import {extname} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {MODULES} from '../src/modules.gen';
 import type {CommandDef} from '../src/platform-module';
+import {agentRunRefusal} from '../src/agents/guard';
 
 const COMMANDS = new Map<string, CommandDef>(MODULES.flatMap((m) => (m.commands ?? []).map((c) => [c.name, c] as const)));
 const HELP = [
@@ -29,6 +30,9 @@ if (!def) {
   console.error(`vp: unknown command "${cmd}". Commands: ${[...COMMANDS.keys()].join(', ')}. \`vp help\` lists what each does.`);
   process.exit(2);
 }
+// An agent's run (the studio sets VP_AGENT_RUN for every agent it starts) never spends or publishes: the owner clicks.
+const refused = agentRunRefusal(cmd, rest, process.env);
+if (refused) { console.error(`vp ${cmd}: refused in an agent run. ${refused}`); process.exit(3); }
 // Commands with their own usage text print it; for the rest, `--help` shows the module's usage lines instead of running it.
 if ((rest.includes('--help') || rest.includes('-h')) && !def.ownHelp) {
   console.log(def.usage.join('\n'));

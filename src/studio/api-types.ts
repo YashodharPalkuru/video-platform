@@ -59,7 +59,12 @@ export type ChatMessage = {
   billed?: boolean;
 };
 /** sessionRoot: the channel folder the session belongs to; a chat copied to another folder starts a new session there. */
-export type ChatState = {version: 2; slug: string; messages: ChatMessage[]; session?: string; sessionRoot?: string};
+/**
+ * `lead`: the model value that leads this video ("opus", "codex:gpt-6.2", "agy"). Taken from the channel's Setup when
+ * the video's first message goes and kept for the whole video (one session, one agent); before that the owner may pick
+ * another. `leadLocked`: the first message went, so it can no longer change.
+ */
+export type ChatState = {version: 2; slug: string; messages: ChatMessage[]; session?: string; sessionRoot?: string; lead?: string; leadLocked?: boolean};
 
 /** A tool the studio runs itself (paid voice, upload, a build the owner asked for): a one-job platform queue. */
 export type ToolJob = {id: string; slug: string; label: string; command: string; status: 'queued' | 'running' | 'done' | 'failed' | 'stopped';
@@ -129,7 +134,8 @@ export type ChannelProfile = {
   banned: string[];
 };
 export type KeyStatus = {name: string; label: string; provider: string; set: boolean; from?: 'channel' | 'shell'; needed: boolean};
-export type Models = {chat: string; research: string; story: string; critic: string; images: 'codex' | 'agy'; voice?: {id: string; name?: string}};
+/** Setup's model per job. Any value may name any agent: "opus" (Claude), "codex:gpt-6.2", "agy". `quick` unset = the chat's. */
+export type Models = {chat: string; research: string; story: string; critic: string; quick?: string; images: 'codex' | 'agy'; voice?: {id: string; name?: string}};
 export type ChannelSettings = {id: string; root: string; profile: ChannelProfile; keys: KeyStatus[]; instructions: string; models: Models;
   youtube: {connected: boolean; channelTitle?: string; client?: boolean; clientFile?: string}; accounts: {claude: string; codex: string; agy: string};
   /** Example videos studied (style/<id>/style.md), the owner's YouTube channel read, and the brief kept from New channel. */

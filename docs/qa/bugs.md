@@ -77,6 +77,8 @@ passed on at cli/studio.ts:113.
 
 Status: fixed (verified). chat `codex`/`agy` → 400 "a Claude model"; `--dangerously-skip-permissions`, `-x`, `claude:-x` → 400; also research `-x` and story `codex:--a` → 400. `opus`, `opus[1m]`, `claude:opus`, `claude-opus-5-5`, `fable` still accepted.
 
+Update 21 Dec 2026: the lead may now be any agent (Setup › Models, docs/agents.md), so chat `codex` / `agy` / `codex:<model>` are accepted on purpose and run on that agent. Flag-like values are still refused.
+
 ## BUG-05: Analytics returns a breakdown for a video that does not exist
 
 Severity: low

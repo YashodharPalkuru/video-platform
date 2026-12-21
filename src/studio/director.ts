@@ -24,6 +24,7 @@ export const directorPrompt = (i: DirectorInput) => {
     ...(i.series ? [seriesRule(i.series)] : []),
     ...(i.template ? [templateRule(i.template)] : []),
     'Work until you need the owner, then stop with one short message and, when it is a choice, one pick block. Do the "auto" steps without asking.',
+    `Helpers (\`${i.vp} helper research|story|critic ${i.slug} "<ask>"\`) answer in a few minutes: run them in the foreground and wait for the answer before you reply; never end your turn while one is still running.`,
     RUN_RULE,
     SHORTS_RULE,
     'Never spend money, upload, commit or push, and never edit picks.json: the owner\'s clicks in the studio do those.',

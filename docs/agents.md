@@ -1,7 +1,17 @@
 # Coding agents: Claude, OpenAI Codex, Gemini
 
-Studio steps (Topic → Publish pack), scene fixes and Autopilot's read-only checks can run on any of four coding-agent
-CLIs. The **video lead** and the **studio chat** stay on Claude Code: they keep a Claude session (`--session-id`).
+Every studio job can run on any of four coding-agent CLIs, **the lead (the studio chat) included**: Setup › Models picks
+one per job (lead, research, story, critic, quick asks, images), or one model for everything. A video keeps the lead it
+started with (one agent, one session, resumed with that agent's own flag); new videos take the channel's lead, or one
+picked on the New video form. Differences the studio absorbs:
+
+| | Claude | Codex / Antigravity / Gemini CLI |
+|---|---|---|
+| A message while the lead works | joins its answer (stdin) | waits in the chat and goes when it finishes |
+| Helpers (research, story, critic) | `vp helper <job>` on Setup's model for that job | same |
+| Paid or outward steps | refused by vp in any agent run (`VP_AGENT_RUN`), plus Claude's deny list | refused by vp in any agent run |
+| A run that prints nothing for 20 min | (exempt: a long vp command is quiet) | stopped, with the reason in the chat |
+| An empty answer | shown as failed, with the reason | same (e.g. Antigravity blocked a command) |
 
 | Agent | CLI | Sign-in | Skills reach it by | Cost in the ledger |
 |---|---|---|---|---|
@@ -36,7 +46,7 @@ The studio's Profile page (Models and agents) writes the same values. `vp agents
 | Agent | Install | Then |
 |---|---|---|
 | Codex | `npm i -g @openai/codex` | `codex login` (ChatGPT) |
-| Antigravity | antigravity.google/docs/cli | run `agy` once to sign in; add the allow rules `vp agents` prints to `~/.gemini/antigravity-cli/settings.json` |
+| Antigravity | antigravity.google/docs/cli | run `agy` once to sign in. The studio passes its allow rules to each run (`--settings`); `vp agents` prints them |
 | Gemini CLI | `npm i -g @google/gemini-cli` | `export GEMINI_API_KEY=...` (paid key) |
 
 Binaries: `STUDIO_CODEX_BIN`, `STUDIO_AGY_BIN`, `STUDIO_GEMINI_BIN`, or a link in `<workspace>/.bin/`.
@@ -49,8 +59,8 @@ API keys in the shell are removed from Codex and Antigravity runs (plan login wi
 |---|---|---|---|---|
 | Writes | `acceptEdits` + tool allow/deny lists | sandbox `workspace-write` (channel + `--add-dir`) | `--mode accept-edits` | `--approval-mode auto_edit` |
 | Read-only check | `default` + read tools only | sandbox `read-only` | `--mode plan` | `--approval-mode plan` |
-| Commands (vp, node) | allow list | inside the sandbox, `approval_policy="never"` | only what settings.json allows (others skipped) | need approval: skipped headless |
-| No push/commit/paid voice | deny list + prompt | prompt; sandbox blocks network | prompt + your deny rules | prompt |
+| Commands (vp, node) | allow list | inside the sandbox, `approval_policy="never"` (the lead may use the network for installs) | only the per-run allow rules (others skipped: an empty answer, shown as failed) | need approval: skipped headless |
+| No push/commit/paid voice | deny list + prompt + vp refuses (`VP_AGENT_RUN`) | prompt + vp refuses | prompt + vp refuses | prompt + vp refuses |
 | Resume a step's session | `--resume` | `exec resume <thread>` | `--conversation <id>` | `--resume <id>` |
 | `agents.isolate` | `--setting-sources project,local --strict-mcp-config` | `--ignore-user-config` | no flag | no flag |
 

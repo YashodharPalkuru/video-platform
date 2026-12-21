@@ -4,6 +4,7 @@
  */
 import {useCallback, useEffect, useRef, useState} from 'react';
 import type {ChannelSettings, SeriesSummary, TemplateSummary, VideoName, VideoSummary} from '../../../src/studio/api-types';
+import {agentOf, leadNote, MODEL_OPTIONS, modelLabel} from '../parts/models';
 import {api, type IdeaView, type IdeasView} from '../api';
 import {IdeaCard, ideaTag} from '../parts/IdeaCard';
 import {errText, useStudio} from '../App';
@@ -24,6 +25,8 @@ export function Start({channel}: {channel: string}) {
   const [inSeries, setInSeries] = useState('');
   const [templates, setTemplates] = useState<TemplateSummary[]>([]);
   const [tpl, setTpl] = useState('');
+  // Who leads this video: the channel's (Setup) unless picked here. Kept for the whole video once it starts.
+  const [lead, setLead] = useState('');
   useEffect(() => { api.templates().then((r) => setTemplates(r.templates), () => setTemplates([])); }, []);
   // a series' next episode starts from the template its latest episode used
   const pickSeries = (id: string) => {
@@ -82,7 +85,7 @@ export function Start({channel}: {channel: string}) {
     setStarting(true);
     try {
       const n = pending.name;
-      const r = await api.newVideo(channel, pending.text, notes.trim() || undefined, {title: n.title.trim(), slug: n.slug.trim(), ...(n.series ? {series: n.series, episode: n.episode} : {}), ...(tpl ? {template: tpl} : {}), ...(pending.idea ? {idea: pending.idea} : {})});
+      const r = await api.newVideo(channel, pending.text, notes.trim() || undefined, {title: n.title.trim(), slug: n.slug.trim(), ...(n.series ? {series: n.series, episode: n.episode} : {}), ...(tpl ? {template: tpl} : {}), ...(pending.idea ? {idea: pending.idea} : {}), ...(lead ? {lead} : {})});
       if (r.warning) toast(r.warning, true);
       reload();
       go({channel, slug: r.slug});
@@ -144,7 +147,7 @@ export function Start({channel}: {channel: string}) {
             ))}
           </div>
         ) : null}
-        {ws?.claude && !ws.claude.available ? <p className="failed">Claude Code is not set up on this computer yet. <a href={href({page: 'setup', channel})}>Open Setup</a>.</p> : null}
+        {ws?.claude && !ws.claude.available && agentOf(lead || settings?.models.chat || 'account') === 'claude' ? <p className="failed">Claude Code is not set up on this computer yet. <a href={href({page: 'setup', channel})}>Open Setup</a>.</p> : null}
         <div className="group" ref={nameRef}>
           {withIdeas ? <span className="mono">Or your own idea</span> : null}
           {ch ? (
@@ -161,6 +164,12 @@ export function Start({channel}: {channel: string}) {
                 {templates.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
                 <option value="+">New template…</option>
               </select>
+              <label className="mono" htmlFor="lead" style={{marginLeft: 12}}>Lead</label>
+              <select id="lead" className="pill" value={lead} disabled={!!pending} title="Kept for the whole video once it starts" onChange={(e) => setLead(e.target.value)}>
+                <option value="">{settings ? `Channel's (${modelLabel(settings.models.chat)})` : "Channel's"}</option>
+                {MODEL_OPTIONS.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
+              </select>
+              {leadNote(lead || settings?.models.chat || '') ? <span className="muted" style={{fontSize: 12, flexBasis: '100%'}}>{leadNote(lead || settings?.models.chat || '')}</span> : null}
               {newSeries !== null ? (<>
                 <input className="input" aria-label="New series name" placeholder="AI, from the name to now" autoFocus value={newSeries} style={{width: 260}}
                   onChange={(e) => setNewSeries(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void addSeries(); if (e.key === 'Escape') setNewSeries(null); }} />
@@ -189,7 +198,7 @@ export function Start({channel}: {channel: string}) {
                   onChange={(e) => setPending({...pending, slugEdited: true, name: {...pending.name!, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-')}})} />
               </div>
               {pending.name.series ? <span className="muted">Episode {pending.name.episode} of {series.find((x) => x.id === pending.name!.series)?.title ?? pending.name.series}</span> : null}
-              {!pending.name.fromClaude ? <span className="muted">Claude could not name it, so the name comes from your words. Edit it if you like.</span> : null}
+              {!pending.name.fromClaude ? <span className="muted">The lead could not name it, so the name comes from your words. Edit it if you like.</span> : null}
               <div className="row">
                 <button className="btn sm inv" disabled={starting || !pending.name.title.trim() || !/^[a-z0-9][a-z0-9-]*$/.test(pending.name.slug)} onClick={() => void start()}>{starting ? 'Starting…' : 'Start the video'}</button>
                 <button className="btn sm ghost" disabled={starting} onClick={back}>Back</button>
@@ -197,7 +206,7 @@ export function Start({channel}: {channel: string}) {
             </>)}
           </div>
         ) : (
-          <Composer placeholder="Why don't jet engine turbine blades melt?" onSend={(t) => propose(t)} model={modelName(settings?.models.chat)} autoFocus={!withIdeas} value={text} onValue={setText} />
+          <Composer placeholder="Why don't jet engine turbine blades melt?" onSend={(t) => propose(t)} model={modelName(lead || settings?.models.chat)} autoFocus={!withIdeas} value={text} onValue={setText} />
         )}
         <div className="group">
           <label className="mono" htmlFor="notes">Instructions for this video (optional)</label>
@@ -228,7 +237,7 @@ const Row = ({channel, v}: {channel: string; v: VideoSummary}) => (
     <span>{v.title}{v.series ? <span className="muted"> · {v.series.title}{v.series.episode ? `, ep ${v.series.episode}` : ''}</span> : null}</span>
     <span className="st">
       {v.waiting ? <><span className="dot red" /><span>Waiting for you{v.now ? ` · ${v.now.toLowerCase()}` : ''}</span></>
-        : v.busy ? <><span className="dot live" /><span>Claude is working</span></>
+        : v.busy ? <><span className="dot live" /><span>The lead is working</span></>
         : v.published ? <span>Published</span>
         : <span>{v.now ? `Next: ${v.now}` : 'Done'} · {ago(v.updated)}</span>}
     </span>

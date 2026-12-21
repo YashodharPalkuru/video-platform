@@ -1004,3 +1004,5 @@ input[type="datetime-local"].input { color-scheme: light dark; background: var(-
 .draft-versions .btn.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .shorts-links .mono.acct { color: var(--acct); }
 .shorts-links .planned { max-height: none; overflow: visible; font-family: inherit; }
+/* A short problem line under a setting (not ready, a failed test). */
+.err-text { color: var(--acct); }

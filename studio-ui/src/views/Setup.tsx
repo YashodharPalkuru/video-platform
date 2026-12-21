@@ -9,16 +9,18 @@ import {errText, useStudio} from '../App';
 import {go, href} from '../route';
 import {Icon} from '../icons';
 import {Storage} from '../parts/Storage';
+import {agentOf, leadNote, MODEL_OPTIONS, type AgentKey} from '../parts/models';
 import {DICTATION_LANGS, getDictationLang, NO_SPEECH_HINT, setDictationLang, speechUsable} from '../parts/Dictation';
 
-const CLAUDE = [{v: 'opus', l: 'Claude Opus'}, {v: 'sonnet', l: 'Claude Sonnet'}, {v: 'haiku', l: 'Claude Haiku'}, {v: 'account', l: 'Claude (your default)'}];
-const OTHER = [{v: 'codex', l: 'ChatGPT (Codex)'}, {v: 'agy', l: 'Gemini (Antigravity)'}];
-const ROLES: {k: keyof Models; label: string; hint: string; other?: boolean}[] = [
-  {k: 'chat', label: 'Driving the chat', hint: 'The one you talk to. It runs every step.'},
-  {k: 'research', label: 'Research and facts', hint: 'Web search with sources', other: true},
-  {k: 'story', label: 'Story and shots', hint: 'Writes the 3 options', other: true},
-  {k: 'critic', label: 'Second opinion', hint: 'Blind critics, on request', other: true},
+type Job = 'chat' | 'research' | 'story' | 'critic' | 'quick';
+const ROLES: {k: Job; label: string; hint: string}[] = [
+  {k: 'chat', label: 'Lead (the chat)', hint: 'The one you talk to. It runs every step. Kept for a video once it starts.'},
+  {k: 'research', label: 'Research and facts', hint: 'Web search with sources'},
+  {k: 'story', label: 'Story and shots', hint: 'Drafts the 3 options'},
+  {k: 'critic', label: 'Second opinion', hint: 'Checks a story or shot list before you see it'},
+  {k: 'quick', label: 'Quick asks', hint: 'Video names, channel drafts, talking about an idea'},
 ];
+const ACCOUNT: Record<AgentKey, 'claude' | 'codex' | 'agy' | undefined> = {claude: 'claude', codex: 'codex', agy: 'agy', gemini: undefined};
 
 const SECTIONS = [['models', 'Models'], ['keys', 'Keys and accounts'], ['computer', 'This computer'], ['storage', 'Storage'], ['dictation', 'Talk instead of type'], ['phones', 'Phones and tablets']] as const;
 type Sec = typeof SECTIONS[number][0];
@@ -46,6 +48,16 @@ export function Setup({channel}: {channel?: string}) {
       catch (e) { toast(errText(e), true); api.settings(channel).then((x) => { setS(x); latest.current = x.models; }, () => {}); }
     });
   };
+  // Setup's Test: one tiny ask on the job's model (ok, seconds, or why not).
+  const [tests, setTests] = useState<Partial<Record<Job, {ok?: boolean; text: string}>>>({});
+  const testJob = async (k: Job, value: string) => {
+    if (!channel) return;
+    setTests((t) => ({...t, [k]: {text: 'Testing…'}}));
+    try {
+      const r = await api.testModel(channel, value);
+      setTests((t) => ({...t, [k]: r.ok ? {ok: true, text: `Works · answered in ${r.seconds} s`} : {ok: false, text: r.error ?? 'No answer'}}));
+    } catch (e) { setTests((t) => ({...t, [k]: {ok: false, text: errText(e)}})); }
+  };
   const chans = ws?.channels ?? [];
   const missing = setup?.checks.filter((c) => !c.ok && c.id !== 'claude-login') ?? [];
 
@@ -62,17 +74,39 @@ export function Setup({channel}: {channel?: string}) {
       {sec === 'models' ? (<>
       {s ? (
         <section className="panel">
-          <h2>Models for each step</h2>
-          <p className="muted" style={{margin: 0}}>The chat always runs on Claude Code, on your Claude plan. Helpers for research, story and critique can be another model.</p>
-          {ROLES.map((r) => (
-            <div key={r.k} className="kv">
-              <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>{r.label}<span className="muted" style={{fontSize: 12}}>{r.hint}</span></span>
-              <select className="pill" aria-label={r.label} value={String(s.models[r.k] ?? '')} onChange={(e) => saveModels({[r.k]: e.target.value})}>
-                {[...CLAUDE, ...(r.other ? OTHER : [])].map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
-                {![...CLAUDE, ...OTHER].some((o) => o.v === s.models[r.k]) ? <option value={String(s.models[r.k])}>{String(s.models[r.k])}</option> : null}
-              </select>
-            </div>
-          ))}
+          <h2>Models for each job</h2>
+          <p className="muted" style={{margin: 0}}>Any job can run on Claude, ChatGPT (Codex) or Gemini (Antigravity), each on its own plan. A video keeps the lead it started with; new videos use the lead set here.</p>
+          <div className="kv">
+            <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>One model for everything<span className="muted" style={{fontSize: 12}}>Sets every job below at once</span></span>
+            <select className="pill" aria-label="One model for everything" value="" onChange={(e) => { const v = e.target.value; if (v) saveModels({chat: v, research: v, story: v, critic: v, quick: undefined}); }}>
+              <option value="">Pick…</option>
+              {MODEL_OPTIONS.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
+            </select>
+          </div>
+          {ROLES.map((r) => {
+            const value = r.k === 'quick' ? s.models.quick ?? '' : s.models[r.k];
+            const used = value || s.models.chat;
+            const acct = ACCOUNT[agentOf(used)];
+            const status = acct ? s.accounts[acct] : undefined;
+            const notReady = status !== undefined && !/^Signed in/.test(status);
+            const note = [r.k === 'chat' ? leadNote(used) : '', notReady ? `Not ready: ${status}` : ''].filter(Boolean).join(' ');
+            return (
+              <div key={r.k} className="kv" style={{alignItems: 'flex-start'}}>
+                <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>{r.label}<span className="muted" style={{fontSize: 12}}>{r.hint}</span>
+                  {note ? <span className={notReady ? 'err-text' : 'muted'} style={{fontSize: 12}}>{note}</span> : null}
+                  {tests[r.k] ? <span className={tests[r.k]!.ok === false ? 'err-text' : 'muted'} style={{fontSize: 12}} aria-live="polite">{tests[r.k]!.text}</span> : null}
+                </span>
+                <span className="row" style={{gap: 6, alignItems: 'center', flexWrap: 'nowrap'}}>
+                  <select className="pill" style={{flex: 1, minWidth: 0}} aria-label={r.label} value={value} onChange={(e) => saveModels({[r.k]: e.target.value || undefined})}>
+                    {r.k === 'quick' ? <option value="">Same as the lead</option> : null}
+                    {MODEL_OPTIONS.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
+                    {value && !MODEL_OPTIONS.some((o) => o.v === value) ? <option value={value}>{value}</option> : null}
+                  </select>
+                  <button className="btn sm ghost" aria-label={`Test ${r.label}`} disabled={tests[r.k]?.ok === undefined && !!tests[r.k]} onClick={() => void testJob(r.k, used)}>Test</button>
+                </span>
+              </div>
+            );
+          })}
           <div className="kv">
             <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>Images<span className="muted" style={{fontSize: 12}}>On your ChatGPT or Google plan</span></span>
             <select className="pill" aria-label="Images" value={s.models.images} onChange={(e) => saveModels({images: e.target.value as Models['images']})}>
