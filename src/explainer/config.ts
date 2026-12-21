@@ -25,6 +25,13 @@ export const Explainer = z.object({
   endCard: z.number().refine((n) => n === 0 || (n >= 5 && n <= 20), 'endCard: 0 (none) or 5 to 20 seconds').default(12),
   /** The channel's narrator, offered first at the Voice step. */
   voice: z.object({provider: z.literal('elevenlabs').default('elevenlabs'), id: z.string().min(6), name: z.string().optional()}).optional(),
+  /** Trial, off when absent: these steps run through studio-harness (`vp harness-step`) on the video's lead, which
+      writes the options and stops; the lead then shows them as a pick. cmd = the harness command, e.g.
+      "node /path/to/studio-harness/cli/harness.mjs" (a list when a path has spaces). */
+  harness: z.object({
+    cmd: z.union([z.string().min(1), z.array(z.string().min(1)).min(1)]),
+    steps: z.array(z.enum(['facts', 'story', 'shots'])).min(1),
+  }).optional(),
 });
 export type ExplainerConfig = z.infer<typeof Explainer>;
 export const channelConfig = Explainer.prefault({});

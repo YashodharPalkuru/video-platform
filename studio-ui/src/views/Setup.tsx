@@ -3,7 +3,7 @@
  * installed, dictation, phones and tablets. ChannelPage: one channel's instructions, YouTube, audience, example videos.
  */
 import {useEffect, useRef, useState} from 'react';
-import type {AiKeyInfo, ChannelSettings, Models, RemoteInfo, SetupInfo, ToolJob} from '../../../src/studio/api-types';
+import type {AiKeyInfo, ChannelSettings, HarnessTrial, Models, RemoteInfo, SetupInfo, ToolJob} from '../../../src/studio/api-types';
 import {api} from '../api';
 import {errText, useStudio} from '../App';
 import {go, href} from '../route';
@@ -143,6 +143,8 @@ export function Setup({channel}: {channel?: string}) {
             <select className="pill" disabled aria-label="Voice" title="Each video's Voice step picks it"><option>{s.models.voice ? `ElevenLabs · ${s.models.voice.name ?? s.models.voice.id}` : 'Picked in each video'}</option></select>
           </div>
         </section>
+
+        <HarnessTrialPanel value={s.models.harness ?? undefined} onSave={(harness) => saveModels({harness})} />
 
         <section className="panel">
           <h2>Accounts</h2>
@@ -542,6 +544,43 @@ function ClaudeSignIn({setup, onChange, bare}: {setup: SetupInfo | null; onChang
       <h2>Claude</h2>
       <p className="muted" style={{margin: 0}}>The studio runs Claude Code with your Claude plan, so there is no per-message bill.</p>
       {row}
+    </section>
+  );
+}
+
+/**
+ * The harness trial: Facts, Story and Shots run through studio-harness on the video's lead, which writes the options;
+ * you still pick in the chat. Off until a step is ticked; needs the harness command (studio-harness's cli/harness.mjs).
+ */
+const TRIAL_STEPS = [['facts', 'Facts'], ['story', 'Story'], ['shots', 'Shots']] as const;
+function HarnessTrialPanel({value, onSave}: {value?: HarnessTrial; onSave: (h: HarnessTrial | null) => void}) {
+  const shown = (c?: HarnessTrial['cmd']) => (Array.isArray(c) ? c.join(' ') : c ?? '');
+  const [cmd, setCmd] = useState(shown(value?.cmd));
+  useEffect(() => setCmd(shown(value?.cmd)), [shown(value?.cmd)]);
+  const steps = value?.steps ?? [];
+  // A list kept as a list (a path with spaces); otherwise the typed text.
+  const cmdValue = (): HarnessTrial['cmd'] => (Array.isArray(value?.cmd) && shown(value?.cmd) === cmd.trim() ? value!.cmd : cmd.trim());
+  const save = (next: HarnessTrial['steps']) => onSave(next.length && cmd.trim() ? {cmd: cmdValue(), steps: next} : null);
+  return (
+    <section className="panel">
+      <h2>Harness trial</h2>
+      <p className="muted" style={{margin: 0}}>Off by default. Ticked steps run through the harness on the video's lead; it writes the options and you still pick in the chat. Untick all to go back to today's way.</p>
+      <div className="kv">
+        <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>Harness command<span className="muted" style={{fontSize: 12}}>The full path, for example node /Users/you/Projects/studio-harness/cli/harness.mjs</span></span>
+        <input className="input" style={{width: 320}} aria-label="Harness command" placeholder="node /path/to/studio-harness/cli/harness.mjs" value={cmd}
+          onChange={(e) => setCmd(e.target.value)} onBlur={() => { if (steps.length && cmd.trim() && cmd.trim() !== shown(value?.cmd)) save(steps); }} />
+      </div>
+      <div className="kv">
+        <span>Steps</span>
+        <span className="row" style={{gap: 12}}>
+          {TRIAL_STEPS.map(([k, label]) => (
+            <label key={k} style={{display: 'flex', gap: 6, alignItems: 'center', cursor: cmd.trim() ? 'pointer' : 'not-allowed'}}>
+              <input type="checkbox" disabled={!cmd.trim()} checked={steps.includes(k)} onChange={(e) => save(e.target.checked ? TRIAL_STEPS.map(([x]) => x).filter((x) => x === k || steps.includes(x)) : steps.filter((x) => x !== k))} />
+              {label}
+            </label>
+          ))}
+        </span>
+      </div>
     </section>
   );
 }

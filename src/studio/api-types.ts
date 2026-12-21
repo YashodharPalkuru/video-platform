@@ -26,8 +26,8 @@ export type BoardLayer = {kind: 'picture' | 'reveal' | 'scene' | 'photo'; path?:
 export type BoardShot = {id: string; n: number; line: string; picture?: string; preview?: string; layers: BoardLayer[]};
 /** The Images step's review board: every shot in order with its layers, the composed still, and the owner's approval. */
 export type ImagesBoard = {approved: boolean; ready: boolean; previews?: {id: string; status: string}; shots: BoardShot[]};
-export type RunTool = 'build' | 'draft' | 'images' | 'shorts' | 'sheet' | 'scenes' | 'end-card';
-export const RUN_TOOLS: RunTool[] = ['build', 'draft', 'images', 'shorts', 'sheet', 'scenes', 'end-card'];
+export type RunTool = 'build' | 'draft' | 'images' | 'shorts' | 'sheet' | 'scenes' | 'end-card' | 'harness';
+export const RUN_TOOLS: RunTool[] = ['build', 'draft', 'images', 'shorts', 'sheet', 'scenes', 'end-card', 'harness'];
 export type ChatBlock =
   | {kind: 'pick'; step?: string; question?: string; options: PickOption[]; picked?: string}
   | {kind: 'show'; items: ShowItem[]}
@@ -135,7 +135,9 @@ export type ChannelProfile = {
 };
 export type KeyStatus = {name: string; label: string; provider: string; set: boolean; from?: 'channel' | 'shell'; needed: boolean};
 /** Setup's model per job. Any value may name any agent: "opus" (Claude), "codex:gpt-6.2", "agy". `quick` unset = the chat's. */
-export type Models = {chat: string; research: string; story: string; critic: string; quick?: string; images: 'codex' | 'agy'; voice?: {id: string; name?: string}};
+/** The harness trial (channel.yaml explainer.harness): these steps run through studio-harness. null on save = off. */
+export type HarnessTrial = {cmd: string | string[]; steps: ('facts' | 'story' | 'shots')[]};
+export type Models = {chat: string; research: string; story: string; critic: string; quick?: string; images: 'codex' | 'agy'; voice?: {id: string; name?: string}; harness?: HarnessTrial | null};
 export type ChannelSettings = {id: string; root: string; profile: ChannelProfile; keys: KeyStatus[]; instructions: string; models: Models;
   youtube: {connected: boolean; channelTitle?: string; client?: boolean; clientFile?: string}; accounts: {claude: string; codex: string; agy: string};
   /** Example videos studied (style/<id>/style.md), the owner's YouTube channel read, and the brief kept from New channel. */

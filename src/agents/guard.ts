@@ -12,11 +12,15 @@ const OUTWARD: Record<string, (args: string[]) => boolean> = {
   youtube: (a) => !['status', undefined].includes(a[0]),
 };
 
+/** Commands only the studio starts (as jobs): an agent running one would start another agent inside its own run. */
+const STUDIO_ONLY = ['harness-step'];
+
 /** Why vp refuses this command in an agent run, or undefined when it may run. */
 export const agentRunRefusal = (cmd: string, args: string[], env: Record<string, string | undefined>): string | undefined => {
   if (env.VP_AGENT_RUN !== '1') return undefined;
   const flag = args.find((a) => PAID_OR_OUTWARD_FLAGS.some((f) => a === f || a.startsWith(`${f}=`)));
   if (flag) return `${flag} spends money or publishes: the owner does that with a click in the studio. Stop here and tell the owner it is ready.`;
+  if (STUDIO_ONLY.includes(cmd)) return `vp ${cmd} is started by the studio: end your message with a run block instead.`;
   if (OUTWARD[cmd]?.(args)) return `vp ${cmd}${args[0] ? ` ${args[0]}` : ''} reaches outside this computer: the owner does that in the studio. Stop here and tell the owner it is ready.`;
   return undefined;
 };
