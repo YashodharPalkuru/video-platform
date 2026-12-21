@@ -47,3 +47,12 @@ export const spanAlignment = (lines: string[], spans: [number, number][]): Align
   });
   return al;
 };
+
+/** The language a script is written in, when its letters say so (Indian scripts); undefined for Latin text. */
+export const scriptLanguage = (text: string): string | undefined => {
+  const n = (re: RegExp) => (text.match(re) ?? []).length;
+  const te = n(/[\u0C00-\u0C7F]/g), hi = n(/[\u0900-\u097F]/g), ta = n(/[\u0B80-\u0BFF]/g), kn = n(/[\u0C80-\u0CFF]/g);
+  const best = Math.max(te, hi, ta, kn);
+  if (best < 10) return undefined;
+  return best === te ? 'te' : best === hi ? 'hi' : best === ta ? 'ta' : 'kn';
+};

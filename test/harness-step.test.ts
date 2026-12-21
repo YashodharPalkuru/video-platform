@@ -11,7 +11,7 @@ import {directorPrompt, parseDirector} from '../src/studio/director';
 import {harnessArgv, harnessCmd, harnessEnv, harnessRule, leadEngine} from '../src/explainer/harness-step';
 import {Explainer} from '../src/explainer/config';
 import {adapter, priceFor} from '../src/agents';
-import {spanAlignment, shotTimes} from '../src/explainer/timing';
+import {scriptLanguage, spanAlignment, shotTimes} from '../src/explainer/timing';
 import {voiceGate} from '../src/explainer/gate';
 import {harnessAttach} from '../cli/harness-attach';
 import {StudioChat, type Ctx} from '../cli/studio-chat';
@@ -219,4 +219,10 @@ test('a draft voice can never be published, even with --skip-facts; nor a build 
   assert.ok(voiceGate(d, mp4).some((x) => /build again/.test(x)));
   utimesSync(mp4, new Date(), new Date(Date.now() + 5000));
   assert.deepEqual(voiceGate(d, mp4), []);
+});
+
+test('the draft voice reads a script in its own language', () => {
+  assert.equal(scriptLanguage('ప్రోటీన్ కండరాలను ఎలా నిర్మిస్తుంది'), 'te');
+  assert.equal(scriptLanguage('प्रोटीन मांसपेशियों को कैसे बनाता है'), 'hi');
+  assert.equal(scriptLanguage('How protein builds muscle'), undefined);
 });

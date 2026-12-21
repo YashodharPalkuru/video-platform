@@ -29,6 +29,7 @@
  */
 import {ESTIMATE_MIN, ESTIMATE_WPS, estimateTimes, shotTimes as timesOf, spanAlignment, type Alignment} from '../src/explainer/timing';
 import {bestDraftVoice} from './voice/draft';
+import {scriptLanguage} from '../src/explainer/timing';
 import {spawn, spawnSync} from 'node:child_process';
 import {constants as fsConstants, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {homedir} from 'node:os';
@@ -148,7 +149,9 @@ switch (sub) {
       // own, so every shot starts exactly where its line does. Never published: the gate refuses it (licence: personal,
       // non-commercial use only).
       if (process.platform !== 'darwin') die('the draft voice needs macOS `say`');
-      const s = shotList(), v = arg('voice') ?? bestDraftVoice(lang), rate = process.env[`DRAFT_RATE_${lang.toUpperCase()}`] ?? '160';
+      // The script's own language: a Telugu or Hindi script in an English channel gets that language's Mac voice.
+      const s = shotList(), said = scriptLanguage(s.shots.map((x) => x.line).join(' ')) ?? lang;
+      const v = arg('voice') ?? bestDraftVoice(said), rate = process.env[`DRAFT_RATE_${said.toUpperCase()}`] ?? '160';
       const tmp = join(f.dir, 'voice', '.draft');
       rmSync(tmp, {recursive: true, force: true}); mkdirSync(tmp, {recursive: true});
       const spans: [number, number][] = [], parts: string[] = [];
@@ -164,6 +167,9 @@ switch (sub) {
         if (!(d > 0)) die(`no audio for shot ${x.id}`);
         spans.push([+t.toFixed(3), +(t + d).toFixed(3)]); parts.push(resolve(aiff)); t += d;
       });
+      // A voice that cannot read the script says it in a blur (or not at all): about 15 characters a second is speech.
+      const chars = lines.join(' ').length;
+      if (chars / t > 40) die(`the draft voice ${v} read ${chars} characters in ${t.toFixed(1)} s: it cannot read this script's language (${said}); install a ${said} voice in System Settings > Accessibility > Spoken Content, or pass --voice <name>`);
       mkdirSync(dirname(f.voice), {recursive: true});
       const list = join(tmp, 'list.txt');
       writeFileSync(list, parts.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join('\n'));
