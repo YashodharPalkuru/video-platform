@@ -13,6 +13,7 @@ import {LEVELS} from '../src/audio/mix';
 import {CHECKS, formatReport, runChecks, type Measurements, type Need, type Profile, type QaContext, type QaReport} from '../src/qa';
 import type {VoiceManifest} from '../src/engine/voice-types';
 import {loadChannel, OUT, PUBLIC} from './channel';
+import {explainerFiles} from '../src/explainer/files';
 import {arg, fileArg, getBundle, loadStoryboard} from './remotion';
 import {loudness, pixels, probe, speech} from './qa-measure';
 import {motionRuns} from './score';
@@ -92,13 +93,25 @@ const storyboardTargets = (sbFile: string, langs: string[] | undefined, draft: b
   });
 };
 
+/** An explainer video (videos/<slug>/shots.json): the final render, or the draft with --draft or when no final exists. */
+export const explainerTarget = (slug: string, lang?: string, draft?: boolean, file?: string): Target | undefined => {
+  const ch = loadChannel();
+  if (!existsSync(join(ch.paths.videos, slug, 'shots.json'))) return undefined;
+  const f = explainerFiles(ch.paths.videos, ch.paths.out, slug, lang ?? ch.baseLanguage);
+  const useDraft = draft || (!existsSync(f.video) && existsSync(f.draft));
+  const video = file ?? (useDraft ? f.draft : f.video), dir = dirname(video);
+  return {file: video, dir, slug, lang: lang ?? ch.baseLanguage, reportPath: join(dir, `qa${useDraft ? '-draft' : ''}.json`)};
+};
+
 if (isMain(import.meta.url)) {
   const sbFile = fileArg();
   const file = arg('file');
   if (!sbFile && !file) { console.error('usage: vp qa <video> [--lang en,te] [--draft] [--short] [--only a,b] [--skip a,b] [--json] [--info]\n       vp qa --file <video.mp4> [--short]'); process.exit(2); }
   const draft = flag('draft');
   const profile: Profile = flag('short') ? 'short' : 'long';
-  const targets: Target[] = sbFile ? storyboardTargets(sbFile, list('lang'), draft, file) : [{file: file!, dir: dirname(file!), reportPath: join(dirname(file!), `${basename(file!, extname(file!))}.qa.json`)}];
+  // An explainer (studio chat: shots.json, no storyboard): its draft or final render, with the file checks.
+  const ex = sbFile && !existsSync(sbFile) ? explainerTarget(basename(dirname(sbFile)), list('lang')?.[0], draft, file) : undefined;
+  const targets: Target[] = ex ? [ex] : sbFile ? storyboardTargets(sbFile, list('lang'), draft, file) : [{file: file!, dir: dirname(file!), reportPath: join(dirname(file!), `${basename(file!, extname(file!))}.qa.json`)}];
   if (sbFile && file && targets.length > 1) { console.error('--file goes with one --lang'); process.exit(2); }
   const unknown = [...(list('only') ?? []), ...(list('skip') ?? [])].filter((id) => !CHECKS.some((c) => c.id === id));
   if (unknown.length) { console.error(`unknown check(s): ${unknown.join(', ')}. Checks: ${CHECKS.map((c) => c.id).join(', ')}`); process.exit(2); }
