@@ -14,6 +14,8 @@
  *   vp media capture <url> --as name [--width 1600 --height 1000]   real screenshot of a page (headless Chrome), licence "screenshot"
  *   vp media shots <video> [--json]          gate for the Media step: the shot list covers the video and every pick is cleared
  *   vp media sheet <video>                   contact sheet of the picks -> videos/<slug>/media/sheet.png
+ *   vp media wants <video> [--json]          pictures the video's style scenes need (src/styles/scene-media.ts): what to
+ *                                            find for each, and which shots still lack them; exit 1 when a required one is missing
  * Files live in <remotion.publicDir>/<media.dir>/ (default public/media); storyboards refer to them as "media/<file>".
  */
 import {createHash} from 'node:crypto';
@@ -28,6 +30,7 @@ import {AI_STYLES, aiPrompt, checkAiPrompt, type AiStyle} from '../src/media/ai'
 import {renameSync} from 'node:fs';
 import {capture, cutout, sheet} from './media-tools';
 import {checkShots, ShotList} from '../src/media/shots';
+import {mediaGiven, mediaMet, sceneMedia} from '../src/styles/scene-media';
 
 const [cmd, ...args] = process.argv.slice(2);
 const VALUED = new Set(['--style', '--provider', '--kind', '--limit', '--as', '--licence', '--source', '--author', '--title', '--service', '--plan', '--ai', '--by', '--note', '--from']);
@@ -160,6 +163,25 @@ async function main() {
       console.log(`shots: ${r.stats.shots} for ${r.stats.scenesCovered} of ${r.stats.scenes} scenes (${Math.round(r.stats.coverage * 100)}%), ${r.stats.files} files, sections ${r.stats.sectionsCovered}/${r.stats.sections}  ${r.ok ? 'PASS' : 'FAIL'}`);
       for (const f of r.fails) console.log(`  - ${f}`);
       process.exit(r.ok ? 0 : 1);
+    }
+
+    case 'wants': {
+      const v = positional[0] ?? fail('usage: vp media wants <video>');
+      const videoDir = dirname(storyboardPath(v));
+      const readJson = (f: string) => { try { return JSON.parse(readFileSync(join(videoDir, f), 'utf8')); } catch { return undefined; } };
+      const lib = readJson('style.json')?.library as {style: string; scenes?: string[]} | undefined;
+      const shots = ((readJson('shots.json')?.shots ?? []) as {id: string; library?: {scene: string; props?: {images?: string[]; hero?: string}}}[]).filter((s) => s.library);
+      type Props = {images?: string[]; hero?: string};
+      const uses: {scene: string; shot: string | null; props?: Props}[] = [
+        ...(lib?.scenes ?? []).map((sc) => `${lib!.style}/${sc}`).filter((sc) => !shots.some((s) => s.library!.scene === sc)).map((scene) => ({scene, shot: null})),
+        ...shots.map((s) => ({scene: s.library!.scene, shot: s.id, props: s.library!.props})),
+      ];
+      const rows = uses.flatMap((u) => { const m = sceneMedia(u.scene); return m ? [{scene: u.scene, shot: u.shot, ...m, given: mediaGiven(m, u.props), met: u.shot !== null && mediaMet(m, u.props)}] : []; });
+      const missing = rows.filter((r) => r.shot && r.need === 'required' && !r.met);
+      if (json) { console.log(JSON.stringify(rows, null, 2)); process.exit(missing.length ? 1 : 0); }
+      if (!rows.length) { console.log(lib ? `${lib.style}: no scene in this video needs pictures` : 'no style.json with a library: nothing to fetch'); break; }
+      for (const r of rows) console.log(`${r.met ? 'ok  ' : r.need === 'required' ? 'NEED' : 'want'} ${r.scene}${r.shot ? ` (shot ${r.shot})` : ' (not in a shot yet)'}: ${r.prop}, ${r.what}${r.min ? `, at least ${r.min}` : ''}${r.shot ? `; given ${r.given}` : ''}`);
+      process.exit(missing.length ? 1 : 0);
     }
 
     case 'add': {
