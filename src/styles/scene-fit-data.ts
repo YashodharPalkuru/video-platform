@@ -5,29 +5,9 @@ export const SCENE_FIT: Record<string, Partial<Record<'title' | 'sub' | 'label',
    "latin": 34
   }
  },
- "swiss-grid/grid-chapter": {
-  "title": {
-   "latin": 18,
-   "telugu": 15
-  },
-  "sub": {
-   "latin": 20,
-   "telugu": 28
-  },
-  "label": {
-   "latin": 7,
-   "telugu": 8
-  }
- },
  "silhouette-beat/silhouette-walk": {
   "title": {
    "latin": 32
-  }
- },
- "map-story/route-draw": {
-  "title": {
-   "latin": 28,
-   "telugu": 22
   }
  },
  "scope-maths/scope-wave": {
@@ -63,27 +43,6 @@ export const SCENE_FIT: Record<string, Partial<Record<'title' | 'sub' | 'label',
  "screen-walkthrough/spotlight-freeze": {
   "title": {
    "latin": 28
-  }
- },
- "archive-table/document-mark": {
-  "label": {
-   "latin": 8,
-   "telugu": 9
-  }
- },
- "manga-action/speed-lines-hit": {
-  "title": {
-   "latin": 20,
-   "telugu": 17
-  },
-  "sub": {
-   "telugu": 15
-  }
- },
- "lowpoly-world/island-orbit": {
-  "title": {
-   "latin": 28,
-   "telugu": 22
   }
  },
  "comic/big-word": {
