@@ -15,3 +15,21 @@ export function shotTimes(al: Alignment, shots: {id: string; line: string}[]): [
     return [sh.id, +al.character_start_times_seconds[i].toFixed(2), +al.character_end_times_seconds[j].toFixed(2)];
   });
 }
+
+/** Words a narrator speaks per second, for estimated timings (an even explainer pace). */
+export const ESTIMATE_WPS = 2.6;
+/** No estimated shot is shorter than this: a picture needs time to land. */
+export const ESTIMATE_MIN = 4;
+/**
+ * Shot timings without a voice, from each line's word count: back to back, words / ESTIMATE_WPS seconds each, at least
+ * ESTIMATE_MIN. For dry runs and previews before the paid voice; `vp explainer voice` replaces them with real timings.
+ */
+export function estimateTimes(shots: {id: string; line: string}[], wps = ESTIMATE_WPS, min = ESTIMATE_MIN): [string, number, number][] {
+  let t = 0;
+  return shots.map((sh) => {
+    const words = sh.line.trim().split(/\s+/).filter(Boolean).length;
+    const d = Math.max(min, words / wps), a = t;
+    t += d;
+    return [sh.id, +a.toFixed(2), +t.toFixed(2)];
+  });
+}

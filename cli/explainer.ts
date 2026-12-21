@@ -9,6 +9,7 @@
  *       language: video.json {"voice": {"model", "lang"}} (default Multilingual v2); a shot's "cue" ("[curious]") is
  *       sent before its line as an emotion tag (Eleven v3/v4), never shown
  *   vp explainer times <slug>                    redo shot timings from the saved voice (free: after editing shot lines' punctuation)
+ *   vp explainer times <slug> --estimate         timings from word counts (2.6 words/s, 4 s minimum) before any voice: dry runs, previews
  *   vp explainer image <slug> --out <rel.png> --prompt "..." [--ref <rel.png>]...   one image (owner's plan: Codex, or agy per explainer.images)
  *   vp explainer images <slug> [--only <id,id>]  every shot image that is missing (from shots.json picture + look)
  *   vp explainer previews <slug> [--only ids]   one still per shot with every layer in place (the studio's image board)
@@ -26,7 +27,7 @@
  *   vp explainer setup                           the Python it needs (Pillow), in a private folder
  * Files: src/explainer/files.ts. Shot list format: src/explainer/shots.ts. Render engine: cli/explainer/build.py.
  */
-import {shotTimes as timesOf, type Alignment} from '../src/explainer/timing';
+import {ESTIMATE_MIN, ESTIMATE_WPS, estimateTimes, shotTimes as timesOf, type Alignment} from '../src/explainer/timing';
 import {spawn, spawnSync} from 'node:child_process';
 import {constants as fsConstants, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {homedir} from 'node:os';
@@ -160,7 +161,16 @@ switch (sub) {
     break;
   }
   case 'times': {
-    if (!existsSync(f.alignment)) die('no voice yet: vp explainer voice first');
+    if (flag('estimate')) {
+      // No voice yet (it is paid and the owner's call): time each shot from its word count so scenes, checks and previews run.
+      const est = estimateTimes(shotList().shots);
+      if (existsSync(f.alignment) && !flag('force')) die('this video has a voice: its real timings win (vp explainer times without --estimate; --force to estimate anyway)');
+      mkdirSync(dirname(f.times), {recursive: true});
+      writeFileSync(f.times, JSON.stringify(est, null, 1) + '\n');
+      console.log(`${est.length} shots timed from word counts (${ESTIMATE_WPS} words/s, at least ${ESTIMATE_MIN} s): ${est.at(-1)![2].toFixed(1)} s. Estimates: vp explainer voice replaces them.`);
+      break;
+    }
+    if (!existsSync(f.alignment)) die('no voice yet: vp explainer voice first (or vp explainer times --estimate for timings from word counts)');
     const s = shotList();
     const times = (() => { try { return timesOf(JSON.parse(readFileSync(f.alignment, 'utf8')), s.shots); } catch (e) { return die((e as Error).message); } })();
     writeFileSync(f.times, JSON.stringify(times, null, 1) + '\n');

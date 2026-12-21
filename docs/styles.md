@@ -142,6 +142,7 @@ The video kit (design-studio `packages/video/src/video-core/styles`, published a
 - `vp scenes list [style] [--intent <i>]` is the planner's menu.
 - `vp explainer check` stops a library shot that names a scene the kit doesn't have, leaves out a text field the scene reads (it would show the demo words, such as a drone called AERO 4), or passes a prop the scene ignores; with timings, it flags a line the scene can't fill.
 - `vp explainer scenes` plays each library scene at the pace that fills its line (scene length over line length, kept between 0.5 and 1.5) unless the shot sets `props.pace`, so a 9 s line under a 5 s scene no longer ends on a still frame for 4 s.
+- Before the voice (paid, the owner's call), `vp explainer times <slug> --estimate` times each shot from its word count (2.6 words/s, at least 4 s) so the check's length rules and `vp explainer scenes` run for a dry run or a preview; the voice replaces the estimates.
 
 ## Styles gallery and suggester
 Each style says what it is for, so people and Claude can pick one by content rather than by name:
