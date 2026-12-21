@@ -1422,20 +1422,23 @@ describe('vp studio e2e', {skip}, () => {
       assert.equal(readFileSync(join(chan, 'CLAUDE.md'), 'utf8'), '# Channel rules\nAlways start from the real object.\n');
       assert.equal(await save.isDisabled(), true);
     });
-    it('model selects save channel.yaml explainer:', async () => {
+    it('model selects save channel.yaml explainer: company, then its model', async () => {
       const yaml = () => parseYaml(readFileSync(join(chan, 'channel.yaml'), 'utf8')).explainer;
-      await page.getByLabel('Driving the chat').selectOption('haiku');
+      await page.getByLabel('Lead (the chat): model').selectOption('haiku');
       await waitFor('chat saved', () => yaml().chat === 'haiku');
+      await page.getByLabel('Research and facts: company').selectOption('codex');
+      await waitFor('research on codex', () => /^codex:/.test(yaml().research));
+      await page.getByLabel('Research and facts: model').selectOption('gpt-6-luna');
+      await waitFor('research model', () => yaml().research === 'codex:gpt-6-luna');
       await page.getByLabel('Images', {exact: true}).selectOption('agy');
       await waitFor('images saved', () => yaml().images === 'agy');
       assert.equal(yaml().chat, 'haiku');
-      const opts = await page.getByLabel('Driving the chat').locator('option').allInnerTexts();
-      assert.equal(opts.some((o) => /Codex|Gemini/.test(o)), false, 'the chat offers Claude models only');
-      assert.ok((await page.getByLabel('Research and facts').locator('option').allInnerTexts()).includes('ChatGPT (Codex)'));
+      assert.deepEqual(await page.getByLabel('Lead (the chat): company').locator('option').allInnerTexts(), ['Claude', 'ChatGPT', 'Gemini'], 'any company can lead');
+      assert.ok(await page.locator('.acct', {hasText: 'Used by: Research and facts'}).count(), 'accounts say which jobs use a company');
     });
     it('[BUG-16] two quick model changes both stick', async () => {
       const yaml = () => parseYaml(readFileSync(join(chan, 'channel.yaml'), 'utf8')).explainer;
-      await page.getByLabel('Second opinion').selectOption('opus');
+      await page.getByLabel('Second opinion: model').selectOption('opus');
       await page.getByLabel('Images', {exact: true}).selectOption('codex');
       await waitFor('images saved', () => yaml().images === 'codex').catch(() => {});
       await sleep(1000);

@@ -1006,3 +1006,18 @@ input[type="datetime-local"].input { color-scheme: light dark; background: var(-
 .shorts-links .planned { max-height: none; overflow: visible; font-family: inherit; }
 /* A short problem line under a setting (not ready, a failed test). */
 .err-text { color: var(--acct); }
+/* Setup › Accounts: one block per company. */
+.acct { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.acct:last-child { border-bottom: 0; }
+.acct > summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.acct > summary::-webkit-details-marker { display: none; }
+@media (max-width: 700px) { table.models-t thead { display: none; } table.models-t tr { display: grid; grid-template-columns: 1fr; padding: 8px 0; border-bottom: 1px solid var(--line); } table.models-t td { border: 0; padding: 2px 8px; } }
+table.models-t tbody tr { cursor: default; }
+/* Setup › Models: company + model + Test on one line; full width on a phone. */
+.jobpick { gap: 6px; align-items: center; flex-wrap: nowrap; justify-content: flex-end; }
+.picker { gap: 6px; flex-wrap: nowrap; min-width: 0; }
+@media (max-width: 700px) {
+  .jobpick, .picker { width: 100%; justify-content: flex-start; }
+  .picker { flex: 1; }
+  .picker select { flex: 1; min-width: 0; }
+}
