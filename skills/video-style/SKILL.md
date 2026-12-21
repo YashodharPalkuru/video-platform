@@ -190,6 +190,18 @@ scores 6 at most; a style with TODO left scores 6 at most.
      **finish** at 5.
    - Are the signatures visible, or are the clips generic scenes that could belong to any style? Is anything cut by
      the frame edge? Is the accent one colour with one meaning across all frames?
+   - **Faults that cap an area** (learned in the 21 Dec loop; check each before scoring, name the frame):
+     | Fault | Caps | Fix (scene request) |
+     |---|---|---|
+     | Labels collide as the camera or object moves (one hides another at some frame) | type 7 | labels lift or stack by their overlap, smoothly |
+     | Readouts, HUD, ruler or attribution under 40 px | type 7 | 40 px and up, stroked on busy ground |
+     | A caption timed by the clock, so a frame (often the poster) shows a thing with no name | composition 7.5 | tie the caption to what is on screen (the camera's position), not to time |
+     | Figures snap between key poses and then freeze | motion 8 | follow-through after each hit (head lags, arms swing past) and breathing in holds |
+     | Light with no colour where the story names a source (a lamp, a sunset, a street light) | colour 7.5 | warm where the light lands, cool in the dark, flicker with the flame |
+     | A map, chart or wall with no subject doing anything | hero 6 | a drawn subject doing the action (a train on the line, a passer-by under the signs) |
+     | The last zoom step lands on noise or a drawn stand-in for a real place | hero 7, composition 6.5 | land on real imagery of the place |
+     | Flat vector fills in a print look | finish 6 | a fixed paper tooth (static seed, so it never boils) and a faint fibre |
+     | Nothing moves after the reveal or once the poster sets | motion 6.5 | a move that carries the find: push in on it, a pulse along the grid |
    - Judge each frame as a frame: a 5 s library scene is not marked down for being shorter than a film, but it is
      marked down for showing less in each frame. The look score is your overall judgement, not an average; 3-4 is a
      demo, 5 clean but placeholder, 7 convincing but missing a layer, 9 as good as the reference. Name the frame for
@@ -206,6 +218,9 @@ scores 6 at most; a style with TODO left scores 6 at most.
    change, where). Offer a pick: make the changes now, make some (name them), or leave it.
 7. Changes that need drawing (a scene, a preview clip, a demo film) go to design-studio as scene requests, never into
    this repo's code. After changes, audit again (look and files) and show the new score.
+   Render new preview clips from design-studio's merged main, never from a branch or an older checkout, or the gallery
+   shows code that is not live. A re-review never lowers the recorded score while the frames only gained: raise the
+   areas that improved, keep the rest, and say in the note which fault from the table was fixed.
 
 ## Never
 Write drawing code in video-platform (scenes come from design-studio). Copy a creator's words, characters, logos or
