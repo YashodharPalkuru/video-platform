@@ -4,9 +4,9 @@
  * Browser-safe. Checked 21 Dec 2026:
  *   Claude      Claude Code aliases (opus = Opus 5.5, sonnet = Sonnet 5.5, haiku = Haiku 5.5, fable = Fable 5.2)
  *   ChatGPT     learn.chatgpt.com/docs/models (Codex `-m` ids; availability depends on plan and rollout)
- *   Gemini      antigravity.google/docs/models (Neon is the default on paid Pro/Ultra, Helium on Free/Plus; Carbon paid
- *               Pro and up). The page shows CLI ids only as examples (gemini-4-neon-xhigh, gemini-helium-xhigh): the ids
- *               below follow them and Setup's Test button checks each on this computer.
+ *   Gemini      agy's own model list on the owner's Mac (21 Dec 2026): gemini-helium and gemini-4-hydrogen, each with
+ *               -low/-medium/-high/-xhigh effort. gemini-4-neon and gemini-4-carbon (antigravity.google/docs/models, paid
+ *               Pro and Ultra) answered "not recognized" there, so they are left out; Test checks any id on this computer.
  */
 import {priceFor, type TokenPrice} from './prices';
 
@@ -33,15 +33,14 @@ export const CATALOGUE: CatalogueModel[] = [
   m('codex', 'gpt-6.1-terra', 'GPT-6.1 Terra', 'fast', 'Fast and efficient (Codex CLI 0.159 or later)'),
   m('codex', 'gpt-6-luna', 'GPT-6 Luna', 'fast', 'Most efficient, high-volume small tasks'),
   m('codex', 'default', 'Your default', 'balanced', 'The model Codex picks for your plan'),
-  m('agy', 'gemini-4-neon', 'Gemini Neon', 'deep', 'Google\'s strongest reasoning model; default on paid Pro and Ultra'),
-  m('agy', 'gemini-4-carbon', 'Gemini Carbon', 'deep', 'Reasoning model; paid Pro and up'),
+  m('agy', 'gemini-4-hydrogen-high', 'Gemini Hydrogen (high effort)', 'deep', 'Hydrogen thinking longer: lead, story'),
+  m('agy', 'gemini-4-hydrogen', 'Gemini Hydrogen', 'balanced', 'Google\'s all-round model; every plan'),
   m('agy', 'gemini-helium', 'Gemini Helium', 'fast', 'Fast, efficient; every plan'),
-  m('agy', 'gemini-4-hydrogen', 'Gemini Hydrogen', 'balanced', 'Every plan'),
   m('agy', 'default', 'Your default', 'balanced', 'The model Antigravity picks for your plan'),
 ];
 
 /** The model Setup picks first when a job moves to a company: the one each company recommends for this work. */
-export const FIRST_PICK: Record<Provider, string> = {claude: 'opus', codex: 'gpt-6.2-sol', agy: 'gemini-4-neon'};
+export const FIRST_PICK: Record<Provider, string> = {claude: 'opus', codex: 'gpt-6.2-sol', agy: 'gemini-4-hydrogen'};
 
 /** "codex:gpt-6.2-sol" -> provider + model id; "opus" -> claude/opus; "codex" -> codex/default. */
 export const splitValue = (v: string | undefined): {provider: Provider; id: string} => {
