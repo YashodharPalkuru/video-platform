@@ -130,14 +130,18 @@ shots.json, with an `"intent"` so the guest's camera grammar picks the move.
 
 ## Library scenes
 
-The video kit (design-studio `packages/video/src/video-core/styles`, published as `@studio/video-core/styles` from 0.11.0) draws 24 styles with two signature scenes each. From 0.12.0 every library scene carries its style's finish (grain, paper, light, glow, a slow camera drift) and takes `props.hero`, a real or generated picture of the shot's object that the scene grades to the style (thermal, hologram, blueprint...). From 0.19 some scenes also take `props.images`, several pictures in an order the scene's file header names (Manga Action's six moments of one character, History Comic's puppet bodies and arm pieces, Archive Desk's scans, Heat Vision's compare cards), and a picture can carry the style's one spot colour (Manga's red ball) through the grade. A shot uses one with `library`:
+The video kit (design-studio `packages/video/src/video-core/styles`, published as `@studio/video-core/styles` from 0.11.0) draws the style library (about 145 scenes across 31 styles in 0.22; `vp scenes list` prints them). From 0.12.0 every library scene carries its style's finish (grain, paper, light, glow, a slow camera drift) and takes `props.hero`, a real or generated picture of the shot's object that the scene grades to the style (thermal, hologram, blueprint...). From 0.19 some scenes also take `props.images`, several pictures in an order the scene's file header names (Manga Action's six moments of one character, History Comic's puppet bodies and arm pieces, Archive Desk's scans, Heat Vision's compare cards), and a picture can carry the style's one spot colour (Manga's red ball) through the grade. A shot uses one with `library`:
 
 ```json
 {"id": "s04", "line": "...", "intent": "count", "style": "chart-story", "scene": "s04-bars",
  "library": {"scene": "chart-story/bar-build", "props": {"title": "Chips shipped", "items": ["2022", "2023", "2024"], "values": [34, 58, 97], "label": "millions"}}}
 ```
 
-`vp scenes setup --kit` adds `src/library.tsx` (one composition, `StyleScene`) to the channel's scenes project and copies the kit fonts into `public/`. `vp explainer scenes` renders a library shot through `StyleScene` with its `props`, into `scenes/<scene>/` like any other scene. `scene` names the frames folder, so give each shot its own. The scene ids, what each one fits, its intents and its length are in the kit's `SCENE_CATALOG`. The scenes' built-in text is only a demo: pass the video's own words and checked numbers.
+`vp scenes setup --kit` adds `src/library.tsx` (one composition, `StyleScene`) to the channel's scenes project and copies the kit fonts into `public/`. `vp explainer scenes` renders a library shot through `StyleScene` with its `props`, into `scenes/<scene>/` like any other scene. `scene` names the frames folder, so give each shot its own. The scene ids, what each one fits, its intents and its length are in the kit's `SCENE_CATALOG`; the platform keeps a copy with the props each scene reads (`src/styles/scene-contract-data.ts`, made by `node scripts/scene-contract.mjs <design-studio>/packages/video/src/video-core/styles`; re-run it with each kit release). From it:
+
+- `vp scenes list [style] [--intent <i>]` is the planner's menu.
+- `vp explainer check` stops a library shot that names a scene the kit doesn't have, leaves out a text field the scene reads (it would show the demo words, such as a drone called AERO 4), or passes a prop the scene ignores; with timings, it flags a line the scene can't fill.
+- `vp explainer scenes` plays each library scene at the pace that fills its line (scene length over line length, kept between 0.5 and 1.5) unless the shot sets `props.pace`, so a 9 s line under a 5 s scene no longer ends on a still frame for 4 s.
 
 ## Styles gallery and suggester
 Each style says what it is for, so people and Claude can pick one by content rather than by name:

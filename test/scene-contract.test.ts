@@ -1,0 +1,37 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {contractProblems, lengthProblems, paceFor, SCENE_CONTRACT} from '../src/styles/scene-contract';
+import {SCENE_FIT} from '../src/styles/scene-fit-data';
+import {SCENE_MEDIA} from '../src/styles/scene-media';
+
+test('the contract covers the library: every scene has a length, intents and what it fits', () => {
+  const all = Object.entries(SCENE_CONTRACT);
+  assert.ok(all.length >= 140);
+  for (const [k, c] of all) { assert.match(k, /^[a-z0-9-]+\/[a-z0-9-]+$/); assert.ok(c.seconds >= 2 && c.seconds <= 12, k); assert.ok(c.intents.length, k); assert.ok(c.fits, k); }
+  // Fit limits and picture needs name only scenes the kit has.
+  const styles = new Set(Object.keys(SCENE_CONTRACT).map((k) => k.split('/')[0]));
+  for (const k of [...Object.keys(SCENE_FIT), ...Object.keys(SCENE_MEDIA)]) assert.ok(k.endsWith('/*') ? styles.has(k.split('/')[0]) : SCENE_CONTRACT[k], `${k} is not in the library`);
+});
+
+test('a shot that leaves out a text field is stopped: the scene would show its demo words', () => {
+  const p = contractProblems('holo-spec/hud-scan', {sub: 'Delivery robot'});
+  assert.ok(p.some((x) => /demo title "AERO 4"/.test(x)), p.join('\n'));
+  assert.ok(p.some((x) => /demo items/.test(x)));
+  assert.deepEqual(contractProblems('holo-spec/hud-scan', {title: 'MK 2', sub: 'Delivery robot', items: ['Speed|12 km/h']}), []);
+});
+
+test('an unknown scene names the style\'s real scenes; a prop the scene ignores is flagged', () => {
+  assert.match(contractProblems('comic/no-such', {})[0], /comic has reading-row, big-word/);
+  assert.ok(contractProblems('comic/big-word', {title: 'WOW', sub: 'x', label: 'chip', values: [3]}).some((x) => /does not read props.values/.test(x)));
+});
+
+test('pace fills the line within half to 1.5x speed; lines the scene cannot fill are flagged', () => {
+  const s = SCENE_CONTRACT['comic/big-word'].seconds; // 4.5 s
+  assert.equal(paceFor('comic/big-word', s), 1);
+  assert.equal(paceFor('comic/big-word', s * 1.5), 0.667);
+  assert.equal(paceFor('comic/big-word', 30), 0.5);
+  assert.deepEqual(lengthProblems('comic/big-word', 8), []);
+  assert.match(lengthProblems('comic/big-word', 12)[0], /split the line/);
+  assert.match(lengthProblems('comic/big-word', 2)[0], /last moves would be cut/);
+  assert.match(lengthProblems('comic/big-word', 12, 0.5)[0], /holds a still frame/);
+});

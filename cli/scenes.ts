@@ -3,14 +3,30 @@
  * vp scenes setup [--3d] [--kit]  make it ready: the project (templates/scenes) when there is none, the 3D packages
  *                              with --3d, the video kit with --kit (video-core/math/geo: maths, maps, 3D surfaces,
  *                              physics; implies --3d), npm install, Remotion's browser. Safe to run again.
+ * vp scenes list [style] [--intent <i>]  the kit's library scenes: what each fits, its intents, length and the props it
+ *                              reads (a shot's library.props must give every text field, or the scene shows its demo words).
  * The project is scenes/ in the channel, or channel.yaml explainer.scenes. See src/scaffold/scenes.ts.
  */
 import {loadChannel} from './channel';
 import {platformPins, platformRoot} from '../src/scaffold/channel';
 import {ensureScenes, scenesDir, scenesState} from '../src/scaffold/scenes';
 
+import {libraryScenes} from '../src/styles/scene-contract';
+
 const argv = process.argv.slice(2);
 const sub = argv.find((a) => !a.startsWith('--')) ?? 'status';
+if (sub === 'list') {
+  // The planner's menu: pick a scene per beat by what it fits and the beat's intent, then fill every field it reads.
+  const style = argv.filter((a) => !a.startsWith('--'))[1], ii = argv.indexOf('--intent'), intent = ii >= 0 ? argv[ii + 1] : undefined;
+  const rows = libraryScenes(style).filter(([, c]) => !intent || c.intents.includes(intent));
+  if (!rows.length) { console.error(`no library scenes${style ? ` for ${style}` : ''}${intent ? ` with intent ${intent}` : ''}`); process.exit(1); }
+  for (const [k, c] of rows) {
+    const reads = Object.entries(c.reads ?? {}).map(([f, d]) => (typeof d === 'string' && d ? `${f} (demo "${d}")` : typeof d === 'number' && d > 1 ? `${f} (${d})` : f));
+    console.log(`${k.padEnd(34)} ${String(c.seconds).padStart(4)} s  ${c.intents.join('/').padEnd(18)} ${c.fits}\n${' '.repeat(42)}reads: ${reads.join(', ') || '-'}`);
+  }
+  console.log(`\n${rows.length} scene${rows.length > 1 ? 's' : ''}. A shot plays one at the pace that fills its line (half to 1.5x its length).`);
+  process.exit(0);
+}
 const dir = scenesDir(process.cwd(), loadChannel());
 const show = (s: ReturnType<typeof scenesState>) => {
   if (!s.project) { console.log(`no scenes project yet (${s.dir}): vp scenes setup makes one`); return; }

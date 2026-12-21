@@ -44,6 +44,7 @@ import type {Intent} from '../src/styles/intents';
 import {suggestionLines, suggestStyles} from '../src/styles/suggest';
 import {guestProblems} from '../src/styles/guests';
 import {loadCards} from '../src/shots/library';
+import {lengthProblems, paceFor} from '../src/styles/scene-contract';
 import {shotCardProblems} from '../src/shots/check';
 import {auditorBrief, panelScores, sampleEvery, type AuditLoop} from '../src/explainer/audit';
 import {claudeEnv} from '../src/studio/claude';
@@ -113,6 +114,8 @@ switch (sub) {
     const times = new Map(existsSync(f.times) ? (readJson(f.times) as [string, number, number][]).map(([id, a, b]) => [id, [a, b] as const]) : []);
     // Shot cards (shot.card): the card exists, fits the intent, length and use limits.
     if (s.shots.some((x) => x.card)) p.push(...shotCardProblems(s.shots, loadCards(platformRoot()).cards, times));
+    // A library scene has a set length: the line it plays under must be one it can fill at a readable pace.
+    for (const sh of s.shots) { const span = sh.library && times.get(sh.id); if (span) for (const q of lengthProblems(sh.library!.scene, span[1] - span[0], sh.library!.props?.pace)) p.push(`shot ${sh.id}: ${q}`); }
     // Guest scenes (shot.style) against the base style and the format's guest rules.
     if (s.shots.some((x) => x.style)) {
       const styles = new Map(loadStyles(platformRoot()).map((x) => [x.id, x.spec]));
@@ -356,7 +359,8 @@ switch (sub) {
       const span = times.get(sh.id) ?? die(`shot ${sh.id} has no timing: vp explainer times ${slug}`);
       const duration = Math.round((span[1] - span[0]) * 1000) / 1000;
       const props = {shot: sh.id, duration, words: words.filter(([, t]) => t >= span[0] && t < span[1]).map(([w, t]) => [w, Math.round((t - span[0]) * 1000) / 1000]),
-        ...(sh.library ? {scene: sh.library.scene, props: sh.library.props ?? {}} : {})};
+        // A library scene plays at the pace that fills its line (its own length over the shot's) unless the shot sets one.
+        ...(sh.library ? {scene: sh.library.scene, props: {...(paceFor(sh.library.scene, duration) ? {pace: paceFor(sh.library.scene, duration)} : {}), ...(sh.library.props ?? {})}} : {})};
       // A library scene renders through the kit's one composition (vp scenes setup --kit); its frames go to scenes/<scene>.
       const comp = sh.library ? 'StyleScene' : sh.scene!;
       // Remotion refuses a sequence folder whose name looks like it has an extension (x.rendering): a plain suffix.
