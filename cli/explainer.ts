@@ -17,7 +17,7 @@
  *   vp explainer music <slug>                   the channel's music library (music/library.json): file, length, licence
  *   vp explainer music <slug> --use <file>      the video's soundtrack (music.json): the build uses it, the publish step credits it
  *   vp explainer music <slug> --make "<brief>" [--seconds 180] --confirm   a new instrumental track from ElevenLabs Music (paid)
- *   vp explainer scenes <slug> [--only a,b]     render shots' 3D scenes (shot "scene": a composition in the channel's Remotion project scenes/) to frames
+ *   vp explainer scenes <slug> [--only a,b] [--since <time>]   render shots' 3D scenes (shot "scene": a composition in the channel's Remotion project scenes/) to frames
  *   vp explainer audit <slug> [--round N]       blind audit of the built video: frames + sheets, 3 fresh Claude auditors (your plan), medians
  *   vp explainer build <slug> [--draft] [--no-end-card]   the video: out/<slug>/<lang>/<slug>-<lang>.mp4 + .srt, with
  *                                                the end card for YouTube's end screen (channel.yaml explainer.endCard, 12 s)
@@ -61,7 +61,7 @@ const [sub, ...rest] = argv;
 const arg = (k: string) => { const i = rest.indexOf(`--${k}`); return i >= 0 ? rest[i + 1] : undefined; };
 const many = (k: string) => rest.flatMap((a, i) => (a === `--${k}` && rest[i + 1] ? [rest[i + 1]] : []));
 const flag = (k: string) => rest.includes(`--${k}`);
-const VALUED = new Set(['--voice', '--out', '--prompt', '--ref', '--only', '--lang', '--use', '--make', '--seconds', '--round', '--redo', '--note', '--model', '--voice-lang']);
+const VALUED = new Set(['--since', '--voice', '--out', '--prompt', '--ref', '--only', '--lang', '--use', '--make', '--seconds', '--round', '--redo', '--note', '--model', '--voice-lang']);
 const pos = rest.filter((a, i) => !a.startsWith('--') && !VALUED.has(rest[i - 1]));
 const die = (m: string): never => { console.error(m); process.exit(1); };
 const VENV = process.env.VP_EXPLAINER_VENV ?? join(homedir(), '.cache', 'video-platform', 'explainer-py');
@@ -331,6 +331,8 @@ switch (sub) {
     const s = shotList(); needVoice();
     const only = arg('only')?.split(',').map((x) => x.trim()).filter(Boolean);
     const todo = s.shots.filter((x) => x.scene && (!only || only.includes(x.id) || only.includes(x.scene!)));
+    const since = arg('since') ? Date.parse(arg('since')!) : 0;
+    if (Number.isNaN(since)) die(`--since ${arg('since')}: not a time (ISO, e.g. 2026-12-21T04:10:00Z)`);
     if (!todo.length) die(only ? `no shot with a scene matches ${only.join(',')}` : 'no shot has a "scene" yet');
     const proj = scenesDir(process.cwd(), ch);
     if (!existsSync(join(proj, 'package.json'))) die(`no Remotion project at ${proj} (package.json): vp scenes setup makes one, or set explainer.scenes in channel.yaml`);
@@ -361,6 +363,9 @@ switch (sub) {
       const comp = sh.library ? 'StyleScene' : sh.scene!;
       // Remotion refuses a sequence folder whose name looks like it has an extension (x.rendering): a plain suffix.
       const out = resolve(f.dir, 'scenes', sh.scene!), tmp = `${out}-rendering`;
+      // --since <time> (the studio resuming a render a restart stopped): a scene whose frames were finished after that
+      // time is kept; the one it was half way through starts over (its -rendering folder is dropped).
+      if (since && existsSync(out) && statSync(out).mtimeMs >= since && readdirSync(out).some((x) => x.endsWith('.png'))) { console.log(`== ${sh.scene}: already rendered by this run, kept`); continue; }
       rmSync(tmp, {recursive: true, force: true});
       console.log(`== ${sh.scene}${sh.library ? ` = ${sh.library.scene}` : ''} (shot ${sh.id}, ${duration.toFixed(1)} s)`);
       const r = platformRuntime

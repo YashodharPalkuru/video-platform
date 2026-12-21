@@ -78,16 +78,28 @@ const writeState = (s: BackupState, f = stateFile()) => { mkdirSync(join(f, '..'
 /** restic's error output without anything that could be a secret (it never prints the password; keep it short). */
 const errOf = (r: {stderr: string; stdout: string}) => (r.stderr || r.stdout).trim().split('\n').slice(-3).join(' ').slice(0, 400);
 
-/** One backup: create the repository the first time, back up, prune when due. Writes the result for `status`. */
-export const backupNow = (root: string, o: {run?: Run; env?: NodeJS.ProcessEnv; now?: Date; prune?: boolean; state?: string} = {}): BackupState => {
+/** One backup: create the repository the first time (only when restic says it is not there), back up, prune when due. Writes the result for `status`. */
+/** restic says the repository is not there (exit 10 since restic 0.17; older ones only say it). */
+export const repoMissing = (r: {status: number | null; stderr: string; stdout: string}) =>
+  r.status === 10 || /repository does not exist|Is there a repository at the following location/i.test(r.stderr || r.stdout);
+const OPEN_TRIES = 4, OPEN_WAIT_MS = 30_000;
+const sleep = (ms: number) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
+
+export const backupNow = (root: string, o: {run?: Run; env?: NodeJS.ProcessEnv; now?: Date; prune?: boolean; state?: string; wait?: (ms: number) => void} = {}): BackupState => {
   const r = o.run ?? run, now = o.now ?? new Date(), at = now.toISOString();
   const done = (s: BackupState) => { writeState(s, o.state); return s; };
   let env: NodeJS.ProcessEnv;
   try { env = resticEnv(o.env); } catch (e) { return done({at, ok: false, error: (e as Error).message}); }
   if (!backupPaths(root).includes('db')) return done({at, ok: false, error: `no store at ${root}`});
-  if (r('restic', ['cat', 'config'], {env}).status !== 0) {
+  // Open the repository. Only a repository that is not there yet is created: any other failure (Google Drive still
+  // waking after sleep, the Keychain locked, no permission to the folder) is tried again, then reported as itself.
+  // `restic init` over a repository that is there only fails with "config file already exists", which hid the cause.
+  let open = r('restic', ['cat', 'config'], {env});
+  for (let i = 1; open.status !== 0 && !repoMissing(open) && i < OPEN_TRIES; i++) { (o.wait ?? sleep)(OPEN_WAIT_MS); open = r('restic', ['cat', 'config'], {env}); }
+  if (open.status !== 0) {
+    if (!repoMissing(open)) return done({at, ok: false, error: `could not open the backup repository: ${errOf(open)}`});
     const init = r('restic', ['init'], {env});
-    if (init.status !== 0) return done({at, ok: false, error: `could not open or create the backup repository: ${errOf(init)}`});
+    if (init.status !== 0) return done({at, ok: false, error: `could not create the backup repository: ${errOf(init)}`});
   }
   const t0 = Date.now();
   const b = r('restic', backupArgs(root), {cwd: root, env});

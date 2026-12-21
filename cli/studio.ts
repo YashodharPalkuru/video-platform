@@ -9,6 +9,7 @@
  *      [--allow-user <login>]...      tailnet logins allowed besides this computer's owner
  *   vp studio --lan [--new-pairing]   phones on the same Wi-Fi, paired once by QR code (plain http: trusted network)
  *   vp studio service install|status|start|stop|uninstall   run it as a background service (src/studio/service.ts)
+ *   vp studio deploy [--wait <min>] [--restart]           update this copy and restart, after the studio's jobs finish (src/studio/deploy.ts)
  */
 import {spawnSync} from 'node:child_process';
 import {AI_PROVIDERS, aiKeyStatus, applyAiKeys, removeAiKey, setAiKey, type AiProvider} from '../src/studio/aikeys';
@@ -39,7 +40,7 @@ import {archiveNote, drives, freeSpace, planArchive} from '../src/archive/archiv
 import {copyPreviews, draftFromExamplePrompt, draftFromVideoPrompt, talkPrompt, templateFrom, type TalkMsg, listTemplates, markdownOnly, readTemplate, saveTemplate, templateFile, templateId, useTemplate, videoMaterial, videoTemplate} from '../src/templates/templates';
 import {bibleFile} from '../src/series/series';
 import {readConfig as readStudioConfig, setArchive} from '../src/studio/workspaces';
-import {Tools} from './studio-tools';
+import {Tools, type Resumed} from './studio-tools';
 import {StoreSync} from '../src/studio/storesync';
 import {importChannel} from '../src/store/import';
 import {keys} from '../src/store/model';
@@ -73,7 +74,7 @@ import {LAUNCHER_ENV, PROXY_ENV, PUBLIC_PORT_ENV} from './studio-launcher';
 
 const args = process.argv.slice(2);
 // vp studio launcher | service ...: the launcher page and the background service, without starting this studio.
-if (args[0] === 'launcher' || args[0] === 'service') { await import('./studio-service-cli'); await new Promise(() => {}); }
+if (args[0] === 'launcher' || args[0] === 'service' || args[0] === 'deploy') { await import('./studio-service-cli'); await new Promise(() => {}); }
 const flag = (n: string) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : undefined; };
 const DIR = resolve(flag('workspace') ?? '.');
 const PORT = Number(flag('port') ?? process.env.STUDIO_PORT ?? 4318);
@@ -380,7 +381,7 @@ const styleSummary = (e: {id: string; spec: Style; problems: string[]}, a?: Styl
 const CHANNEL_JOBS = '_channel';
 // A job on a video takes its lease first (the push after it needs it).
 if (SYNC) {
-  const start = tools.start.bind(tools); tools.start = (o) => { if (o.slug !== CHANNEL_JOBS) void SYNC.open(o.channel, o.slug); return start(o); };
+  const start = tools.start.bind(tools); tools.start = (o, resumes) => { if (o.slug !== CHANNEL_JOBS) void SYNC.open(o.channel, o.slug); return start(o, resumes); };
   storeBusy = (id, slug) => {
     const c = channels().find((x) => x.id === id);
     if (!c) return false;
@@ -1373,6 +1374,33 @@ const listen = (port: number, tries: number) => {
   server.listen(port, HOST);
 };
 listen(PORT, flag('port') ? 0 : 10);
+/** Jobs the last studio left running died with it (a deploy restarts the studio): the safe steps start again on their
+    own (Tools.resume), and each video's chat hears what happened. A resumed job wakes Claude when it ends, as any job. */
+const resumeLeftJobs = () => {
+  for (const c of channels()) {
+    let ch: Channel;
+    try { ch = loadChannelAt(c.root); } catch { continue; }
+    let out: Resumed[] = [];
+    try { out = tools.resume({channel: c.id, root: c.root, ch}); } catch (e) { console.log(`vp studio: ${c.id}: could not look at the jobs left running: ${(e as Error).message}`); continue; }
+    for (const r of out) {
+      console.log(`vp studio: ${c.id}/${r.old.slug}: "${r.old.label}" was running when the studio stopped: ${r.job ? `started again (${r.job.id})` : `left stopped${r.error ? ` (${r.error})` : ''}`}`);
+      if (r.old.slug === CHANNEL_JOBS || r.late) continue;
+      const ctx: Ctx = {channel: c.id, root: c.root, ch, slug: r.old.slug};
+      try {
+        if (r.job) {
+          if (r.job.label === 'Shot previews') QUIET.add(r.job.id);
+          chat.note(ctx, `The studio restarted (an update) while "${r.old.label}" was running, so it started again by itself${r.old.command.includes(' scenes ') ? ': the scenes it had already finished are kept, the one it was in the middle of is made again' : ''}. Job ${r.job.id}; you will hear when it ends.`);
+        } else {
+          const msg = `The studio restarted while "${r.old.label}" was running, so it stopped${r.error ? ` and was not started again (${r.error})` : ''}.`;
+          const st = chat.queue(ctx, `${msg}\nStop here: do not start the next step and do not work around it. In one sentence, tell the owner the restart stopped it and that Retry on this message runs it again. Wait for them.`);
+          const mine = [...st.messages].reverse().find((m) => m.role === 'you' && m.text.startsWith(msg));
+          if (mine) chat.patch(ctx, mine.id, (m) => { m.job = r.old.id; });
+        }
+      } catch (e) { console.log(`vp studio: could not tell the chat about ${r.old.id}: ${(e as Error).message}`); }
+    }
+  }
+};
+setTimeout(resumeLeftJobs, 3000).unref();
 /** What the studio page shows about the studio itself. */
 const STARTED = new Date().toISOString();
 function studioInfo() {
