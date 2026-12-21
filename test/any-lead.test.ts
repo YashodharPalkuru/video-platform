@@ -17,6 +17,9 @@ import {helperPrompt} from '../src/explainer/helpers';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
 const FAKE = join(repo, 'test/fixtures/agents/fake-agent.mjs');
+// The fake agent is a Node script started as a binary: Windows cannot spawn a .mjs without a shell (spawn EFTYPE), like
+// the POSIX fake codex in agents.test.ts, so these run on macOS and Linux.
+const POSIX = {skip: process.platform === 'win32' ? 'the fake agent is a script spawned as a binary' : false};
 const log = () => join(mkdtempSync(join(tmpdir(), 'vp-lead-')), 'args.jsonl');
 const runs = (f: string) => (existsSync(f) ? readFileSync(f, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
 const until = async (f: () => boolean, ms = 10_000) => { const t = Date.now(); while (!f()) { if (Date.now() - t > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 25)); } };
@@ -56,7 +59,7 @@ test('codex: the shell wrapper is cut from commands; the lead may use the networ
   assert.ok(!codexArgs({prompt: 'P', addDirs: [], network: true, readOnly: true}).includes('sandbox_workspace_write.network_access=true'));
 });
 
-test('one-off jobs run on the agent the model names; a blank answer and a hang are errors with a reason', async () => {
+test('one-off jobs run on the agent the model names; a blank answer and a hang are errors with a reason', POSIX, async () => {
   const f = log();
   process.env.FAKE_AGENT_LOG = f;
   const run = {bin: '/nonexistent/claude', binFor: () => FAKE};
@@ -71,7 +74,7 @@ test('one-off jobs run on the agent the model names; a blank answer and a hang a
   delete process.env.FAKE_AGENT; delete process.env.FAKE_AGENT_LOG;
 });
 
-test('the lead: the channel\'s model when the video starts, then kept; Codex answers, resumes its own session, is priced', async () => {
+test('the lead: the channel\'s model when the video starts, then kept; Codex answers, resumes its own session, is priced', POSIX, async () => {
   const c = channel();
   const f = log();
   process.env.FAKE_AGENT_LOG = f; process.env.FAKE_AGENT = 'codex';
@@ -104,7 +107,7 @@ test('the lead: the channel\'s model when the video starts, then kept; Codex ans
   delete process.env.FAKE_AGENT; delete process.env.FAKE_AGENT_LOG;
 });
 
-test('a lead without live messages: a message sent while it works waits in the queue and goes next', async () => {
+test('a lead without live messages: a message sent while it works waits in the queue and goes next', POSIX, async () => {
   const c = channel();
   process.env.FAKE_AGENT = 'codex';
   const chat = chatWith('codex');
@@ -115,7 +118,7 @@ test('a lead without live messages: a message sent while it works waits in the q
   delete process.env.FAKE_AGENT;
 });
 
-test('Antigravity blocked by a permission: the chat shows why, never a blank "done"', async () => {
+test('Antigravity blocked by a permission: the chat shows why, never a blank "done"', POSIX, async () => {
   const c = channel();
   process.env.FAKE_AGENT = 'agy-denied';
   const chat = chatWith('agy');
