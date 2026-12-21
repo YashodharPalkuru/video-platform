@@ -195,7 +195,7 @@
     "poster": "previews/browser-walk.jpg"
   },
   "review": {
-    "score": 7.3,
+    "score": 7.4,
     "areas": {
       "finish": 7,
       "hero": 7,
@@ -207,7 +207,7 @@
     "against": "essence",
     "at": "2026-12-20",
     "notes": [
-      "Round A (kit 0.22.1): soft wallpaper shapes and grain behind the windows; still a generic app, no real product UI"
+      "Round C (kit 0.22.3): windows carry share/more icons and a signed-in person; still one generic task app"
     ]
   },
   "status": "draft"
