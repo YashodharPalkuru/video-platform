@@ -197,21 +197,19 @@
     "poster": "previews/cutaway-callouts.jpg"
   },
   "review": {
-    "score": 7.7,
+    "score": 7.8,
     "areas": {
-      "finish": 7,
+      "finish": 8,
       "hero": 7,
       "composition": 8,
       "type": 8,
       "colour": 8,
       "motion": 8
     },
-    "against": "reference",
-    "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-19",
+    "against": "essence",
+    "at": "2026-12-21",
     "notes": [
-      "Kit 0.19.4: drafting paper with uneven tone, fibre and a warm light instead of a flat grid; story film stays on the kettle.",
-      "Next: paper is a flat grid with no grain or ink bleed; layer-lift labels type on before their leaders land."
+      "Round D (kit 0.22.4): every scene sits on a real drawing sheet (double border, zone letters and numbers); objects still plain grey shading"
     ]
   },
   "status": "draft"
