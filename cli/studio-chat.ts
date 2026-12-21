@@ -213,7 +213,7 @@ export class StudioChat {
     const files = existsSync(vdir) ? listFiles(vdir) : [];
     const railBefore = this.d.steps?.(c);
     const prompt = directorPrompt({slug: c.slug, videosDir: c.ch.paths.videos, outDir: c.ch.paths.out, platform: this.d.platform, vp: this.d.vp, text, about,
-      first: !s.session, now, timeZone, files, rail: this.d.rail?.(c), series: s.session ? undefined : seriesOf(c),
+      first: !s.session, now, timeZone, files, rail: this.d.rail?.(c), series: s.session ? undefined : seriesOf(c), harness: c.ch.explainer.harness?.steps,
       ...(!s.session && existsSync(join(vdir, 'template.md')) ? {template: `${c.ch.paths.videos}/${c.slug}/template.md`} : {})});
     const model = ag.id === 'claude' ? process.env.STUDIO_CLAUDE_MODEL || ref.model : ref.model;
     const live = caps.liveMessages;

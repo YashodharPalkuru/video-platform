@@ -4,18 +4,21 @@
  * publish card). Pure functions (tested); the process is cli/studio-chat.ts.
  */
 import {RUN_TOOLS, type ChatBlock, type PickOption} from './api-types';
+import {harnessRule, isHarnessStep} from '../explainer/harness-step';
 
 export type DirectorInput = {slug: string; videosDir: string; outDir: string; platform: string; vp: string; text: string; first: boolean; about?: string; now: string; timeZone?: string; files: string[]; rail?: string;
   /** The video is an episode of a series (series/<id>/): its bible is read first and kept true. */
   series?: {id: string; title: string; episode?: number; bible: string; episodes: string[]};
   /** The video was started from a template: its copy (videos/<slug>/template.md) is the recipe. */
-  template?: string};
+  template?: string;
+  /** Steps the harness trial runs (channel.yaml explainer.harness.steps); absent = the trial is off. */
+  harness?: readonly string[]};
 
 /** The first message of a video's session carries the rules; later ones only the owner's words (the session remembers). */
 export const directorPrompt = (i: DirectorInput) => {
   const dir = `${i.videosDir}/${i.slug}`;
   const msg = i.about ? `[at ${i.about}] ${i.text}` : i.text;
-  if (!i.first) return `${msg}\n\n(Now ${i.now}${i.timeZone ? `, owner's time zone ${i.timeZone}` : ''}. Files in ${dir}/: ${i.files.join(', ') || 'none'}.${i.rail ? ` The studio's rail: ${i.rail}` : ''} ${RUN_RULE} ${SHORTS_RULE})`;
+  if (!i.first) return `${msg}\n\n(Now ${i.now}${i.timeZone ? `, owner's time zone ${i.timeZone}` : ''}. Files in ${dir}/: ${i.files.join(', ') || 'none'}.${i.rail ? ` The studio's rail: ${i.rail}` : ''} ${RUN_RULE}${i.harness?.length ? ` ${harnessRule(i.harness)}` : ''} ${SHORTS_RULE})`;
   return [
     `You are making the video "${i.slug}" with its owner, in the studio app. You are in the channel repo; the video folder is ${dir}/.`,
     `Follow the skill ${i.platform.replace(/\/+$/, '')}/skills/video-explainer/SKILL.md (read it now, and the channel's CLAUDE.md, playbook/ and lessons/). The channel's instructions win over the skill.`,
@@ -26,6 +29,7 @@ export const directorPrompt = (i: DirectorInput) => {
     'Work until you need the owner, then stop with one short message and, when it is a choice, one pick block. Do the "auto" steps without asking.',
     `Helpers (\`${i.vp} helper research|story|critic ${i.slug} "<ask>"\`) answer in a few minutes: run them in the foreground and wait for the answer before you reply; never end your turn while one is still running.`,
     RUN_RULE,
+    ...(i.harness?.length ? [harnessRule(i.harness)] : []),
     SHORTS_RULE,
     'Never spend money, upload, commit or push, and never edit picks.json: the owner\'s clicks in the studio do those.',
     `Now ${i.now}${i.timeZone ? `, owner's time zone ${i.timeZone}` : ''}.`,
@@ -84,6 +88,7 @@ export const parseDirector = (answer: string): {text: string; blocks: ChatBlock[
     } else if (kind === 'run') {
       if (!RUN_TOOLS.includes(j.tool)) return whole;
       const only = typeof j.only === 'string' && /^[\w,.-]{1,200}$/.test(j.only) ? j.only : undefined;
+      if (j.tool === 'harness' && !isHarnessStep(only)) return whole;
       if (!blocks.some((b) => b.kind === 'run')) blocks.push({kind: 'run', tool: j.tool, ...(only ? {only} : {})});
     } else {
       blocks.push({kind: 'publish', title: str(j.title, 100) ?? '', description: str(j.description, 5000) ?? '', tags: Array.isArray(j.tags) ? j.tags.map(String).slice(0, 30) : [],

@@ -119,17 +119,19 @@ export const keyStatus = (root: string, profile: ChannelProfile, env = process.e
 export const readModels = (root: string): Models => {
   const d = parseDocument(readFileSync(channelFile(root), 'utf8'));
   const e = Explainer.parse(get(d, ['explainer']) ?? {});
-  return {chat: e.chat, research: e.research, story: e.story, critic: e.critic, ...(e.quick ? {quick: e.quick} : {}), images: e.images, ...(e.voice ? {voice: {id: e.voice.id, name: e.voice.name}} : {})};
+  return {chat: e.chat, research: e.research, story: e.story, critic: e.critic, ...(e.quick ? {quick: e.quick} : {}), images: e.images, ...(e.voice ? {voice: {id: e.voice.id, name: e.voice.name}} : {}), ...(e.harness ? {harness: e.harness} : {})};
 };
 /** Save the Setup screen's model choices (only `explainer:` changes; the rest of channel.yaml keeps its formatting). */
 export const writeModels = (root: string, m: Models): string[] => {
-  const r = Explainer.safeParse({...m, ...(m.voice?.id ? {voice: {provider: 'elevenlabs', ...m.voice}} : {voice: undefined})});
+  const r = Explainer.safeParse({...m, ...(m.voice?.id ? {voice: {provider: 'elevenlabs', ...m.voice}} : {voice: undefined}), harness: m.harness ?? undefined});
   if (!r.success) return r.error.issues.map((i) => `explainer.${i.path.join('.')}: ${i.message}`);
   const d = parseDocument(readFileSync(channelFile(root), 'utf8'));
   changed = false;
   for (const k of ['chat', 'research', 'story', 'critic', 'images'] as const) put(d, ['explainer', k], r.data[k]);
   if (r.data.quick) put(d, ['explainer', 'quick'], r.data.quick); else if (d.hasIn(['explainer', 'quick'])) { d.deleteIn(['explainer', 'quick']); changed = true; }
   if (r.data.voice) { put(d, ['explainer', 'voice', 'id'], r.data.voice.id); put(d, ['explainer', 'voice', 'name'], r.data.voice.name); } else if (d.hasIn(['explainer', 'voice'])) { d.deleteIn(['explainer', 'voice']); changed = true; }
+  // The harness trial changes only when the save names it: an object turns it on, null turns it off.
+  if (r.data.harness) put(d, ['explainer', 'harness'], r.data.harness); else if (m.harness === null && d.hasIn(['explainer', 'harness'])) { d.deleteIn(['explainer', 'harness']); changed = true; }
   const ok = Channel.safeParse(d.toJS());
   if (!ok.success) return ok.error.issues.map((i) => `${i.path.join('.') || 'channel'}: ${i.message}`);
   if (changed) writeFileSync(channelFile(root), d.toString({flowCollectionPadding: false}));
