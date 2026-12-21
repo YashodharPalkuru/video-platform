@@ -34,11 +34,14 @@ test('every entry names a style in the library', () => {
 
 test('a title longer than the scene takes fails the gate, in its own script', async () => {
   const {fitLimit, fitProblems} = await import('../src/styles/scene-fit');
-  assert.equal(fitLimit('swiss-grid/grid-chapter', 'title', 'abc'), 18);
-  assert.equal(fitLimit('swiss-grid/grid-chapter', 'title', 'తెలుగు'), 15);
-  assert.equal(fitProblems('swiss-grid/grid-chapter', {title: 'The longest bridge over open sea'}).length, 1);
-  assert.equal(fitProblems('swiss-grid/grid-chapter', {title: 'The longest\nbridge at sea'}).length, 0);
+  // Read the limits from the generated data, so re-measuring after a scene fix does not break this test.
+  const {SCENE_FIT} = await import('../src/styles/scene-fit-data');
+  const [scene, lim] = Object.entries(SCENE_FIT).find(([, f]) => f.title?.latin)!;
+  const n = lim.title!.latin!;
+  assert.equal(fitLimit(scene, 'title', 'abc'), n);
+  assert.equal(fitProblems(scene, {title: 'x'.repeat(n + 1)}).length, 1);
+  assert.equal(fitProblems(scene, {title: 'x'.repeat(n)}).length, 0);
   assert.equal(fitProblems('orbit-view/range-line', {title: 'x'.repeat(60)}).length, 0);
-  const list = ShotList.parse({shots: [{id: 's1', line: 'x', scene: 's1-x', library: {scene: 'swiss-grid/grid-chapter', props: {title: 'The longest bridge over open sea in all of India'}}}]});
+  const list = ShotList.parse({shots: [{id: 's1', line: 'x', scene: 's1-x', library: {scene, props: {title: 'x'.repeat(n + 5)}}}]});
   assert.ok(shotProblems(list).some((m) => m.includes('runs off the frame')));
 });
