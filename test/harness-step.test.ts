@@ -1,16 +1,16 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
+import {realpathSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {renderChannel, writeChannel} from '../src/scaffold/channel';
 import {agentRunRefusal} from '../src/agents/guard';
 import {directorPrompt, parseDirector} from '../src/studio/director';
-import {harnessArgv, harnessCmd, harnessRule, leadEngine} from '../src/explainer/harness-step';
+import {harnessArgv, harnessCmd, harnessEnv, harnessRule, leadEngine} from '../src/explainer/harness-step';
 import {Explainer} from '../src/explainer/config';
-import {adapter} from '../src/agents';
+import {adapter, priceFor} from '../src/agents';
 import {harnessAttach} from '../cli/harness-attach';
 import {StudioChat, type Ctx} from '../cli/studio-chat';
 import {loadChannelAt} from '../src/studio/channels';
@@ -25,7 +25,7 @@ test('the trial is off unless channel.yaml names its steps', () => {
   assert.deepEqual(Explainer.parse({harness: {cmd: 'node h.mjs', steps: ['facts', 'shots']}}).harness?.steps, ['facts', 'shots']);
   assert.ok(!Explainer.safeParse({harness: {cmd: 'node h.mjs', steps: ['voice']}}).success);
   assert.ok(!Explainer.safeParse({harness: {cmd: 'node h.mjs', steps: []}}).success, 'nothing on');
-  assert.deepEqual(Explainer.parse({harness: {cmd: 'node h.mjs', lead: true}}).harness, {cmd: 'node h.mjs', steps: [], lead: true});
+  assert.deepEqual(Explainer.parse({harness: {cmd: 'node h.mjs', lead: true}}).harness, {cmd: 'node h.mjs', steps: [], lead: true, store: 'local'});
 });
 
 test('the video\'s lead picks the harness engine and model; the owner picks after', () => {
@@ -90,7 +90,7 @@ test('vp harness-step runs the harness on the locked lead and passes its exit co
   assert.equal(r.status, 7, r.stderr);
   const argv = readFileSync(log, 'utf8').trim().split('\n');
   assert.deepEqual(argv.slice(0, 9), ['run', 'story', 'tea', '--engine', 'codex', '--model', 'gpt-6.2-sol', '--picks', 'owner']);
-  assert.equal(argv[argv.indexOf('--channel') + 1], root);
+  assert.equal(argv[argv.indexOf('--channel') + 1], realpathSync(root), 'macOS: /var is /private/var');
   assert.match(argv[argv.indexOf('--vp') + 1], /cli\/vp\.mjs$/);
 });
 
@@ -100,7 +100,7 @@ test('Setup turns the trial on and off without touching the rest of explainer', 
   const m = readModels(root);
   assert.equal(m.harness, undefined);
   assert.deepEqual(writeModels(root, {...m, harness: {cmd: 'node /h/cli/harness.mjs', steps: ['facts']}}), []);
-  assert.deepEqual(readModels(root).harness, {cmd: 'node /h/cli/harness.mjs', steps: ['facts'], lead: false});
+  assert.deepEqual(readModels(root).harness, {cmd: 'node /h/cli/harness.mjs', steps: ['facts'], lead: false, store: 'local'});
   assert.deepEqual(writeModels(root, {...readModels(root), harness: undefined, chat: 'sonnet'}), []);
   assert.deepEqual(readModels(root).harness?.steps, ['facts'], 'a save that does not name it keeps it');
   assert.equal(readModels(root).chat, 'sonnet');
@@ -178,4 +178,21 @@ test('a lead with the harness tools on: they reach the engine and the prompt; a 
   assert.ok(!args.some((a) => a.includes('mcp_servers')));
   assert.doesNotMatch(args.at(-1)!, /harness tools/);
   delete process.env.FAKE_AGENT; delete process.env.FAKE_AGENT_LOG;
+});
+
+test('the harness store: local by default, DynamoDB by setting', () => {
+  assert.equal(Explainer.parse({harness: {cmd: 'h', lead: true}}).harness?.store, 'local');
+  assert.equal(Explainer.parse({harness: {cmd: 'h', lead: true, store: 'dynamo:studio@ap-south-1'}}).harness?.store, 'dynamo:studio@ap-south-1');
+  assert.ok(!Explainer.safeParse({harness: {cmd: 'h', lead: true, store: 's3://x'}}).success);
+  assert.deepEqual(harnessEnv({store: 'local'}), {});
+  assert.deepEqual(harnessEnv({store: 'dynamo:t'}), {HARNESS_STORE: 'dynamo:t'});
+  let env: Record<string, string | undefined> = {};
+  const fake = ((_b: string, _a: string[], o: {env: Record<string, string>}) => { env = o.env; return {status: 0, stdout: '{"args":[],"allowedTools":[],"allow":[]}'}; }) as never;
+  harnessAttach({cmd: 'h', engine: 'codex', slug: 't', root: tmpdir(), vp: 'x', store: 'dynamo:t', spawn: fake});
+  assert.equal(env.HARNESS_STORE, 'dynamo:t');
+});
+
+test('Antigravity\'s Helium model is priced (same as Hydrogen)', () => {
+  assert.ok(priceFor('gemini-helium'));
+  assert.deepEqual(priceFor('gemini-helium'), priceFor('gemini-4-hydrogen'));
 });

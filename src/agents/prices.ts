@@ -18,6 +18,8 @@ export const AGENT_PRICES: [RegExp, TokenPrice][] = [
   [/gpt-6(\.\d)?-luna/, {input: 0.1, cachedInput: 0.01, output: 0.5}],
   [/gemini-4-carbon/, {input: 4, cachedInput: 0.2, output: 20}],
   [/gemini-4-hydrogen/, {input: 1.5, cachedInput: 0.075, output: 7.5}],
+  // Helium replaced Hydrogen at the same price (letsdatascience.com, cryptobriefing.com, 21 Dec 2026).
+  [/gemini-(4-)?helium/, {input: 1.5, cachedInput: 0.075, output: 7.5}],
   [/gemini-3\.8-flash(?!-lite)/, {input: 0.75, cachedInput: 0.075, output: 3.75}],
   [/gemini-3\.5-flash-lite/, {input: 0.3, cachedInput: 0.03, output: 2.5}],
   [/gemini-3\.1-pro/, {input: 2, cachedInput: 0.2, output: 12}],

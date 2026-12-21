@@ -9,7 +9,7 @@ import {appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync} from
 import {dirname, join, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import type {McpAttach} from '../src/agents';
-import {harnessCmd} from '../src/explainer/harness-step';
+import {harnessCmd, harnessEnv} from '../src/explainer/harness-step';
 
 /** env: for the engine process (agy hands it to the server it starts: the video's own trace). */
 export type AttachResult = {ok: true; mcp: McpAttach; env: Record<string, string>} | {ok: false; why: string};
@@ -23,12 +23,12 @@ export const harnessVp = () => {
   return {vp: `${process.execPath} ${join(platform, 'cli', 'vp.mjs')}`};
 };
 
-export const harnessAttach = (o: {cmd: string | string[]; engine: string; slug: string; root: string; vp?: string; spawn?: typeof spawnSync}): AttachResult => {
+export const harnessAttach = (o: {cmd: string | string[]; engine: string; slug: string; root: string; vp?: string; store?: string; spawn?: typeof spawnSync}): AttachResult => {
   const v = o.vp ? {vp: o.vp} : harnessVp();
   if (!v.vp) return {ok: false, why: v.why ?? 'no vp'};
   if (!ENGINES.includes(o.engine)) return {ok: false, why: `the harness tools work with Claude, Codex and Antigravity, not ${o.engine}`};
   const [bin, ...pre] = harnessCmd(o.cmd);
-  const r = (o.spawn ?? spawnSync)(bin, [...pre, 'attach', '--engine', o.engine, '--slug', o.slug, '--channel', o.root, '--vp', v.vp], {cwd: o.root, encoding: 'utf8', timeout: 30_000});
+  const r = (o.spawn ?? spawnSync)(bin, [...pre, 'attach', '--engine', o.engine, '--slug', o.slug, '--channel', o.root, '--vp', v.vp], {cwd: o.root, encoding: 'utf8', timeout: 30_000, env: {...process.env, ...harnessEnv({store: o.store})}});
   if (r.error) return {ok: false, why: `could not start the harness (${bin}): ${r.error.message}`};
   if (r.status !== 0) return {ok: false, why: `harness attach failed: ${String(r.stderr ?? '').trim().split('\n').pop() || `exit ${r.status}`}`};
   let j: {args?: unknown; allowedTools?: unknown; allow?: unknown; workspaceFiles?: unknown; env?: unknown};

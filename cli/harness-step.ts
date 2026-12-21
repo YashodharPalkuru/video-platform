@@ -9,7 +9,7 @@ import {spawnSync} from 'node:child_process';
 import {join} from 'node:path';
 import {loadChannel} from './channel';
 import {harnessVp} from './harness-attach';
-import {harnessArgv, HARNESS_STEPS, isHarnessStep, type HarnessStep} from '../src/explainer/harness-step';
+import {harnessArgv, harnessEnv, HARNESS_STEPS, isHarnessStep, type HarnessStep} from '../src/explainer/harness-step';
 
 const die = (m: string): never => { console.error(`vp harness-step: ${m}`); process.exit(1); };
 const [arg, slug] = process.argv.slice(2);
@@ -29,6 +29,6 @@ const vp = v.vp!;
 let argv: string[] = [];
 try { argv = harnessArgv({cmd: h!.cmd, step, slug, lead, channel: ROOT, vp}); } catch (e) { die((e as Error).message); }
 console.log(`harness ${step} on ${lead}: ${argv.join(' ')}`);
-const r = spawnSync(argv[0], argv.slice(1), {cwd: ROOT, stdio: 'inherit'});
+const r = spawnSync(argv[0], argv.slice(1), {cwd: ROOT, stdio: 'inherit', env: {...process.env, ...harnessEnv(h!)}});
 if (r.error) die(`could not start the harness (${argv[0]}): ${r.error.message}`);
 process.exit(r.status ?? 1);

@@ -33,6 +33,9 @@ export const Explainer = z.object({
     cmd: z.union([z.string().min(1), z.array(z.string().min(1)).min(1)]),
     steps: z.array(z.enum(['facts', 'story', 'shots'])).default([]),
     lead: z.boolean().default(false),
+    /** Where the harness keeps lessons, approvals and jobs: local (files in the channel's .harness/store) or
+        dynamo:<table>[@region] (DynamoDB, shared by computers; needs AWS credentials here). */
+    store: z.string().regex(/^(local|dynamo:[\w.-]+(@[a-z0-9-]+)?)$/, 'store: local or dynamo:<table>[@region]').default('local'),
   }).refine((h) => h.lead || h.steps.length > 0, 'harness: turn on the lead tools or at least one step').optional(),
 });
 export type ExplainerConfig = z.infer<typeof Explainer>;

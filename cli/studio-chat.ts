@@ -215,7 +215,7 @@ export class StudioChat {
     const railBefore = this.d.steps?.(c);
     // The harness trial: the lead gets the harness tools too (traced vp calls, memory, approvals); without them it runs as today.
     const h = c.ch.explainer.harness;
-    const tools = h?.lead ? harnessAttach({cmd: h.cmd, engine: ag.id, slug: c.slug, root: c.root}) : undefined;
+    const tools = h?.lead ? harnessAttach({cmd: h.cmd, engine: ag.id, slug: c.slug, root: c.root, store: h.store}) : undefined;
     if (tools && !tools.ok) this.update(c, reply.id, (m) => { m.trail = [...(m.trail ?? []), `Harness tools not added: ${tools.why}`]; });
     const prompt = directorPrompt({slug: c.slug, videosDir: c.ch.paths.videos, outDir: c.ch.paths.out, platform: this.d.platform, vp: this.d.vp, text, about,
       first: !s.session, now, timeZone, files, rail: this.d.rail?.(c), series: s.session ? undefined : seriesOf(c), harness: c.ch.explainer.harness?.steps, harnessTools: !!tools?.ok,
