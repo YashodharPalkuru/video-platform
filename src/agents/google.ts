@@ -86,7 +86,7 @@ export const agyParser = () => {
     let m: any;
     try { m = agyEvent(JSON.parse(line)); } catch { return line.trim() ? {log: line} : {}; }
     const session = m.conversation_id ? {session: m.conversation_id as string} : {};
-    if (m.event === 'init') return {...session, log: `antigravity${m.model ? ` ${m.model}` : ''}${m.permission_mode ? ` · ${m.permission_mode}` : ''}`};
+    if (m.event === 'init') return {...session, ...(typeof m.model === 'string' ? {model: m.model} : {}), log: `antigravity${m.model ? ` ${m.model}` : ''}${m.permission_mode ? ` · ${m.permission_mode}` : ''}`};
     if (m.event === 'step_update') {
       if (m.text_delta) text += m.text_delta;
       if (m.usage && m.state !== 'ACTIVE') { const t = agyTokens(m.usage); own.input += t.input; own.cacheRead += t.cacheRead; own.output += t.output; stepsCounted = true; }

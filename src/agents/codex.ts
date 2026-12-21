@@ -33,21 +33,29 @@ export const codexArgs = (r: Parameters<Adapter['args']>[0]) => [
 
 /** Codex runs each command as `/bin/zsh -lc '<cmd>'`: the owner (and the chat's step names) see the command itself. */
 export const unwrap = (c: string) => {
-  const m = /^\S*\/(?:ba|z)?sh\s+-l?c\s+(['"])([\s\S]*)\1\s*$/.exec(c.trim());
-  return m ? m[2] : c;
+  const m = /^(?:\S*\/)?(?:ba|z)?sh\s+-l?c\s+(['"])([\s\S]*)\1\s*$/.exec(c.trim());
+  if (!m) return c;
+  return m[1] === '"' ? m[2].replace(/\\(["\\$`])/g, '$1') : m[2].replace(/'\\''/g, "'");
 };
 
 export const codexParser = () => {
   const tokens = zeroTokens();
   let last: string | undefined;
+  const started = new Set<string>();
   return (line: string): StreamEvent => {
     let m: any;
     try { m = JSON.parse(line); } catch { return line.trim() ? {log: line} : {}; }
     if (m.type === 'thread.started') return {session: m.thread_id, log: `codex · thread ${String(m.thread_id).slice(0, 8)}`};
+    // A command shows when it starts (a helper or a check can take minutes); its end only when it went wrong.
+    if (m.type === 'item.started' && m.item?.type === 'command_execution') started.add(m.item.id);
+    if (m.type === 'item.started' && m.item?.type === 'command_execution') return {log: `→ Bash ${unwrap(String(m.item.command)).slice(0, 160)}`};
     if (m.type === 'item.completed' && m.item) {
       const it = m.item;
       if (it.type === 'agent_message') { last = it.text; return it.text?.trim() ? {log: it.text.trim()} : {}; }
-      if (it.type === 'command_execution') return {log: `→ Bash ${unwrap(String(it.command)).slice(0, 160)}${it.status === 'declined' ? ' (declined)' : it.exit_code ? ` (exit ${it.exit_code})` : ''}`};
+      if (it.type === 'command_execution') {
+        if (started.has(it.id)) return it.status === 'declined' || it.exit_code ? {log: `✗ ${unwrap(String(it.command)).slice(0, 120)}${it.status === 'declined' ? ' (declined)' : ` (exit ${it.exit_code})`}`} : {};
+        return {log: `→ Bash ${unwrap(String(it.command)).slice(0, 160)}${it.status === 'declined' ? ' (declined)' : it.exit_code ? ` (exit ${it.exit_code})` : ''}`};
+      }
       if (it.type === 'file_change') return {log: `→ Edit ${(it.changes ?? []).map((c: any) => c.path).join(', ').slice(0, 160)}`};
       if (it.type === 'web_search') return {log: `→ WebSearch ${String(it.query ?? '').slice(0, 160)}`};
       if (it.type === 'mcp_tool_call') return {log: `→ ${it.server ?? 'mcp'}.${it.tool ?? ''}`};

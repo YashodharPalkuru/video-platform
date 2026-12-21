@@ -9,7 +9,10 @@ import {loadChannelAt} from '../src/studio/channels';
 import {StudioChat, type Ctx} from '../cli/studio-chat';
 import {agentOnce} from '../src/studio/onboard';
 import {agentRunRefusal} from '../src/agents/guard';
-import {codexArgs, unwrap} from '../src/agents/codex';
+import {codexArgs, codexParser, unwrap} from '../src/agents/codex';
+import {agentDefaultModel} from '../src/agents/setup';
+import {directorPrompt} from '../src/studio/director';
+import {writeFileSync} from 'node:fs';
 import {helperPrompt} from '../src/explainer/helpers';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
@@ -42,6 +45,13 @@ test('vp refuses paid and outward commands in an agent run, and only there', () 
 test('codex: the shell wrapper is cut from commands; the lead may use the network, a check may not', () => {
   assert.equal(unwrap("/bin/zsh -lc 'ls videos'"), 'ls videos');
   assert.equal(unwrap('ls videos'), 'ls videos');
+  assert.equal(unwrap('/bin/zsh -lc "node \\"/p/cli/vp.mjs\\" --channel . helper story mw \\"3 scripts\\""'), 'node "/p/cli/vp.mjs" --channel . helper story mw "3 scripts"');
+  assert.equal(unwrap("bash -lc 'echo '\\''hi'\\'''"), "echo 'hi'");
+  // A long command (a helper) shows when it starts, not only when it ends; its end shows only when it failed.
+  const p = codexParser();
+  assert.equal(p(JSON.stringify({type: 'item.started', item: {id: 'i1', type: 'command_execution', command: "/bin/zsh -lc 'vp helper critic mw x'"}})).log, '→ Bash vp helper critic mw x');
+  assert.deepEqual(p(JSON.stringify({type: 'item.completed', item: {id: 'i1', type: 'command_execution', command: "/bin/zsh -lc 'vp helper critic mw x'", exit_code: 0}})), {});
+  assert.match(p(JSON.stringify({type: 'item.completed', item: {id: 'i2', type: 'command_execution', command: 'ls', exit_code: 0}})).log!, /→ Bash ls/);
   assert.ok(codexArgs({prompt: 'P', addDirs: [], network: true}).includes('sandbox_workspace_write.network_access=true'));
   assert.ok(!codexArgs({prompt: 'P', addDirs: [], network: true, readOnly: true}).includes('sandbox_workspace_write.network_access=true'));
 });
@@ -129,4 +139,13 @@ test('a lead that is not set up says so; a chat from before kept leads stays on 
 test('helpers: one prompt for any agent, read-only, the job\'s role and the owner\'s ask', () => {
   const p = helperPrompt({job: 'critic', slug: 'microwave', videosDir: 'videos', platform: '/p/', ask: 'judge story-drafts.md'});
   assert.match(p, /You are the critic/); assert.match(p, /\/p\/skills\/video-explainer\/SKILL\.md/); assert.match(p, /Only read/); assert.match(p, /judge story-drafts\.md$/);
+});
+
+test('an unnamed Codex model is priced from ~/.codex/config.toml; the lead waits for its helpers', () => {
+  const home = mkdtempSync(join(tmpdir(), 'vp-codex-'));
+  writeFileSync(join(home, 'config.toml'), 'model = "gpt-6.2-sol"\n[x]\nmodel = "other"\n');
+  assert.equal(agentDefaultModel('codex', {CODEX_HOME: home}), 'gpt-6.2-sol');
+  assert.equal(agentDefaultModel('agy', {CODEX_HOME: home}), undefined);
+  const p = directorPrompt({slug: 'mw', videosDir: 'videos', outDir: 'out', platform: '/p', vp: 'vp', text: 'hi', first: true, now: 'now', files: []});
+  assert.match(p, /run them in the foreground and wait for the answer/);
 });

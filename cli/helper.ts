@@ -7,7 +7,7 @@ import {dirname, join, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {loadChannel} from './channel';
 import {adapter, parseModelRef, priceFor, tokensUsd, type AgentId, type StreamEvent} from '../src/agents';
-import {agentBin, agentStatus} from '../src/agents/setup';
+import {agentBin, agentDefaultModel, agentStatus} from '../src/agents/setup';
 import {helperPrompt, HELPER_JOBS, isHelperJob, type HelperJob} from '../src/explainer/helpers';
 import {agentEntry, appendCostEntry, claudeEntry, readCostLedger} from '../src/ledger';
 import {agentOnce} from '../src/studio/onboard';
@@ -43,9 +43,9 @@ const answer = await agentOnce({bin: cl.bin ?? 'claude', promptsFlag: cl.prompts
 
 try {
   const lf = join(ROOT, ch.paths.ledger);
-  if (ref.agent === 'claude' && got?.costUsd !== undefined && got.tokens) appendCostEntry(lf, claudeEntry({at: new Date().toISOString(), slug, step: `helper-${job}`, session: got.session, models: got.models, totalUsd: got.costUsd, total: got.tokens}, readCostLedger(lf)));
+  if (ref.agent === 'claude' && got?.costUsd !== undefined && got.tokens) appendCostEntry(lf, claudeEntry({at: new Date().toISOString(), slug, step: `helper-${job}`, session: got.session, models: got.models?.length ? got.models : [ref.model ?? 'claude default'], totalUsd: got.costUsd, total: got.tokens}, readCostLedger(lf)));
   else if (ref.agent !== 'claude' && got?.tokens) {
-    const m = got.model ?? got.models?.[0] ?? ref.model;
+    const m = got.model ?? got.models?.[0] ?? ref.model ?? agentDefaultModel(ref.agent) ?? `${ref.agent} default`;
     appendCostEntry(lf, agentEntry({at: new Date().toISOString(), agent: ref.agent, slug, step: `helper-${job}`, session: got.session, model: m, tokens: got.tokens, usd: tokensUsd(got.tokens, priceFor(m, ch.agents?.prices))}));
   }
 } catch { /* the answer matters more than its ledger line */ }
