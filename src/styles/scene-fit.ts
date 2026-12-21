@@ -1,15 +1,15 @@
 /**
  * How long a title, sub or label each library scene takes before it runs off the frame or onto another label. Measured,
  * not guessed: design-studio's scene lint (`npm run lint:scenes -- --stress latin|telugu` in packages/video) renders
- * every scene with a long English and a long Telugu title, and scene-fit.json keeps, per scene and field, the most
+ * every scene with a long English and a long Telugu title, and scene-fit-data.ts keeps, per scene and field, the most
  * characters that fit. A scene or field not listed took the whole stress line (49 English / 37 Telugu characters).
  * Re-measure after a scene changes: run both stress lints, then scripts/scene-fit.mjs.
  */
-import fit from './scene-fit.json';
+import {SCENE_FIT} from './scene-fit-data';
 
 type Field = 'title' | 'sub' | 'label';
 type Limits = Partial<Record<Field, {latin?: number; telugu?: number}>>;
-const FIT = fit as Record<string, Limits>;
+const FIT: Record<string, Limits> = SCENE_FIT;
 
 /** Telugu and other Indic scripts are measured with the Telugu run, everything else with the English one. */
 const scriptOf = (s: string): 'latin' | 'telugu' => (/[\u0900-\u0DFF]/.test(s) ? 'telugu' : 'latin');
