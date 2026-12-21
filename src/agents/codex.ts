@@ -25,6 +25,7 @@ export const codexArgs = (r: Parameters<Adapter['args']>[0]) => [
   ...(r.web ? ['-c', 'web_search="live"'] : []),
   ...(r.network && !r.readOnly ? ['-c', 'sandbox_workspace_write.network_access=true'] : []),
   ...(r.isolate ? ['--ignore-user-config'] : []),
+  ...(r.mcp?.args ?? []),
   ...(r.model ? ['-m', r.model] : []),
   ...(r.readOnly ? [] : r.addDirs.flatMap((d) => ['--add-dir', d])),
   ...(r.resume ? ['resume', r.resume] : []),

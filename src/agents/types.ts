@@ -42,7 +42,12 @@ export type AgentRun = {
   research?: boolean;
   /** Commands may reach the network (package installs for scenes): Codex's sandbox blocks it unless asked. */
   network?: boolean;
+  /** Extra tools from an MCP server (studio-harness `harness attach`): flags placed before the prompt, Claude's extra
+      allowed tools, agy's extra allow rules. The run keeps its own tools. */
+  mcp?: McpAttach;
 };
+/** What `harness attach` prints for one engine. */
+export type McpAttach = {args: string[]; allowedTools: string[]; allow: string[]};
 
 /** One line of an agent's JSON stream, in the studio's terms. */
 export type StreamEvent = {replayed?: string; log?: string; model?: string; session?: string; result?: string; costUsd?: number; tokens?: Tokens; models?: string[]; error?: boolean; contextTokens?: number};

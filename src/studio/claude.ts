@@ -33,13 +33,15 @@ export type ClaudeArgsInput = {prompt: string; stdin?: boolean; addDirs: string[
   /** With readOnly: the web too (WebSearch, WebFetch). */
   research?: boolean;
   /** Only what the studio passes: no user settings (their plugins, hooks), no MCP servers from config files (channel.yaml agents.isolate). */
-  isolate?: boolean};
+  isolate?: boolean;
+  /** Extra MCP tools (studio-harness): its flags, and its tools joined to --allowedTools. */
+  mcp?: {args: string[]; allowedTools: string[]}};
 export const claudeArgs = (i: ClaudeArgsInput) => [
   // stdin: the owner's messages arrive as stream-json lines, so a message sent while Claude works joins the same answer.
   ...(i.stdin ? ['-p', '--input-format', 'stream-json', '--replay-user-messages'] : ['-p', i.prompt]),
   '--output-format', 'stream-json', '--verbose',
   '--permission-mode', i.readOnly ? 'default' : 'acceptEdits',
-  '--allowedTools', (i.readOnly ? (i.research ? RESEARCH_TOOLS : REVIEW_TOOLS) : CLAUDE_TOOLS).join(','),
+  '--allowedTools', [...(i.readOnly ? (i.research ? RESEARCH_TOOLS : REVIEW_TOOLS) : CLAUDE_TOOLS), ...(i.mcp?.allowedTools ?? [])].join(','),
   '--disallowedTools', (i.readOnly ? REVIEW_DENIED : CLAUDE_DENIED).join(','),
   ...(i.promptsFlag ? ['--permission-prompts', 'none'] : []),
   ...i.addDirs.flatMap((d) => ['--add-dir', d]),
@@ -47,6 +49,7 @@ export const claudeArgs = (i: ClaudeArgsInput) => [
   ...(i.resume ? ['--resume', i.resume] : []),
   ...(i.model ? ['--model', i.model] : []),
   ...(i.isolate ? ['--setting-sources', 'project,local', '--strict-mcp-config'] : []),
+  ...(i.mcp?.args ?? []),
 ];
 
 /** Environment for the claude process: subscription login, never an inherited API key (unless opted in). */

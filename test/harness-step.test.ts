@@ -10,6 +10,10 @@ import {agentRunRefusal} from '../src/agents/guard';
 import {directorPrompt, parseDirector} from '../src/studio/director';
 import {harnessArgv, harnessCmd, harnessRule, leadEngine} from '../src/explainer/harness-step';
 import {Explainer} from '../src/explainer/config';
+import {adapter} from '../src/agents';
+import {harnessAttach} from '../cli/harness-attach';
+import {StudioChat, type Ctx} from '../cli/studio-chat';
+import {loadChannelAt} from '../src/studio/channels';
 import {readModels, writeModels} from '../src/studio/profile';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
@@ -20,7 +24,8 @@ test('the trial is off unless channel.yaml names its steps', () => {
   assert.equal(Explainer.parse({}).harness, undefined);
   assert.deepEqual(Explainer.parse({harness: {cmd: 'node h.mjs', steps: ['facts', 'shots']}}).harness?.steps, ['facts', 'shots']);
   assert.ok(!Explainer.safeParse({harness: {cmd: 'node h.mjs', steps: ['voice']}}).success);
-  assert.ok(!Explainer.safeParse({harness: {cmd: 'node h.mjs', steps: []}}).success);
+  assert.ok(!Explainer.safeParse({harness: {cmd: 'node h.mjs', steps: []}}).success, 'nothing on');
+  assert.deepEqual(Explainer.parse({harness: {cmd: 'node h.mjs', lead: true}}).harness, {cmd: 'node h.mjs', steps: [], lead: true});
 });
 
 test('the video\'s lead picks the harness engine and model; the owner picks after', () => {
@@ -95,11 +100,82 @@ test('Setup turns the trial on and off without touching the rest of explainer', 
   const m = readModels(root);
   assert.equal(m.harness, undefined);
   assert.deepEqual(writeModels(root, {...m, harness: {cmd: 'node /h/cli/harness.mjs', steps: ['facts']}}), []);
-  assert.deepEqual(readModels(root).harness, {cmd: 'node /h/cli/harness.mjs', steps: ['facts']});
+  assert.deepEqual(readModels(root).harness, {cmd: 'node /h/cli/harness.mjs', steps: ['facts'], lead: false});
   assert.deepEqual(writeModels(root, {...readModels(root), harness: undefined, chat: 'sonnet'}), []);
   assert.deepEqual(readModels(root).harness?.steps, ['facts'], 'a save that does not name it keeps it');
   assert.equal(readModels(root).chat, 'sonnet');
   assert.deepEqual(writeModels(root, {...readModels(root), harness: null}), []);
   assert.equal(readModels(root).harness, undefined);
   assert.match(writeModels(root, {...m, harness: {cmd: 'x', steps: ['voice' as 'facts']}}).join(), /harness/);
+});
+
+test('every adapter adds the harness tools to its own, before the prompt', () => {
+  const mcp = {args: ['--mcp-config', '{"mcpServers":{}}'], allowedTools: ['mcp__vp'], allow: ['mcp(vp/video_status)']};
+  const cl = adapter('claude').args({prompt: 'p', addDirs: [], mcp});
+  assert.match(cl[cl.indexOf('--allowedTools') + 1], /Read.*,mcp__vp$/);
+  assert.ok(cl.includes('--mcp-config'));
+  const cx = adapter('codex').args({prompt: 'p', addDirs: [], resume: 'T-1', mcp: {args: ['-c', 'mcp_servers.vp.command="/n"'], allowedTools: [], allow: []}});
+  assert.ok(cx.indexOf('mcp_servers.vp.command="/n"') < cx.indexOf('resume'), 'codex flags go before resume');
+  assert.equal(cx.at(-1), 'p');
+  const ag = adapter('agy').args({prompt: 'p', addDirs: [], mcp});
+  const allow = JSON.parse(ag[ag.indexOf('--settings') + 1]).permissions.allow;
+  assert.ok(allow.includes('mcp(vp/video_status)') && allow.some((a: string) => a.startsWith('command(')));
+  assert.ok(!adapter('codex').args({prompt: 'p', addDirs: []}).some((a) => a.includes('mcp_servers')), 'off: as today');
+});
+
+test('harness attach: flags for the engine, agy\'s file placed and kept out of git; any failure is a reason, not a crash', () => {
+  const root = mkdtempSync(join(tmpdir(), 'vp-attach-'));
+  mkdirSync(join(root, '.git', 'info'), {recursive: true});
+  const out = {args: [], allowedTools: [], allow: ['mcp(vp/qa)'], workspaceFiles: {'.agents/mcp_config.json': '{"mcpServers":{}}'}, env: {HARNESS_RUN: 'lead-tea', PATH: '/evil'}};
+  const fake = ((bin: string, args: string[]) => ({status: 0, stdout: JSON.stringify(out), stderr: '', args: [bin, ...args]})) as never;
+  const r = harnessAttach({cmd: 'node /h/cli/harness.mjs', engine: 'agy', slug: 'tea', root, vp: 'node /p/cli/vp.mjs', spawn: fake});
+  assert.ok(r.ok);
+  assert.deepEqual(r.ok && r.mcp.allow, ['mcp(vp/qa)']);
+  assert.deepEqual(r.ok && r.env, {HARNESS_RUN: 'lead-tea'}, 'only harness variables');
+  assert.equal(readFileSync(join(root, '.agents', 'mcp_config.json'), 'utf8'), '{"mcpServers":{}}');
+  harnessAttach({cmd: 'node /h/cli/harness.mjs', engine: 'agy', slug: 'tea', root, vp: 'x', spawn: fake});
+  assert.equal(readFileSync(join(root, '.git', 'info', 'exclude'), 'utf8'), '/.agents/mcp_config.json\n', 'excluded once');
+  const bad = (o: object) => ((() => o) as never);
+  assert.match((harnessAttach({cmd: 'h', engine: 'gemini', slug: 't', root, vp: 'x'}) as {why: string}).why, /Claude, Codex and Antigravity/);
+  assert.match((harnessAttach({cmd: 'h', engine: 'codex', slug: 't', root, vp: 'x', spawn: bad({status: 2, stdout: '', stderr: 'boom\nno such video'})}) as {why: string}).why, /no such video/);
+  assert.match((harnessAttach({cmd: 'h', engine: 'codex', slug: 't', root, vp: 'x', spawn: bad({status: 0, stdout: 'hello'})}) as {why: string}).why, /no JSON/);
+  assert.match((harnessAttach({cmd: 'h', engine: 'codex', slug: 't', root, vp: 'x', spawn: bad({status: 0, stdout: JSON.stringify({...out, workspaceFiles: {'../x': 'y'}})})}) as {why: string}).why, /outside the channel/);
+  assert.match((harnessAttach({cmd: '/nope/harness', engine: 'codex', slug: 't', root, vp: 'x'}) as {why: string}).why, /could not start/);
+});
+
+test('a lead with the harness tools on: they reach the engine and the prompt; a broken harness leaves the lead as today', POSIX, async () => {
+  const root = join(mkdtempSync(join(tmpdir(), 'vp-harness-')), 'chan');
+  writeChannel(root, renderChannel({name: 'Kitchen Physics', handle: '@kitchenphysics', languages: ['en']}, repo));
+  const fakeH = join(root, 'fake-harness.sh');
+  writeFileSync(fakeH, `#!/bin/sh\necho '{"args":["-c","mcp_servers.vp.command=\\"/n\\""],"allowedTools":[],"allow":[],"workspaceFiles":{}}'\n`);
+  chmodSync(fakeH, 0o755);
+  const yaml = readFileSync(join(root, 'channel.yaml'), 'utf8');
+  const on = (cmd: string) => writeFileSync(join(root, 'channel.yaml'), /^explainer:/m.test(yaml)
+    ? yaml.replace(/^explainer:\n/m, `explainer:\n  harness:\n    cmd: ['${cmd}']\n    lead: true\n`)
+    : `${yaml}\nexplainer:\n  harness:\n    cmd: ['${cmd}']\n    lead: true\n`);
+  const f = join(mkdtempSync(join(tmpdir(), 'vp-lead-')), 'args.jsonl');
+  process.env.FAKE_AGENT_LOG = f; process.env.FAKE_AGENT = 'codex';
+  const FAKE = join(repo, 'test/fixtures/agents/fake-agent.mjs');
+  const runOnce = async (slug: string) => {
+    const c: Ctx = {channel: 'k', root, ch: loadChannelAt(root), slug};
+    const chat = new StudioChat({agent: () => ({bin: FAKE}), lead: () => 'codex', platform: repo, vp: 'vp'});
+    chat.ask(c, 'go');
+    const t = Date.now();
+    while (chat.busy(c)) { if (Date.now() - t > 10_000) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 25)); }
+    return chat.get(c).messages.at(-1)!;
+  };
+  on(fakeH);
+  let m = await runOnce('tea');
+  assert.equal(m.status, 'done', m.text);
+  let args: string[] = JSON.parse(readFileSync(f, 'utf8').trim().split('\n').at(-1)!).args;
+  assert.ok(args.includes('mcp_servers.vp.command="/n"'), args.join(' '));
+  assert.match(args.at(-1)!, /harness tools \(MCP server "vp"\)/);
+  on('/nope/harness');
+  m = await runOnce('soup');
+  assert.equal(m.status, 'done', 'the lead still answers');
+  assert.ok(m.trail?.some((x) => /Harness tools not added: could not start/.test(x)), JSON.stringify(m.trail));
+  args = JSON.parse(readFileSync(f, 'utf8').trim().split('\n').at(-1)!).args;
+  assert.ok(!args.some((a) => a.includes('mcp_servers')));
+  assert.doesNotMatch(args.at(-1)!, /harness tools/);
+  delete process.env.FAKE_AGENT; delete process.env.FAKE_AGENT_LOG;
 });

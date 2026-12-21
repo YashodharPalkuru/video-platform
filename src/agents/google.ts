@@ -56,7 +56,8 @@ export const agyArgs = (r: AgentRun) => [
   ...(r.model ? ['--model', r.model] : []),
   ...r.addDirs.flatMap((d) => ['--add-dir', d]),
   ...(r.resume ? ['--conversation', r.resume] : []),
-  '--settings', JSON.stringify({permissions: {allow: AGY_ALLOW}}),
+  ...(r.mcp?.args ?? []),
+  '--settings', JSON.stringify({permissions: {allow: [...AGY_ALLOW, ...(r.mcp?.allow ?? [])]}}),
 ];
 
 /** agy usage -> Tokens. Whether input_tokens includes the cached part is not documented: total_tokens tells. */

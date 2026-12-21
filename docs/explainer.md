@@ -73,6 +73,7 @@ explainer:
   voice: {id: nPczCjzI2devNBz1zQrb, name: Brian}   # optional: the channel's narrator
   # harness:          # trial, off when absent (Setup › Models › Harness trial)
   #   cmd: node /path/to/studio-harness/cli/harness.mjs
+  #   lead: true      # the lead gets the harness tools too
   #   steps: [facts, story, shots]
 ```
 
@@ -82,6 +83,12 @@ the video's own lead (`harness run <step> <slug> --engine … --picks owner`). T
 (`facts.md`, `story-drafts.md`, `shots-drafts.json`, with a recommendation in `notes.md`) and never the picked file. The
 lead then shows them as a pick, writes `story.md` or `shots.json` from the owner's pick, and runs the shot check. If a
 run fails, the lead does the step itself.
+
+With `lead: true` every video's lead also gets the harness tools, added to its own (`harness attach` gives the flags:
+Claude `--mcp-config`, Codex `-c mcp_servers.vp.*`, Antigravity `.agents/mcp_config.json`, kept out of git with
+`.git/info/exclude`). Its vp calls are then traced in `.harness/runs/lead-<slug>/trace.jsonl` (`harness runs`), checked
+by the harness policy, and it reads and proposes the channel's lessons. If the harness cannot be started, the lead runs
+as today and its reply notes why.
 
 Google's image quota on a Pro plan is about a dozen images, then a few hours' wait; ChatGPT is the default for that
 reason.

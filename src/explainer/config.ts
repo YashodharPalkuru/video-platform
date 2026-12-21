@@ -27,11 +27,13 @@ export const Explainer = z.object({
   voice: z.object({provider: z.literal('elevenlabs').default('elevenlabs'), id: z.string().min(6), name: z.string().optional()}).optional(),
   /** Trial, off when absent: these steps run through studio-harness (`vp harness-step`) on the video's lead, which
       writes the options and stops; the lead then shows them as a pick. cmd = the harness command, e.g.
-      "node /path/to/studio-harness/cli/harness.mjs" (a list when a path has spaces). */
+      "node /path/to/studio-harness/cli/harness.mjs" (a list when a path has spaces). lead: the video's lead gets the
+      harness tools too (traced, policy-checked vp calls, memory, approvals), added to its own. */
   harness: z.object({
     cmd: z.union([z.string().min(1), z.array(z.string().min(1)).min(1)]),
-    steps: z.array(z.enum(['facts', 'story', 'shots'])).min(1),
-  }).optional(),
+    steps: z.array(z.enum(['facts', 'story', 'shots'])).default([]),
+    lead: z.boolean().default(false),
+  }).refine((h) => h.lead || h.steps.length > 0, 'harness: turn on the lead tools or at least one step').optional(),
 });
 export type ExplainerConfig = z.infer<typeof Explainer>;
 export const channelConfig = Explainer.prefault({});
