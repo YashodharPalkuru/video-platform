@@ -201,14 +201,14 @@
     "poster": "previews/beat-in-unison.jpg"
   },
   "review": {
-    "score": 8.2,
+    "score": 8.3,
     "areas": {
       "finish": 8.5,
       "hero": 8,
       "composition": 8,
       "type": 8,
       "colour": 8.5,
-      "motion": 8
+      "motion": 8.5
     },
     "against": "reference",
     "reference": "outside reference library: the silhouette-on-sunset style's styleframe and description (lone figure against a low sun over water)",
@@ -219,7 +219,8 @@
       "The sky now grades from gold at the horizon through crimson to plum, close to the reference; sun, rays, cloud streaks and a glitter path on the water.",
       "Words sit in the lower third on one line, ripple as they land; Telugu titles render in the kit's Indic font.",
       "Below the reference: figures are flatter and a little stiffer than a hand-drawn silhouette; the water has no long sun streak.",
-      "design-studio #147: a soft sun streak runs down the water under the sun, widening toward us, with a slow shimmer. Colour and finish 8 to 8.5. Still: figures a little stiff."
+      "design-studio #147: a soft sun streak runs down the water under the sun, widening toward us, with a slow shimmer. Colour and finish 8 to 8.5. Still: figures a little stiff.",
+      "design-studio #160: figures settle after each hit (head lags, arms swing past and back) and breathe in holds. Motion 8 to 8.5."
     ]
   }
 }
