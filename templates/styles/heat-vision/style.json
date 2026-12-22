@@ -193,6 +193,7 @@
   "library": {
     "style": "heat-vision",
     "scenes": [
+      "scan-to-heat",
       "heat-reveal",
       "heat-compare"
     ]
@@ -202,10 +203,10 @@
     "poster": "previews/heat-reveal.jpg"
   },
   "review": {
-    "score": 7.3,
+    "score": 7.4,
     "areas": {
       "finish": 7.5,
-      "hero": 7,
+      "hero": 7.5,
       "composition": 7,
       "type": 7.5,
       "colour": 8,
@@ -220,7 +221,8 @@
       "Still: only two scenes; type is 28-30 px in the camera readout corners would be cleaner at 40; composition 6.",
       "design-studio #151: camera readouts, hot-spot labels and the scale at 40 px and up, stroked; heat-compare labels clear of the title. Type 6 to 7.5, composition 6 to 6.5. Still: two scenes only.",
       "design-studio #217 (kit 0.22.26), checked on demo, long-English and Telugu frames: heat-compare panels are 520 x 740 and fill the frame, each panel's heat stays inside it, and the difference (+48 °C) lands between the readings in hot yellow once both have warmed. Composition 6.5 to 7. Still: two scenes only; motion 6.5.",
-      "design-studio #221 (kit 0.22.28): heat-reveal leans in 8% on the hottest reading once the labels are up, with the title, scale and camera frame held; a marker on the scale climbs to that temperature as the scene warms. Motion 6.5 to 7. Still: two scenes only."
+      "design-studio #221 (kit 0.22.28): heat-reveal leans in 8% on the hottest reading once the labels are up, with the title, scale and camera frame held; a marker on the scale climbs to that temperature as the scene warms. Motion 6.5 to 7. Still: two scenes only.",
+      "design-studio #231 (kit 0.22.32): a third scene, scan-to-heat. The real photo is shown plainly first, then a scan line with a white edge crosses and leaves the same picture in heat behind it, and the reading lands on the hot spot. The subject is now seen as itself before it is seen as heat. Hero 7 to 7.5. Still: travelling-split and isotherm-alarm have no scene; composition and motion 7."
     ]
   }
 }
