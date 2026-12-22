@@ -44,7 +44,9 @@ const AGY_TOOLS: Record<string, string> = {
  * Paid or outward vp commands are stopped by vp itself in an agent run (VP_AGENT_RUN), not by this list.
  */
 export const AGY_ALLOW = [
-  'command(regex:^(npx )?vp .*)', 'command(regex:^node .*vp\\.mjs.*)', 'command(regex:^npm run .*)', 'command(regex:^python3 .*)',
+  'command(regex:^(npx )?vp .*)', 'command(regex:^node .*vp\\.mjs.*)', 'command(regex:^npm run .*)', 'command(regex:^python3 [\\s\\S]*)',
+  // A one-line node script reads or writes JSON, as python3 does; [\s\S] lets it span lines.
+  'command(regex:^node (-e|-p|--eval|--print) [\\s\\S]*)',
   'command(ffprobe)', 'command(ls)', 'command(cat)', 'command(head)', 'command(tail)', 'command(wc)', 'command(grep)', 'command(find)',
   'command(rg)', 'command(jq)', 'command(sort)', 'command(uniq)', 'command(cut)', 'command(diff)',
   'command(echo)', 'command(printf)', 'command(pwd)', 'command(mkdir)', 'command(cd)', 'command(test)', 'command(stat)',
@@ -119,7 +121,7 @@ export const agyParser = () => {
       const why = m.error ? `${errText(m.error)}${deniedNote}`
         : !response.trim() ? (denied.length ? `Antigravity stopped: it needed permission for ${[...new Set(denied)].join(', ')} (a command not on the studio's allow list), so it gave no answer` : 'Antigravity gave no answer')
         : '';
-      return {...session, result: response, tokens: stepsCounted ? {...own} : agyTokens(m.usage), error: bad || !response.trim(),
+      return {...session, result: response, tokens: stepsCounted ? {...own} : agyTokens(m.usage), error: bad || !response.trim(), ...(denied.length ? {denied: [...new Set(denied)]} : {}),
         log: [text.trim(), why ? `✗ ${why}` : ''].filter(Boolean).join('\n') || undefined};
     }
     return {};

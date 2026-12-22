@@ -9,6 +9,9 @@ test('a job report reads as one line, its log and the lead\'s instructions apart
   assert.equal(jobNote('The studio\'s job failed: Full voice (exit 1).\nError: no voice')?.title, 'Failed: Full voice (exit 1)');
   assert.deepEqual(jobNote('You stopped: Build the video.'), {title: 'Stopped: Build the video', detail: ''});
 });
+test('a blocked command reads as one line', () => {
+  assert.equal(jobNote('The studio went on: a command was blocked.\nNot allowed here: x')?.title, 'Went on: a command was blocked');
+});
 test('what the owner writes stays as written', () => {
   assert.equal(jobNote('Make the spoon bigger\nThe studio finished: x'), undefined);
 });
