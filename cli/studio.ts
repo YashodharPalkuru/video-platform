@@ -97,6 +97,8 @@ let LISTEN_PORT = PORT;
 /** This package's root (works from cli/ in the repo and dist/cli/ in the published package). */
 const PKG = [fileURLToPath(new URL('..', import.meta.url)), fileURLToPath(new URL('../..', import.meta.url))].find((d) => existsSync(join(d, 'cli', 'vp.mjs')))!;
 const UI = [join(PKG, 'studio-ui', 'dist')].find((d) => existsSync(join(d, 'index.html')));
+/** The page's script name (hashed per build): a page left open over an update sees that it is an old one. */
+const uiBuild = () => { try { return readFileSync(join(UI!, 'index.html'), 'utf8').match(/assets\/(index-[\w-]+\.js)/)?.[1]; } catch { return undefined; } };
 
 const loadWs = (): {dir: string; ws: Workspace; lone: boolean} => {
   const w = loadWorkspace(DIR);
@@ -804,7 +806,7 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
         catch (e) { return {id: c.id, name: c.id, error: (e as Error).message, videos: []}; }
       }),
       claude: st.available ? {available: true, version: st.version, auth: st.signedIn ? st.auth : 'not signed in: see Setup', note: st.note} : {available: false, note: 'Claude Code not found: see Setup'},
-      client: {remote: client.remote, who: client.who, os: process.platform},
+      client: {remote: client.remote, who: client.who, os: process.platform}, build: uiBuild(),
     });
   }
   if (parts[1] === 'remote' && req.method === 'GET') return send(res, 200, remoteView(client.remote));

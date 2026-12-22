@@ -112,6 +112,8 @@ export type ClaudeInfo = {available: boolean; version?: string; auth?: string; n
 export type WorkspaceInfo = {
   dir: string; channels: ChannelInfo[]; claude: ClaudeInfo;
   client?: {remote: boolean; who?: string; os: string};
+  /** The page's script name on the server: another one than the open page's means it is an old version. */
+  build?: string;
   /** This computer's disk, where the workspace is. */
   disk?: {free: number; size: number};
 };
