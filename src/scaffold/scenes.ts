@@ -11,7 +11,7 @@
  * `scenesState` only looks; `ensureScenes` changes the project and runs npm.
  */
 import {spawnSync} from 'node:child_process';
-import {cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {join, relative, resolve} from 'node:path';
 
 /** Where a channel keeps its scenes project. */
@@ -210,6 +210,17 @@ export const libraryEntry = (dir: string): string | undefined => {
   return rel;
 };
 
+/**
+ * A node_modules of links gets a .bin folder of its own, filled from the platform's. As one link to the platform's
+ * .bin, an npm install in the channel wrote its commands straight into the platform's install.
+ */
+export const ownBin = (nm: string, from: string) => {
+  const at = join(nm, '.bin');
+  rmSync(at, {recursive: true, force: true}); // a link: only the link goes
+  // The entries are relative (../remotion/…): here they lead to this folder's own links.
+  if (existsSync(from)) cpSync(from, at, {recursive: true, verbatimSymlinks: true});
+};
+
 const npm = () => (process.platform === 'win32' ? 'npm.cmd' : 'npm');
 const remotionBin = (dir: string) => join(dir, 'node_modules', '.bin', process.platform === 'win32' ? 'remotion.cmd' : 'remotion');
 
@@ -242,6 +253,8 @@ export const ensureScenes = (dir: string, o: EnsureOpts): ScenesState => {
   let st = scenesState(dir);
   if (!st.project) throw new Error(`${dir}/package.json has no remotion dependency: not a Remotion project`);
   if (!st.installed) {
+    const nm = join(dir, 'node_modules'), bin = join(nm, '.bin');
+    if (existsSync(bin) && lstatSync(bin).isSymbolicLink()) ownBin(nm, realpathSync(bin)); // links made before .bin was its own
     log(`installing the scenes project's packages (${st.missing.length} missing or out of date: ${st.missing.slice(0, 4).join(', ')}${st.missing.length > 4 ? '…' : ''})`);
     if (!run(npm(), ['install', '--no-audit', '--no-fund'])) throw new Error(`npm install failed in ${dir}: run it there by hand to see why`);
     const after = scenesState(dir).missing;

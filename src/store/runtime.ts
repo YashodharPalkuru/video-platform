@@ -19,7 +19,7 @@ import {dirname, join, relative, sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {parse} from 'yaml';
 import {platformRoot} from '../scaffold/channel';
-import {KIT_PEERS} from '../scaffold/scenes';
+import {KIT_PEERS, ownBin} from '../scaffold/scenes';
 
 export const RUNTIME_MARK = '.vp-runtime';
 /** Files ensureRuntime wrote, with their sha256: push skips them while they are unchanged (they are not the channel's). */
@@ -78,12 +78,13 @@ export const linkModules = (nm: string, root = platformRoot(), src = platformMod
   clearLinks(nm, src);
   mkdirSync(nm, {recursive: true});
   for (const e of readdirSync(src, {withFileTypes: true})) {
-    if (e.name.startsWith('.') && e.name !== '.bin' && e.name !== '.remotion') continue;
+    if (e.name.startsWith('.') && e.name !== '.remotion') continue;
     if (e.name.startsWith('@')) {
       mkdirSync(join(nm, e.name), {recursive: true});
       for (const p of readdirSync(join(src, e.name))) if (!existsSync(join(nm, e.name, p))) link(join(src, e.name, p), join(nm, e.name, p));
     } else if (!existsSync(join(nm, e.name))) link(join(src, e.name), join(nm, e.name));
   }
+  ownBin(nm, join(src, '.bin'));
   // The platform itself, from this checkout's source (selfAlias in the webpack override does the same for bundles).
   const self = join(nm, '@studio', 'video-platform');
   rmSync(self, {recursive: true, force: true});

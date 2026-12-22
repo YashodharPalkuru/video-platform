@@ -19,6 +19,7 @@ import {loadChannelAt} from '../src/studio/channels';
 import {channelFile, KEY_CATALOGUE, readModels, writeModels} from '../src/studio/profile';
 import {isChannel, workspaceYaml} from '../src/studio/workspace';
 import {judge, play, report, testBrief, testLeads, TEST_NOTES, TEST_STEPS, TEST_TOPIC, type StudioApi, type Verdict} from '../src/studio/selftest';
+import {linkModules} from '../src/store/runtime';
 import {isCharge} from '../src/studio/run-trace';
 import type {VideoView} from '../src/studio/api-types';
 import {parseDocument} from 'yaml';
@@ -43,6 +44,8 @@ export const copyChannel = (from: string, to: string) => {
     return false;
   }});
   for (const [at, target] of links) symlinkSync(target, at, process.platform === 'win32' ? 'junction' : undefined);
+  // Links to the platform the real channel runs on become links to this one: an install in the copy must not reach it.
+  for (const nm of [join(to, 'node_modules'), join(to, 'scenes', 'node_modules')]) if (existsSync(nm)) linkModules(nm);
   mkdirSync(join(to, ch.paths.videos), {recursive: true});
   spawnSync('git', ['init', '-q'], {cwd: to});
 };

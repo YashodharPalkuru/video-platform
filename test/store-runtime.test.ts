@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -142,7 +142,13 @@ test('runtime: the video kit a channel installed is kept when the links are rebu
     const src = join(t, 'platform', 'node_modules'), nm = join(t, 'chan', 'scenes', 'node_modules');
     const pkg = (root: string, name: string, version: string) => { mkdirSync(join(root, name), {recursive: true}); writeFileSync(join(root, name, 'package.json'), JSON.stringify({name, version})); };
     for (const [n, v] of [['remotion', '4.0.549'], ['three', '0.169.0'], ['@react-three/fiber', '8.18.0'], ['gone', '1.0.0']]) pkg(src, n, v);
+    mkdirSync(join(src, '.bin')); symlinkSync('../remotion/package.json', join(src, '.bin', 'remotion'));
     linkModules(nm, undefined, src);
+    // npm in the channel writes its commands into the channel's own .bin, never the platform's.
+    assert.ok(!lstatSync(join(nm, '.bin')).isSymbolicLink());
+    assert.equal(realpathSync(join(nm, '.bin', 'remotion')), realpathSync(join(src, 'remotion', 'package.json')));
+    writeFileSync(join(nm, '.bin', 'mine'), 'x');
+    assert.deepEqual(readdirSync(join(src, '.bin')), ['remotion']);
     // What npm install of the kit leaves: real folders in place of links.
     for (const n of ['three', 'remotion']) rmSync(join(nm, n), {recursive: true, force: true});
     pkg(nm, 'three', '0.187.0'); pkg(nm, 'remotion', '4.0.500'); pkg(nm, '@studio/video-core', '0.22.30'); pkg(nm, 'maplibre-gl', '6.22.0');
