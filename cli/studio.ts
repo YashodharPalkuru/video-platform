@@ -9,6 +9,7 @@
  *      [--allow-user <login>]...      tailnet logins allowed besides this computer's owner
  *   vp studio --lan [--new-pairing]   phones on the same Wi-Fi, paired once by QR code (plain http: trusted network)
  *   vp studio service install|status|start|stop|uninstall   run it as a background service (src/studio/service.ts)
+ *   vp studio test [--engines claude,codex,agy]           one short test video per agent on a copy of this channel (cli/studio-test.ts)
  *   vp studio deploy [--wait <min>] [--restart]           update this copy and restart, after the studio's jobs finish (src/studio/deploy.ts)
  */
 import {spawnSync} from 'node:child_process';
@@ -74,6 +75,7 @@ import {RESTART_CODE, SERVICE_ENV, serviceState} from '../src/studio/service';
 import {LAUNCHER_ENV, PROXY_ENV, PUBLIC_PORT_ENV} from './studio-launcher';
 
 const args = process.argv.slice(2);
+if (args[0] === 'test') { await import('./studio-test'); await new Promise(() => {}); }
 // vp studio launcher | service ...: the launcher page and the background service, without starting this studio.
 if (args[0] === 'launcher' || args[0] === 'service' || args[0] === 'deploy') { await import('./studio-service-cli'); await new Promise(() => {}); }
 const flag = (n: string) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : undefined; };
