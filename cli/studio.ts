@@ -340,7 +340,7 @@ const tools = new Tools({platform: PLATFORM, onDone: (j, root, ch) => {
     try { if (ids.length) previewsFor(c, ids); } catch { /* the board shows the old still */ }
   }
   // Painted: stills for the board, then the owner reviews before anything is built.
-  if (j.status === 'done' && /^(Paint (the images|images )|Render (3D scenes|scenes ))/.test(j.label)) { try { previewsFor(c); } catch { /* none */ } }
+  if (j.status === 'done' && /^(Paint (the images|images )|Render (3D )?scenes)/.test(j.label)) { try { previewsFor(c); } catch { /* none */ } }
   const tail = jobTail(j);
   const msg = j.status === 'done' ? `The studio finished: ${j.label}.\n${tail}` : j.status === 'stopped' ? `You stopped: ${j.label}.` : `The studio's job failed: ${j.label} (exit ${j.code}).\n${tail}`;
   // Only steps of the video's own flow wake Claude; a panel's check or dry run, or a job you stopped, just leaves a note.
@@ -357,7 +357,7 @@ const tools = new Tools({platform: PLATFORM, onDone: (j, root, ch) => {
       ? 'Read the video\'s format.md now and follow it from here on (it wins over the general steps where they differ). Then carry on with the next step on the rail.'
       : j.status === 'done' && /^Paint (the images|images )/.test(j.label)
       ? 'Look at the new images yourself first; repaint any that is clearly wrong (move it into images/.old/, then a run block images with only that shot). Then say in one or two lines that the images are ready on the Images board (the Images step in the rail: every shot in order with its layers) and wait: the owner approves them there, or asks for changes. Do not build before they approve.'
-      : j.status === 'done' && /^Render (3D scenes|scenes )/.test(j.label)
+      : j.status === 'done' && /^Render (3D )?scenes/.test(j.label)
       ? 'Let the owner see each rendered scene before the build: a show block with a frame from the middle of each (videos/<slug>/scenes/<id>/, kind image; the Images board also shows them in place), then a pick (step "scenes"): keep them, or what to change. Wait for their pick.'
       : j.status === 'done' ? 'Carry on.'
       : 'Stop here: do not start the next step and do not work around it. In one or two sentences, say what went wrong and what the owner can do (fix the cause, then press Retry on this message). Wait for them.';
@@ -459,7 +459,7 @@ const runsOf = (slug: string, only?: string): Record<RunTool, {label: string; ar
   images: {label: only ? `Paint images ${only}` : 'Paint the images', args: ['explainer', 'images', slug, ...(only ? ['--only', only] : [])]},
   shorts: {label: 'Cut the Shorts', args: ['explainer', 'shorts', slug, ...(only ? ['--only', only] : [])]},
   sheet: {label: 'Contact sheet', args: ['explainer', 'sheet', slug]},
-  scenes: {label: only ? `Render scenes ${only}` : 'Render 3D scenes', args: ['explainer', 'scenes', slug, ...(only ? ['--only', only] : [])]},
+  scenes: {label: only ? `Render scenes ${only}` : 'Render scenes', args: ['explainer', 'scenes', slug, ...(only ? ['--only', only] : [])]},
   'end-card': {label: 'Add the end card', args: ['explainer', 'end-card', slug]},
   harness: {label: `${only ? only[0].toUpperCase() + only.slice(1) : 'A step'} via the harness`, args: ['harness-step', only ?? '', slug]},
 });
@@ -719,10 +719,10 @@ const pick = (c: Ctx, msgId: string, blockIndex: number, optionId: string) => {
   }
   if (o.voice === DRAFT_VOICE) {
     const job = tools.start({...c, label: 'Draft voice', args: ['explainer', 'voice', c.slug, '--draft']});
-    extra = `The studio is making the free draft voice (this Mac's own voice, for testing only; it can never be published) now (job ${job.id}); you will hear when it is done. Meanwhile do what does not need it.`;
+    extra = `The studio is making the free draft voice (this Mac's own voice, for testing only; it can never be published) now (job ${job.id}); you will hear when it is done. Meanwhile do what does not need it, and do not ask about the voice before then.`;
   } else if (o.voice) {
     const job = tools.start({...c, label: 'Full voice', args: ['explainer', 'voice', c.slug, '--voice', o.voice, '--confirm']});
-    extra = `The studio is making the full voice with this voice now (job ${job.id}); you will hear when it is done. Meanwhile do what does not need it.`;
+    extra = `The studio is making the full voice with this voice now (job ${job.id}); you will hear when it is done. Meanwhile do what does not need it, and do not ask about the voice before then.`;
   }
   return chat.queue(c, pickMessage(b.step, o as PickOption, extra));
 };
@@ -1488,7 +1488,7 @@ const STARTED = new Date().toISOString();
 function studioInfo() {
   const svc = serviceState();
   const asService = process.env[SERVICE_ENV] === '1';
-  const working = [chat.busyAny() ? 'Claude' : '', tools.active ? `${tools.active} job${tools.active > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ');
+  const working = [chat.busyAny() ? 'The lead' : '', tools.active ? `${tools.active} job${tools.active > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ');
   return {pid: process.pid, startedAt: STARTED, port: LISTEN_PORT, asService, service: {supported: svc.supported, installed: svc.installed}, ...(process.env[LAUNCHER_ENV] ? {launcher: process.env[LAUNCHER_ENV]} : {}),
     canRestart: asService || process.platform !== 'win32', ...(working ? {working} : {})};
 }

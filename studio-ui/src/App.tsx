@@ -89,7 +89,7 @@ export function App() {
   };
   const act = async (what: 'restart' | 'stop') => {
     const s = power; setPower(null);
-    if (s?.working && !confirm(`${s.working === 'Claude' ? 'Claude is answering' : `${s.working} running`}. ${what === 'stop' ? 'Stop' : 'Restart'} the studio anyway? It stops that work.`)) return;
+    if (s?.working && !confirm(`${s.working === 'The lead' ? 'The lead is answering' : `${s.working} running`}. ${what === 'stop' ? 'Stop' : 'Restart'} the studio anyway? It stops that work.`)) return;
     if (what === 'stop' && !confirm(launcher ? 'Stop the studio? Start it again from this page.' : 'Stop the studio? To start it again you will need a terminal (vp studio), or install the background service: vp studio service install.')) return;
     try { await api.studioAction(what, !!s?.working); setGoing(what); setTimeout(reload, 1200); }
     catch (e) { toastFn(errText(e), true); }

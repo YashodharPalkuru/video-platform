@@ -16,8 +16,13 @@ export const count = (n?: number) => (n === undefined ? '—' : n >= 10000 ? `${
  * lines and the lead's instructions apart. Undefined for any other message.
  */
 export const jobNote = (text: string): {title: string; detail: string} | undefined => {
-  const m = /^(The studio finished|The studio's job failed|You stopped): ([^\n]+)(?:\n([\s\S]*))?$/.exec(text);
+  const m = /^(The studio finished|The studio's job failed|You stopped|The studio went on): ([^\n]+)(?:\n([\s\S]*))?$/.exec(text);
   if (!m) return undefined;
   const label = m[2].trim().replace(/\.$/, '');
-  return {title: `${m[1] === 'The studio finished' ? 'Done' : m[1] === 'You stopped' ? 'Stopped' : 'Failed'}: ${label}`, detail: (m[3] ?? '').trim()};
+  return {title: `${m[1] === 'The studio finished' ? 'Done' : m[1] === 'You stopped' ? 'Stopped' : m[1] === 'The studio went on' ? 'Went on' : 'Failed'}: ${label}`, detail: (m[3] ?? '').trim()};
+};
+/** The owner's pick with what the studio told the lead about it ("The studio is making the voice now…"): the pick shows, the rest is behind Details. */
+export const pickNote = (text: string): {title: string; detail: string} | undefined => {
+  const m = /^(Picked: [\s\S]+?\.) (The studio (?:is|started) [\s\S]+)$/.exec(text);
+  return m ? {title: m[1], detail: m[2]} : undefined;
 };

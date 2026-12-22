@@ -50,7 +50,9 @@ export type AgentRun = {
 export type McpAttach = {args: string[]; allowedTools: string[]; allow: string[]};
 
 /** One line of an agent's JSON stream, in the studio's terms. */
-export type StreamEvent = {replayed?: string; log?: string; model?: string; session?: string; result?: string; costUsd?: number; tokens?: Tokens; models?: string[]; error?: boolean; contextTokens?: number};
+export type StreamEvent = {replayed?: string; log?: string; model?: string; session?: string; result?: string; costUsd?: number; tokens?: Tokens; models?: string[]; error?: boolean; contextTokens?: number;
+  /** The run ended because these commands are not on the agent's allow list (headless runs cannot ask): it can go on without them. */
+  denied?: string[]};
 
 export type Adapter = {
   id: AgentId;
