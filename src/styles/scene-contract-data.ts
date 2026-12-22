@@ -283,8 +283,8 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
   "reads": {
    "title": "Compute used to train AI",
    "sub": "2012: deep learning on GPUs",
-   "label": "relative to 2006",
-   "items": 2,
+   "label": "relative to 2003",
+   "items": 3,
    "values": 12
   }
  },
