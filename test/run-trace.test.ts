@@ -62,7 +62,7 @@ test('a one-off AI call is recorded, answered or not', {skip: process.platform =
 test('what a paid provider charged during a job, in words', () => {
   const f = join(mkdtempSync(join(tmpdir(), 'vp-ledger-')), 'l.jsonl');
   const line = (o: object) => `${JSON.stringify({at: '2026-12-22T10:00:05.000Z', slug: 'tea', ...o})}\n`;
-  writeFileSync(f, line({provider: 'elevenlabs', kind: 'voice', credits: 900}) + line({provider: 'render', kind: 'render'}) + line({provider: 'elevenlabs', kind: 'voice', slug: 'other'})
+  writeFileSync(f, line({provider: 'elevenlabs', kind: 'voice', credits: 900}) + line({provider: 'render', kind: 'render'}) + line({provider: 'chatgpt-plan', kind: 'image'}) + line({provider: 'codex', kind: 'agent', usd: 0.2}) + line({provider: 'elevenlabs', kind: 'voice', slug: 'other'})
     + line({provider: 'elevenlabs', kind: 'music', at: '2026-12-22T09:00:00.000Z'}));
   assert.deepEqual(chargesSince('/', f, '2026-12-22T10:00:00.000Z', 'tea'), ['elevenlabs voice 900 credits']);
   assert.deepEqual(chargesSince('/', `${f}.none`, '2026-12-22T10:00:00.000Z', 'tea'), []);

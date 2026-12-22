@@ -199,6 +199,9 @@ registerRoot(() => (
     calculateMetadata={({props}) => ({durationInFrames: Math.max(1, Math.ceil((props.duration ?? 5) * FPS))})} />
 ));
 `;
+/** Library scenes can't render here: the project's packages are installed, the video kit is not. (Nothing installed at
+ *  all says nothing: the render may run on another machine.) */
+export const kitMissing = (dir: string) => existsSync(join(dir, 'node_modules')) && !existsSync(join(dir, 'node_modules', '@studio', 'video-core', 'package.json'));
 /** Writes that entry; its path in the project, or undefined when the video kit is not installed there. */
 export const libraryEntry = (dir: string): string | undefined => {
   if (!existsSync(join(dir, 'node_modules', '@studio', 'video-core', 'package.json'))) return undefined;

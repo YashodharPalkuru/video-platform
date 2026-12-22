@@ -38,6 +38,9 @@ export const recordRun = (root: string, r: RunRecord): string | undefined => {
   } catch { return undefined; }
 };
 
+/** A ledger line that cost money: not an agent, an audit or images on a plan, not a render on this computer. */
+export const isCharge = (e: {provider: string; kind: string}) => !['claude', 'agent', 'render', 'audit'].includes(e.kind) && !e.provider.endsWith('-plan');
+
 /** What paid providers charged for a video since a time, from the channel's ledger, in words (agents on a plan and renders on this computer are free). */
 export const chargesSince = (root: string, ledger: string, since: string, slug: string): string[] => {
   let text = '';
@@ -45,7 +48,7 @@ export const chargesSince = (root: string, ledger: string, since: string, slug: 
   return text.split('\n').flatMap((l) => {
     try {
       const e = JSON.parse(l) as {at: string; provider: string; kind: string; slug: string; credits?: number; usd?: number};
-      if (e.slug !== slug || Date.parse(e.at) < Date.parse(since) || ['claude', 'render', 'audit'].includes(e.kind)) return [];
+      if (e.slug !== slug || Date.parse(e.at) < Date.parse(since) || !isCharge(e)) return [];
       return [`${e.provider} ${e.kind}${e.credits ? ` ${e.credits} credits` : e.usd ? ` $${e.usd}` : ''}`];
     } catch { return []; }
   });

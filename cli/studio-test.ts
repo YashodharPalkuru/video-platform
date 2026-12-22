@@ -19,6 +19,7 @@ import {loadChannelAt} from '../src/studio/channels';
 import {channelFile, KEY_CATALOGUE, readModels, writeModels} from '../src/studio/profile';
 import {isChannel, workspaceYaml} from '../src/studio/workspace';
 import {judge, play, report, testBrief, testLeads, TEST_NOTES, TEST_STEPS, TEST_TOPIC, type StudioApi, type Verdict} from '../src/studio/selftest';
+import {isCharge} from '../src/studio/run-trace';
 import type {VideoView} from '../src/studio/api-types';
 import {parseDocument} from 'yaml';
 import {probe} from './qa-measure';
@@ -64,9 +65,9 @@ export const testEnv = (dir: string, channel: string, env: NodeJS.ProcessEnv = p
   for (const k of Object.keys(out)) if (own.includes(k) || KEY_CATALOGUE.some((x) => x.name === k) || /_API_KEY$|^VP_STUDIO_|^YOUTUBE_/.test(k)) delete out[k];
   return out;
 };
-/** What a paid provider charged, from the copy's ledger. Agents on a plan, their audits and this computer's renders cost nothing. */
+/** What a paid provider charged, from one ledger. */
 export const charges = (ledger: string) => (existsSync(ledger) ? readFileSync(ledger, 'utf8').split('\n') : []).flatMap((l) => {
-  try { const e = JSON.parse(l) as {provider: string; kind: string}; return ['claude', 'render', 'audit'].includes(e.kind) ? [] : [`${e.provider} ${e.kind}`]; } catch { return []; }
+  try { const e = JSON.parse(l) as {provider: string; kind: string}; return isCharge(e) ? [`${e.provider} ${e.kind}`] : []; } catch { return []; }
 });
 
 const freePort = () => new Promise<number>((ok, no) => { const s = createServer(); s.once('error', no); s.listen(0, '127.0.0.1', () => { const p = (s.address() as {port: number}).port; s.close(() => ok(p)); }); });
@@ -132,7 +133,8 @@ const main = async () => {
     for (const {name, lead} of leads) {
       console.log(`\n${name}`);
       const t0 = Date.now(), slug = `test-${name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`;
-      const charged0 = charges(env.VOICE_LEDGER!).length;
+      // Voice commands write to VOICE_LEDGER, the explainer's steps to the copied channel's own ledger.
+      const ledgers = [env.VOICE_LEDGER!, resolve(root, ch.paths.ledger)], before = ledgers.map((l) => charges(l).length);
       try {
         setLead(root, lead, harness);
         const made = await api.create({text: testBrief(topic), title: `Test ${name}`, slug, instructions: TEST_NOTES, lead});
@@ -149,7 +151,7 @@ const main = async () => {
           ownScenes,
           ...(p ? {video: {seconds: p.durationS, width: p.video?.width, height: p.video?.height, audio: !!p.audio}} : {}),
           check: chk.status === 0 ? [] : `${chk.stdout}\n${chk.stderr}`.split('\n').map((l) => l.trim()).filter((l) => l && !/^\d+ problem/.test(l)).slice(0, 8),
-          qa: [...new Set(qa)].slice(0, 8), charged: [...new Set(charges(env.VOICE_LEDGER!).slice(charged0))],
+          qa: [...new Set(qa)].slice(0, 8), charged: [...new Set(ledgers.flatMap((l, i) => charges(l).slice(before[i])))],
         }, {minutes: (Date.now() - t0) / 60_000, steps: harness ? TEST_STEPS : [], tools: harness}));
         if (p) copyFileSync(video, join(dir, `${slug}.mp4`));
         writeFileSync(join(dir, `${slug}.json`), JSON.stringify(played.view, null, 1));

@@ -15,7 +15,7 @@ import {join, relative} from 'node:path';
 import type {Channel} from '../src/schema/channel';
 import {adapter, AGENT_CAPS, parseModelRef, priceFor, tokensUsd, type AgentId} from '../src/agents';
 import {AGENT_RUN_ENV} from '../src/studio/onboard';
-import {agentDefaultModel} from '../src/agents/setup';
+import {agentRunModel} from '../src/agents/setup';
 import type {ChatMessage, ChatState, RunTool} from '../src/studio/api-types';
 import {directorPrompt, parseDirector} from '../src/studio/director';
 import {harnessAttach} from './harness-attach';
@@ -301,7 +301,7 @@ export class StudioChat {
       let own: number | undefined = cost;
       if (ag.id !== 'claude' && tokens) {
         try {
-          const m = seenModel ?? tokens.models[0] ?? ref.model ?? agentDefaultModel(ag.id) ?? `${ag.id} default`;
+          const m = seenModel ?? tokens.models[0] ?? ref.model ?? agentRunModel(ag.id, sid) ?? `${ag.id} default`;
           own = tokensUsd(tokens.tokens, priceFor(m, c.ch.agents?.prices));
           appendCostEntry(join(c.root, c.ch.paths.ledger), agentEntry({at: new Date().toISOString(), agent: ag.id, slug: c.slug, step: 'chat', session: sid, model: m, tokens: tokens.tokens, usd: own}));
         } catch { /* the ledger is a record, not a gate */ }

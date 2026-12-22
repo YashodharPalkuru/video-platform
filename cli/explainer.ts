@@ -60,7 +60,7 @@ import {parseModelRef, type AgentId} from '../src/agents';
 import {agentOnce} from '../src/studio/onboard';
 import {endCardSeconds} from '../src/explainer/config';
 import {platformRoot} from '../src/scaffold/channel';
-import {browserReady, ensureScenes, libraryEntry, linkSceneMedia, scenesDir} from '../src/scaffold/scenes';
+import {browserReady, ensureScenes, kitMissing, libraryEntry, linkSceneMedia, scenesDir} from '../src/scaffold/scenes';
 import {RUNTIME_MARK} from '../src/store/runtime';
 
 const argv = process.argv.slice(2);
@@ -111,6 +111,9 @@ const checkProblems = (s: ReturnType<typeof shotList>): string[] => {
   const times = new Map(existsSync(f.times) ? (readJson(f.times) as [string, number, number][]).map(([id, a, b]) => [id, [a, b] as const]) : []);
   // Shot cards (shot.card): the card exists, fits the intent, length and use limits.
   if (s.shots.some((x) => x.card)) p.push(...shotCardProblems(s.shots, loadCards(platformRoot()).cards, times));
+  // Say it at the shot list, not when the render stops.
+  const lib = s.shots.filter((x) => x.library).map((x) => x.id);
+  if (lib.length && kitMissing(scenesDir(process.cwd(), ch))) p.push(`shot ${lib.join(', ')}: style library scenes can't render here, the video kit is not installed (the owner runs vp scenes setup --kit). Without it give the shot its own scene or a painted picture`);
   // A library scene has a set length: the line it plays under must be one it can fill at a readable pace.
   for (const sh of s.shots) { const span = sh.library && times.get(sh.id); if (span) for (const q of lengthProblems(sh.library!.scene, span[1] - span[0], sh.library!.props?.pace)) p.push(`shot ${sh.id}: ${q}`); }
   // Guest scenes (shot.style) against the base style and the format's guest rules.
