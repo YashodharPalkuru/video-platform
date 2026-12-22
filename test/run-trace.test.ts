@@ -50,7 +50,8 @@ test('a studio job lands in the list with its result; a harness step does not tw
 test('a one-off AI call is recorded, answered or not', {skip: process.platform === 'win32' ? 'the fake agent is a script spawned as a binary' : false}, async () => {
   const root = channel(true);
   await agentOnce({bin: FAKE, model: 'codex', binFor: () => FAKE, step: 'video name', slug: 'tea'}, 'name it', root).catch(() => undefined);
-  await agentOnce({bin: '/nope', model: 'opus', step: 'idea talk'}, 'x', root).catch(() => undefined);
+  // As the auditors run: in the video's audit folder, listed under the channel.
+  await agentOnce({bin: '/nope', model: 'opus', step: 'idea talk', root}, 'x', join(root, 'videos', 'tea')).catch(() => undefined);
   const rows = runs(root);
   assert.deepEqual(rows.map((r) => [r.engine, r.step]).sort(), [['claude', 'idea talk'], ['codex', 'video name']]);
   assert.equal(rows.find((r) => r.step === 'idea talk')!.ok, false);

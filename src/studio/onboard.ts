@@ -18,7 +18,9 @@ import {recordRun} from './run-trace';
  */
 export type AgentRunner = {bin: string; promptsFlag?: boolean; model?: string; binFor?: (id: AgentId) => string;
   /** What the ask is for, and for which video, in the channel's list of runs (`vp harness runs`). */
-  step?: string; slug?: string};
+  step?: string; slug?: string;
+  /** The channel folder, when the ask runs in another one. */
+  root?: string};
 /** @deprecated name kept for callers: any agent, not only Claude. */
 export type ClaudeRun = AgentRunner;
 
@@ -39,7 +41,7 @@ export const agentOnce = (run: AgentRunner, prompt: string, cwd: string, addDirs
     const record = (ok: boolean, note?: string) => {
       const m = seen.model ?? seen.models?.[0] ?? model, price = priceFor(m);
       const usd = seen.costUsd ?? (seen.tokens && price ? tokensUsd(seen.tokens, price) : undefined);
-      recordRun(cwd, {engine: ag.id, step: run.step ?? 'one-off ask', ...(run.slug ? {slug: run.slug} : {}), startedAt, ok, ...(note ? {note} : {}),
+      recordRun(run.root ?? cwd, {engine: ag.id, step: run.step ?? 'one-off ask', ...(run.slug ? {slug: run.slug} : {}), startedAt, ok, ...(note ? {note} : {}),
         ...(seen.tokens ? {usage: {...(m ? {model: m} : {}), ...(seen.session ? {session: seen.session} : {}), tokens: seen.tokens, ...(usd !== undefined ? {usd} : {})}} : {})});
     };
     const resolve = (s: string) => { record(true); done(s); };

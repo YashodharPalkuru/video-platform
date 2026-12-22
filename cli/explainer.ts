@@ -494,7 +494,7 @@ switch (sub) {
       const brief = auditorBrief({seconds, every, frames, count, sheets, video: f.video, scratch, narration, round, earlier: round > 1 ? 'yes' : undefined});
       writeFileSync(join(dir, `brief-${id}.md`), brief);
       console.log(`  auditor ${id}: looking…`);
-      if (on !== 'claude') return agentOnce({bin, model: critic, binFor: (x: AgentId) => agentBin(x, resolve('..')), step: `auditor ${id}`, slug}, brief, dir, [dir], 20 * 60_000)
+      if (on !== 'claude') return agentOnce({bin, model: critic, binFor: (x: AgentId) => agentBin(x, resolve('..')), step: `auditor ${id}`, slug, root: process.cwd()}, brief, dir, [dir], 20 * 60_000)
         .then((text) => ({id, ok: true, text}), (e: Error) => ({id, ok: false, text: e.message}));
       return new Promise<{id: string; ok: boolean; text: string}>((ok) => {
         const p = spawn(bin, ['-p', brief, '--output-format', 'text', '--allowedTools', 'Read,Glob,Bash(ffmpeg:*),Bash(ffprobe:*)', '--add-dir', dir], {cwd: dir, env: claudeEnv(process.env)});
