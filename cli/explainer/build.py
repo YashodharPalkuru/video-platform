@@ -368,14 +368,14 @@ def mix(silent, out):
     ins = ['-i', silent, '-i', D + 'voice/voice.mp3']; fc = []; mix = ['[vo]']
     music, whoosh = arg('music'), arg('whoosh')
     if music and os.path.exists(music):
-        # loop the bed, but end the input itself at the video's length: an endless input (and an endless apad) can leave
-        # ffmpeg waiting forever once the output is written (seen on a Mac build: done file, ffmpeg idle, never exits)
-        ins += ['-stream_loop', '-1', '-t', f'{TOTAL:.2f}', '-i', music]
+        # the bed is looped inside the graph (aloop), never with -stream_loop: the studio's ffmpeg 6.0 writes the whole file
+        # and then never exits when a looped input meets the mix, with or without an input -t (seen on the Mac)
+        ins += ['-i', music]
         fade = 5 if END else 3  # over an end card the music carries it and fades out slowly
         v = SPEC.get('musicVolume', 0.22)
         # on the end card nothing talks over it: the bed comes up (to twice its level over 1.5 s) and then fades out
         vol = f"volume='{v}*(1+clip((t-{BODY:.2f})/1.5,0,1))':eval=frame" if END else f'volume={v}'
-        fc += [f"[2]atrim=0:{TOTAL:.2f},{vol},afade=t=in:d=2,afade=t=out:st={max(0, TOTAL - fade):.2f}:d={fade}[bed]", f'[1]apad=whole_dur={TOTAL:.2f},asplit[vo][sc]',
+        fc += [f"[2]aloop=loop=-1:size=2147483647,atrim=0:{TOTAL:.2f},asetpts=N/SR/TB,{vol},afade=t=in:d=2,afade=t=out:st={max(0, TOTAL - fade):.2f}:d={fade}[bed]", f'[1]apad=whole_dur={TOTAL:.2f},asplit[vo][sc]',
                '[bed][sc]sidechaincompress=threshold=0.05:ratio=6:attack=20:release=400[duck]']
         mix.append('[duck]')
     else:
