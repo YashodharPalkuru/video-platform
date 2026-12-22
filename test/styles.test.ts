@@ -77,15 +77,23 @@ test('guest scenes: unknown, too short, too many, too much of the video, and a s
   const comic = all.find((s) => s.id === 'comic')!.spec, painted = all.find((s) => s.id === 'painted')!.spec;
   const styles = new Map([['comic', comic], ['painted', painted], ['nobridge', {...painted, id: 'nobridge', bridges: []}], ['whole', {...painted, id: 'whole', uses: ['video' as const]}]]);
   const times = new Map(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map((id, i) => [id, [i * 5, i * 5 + 5] as const]));
+  const both = (...a: Parameters<typeof guestProblems>) => { const g = guestProblems(...a); return [...g.problems, ...g.advice]; };
   const shots = (m: Record<string, string>) => [...times.keys()].map((id) => ({id, style: m[id]}));
   assert.deepEqual(guestRuns(shots({b: 'painted', c: 'painted', e: 'painted'}), 'comic', times).map((r) => [r.shots.join(''), r.seconds]), [['bc', 10], ['e', 5]]);
-  assert.deepEqual(guestProblems({shots: shots({b: 'painted', c: 'painted'}), base: 'comic', styles, times}), []);
-  assert.match(guestProblems({shots: shots({b: 'nope'}), base: 'comic', styles, times}).join('\n'), /no style "nope"/);
-  assert.match(guestProblems({shots: shots({b: 'nobridge'}), base: 'comic', styles, times}).join('\n'), /no bridge/);
-  assert.match(guestProblems({shots: shots({b: 'whole'}), base: 'comic', styles, times}).join('\n'), /not made for guest scenes/);
-  assert.match(guestProblems({shots: shots({b: 'painted', c: 'painted', d: 'painted', e: 'painted'}), base: 'comic', styles, times}).join('\n'), /40% of the video/);
+  assert.deepEqual(both({shots: shots({b: 'painted', c: 'painted'}), base: 'comic', styles, times}), []);
+  assert.match(both({shots: shots({b: 'nope'}), base: 'comic', styles, times}).join('\n'), /no style "nope"/);
+  assert.match(both({shots: shots({b: 'nobridge'}), base: 'comic', styles, times}).join('\n'), /no bridge/);
+  assert.match(both({shots: shots({b: 'whole'}), base: 'comic', styles, times}).join('\n'), /not made for guest scenes/);
+  assert.match(both({shots: shots({b: 'painted', c: 'painted', d: 'painted', e: 'painted'}), base: 'comic', styles, times}).join('\n'), /40% of the video/);
   const short = new Map(times); short.set('b', [5, 7]);
-  assert.match(guestProblems({shots: shots({b: 'painted'}), base: 'comic', styles, times: short}).join('\n'), /runs 2.0 s, under 4 s/);
+  assert.match(both({shots: shots({b: 'painted'}), base: 'comic', styles, times: short}).join('\n'), /runs 2.0 s, under 4 s/);
   // the base style is never a guest
-  assert.deepEqual(guestProblems({shots: shots({a: 'comic'}), base: 'comic', styles, times}), []);
+  assert.deepEqual(both({shots: shots({a: 'comic'}), base: 'comic', styles, times}), []);
+  // the format's limits are advice; a scene that cannot work is a problem
+  const many = guestProblems({shots: shots({b: 'painted', c: 'painted', d: 'painted', e: 'painted'}), base: 'comic', styles, times});
+  assert.deepEqual([many.problems.length, many.advice.length], [0, 1]);
+  // a library scene of another style is a guest even when the shot does not say so
+  const lib = [...times.keys()].map((id) => ({id, ...('bcde'.includes(id) ? {library: {scene: 'painted/x'}} : {})}));
+  assert.match(guestProblems({shots: lib, base: 'comic', styles, times}).advice.join(), /40% of the video/);
+  assert.match(guestProblems({shots: [{id: 'a', style: 'comic', library: {scene: 'painted/x'}}], base: 'comic', styles, times}).problems.join(), /style comic but its library scene is painted\/x/);
 });

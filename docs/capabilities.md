@@ -16,7 +16,7 @@ Adding a tool: add its row here and a line in the skill step that uses it. Chann
 | Style suggester for a topic, style gallery | `vp styles suggest` · `vp styles` | video-topics (brief: Style fit), video-template, video-style (MAKE 1), video-visuals | playbook/visuals.md `## Style` |
 | Style maker and auditor | `vp styles audit` · `vp styles new` | video-style (MAKE, AUDIT), video-performance 5 | none (styles are platform-wide) |
 | Example-video study | `vp style add` | video-style (FROM A VIDEO), video-template, video-media 4 | style/ studies the owner made |
-| Guest scenes and bridges, held to the format's limits | `vp explainer check` | video-explainer 1 and 4, video-visuals (checklist 10) | playbook/visuals.md: which guests the channel allows |
+| Guest scenes and bridges, with advice from the format's limits | `vp explainer check` | video-explainer 1 and 4, video-visuals (checklist 10) | playbook/visuals.md: which guests the channel allows |
 | Shot intents | `intent` (src/styles/intents.ts) | video-explainer 4, video-visuals 1, video-script (format and style) | none |
 | Shot cards | `vp shots list` · `vp shots show` | video-explainer 4 | none |
 | Library scenes (StyleScene, video kit 0.19 or later) | `vp scenes setup --kit` · `StyleScene` · `hero` · `images` | video-explainer 4 and 9 | playbook/explainer.md (own scenes vs library) |

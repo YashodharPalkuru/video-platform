@@ -2,6 +2,8 @@
  * Step prompts the harness gives an engine. Each says what to do with the harness tools only, and when to stop.
  * The prompt is the same for every engine: that is the point of the P0 check.
  */
+/** video_read's name for the bible of the video's series (it lives outside the video folder). */
+export const SERIES_BIBLE = 'series-bible';
 export type StepId = 'smoke' | 'topic' | 'facts' | 'story' | 'shots' | 'look' | 'scenes' | 'review' | 'publish' | 'shorts' | 'topic-to-shots';
 /** The video-explainer step each harness step follows (skill tool), so engines get the studio's own instructions. */
 export const SKILL_STEP: Partial<Record<StepId, string>> = {topic: 'Topic', look: 'Look', scenes: '3D', review: 'Review', facts: 'Facts', story: 'Story', shots: 'Shots', publish: 'Publish', shorts: 'Shorts'};
@@ -32,16 +34,43 @@ const PICK: Record<'story' | 'shots', Record<Picks, string>> = {
     agent: 'Write the best one to shots.json, run video_check and fix every failure it names, and say why in notes.md.'},
 };
 
+/**
+ * What a step must leave in the video folder: a run that ends without writing these did not do the step, whatever its
+ * exit code says. notes.md is left out: a recommendation may also come in the drafts.
+ */
+export const stepOutputs = (step: StepId, picks: Picks = 'agent'): string[] => {
+  const owner = picks === 'owner';
+  switch (step) {
+    case 'smoke': return ['notes.md'];
+    case 'topic': return ['topic-drafts.md'];
+    case 'facts': return ['facts.md'];
+    case 'story': return [owner ? 'story-drafts.md' : 'story.md'];
+    case 'shots': return [owner ? 'shots-drafts.json' : 'shots.json'];
+    case 'look': return ['look-drafts.json'];
+    case 'scenes': return ['scenes-drafts.md'];
+    case 'review': return ['review-drafts.md'];
+    case 'publish': return ['publish-drafts.md'];
+    case 'shorts': return ['shorts-drafts.json'];
+    case 'topic-to-shots': return ['facts.md', 'story.md', 'shots.json'];
+  }
+};
+
+/** What else shapes this video, read before the work: its template, its series' bible, and what the owner asked for. */
+export type StepContext = {template?: boolean; series?: boolean; note?: string};
+
 /** Steps that can stop for the owner's pick; topic-to-shots runs through every pick, so it is agent-only. */
 export const ownerPickable = (step: StepId) => step !== 'topic-to-shots';
 
-export const stepPrompt = (step: StepId, slug: string, picks: Picks = 'agent'): string => {
+export const stepPrompt = (step: StepId, slug: string, picks: Picks = 'agent', ctx: StepContext = {}): string => {
   if (picks === 'owner' && !ownerPickable(step)) throw new Error(`${step} makes every pick itself: run facts, story and shots one at a time for the owner to pick`);
   return [
   `You are working on the video "${slug}" in a YouTube channel. Use ONLY the tools of the "vp" MCP server; do not run shell commands.`,
   'First call channel_lessons and video_status, and video_read brief.md. The channel\'s rules win over your defaults.',
   ...(SKILL_STEP[step] ? [`Then call skill with name "video-explainer" and step "${SKILL_STEP[step]}", and follow it.`] : []),
+  ...(ctx.template ? ['This video follows a template: video_read template.md before the work and keep its format, look, voice, pacing, structure and rules.'] : []),
+  ...(ctx.series ? [`This video is part of a series: video_read ${SERIES_BIBLE} before the work and keep it true (hero, format, recurring elements, rules, the story so far). Where it differs from the template, the series wins.`] : []),
   STEPS[step],
+  ...(ctx.note ? [`The owner asked for this, and it comes before your own taste: "${ctx.note}". If an earlier draft of this step is in the folder, read it first, keep what the owner did not question, and change what they asked for.`] : []),
   ...(step === 'story' || step === 'shots' ? [PICK[step][picks]] : step === 'topic-to-shots' ? ['Where the skill says the owner picks, pick the option you would recommend and write why in notes.md.'] : []),
   'Never spend money, publish or edit picks.json. When the step is done, or a tool fails twice in a row, stop and say what you did and what is left.',
   ].join('\n');

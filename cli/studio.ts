@@ -216,7 +216,7 @@ const chat = new StudioChat({
   lead: (c) => readModels(c.root).chat,
   platform: PLATFORM, vp: VP,
   rail: (c) => { try { return railLine(railOf(c.root, c.ch, c.slug)); } catch { return undefined; } },
-  run: (c, tool, only) => tools.start({...c, label: runsOf(c.slug, only)[tool].label, args: runsOf(c.slug, only)[tool].args}).id,
+  run: (c, tool, only, note) => tools.start({...c, label: runsOf(c.slug, only, note)[tool].label, args: runsOf(c.slug, only, note)[tool].args}).id,
   queued: (c) => {
     if (!c.ch.explainer.harness?.lead) return undefined;
     let trace: string;
@@ -252,7 +252,9 @@ const runnerFor = (value: string) => {
 };
 /** The agent for one-off asks (new channel, instructions, names, idea talk): Setup's quick job, else the chat's; read-only. */
 const claudeRun = (root?: string) => {
-  const m = root ? readModels(root) : undefined;
+  // An ask that belongs to no channel yet (a new channel, a template by talking) follows the first channel's Setup.
+  const at = root ?? channels()[0]?.root;
+  const m = at ? (() => { try { return readModels(at); } catch { return undefined; } })() : undefined;
   return runnerFor(m ? m.quick ?? m.chat : 'account');
 };
 /** Puts `body` under "## How this channel explains" in a CLAUDE.md, replacing what was there. */
@@ -446,7 +448,7 @@ const FULL = 60_000;
 /** The Voice pick's free option: the Mac's own voice (vp explainer voice --draft), for testing only. */
 const DRAFT_VOICE = 'mac-draft';
 /** The long steps the studio runs as jobs: the owner's buttons and Claude's run blocks. */
-const runsOf = (slug: string, only?: string): Record<RunTool, {label: string; args: string[]}> => ({
+const runsOf = (slug: string, only?: string, note?: string): Record<RunTool, {label: string; args: string[]}> => ({
   build: {label: 'Build the video', args: ['explainer', 'build', slug]},
   draft: {label: 'Build a draft', args: ['explainer', 'build', slug, '--draft']},
   images: {label: only ? `Paint images ${only}` : 'Paint the images', args: ['explainer', 'images', slug, ...(only ? ['--only', only] : [])]},
@@ -454,7 +456,7 @@ const runsOf = (slug: string, only?: string): Record<RunTool, {label: string; ar
   sheet: {label: 'Contact sheet', args: ['explainer', 'sheet', slug]},
   scenes: {label: only ? `Render scenes ${only}` : 'Render 3D scenes', args: ['explainer', 'scenes', slug, ...(only ? ['--only', only] : [])]},
   'end-card': {label: 'Add the end card', args: ['explainer', 'end-card', slug]},
-  harness: {label: `${only ? only[0].toUpperCase() + only.slice(1) : 'A step'} via the harness`, args: ['harness-step', only ?? '', slug]},
+  harness: {label: `${only ? only[0].toUpperCase() + only.slice(1) : 'A step'} via the harness`, args: ['harness-step', only ?? '', slug, ...(note ? ['--note', note] : [])]},
 });
 /**
  * The image review board: shots in order; each with its painted picture (and reveal), a 3D scene's first frame, and the
@@ -839,7 +841,7 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
         prompt = draftFromExamplePrompt({skill: SKILL, dir: `style/${sid}`, title});
         cwd = root;
       } else throw new HttpError(400, 'draft from a video or an example video');
-      const text = await claudeOnce(claudeRun(), prompt, cwd, [PLATFORM]).catch((e) => { throw new HttpError(502, (e as Error).message); });
+      const text = await claudeOnce(claudeRun(cwd), prompt, cwd, [PLATFORM]).catch((e) => { throw new HttpError(502, (e as Error).message); });
       return send(res, 200, {text: markdownOnly(text)});
     }
     // 3. by conversation: Claude asks a few questions at a time, then writes it

@@ -92,7 +92,8 @@ export const parseDirector = (answer: string): {text: string; blocks: ChatBlock[
       if (!RUN_TOOLS.includes(j.tool)) return whole;
       const only = typeof j.only === 'string' && /^[\w,.-]{1,200}$/.test(j.only) ? j.only : undefined;
       if (j.tool === 'harness' && !isHarnessStep(only)) return whole;
-      if (!blocks.some((b) => b.kind === 'run')) blocks.push({kind: 'run', tool: j.tool, ...(only ? {only} : {})});
+      const note = j.tool === 'harness' ? str(j.note, 1000)?.replace(/\s+/g, ' ').trim() : undefined;
+      if (!blocks.some((b) => b.kind === 'run')) blocks.push({kind: 'run', tool: j.tool, ...(only ? {only} : {}), ...(note ? {note} : {})});
     } else {
       blocks.push({kind: 'publish', title: str(j.title, 100) ?? '', description: str(j.description, 5000) ?? '', tags: Array.isArray(j.tags) ? j.tags.map(String).slice(0, 30) : [],
         thumbnails: (Array.isArray(j.thumbnails) ? j.thumbnails : []).map(safeRel).filter(Boolean).slice(0, 4) as string[],

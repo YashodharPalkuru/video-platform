@@ -12,7 +12,7 @@ VIDEO_DIR holds shots.json (the spec, src/explainer/shots.ts), voice/shot-times.
 Frames are drawn in Python and piped to ffmpeg as raw video, so nothing large is written to disk.
 """
 import json, math, os, re, subprocess, sys, importlib.util
-from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, features
 
 A = sys.argv
 mode = A[1]
@@ -35,12 +35,31 @@ def col(c):
 FONT_FILES = ['/System/Library/Fonts/HelveticaNeue.ttc', '/System/Library/Fonts/Helvetica.ttc', '/Library/Fonts/Arial.ttf',
               'C:/Windows/Fonts/arialbd.ttf', 'C:/Windows/Fonts/arial.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf']
 _FONT = next((f for f in FONT_FILES if os.path.exists(f)), None)
+# Scripts the system fonts above have no letters for: the Noto fonts beside this file (SIL OFL, fonts/OFL.txt).
+_FONTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
+SCRIPTS = {'te': ('NotoSansTelugu-Bold.ttf', 0x0C00, 0x0C7F), 'hi': ('NotoSansDevanagari-Bold.ttf', 0x0900, 0x097F)}
+def script_of(text):
+    """'te' or 'hi' when the text has letters of that script (the one with more letters wins), else None."""
+    n = {k: sum(lo <= ord(c) <= hi for c in str(text or '')) for k, (_, lo, hi) in SCRIPTS.items()}
+    k = max(n, key=n.get)
+    return k if n[k] else None
+
 _fonts = {}
-def F(px):
-    px = max(8, int(px * S))
-    if px not in _fonts:
-        _fonts[px] = ImageFont.truetype(_FONT, px) if _FONT else ImageFont.load_default(px)
-    return _fonts[px]
+def font_px(px, text=''):
+    """A font of exactly px pixels that can draw this text."""
+    k = script_of(text)
+    if (px, k) not in _fonts:
+        if k:
+            # These scripts join letters into new shapes, which Pillow does only through Raqm (it needs FriBiDi).
+            if not features.check('raqm'):
+                sys.exit(f'cannot draw "{str(text)[:40]}": joining the letters of this script needs FriBiDi. Install it (Mac: brew install fribidi) and build again')
+            _fonts[(px, k)] = ImageFont.truetype(os.path.join(_FONTS_DIR, SCRIPTS[k][0]), px, layout_engine=ImageFont.Layout.RAQM)
+        else:
+            _fonts[(px, k)] = ImageFont.truetype(_FONT, px) if _FONT else ImageFont.load_default(px)
+    return _fonts[(px, k)]
+def F(px, text=''):
+    """A font for a size at 1920 wide; overlays.py passes the text too when it may be Telugu or Hindi."""
+    return font_px(max(8, int(px * S)), text)
 
 ease = lambda u: 0 if u <= 0 else 1 if u >= 1 else 1 - (1 - u) ** 3
 
@@ -165,7 +184,7 @@ def tag(d, t, g):
     if t < g.get('at', 0) or t > g.get('until', 1e9): return
     a = ease((t - g.get('at', 0)) / 0.35)
     x, y = g['x'] * W, g['y'] * H
-    f = F(g.get('size', 84)); c = col(g.get('color', 'white'))
+    f = F(g.get('size', 84), g['text']); c = col(g.get('color', 'white'))
     b = d.textbbox((x, y), g['text'], font=f, anchor='mm')
     d.rounded_rectangle([b[0] - 26 * S, b[1] - 16 * S, b[2] + 26 * S, b[3] + 16 * S], int(18 * S), fill=(14, 17, 22, int(215 * a)))
     d.text((x, y), g['text'], font=f, fill=c + (int(255 * a),), anchor='mm')
@@ -176,7 +195,7 @@ def tag(d, t, g):
 
 def caption(d, text, size=84):
     if not text: return
-    f = F(size); x, y = 110 * S, H - 150 * S
+    f = F(size, text); x, y = 110 * S, H - 150 * S
     b = d.textbbox((x, y), text, font=f)
     d.rounded_rectangle([b[0] - 36 * S, b[1] - 24 * S, b[2] + 36 * S, b[3] + 28 * S], int(20 * S), fill=(14, 17, 22, 215))
     d.text((x, y), text, font=f, fill=COLORS['white'])
@@ -194,6 +213,10 @@ def custom(name):
     return fn
 CTX = {'W': W, 'H': H, 'S': S, 'F': F, 'ease': ease, 'col': col, 'flow': flow, 'tag': tag, 'COLORS': COLORS}
 
+# The end card's own words, in the language the narration is written in.
+CARD_WORDS = {None: ('Watch next', 'Thanks for watching', 'Next video', 'Subscribe'),
+              'te': ('తర్వాత చూడండి', 'చూసినందుకు ధన్యవాదాలు', 'తర్వాతి వీడియో', 'సబ్‌స్క్రైబ్ చేయండి'),
+              'hi': ('आगे देखें', 'देखने के लिए धन्यवाद', 'अगला वीडियो', 'सब्सक्राइब करें')}
 _card = {}
 def end_card(t, last=None):
     """t seconds into the end card: the last picture blurs and dims (0.8 s), then the Next line and two marked areas
@@ -212,15 +235,17 @@ def end_card(t, last=None):
     lay = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(lay, 'RGBA')
     ink = (240, 240, 242, a); soft = (240, 240, 242, int(a * 0.55))
     nxt = SPEC.get('next')
-    d.text((W / 2, H * 0.17), 'Watch next' if nxt else 'Thanks for watching', font=F(64), fill=ink, anchor='mm')
-    if nxt: d.text((W / 2, H * 0.17 + 70 * S), wrap(nxt, 48), font=F(34), fill=soft, anchor='ma', align='center')
+    w_next, w_thanks, w_video, w_sub = CARD_WORDS[script_of(' '.join(sh['line'] for sh in shots))]
+    head = w_next if nxt else w_thanks
+    d.text((W / 2, H * 0.17), head, font=F(64, head), fill=ink, anchor='mm')
+    if nxt: d.text((W / 2, H * 0.17 + 70 * S), wrap(nxt, 48), font=F(34, nxt), fill=soft, anchor='ma', align='center')
     # YouTube's end-screen grid: a 16:9 video about 37% of the width, a round Subscribe about 15% of the height.
     vw = W * 0.37; vh = vw * 9 / 16; vx = W * 0.12; vy = H * 0.44
     d.rounded_rectangle((vx, vy, vx + vw, vy + vh), radius=14 * S, outline=soft, width=max(2, int(3 * S)))
-    d.text((vx + vw / 2, vy + vh + 26 * S), 'Next video', font=F(28), fill=soft, anchor='ma')
+    d.text((vx + vw / 2, vy + vh + 26 * S), w_video, font=F(28, w_video), fill=soft, anchor='ma')
     r = H * 0.115; cx = W * 0.72; cy = vy + vh / 2
     d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=soft, width=max(2, int(3 * S)))
-    d.text((cx, cy + r + 26 * S), 'Subscribe', font=F(28), fill=soft, anchor='ma')
+    d.text((cx, cy + r + 26 * S), w_sub, font=F(28, w_sub), fill=soft, anchor='ma')
     im.alpha_composite(lay)
     return im.convert('RGB')
 
@@ -451,8 +476,8 @@ def short():
             cw = H * 9 / 16; x0 = min(max(fx_at(T - a) * W - cw / 2, 0), W - cw)
             v = im.resize((VW, VH), Image.BILINEAR, box=(x0, 0, x0 + cw, H)).convert('RGBA')
         lay = Image.new('RGBA', (VW, VH), (0, 0, 0, 0)); d = ImageDraw.Draw(lay, 'RGBA')
-        f = ImageFont.truetype(_FONT, 72) if _FONT else ImageFont.load_default(72)
         if cut.get('hook') and (fit or T - a < 2.5):
+            f = font_px(72, cut['hook'])
             hb = d.multiline_textbbox((VW / 2, hook_y), wrap(cut['hook'], 18), font=f, anchor='mm', align='center')
             d.rounded_rectangle([hb[0] - 30, hb[1] - 24, hb[2] + 30, hb[3] + 24], 24, fill=(0, 0, 0, 200))
             d.multiline_text((VW / 2, hook_y), wrap(cut['hook'], 18), font=f, fill=(255, 255, 255), anchor='mm', align='center')
@@ -462,9 +487,9 @@ def short():
             k = (len(cur) - 1) // 3 * 3; grp = ws[k:k + 3]
             if T <= grp[-1][2] + 0.6:
                 txt = ' '.join(w[0] for w in grp)
-                fc = f
-                if _FONT and d.textlength(txt, font=f) > VW - 120:  # long words: shrink so the line stays on screen
-                    fc = ImageFont.truetype(_FONT, max(40, int(72 * (VW - 120) / d.textlength(txt, font=f))))
+                fc = f = font_px(72, txt)
+                if (_FONT or script_of(txt)) and d.textlength(txt, font=f) > VW - 120:  # long words: shrink so the line stays on screen
+                    fc = font_px(max(40, int(72 * (VW - 120) / d.textlength(txt, font=f))), txt)
                 cb = d.textbbox((VW / 2, cap_y), txt, font=fc, anchor='mm')
                 d.rounded_rectangle([cb[0] - 28, cb[1] - 20, cb[2] + 28, cb[3] + 24], 22, fill=(0, 0, 0, 190))
                 d.text((VW / 2, cap_y), txt, font=fc, fill=(255, 255, 255), anchor='mm')

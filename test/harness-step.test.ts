@@ -8,7 +8,8 @@ import {fileURLToPath} from 'node:url';
 import {renderChannel, writeChannel} from '../src/scaffold/channel';
 import {agentRunRefusal} from '../src/agents/guard';
 import {directorPrompt, parseDirector} from '../src/studio/director';
-import {harnessArgv, harnessCmd, harnessEnv, harnessRule, HARNESS_STEPS, hasQueued, leadEngine, queuedArgs} from '../src/explainer/harness-step';
+import {harnessArgv, harnessCmd, harnessEnv, harnessRule, HARNESS_STEPS, hasQueued, leadEngine, missingBefore, queuedArgs} from '../src/explainer/harness-step';
+import {explainerFiles} from '../src/explainer/files';
 import {Explainer} from '../src/explainer/config';
 import {adapter, priceFor} from '../src/agents';
 import {scriptLanguage, spanAlignment, shotTimes} from '../src/explainer/timing';
@@ -88,6 +89,11 @@ test('vp harness-step runs the harness on the locked lead and passes its exit co
   r = vp('facts', 'nope');
   assert.match(r.stderr, /no video nope/);
 
+  r = vp('story', 'tea');
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /story cannot start yet: do the topic step \(videos\/tea\/brief\.md is missing\) and the facts step \(videos\/tea\/facts\.md is missing\) first/);
+  writeFileSync(join(root, 'videos', 'tea', 'brief.md'), 'Tea.'); writeFileSync(join(root, 'videos', 'tea', 'facts.md'), '1. Hot.');
+
   mkdirSync(join(root, 'out', 'studio', 'chat'), {recursive: true});
   writeFileSync(join(root, 'out', 'studio', 'chat', 'tea.json'), JSON.stringify({lead: 'codex:gpt-6.2-sol', leadLocked: true, messages: []}));
   r = vp('story', 'tea');
@@ -96,6 +102,26 @@ test('vp harness-step runs the harness on the locked lead and passes its exit co
   assert.deepEqual(argv.slice(0, 9), ['run', 'story', 'tea', '--engine', 'codex', '--model', 'gpt-6.2-sol', '--picks', 'owner']);
   assert.equal(argv[argv.indexOf('--channel') + 1], realpathSync(root), 'macOS: /var is /private/var');
   assert.match(argv[argv.indexOf('--vp') + 1], /cli\/vp\.mjs$/);
+  assert.ok(!argv.includes('--note'));
+  assert.equal(vp('story', 'tea', '--note', 'make it funnier, "please"').status, 7);
+  const noted = readFileSync(log, 'utf8').trim().split('\n');
+  assert.equal(noted[noted.indexOf('--note') + 1], 'make it funnier, "please"');
+});
+
+test('a harness step waits for the files it works from, unless the style leaves that step out', () => {
+  const f = explainerFiles('videos', 'out', 'tea');
+  const need = (step: (typeof HARNESS_STEPS)[number], have: string[], skip?: string[]) => missingBefore(step, f, (p) => have.includes(p), skip).map((m) => m.step);
+  assert.deepEqual(need('topic', []), []);
+  assert.deepEqual(need('publish', [f.brief]), ['story', 'build']);
+  assert.deepEqual(need('shorts', [f.brief]), ['shots', 'voice', 'build']);
+  assert.deepEqual(need('review', [f.shots, f.draft]), [], 'a draft can be reviewed');
+  assert.deepEqual(need('story', [f.brief], ['facts']), []);
+});
+
+test('the owner\'s words travel with a harness run block', () => {
+  assert.deepEqual(parseDirector('Again.\n```run\n{"tool": "harness", "only": "story", "note": "Make it\\nfunnier"}\n```').blocks, [{kind: 'run', tool: 'harness', only: 'story', note: 'Make it funnier'}]);
+  assert.deepEqual(parseDirector('x\n```run\n{"tool": "build", "note": "y"}\n```').blocks, [{kind: 'run', tool: 'build'}]);
+  assert.match(harnessRule(['story']), /"note"/);
 });
 
 test('Setup turns the trial on and off without touching the rest of explainer', () => {
@@ -328,4 +354,11 @@ test('the studio starts what the lead queued when its message ends', POSIX, asyn
   assert.deepEqual(asked, ['tea']);
   const last = chat.get(c).messages.at(-1)!;
   assert.deepEqual([last.role, last.job], ['studio', 'job-1']); assert.match(last.text, /Running the jobs the lead queued/);
+});
+
+test('the render engine ships the fonts it names for Telugu and Hindi, with their licence', () => {
+  const dir = join(repo, 'cli', 'explainer'), py = readFileSync(join(dir, 'build.py'), 'utf8');
+  const named = [...py.matchAll(/'(Noto[\w-]+\.ttf)'/g)].map((m) => m[1]);
+  assert.equal(named.length, 2);
+  for (const f of [...named, 'OFL.txt']) assert.ok(readFileSync(join(dir, 'fonts', f)).length > 1000, f);
 });

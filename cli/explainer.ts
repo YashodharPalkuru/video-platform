@@ -109,7 +109,7 @@ const endCard = () => endCardSeconds((ch as {explainer?: {endCard?: number}}).ex
   existsSync(f.times) ? Math.max(0, ...(readJson(f.times) as [string, number, number][]).map(([, , b]) => b)) : 0);
 
 /** Everything `vp explainer check` holds the shot list to; card and scene lengths only once the shots have times. */
-const checkProblems = (s: ReturnType<typeof shotList>): string[] => {
+const checkProblems = (s: ReturnType<typeof shotList>, advice?: string[]): string[] => {
   const p = shotProblems(s, (rel) => existsSync(join(f.dir, rel)));
   const times = new Map(existsSync(f.times) ? (readJson(f.times) as [string, number, number][]).map(([id, a, b]) => [id, [a, b] as const]) : []);
   // Shot cards (shot.card): the card exists, fits the intent, length and use limits.
@@ -119,12 +119,14 @@ const checkProblems = (s: ReturnType<typeof shotList>): string[] => {
   if (lib.length && kitMissing(scenesDir(process.cwd(), ch))) p.push(`shot ${lib.join(', ')}: style library scenes can't render here, the video kit is not installed (the owner runs vp scenes setup --kit). Without it keep the style and give the shot its own scene`);
   // A library scene has a set length: the line it plays under must be one it can fill at a readable pace.
   for (const sh of s.shots) { const span = sh.library && times.get(sh.id); if (span) for (const q of lengthProblems(sh.library!.scene, span[1] - span[0], sh.library!.props?.pace)) p.push(`shot ${sh.id}: ${q}`); }
-  // Guest scenes (shot.style) against the base style and the format's guest rules.
-  if (s.shots.some((x) => x.style)) {
+  // Guest scenes (shot.style, or a library scene of another style) against the base style and the format's guest rules.
+  if (s.shots.some((x) => x.style) || (existsSync(f.style) && s.shots.some((x) => x.library))) {
     const styles = new Map(loadStyles(platformRoot()).map((x) => [x.id, x.spec]));
     const base = existsSync(f.style) ? readJson(f.style).id as string : '';
     const fmt = existsSync(f.format) ? loadFormats(platformRoot()).find((x) => x.id === readJson(f.format).id)?.spec : undefined;
-    p.push(...guestProblems({shots: s.shots, base, styles, format: fmt, times}));
+    const g = guestProblems({shots: s.shots, base, styles, format: fmt, times});
+    p.push(...g.problems);
+    advice?.push(...g.advice);
   }
   return p;
 };
@@ -145,8 +147,9 @@ switch (sub) {
     break;
   }
   case 'check': {
-    const s = shotList(), p = checkProblems(s);
+    const s = shotList(), advice: string[] = [], p = checkProblems(s, advice);
     for (const x of p) console.log(`  ${x}`);
+    for (const x of advice) console.log(`  advice (not a problem; fine when the owner asked for it): ${x}`);
     console.log(p.length ? `${p.length} problem(s)` : `ok: ${s.shots.length} shots`);
     process.exit(p.some((x) => !/does not exist yet/.test(x)) ? 1 : 0);
   }
@@ -377,6 +380,7 @@ switch (sub) {
     const skip = entry.spec.skip;
     console.log(`${slug}: ${kind} ${entry.spec.title}${skip.length ? ` (skips ${skip.join(', ')})` : ''}; rules in ${rules}`);
     if (kind === 'style') {
+      if (!(entry.spec as Style).uses.includes('video')) console.log(`note: ${entry.spec.title} is made for ${(entry.spec as Style).uses.join(' and ')} shots, not a whole video. Tell the owner, and offer a base style with this one as a guest (vp explainer style ${slug} --suggest)`);
       // A video picked before styles existed holds the style in format.json: give it the default format instead.
       const old = curOf(f.format);
       if ((!old || styles.some((x) => x.id === old)) && formats.some((x) => x.id === 'explainer')) {
@@ -491,8 +495,8 @@ switch (sub) {
     }
     console.log(`${count} frames (one every ${every} s), ${sheets.length} sheets -> ${dir}`);
     const narration = s.shots.map((x) => x.line.trim()).join(' ');
-    // The auditors run on Setup's critic agent. On Claude: the plan's default model, with ffmpeg for extra frames, as always.
-    const critic = (ch as {explainer?: {critic?: string}}).explainer?.critic, on = parseModelRef(critic).agent;
+    // The auditors run on Setup's critic agent. On Claude: the model Setup names, with ffmpeg for extra frames.
+    const critic = (ch as {explainer?: {critic?: string}}).explainer?.critic, {agent: on, model: criticModel} = parseModelRef(critic);
     const bin = agentBin('claude', resolve('..'));
     const t0 = Date.now();
     const runs = await Promise.all(Array.from({length: panel}, (_, i) => {
@@ -503,7 +507,7 @@ switch (sub) {
       if (on !== 'claude') return agentOnce({bin, model: critic, binFor: (x: AgentId) => agentBin(x, resolve('..')), step: `auditor ${id}`, slug, root: process.cwd()}, brief, dir, [dir, resolve(dirname(f.auditVideo(round)))], 20 * 60_000)
         .then((text) => ({id, ok: true, text}), (e: Error) => ({id, ok: false, text: e.message}));
       return new Promise<{id: string; ok: boolean; text: string}>((ok) => {
-        const p = spawn(bin, ['-p', brief, '--output-format', 'text', '--allowedTools', 'Read,Glob,Bash(ffmpeg:*),Bash(ffprobe:*)', '--add-dir', dir], {cwd: dir, env: claudeEnv(process.env)});
+        const p = spawn(bin, ['-p', brief, '--output-format', 'text', '--allowedTools', 'Read,Glob,Bash(ffmpeg:*),Bash(ffprobe:*)', '--add-dir', dir, ...(criticModel ? ['--model', criticModel] : [])], {cwd: dir, env: claudeEnv(process.env)});
         let out = '', err = '';
         const kill = setTimeout(() => p.kill('SIGTERM'), 20 * 60_000);
         p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (err += d));
@@ -686,8 +690,12 @@ function enginePython(): string {
   const v = venvPython(VENV);
   return existsSync(v) ? v : die('the render engine needs Python with Pillow: run vp explainer setup once');
 }
+/** Pillow loads FriBiDi (Telugu and Hindi letter shapes) by name; Homebrew's folder is not on macOS's own search path. */
+function pyEnv() {
+  return process.platform === 'darwin' ? {...process.env, DYLD_FALLBACK_LIBRARY_PATH: [process.env.DYLD_FALLBACK_LIBRARY_PATH, '/opt/homebrew/lib', '/usr/local/lib', '/usr/lib'].filter(Boolean).join(':')} : process.env;
+}
 function py(a: string[]) {
-  const r = spawnSync(enginePython(), [ENGINE, ...a], {stdio: 'inherit'});
+  const r = spawnSync(enginePython(), [ENGINE, ...a], {stdio: 'inherit', env: pyEnv()});
   if (r.status !== 0) die(`render engine stopped (exit ${r.status})`);
 }
 /** A private venv with Pillow (the render engine's only dependency besides ffmpeg). */
@@ -699,6 +707,8 @@ function setup() {
     if (spawnSync(sys, ['-m', 'venv', VENV], {stdio: 'inherit'}).status !== 0) die('could not make the venv');
   }
   if (spawnSync(v, ['-m', 'pip', 'install', '-q', 'pillow>=10'], {stdio: 'inherit'}).status !== 0) die('could not install Pillow');
+  const shapes = spawnSync(v, ['-c', 'from PIL import features; print(features.check("raqm"))'], {encoding: 'utf8', env: pyEnv()}).stdout?.includes('True');
+  if (!shapes) console.log('note: Telugu and Hindi labels need FriBiDi (Mac: brew install fribidi); other languages are fine without it');
   const ff = spawnSync('ffmpeg', ['-version'], {encoding: 'utf8'});
   console.log(`ok: ${v} with Pillow${ff.status === 0 ? '; ffmpeg found' : '; ffmpeg NOT found: install it (brew install ffmpeg)'}`);
 }

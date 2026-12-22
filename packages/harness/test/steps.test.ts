@@ -1,0 +1,62 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {classify} from '../src/policy';
+import {runStep, stepContext} from '../src/runner';
+import {callTool} from '../src/server';
+import {stepOutputs, stepPrompt, STEPS, type StepId} from '../src/steps';
+import {TOOLS, WRITABLE} from '../src/tools';
+import {readTrace, summarize} from '../src/trace';
+
+const FIX = fileURLToPath(new URL('./fixtures/', import.meta.url));
+const chan = () => { const d = mkdtempSync(join(tmpdir(), 'steps-')); cpSync(join(FIX, 'channel'), d, {recursive: true}); return d; };
+/** An engine that writes one file (or none) into the video and ends well. */
+const engine = (dir: string, file?: string, text = '') => {
+  const p = join(dir, 'engine.mjs');
+  writeFileSync(p, `import {writeFileSync} from 'node:fs';\n${file ? `writeFileSync(${JSON.stringify(join(dir, 'videos', 'demo', file))}, ${JSON.stringify(text)});\n` : ''}console.log(JSON.stringify({type: 'result', is_error: false, result: 'done', usage: {}}));`);
+  return [process.execPath, p];
+};
+const go = (dir: string, step: StepId, bin: string[]) => runStep({engine: 'claude', step, slug: 'demo', channel: dir, picks: 'owner', binOverride: bin});
+
+test('a step that made nothing is a failed step, whatever its exit code says', async () => {
+  const dir = chan(), f = 'story-drafts.md';
+  const none = await go(dir, 'story', engine(dir));
+  assert.equal(none.ok, false); assert.match(none.usage.error!, /without writing story-drafts\.md/);
+  assert.equal(summarize(readTrace(none.trace)).ok, false, 'the run list says so too');
+  assert.equal((await go(dir, 'story', engine(dir, f, '# Three scripts'))).ok, true);
+  const old = await go(dir, 'story', engine(dir));
+  assert.match(old.usage.error!, /without changing story-drafts\.md/, 'options from an earlier run are not this run\'s');
+  assert.match((await go(dir, 'story', engine(dir, f, ' \n'))).usage.error!, /is empty/);
+  assert.match((await go(dir, 'shots', engine(dir, 'shots-drafts.json', '{"options": ['))).usage.error!, /not valid JSON/);
+});
+
+test('every step names files an engine may write', () => {
+  for (const s of Object.keys(STEPS) as StepId[]) for (const f of [...stepOutputs(s), ...stepOutputs(s, 'owner')]) assert.ok((WRITABLE as readonly string[]).includes(f), `${s}: ${f}`);
+  for (const s of ['topic', 'facts', 'story', 'shots', 'look', 'scenes', 'review', 'publish', 'shorts'] as StepId[]) for (const f of stepOutputs(s, 'owner')) assert.ok(stepPrompt(s, 'demo', 'owner').includes(f), `${s} is told to write ${f}`);
+});
+
+test('a step hears of the template, the series and the owner\'s words, and can read them', async () => {
+  const dir = chan(), v = join(dir, 'videos', 'demo');
+  assert.deepEqual(stepContext(dir, 'demo'), {});
+  assert.doesNotMatch(stepPrompt('story', 'demo', 'owner'), /template|series-bible|owner asked/);
+  writeFileSync(join(v, 'template.md'), 'Cold open, then the myth.');
+  writeFileSync(join(v, 'video.json'), JSON.stringify({series: 'kitchen', episode: 2}));
+  assert.deepEqual(stepContext(dir, 'demo'), {template: true}, 'no bible written yet');
+  mkdirSync(join(dir, 'series', 'kitchen'), {recursive: true});
+  writeFileSync(join(dir, 'series', 'kitchen', 'bible.md'), 'The hero is a spoon.');
+  const p = stepPrompt('story', 'demo', 'owner', stepContext(dir, 'demo', ' make it funnier '));
+  assert.match(p, /video_read template\.md/); assert.match(p, /video_read series-bible/); assert.match(p, /"make it funnier"/);
+  const read = TOOLS.find((t) => t.name === 'video_read')!;
+  const o = {channel: dir, vp: ['vp']} as Parameters<typeof callTool>[0];
+  assert.match((await callTool(o, read, {slug: 'demo', file: 'series-bible'})).text, /hero is a spoon/);
+  writeFileSync(join(v, 'video.json'), JSON.stringify({series: '../../etc'}));
+  assert.notEqual((await callTool(o, read, {slug: 'demo', file: 'series-bible'})).code, 0);
+  assert.ok(readFileSync(join(v, 'template.md'), 'utf8'));
+});
+
+test('a lead may re-time the shots', () => {
+  assert.equal(classify(['explainer', 'times', 'demo']).risk, 'write');
+});

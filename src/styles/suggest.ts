@@ -149,8 +149,9 @@ export const suggestStyles = (styles: Style[], input: {topic: string; shots?: Su
   for (const r of runs) {
     const trial = new Map(accepted);
     r.forEach((c) => trial.set(c.shot, c.style));
-    const problems = guestProblems({shots: shots.map((s) => ({id: s.id, intent: s.intent, style: trial.get(s.id)})), base: baseId ?? '', styles: byId, format: {guests: rules}, times});
-    if (!problems.length) r.forEach((c) => accepted.set(c.shot, c.style));
+    const g = guestProblems({shots: shots.map((s) => ({id: s.id, intent: s.intent, style: trial.get(s.id)})), base: baseId ?? '', styles: byId, format: {guests: rules}, times});
+    // A proposal keeps to the format's advice; going past it is the owner's call.
+    if (!g.problems.length && !g.advice.length) r.forEach((c) => accepted.set(c.shot, c.style));
   }
   const guests = cands.filter((c): c is Cand => !!c && accepted.get(c.shot) === c.style).map(({shot, style, need, why}) => ({shot, style, need, why}));
   return {base, guests};
