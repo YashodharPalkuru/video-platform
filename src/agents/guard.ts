@@ -7,6 +7,8 @@ const PAID_OR_OUTWARD_FLAGS = ['--confirm', '--final', '--upload'];
 /** Whole commands that publish, push or spend (status-only subcommands are fine). */
 const OUTWARD: Record<string, (args: string[]) => boolean> = {
   push: () => true,
+  // The whole studio (and `vp studio test`, which starts agents of its own): never from inside an agent's run.
+  studio: () => true,
   store: (a) => a[0] === 'push',
   audition: () => true,
   youtube: (a) => !['status', undefined].includes(a[0]),
