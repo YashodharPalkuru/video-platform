@@ -1,4 +1,5 @@
 /** channel.yaml `explainer:` (registered through the generated config list). Browser-safe: zod only. */
+import {HARNESS_STEPS} from './harness-step';
 import {z} from 'zod';
 
 /** A Claude Code model alias or id, or `codex:<model>` / `agy:<model>` for another agent where a step allows it. */
@@ -31,7 +32,7 @@ export const Explainer = z.object({
       harness tools too (traced, policy-checked vp calls, memory, approvals), added to its own. */
   harness: z.object({
     cmd: z.union([z.string().min(1), z.array(z.string().min(1)).min(1)]).optional(),
-    steps: z.array(z.enum(['facts', 'story', 'shots'])).default([]),
+    steps: z.array(z.enum(HARNESS_STEPS)).default([]),
     lead: z.boolean().default(false),
     /** Where the harness keeps lessons, approvals and jobs: local (files in the channel's .harness/store) or
         dynamo:<table>[@region] (DynamoDB, shared by computers; needs AWS credentials here). */

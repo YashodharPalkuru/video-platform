@@ -22,7 +22,7 @@ const slug = z.string().regex(/^[a-z0-9][a-z0-9-]*$/, 'a video slug: lowercase l
 const opt = (flag: string, v: unknown) => (v === undefined || v === '' ? [] : [flag, String(v)]);
 
 /** Files an agent may write in a video folder. picks.json is the owner's: never. */
-export const WRITABLE = ['brief.md', 'facts.md', 'facts-draft.md', 'story.md', 'story-drafts.md', 'shots.json', 'shots-drafts.json', 'look.json', 'notes.md'] as const;
+export const WRITABLE = ['brief.md', 'facts.md', 'facts-draft.md', 'story.md', 'story-drafts.md', 'shots.json', 'shots-drafts.json', 'look.json', 'publish-drafts.md', 'shorts-drafts.json', 'notes.md'] as const;
 
 export const TOOLS: ToolDef[] = [
   {name: 'video_status', risk: 'read', description: 'Which explainer steps of a video are done and which is next.',

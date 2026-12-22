@@ -1,5 +1,5 @@
 /**
- * vp harness-step facts|story|shots <slug>
+ * vp harness-step facts|story|shots|publish|shorts <slug>
  * The harness (channel.yaml explainer.harness): runs one step through packages/harness on the video's lead
  * (the lead kept in the studio chat, else explainer.chat). The harness writes the options and stops; the owner picks in
  * the studio. Started by the studio as a job; refused inside an agent's run.

@@ -182,3 +182,14 @@ test('skill root: found through a small wrapper script that names cli/vp.mjs', a
   assert.equal(vpRoot(['vp'], '/', {PATH: bin}), join(FIX, 'vp-root'));
   assert.equal(vpRoot(['nothing'], '/', {PATH: bin, HARNESS_VP_ROOT: '/x'}), '/x');
 });
+
+test('publish and shorts write drafts only: the owner picks, nothing is published or cut', async () => {
+  const {stepPrompt} = await import('../src/steps');
+  const {WRITABLE} = await import('../src/tools');
+  for (const [step, draft, picked] of [['publish', 'publish-drafts.md', 'publish/pack.md'], ['shorts', 'shorts-drafts.json', 'shorts/cuts.json']] as const) {
+    const p = stepPrompt(step, 'demo', 'owner');
+    assert.match(p, new RegExp(`Write ${draft.replace('.', '\\.')}`));
+    assert.match(p, new RegExp(`Do NOT write ${picked.replace('.', '\\.')}`));
+    assert.ok((WRITABLE as readonly string[]).includes(draft) && !(WRITABLE as readonly string[]).includes(picked));
+  }
+});

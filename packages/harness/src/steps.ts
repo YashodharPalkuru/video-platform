@@ -2,14 +2,16 @@
  * Step prompts the harness gives an engine. Each says what to do with the harness tools only, and when to stop.
  * The prompt is the same for every engine: that is the point of the P0 check.
  */
-export type StepId = 'smoke' | 'facts' | 'story' | 'shots' | 'topic-to-shots';
+export type StepId = 'smoke' | 'facts' | 'story' | 'shots' | 'publish' | 'shorts' | 'topic-to-shots';
 /** The video-explainer step each harness step follows (skill tool), so engines get the studio's own instructions. */
-export const SKILL_STEP: Partial<Record<StepId, string>> = {facts: 'Facts', story: 'Story', shots: 'Shots'};
+export const SKILL_STEP: Partial<Record<StepId, string>> = {facts: 'Facts', story: 'Story', shots: 'Shots', publish: 'Publish', shorts: 'Shorts'};
 export const STEPS: Record<StepId, string> = {
   smoke: 'Engine check, no creative work: call shot_cards with intent reveal and shot_card for its first card, then video_write notes.md with two lines: the next step video_status names, and the first reveal card\'s id.',
   facts: 'Do the Facts step as the skill says: the research helper (helper tool, job research, out facts-draft.md), check each fact\'s source, then video_write facts.md with numbered facts and their links. Unverified claims go in a separate list.',
   story: 'Do the Story step as the skill says: 3 scripts (the helper tool, job story, may draft them), every number checked against facts.md, the critic helper for a second look, fix what it names.',
   shots: 'Do the Shots step as the skill says: shot lists for story.md from the shot cards (shot_cards, shot_card) and the style (style_list, library_scenes). Hold every shot that names a card to the rules video_check uses: a card made as a scene needs a "scene" name, unique per shot; the shot\'s words fit the card\'s length (about 2.5 words a second); at most maxPerVideo uses, never the same card twice in a row; the intent is one the card serves. A shot no card fits leaves card out.',
+  publish: 'Do the words of the Publish step as the skill says, not its pictures or its publish card. Read story.md, facts.md, shots.json, voice/shot-times.json (chapter times) and music.json (the music credit) if they exist. Write publish-drafts.md: "## Titles" with 3 titles under 70 characters, each with one line on why it works; "## Description" (what the viewer gets in the first two lines, chapters only when the video is over 2 minutes, sources from facts.md, the music credit); "## Tags"; "## Thumbnails" with 3 image prompts, one bold picture each, no text in the picture unless the channel says so. Promise nothing the video does not show. Put your recommended title in notes.md. Do NOT write publish/pack.md.',
+  shorts: 'Choose the parts for the Shorts step as the skill says; do not cut or render anything. Read story.md, shots.json and voice/shot-times.json: a cut starts and ends on shot boundaries, opens on a hook and ends on a full payoff, 15 to 60 s, inside the video. Write shorts-drafts.json: {"cuts": [{"id", "title", "from", "to", "hook", "focus" or "frame", "why"}]} with the 3 best, or fewer when the video is too short for 3 that stand alone. Say which one you would post first in notes.md. Do NOT write shorts/cuts.json.',
   'topic-to-shots': 'Take this video from its brief to a checked shot list: Facts, then Story, then Shots, each as skill video-explainer says for that step (call skill for each).',
 };
 export const isStep = (x: string): x is StepId => x in STEPS;

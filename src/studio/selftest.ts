@@ -3,13 +3,14 @@
  * chat, once per agent, on a copy of a channel. This file is the part without side effects on disk or processes: what
  * the stand-in owner answers, and what counts as working. It never picks anything paid and never publishes.
  */
+import {HARNESS_STEPS} from '../explainer/harness-step';
 import type {ChatBlock, ChatMessage, PickOption, VideoView} from './api-types';
 
-export const TEST_STEPS = ['facts', 'story', 'shots'] as const;
+export const TEST_STEPS = HARNESS_STEPS;
 export const FREE_VOICE = 'mac-draft';
 export const TEST_TOPIC = 'Why a metal spoon feels colder than a wooden spoon in the same room';
 export const testBrief = (topic: string) => `${topic}. A 25 second video: 4 or 5 short shots, about 60 words in all.`;
-export const TEST_NOTES = 'This is a test of the studio, nobody will publish it. Voice: the free draft voice (this Mac) only. Soundtrack: none. At most 2 painted images; no 3D. Build the final video, then stop at the review.';
+export const TEST_NOTES = 'This is a test of the studio, nobody will publish it. Voice: the free draft voice (this Mac) only. Soundtrack: none. At most 2 painted images; no 3D. Build the final video. After the review: no audit, 1 thumbnail is enough, then show the publish card. Then cut one Short (the whole video may be it) and stop.';
 
 /** `claude` = the plan's default model; anything else is a model value as Setup writes it ("codex", "agy", "codex:<model>"). */
 export const testLeads = (list = 'claude,codex,agy') => [...new Set(list.split(',').map((s) => s.trim()).filter(Boolean))].map((name) => ({name, lead: name === 'claude' ? 'account' : name}));
@@ -22,10 +23,10 @@ export type Move =
   | {do: 'finish'};
 
 const paid = (o: PickOption) => !!o.music || (!!o.voice && o.voice !== FREE_VOICE);
-/** What the stand-in owner picks: the free voice, no audit, else the recommended free option. Undefined: every option is paid. */
+/** What the stand-in owner picks: the free voice, approve, no audit, else the recommended free option. Undefined: every option is paid. */
 export const choose = (b: Card): PickOption | undefined => {
   const free = b.options.filter((o) => !paid(o) && !o.audit);
-  return free.find((o) => o.voice === FREE_VOICE) ?? free.find((o) => o.audit === 0) ?? free.find((o) => o.recommended) ?? free[0];
+  return free.find((o) => o.voice === FREE_VOICE) ?? free.find((o) => o.approve) ?? free.find((o) => o.audit === 0) ?? free.find((o) => o.recommended) ?? free[0];
 };
 /** The cards still waiting for the owner: unpicked, the latest of their step, not before a round divider. */
 const openCards = (ms: ChatMessage[]) => {
@@ -42,22 +43,22 @@ const openCards = (ms: ChatMessage[]) => {
   }
   return out.reverse();
 };
-const AFTER_BUILD = ['review', 'audit', 'publish', 'shorts'];
 
 /** The next thing the stand-in owner does, from what the studio shows. */
 export const nextMove = (v: Seen): Move => {
   if (v.busy || v.jobs.some((j) => j.status === 'running' || j.status === 'queued') || v.chat.messages.some((m) => m.queued)) return {do: 'wait'};
   const cards = openCards(v.chat.messages);
-  const before = cards.find((c) => !AFTER_BUILD.includes(c.card.step ?? ''));
-  // The final video is there and nothing before the review is open: the test ends where the owner would watch it.
-  if (v.files.video && !before) return {do: 'finish'};
-  const c = before ?? cards[0];
+  // The publish card and a cut Short are the end: the owner's upload buttons, which the test never presses.
+  const card = !!v.files.video && v.chat.messages.some((m) => m.blocks?.some((b) => b.kind === 'publish'));
+  if (card && v.shorts.some((s) => s.file)) return {do: 'finish'};
+  const c = cards[0];
+  if (!c && card) return {do: 'say', text: 'I upload it later. Go on with the Shorts: one Short is enough.'};
   if (!c) return {do: 'say', text: 'Go on with the next step.'};
   const option = choose(c.card);
   return option ? {do: 'pick', message: c.message, block: c.block, option, ...(c.card.step ? {step: c.card.step} : {})}
     : {do: 'say', text: `None of these: this test uses free options only${c.card.step === 'voice' ? ` (the voice option "${FREE_VOICE}")` : ''}. Offer the card again with one.`};
 };
-type Seen = Pick<VideoView, 'busy' | 'jobs' | 'files' | 'chat'>;
+type Seen = Pick<VideoView, 'busy' | 'jobs' | 'files' | 'chat' | 'shorts'>;
 
 /** What the test needs of the studio, so it can be tested without one. */
 export type StudioApi = {
@@ -72,7 +73,7 @@ export type StudioApi = {
 export type Played = {ended: 'finished' | 'stuck' | 'timeout'; why?: string; picks: string[]; view: VideoView};
 const NUDGES = 3;
 
-/** Play the owner until the final video is there, the video is stuck, or the time is up. */
+/** Play the owner until the publish card and a Short are there, the video is stuck, or the time is up. */
 export const play = async (api: StudioApi, o: {maxMs: number; pollMs?: number; log?: (s: string) => void; now?: () => number; sleep?: (ms: number) => Promise<void>}): Promise<Played> => {
   const now = o.now ?? Date.now, sleep = o.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
   const end = now() + o.maxMs, picks: string[] = [];

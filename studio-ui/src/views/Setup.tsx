@@ -549,10 +549,10 @@ function ClaudeSignIn({setup, onChange, bare}: {setup: SetupInfo | null; onChang
 }
 
 /**
- * The harness: Facts, Story and Shots run through it on the video's lead, which writes the options; you still pick in
+ * The harness: the ticked steps run through it on the video's lead, which writes the options; you still pick in
  * the chat. It comes with the platform (packages/harness); a channel.yaml `cmd` for another copy is shown so it can go.
  */
-const HARNESS_STEPS = [['facts', 'Facts'], ['story', 'Story'], ['shots', 'Shots']] as const;
+const HARNESS_STEPS = [['facts', 'Facts'], ['story', 'Story'], ['shots', 'Shots'], ['publish', 'Publish text'], ['shorts', 'Shorts picks']] as const;
 function HarnessPanel({value, onSave}: {value?: HarnessSettings; onSave: (h: HarnessSettings | null) => void}) {
   const cmd = value?.cmd;
   const steps = value?.steps ?? [];

@@ -1,6 +1,6 @@
 /**
  * vp studio test: does the whole studio still work? Starts a second studio on a copy of this channel, makes one short
- * video per agent through the chat with a stand-in owner (src/studio/selftest.ts), and says pass or fail for each.
+ * video per agent through the chat with a stand-in owner (src/studio/selftest.ts) up to the publish card and one Short, and says pass or fail for each.
  *   vp studio test [--engines claude,codex,agy] [--channel <dir>] [--topic "..."] [--minutes 60] [--keep] [--no-harness]
  * Uses your plans (Claude, ChatGPT, Google), never a paid key: the copy has no .env, no voice keys and no YouTube
  * sign-in. The channel, its videos and the running studio are not touched. Results: ~/StudioTests/<time>/.
