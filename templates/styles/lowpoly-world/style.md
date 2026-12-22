@@ -93,18 +93,14 @@ The soundtrack comes before scenes because arrivals sit on the music's beat grid
 - Tags colliding ("Forest" over "Hill"): one tag at a time, or place them clear of each other.
 
 ## Demo film
-A 45 s piece: a fishing village over one year, from one jetty to a lit harbour, the signatures spent in order.
-Render under `demo/` when built.
+Built: `demo/lowpoly-world.mp4`, 32.3 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.22.28. Each scene plays its own sample subject; a film on one real subject comes next.
 
-| Time | Shot | Signature | What lands |
-|---|---|---|---|
-| 0-4 s | One sand tile on calm water; flat zoom out to the empty island | establish | the title rising letter by letter |
-| 4-12 s | Jetty, huts, boats and palms arrive one per beat, speeding up in the last bar | growth-on-the-beat | "in one year" as the last roof lands |
-| 12-16 s | A boat trucks side-on from the jetty to the market | cause | the market tag, 44 px |
-| 16-23 s | Camera still; the sun sweeps from morning to night, facets recolour | light-as-clock | the first window lights |
-| 23-30 s | Night; windows and harbour lamps switch on one per beat | lights-in-the-dark | "120 homes" on the last lamp |
-| 30-38 s | One lamp close, then a tenfold zoom out; other coastal worlds appear in the sky | one-among-many | the village a speck, its lamp blinks |
-| 38-45 s | A slow turntable of the finished village; boats bob, no new pieces | breath | end card in the sky |
+- 0-5.3 s: island-orbit: island orbit, the library scene on its sample content.
+- 5.3-10.2 s: tiny-build: tiny build, the library scene on its sample content.
+- 10.2-15.8 s: growth-on-the-beat (growth-on-the-beat): something built over time: a startup's first year, a village growing, a coral reef recovering.
+- 15.8-20.9 s: light-as-clock (light-as-clock): time passing in one place: a day at a market, a year on a farm, a festival night.
+- 20.9-26.3 s: one-among-many (one-among-many): scale: one user among millions, a village on a continent, a data centre in a network.
+- 26.3-32.3 s: lights-in-the-dark (lights-in-the-dark): a network going live, a town at nightfall, volunteers joining.
 
 ## Kit
 Kit: coming (templates/styles/lowpoly-world/kit/).

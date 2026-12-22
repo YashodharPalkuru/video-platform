@@ -96,18 +96,14 @@ The dataset comes first: the shot can only show what the survey measured.
 - A legend crowding the frame edge: one corner block of three lines, inside the safe area.
 
 ## Demo film
-A 40 s guest-length proof on one real site (for example an old field system under a public forest, from an open
-national survey), the signatures spent in order. Render under `demo/` when built.
+Built: `demo/laser-scan.mp4`, 29.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.22.28. Each scene plays its own sample subject; a film on one real subject comes next.
 
-| Time | Shot | Signature | What lands |
-|---|---|---|---|
-| 0-6 s | Straight-down aerial photo of the forest; a scan line turns it to points; crane to oblique | photo-to-points | place and dataset in the corner |
-| 6-10 s | Low push over the canopy points, trees standing up | focus | point count |
-| 10-17 s | Cutting plane steps down by height, canopy lifting away layer by layer; half a second of air only | canopy-peel | "old field walls (traced)" |
-| 17-23 s | A front condenses the ground into lit stone; the walls light up one by one | condense | the count of fields |
-| 23-30 s | Plane across one wall bank; the profile glows red and its chart grows beside it | section-cut | bank height in metres |
-| 30-35 s | Rising pull-back over the whole survey, the unmeasured cloud dim | context | area in hectares |
-| 35-40 s | Slow orbit drift, wind in leaves returns | breath | credit line |
+- 0-4.8 s: point-sweep: point sweep, the library scene on its sample content.
+- 4.8-9.7 s: scan-measure: scan measure, the library scene on its sample content.
+- 9.7-14.8 s: photo-to-points (photo-to-points): what a photo misses: a site before a build, a real volume, a hidden slope.
+- 14.8-19.4 s: canopy-peel (canopy-peel): what lies under trees or soil: ruins, old roads, channels, landslide scars.
+- 19.4-24.3 s: condense (condense): measured data becoming a model: a cliff, a street, a building.
+- 24.3-29.8 s: section-cut (section-cut): a real height or depth: a levee, a bridge clearance, a road cut.
 
 ## Kit
 Kit: coming (templates/styles/laser-scan/kit/).

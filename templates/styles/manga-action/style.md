@@ -129,20 +129,14 @@ Topic → Facts → Story → Shots → **Images** → Voice → Soundtrack → 
 - A big line cut off at the panel edge, or a first frame half empty: measure lettering and fill the page.
 
 ## Demo film
-A 40 s piece on a student's first robot entering a school contest, the signatures spent in order. Render under
-`demo/` when built.
+Built: `demo/manga-action.mp4`, 29.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.22.28. Each scene plays its own sample subject; a film on one real subject comes next.
 
-| Time | Shot | Signature | What lands |
-|---|---|---|---|
-| 0-4 s | Title page: the student full figure holding the robot (red spot on its eye); pull back to page one | establish | the title, 140 px |
-| 4-9 s | Page pans left to right: wires, solder, the robot's arm moving | cause | a narration box, 44 px |
-| 9-13 s | One panel of the arm swinging splits 2, 4, 8 on the beat | panel-burst | the last cell's "VRRR" slams |
-| 13-17 s | Ready, action, close-up of the hand on the switch; the boil stops | anticipation-three | three heartbeats, then freeze |
-| 17-19 s | Crash push, inverted impact frame, the robot's eye lights red | punchline | "ఢాం" slammed by syllable |
-| 19-22 s | Wide quiet panel: the student alone in the hall, bare page | quiet-panel | half a second of silence |
-| 22-30 s | The team's panels; gutters shrink until it is one double-page picture | spread-merge | the result, slammed on the downbeat |
-| 30-36 s | Two panels, the robot before and after the fix, one thing changed | compare | held 1.5 s each |
-| 36-40 s | Pull back past the page to the desk; last panel left with a dashed border | context | "to be continued" box |
+- 0-4.3 s: speed-lines-hit: speed lines hit, the library scene on its sample content.
+- 4.3-9.7 s: panel-page: panel page, the library scene on its sample content.
+- 9.7-14.8 s: panel-burst (panel-burst): a fast motion taken apart, many options at once, growth.
+- 14.8-19.4 s: anticipation-three (anticipation-three): the second before a decision or a launch.
+- 19.4-24.3 s: spread-merge (spread-merge): the moment everything comes together: the team assembled, the answer, the climax.
+- 24.3-29.8 s: quiet-panel (quiet-panel): the breath after the biggest hit, the moment after a decision.
 
 ## Kit
 Kit: coming (templates/styles/manga-action/kit/).

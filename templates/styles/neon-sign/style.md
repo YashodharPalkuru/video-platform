@@ -91,18 +91,14 @@ Strikes land on the music grid, so the soundtrack's beats are placed before the 
 - A dim, small sub line under a bright headline: light it at full and bend it at 48 px or more, or drop it.
 
 ## Demo film
-A 42 s piece on the stations of a city's first metro line and the night its power failed. Render under `demo/` when
-built.
+Built: `demo/neon-sign.mp4`, 32.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.22.28. Each scene plays its own sample subject; a film on one real subject comes next.
 
-| Time | Shot | Signature | What lands |
-|---|---|---|---|
-| 0-4 s | Macro on cold glass; it strikes on the downbeat; pull back to the line's name sign and its puddle | establish | title sign held 2 s |
-| 4-12 s | Track along the facade: six station signs strike one per beat, rising notes | strike-in-sequence | the full row held lit 2 s |
-| 12-18 s | One board: the train outline in blue (running) and red (stopped) swaps on the beat | two-circuits | ends on "stopped", held 2 s |
-| 18-22 s | Puddle reflection, tilt up to the date sign | reveal | the date held 2 s |
-| 22-29 s | The line's sign held; music drops out; crack, ting, glow drains section by section | crack-and-drain | one stub left, held 1.5 s |
-| 29-33 s | Whip to the sign with the hours the city was dark | punchline | the number strikes, held 2 s |
-| 33-42 s | Signs go off one by one; only the cyan "back on" sign stays, still in the puddle | one-sign-left | hum and rain, held 2.5 s |
+- 0-4.3 s: neon-title: neon title, the library scene on its sample content.
+- 4.3-8.7 s: neon-wires: neon wires, the library scene on its sample content.
+- 8.7-14.3 s: strike-in-sequence (strike-in-sequence): a route, a list of places, a team, the steps of a timeline.
+- 14.3-19.9 s: crack-and-drain (crack-and-drain): a mistake, damage, a loss, a resource running out.
+- 19.9-26.3 s: two-circuits (two-circuits): before and after, on and off, two states of one thing.
+- 26.3-32.8 s: one-sign-left (one-sign-left): the single message to remember, an end card.
 
 ## Kit
 Kit: coming (templates/styles/neon-sign/kit/)
