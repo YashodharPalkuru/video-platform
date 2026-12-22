@@ -93,12 +93,13 @@ Facts → **Heat model** → Shot line → Voice → **Scene** → Build → Rev
 - Thin hot features vanish at distance: frame closer, or read them with a box maximum.
 
 ## Demo film
-Built: `demo/heat-vision.mp4`, 10.3 s, the two library scenes: one machine in heat, then two loads on one scale. Rendered by design-studio ShowcaseStyleDemo on kit 0.22.28.
+Built: `demo/heat-vision.mp4`, 15.7 s, the three library scenes in story order: see it plainly, see its heat, then measure two. Rendered by design-studio ShowcaseStyleDemo on kit 0.22.32.
 
-- 0-5.2 s: heat-reveal: a laptop under load in thermal colour, the scale bar on the right; CPU, charger and battery readings land one by one and the camera leans in on the hottest.
-- 5.2-10.3 s: heat-compare (same-scale): the same phone idle and gaming, side by side on one scale; spot readings land in each and the difference lands between them, +48 °C.
+- 0-5.3 s: scan-to-heat (scan-to-heat): a laptop as the eye sees it; a scan line with a white edge crosses and leaves its heat behind; the scale slides in and the CPU reading lands at 92 °C.
+- 5.3-10.2 s: heat-reveal: the same laptop under load, CPU, battery and charger read one by one, the camera leaning in on the hottest.
+- 10.2-15.7 s: heat-compare (same-scale): the same phone idle and gaming on one scale; spot readings in each and the difference between them, +48 °C.
 
-Still to film: a 30-60 s piece on one real subject that spends the other signatures, once the library has a scene for each.
+Still to film: a 30-60 s piece on one real subject that also spends the other two signatures, once the library has a scene for each.
 
 ## Kit
 Kit: coming (templates/styles/heat-vision/kit/).
