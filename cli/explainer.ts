@@ -56,6 +56,8 @@ import {pythonCmd, venvPython} from '../src/host/os';
 import {analyseBeats} from '../src/beats/run';
 import {snapCuts, onBeatShare, type BeatGrid} from '../src/beats/grid';
 import {agentBin} from '../src/agents/setup';
+import {parseModelRef, type AgentId} from '../src/agents';
+import {agentOnce} from '../src/studio/onboard';
 import {platformRoot} from '../src/scaffold/channel';
 import {browserReady, ensureScenes, libraryEntry, linkSceneMedia, scenesDir} from '../src/scaffold/scenes';
 import {RUNTIME_MARK} from '../src/store/runtime';
@@ -481,6 +483,8 @@ switch (sub) {
     }
     console.log(`${count} frames (one every ${every} s), ${sheets.length} sheets -> ${dir}`);
     const narration = s.shots.map((x) => x.line.trim()).join(' ');
+    // The auditors run on Setup's critic agent. On Claude: the plan's default model, with ffmpeg for extra frames, as always.
+    const critic = (ch as {explainer?: {critic?: string}}).explainer?.critic, on = parseModelRef(critic).agent;
     const bin = agentBin('claude', resolve('..'));
     const t0 = Date.now();
     const runs = await Promise.all(Array.from({length: panel}, (_, i) => {
@@ -488,6 +492,8 @@ switch (sub) {
       const brief = auditorBrief({seconds, every, frames, count, sheets, video: f.video, scratch, narration, round, earlier: round > 1 ? 'yes' : undefined});
       writeFileSync(join(dir, `brief-${id}.md`), brief);
       console.log(`  auditor ${id}: looking…`);
+      if (on !== 'claude') return agentOnce({bin, model: critic, binFor: (x: AgentId) => agentBin(x, resolve('..')), step: `auditor ${id}`, slug}, brief, dir, [dir], 20 * 60_000)
+        .then((text) => ({id, ok: true, text}), (e: Error) => ({id, ok: false, text: e.message}));
       return new Promise<{id: string; ok: boolean; text: string}>((ok) => {
         const p = spawn(bin, ['-p', brief, '--output-format', 'text', '--allowedTools', 'Read,Glob,Bash(ffmpeg:*),Bash(ffprobe:*)', '--add-dir', dir], {cwd: dir, env: claudeEnv(process.env)});
         let out = '', err = '';
@@ -511,7 +517,7 @@ switch (sub) {
     const loop: AuditLoop = existsSync(loopF) ? readJson(loopF) : {loops: 0, round, phase: 'done', rounds: [], at: new Date().toISOString()};
     loop.rounds = [...loop.rounds.filter((r) => r.round !== round), summary].sort((a, b) => a.round - b.round);
     writeFileSync(loopF, JSON.stringify(loop, null, 1) + '\n');
-    appendCostEntry(ledger, {at: new Date().toISOString(), provider: 'claude-plan', kind: 'audit', slug, lang, scene: `audit round ${round}`, seconds: Math.round((Date.now() - t0) / 1000), usd: 0});
+    appendCostEntry(ledger, {at: new Date().toISOString(), provider: `${on}-plan`, kind: 'audit', slug, lang, scene: `audit round ${round}`, seconds: Math.round((Date.now() - t0) / 1000), usd: 0});
     console.log(`ok round ${round}: ${good.length} reports, overall ${summary.overall ?? '?'} (median)${Object.entries(scores).filter(([k]) => k !== 'overall').map(([k, v]) => `, ${k} ${v}`).join('')}`);
     break;
   }

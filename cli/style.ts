@@ -129,7 +129,7 @@ async function add(src: string) {
 
   // 6. Claude writes the guide; the video goes.
   console.log('Claude is studying the sheets and the transcript…');
-  const answer = await claudeOnce(claude(), styleGuidePrompt({dir, title: info.title ?? id, url: isUrl ? src : undefined, channel: info.channel ?? info.uploader, seconds: dur,
+  const answer = await claudeOnce({...claude(), step: 'style guide'}, styleGuidePrompt({dir, title: info.title ?? id, url: isUrl ? src : undefined, channel: info.channel ?? info.uploader, seconds: dur,
     sheets: sheets.map((x) => `${x} (frames every ${every} s)`), transcript: !!transcript, measures, deep}), ROOT, [dir]).catch((e) => die((e as Error).message));
   const link = info.webpage_url ?? (isUrl ? src : '');
   writeFileSync(join(dir, 'style.md'), `# Style guide: ${info.title ?? id}\n\n${link ? `${link}\n\n` : ''}${markdownFrom(answer)}\n`);

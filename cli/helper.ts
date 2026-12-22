@@ -37,7 +37,7 @@ const vdir = join(ROOT, ch.paths.videos, slug);
 if (out && relative(vdir, resolve(vdir, out)).startsWith('..')) die('--out: a file inside the video folder');
 let got: StreamEvent | undefined;
 console.error(`${job} helper on ${adapter(ref.agent).label}${ref.model ? ` ${ref.model}` : ''}…`);
-const answer = await agentOnce({bin: cl.bin ?? 'claude', promptsFlag: cl.promptsFlag, model: value, binFor: (id: AgentId) => agentBin(id, ws)},
+const answer = await agentOnce({step: `helper ${job}`, slug, bin: cl.bin ?? 'claude', promptsFlag: cl.promptsFlag, model: value, binFor: (id: AgentId) => agentBin(id, ws)},
   helperPrompt({job: job as HelperJob, slug, videosDir: ch.paths.videos, platform: PLATFORM, ask}), ROOT, [PLATFORM], 15 * 60_000,
   {research: job === 'research', onResult: (x) => { got = x; }}).catch((err) => die((err as Error).message));
 

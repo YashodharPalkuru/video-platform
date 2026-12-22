@@ -7,15 +7,18 @@
 import {spawn} from 'node:child_process';
 import {existsSync, readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {adapter, parseModelRef, type AgentId, type StreamEvent} from '../agents';
+import {adapter, parseModelRef, priceFor, tokensUsd, type AgentId, type StreamEvent} from '../agents';
 import {agentBin} from '../agents/setup';
 import {stopTree} from '../host/os';
+import {recordRun} from './run-trace';
 
 /**
  * Which agent answers a one-off job, and how to start it. `model` is a Setup value: "opus" (Claude), "codex:gpt-6.2",
  * "agy" (that agent's own default). `bin` is Claude's binary; other agents come from `binFor` (default: agentBin).
  */
-export type AgentRunner = {bin: string; promptsFlag?: boolean; model?: string; binFor?: (id: AgentId) => string};
+export type AgentRunner = {bin: string; promptsFlag?: boolean; model?: string; binFor?: (id: AgentId) => string;
+  /** What the ask is for, and for which video, in the channel's list of runs (`vp harness runs`). */
+  step?: string; slug?: string};
 /** @deprecated name kept for callers: any agent, not only Claude. */
 export type ClaudeRun = AgentRunner;
 
@@ -28,9 +31,19 @@ export const AGENT_RUN_ENV = {VP_AGENT_RUN: '1'};
  */
 export const agentOnce = (run: AgentRunner, prompt: string, cwd: string, addDirs: string[] = [], timeoutMs = 6 * 60_000,
   opts: {research?: boolean; onResult?: (e: StreamEvent) => void} = {}) =>
-  new Promise<string>((resolve, reject) => {
+  new Promise<string>((done, fail) => {
     const ref = parseModelRef(run.model);
     const ag = adapter(ref.agent);
+    const startedAt = new Date().toISOString();
+    let seen: StreamEvent = {}, model = ref.model;
+    const record = (ok: boolean, note?: string) => {
+      const m = seen.model ?? seen.models?.[0] ?? model, price = priceFor(m);
+      const usd = seen.costUsd ?? (seen.tokens && price ? tokensUsd(seen.tokens, price) : undefined);
+      recordRun(cwd, {engine: ag.id, step: run.step ?? 'one-off ask', ...(run.slug ? {slug: run.slug} : {}), startedAt, ok, ...(note ? {note} : {}),
+        ...(seen.tokens ? {usage: {...(m ? {model: m} : {}), ...(seen.session ? {session: seen.session} : {}), tokens: seen.tokens, ...(usd !== undefined ? {usd} : {})}} : {})});
+    };
+    const resolve = (s: string) => { record(true); done(s); };
+    const reject = (e: Error) => { record(false, e.message); fail(e); };
     const bin = ag.id === 'claude' ? run.bin : (run.binFor ?? ((id: AgentId) => agentBin(id)))(ag.id);
     const args = ag.args({prompt, addDirs, readOnly: true, promptsFlag: !!run.promptsFlag, ...(opts.research ? {research: true, web: true} : {}), ...(ref.model ? {model: ref.model} : {})});
     // stdin closed for every agent: Antigravity's -p can print nothing with an open stdin pipe (src/agents/google.ts).
@@ -40,6 +53,8 @@ export const agentOnce = (run: AgentRunner, prompt: string, cwd: string, addDirs
     const t = setTimeout(() => { timedOut = true; stopTree(child, 'SIGINT'); setTimeout(() => stopTree(child, 'SIGKILL'), 3000).unref(); }, timeoutMs);
     const take = (l: string) => {
       const e = read(l);
+      if (e.model) model = e.model;
+      if (e.session || e.tokens) seen = {...seen, ...e};
       const bad = e.log?.split('\n').filter((x) => x.startsWith('✗ ')).at(-1);
       if (bad) why = bad.slice(2);
       if (e.result !== undefined || e.error) { if (e.result !== undefined) result = e.result; failed = failed || !!e.error; opts.onResult?.(e); }

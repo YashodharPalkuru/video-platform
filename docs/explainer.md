@@ -74,7 +74,7 @@ explainer:
   voice: {id: nPczCjzI2devNBz1zQrb, name: Brian}   # optional: the channel's narrator
   # harness:          # off when absent (Setup › Models › Harness)
   #   lead: true      # the lead gets the harness tools too
-  #   steps: [facts, story, shots]
+  #   steps: [facts, story, shots, look, scenes, review, publish, shorts]   # topic too, for channels that ask for ideas
 ```
 
 **Harness.** With `harness` set, the lead hands the steps listed there to the studio as a run block
@@ -82,7 +82,15 @@ explainer:
 (`packages/harness`, part of this repo) on the video's own lead (`harness run <step> <slug> --engine … --picks owner`). The harness writes the options
 (`facts.md`, `story-drafts.md`, `shots-drafts.json`, with a recommendation in `notes.md`) and never the picked file. The
 lead then shows them as a pick, writes `story.md` or `shots.json` from the owner's pick, and runs the shot check. If a
-run fails, the lead does the step itself.
+run fails, the lead does the step itself. The other steps work the same way: `topic-drafts.md`, `look-drafts.json` (prompts;
+the lead paints), `scenes-drafts.md` (a plan before any scene code), `review-drafts.md` (after each final build: `vp qa` and
+the contact sheet, at most 3 fixes), `publish-drafts.md` and `shorts-drafts.json`.
+
+**One list of runs.** With `harness` set, `vp harness runs` also lists every job the studio starts (voice, images, builds,
+scenes, Shorts, audit, uploads: result, time, what a paid provider charged) and every one-off AI call (video names, ideas,
+style guides, channel instructions, the helpers: model, tokens, cost). Only the facts of a run are kept, never the prompt or
+the answer (`src/studio/run-trace.ts`). Paid and outward jobs still start only on the owner's click. The blind audit runs on
+the agent Setup names as the critic.
 
 With `lead: true` every video's lead also gets the harness tools, added to its own (`harness attach` gives the flags:
 Claude `--mcp-config`, Codex `-c mcp_servers.vp.*`, Antigravity `.agents/mcp_config.json`, kept out of git with

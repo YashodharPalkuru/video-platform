@@ -88,7 +88,7 @@ export const scout = async (root: string, ch: Channel, run: ClaudeRun, o: {ifDue
     let cost: {usd?: number; session?: string; models?: string[]; tokens?: ReturnType<typeof zeroTokens>} = {};
     let answer: string;
     try {
-      answer = await claudeOnce({...run, model}, scoutPrompt(m), root, [], 15 * 60_000,
+      answer = await claudeOnce({...run, model, step: 'idea scout'}, scoutPrompt(m), root, [], 15 * 60_000,
         {research: true, onResult: (e) => { cost = {usd: e.costUsd, session: e.session, models: e.models, tokens: e.tokens}; }});
     } catch (e) {
       const f = readIdeas(root);

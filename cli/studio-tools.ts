@@ -12,6 +12,7 @@ import type {Channel} from '../src/schema/channel';
 import type {ToolJob} from '../src/studio/api-types';
 import {writeJson} from '../src/studio/json';
 import {stopTree} from '../src/host/os';
+import {chargesSince, recordRun} from '../src/studio/run-trace';
 
 type Rec = Omit<ToolJob, 'log'> & {channel: string; args: string[];
   /** Set when the studio restarted under it (a deploy, a crash): resumedAs names the job that carried it on. */
@@ -92,6 +93,12 @@ export class Tools {
       const stopped = this.stopping.delete(id);
       const done: Rec = {...rec, status: stopped ? 'stopped' : code === 0 ? 'done' : 'failed', code, endedAt: new Date().toISOString()};
       writeJson(f, done);
+      // In the harness's list of runs too; a harness step writes its own trace.
+      if (o.args[0] !== 'harness-step') {
+        const paid = chargesSince(o.root, o.ch.paths.ledger, rec.startedAt!, o.slug);
+        recordRun(o.root, {engine: 'studio', step: o.label, slug: o.slug, startedAt: rec.startedAt!, endedAt: done.endedAt, ok: code === 0 && !stopped,
+          note: [stopped ? 'stopped by the owner' : code === 0 ? '' : `exit ${code}`, paid.length ? `charged: ${paid.join(', ')}` : ''].filter(Boolean).join('; ')});
+      }
       const j = this.read(o.root, o.ch, id);
       if (j) this.o.onDone?.(j, o.root, o.ch);
     });
