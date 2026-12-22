@@ -140,7 +140,7 @@ test('spec vs proof: signatures no clip or demo shot shows lose proof points and
   assert.deepEqual(unprovenSignatures(input({spec})), ['flood-rings']);
   assert.ok(cat(a, 'proof').fixes.some((f) => /1 of 3 signatures/.test(f) && /flood-rings/.test(f)));
   assert.ok(cat(a, 'proof').fixes.some((f) => /No demo film/.test(f)));
-  const written = `${MD}\n## Demo film\n${'A 30 s film. '.repeat(20)}At 4 s the seal stamp lands; at 8 s the long pan starts; at 12 s the flood rings print, one a second.\n`;
+  const written = `${MD}\n## Demo film\n${'A 30 s film. '.repeat(20)}At 4 s the seal stamp lands; at 8 s the long pan starts; at 12 s long-pan: the flood rings print, one a second.\n`;
   // A written shot list proves nothing until the film is rendered: partial credit only.
   assert.deepEqual(unprovenSignatures(input({spec, md: written})), ['flood-rings']);
   assert.deepEqual(plannedSignatures(input({spec, md: written})), ['flood-rings']);
@@ -150,6 +150,18 @@ test('spec vs proof: signatures no clip or demo shot shows lose proof points and
   assert.ok(cat(plan, 'proof').fixes.some((f) => /plan only/.test(f)));
   assert.ok(cat(plan, 'proof').score > cat(a, 'proof').score, 'a plan earns a little more than nothing');
   assert.deepEqual(unprovenSignatures(input({spec, md: written, files: [...FILES, 'demo/river.mp4']})), []);
+});
+
+test('a rendered demo film proves a signature only on a timed shot that plays a library scene', () => {
+  const sig = {id: 'flood-rings', fits: 'a river flooding year after year', intents: ['compare' as const], how: 'rings print one by one'};
+  const spec = full({signatures: [...full().signatures, sig], library: {style: 'x', scenes: ['river-pan']}});
+  const files = [...FILES, 'previews/river-pan.mp4', 'demo/river.mp4'];
+  const film = (body: string) => `${MD}\n## Demo film\nBuilt: demo/river.mp4, 20 s. ${'A real river. '.repeat(15)}\n${body}\n`;
+  // Named only in prose, or on a shot that plays no scene: not proven.
+  assert.ok(unprovenSignatures(input({spec, files, md: film('Still to film: the flood rings, once a scene draws them.')})).includes('flood-rings'));
+  assert.ok(unprovenSignatures(input({spec, files, md: film('- 0-6 s: flood-rings: rings print one a second')})).includes('flood-rings'));
+  // The shot names the scene it plays: proven.
+  assert.ok(!unprovenSignatures(input({spec, files, md: film('- 0-6 s: river-pan (flood-rings): rings print one a second')})).includes('flood-rings'));
 });
 
 test('depth names camera answers with no number, untimed signatures and pitfalls with no fix', () => {

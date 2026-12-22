@@ -48,7 +48,9 @@ style serves it. Work in the platform repo (the folder with `templates/styles/`)
 - **Proof**: `preview` (a 5 s loop and a poster in the folder), a clip per library scene in `previews/`, and a
   **rendered** 30-60 s demo film (`demo/<id>.mp4`) whose shot list in style.md `## Demo film` gives every shot a time
   and spends every signature by name. A signature counts as shown only by a clip named after it or by the rendered
-  film; a shot list with nothing rendered is a plan and earns a quarter of the credit.
+  film, on a timed shot line that also names the library scene it plays (`- 5-11 s: radar-find (sweep-reveal): ...`);
+  a signature named only in prose ("still to film") proves nothing. A shot list with nothing rendered is a plan and
+  earns a quarter of the credit.
 - **Hero subject**: the real object, person or place the demo film (and a video) centres on. Never a placeholder box:
   a placeholder caps the look review's hero score.
 - **Depth** (precise enough to direct from): camera answers with a number or limit and what the move expresses

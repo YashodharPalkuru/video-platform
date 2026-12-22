@@ -92,5 +92,5 @@ Kit: coming (templates/styles/blueprint-cutaway/kit/).
 An electric kettle, 18 s, one object on drafting paper throughout. Rendered with sound under demo/blueprint-cutaway.mp4 (built from the kit's ShowcaseStyleDemo story).
 
 - 0-5.3 s: spec-sheet: four parts lifted apart bottom to top, lid, body, element, base
-- 5.3-11.7 s: section-sweep: the kettle is cut in half and the one-colour-path runs from the power contact to the heating coil and the water
+- 5.3-11.7 s: cutaway-callouts (section-sweep, one-colour-path): the kettle is cut in half and the one-colour-path runs from the power contact to the heating coil and the water
 - 11.7-18.2 s: ruler-at-scale: kettle 240 mm and mug 95 mm at one scale, 2.5x as tall
