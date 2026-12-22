@@ -1,0 +1,7 @@
+*
+!package.json
+!package-lock.json
+!packages/harness/package.json
+!packages/harness/cli
+!packages/harness/src
+!packages/harness/docker/worker.mjs

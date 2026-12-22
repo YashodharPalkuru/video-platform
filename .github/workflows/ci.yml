@@ -24,6 +24,65 @@ jobs:
       - name: Packed tarball runs without a TypeScript loader
         run: npm run check:pack
 
+  # The agent harness (packages/harness): its tests against DynamoDB Local and a local S3, and its owner commands.
+  harness:
+    runs-on: ubuntu-latest
+    services:
+      dynamodb:
+        image: amazon/dynamodb-local:latest
+        ports: ['8000:8000']
+    env:
+      HARNESS_TEST_DYNAMO: http://127.0.0.1:8000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Local S3 (s3rver) for the blob tests
+        run: |
+          mkdir -p /tmp/s3rv && cd /tmp/s3rv && npm init -y > /dev/null && npm i --no-audit --no-fund s3rver@3.7.1 > /dev/null
+          node -e "new (require('s3rver'))({port: 4569, address: '127.0.0.1', silent: true, directory: '/tmp/s3rv/data', configureBuckets: [{name: 'harness-test'}]}).run().then(() => console.log('s3rver up'))" &
+          for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:4569 && break; sleep 1; done
+      - run: npm run test:harness
+        env:
+          HARNESS_TEST_S3: http://127.0.0.1:4569
+      - name: The CLI starts and every step builds a command line
+        working-directory: packages/harness
+        run: |
+          node ../../cli/vp.mjs harness help
+          for e in claude codex agy; do node cli/harness.mjs run smoke demo --engine $e --channel test/fixtures/channel --dry > /dev/null; done
+          node cli/harness.mjs policy voice x --final --confirm | grep -q '^paid'
+      - name: Owner commands against DynamoDB Local
+        working-directory: packages/harness
+        env:
+          HARNESS_STORE: dynamo:ci-harness@ap-south-1
+          HARNESS_DYNAMO_ENDPOINT: http://127.0.0.1:8000
+          AWS_ACCESS_KEY_ID: local
+          AWS_SECRET_ACCESS_KEY: local
+        run: |
+          ch=test/fixtures/channel; vp="node test/fixtures/fake-vp.mjs"
+          node cli/harness.mjs store init --channel $ch
+          node cli/harness.mjs jobs add render demo --channel $ch
+          node cli/harness.mjs jobs work --once --channel $ch --vp "$vp" | grep -q '1 job(s) run'
+          node cli/harness.mjs memory add "Labels at least 80 px" --source owner --channel $ch
+          node cli/harness.mjs memory --channel $ch | grep -q active
+
+  # The harness's cloud worker image (packages/harness/docs/cloud.md), built on the platform's own worker image.
+  harness-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t vp-worker worker
+      - run: docker build -f packages/harness/docker/Dockerfile --build-arg BASE=vp-worker -t harness-worker .
+      - name: The image starts, has its tools, and refuses to run without settings
+        run: |
+          docker run --rm --entrypoint node harness-worker /harness/packages/harness/cli/harness.mjs help | grep -q 'jobs work'
+          docker run --rm --entrypoint sh harness-worker -c 'ffmpeg -version > /dev/null && git --version'
+          set +e; docker run --rm harness-worker 2> err.txt; code=$?; set -e
+          cat err.txt; test $code -eq 2 && grep -q 'CHANNEL_REPO is not set' err.txt
+
   # The studio server on Windows (docs/devices.md): same tests, plus the Windows-only ones (Windows voices, paths)
   # and a real start of `vp studio` that serves the installable app.
   windows:

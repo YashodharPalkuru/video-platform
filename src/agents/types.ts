@@ -42,7 +42,7 @@ export type AgentRun = {
   research?: boolean;
   /** Commands may reach the network (package installs for scenes): Codex's sandbox blocks it unless asked. */
   network?: boolean;
-  /** Extra tools from an MCP server (studio-harness `harness attach`): flags placed before the prompt, Claude's extra
+  /** Extra tools from an MCP server (packages/harness, `harness attach`): flags placed before the prompt, Claude's extra
       allowed tools, agy's extra allow rules. The run keeps its own tools. */
   mcp?: McpAttach;
 };

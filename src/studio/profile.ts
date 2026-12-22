@@ -130,8 +130,8 @@ export const writeModels = (root: string, m: Models): string[] => {
   for (const k of ['chat', 'research', 'story', 'critic', 'images'] as const) put(d, ['explainer', k], r.data[k]);
   if (r.data.quick) put(d, ['explainer', 'quick'], r.data.quick); else if (d.hasIn(['explainer', 'quick'])) { d.deleteIn(['explainer', 'quick']); changed = true; }
   if (r.data.voice) { put(d, ['explainer', 'voice', 'id'], r.data.voice.id); put(d, ['explainer', 'voice', 'name'], r.data.voice.name); } else if (d.hasIn(['explainer', 'voice'])) { d.deleteIn(['explainer', 'voice']); changed = true; }
-  // The harness trial changes only when the save names it: an object turns it on, null turns it off.
-  if (r.data.harness) put(d, ['explainer', 'harness'], r.data.harness); else if (m.harness === null && d.hasIn(['explainer', 'harness'])) { d.deleteIn(['explainer', 'harness']); changed = true; }
+  // The harness changes only when the save names it: an object turns it on, null turns it off.
+  if (r.data.harness) { put(d, ['explainer', 'harness'], r.data.harness); if (!r.data.harness.cmd && d.hasIn(['explainer', 'harness', 'cmd'])) { d.deleteIn(['explainer', 'harness', 'cmd']); changed = true; } } else if (m.harness === null && d.hasIn(['explainer', 'harness'])) { d.deleteIn(['explainer', 'harness']); changed = true; }
   const ok = Channel.safeParse(d.toJS());
   if (!ok.success) return ok.error.issues.map((i) => `${i.path.join('.') || 'channel'}: ${i.message}`);
   if (changed) writeFileSync(channelFile(root), d.toString({flowCollectionPadding: false}));

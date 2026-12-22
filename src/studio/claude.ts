@@ -34,7 +34,7 @@ export type ClaudeArgsInput = {prompt: string; stdin?: boolean; addDirs: string[
   research?: boolean;
   /** Only what the studio passes: no user settings (their plugins, hooks), no MCP servers from config files (channel.yaml agents.isolate). */
   isolate?: boolean;
-  /** Extra MCP tools (studio-harness): its flags, and its tools joined to --allowedTools. */
+  /** Extra MCP tools (the harness): its flags, and its tools joined to --allowedTools. */
   mcp?: {args: string[]; allowedTools: string[]}};
 export const claudeArgs = (i: ClaudeArgsInput) => [
   // stdin: the owner's messages arrive as stream-json lines, so a message sent while Claude works joins the same answer.

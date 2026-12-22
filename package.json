@@ -2,6 +2,9 @@
   "name": "@studio/video-platform",
   "version": "0.8.0",
   "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
   "description": "Channel-agnostic YouTube video pipeline: storyboard engine, vp CLI, voice providers, credit gates. Channels plug in with channel.yaml and a component registry.",
   "repository": {
     "type": "git",
@@ -64,7 +67,8 @@
     "prepack": "node scripts/build.mjs",
     "check:pack": "node scripts/check-pack.mjs",
     "test": "tsx --test src/engine/*.test.ts src/schema/*.test.ts test/*.test.ts",
-    "typecheck": "tsc -p .",
+    "test:harness": "npm test -w @studio/harness",
+    "typecheck": "tsc -p . && npm run typecheck -w @studio/harness",
     "modules": "tsx scripts/modules.ts",
     "vp": "node cli/vp.mjs",
     "studio:build": "npm --prefix studio-ui install --no-audit --no-fund && npm --prefix studio-ui run build",
