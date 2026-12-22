@@ -60,6 +60,7 @@ import {agentBin} from '../src/agents/setup';
 import {parseModelRef, type AgentId} from '../src/agents';
 import {agentOnce} from '../src/studio/onboard';
 import {endCardSeconds} from '../src/explainer/config';
+import {masterInPlace} from '../src/explainer/master';
 import {platformRoot} from '../src/scaffold/channel';
 import {browserReady, ensureScenes, kitMissing, libraryEntry, linkSceneMedia, scenesDir} from '../src/scaffold/scenes';
 import {RUNTIME_MARK} from '../src/store/runtime';
@@ -312,6 +313,7 @@ switch (sub) {
     const cuts = beatCuts(s);
     const t0 = Date.now();
     py(['build', '--dir', f.dir, '--out', out, ...(cuts ? ['--cuts', cuts] : []), '--end-card', String(flag('no-end-card') ? 0 : endCard()), ...(flag('draft') ? ['--draft'] : ['--srt', f.captions]), ...(music ? ['--music', music] : []), ...(whoosh ? ['--whoosh', whoosh] : [])]);
+    if (!flag('draft')) console.log(masterInPlace(out, join(platformRoot(), 'cli', 'vp.mjs')));
     appendCostEntry(ledger, {at: new Date().toISOString(), provider: 'render', kind: 'render', slug, lang, scene: flag('draft') ? 'draft' : 'final', seconds: Math.round((Date.now() - t0) / 1000)});
     if (!flag('draft')) py(['sheet', '--dir', f.dir, '--out', f.sheet, '--end-card', String(flag('no-end-card') ? 0 : endCard())]);
     break;
@@ -324,6 +326,7 @@ switch (sub) {
     const tmp = `${f.video}.with-card.mp4`;
     py(['endcard', '--dir', f.dir, '--in', f.video, '--out', tmp, '--end-card', String(endCard()), ...(music ? ['--music', music] : []), ...(whoosh ? ['--whoosh', whoosh] : [])]);
     renameSync(tmp, f.video);
+    console.log(masterInPlace(f.video, join(platformRoot(), 'cli', 'vp.mjs')));
     py(['sheet', '--dir', f.dir, '--out', f.sheet, '--end-card', String(endCard())]);
     break;
   }

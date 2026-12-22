@@ -97,6 +97,8 @@ let LISTEN_PORT = PORT;
 /** This package's root (works from cli/ in the repo and dist/cli/ in the published package). */
 const PKG = [fileURLToPath(new URL('..', import.meta.url)), fileURLToPath(new URL('../..', import.meta.url))].find((d) => existsSync(join(d, 'cli', 'vp.mjs')))!;
 const UI = [join(PKG, 'studio-ui', 'dist')].find((d) => existsSync(join(d, 'index.html')));
+/** The page's script name (hashed per build): a page left open over an update sees that it is an old one. */
+const uiBuild = () => { try { return readFileSync(join(UI!, 'index.html'), 'utf8').match(/assets\/(index-[\w-]+\.js)/)?.[1]; } catch { return undefined; } };
 
 const loadWs = (): {dir: string; ws: Workspace; lone: boolean} => {
   const w = loadWorkspace(DIR);
@@ -443,6 +445,11 @@ const pickedVoice = (root: string, f: ReturnType<typeof files>) => {
   return typeof id === 'string' && /^[A-Za-z0-9]{10,40}$/.test(id) ? {name: String(p?.title ?? 'the same voice'), id} : undefined;
 };
 const FULL = 60_000;
+/** The free draft voice is for testing: a video or Short spoken by it must not reach YouTube by a stray click. */
+const uploadBlocked = (root: string, f: ReturnType<typeof files>) => {
+  const v = readJson(at(root, f.voiceJson))?.voice;
+  return v === DRAFT_VOICE || (typeof v === 'string' && v.startsWith('draft:')) ? 'Spoken by the free draft voice, which is for testing. Make the full voice and build again, then upload.' : undefined;
+};
 /** The Voice pick's free option: the Mac's own voice (vp explainer voice --draft), for testing only. */
 const DRAFT_VOICE = 'mac-draft';
 /** The long steps the studio runs as jobs: the owner's buttons and Claude's run blocks. */
@@ -586,6 +593,7 @@ const videoView = (channel: string, root: string, ch: Channel, slug: string): Vi
   const dropped = readDropped(at(root, f.dir)), markedDone = readDone(at(root, f.dir));
   return {
     ...(dropped ? {dropped} : {}), ...(markedDone ? {markedDone} : {}),
+    ...(uploadBlocked(root, f) ? {uploadBlocked: uploadBlocked(root, f)} : {}),
     ...(() => { const v = pickedVoice(root, f); return v && existsSync(at(root, f.shots)) ? {voice: v} : {}; })(),
     slug, title: videoTitle(at(root, f.dir), slug), steps: withRunning(holdAt(railOf(root, ch, slug), chatStepOf(chatState.messages)), tools.list(root, ch, slug)), chat: chatState,
     jobs: tools.list(root, ch, slug), busy: chat.busy(c),
@@ -731,6 +739,8 @@ const publish = async (c: Ctx, msgId: string, blockIndex: number, body: {title: 
   }
   const f = files(c.root, c.ch, c.slug);
   if (!existsSync(at(c.root, f.video))) throw new HttpError(409, 'build the final video first');
+  const draftVoice = uploadBlocked(c.root, f);
+  if (draftVoice) throw new HttpError(409, draftVoice);
   const title = String(body.title ?? '').trim(), description = String(body.description ?? '').trim();
   if (!title || title.length > 100) throw new HttpError(400, 'a title of 1-100 characters');
   needYoutube(c.ch);
@@ -796,7 +806,7 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
         catch (e) { return {id: c.id, name: c.id, error: (e as Error).message, videos: []}; }
       }),
       claude: st.available ? {available: true, version: st.version, auth: st.signedIn ? st.auth : 'not signed in: see Setup', note: st.note} : {available: false, note: 'Claude Code not found: see Setup'},
-      client: {remote: client.remote, who: client.who, os: process.platform},
+      client: {remote: client.remote, who: client.who, os: process.platform}, build: uiBuild(),
     });
   }
   if (parts[1] === 'remote' && req.method === 'GET') return send(res, 200, remoteView(client.remote));
@@ -1347,6 +1357,8 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
           const cut = (readJson(at(root, f.cuts))?.cuts ?? []).find((x: {id: string}) => String(x.id) === id);
           if (!cut || !existsSync(at(root, f.short(id)))) throw new HttpError(404, 'no such Short (cut it first)');
           if (cut.uploaded) throw new HttpError(409, `Short ${id} is already on YouTube (${cut.uploaded})`);
+          const draftVoice = uploadBlocked(root, f);
+          if (draftVoice) throw new HttpError(409, draftVoice);
           const shortRec = readJson(join(root, ch.paths.videos, slug, 'publish', `youtube-short-${id}.json`));
           if (Object.values(shortRec?.uploads ?? {}).some((u) => (u as {videoId?: string}).videoId)) throw new HttpError(409, `Short ${id} is already on YouTube`);
           if (tools.list(root, ch, slug).some((j) => j.label === `Upload Short ${id}` && (j.status === 'done' || j.status === 'running' || j.status === 'queued'))) throw new HttpError(409, `Short ${id} was already sent to YouTube`);
