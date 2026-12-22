@@ -9,6 +9,7 @@
 import {spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync} from 'node:fs';
 import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 
 const need = (k) => process.env[k] || (console.error(`worker: ${k} is not set`), process.exit(2));
 const repo = need('CHANNEL_REPO');
@@ -35,7 +36,7 @@ const vp = existsSync(join(dir, 'node_modules', '.bin', 'vp')) ? join(dir, 'node
 const env = {...process.env};
 delete env.GITHUB_TOKEN;
 delete env.NODE_AUTH_TOKEN;
-const args = ['/harness/cli/harness.mjs', 'jobs', 'work', '--machine', 'cloud', '--channel', dir, '--vp', vp, ...(process.env.WORKER_FOREVER === '1' ? [] : ['--once'])];
+const args = [fileURLToPath(new URL('../cli/harness.mjs', import.meta.url)), 'jobs', 'work', '--machine', 'cloud', '--channel', dir, '--vp', vp, ...(process.env.WORKER_FOREVER === '1' ? [] : ['--once'])];
 console.log(`=== ${new Date().toISOString()} harness jobs work`);
 const r = spawnSync('node', args, {stdio: 'inherit', env});
 process.exit(r.status ?? 1);

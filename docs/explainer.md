@@ -72,22 +72,21 @@ explainer:
   critic: sonnet
   images: codex       # codex = ChatGPT image on your plan; agy = Gemini (Nano Banana) on your Google plan
   voice: {id: nPczCjzI2devNBz1zQrb, name: Brian}   # optional: the channel's narrator
-  # harness:          # trial, off when absent (Setup › Models › Harness trial)
-  #   cmd: node /path/to/studio-harness/cli/harness.mjs
+  # harness:          # off when absent (Setup › Models › Harness)
   #   lead: true      # the lead gets the harness tools too
   #   steps: [facts, story, shots]
 ```
 
-**Harness trial.** With `harness` set, the lead hands the steps listed there to the studio as a run block
-(`{"tool": "harness", "only": "story"}`). The studio runs `vp harness-step <step> <slug>`, which runs studio-harness on
-the video's own lead (`harness run <step> <slug> --engine … --picks owner`). The harness writes the options
+**Harness.** With `harness` set, the lead hands the steps listed there to the studio as a run block
+(`{"tool": "harness", "only": "story"}`). The studio runs `vp harness-step <step> <slug>`, which runs the harness
+(`packages/harness`, part of this repo) on the video's own lead (`harness run <step> <slug> --engine … --picks owner`). The harness writes the options
 (`facts.md`, `story-drafts.md`, `shots-drafts.json`, with a recommendation in `notes.md`) and never the picked file. The
 lead then shows them as a pick, writes `story.md` or `shots.json` from the owner's pick, and runs the shot check. If a
 run fails, the lead does the step itself.
 
 With `lead: true` every video's lead also gets the harness tools, added to its own (`harness attach` gives the flags:
 Claude `--mcp-config`, Codex `-c mcp_servers.vp.*`, Antigravity `.agents/mcp_config.json`, kept out of git with
-`.git/info/exclude`). Its vp calls are then traced in `.harness/runs/lead-<slug>/trace.jsonl` (`harness runs`), checked
+`.git/info/exclude`). Its vp calls are then traced in `.harness/runs/lead-<slug>/trace.jsonl` (`vp harness runs`), checked
 by the harness policy, and it reads and proposes the channel's lessons. If the harness cannot be started, the lead runs
 as today and its reply notes why.
 

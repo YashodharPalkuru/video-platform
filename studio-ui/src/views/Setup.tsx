@@ -3,7 +3,7 @@
  * installed, dictation, phones and tablets. ChannelPage: one channel's instructions, YouTube, audience, example videos.
  */
 import {useEffect, useRef, useState} from 'react';
-import type {AiKeyInfo, ChannelSettings, HarnessTrial, Models, RemoteInfo, SetupInfo, ToolJob} from '../../../src/studio/api-types';
+import type {AiKeyInfo, ChannelSettings, HarnessSettings, Models, RemoteInfo, SetupInfo, ToolJob} from '../../../src/studio/api-types';
 import {api} from '../api';
 import {errText, useStudio} from '../App';
 import {go, href} from '../route';
@@ -144,7 +144,7 @@ export function Setup({channel}: {channel?: string}) {
           </div>
         </section>
 
-        <HarnessTrialPanel value={s.models.harness ?? undefined} onSave={(harness) => saveModels({harness})} />
+        <HarnessPanel value={s.models.harness ?? undefined} onSave={(harness) => saveModels({harness})} />
 
         <section className="panel">
           <h2>Accounts</h2>
@@ -549,34 +549,29 @@ function ClaudeSignIn({setup, onChange, bare}: {setup: SetupInfo | null; onChang
 }
 
 /**
- * The harness trial: Facts, Story and Shots run through studio-harness on the video's lead, which writes the options;
- * you still pick in the chat. Off until a step is ticked; needs the harness command (studio-harness's cli/harness.mjs).
+ * The harness: Facts, Story and Shots run through it on the video's lead, which writes the options; you still pick in
+ * the chat. It comes with the platform (packages/harness); a channel.yaml `cmd` for another copy is shown so it can go.
  */
-const TRIAL_STEPS = [['facts', 'Facts'], ['story', 'Story'], ['shots', 'Shots']] as const;
-function HarnessTrialPanel({value, onSave}: {value?: HarnessTrial; onSave: (h: HarnessTrial | null) => void}) {
-  const shown = (c?: HarnessTrial['cmd']) => (Array.isArray(c) ? c.join(' ') : c ?? '');
-  const [cmd, setCmd] = useState(shown(value?.cmd));
-  useEffect(() => setCmd(shown(value?.cmd)), [shown(value?.cmd)]);
+const HARNESS_STEPS = [['facts', 'Facts'], ['story', 'Story'], ['shots', 'Shots']] as const;
+function HarnessPanel({value, onSave}: {value?: HarnessSettings; onSave: (h: HarnessSettings | null) => void}) {
+  const cmd = value?.cmd;
   const steps = value?.steps ?? [];
-  // A list kept as a list (a path with spaces); otherwise the typed text.
-  const cmdValue = (): HarnessTrial['cmd'] => (Array.isArray(value?.cmd) && shown(value?.cmd) === cmd.trim() ? value!.cmd : cmd.trim());
   const lead = !!value?.lead;
   const store = value?.store ?? 'local';
   const [table, setTable] = useState(store.startsWith('dynamo:') ? store.slice(7) : '');
-  const save = (next: HarnessTrial['steps'], nextLead = lead, nextStore = store) => onSave((next.length || nextLead) && cmd.trim() ? {cmd: cmdValue(), steps: next, lead: nextLead, store: nextStore} : null);
+  const save = (next: HarnessSettings['steps'], nextLead = lead, nextStore = store) => onSave(next.length || nextLead ? {...(cmd ? {cmd} : {}), steps: next, lead: nextLead, store: nextStore} : null);
   return (
     <section className="panel">
-      <h2>Harness trial</h2>
-      <p className="muted" style={{margin: 0}}>Off by default. Lead tools: every video's lead also gets the harness tools (each vp call traced and checked, the channel's memory, approvals), added to its own. Ticked steps run through the harness on the video's lead; it writes the options and you still pick in the chat. Untick all to go back to today's way.</p>
-      <div className="kv">
-        <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>Harness command<span className="muted" style={{fontSize: 12}}>The full path, for example node /Users/you/Projects/studio-harness/cli/harness.mjs</span></span>
-        <input className="input" style={{width: 320}} aria-label="Harness command" placeholder="node /path/to/studio-harness/cli/harness.mjs" value={cmd}
-          onChange={(e) => setCmd(e.target.value)} onBlur={() => { if ((steps.length || lead) && cmd.trim() && cmd.trim() !== shown(value?.cmd)) save(steps); }} />
-      </div>
+      <h2>Harness</h2>
+      <p className="muted" style={{margin: 0}}>Lead tools: every video's lead also gets the harness tools (each vp call traced and checked, the channel's memory, approvals), added to its own. Ticked steps run through the harness on the video's lead; it writes the options and you still pick in the chat. Untick all to turn the harness off.</p>
+      {cmd ? <div className="kv">
+        <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>Uses a separate copy<span className="muted" style={{fontSize: 12, overflowWrap: 'anywhere'}}>{Array.isArray(cmd) ? cmd.join(' ') : cmd}</span></span>
+        <button type="button" className="btn" onClick={() => onSave({steps, lead, store})}>Use the built-in one</button>
+      </div> : null}
       <div className="kv">
         <span>Lead</span>
-        <label style={{display: 'flex', gap: 6, alignItems: 'center', cursor: cmd.trim() ? 'pointer' : 'not-allowed'}}>
-          <input type="checkbox" disabled={!cmd.trim()} checked={lead} onChange={(e) => save(steps, e.target.checked)} />
+        <label style={{display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer'}}>
+          <input type="checkbox" checked={lead} onChange={(e) => save(steps, e.target.checked)} />
           Harness tools for the lead
         </label>
       </div>
@@ -594,9 +589,9 @@ function HarnessTrialPanel({value, onSave}: {value?: HarnessTrial; onSave: (h: H
       <div className="kv">
         <span>Steps</span>
         <span className="row" style={{gap: 12}}>
-          {TRIAL_STEPS.map(([k, label]) => (
-            <label key={k} style={{display: 'flex', gap: 6, alignItems: 'center', cursor: cmd.trim() ? 'pointer' : 'not-allowed'}}>
-              <input type="checkbox" disabled={!cmd.trim()} checked={steps.includes(k)} onChange={(e) => save(e.target.checked ? TRIAL_STEPS.map(([x]) => x).filter((x) => x === k || steps.includes(x)) : steps.filter((x) => x !== k))} />
+          {HARNESS_STEPS.map(([k, label]) => (
+            <label key={k} style={{display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer'}}>
+              <input type="checkbox" checked={steps.includes(k)} onChange={(e) => save(e.target.checked ? HARNESS_STEPS.map(([x]) => x).filter((x) => x === k || steps.includes(x)) : steps.filter((x) => x !== k))} />
               {label}
             </label>
           ))}

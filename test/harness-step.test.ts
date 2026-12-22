@@ -13,7 +13,7 @@ import {Explainer} from '../src/explainer/config';
 import {adapter, priceFor} from '../src/agents';
 import {scriptLanguage, spanAlignment, shotTimes} from '../src/explainer/timing';
 import {voiceGate} from '../src/explainer/gate';
-import {harnessAttach} from '../cli/harness-attach';
+import {builtinHarness, harnessAttach} from '../cli/harness-attach';
 import {StudioChat, type Ctx} from '../cli/studio-chat';
 import {loadChannelAt} from '../src/studio/channels';
 import {readModels, writeModels} from '../src/studio/profile';
@@ -22,7 +22,7 @@ const repo = fileURLToPath(new URL('..', import.meta.url));
 const VP = join(repo, 'cli', 'vp.mjs');
 const POSIX = {skip: process.platform === 'win32' ? 'the fake harness is a shell script' : false};
 
-test('the trial is off unless channel.yaml names its steps', () => {
+test('the harness is off unless channel.yaml names its steps', () => {
   assert.equal(Explainer.parse({}).harness, undefined);
   assert.deepEqual(Explainer.parse({harness: {cmd: 'node h.mjs', steps: ['facts', 'shots']}}).harness?.steps, ['facts', 'shots']);
   assert.ok(!Explainer.safeParse({harness: {cmd: 'node h.mjs', steps: ['voice']}}).success);
@@ -75,7 +75,7 @@ test('vp harness-step runs the harness on the locked lead and passes its exit co
 
   let r = vp('facts', 'tea');
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /trial is off/);
+  assert.match(r.stderr, /harness is off/);
 
   const yaml = readFileSync(join(root, 'channel.yaml'), 'utf8');
   writeFileSync(join(root, 'channel.yaml'), /^explainer:/m.test(yaml)
@@ -252,4 +252,33 @@ test('agy: an auto-deny with no denied_actions names the last command tried; npx
   const e = p(JSON.stringify({event: 'result', result: {status: 'ERROR', error: {message: 'jetski: no output produced — a tool required the "command" permission that headless mode cannot prompt for, so it was auto-denied.'}, usage: {}}}));
   assert.match(String(e.log), /denied: cd scenes && npx eslint \./);
   assert.ok(JSON.parse(adapter('agy').args({prompt: 'p', addDirs: []}).at(-1)!).permissions.allow.includes('command(regex:^npx tsc( .*)?$)'));
+});
+
+test('the harness comes with the platform: no command to set, and a saved one can be dropped', () => {
+  assert.deepEqual(Explainer.parse({harness: {lead: true}}).harness, {steps: [], lead: true, store: 'local'});
+  const [node, cli] = builtinHarness()!;
+  assert.equal(node, process.execPath);
+  assert.match(cli.replace(/\\/g, '/'), /packages\/harness\/cli\/harness\.mjs$/);
+  assert.equal(builtinHarness(tmpdir()), undefined);
+  const root = join(mkdtempSync(join(tmpdir(), 'vp-harness-')), 'chan');
+  writeChannel(root, renderChannel({name: 'Kitchen Physics', handle: '@kitchenphysics', languages: ['en']}, repo));
+  assert.deepEqual(writeModels(root, {...readModels(root), harness: {cmd: 'node /old/harness.mjs', steps: ['facts'], lead: true}}), []);
+  assert.deepEqual(writeModels(root, {...readModels(root), harness: {steps: ['facts'], lead: true}}), []);
+  assert.deepEqual(readModels(root).harness, {steps: ['facts'], lead: true, store: 'local'});
+});
+
+test('the built-in harness answers attach for every engine', () => {
+  const root = join(mkdtempSync(join(tmpdir(), 'vp-harness-')), 'chan');
+  writeChannel(root, renderChannel({name: 'Kitchen Physics', handle: '@kitchenphysics', languages: ['en']}, repo));
+  for (const engine of ['claude', 'codex', 'agy']) {
+    const r = harnessAttach({engine, slug: 'tea', root});
+    assert.ok(r.ok, r.ok ? '' : r.why);
+  }
+});
+
+test('vp harness: the owner\'s, never an agent\'s', () => {
+  const run = (env: Record<string, string>, ...a: string[]) => spawnSync(process.execPath, [VP, 'harness', ...a], {encoding: 'utf8', env: {...process.env, VP_AGENT_RUN: '', ...env}});
+  assert.match(run({}, 'help').stdout, /harness approvals/);
+  assert.match(run({}, 'policy', 'voice', 'x', '--final').stdout, /^paid/);
+  assert.equal(run({VP_AGENT_RUN: '1'}, 'approve', 'a1').status, 3);
 });

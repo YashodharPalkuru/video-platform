@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {classify, POLICY} from '../src/policy';
 
@@ -32,8 +32,10 @@ test('owner-only and unknown commands are refused', () => {
   assert.equal(r('approve x status'), 'owner', 'approve <video> status: the video comes first, so the whole command is the owner\'s');
 });
 test('every vp command in the help has a rule', () => {
-  // The command list of video-platform a1c730d; a new vp command fails this test until the policy names it.
-  const cmds = readFileSync(fileURLToPath(new URL('./fixtures/vp-commands.txt', import.meta.url)), 'utf8').split(/\s+/).filter(Boolean);
+  // Asked from vp itself (an unknown command lists them all): a new vp command fails this test until the policy names it.
+  const r = spawnSync(process.execPath, [fileURLToPath(new URL('../../../cli/vp.mjs', import.meta.url)), 'no-such-command'], {encoding: 'utf8'});
+  const cmds = /Commands: ([^.]+)\./.exec(r.stderr)?.[1].split(', ') ?? [];
+  assert.ok(cmds.length > 50, r.stderr);
   const missing = cmds.filter((c) => !POLICY.some((p) => p.cmd === c));
   assert.deepEqual(missing, []);
 });

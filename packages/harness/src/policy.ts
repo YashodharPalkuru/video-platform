@@ -91,6 +91,8 @@ export const POLICY: Rule[] = [
   {cmd: 'store', sub: ['status', 'verify', 'plan'], risk: 'read', what: 'store state'},
   {cmd: 'store', risk: 'owner', what: 'store admin'},
   {cmd: 'import', risk: 'owner', what: 'channel repo into the store'},
+  {cmd: 'harness-step', risk: 'owner', what: 'a harness step, started by the studio'},
+  {cmd: 'harness', risk: 'owner', what: 'the owner\'s side of the harness: approvals, jobs, lessons'},
   {cmd: 'studio', risk: 'owner', what: 'the studio app'},
   {cmd: 'panel', risk: 'owner', what: 'local web panel'},
   {cmd: 'dictation', risk: 'owner', what: 'mic setup'},

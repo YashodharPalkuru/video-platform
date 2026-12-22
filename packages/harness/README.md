@@ -1,7 +1,7 @@
-# studio-harness
+# Studio harness
 
 The agent harness for the video studio: the same typed tools, memory, rules, traces and evals whichever model
-leads a video (Claude Code, Codex or Antigravity). video-platform stays the engine room; this repo calls it.
+leads a video (Claude Code, Codex or Antigravity). The platform around it stays the engine room; this package calls it through `vp`.
 
 ```
 harness serve --channel <dir>                     MCP server: vp commands as typed tools, on stdio

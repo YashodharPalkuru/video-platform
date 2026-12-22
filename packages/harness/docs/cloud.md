@@ -47,12 +47,11 @@ Source: `https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/curre
 
 ## Image
 
-Built in two layers so no vp code is copied:
+Built in two layers, from the repo root:
 
 ```sh
-git clone https://github.com/yashodharpalkuru/video-platform vp && git -C vp checkout a1c730d
-docker build -t vp-worker:a1c730d vp/worker                                   # vp's own tools image
-docker build -f docker/Dockerfile --build-arg BASE=vp-worker:a1c730d -t harness-worker .
+docker build -t vp-worker worker                                     # the platform's own tools image
+docker build -f packages/harness/docker/Dockerfile --build-arg BASE=vp-worker -t harness-worker .
 ```
 
 CI builds both on every push (job `image`) and checks the worker refuses to start without settings.

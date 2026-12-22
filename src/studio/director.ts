@@ -11,7 +11,7 @@ export type DirectorInput = {slug: string; videosDir: string; outDir: string; pl
   series?: {id: string; title: string; episode?: number; bible: string; episodes: string[]};
   /** The video was started from a template: its copy (videos/<slug>/template.md) is the recipe. */
   template?: string;
-  /** Steps the harness trial runs (channel.yaml explainer.harness.steps); absent = the trial is off. */
+  /** Steps the harness runs (channel.yaml explainer.harness.steps); absent = none. */
   harness?: readonly string[];
   /** The lead has the harness tools (explainer.harness.lead). */
   harnessTools?: boolean};

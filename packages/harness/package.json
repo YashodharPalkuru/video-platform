@@ -1,7 +1,7 @@
 {
   "name": "@studio/harness",
   "version": "0.1.0",
-  "description": "Agent harness for the video studio: tools as MCP, memory, jobs, evals, traces. Uses video-platform through its vp command.",
+  "description": "Agent harness for the video studio: tools as MCP, memory, jobs, evals, traces. Uses the platform only through its vp command.",
   "scripts": {
     "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc -p .",
