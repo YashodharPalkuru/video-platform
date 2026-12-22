@@ -60,12 +60,12 @@ export const setLead = (root: string, lead: string, harness: boolean) => {
   if (bad.length) throw new Error(bad.join('; '));
 };
 
-/** The test studio's environment: no paid keys, no YouTube sign-in, its own cost ledger, not the running studio's service. */
+/** The test studio's environment: no paid keys, no YouTube sign-in, no package token (the live studio runs as a service without one), its own cost ledger, not the running studio's service. */
 export const testEnv = (dir: string, channel: string, env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv => {
   const out: NodeJS.ProcessEnv = {...env, VP_CONFIG_DIR: join(dir, 'config'), VOICE_LEDGER: join(dir, 'ledger.jsonl')};
   // vp has already read the channel's .env into this process: those names go too.
   const own = existsSync(join(channel, '.env')) ? Object.keys(parseEnv(readFileSync(join(channel, '.env'), 'utf8'))) : [];
-  for (const k of Object.keys(out)) if (own.includes(k) || KEY_CATALOGUE.some((x) => x.name === k) || /_API_KEY$|^VP_STUDIO_|^YOUTUBE_/.test(k)) delete out[k];
+  for (const k of Object.keys(out)) if (own.includes(k) || KEY_CATALOGUE.some((x) => x.name === k) || /_API_KEY$|^VP_STUDIO_|^YOUTUBE_|^GITHUB_PACKAGES_TOKEN$|^NODE_AUTH_TOKEN$/.test(k)) delete out[k];
   return out;
 };
 /** What a paid provider charged, from one ledger. */

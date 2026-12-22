@@ -234,6 +234,12 @@ export type EnsureOpts = {
   log?: (line: string) => void;
 };
 
+/** Only the video kit (and what it pins) is missing, and there is no token to install it with, as in a studio that runs as
+ *  a background service: the project still renders its own scenes. */
+export const kitOutOfReach = (missing: string[], env = process.env) =>
+  !env.GITHUB_PACKAGES_TOKEN && !env.NODE_AUTH_TOKEN && missing.some((n) => n.startsWith('@studio/'))
+  && missing.every((n) => KIT.some((k) => n === `@studio/${k}`) || n in KIT_PEERS || n in THREE_D_DEV || n === '@remotion/fonts' || n === '@remotion/three');
+
 /** Makes the scenes project ready to render. Throws with the step that failed. */
 export const ensureScenes = (dir: string, o: EnsureOpts): ScenesState => {
   const log = o.log ?? ((l: string) => console.log(l));
@@ -252,7 +258,9 @@ export const ensureScenes = (dir: string, o: EnsureOpts): ScenesState => {
   }
   let st = scenesState(dir);
   if (!st.project) throw new Error(`${dir}/package.json has no remotion dependency: not a Remotion project`);
-  if (!st.installed) {
+  if (!st.installed && kitOutOfReach(st.missing)) {
+    log("the video kit is not installed and there is no GITHUB_PACKAGES_TOKEN here: own scenes render, style library scenes don't (the owner runs vp scenes setup --kit in a terminal)");
+  } else if (!st.installed) {
     const nm = join(dir, 'node_modules'), bin = join(nm, '.bin');
     if (existsSync(bin) && lstatSync(bin).isSymbolicLink()) ownBin(nm, realpathSync(bin)); // links made before .bin was its own
     log(`installing the scenes project's packages (${st.missing.length} missing or out of date: ${st.missing.slice(0, 4).join(', ')}${st.missing.length > 4 ? '…' : ''})`);
