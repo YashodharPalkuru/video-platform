@@ -25,7 +25,7 @@ if (sub === 'list') {
     console.log(`${k.padEnd(34)} ${String(c.seconds).padStart(4)} s  ${c.intents.join('/').padEnd(18)} ${c.fits}\n${' '.repeat(42)}reads: ${reads.join(', ') || '-'}`);
   }
   console.log(`\n${rows.length} scene${rows.length > 1 ? 's' : ''}. A shot plays one at the pace that fills its line (half to 1.5x its length).`);
-  if (kitMissing(scenesDir(process.cwd(), loadChannel()))) console.log('NOT USABLE YET: the video kit is not installed in this channel (the owner runs vp scenes setup --kit). Plan own scenes or painted pictures instead.');
+  if (kitMissing(scenesDir(process.cwd(), loadChannel()))) console.log('NOT USABLE YET: the video kit is not installed in this channel (the owner runs vp scenes setup --kit). Keep the channel's style (vp explainer style --use still works) and write the video's own scenes in it.');
   process.exit(0);
 }
 const dir = scenesDir(process.cwd(), loadChannel());
