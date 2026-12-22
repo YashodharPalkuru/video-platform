@@ -92,18 +92,15 @@ Topic → Facts → Story → Shots → Voice → Soundtrack → **Scenes** → 
 - A clean black void with no air: add haze, rain or a light shaft so it is a place.
 
 ## Demo film
-A 50 s piece on a real deep-space dish tracking a distant probe at night. Render under `demo/` when built.
+Built: `demo/dark-report.mp4`, 15.7 s, the three library scenes in story order (rendered by design-studio's ShowcaseStyleDemo with kit 0.22.28). The place and the year, what was found, what it meant.
 
 | Time | Shot | Signature | What lands |
 |---|---|---|---|
-| 0-7 s | Black valley; a sweep surges across, hills and the dish exist behind it | sweep-reveal | the struck ring; the site's name scanned on |
-| 7-13 s | Low push on the dish; it turns to its target leaving line after-images, clank at the stop | motion-echo | the pointing angle, held 2 s |
-| 13-18 s | Tilt up: stars appear only behind the beam | section | the sky, no text |
-| 18-26 s | The dish pings; rings run out across the valley; three ranges flash, one per count | radial-ping | three distances counted |
-| 26-32 s | Track along the signal path from the dish into the sky in the accent | cause | the light-time to the probe |
-| 32-40 s | Same valley: a second sweep turns night into day, old labels wipe, new date scanned on | rewrite-time | both dates held 2 s |
-| 40-44 s | Near silence; the signal arrives; camera snaps in on the dish as it lights red | punchline | the signal strength |
-| 44-50 s | Echoes fade in light rain; pull back and up | breath | end card scanned on |
+| 0-5.5 s | date-stamp: rain over a dimmed 1940s lab photo; the year rolls the last thirty years to 1947; the place scanned on | establish | the year and the place |
+| 5.5-10.5 s | radar-find: the beam sweeps, clutter and the contact exist only behind it; the contact locks at 1.4 s into the shot and the camera leans in | sweep-reveal | the find, its bearing and range |
+| 10.5-15.7 s | slow-push-quote: the engineer at his bench, a drifting push; the line, then who said it | punchline | what it meant |
+
+Still to film: a longer piece (the deep-space dish tracking a probe, 50 s) that also spends the other three signatures, once the library has a scene for each.
 
 ## Kit
 Kit: coming (templates/styles/dark-report/kit/).
