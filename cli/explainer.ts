@@ -21,7 +21,7 @@
  *   vp explainer scenes <slug> [--only a,b] [--since <time>]   render shots' 3D scenes (shot "scene": a composition in the channel's Remotion project scenes/) to frames
  *   vp explainer audit <slug> [--round N]       blind audit of the built video: frames + sheets, 3 fresh Claude auditors (your plan), medians
  *   vp explainer build <slug> [--draft] [--no-end-card]   the video: out/<slug>/<lang>/<slug>-<lang>.mp4 + .srt, with
- *                                                the end card for YouTube's end screen (channel.yaml explainer.endCard, 12 s)
+ *                                                the end card for YouTube's end screen (channel.yaml explainer.endCard, 12 s; 5 s on a video under a minute)
  *   vp explainer end-card <slug>                 add the end card to a video built without one (its shots are not drawn again)
  *   vp explainer shorts <slug> [--only <id>]     vertical cuts from shorts/cuts.json: out/<slug>/shorts/
  *   vp explainer setup                           the Python it needs (Pillow), in a private folder
@@ -58,6 +58,7 @@ import {snapCuts, onBeatShare, type BeatGrid} from '../src/beats/grid';
 import {agentBin} from '../src/agents/setup';
 import {parseModelRef, type AgentId} from '../src/agents';
 import {agentOnce} from '../src/studio/onboard';
+import {endCardSeconds} from '../src/explainer/config';
 import {platformRoot} from '../src/scaffold/channel';
 import {browserReady, ensureScenes, libraryEntry, linkSceneMedia, scenesDir} from '../src/scaffold/scenes';
 import {RUNTIME_MARK} from '../src/store/runtime';
@@ -100,8 +101,9 @@ const sounds = () => {
   if (own && !existsSync(own)) die(`the soundtrack ${own} is missing (music.json): put it back or pick another (vp explainer music ${slug})`);
   return {music: own ?? sound('music') ?? sound('bed') ?? sound('focus'), whoosh: sound('whoosh')};
 };
-/** Seconds of end card (channel.yaml explainer.endCard). */
-const endCard = () => ((ch as {explainer?: {endCard?: number}}).explainer?.endCard ?? 12);
+/** Seconds of end card (channel.yaml explainer.endCard), shorter on a video under a minute. */
+const endCard = () => endCardSeconds((ch as {explainer?: {endCard?: number}}).explainer?.endCard,
+  existsSync(f.times) ? Math.max(0, ...(readJson(f.times) as [string, number, number][]).map(([, , b]) => b)) : 0);
 
 /** Everything `vp explainer check` holds the shot list to; card and scene lengths only once the shots have times. */
 const checkProblems = (s: ReturnType<typeof shotList>): string[] => {
