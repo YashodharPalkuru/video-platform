@@ -29,6 +29,8 @@ export const readTrace = (file: string): TraceEvent[] =>
 export type TraceSummary = {runs: number; calls: number; failed: number; ms: number; runMs: number; tokens: {input: number; output: number; cached: number}; usd: number; unpriced: number;
   /** Runs whose trace has no usage (made before usage was recorded): tokens and cost unknown, not zero. */
   unmeasured?: number;
+  /** The model of the last run that named one; a run's note (what failed, what was charged). */
+  model?: string; note?: string;
   engine?: string; step?: string; slug?: string; ok?: boolean; byTool: Record<string, {calls: number; failed: number; ms: number}>};
 export const summarize = (events: TraceEvent[]): TraceSummary => {
   const s: TraceSummary = {runs: 0, calls: 0, failed: 0, ms: 0, runMs: 0, tokens: {input: 0, output: 0, cached: 0}, usd: 0, unpriced: 0, byTool: {}};
@@ -36,6 +38,8 @@ export const summarize = (events: TraceEvent[]): TraceSummary => {
     if (e.t === 'run-start') { s.runs++; s.engine = e.engine; s.step = e.step; s.slug = e.slug; if (e.step === 'lead') s.unmeasured = 1; } // a studio lead: its cost is in the studio's ledger
     if (e.t === 'run-end') {
       s.ok = e.ok; s.runMs += e.ms;
+      if (e.usage?.model) s.model = e.usage.model;
+      if (e.note) s.note = e.note;
       if (!e.usage) s.unmeasured = (s.unmeasured ?? 0) + 1;
       if (e.usage) { s.tokens.input += e.usage.input; s.tokens.output += e.usage.output; s.tokens.cached += e.usage.cached; if (e.usage.usd !== undefined) s.usd += e.usage.usd; else s.unpriced++; }
     }

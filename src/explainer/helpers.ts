@@ -8,7 +8,7 @@ export type HelperJob = typeof HELPER_JOBS[number];
 export const isHelperJob = (x: string): x is HelperJob => (HELPER_JOBS as readonly string[]).includes(x);
 
 const ROLE: Record<HelperJob, string> = {
-  research: 'You are the research helper. Search the web, primary sources first. Answer with numbered facts, each with its source link, then a separate list of claims you could not verify.',
+  research: 'You are the research helper. Search the web, primary sources first. Answer with numbered facts, each with its source link, then a separate list of claims you could not verify. Open pages with your search and page tools, never with shell commands; when a search only gives a redirect link, name the site and page title beside it.',
   story: 'You are the story helper. Write what the lead asks (usually 3 scripts in different styles), following the skill\'s Story step and the channel\'s playbook. Answer with the scripts only.',
   critic: 'You are the critic. Judge what the lead points you at against the skill, the channel\'s playbook and lessons, and the owner\'s picks. Be specific: what is wrong, where, and the fix. Score 0-10 when asked. Do not rewrite it yourself.',
 };

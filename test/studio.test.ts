@@ -264,7 +264,9 @@ test('audit: scores from the report block, the panel median, frame spacing, the 
   assert.equal(sampleEvery(720), 6);
   assert.equal(auditLine(undefined, true), 'Skipped');
   assert.equal(auditLine({loops: 2, round: 2, phase: 'fixing', rounds: [{round: 1, overall: 6, scores: {}, reports: [], at: ''}, {round: 2, overall: 7.5, scores: {}, reports: [], at: ''}], at: ''}, false), 'Fixing, loop 2 of 2 · 6.0 → 7.5');
-  assert.match(auditorBrief({seconds: 720, every: 6, frames: 'f', count: 120, sheets: ['s1'], video: 'v.mp4', scratch: 'x', narration: 'n', round: 1}), /one every 6 s[\s\S]*```scores/);
+  const brief = {seconds: 720, every: 6, frames: 'f', count: 120, sheets: ['s1'], video: 'v.mp4', scratch: 'x', narration: 'n', round: 1};
+  assert.match(auditorBrief(brief), /ffmpeg is available[\s\S]*one every 6 s[\s\S]*```scores|one every 6 s[\s\S]*ffmpeg is available[\s\S]*```scores/);
+  assert.doesNotMatch(auditorBrief({...brief, noShell: true}), /ffmpeg/, 'an agent whose commands are limited is not sent to run one');
   const f = explainerFiles('videos', 'out', 'v', 'en');
   const all = new Set([f.brief, f.facts, f.story, f.shots, f.voice, f.times, f.look, f.music, f.video, `${f.dir}/images/a.png`]);
   const sh = JSON.stringify({shots: [{id: '1', line: 'a', image: 'images/a.png'}]});

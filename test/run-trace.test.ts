@@ -21,7 +21,7 @@ const channel = (harness: boolean) => {
   mkdirSync(join(root, 'videos', 'tea'), {recursive: true});
   return root;
 };
-type Row = {engine: string; step: string; slug: string; ok: boolean; runMs: number; tokens: {input: number; cached: number}};
+type Row = {engine: string; step: string; slug: string; ok: boolean; model?: string; note?: string; runMs: number; tokens: {input: number; cached: number}};
 /** Read back by the harness itself: the file format is the contract between the two. */
 const runs = (root: string): Row[] => JSON.parse(spawnSync(process.execPath, [VP, 'harness', 'runs', '--json'], {cwd: root, encoding: 'utf8'}).stdout);
 
@@ -32,6 +32,7 @@ test('a run the studio records is listed by vp harness runs, only for a channel 
     usage: {model: 'haiku', tokens: {input: 10, output: 5, cacheRead: 100, cacheWrite: 20}, usd: 0.01}});
   const [a, b] = runs(root);
   assert.deepEqual([a.engine, a.step, a.slug, a.ok, a.runMs], ['studio', 'Build the video', 'tea', true, 90_000]);
+  assert.deepEqual([b.model, b.note], ['haiku', 'no answer']);
   assert.deepEqual([b.ok, b.tokens.input, b.tokens.cached], [false, 130, 100], 'input counts the cached part, as the harness counts it');
   const off = channel(false);
   assert.equal(recordRun(off, {engine: 'studio', step: 'x', startedAt, ok: true}), undefined);

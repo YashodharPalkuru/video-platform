@@ -8,7 +8,7 @@ import {spawn} from 'node:child_process';
 import {existsSync, readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {adapter, parseModelRef, priceFor, tokensUsd, type AgentId, type StreamEvent} from '../agents';
-import {agentBin} from '../agents/setup';
+import {agentBin, agentDefaultModel} from '../agents/setup';
 import {stopTree} from '../host/os';
 import {recordRun} from './run-trace';
 
@@ -37,7 +37,7 @@ export const agentOnce = (run: AgentRunner, prompt: string, cwd: string, addDirs
     const ref = parseModelRef(run.model);
     const ag = adapter(ref.agent);
     const startedAt = new Date().toISOString();
-    let seen: StreamEvent = {}, model = ref.model;
+    let seen: StreamEvent = {}, model = ref.model ?? agentDefaultModel(ref.agent);
     const record = (ok: boolean, note?: string) => {
       const m = seen.model ?? seen.models?.[0] ?? model, price = priceFor(m);
       const usd = seen.costUsd ?? (seen.tokens && price ? tokensUsd(seen.tokens, price) : undefined);
