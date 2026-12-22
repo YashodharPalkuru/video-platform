@@ -98,7 +98,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
             <span className="n">{s.stale || earlier ? '↺' : s.state === 'done' ? <Icon name="check" size={13} /> : i + 1}</span>
             <span className="t">
               <div><span className="name">{s.name}</span><span className="mono sm">{s.stale ? 'Out of date' : s.kind === 'you' ? 'You pick' : 'Auto'}</span></div>
-              {s.running ? <span className="d run"><span className="dot live" /> {s.running}</span> : locked && after ? <span className="d">Opens after {after.name}</span> : earlier ? <span className="d">Redo after {v.steps[v.steps.findIndex((x) => x.state !== 'done' || x.stale)]?.name}</span> : s.detail ? <span className="d">{s.detail}</span> : null}
+              {s.running ? <span className="d run"><span className="dot live" /> {s.running}</span> : locked && /^Not needed/.test(s.detail ?? '') ? <span className="d">{s.detail}</span> : locked && after ? <span className="d">Opens after {after.name}</span> : earlier ? <span className="d">Redo after {v.steps[v.steps.findIndex((x) => x.state !== 'done' || x.stale)]?.name}</span> : s.detail ? <span className="d">{s.detail}</span> : null}
             </span>
             {s.state === 'now' && waitingStep?.kind === 'pick' && (waitingStep.step ?? s.id) === s.id ? <span className="dot red wait" aria-label="waiting for you" /> : null}
           </button>

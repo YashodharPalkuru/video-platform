@@ -328,7 +328,7 @@ test('a video where every shot is a 3D or comic scene needs no painted images: t
   assert.equal(im(sh()).state, 'now');
 });
 
-test('a video format that skips Look and Images marks them done and shows the 3D step', () => {
+test('a video format that skips Look and Images ticks them only at their turn, and shows the 3D step', () => {
   const f = explainerFiles('videos', 'out', 'v', 'en');
   const all = new Set([f.brief, f.facts, f.story, f.shots, f.voice, f.times]);
   const shots = JSON.stringify({shots: [{id: '1', line: 'a', image: 'images/a.png'}]});
@@ -337,7 +337,10 @@ test('a video format that skips Look and Images marks them done and shows the 3D
   const by = (id: string) => rail.find((s) => s.id === id);
   assert.equal(by('look')!.state, 'done');
   assert.equal(by('look')!.detail, 'Not needed: Comic book format');
-  assert.equal(by('images')!.state, 'done');
+  assert.equal(by('images')!.state, 'later', 'no tick before the steps in front of it are done');
+  assert.match(by('images')!.detail!, /^Not needed/);
+  const later = stepViews(f, (p) => all.has(p) || p === f.music, (k) => (k === 'shots' ? shots : k === 'format' ? fmt : undefined));
+  assert.equal(later.find((s) => s.id === 'images')!.state, 'done');
   assert.ok(by('scenes'), 'a scene format shows the 3D step even before the channel has a Remotion project');
   assert.equal(rail.find((s) => s.state === 'now')!.id, 'music');
   const plain = stepViews(f, (p) => all.has(p), (k) => (k === 'shots' ? shots : undefined));

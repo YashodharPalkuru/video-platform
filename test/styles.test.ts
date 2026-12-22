@@ -42,7 +42,7 @@ test('the rail skips what the style skips; old videos with the style in format.j
   files.style = JSON.stringify({title: 'Comic book', skip: ['look', 'images']});
   files.format = JSON.stringify({title: 'Explainer', skip: []});
   const look = () => stepViews(f, has, read as never).find((s) => s.id === 'look')!;
-  assert.equal(look().state, 'done');
+  assert.equal(look().state, 'later', 'nothing made yet: no tick');
   assert.equal(look().detail, 'Not needed: Comic book style');
   delete files.style;
   files.format = JSON.stringify({title: 'Comic book', skip: ['look', 'images']});

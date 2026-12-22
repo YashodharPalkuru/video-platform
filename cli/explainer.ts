@@ -17,6 +17,7 @@
  *   vp explainer sheet <slug>                    16-frame contact sheet, for Claude to check before the owner sees it
  *   vp explainer music <slug>                   the channel's music library (music/library.json): file, length, licence
  *   vp explainer music <slug> --use <file>      the video's soundtrack (music.json): the build uses it, the publish step credits it
+ *   vp explainer music <slug> --none             no music in this video, not even the channel's bed
  *   vp explainer music <slug> --make "<brief>" [--seconds 180] --confirm   a new instrumental track from ElevenLabs Music (paid)
  *   vp explainer scenes <slug> [--only a,b] [--since <time>]   render shots' 3D scenes (shot "scene": a composition in the channel's Remotion project scenes/) to frames
  *   vp explainer audit <slug> [--round N]       blind audit of the built video: frames + sheets, 3 fresh Claude auditors (your plan), medians
@@ -97,7 +98,9 @@ const sounds = () => {
   // Sounds from channel.yaml `sounds` (files under public/): a bed named music, bed or focus, and a whoosh.
   const sound = (id: string) => { const e = ch.sounds[id]; const file = typeof e === 'string' ? e : e?.file; return file && existsSync(resolve(PUBLIC(), file)) ? resolve(PUBLIC(), file) : undefined; };
   // The video's own soundtrack (the Soundtrack step) first; else a channel bed from channel.yaml sounds.
-  const own = existsSync(f.music) ? resolve(readJson(f.music).file) : undefined;
+  const pick = existsSync(f.music) ? readJson(f.music) as {file?: string | null} : undefined;
+  if (pick && !pick.file) return {music: undefined, whoosh: sound('whoosh')}; // the owner wants no music: no channel bed either
+  const own = pick ? resolve(pick.file!) : undefined;
   if (own && !existsSync(own)) die(`the soundtrack ${own} is missing (music.json): put it back or pick another (vp explainer music ${slug})`);
   return {music: own ?? sound('music') ?? sound('bed') ?? sound('focus'), whoosh: sound('whoosh')};
 };
@@ -568,6 +571,11 @@ switch (sub) {
       const file = arg('use')!.replace(/^music\//, '');
       if (file.includes('..') || !existsSync(join(lib, file))) die(`no music/${file}`);
       use(file);
+      break;
+    }
+    if (flag('none')) {
+      writeFileSync(f.music, JSON.stringify({file: null, title: 'No music', at: new Date().toISOString()}, null, 1) + '\n');
+      console.log('ok no soundtrack: the build adds no music, not even the channel\'s bed');
       break;
     }
     if (!existsSync(lib)) die('no music/ folder in the channel yet: download tracks into music/ and note each one in music/library.json ({"tracks": [{"file", "title", "source", "url", "licence", "credit"}]})');

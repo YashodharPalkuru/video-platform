@@ -168,7 +168,9 @@ export const stepViews = (f: ExplainerFiles, has: Has, read: Read, age?: Age, op
       : stale.has(s.id) ? (s.id === 'voice' ? 'The script changed: make the voice again' : s.id === 'build' ? 'Changed since the last build: build again' : s.id === 'scenes' ? 'The voice changed: render the scenes again' : 'The story changed: redo the shots')
       : s.id === 'scenes' ? (scenes.length ? `${rendered.length} of ${scenes.length} scene${scenes.length === 1 ? '' : 's'} rendered` : picks.scenes ? picks.scenes.title : 'Optional: shots in 3D')
       : s.id === 'images' ? (allScenes ? 'Not needed: every shot is a scene' : allImgs ? `${uniq.length} image${uniq.length === 1 ? '' : 's'}${picks.images ? ', approved' : ': review them'}` : uniq.length ? `${uniq.filter((i) => has(`${f.dir}/${i}`)).length} of ${uniq.length} images` : undefined) : s.detail(f, read);
-    const state = done ? 'done' : now ? 'later' : ((now = true), 'now');
+    // A step this video skips waits for its turn like the others: a tick on it before the story exists reads as a mistake.
+    const early = now && (skipped(s.id) || (s.id === 'images' && allScenes));
+    const state = done && !early ? 'done' : now ? 'later' : ((now = true), 'now');
     return {id: s.id, name: s.name, kind: s.kind, state, from: STEP_FROM[s.id] ?? [], ...(detail ? {detail} : {}), ...(stale.has(s.id) ? {stale: true} : {})};
   });
 };
