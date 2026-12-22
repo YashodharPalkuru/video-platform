@@ -143,7 +143,10 @@ const main = async () => {
         const chk = run(['explainer', 'check', made.slug]);
         let qa: string[] = [];
         if (p) try { qa = (JSON.parse(run(['qa', made.slug, '--json']).stdout).findings as QaFinding[]).filter((x) => x.severity === 'error').map((x) => `${x.check}: ${x.msg}`); } catch { qa = ['vp qa gave no report']; }
+        let ownScenes = false;
+        try { ownScenes = (JSON.parse(readFileSync(join(root, f.shots), 'utf8')).shots as {scene?: string; library?: unknown}[]).some((x) => x.scene && !x.library); } catch { /* no shot list: the check says so */ }
         verdicts.push(judge(name, played, {
+          ownScenes,
           ...(p ? {video: {seconds: p.durationS, width: p.video?.width, height: p.video?.height, audio: !!p.audio}} : {}),
           check: chk.status === 0 ? [] : `${chk.stdout}\n${chk.stderr}`.split('\n').map((l) => l.trim()).filter((l) => l && !/^\d+ problem/.test(l)).slice(0, 8),
           qa: [...new Set(qa)].slice(0, 8), charged: [...new Set(charges(env.VOICE_LEDGER!).slice(charged0))],

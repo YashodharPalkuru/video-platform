@@ -13,7 +13,7 @@ export type ToolDef = {
   input: z.ZodRawShape;
   /** The vp arguments, or a file action handled by the server. */
   vp?: (a: Record<string, any>) => string[];
-  file?: 'read' | 'write' | 'lessons' | 'skill';
+  file?: 'read' | 'write' | 'lessons' | 'skill' | 'image';
   /** Handled by the server with the store (server.ts custom). */
   custom?: 'vp_run' | 'job_start' | 'job_status' | 'request_approval' | 'memory_recall' | 'memory_propose';
 };
@@ -22,7 +22,7 @@ const slug = z.string().regex(/^[a-z0-9][a-z0-9-]*$/, 'a video slug: lowercase l
 const opt = (flag: string, v: unknown) => (v === undefined || v === '' ? [] : [flag, String(v)]);
 
 /** Files an agent may write in a video folder. picks.json is the owner's: never. */
-export const WRITABLE = ['brief.md', 'facts.md', 'facts-draft.md', 'story.md', 'story-drafts.md', 'shots.json', 'shots-drafts.json', 'look.json', 'publish-drafts.md', 'shorts-drafts.json', 'notes.md'] as const;
+export const WRITABLE = ['brief.md', 'facts.md', 'facts-draft.md', 'story.md', 'story-drafts.md', 'shots.json', 'shots-drafts.json', 'look.json', 'topic-drafts.md', 'look-drafts.json', 'scenes-drafts.md', 'review-drafts.md', 'publish-drafts.md', 'shorts-drafts.json', 'notes.md'] as const;
 
 export const TOOLS: ToolDef[] = [
   {name: 'video_status', risk: 'read', description: 'Which explainer steps of a video are done and which is next.',
@@ -48,6 +48,8 @@ export const TOOLS: ToolDef[] = [
     input: {slug, draft: z.boolean().optional()}, vp: (a) => ['qa', a.slug, ...(a.draft ? ['--draft'] : [])]},
   {name: 'video_read', risk: 'read', description: 'Read a text file in the video folder (brief.md, facts.md, story.md, shots.json, picks.json...).',
     input: {slug, file: z.string().min(1)}, file: 'read'},
+  {name: 'image_view', risk: 'read', description: 'Look at a picture of the video: an image in the video folder (e.g. images/spoon.png), or file "sheet" for the contact sheet of the last build (16 frames in order).',
+    input: {slug, file: z.string().min(1)}, file: 'image'},
   {name: 'video_write', risk: 'write', description: `Write a file in the video folder. Allowed: ${WRITABLE.join(', ')}. Never picks.json.`,
     input: {slug, file: z.enum(WRITABLE), text: z.string()}, file: 'write'},
   {name: 'skill', risk: 'read', description: 'The platform\'s instructions for a kind of work (the same skill the studio\'s lead reads), e.g. name video-explainer with step Facts, Story or Shots for just that step. Follow it; where it says to run `vp ...`, use the matching tool or vp_run.',

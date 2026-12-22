@@ -552,7 +552,7 @@ function ClaudeSignIn({setup, onChange, bare}: {setup: SetupInfo | null; onChang
  * The harness: the ticked steps run through it on the video's lead, which writes the options; you still pick in
  * the chat. It comes with the platform (packages/harness); a channel.yaml `cmd` for another copy is shown so it can go.
  */
-const HARNESS_STEPS = [['facts', 'Facts'], ['story', 'Story'], ['shots', 'Shots'], ['publish', 'Publish text'], ['shorts', 'Shorts picks']] as const;
+const HARNESS_STEPS = [['topic', 'Topic ideas'], ['facts', 'Facts'], ['story', 'Story'], ['shots', 'Shots'], ['look', 'Look'], ['scenes', 'Scenes'], ['review', 'Review'], ['publish', 'Publish text'], ['shorts', 'Shorts picks']] as const;
 function HarnessPanel({value, onSave}: {value?: HarnessSettings; onSave: (h: HarnessSettings | null) => void}) {
   const cmd = value?.cmd;
   const steps = value?.steps ?? [];
@@ -588,7 +588,7 @@ function HarnessPanel({value, onSave}: {value?: HarnessSettings; onSave: (h: Har
       </div>
       <div className="kv">
         <span>Steps</span>
-        <span className="row" style={{gap: 12}}>
+        <span className="row" style={{gap: 12, flexWrap: 'wrap', justifyContent: 'flex-end'}}>
           {HARNESS_STEPS.map(([k, label]) => (
             <label key={k} style={{display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer'}}>
               <input type="checkbox" checked={steps.includes(k)} onChange={(e) => save(e.target.checked ? HARNESS_STEPS.map(([x]) => x).filter((x) => x === k || steps.includes(x)) : steps.filter((x) => x !== k))} />

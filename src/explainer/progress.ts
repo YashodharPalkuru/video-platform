@@ -46,7 +46,8 @@ export type StepView = {id: string; name: string; kind: StepKind; state: 'done' 
   running?: string};
 /** Which step a studio job belongs to, from its label (the job lane names jobs; the rail shows them on their step). */
 export const jobStep = (label: string): string | undefined =>
-  /^Build (the video|a draft)|^Contact sheet/.test(label) ? 'build'
+  label.match(/^(\w+) via the harness$/)?.[1].toLowerCase()
+  ?? (/^Build (the video|a draft)|^Contact sheet/.test(label) ? 'build'
   : /^Render (3D )?scenes/.test(label) ? 'scenes'
   : /^(Paint (the )?images|Repaint |Shot previews)/.test(label) ? 'images'
   : /^Full voice/.test(label) ? 'voice'
@@ -55,7 +56,7 @@ export const jobStep = (label: string): string | undefined =>
   : /^Set up the .* format$/.test(label) ? 'topic'
   : /^Cut the Shorts/.test(label) ? 'shorts'
   : /^Publish|^Upload/.test(label) ? 'publish'
-  : undefined;
+  : undefined);
 /** Marks each step that has a job running or queued, so the rail and the step panel say so instead of only "build again". */
 export const withRunning = (steps: StepView[], jobs: {label: string; status: string}[]): StepView[] => steps.map((s) => {
   const j = jobs.find((x) => (x.status === 'running' || x.status === 'queued') && jobStep(x.label) === s.id);

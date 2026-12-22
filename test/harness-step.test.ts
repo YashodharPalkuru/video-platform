@@ -8,11 +8,12 @@ import {fileURLToPath} from 'node:url';
 import {renderChannel, writeChannel} from '../src/scaffold/channel';
 import {agentRunRefusal} from '../src/agents/guard';
 import {directorPrompt, parseDirector} from '../src/studio/director';
-import {harnessArgv, harnessCmd, harnessEnv, harnessRule, leadEngine} from '../src/explainer/harness-step';
+import {harnessArgv, harnessCmd, harnessEnv, harnessRule, HARNESS_STEPS, leadEngine} from '../src/explainer/harness-step';
 import {Explainer} from '../src/explainer/config';
 import {adapter, priceFor} from '../src/agents';
 import {scriptLanguage, spanAlignment, shotTimes} from '../src/explainer/timing';
 import {voiceGate} from '../src/explainer/gate';
+import {jobStep} from '../src/explainer/progress';
 import {builtinHarness, harnessAttach} from '../cli/harness-attach';
 import {StudioChat, type Ctx} from '../cli/studio-chat';
 import {loadChannelAt} from '../src/studio/channels';
@@ -47,7 +48,8 @@ test('the lead hands the trial steps to the studio, and only when the trial is o
   const on = directorPrompt({...base, first: true, harness: ['story', 'shots']});
   assert.match(on, /story, shots steps run through the harness/);
   assert.match(on, /shots-drafts\.json/);
-  assert.doesNotMatch(on, /facts: facts\.md/);
+  assert.doesNotMatch(on, /- facts/);
+  assert.match(harnessRule(HARNESS_STEPS), /- review \(after each final build/);
   assert.match(directorPrompt({...base, first: false, harness: ['facts']}), /"tool": "harness"/);
   assert.equal(harnessRule([]), '');
 });
@@ -294,4 +296,10 @@ test('real shot times that no longer fit a card are named at once, not after the
   const r = spawnSync(process.execPath, [VP, 'explainer', 'times', 'spoon'], {cwd: root, encoding: 'utf8'});
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /2 shots timed\n.*s02: 2\.9 s is too short for cause-chain/);
+});
+
+test('a harness step shows as running on its own step in the rail', () => {
+  assert.equal(jobStep('Review via the harness'), 'review');
+  assert.equal(jobStep('Build the video'), 'build');
+  assert.equal(jobStep('Archive'), undefined);
 });
