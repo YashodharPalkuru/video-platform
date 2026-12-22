@@ -719,10 +719,10 @@ const pick = (c: Ctx, msgId: string, blockIndex: number, optionId: string) => {
   }
   if (o.voice === DRAFT_VOICE) {
     const job = tools.start({...c, label: 'Draft voice', args: ['explainer', 'voice', c.slug, '--draft']});
-    extra = `The studio is making the free draft voice (this Mac's own voice, for testing only; it can never be published) now (job ${job.id}); you will hear when it is done. Meanwhile do what does not need it.`;
+    extra = `The studio is making the free draft voice (this Mac's own voice, for testing only; it can never be published) now (job ${job.id}); you will hear when it is done. Meanwhile do what does not need it, and do not ask about the voice before then.`;
   } else if (o.voice) {
     const job = tools.start({...c, label: 'Full voice', args: ['explainer', 'voice', c.slug, '--voice', o.voice, '--confirm']});
-    extra = `The studio is making the full voice with this voice now (job ${job.id}); you will hear when it is done. Meanwhile do what does not need it.`;
+    extra = `The studio is making the full voice with this voice now (job ${job.id}); you will hear when it is done. Meanwhile do what does not need it, and do not ask about the voice before then.`;
   }
   return chat.queue(c, pickMessage(b.step, o as PickOption, extra));
 };
@@ -1488,7 +1488,7 @@ const STARTED = new Date().toISOString();
 function studioInfo() {
   const svc = serviceState();
   const asService = process.env[SERVICE_ENV] === '1';
-  const working = [chat.busyAny() ? 'Claude' : '', tools.active ? `${tools.active} job${tools.active > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ');
+  const working = [chat.busyAny() ? 'The lead' : '', tools.active ? `${tools.active} job${tools.active > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ');
   return {pid: process.pid, startedAt: STARTED, port: LISTEN_PORT, asService, service: {supported: svc.supported, installed: svc.installed}, ...(process.env[LAUNCHER_ENV] ? {launcher: process.env[LAUNCHER_ENV]} : {}),
     canRestart: asService || process.platform !== 'win32', ...(working ? {working} : {})};
 }

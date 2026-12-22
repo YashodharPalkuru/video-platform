@@ -56,7 +56,7 @@ export function Composer({placeholder, onSend, busy, onStop, model, about, onCle
             </>
           ) : (
             <>
-              {busy && onStop ? <button className="round" aria-label="Stop Claude" title="Stop Claude" onClick={onStop}><Icon name="stop" /></button> : null}
+              {busy && onStop ? <button className="round" aria-label="Stop the lead" title="Stop the lead" onClick={onStop}><Icon name="stop" /></button> : null}
               {text.trim() ? <button className="round ghost" aria-label={d.usable ? 'Talk' : 'Talk (how to dictate here)'} title="Talk" onClick={talk} style={d.usable ? undefined : {opacity: 0.6}}><Icon name="mic" size={20} /></button> : null}
             </>
           )}
