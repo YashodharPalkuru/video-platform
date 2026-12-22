@@ -15,10 +15,11 @@
 import {createHash} from 'node:crypto';
 import {existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
-import {dirname, join, relative} from 'node:path';
+import {dirname, join, relative, sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {parse} from 'yaml';
 import {platformRoot} from '../scaffold/channel';
+import {KIT_PEERS} from '../scaffold/scenes';
 
 export const RUNTIME_MARK = '.vp-runtime';
 /** Files ensureRuntime wrote, with their sha256: push skips them while they are unchanged (they are not the channel's). */
@@ -44,6 +45,25 @@ const link = (target: string, at: string) => {
   symlinkSync(target, at, process.platform === 'win32' ? 'junction' : undefined);
 };
 
+/**
+ * Empty a node_modules of links, except the packages installed into it that the platform does not have: the video kit
+ * (vp scenes setup --kit) needs a token to install, and a studio restart rebuilds the links.
+ */
+const clearLinks = (nm: string, src: string) => {
+  const version = (d: string) => { try { return (JSON.parse(readFileSync(join(d, 'package.json'), 'utf8')) as {version?: string}).version; } catch { return undefined; } };
+  const drop = (at: string, from: string) => {
+    if (lstatSync(at).isSymbolicLink() || (existsSync(from) && !keepOwn(at, version(at), version(from)))) rmSync(at, {recursive: true, force: true});
+  };
+  // The kit pins its own three.js: a version of those the platform does not have stays too.
+  const keepOwn = (at: string, own?: string, theirs?: string) => own !== theirs && Object.keys(KIT_PEERS).includes(relative(nm, at).split(sep).join('/'));
+  if (!existsSync(nm)) return;
+  for (const e of readdirSync(nm)) {
+    if (e.startsWith('.')) rmSync(join(nm, e), {recursive: true, force: true});
+    else if (e.startsWith('@') && !lstatSync(join(nm, e)).isSymbolicLink()) { for (const p of readdirSync(join(nm, e))) drop(join(nm, e, p), join(src, e, p)); }
+    else drop(join(nm, e), join(src, e));
+  }
+};
+
 /** (Re)build a node_modules of links to the platform's packages. Never touches a node_modules the channel installed. */
 export const linkModules = (nm: string, root = platformRoot(), src = platformModules(root)) => {
   if (existsSync(nm) && !isFarm(nm)) return false;
@@ -55,14 +75,14 @@ export const linkModules = (nm: string, root = platformRoot(), src = platformMod
     if (!lstatSync(own).isSymbolicLink() && !existsSync(join(shared, 'chrome-headless-shell'))) { rmSync(shared, {recursive: true, force: true}); renameSync(own, shared); }
   } catch { /* none here, or another disk: it downloads again on first render */ }
   mkdirSync(shared, {recursive: true});
-  rmSync(nm, {recursive: true, force: true});
+  clearLinks(nm, src);
   mkdirSync(nm, {recursive: true});
   for (const e of readdirSync(src, {withFileTypes: true})) {
     if (e.name.startsWith('.') && e.name !== '.bin' && e.name !== '.remotion') continue;
     if (e.name.startsWith('@')) {
       mkdirSync(join(nm, e.name), {recursive: true});
-      for (const p of readdirSync(join(src, e.name))) link(join(src, e.name, p), join(nm, e.name, p));
-    } else link(join(src, e.name), join(nm, e.name));
+      for (const p of readdirSync(join(src, e.name))) if (!existsSync(join(nm, e.name, p))) link(join(src, e.name, p), join(nm, e.name, p));
+    } else if (!existsSync(join(nm, e.name))) link(join(src, e.name), join(nm, e.name));
   }
   // The platform itself, from this checkout's source (selfAlias in the webpack override does the same for bundles).
   const self = join(nm, '@studio', 'video-platform');

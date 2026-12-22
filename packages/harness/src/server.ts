@@ -164,7 +164,7 @@ const custom = async (o: ServerOptions, t: ToolDef, a: Record<string, any>): Pro
  * a file the command printed), at most two, short, with anything shaped like a key or token blanked.
  */
 export const errorLines = (text: string) =>
-  text.split('\n').filter((l) => /error|fail|refus|denied|not found|no such|cannot|can't|invalid|timed out|exit \d/i.test(l)).slice(-2)
+  text.split('\n').filter((l) => /error|fail|refus|denied|not found|no such|cannot|can't|invalid|timed out|exit \d|problem|missing|not rendered/i.test(l)).slice(-2)
     .map((l) => l.trim().slice(0, 200).replace(/\b(sk-|ghp_|gho_|github_pat_|AKIA|xox[bp]-|AIza)[\w-]+/g, '[redacted]').replace(/((?:key|token|secret|password)\w*\s*[=:]\s*)\S+/gi, '$1[redacted]'))
     .join(' | ') || 'failed (no error line in the output)';
 
