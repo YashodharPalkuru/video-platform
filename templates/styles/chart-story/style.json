@@ -195,11 +195,11 @@
     "poster": "previews/bar-build.jpg"
   },
   "review": {
-    "score": 7.5,
+    "score": 7.6,
     "areas": {
       "finish": 7,
       "hero": 7,
-      "composition": 7.5,
+      "composition": 8,
       "type": 8,
       "colour": 8,
       "motion": 7.5
@@ -211,7 +211,8 @@
       "Every label is 40 px or more (design-studio #138): ticks, years, units, notes. Type 6 to 8.",
       "line-reveal notes carry a date and what happened (2010, 2012, 2020); right-edge notes anchor to their end. Composition 7 to 7.5.",
       "Still: flat white ground with no texture; motion is grow-and-reveal only.",
-      "design-studio #215 (kit 0.22.25), checked on demo, long-English and Telugu frames: bar-build grid steps are round (25, 50, 75) and stop below the top bar; values keep their decimals; once the call-out lands the chart leans in 5% on the hot bar while the heading holds; heading and call-out are fitted and the leader starts at the measured text end. Motion 7 to 7.5. Still: flat white ground; line-reveal has no axis years."
+      "design-studio #215 (kit 0.22.25), checked on demo, long-English and Telugu frames: bar-build grid steps are round (25, 50, 75) and stop below the top bar; values keep their decimals; once the call-out lands the chart leans in 5% on the hot bar while the heading holds; heading and call-out are fitted and the leader starts at the measured text end. Motion 7 to 7.5. Still: flat white ground; line-reveal has no axis years.",
+      "design-studio #233 (kit 0.22.33), checked on demo, long-English and Telugu frames: line-reveal draws its years along the axis (items axis|first|last, spaced at least 160 px, each fading in as the line passes), so the bend is read against a date; notes no longer fall on the axis, the heading or the call-out. Composition 7.5 to 8. Still: flat white ground; finish and hero 7."
     ]
   }
 }

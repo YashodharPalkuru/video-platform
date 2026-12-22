@@ -89,10 +89,10 @@ The data comes before the story: the story is what the data says.
 - Clean vector marks in a sans face: give every stroke graphite grain and write notes by hand.
 
 ## Demo film
-Built: `demo/chart-story.mp4`, 9.3 s, the two library scenes: a count that broke its trend, then the line that bent. Rendered by design-studio ShowcaseStyleDemo on kit 0.22.28.
+Built: `demo/chart-story.mp4`, 9.3 s, the two library scenes: a count that broke its trend, then the line that bent. Rendered by design-studio ShowcaseStyleDemo on kit 0.22.33.
 
 - 0-4.6 s: bar-build: AI chips shipped, 2019-2024; the bars rise in turn, the last one lands in red at 107 million and a note points to it: one year changed the curve.
-- 4.6-9.3 s: line-reveal: compute used to train AI, the line draws itself left to right and the bend at 2012 is ringed and named.
+- 4.6-9.3 s: line-reveal: compute used to train AI, 2003 to 2014 along the axis; the line draws itself left to right, notes land at 2010 and 2014, and the bend at 2012 is ringed and named.
 
 Still to film: a 30-60 s piece on one real subject that spends the other signatures, once the library has a scene for each.
 
