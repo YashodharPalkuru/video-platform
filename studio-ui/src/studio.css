@@ -1021,3 +1021,18 @@ table.models-t tbody tr { cursor: default; }
   .picker { flex: 1; }
   .picker select { flex: 1; min-width: 0; }
 }
+/* A studio job's report in the chat: one line; the log opens on a click. */
+.job-note { min-width: 0; }
+.job-note summary { cursor: pointer; list-style: none; }
+.job-note summary::-webkit-details-marker { display: none; }
+.job-note .more { margin-left: 6px; text-decoration: underline; text-underline-offset: 3px; }
+.job-note pre { margin: 8px 0 0; font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.studio-note:has(.job-note[open]) { align-items: flex-start; }
+.studio-note:has(.job-note[open]) > .dot { margin-top: 6px; }
+/* The channel's name stays on one line when the header fills up (Running, Watch), so the header keeps its height: the title gives way. */
+.chip-name { white-space: nowrap; }
+@media (min-width: 768px) { .top-l { flex-shrink: 0; } }
+/* A small window on a video: the channel's letter is enough, and the pages sit closer, so every button stays in reach. */
+@media (min-width: 768px) and (max-width: 1149px) { .top:has(.top-actions) .chip-name { display: none; } .top:has(.top-actions) .nav { gap: 6px; } .top:has(.top-actions) .top-l { gap: 12px; } }
+@media (max-width: 900px) { .top-actions .pill-btn .lbl { max-width: 96px; } }
+@media (max-width: 479px) { .top-actions .pill-btn .lbl { max-width: 72px; } }

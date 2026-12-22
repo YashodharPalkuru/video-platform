@@ -13,7 +13,7 @@ import {Composer, modelName} from '../parts/Composer';
 import {agentOf} from '../parts/models';
 import {Markdown} from '../parts/Markdown';
 import {Icon} from '../icons';
-import {clock} from '../format';
+import {clock, jobNote} from '../format';
 import {go, href, useRoute} from '../route';
 import {PanelSheet} from '../parts/Panel';
 import {ImagesBoard} from '../parts/ImagesBoard';
@@ -145,18 +145,26 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
   );
 }
 
+/** What a studio job reported: one line, its log and what the lead was told behind "Details". */
+function JobNote({title, detail}: {title: string; detail: string}) {
+  return detail ? <details className="job-note"><summary>{title} <span className="more">Details</span></summary><pre>{detail}</pre></details> : <span>{title}</span>;
+}
+
 function Message({m, v, file, zoom, busy, onPick, onPublish, onRetry, onQueued, replaced}: {m: ChatMessage; v: VideoView; file: (p: string) => string; zoom: (u: string) => void; busy: boolean; onRetry: (job: string) => void; onQueued: (id: string, how: 'send' | 'drop') => void; replaced?: boolean;
   onPick: (block: number, o: PickOption) => void; onPublish: (block: number, b: {title: string; description: string; tags: string[]; thumbnail?: string; schedule?: string; playlist?: string}) => void}) {
   const retry = m.job && v.jobs.some((j) => j.id === m.job && j.retry)
     ? <button className="btn sm" style={{marginLeft: 8}} onClick={() => onRetry(m.job!)}>Retry</button> : null;
   if (m.round) return <div className="round-divider" role="separator"><span className="mono">{m.text}</span></div>;
+  const job = m.role === 'claude' ? undefined : jobNote(m.text);
+  const note = job ? <JobNote {...job} /> : null;
   if (m.role === 'you' && m.queued) return (
-    <div className="you queued">{m.about ? <span className="at">{m.about}</span> : null}{m.text}
+    <div className="you queued">{m.about ? <span className="at">{m.about}</span> : null}{note ?? m.text}
       <div className="q-row"><span className="mono sm">{busy ? 'Queued · goes when Claude finishes' : 'Waiting · not sent yet'}</span>
         <button className="btn sm" onClick={() => onQueued(m.id, 'send')}>Send now</button>
         <button className="btn sm ghost" onClick={() => onQueued(m.id, 'drop')}>Remove</button></div>
     </div>
   );
+  if (note) return <div className={`studio-note${replaced ? ' replaced' : ''}`}><span className="dot" />{note}{retry}</div>;
   if (m.role === 'you') return <div className={`you${replaced ? ' replaced' : ''}`}>{m.about ? <span className="at">{m.about}</span> : null}{m.text}{m.added ? <span className="mono sm added">Added while Claude worked</span> : null}{retry ? <div style={{marginTop: 8}}>{retry}</div> : null}</div>;
   if (m.role === 'studio') return <div className="studio-note"><span className="dot" />{m.text}{retry}</div>;
   return (
