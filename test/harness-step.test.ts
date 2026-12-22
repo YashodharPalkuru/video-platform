@@ -245,3 +245,11 @@ test('vp qa <slug> finds an explainer\'s render (no storyboard.json)', () => {
   assert.doesNotMatch(r.stderr + r.stdout, /storyboard\.json/, r.stderr);
   assert.match(r.stdout + r.stderr, /tea-en\.mp4|no video/);
 });
+
+test('agy: an auto-deny with no denied_actions names the last command tried; npx tsc is allowed', () => {
+  const p = adapter('agy').parser();
+  p(JSON.stringify({event: 'step_update', step_update: {state: 'ACTIVE', step_type: 'tool', tool_name: 'run_command', tool_info: {parameters: {CommandLine: 'cd scenes && npx eslint .'}}}}));
+  const e = p(JSON.stringify({event: 'result', result: {status: 'ERROR', error: {message: 'jetski: no output produced — a tool required the "command" permission that headless mode cannot prompt for, so it was auto-denied.'}, usage: {}}}));
+  assert.match(String(e.log), /denied: cd scenes && npx eslint \./);
+  assert.ok(JSON.parse(adapter('agy').args({prompt: 'p', addDirs: []}).at(-1)!).permissions.allow.includes('command(regex:^npx tsc( .*)?$)'));
+});

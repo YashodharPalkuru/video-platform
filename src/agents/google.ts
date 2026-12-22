@@ -48,7 +48,7 @@ export const AGY_ALLOW = [
   'command(ffprobe)', 'command(ls)', 'command(cat)', 'command(head)', 'command(tail)', 'command(wc)', 'command(grep)', 'command(find)',
   'command(rg)', 'command(jq)', 'command(sort)', 'command(uniq)', 'command(cut)', 'command(diff)',
   'command(echo)', 'command(printf)', 'command(pwd)', 'command(mkdir)', 'command(cd)', 'command(test)', 'command(stat)',
-  'command(regex:^git (status|diff|log).*)',
+  'command(regex:^git (status|diff|log).*)', 'command(regex:^npx tsc( .*)?$)',
 ];
 
 export const agyArgs = (r: AgentRun) => [
@@ -84,6 +84,8 @@ export const agyParser = () => {
   let text = '';
   // The result's usage counts the whole conversation on a resumed run: this run's tokens are its steps' usage.
   const own = zeroTokens(); let stepsCounted = false;
+  // The last command a tool step tried: named when agy says a command was auto-denied but lists no denied_actions.
+  let lastCommand = '';
   return (line: string): StreamEvent => {
     let m: any;
     try { m = agyEvent(JSON.parse(line)); } catch { return line.trim() ? {log: line} : {}; }
@@ -95,6 +97,8 @@ export const agyParser = () => {
       if (m.state === 'ACTIVE') {
         // A tool starts: show it now (the owner sees what runs, not only what finished).
         if (m.step_type === 'tool' && m.tool_name) {
+          const params = m.tool_info?.parameters ?? m.tool_info?.input ?? {};
+          if (m.tool_name === 'run_command' && typeof params.CommandLine === 'string') lastCommand = params.CommandLine.slice(0, 160);
           const t = text.trim(); text = '';
           return {...session, log: [t, `→ ${AGY_TOOLS[m.tool_name] ?? m.tool_name}${hint(m.tool_info?.parameters ?? m.tool_info?.input ?? m.tool_info)}`].filter(Boolean).join('\n')};
         }
@@ -108,6 +112,7 @@ export const agyParser = () => {
     if (m.event === 'result') {
       const response = typeof m.response === 'string' ? m.response : '';
       const denied: string[] = (m.denied_actions ?? []).map((d: any) => d?.display_name ?? d?.action).filter(Boolean);
+      if (!denied.length && lastCommand && /permission|auto-denied/i.test(errText(m.error))) denied.push(lastCommand);
       const bad = (m.status && !/^(success|ok|done|completed)$/i.test(String(m.status))) || !!m.error;
       // An empty answer is a failure, never a silent "done": most often a command needed a permission headless agy can't ask for.
       const deniedNote = denied.length ? ` (denied: ${[...new Set(denied)].join(', ')})` : '';
