@@ -91,18 +91,14 @@ intent, place the beat, then Scenes.
 - A flat sky with no reflection: grade at least 3 bands and mirror them in the water.
 
 ## Demo film
-A 44 s piece on a village rowing crew winning its first race, music-led, a few words. Render under `demo/` when built.
+Built: `demo/silhouette-beat.mp4`, 28.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.22.28. Each scene plays its own sample subject; a film on one real subject comes next.
 
-| Time | Shot | Signature | What lands |
-|---|---|---|---|
-| 0-5 s | Long lens: one rower against half the sun; ease back to the river | establish | the title on the water, 2 s |
-| 5-11 s | Eight rowers pull together on every beat; one is late; push on him; he falls in step | beat-in-unison | held 2 s in step |
-| 11-17 s | The oar stroke passes down the boat one rower per beat under a side pan | cascade | the full crew held 2 s |
-| 17-21 s | Locked side view: two boats answering on alternate beats | compare | held 4 beats |
-| 21-24 s | Whip along the waterline to the finish post | reveal | lands on the beat |
-| 24-32 s | Music cuts for a beat; on the key beat the crew and the spray freeze; the sky sinks to magenta | sky-freeze | "FIRST" lands on the water, held 2 s |
-| 32-40 s | The crew walks home across the sun, doubled in the water; the disc empties | line-across-sun | the date and place, held 2 s |
-| 40-44 s | The sun a sliver, water glittering, no figure | breath | water lapping alone |
+- 0-4.3 s: silhouette-walk: silhouette walk, the library scene on its sample content.
+- 4.3-8.7 s: silhouette-count: silhouette count, the library scene on its sample content.
+- 8.7-13.8 s: beat-in-unison (beat-in-unison): a team, a choir, a production line, with one member out of step.
+- 13.8-18.4 s: cascade (cascade): a relay, a chain of decisions, a crowd rising.
+- 18.4-23.3 s: sky-freeze (sky-freeze): a record, a goal, the last note, a blessing.
+- 23.3-28.8 s: line-across-sun (line-across-sun): a journey, a migration, a team walking out, an end card.
 
 ## Kit
 Kit: coming (templates/styles/silhouette-beat/kit/)

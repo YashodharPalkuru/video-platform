@@ -124,20 +124,14 @@ Facts carry every date, border and ruler, with sources. Borders for each date ar
 - Year tags cut at the frame's left edge: pin them inside the safe area of their panel.
 
 ## Demo film
-A 55 s piece on one region changing hands four times over three centuries, the signatures spent in order. Render
-under `demo/` when built.
+Built: `demo/history-comic.mp4`, 34.3 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.22.28. Each scene plays its own sample subject; a film on one real subject comes next.
 
-| Time | Shot | Signature | What lands |
-|---|---|---|---|
-| 0-5 s | Close on panel one's map, pull to the whole page on the table, settle back | establish | the title in Alegreya SC |
-| 5-10 s | Two puppets hop onto the map in their side colours; push to the contested region | focus | the region's name in small caps |
-| 10-16 s | Dashed line, red scissors snip, old piece greys, sideA's patch drops and slaps | cut-and-paste | the year tag, the slap |
-| 16-23 s | Three rulers in turn paste patches over the city; tilt to see the paper stack | layer-on-layer | four names, four tags |
-| 23-25 s | Whip across a gutter to the next row | punchline | speed lines, a shake |
-| 25-32 s | A forced merger: the patch keeps a peeled corner, a puppet tugs it twice | wont-lie-flat | the corner stays up on "refused" |
-| 32-39 s | Serious panel: darker, colder, no jokes, the drift slows | breath | one caption, room tone |
-| 39-46 s | Two narrow panels: the map in the first and last year | compare | both year tags, held 3 s |
-| 46-55 s | Push to the old capital; a brass pin drops, its label unrolls; pull to the page | pin-on-the-map | the place and year, end card |
+- 0-4.8 s: panel-strip: panel strip, the library scene on its sample content.
+- 4.8-10.7 s: comic-timeline: comic timeline, the library scene on its sample content.
+- 10.7-16.3 s: cut-and-paste (cut-and-paste): land changing hands: a kingdom annexing a region, a district redrawn, a state formed.
+- 16.3-22.4 s: layer-on-layer (layer-on-layer): a place ruled or named by many in turn: a city's successive rulers or names.
+- 22.4-28.3 s: wont-lie-flat (wont-lie-flat): a rule nobody accepted: an occupation, a forced merger, a policy that failed.
+- 28.3-34.3 s: pin-on-the-map (pin-on-the-map): where something ended or still is: a battle site, a capital moved, a monument.
 
 ## Kit
 Kit: coming (templates/styles/history-comic/kit/).

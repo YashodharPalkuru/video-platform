@@ -97,19 +97,14 @@ Images come before scenes because the head and neck positions are measured on th
 - Yellow or any fourth hue in a frame: pull it back to red, black, white and the greys.
 
 ## Demo film
-A 36 s opener for a video about a deadline nobody believed could be met (a bridge built in 100 days). Render under
-`demo/` when built.
+Built: `demo/word-flash.mp4`, 28.3 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.22.28. Each scene plays its own sample subject; a film on one real subject comes next.
 
-| Time | Shot | Signature | What lands |
-|---|---|---|---|
-| 0-3 s | Push down an endless stair; a 4-frame card "100" cuts in on the beat | establish | the stair, then "100 DAYS" held on a rail 1.5 s |
-| 3-9 s | Cards "STEEL", "RIVER", "WINTER", "100" between shorter and shorter place shots | flash-saw | "100 DAYS" held 1.5 s, music cuts dead |
-| 9-15 s | Red rail: the engineer's line; black rail: the minister's answer, the picture cutting beside them | speaker-rail | each line held 2-3 s |
-| 15-19 s | Push into one window of a wall of 40 | focus | the window held 1.5 s |
-| 19-24 s | Chapter word "DAY 1" bleeding off the left edge, number rising, colour bar cut | chapter-card | held 2 s |
-| 24-29 s | Count: 90, 60, 30, 10 as full-frame cards, shots of 9, 6, 4, 3 frames | count | "10" held 1.5 s |
-| 29-32 s | Silence; a back-turned silhouette; the head whips round; red swap; hard cut to colour | head-turn | the close-up held 2 s |
-| 32-36 s | Small figure at the far edge of an empty white plane | breath | the title on a rail |
+- 0-4.3 s: word-cuts: word cuts, the library scene on its sample content.
+- 4.3-8.7 s: word-stack: word stack, the library scene on its sample content.
+- 8.7-13.8 s: flash-saw (flash-saw): a few strong words: a list of demands, a slogan, a countdown.
+- 13.8-18.4 s: speaker-rail (speaker-rail): a two-person exchange, a quote, a phone call.
+- 18.4-23.3 s: head-turn (head-turn): the single big reveal or challenge of the piece.
+- 23.3-28.3 s: chapter-card (chapter-card): a section title or one promise of several.
 
 ## Kit
 Kit: coming (templates/styles/word-flash/kit/)

@@ -108,19 +108,14 @@ The story is written after the objects are found: the evidence decides what the 
 - A loupe that only zooms: the lens must change the object (develop, light a line, open into depth).
 
 ## Demo film
-A 50 s piece on a town's railway station, told through five real scans, the signatures spent in order. Render under
-`demo/` when built.
+Built: `demo/archive-table.mp4`, 30.3 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.22.28. Each scene plays its own sample subject; a film on one real subject comes next.
 
-| Time | Shot | Signature | What lands |
-|---|---|---|---|
-| 0-4 s | Table switches on in the dark; rise over five objects laid in date order | establish | the title in serif on clear table, held 2 s |
-| 4-11 s | Lens drops on a glass plate of the station under construction; develops from the centre out | negative-develops | the year on a tag as it is said |
-| 11-15 s | Rise out, glide to the opening-day timetable | cause | paper sweep, slows onto the page |
-| 15-22 s | Lens on the timetable; the first train's line lights, underline, the time lifts into a card | line-lights-up | the departure time, held 2.5 s |
-| 22-29 s | Two cards: a newspaper's opening date and the railway register's date | two-records | the misprinted date struck through |
-| 29-38 s | Push into the station photograph; it opens into depth, a slow dolly | breath | no marks, the place's air |
-| 38-46 s | Rise to the whole table; each tag flies into one dated list | table-index | five entries, a tick each |
-| 46-50 s | The table dims; the photograph alone stays lit | context | credits for every scan |
+- 0-5.3 s: photo-slide: photo slide, the library scene on its sample content.
+- 5.3-10.2 s: document-mark: document mark, the library scene on its sample content.
+- 10.2-15.3 s: negative-develops (negative-develops): an old portrait plate, a lantern slide, an X-ray film.
+- 15.3-19.9 s: line-lights-up (line-lights-up): a ledger entry, a line in a letter, a clause in a treaty or a land record.
+- 19.9-24.8 s: two-records (two-records): two sources that disagree: a misprinted date, two versions of a story.
+- 24.8-30.3 s: table-index (table-index): an ending that gathers everything: a timeline, a catalogue, a family of products.
 
 ## Kit
 Kit: coming (templates/styles/archive-table/kit/).

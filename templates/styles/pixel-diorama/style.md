@@ -99,19 +99,14 @@ Write the story as places and chapters: each place is one set with its own light
 - A dark blob in the foreground of a wide: keep near props out of the bottom fifth, or light them.
 
 ## Demo film
-A 48 s piece: one evening in a village the day its lamps first came on, the signatures spent in order. Render under
-`demo/` when built.
+Built: `demo/pixel-diorama.mp4`, 33.3 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.22.28. Each scene plays its own sample subject; a film on one real subject comes next.
 
-| Time | Shot | Signature | What lands |
-|---|---|---|---|
-| 0-4 s | Top-down map of the village at dusk; chapter card "Evening" lands, the set lights behind it | chapter-card | the title in Marcellus SC, held 2.5 s |
-| 4-9 s | Tilt into three-quarter view; push onto the hero (accent costume) by a well | establish | the hero's name on a dialogue plate |
-| 9-16 s | The hero walks the lane carrying an oil lamp; it dims as the oil runs low, gutters, then flares | carried-light | "two hours of oil a night" |
-| 16-21 s | Inside the school room, sprites in the cold key; a switch, the bulb comes up, shadows swing | shadows-swing | the bell, held 2 s |
-| 21-25 s | Rise to the wide, the hero small by the school | context | the focus hands over to the school |
-| 25-33 s | Locked wide; windows light one by one across the village, speeding up | lights-one-by-one | "forty houses" on the last light |
-| 33-40 s | Near-still wide; flames and bulbs side by side, fog warmed, dust in a light shaft | breath | no text, the courtyard bed |
-| 40-48 s | Chapter card "Morning"; the set dims, the hero's window is the last light out | section | end card on the plate |
+- 0-5.3 s: pixel-walk: pixel walk, the library scene on its sample content.
+- 5.3-11.2 s: quest-map: quest map, the library scene on its sample content.
+- 11.2-16.8 s: lights-one-by-one (lights-one-by-one): something spreading across a place: a village getting electricity, people joining a network, a festival beginning.
+- 16.8-21.9 s: shadows-swing (shadows-swing): a moment something switches on: a shop opening at dawn, a lamp lit for puja, a machine powering up.
+- 21.9-27.3 s: carried-light (carried-light): a measure that rises and falls over a journey: a phone battery, a lamp's oil, hope.
+- 27.3-33.3 s: chapter-card (chapter-card): a new part of the story: an era, a place, a stage of a recipe.
 
 ## Kit
 Kit: coming (templates/styles/pixel-diorama/kit/).

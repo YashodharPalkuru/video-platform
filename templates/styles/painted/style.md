@@ -70,18 +70,12 @@ are placed in Build, after the images exist, on the quietest part of each pictur
 - The same person looking different from shot to shot: reuse one description and reference for every image of them.
 
 ## Demo film
-A 45 s piece on how a 19th-century lighthouse keeper kept the lamp lit through one night, painted in one look, the
-signatures spent in order. Render under `demo/` when built.
+Built: `demo/painted.mp4`, 22.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.22.28. Each scene plays its own sample subject; a film on one real subject comes next.
 
-| Time | Shot | Signature | What lands |
-|---|---|---|---|
-| 0-5 s | The lighthouse on its rock at dusk, pull out from the lamp room to the whole coast | establish | title in the sky, 2.5 s |
-| 5-11 s | Slow push to the keeper winding the clockwork in the lamp room | slow-push | label "clockwork: every 4 hours" |
-| 11-18 s | One wide painting of the night: oil carried up the stairs, the wick trimmed, the lens turning | wide-pan | three labels, one per stop |
-| 18-25 s | Two paintings side by side: the old open flame and the new lens, same scale, divider | two-pictures | "visible 4 km" vs "visible 30 km" |
-| 25-32 s | Storm painting dimmed; drop-out; light grows over a ship's sails far out | reveal-by-light | the ship that saw the light |
-| 32-36 s | A 0.5 s push to the lens, low hit | punchline | the range, held 2.5 s |
-| 36-45 s | Dawn over the rock, a slow drift, no labels | breath | end |
+- 0-5.3 s: slow-push (slow-push): one detail the line names inside a rich picture.
+- 5.3-10.7 s: two-pictures (two-pictures): before and after, then and now, two places.
+- 10.7-16.3 s: reveal-by-light (reveal-by-light): the hidden thing in a scene, the answer, the one figure that matters.
+- 16.3-22.8 s: wide-pan (wide-pan): a chain of events or a journey shown in one wide picture.
 
 ## Preview source
 `previews/slow-push.mp4`: a 5 s slow push over "View of the Earth seen by the Apollo 17 crew traveling toward the moon"

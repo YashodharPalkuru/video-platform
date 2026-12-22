@@ -91,15 +91,11 @@ Kit: coming (templates/styles/print-scroll/kit/)
 - A word revealed in pieces that overlap mid-cut: cut each word left to right as one block, and hold it whole.
 
 ## Demo film
-A 50 s piece following a lamp-boat down a river at dusk on a festival night, in one take, the signatures spent in
-order. Render under `demo/` when built.
+Built: `demo/print-scroll.mp4`, 34.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.22.28. Each scene plays its own sample subject; a film on one real subject comes next.
 
-| Time | Shot | Signature | What lands |
-|---|---|---|---|
-| 0-5 s | Uncut ink sky over the valley; rows cut from the horizon up | sky-carved-open | dawn of the story, the glide begins |
-| 5-11 s | High wide sinking into the valley, layers sliding apart; the red boat far below | establish | the river's name carved on a rock, 2.5 s |
-| 11-19 s | Low glide following the boat downstream past reeds and a bridge | cause | through the bridge into dusk |
-| 19-27 s | Held wide of the riverbank: red lamps wake one by one, block thump each | one-red-waking | "108 lamps" carved on a post |
-| 27-35 s | Locked frame of the ghat; the print peels to the same ghat 50 years earlier | printed-again | the year on the plate, held 2.5 s |
-| 35-41 s | Slow drift on the water, no words, only water and wind | breath | silence, one low stroke |
-| 41-50 s | Tilt up; the festival's name cut into the sky as a block of type | type-in-the-sky | title held 2.5 s, end |
+- 0-5.8 s: paper-scroll: paper scroll, the library scene on its sample content.
+- 5.8-10.2 s: press-reveal: press reveal, the library scene on its sample content.
+- 10.2-16.3 s: sky-carved-open (sky-carved-open): a dawn, a first day, a beginning.
+- 16.3-22.4 s: one-red-waking (one-red-waking): things appearing across a place: lamps along a river, first lit windows, flowers opening.
+- 22.4-28.8 s: printed-again (printed-again): the same place in different years: a coast retreating, a town growing, a forest replanted.
+- 28.8-34.8 s: type-in-the-sky (type-in-the-sky): a title, chapter name or dedication over a landscape.

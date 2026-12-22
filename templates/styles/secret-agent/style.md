@@ -89,18 +89,14 @@ The soundtrack comes before the scenes here, because the cuts land on the brass 
 - Subtitles in a plain bar: put them on a paper strip with scissor-cut ends, bottom left.
 
 ## Demo film
-A 40 s opener for a video about how a lost manuscript was found, spending every signature in order. Render under
-`demo/` when built.
+Built: `demo/secret-agent.mp4`, 31.5 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.22.28. Each scene plays its own sample subject; a film on one real subject comes next.
 
-| Time | Shot | Signature | What lands |
-|---|---|---|---|
-| 0-6 s | The title words stand as a paper skyline; a silhouette runs the rooftops; truck through the O | word-skyline | the full title read for 2 s, stab cut at 5.5 s |
-| 6-12 s | Inside the O: a library street; the hero runs left to right along a shelf-word, one stride per beat | cause | the warm-ink manuscript glimpsed at the end of the line |
-| 12-18 s | Coin, clock, lens, eye: match cuts on one circle, each shorter, ending on the eye of the archivist | shape-rhyme-run | four stab cuts, last hold 2 s |
-| 18-24 s | Split frame on a diagonal: two suspects in two grounds | compare | held 2.5 s |
-| 24-29 s | The drawer opens; stop-time on the stab; "1,204 years" slaps on in hot ink | stop-time | 2 beats of silence, the number held 2 s |
-| 29-31 s | One shape on a flat ground, a slow creep | breath | tape hiss only |
-| 31-40 s | Pieces fly back along the diagonal grid and lock into the video's title, the accent last | title-assembly | the loudest stab, title held 2.5 s |
+- 0-4.3 s: iris-title: iris title, the library scene on its sample content.
+- 4.3-8.7 s: dossier: dossier card, the library scene on its sample content.
+- 8.7-14.3 s: word-skyline (word-skyline): a title, a chapter name, or a short list of names (features, places, steps).
+- 14.3-19.7 s: shape-rhyme-run (shape-rhyme-run): three to five round things that are linked (coin, planet, clock, eye).
+- 19.7-24.5 s: stop-time (stop-time): a surprise number, a near miss, or a joke.
+- 24.5-31.5 s: title-assembly (title-assembly): the video's name or the final takeaway.
 
 ## Kit
 Kit: coming (templates/styles/secret-agent/kit/)

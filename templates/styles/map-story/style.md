@@ -97,18 +97,14 @@ Topic → Facts → Story → Shots → **Region and data** → Voice → Soundt
 - Bar or pillar values at 20 px: they belong at 64 px on top of the pillar, or not at all.
 
 ## Demo film
-A 50 s piece on one real route (for example a river from its glacier source to the delta and the cities that drink
-from it), the signatures spent in order. Render under `demo/` when built.
+Built: `demo/map-story.mp4`, 29.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.22.28. Each scene plays its own sample subject; a film on one real subject comes next.
 
-| Time | Shot | Signature | What lands |
-|---|---|---|---|
-| 0-7 s | Globe turning, ring pulse on the source, push through the atmosphere, dive levelling to 45 degrees | orbit-dive | the river's name beside its source, held 2 s |
-| 7-16 s | Low track beside the river as the amber head runs from source to sea; traffic starts on the lower reach | line-ignites | the length in km as the head reaches the delta |
-| 16-21 s | Pull-out to region height; the canals and two other rivers light up around it | context | three names, 0.5 s apart |
-| 21-29 s | Cut across the main reservoir; near side sweeps away, the wall shows the profile; one sounding drops | cut-open | depth in metres, exaggeration stated |
-| 29-38 s | Square-on: pillars for water drawn by three cities, slab by slab, one pluck per slab | pillars | the three values, held 2.5 s |
-| 38-43 s | Half a bar of silence, then a drop onto the city that draws most, the line flaring | punchline | the share, on the downbeat |
-| 43-50 s | Climb back to the globe in low sun, the red pin on "your" city stays | breath | sources line in the corner |
+- 0-4.8 s: route-draw: route draw, the library scene on its sample content.
+- 4.8-9.7 s: region-fill: region fill, the library scene on its sample content.
+- 9.7-14.8 s: orbit-dive (orbit-dive): any place that matters: a city in its country, a reef in its ocean, your town.
+- 14.8-19.4 s: line-ignites (line-ignites): a route along real geography: a rail line, a river, a pipeline, a migration.
+- 19.4-24.3 s: cut-open (cut-open): what is under the surface: a lake's depth, a tunnel, a valley profile, an aquifer.
+- 24.3-29.8 s: pillars (pillars): quantities that belong to places: output, rainfall, population.
 
 ## Kit
 Kit: coming (templates/styles/map-story/kit/).

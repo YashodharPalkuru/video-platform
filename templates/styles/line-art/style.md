@@ -86,15 +86,9 @@ When they land: set `library` in style.json (`{"style": "<kit id>", "scenes": [.
 - A long number that will not fit the counter slot: size the slot for the final value before the roll starts.
 
 ## Demo film
-A 40 s piece on how a letter travels through the post (a real process), the signatures spent in order. Render under
-`demo/` when built.
+Built: `demo/line-art.mp4`, 22.3 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.22.28. Each scene plays its own sample subject; a film on one real subject comes next.
 
-| Time | Shot | Signature | What lands |
-|---|---|---|---|
-| 0-6 s | A post box draws itself outline first, then its slot, door and collection plate, each on its word | draw-on | three part labels, held 2 s |
-| 6-9 s | Even pull to the whole system: box, van, sorting centre, van, door | context | section label top-centre |
-| 9-19 s | The accent dot (the letter) travels the path, stopping at each of 5 stages for 1.5 s | you-dot | each stage's label on its word |
-| 19-26 s | A first-class and a second-class route drawn side by side, reflowed to a pair; a dimension line of days | pair-compare | "1 day" vs "3 days", held 2.5 s |
-| 26-32 s | Counter beside the sorting centre rolls to the letters it handles per hour | counter-land | the sourced number with the accent underline |
-| 32-36 s | Room tone, then a 0.4 s push onto the dot at the door, thump | punchline | the letter arrives, held 2 s |
-| 36-40 s | Drift over the finished drawing, no new lines | breath | end |
+- 0-5.3 s: draw-on (draw-on): introducing an object or machine: what it looks like and its parts.
+- 5.3-11.2 s: you-dot (you-dot): following one subject through a process: you, a message, a parcel, a drop of water.
+- 11.2-16.8 s: pair-compare (pair-compare): two things that differ in one way: size, speed, distance.
+- 16.8-22.3 s: counter-land (counter-land): one number that matters, with its unit.

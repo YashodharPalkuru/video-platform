@@ -96,18 +96,14 @@ Topic → Facts → Story → Shots → **Network data** → Voice → Soundtrac
 - Labels shrunk to fit a wide shot: hide minor names by zoom level instead.
 
 ## Demo film
-A 45 s piece on how one city's metro grew from its first line to today, the signatures spent in order. Render under
-`demo/` when built.
+Built: `demo/metro-map.mp4`, 29.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.22.28. Each scene plays its own sample subject; a film on one real subject comes next.
 
-| Time | Shot | Signature | What lands |
-|---|---|---|---|
-| 0-5 s | A coin on the table match-cuts to the first station dot; pull back to the sheet and its cartouche | establish | the map's name in the cartouche |
-| 5-13 s | The first line drawn by its pen tip at a low tilt, stops popping with plucks | pen-tip | opening year in a callout, held 2 s |
-| 13-18 s | The second line arrives; the interchange capsule falls and lands with rings in both colours | interchange-drop | the year the lines met |
-| 18-25 s | A third line crosses the river: dashed under water, muffled, surfacing on the far bank | under-water | length of the river crossing |
-| 25-32 s | Top view; each new station of the last decade pops, the counter rolls | count | station total lands as it is said |
-| 32-38 s | Veil over the network, one segment lit, the red dot on the viewer's own stop | you-are-here | "you are here", held 2.5 s |
-| 38-45 s | Beat of silence, two-note chime, slow rise to the whole finished network, sheet edge in view | breath | credit printed in the cartouche |
+- 0-4.3 s: network-grow: network grow, the library scene on its sample content.
+- 4.3-9.7 s: line-journey: line journey, the library scene on its sample content.
+- 9.7-14.8 s: pen-tip (pen-tip): anything that grows step by step: a route, a roadmap, a career, a migration.
+- 14.8-19.4 s: interchange-drop (interchange-drop): two things meeting for the first time: two lines, two teams, two ideas.
+- 19.4-24.3 s: under-water (under-water): a crossing or a threshold: a cable under the sea, going underground, a deadline.
+- 24.3-29.8 s: you-are-here (you-are-here): an origin, a recap, the viewer's own place in a system.
 
 ## Kit
 Kit: coming (templates/styles/metro-map/kit/).
