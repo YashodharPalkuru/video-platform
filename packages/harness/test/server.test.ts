@@ -82,12 +82,14 @@ test('a failing vp command is an error result, and every call is traced', async 
     assert.equal(r.isError, true); assert.match(r.text, /failed on purpose/);
   } finally { delete process.env.FAKE_VP_FAIL; }
   await call('video_write', {slug: 'demo', file: 'notes.md', text: 'secret-ish long text'});
+  await call('helper', {job: 'research', slug: 'demo', ask: 'why is it cold'});
   const ev = readTrace(traceFile);
-  assert.equal(ev.length, 2);
+  assert.equal(ev.length, 3);
+  assert.equal((ev[2] as unknown as {args: {ask: string}}).args.ask, '<14 chars>', 'nor questions to helpers');
   const w = ev[1] as unknown as {args: {text: string}};
   assert.equal(w.args.text, '<20 chars>', 'file bodies are not copied into the trace');
   const s = summarize(ev);
-  assert.equal(s.calls, 2); assert.equal(s.failed, 1); assert.equal(s.byTool.qa.failed, 1);
+  assert.equal(s.calls, 3); assert.equal(s.byTool.qa.failed, 1);
 });
 
 test('vp_run follows the policy; jobs, approvals and memory go through the store', async () => {

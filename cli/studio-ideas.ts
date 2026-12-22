@@ -63,7 +63,7 @@ export const ideasRoutes = (d: IdeasDeps) => {
       const idea = readIdeas(root).ideas.find((i) => i.id === id);
       if (!idea) throw new d.HttpError(404, `no idea ${id}`);
       const seriesIds = seriesOf(root, ch, new Date()).map((s) => s.id);
-      const answer = await claudeOnce(d.claudeRun(root), talkPrompt(idea, text, ch.name, seriesIds), root, [], 5 * 60_000, {research: true})
+      const answer = await claudeOnce({...d.claudeRun(root), step: 'idea talk'}, talkPrompt(idea, text, ch.name, seriesIds), root, [], 5 * 60_000, {research: true})
         .catch((e) => { throw new d.HttpError(502, (e as Error).message); });
       let out: ReturnType<typeof parseTalk>;
       try { out = parseTalk(answer, seriesIds); } catch { out = {reply: answer.trim().slice(0, 2000)}; }

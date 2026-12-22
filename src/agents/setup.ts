@@ -1,6 +1,6 @@
 /** Is another coding agent installed and signed in on this computer? Node only (runs the CLI). Nothing is changed. */
 import {spawnSync} from 'node:child_process';
-import {existsSync, readFileSync} from 'node:fs';
+import {existsSync, readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {adapter, type AgentId} from './index';
 
@@ -50,4 +50,24 @@ export const agentDefaultModel = (id: AgentId, env = process.env): string | unde
   const home = env.CODEX_HOME ?? (env.HOME ? join(env.HOME, '.codex') : undefined);
   if (id !== 'codex' || !home) return undefined;
   try { return /^\s*model\s*=\s*"([^"]+)"/m.exec(readFileSync(join(home, 'config.toml'), 'utf8'))?.[1]; } catch { return undefined; }
+};
+
+/**
+ * The model a finished run used, when the agent's output did not say: for Codex its own session file
+ * ($CODEX_HOME/sessions/YYYY/MM/DD/rollout-*<session>.jsonl, today's or yesterday's), else the configured default.
+ */
+export const agentRunModel = (id: AgentId, session: string | undefined, env = process.env): string | undefined => {
+  const home = env.CODEX_HOME ?? (env.HOME ? join(env.HOME, '.codex') : undefined);
+  if (id === 'codex' && home && session && /^[\w-]+$/.test(session)) {
+    for (const back of [0, 1]) {
+      const d = new Date(Date.now() - back * 86_400_000), two = (n: number) => String(n).padStart(2, '0');
+      const dir = join(home, 'sessions', String(d.getFullYear()), two(d.getMonth() + 1), two(d.getDate()));
+      try {
+        const f = readdirSync(dir).find((x) => x.includes(session) && x.endsWith('.jsonl'));
+        const m = f && /"model"\s*:\s*"([^"]+)"/.exec(readFileSync(join(dir, f), 'utf8').slice(0, 256 * 1024));
+        if (m) return m[1];
+      } catch { /* no sessions that day */ }
+    }
+  }
+  return agentDefaultModel(id, env);
 };

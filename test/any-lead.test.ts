@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {existsSync, mkdtempSync, readFileSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -10,7 +10,7 @@ import {StudioChat, type Ctx} from '../cli/studio-chat';
 import {agentOnce} from '../src/studio/onboard';
 import {agentRunRefusal} from '../src/agents/guard';
 import {codexArgs, codexParser, unwrap} from '../src/agents/codex';
-import {agentDefaultModel} from '../src/agents/setup';
+import {agentDefaultModel, agentRunModel} from '../src/agents/setup';
 import {directorPrompt} from '../src/studio/director';
 import {writeFileSync} from 'node:fs';
 import {helperPrompt} from '../src/explainer/helpers';
@@ -149,6 +149,12 @@ test('an unnamed Codex model is priced from ~/.codex/config.toml; the lead waits
   writeFileSync(join(home, 'config.toml'), 'model = "gpt-6.2-sol"\n[x]\nmodel = "other"\n');
   assert.equal(agentDefaultModel('codex', {CODEX_HOME: home}), 'gpt-6.2-sol');
   assert.equal(agentDefaultModel('agy', {CODEX_HOME: home}), undefined);
+  // The run's own session file wins: a config without a model line still gets its price.
+  const d = new Date(), day = join(home, 'sessions', String(d.getFullYear()), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0'));
+  mkdirSync(day, {recursive: true});
+  writeFileSync(join(day, 'rollout-x-01a2-9e.jsonl'), '{"type":"turn_context","payload":{"model":"gpt-6.3-astra"}}\n');
+  assert.equal(agentRunModel('codex', '01a2-9e', {CODEX_HOME: home}), 'gpt-6.3-astra');
+  assert.equal(agentRunModel('codex', 'other', {CODEX_HOME: home}), 'gpt-6.2-sol');
   const p = directorPrompt({slug: 'mw', videosDir: 'videos', outDir: 'out', platform: '/p', vp: 'vp', text: 'hi', first: true, now: 'now', files: []});
   assert.match(p, /run them in the foreground and wait for the answer/);
 });

@@ -7,7 +7,7 @@ import {dirname, join, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {loadChannel} from './channel';
 import {adapter, parseModelRef, priceFor, tokensUsd, type AgentId, type StreamEvent} from '../src/agents';
-import {agentBin, agentDefaultModel, agentStatus} from '../src/agents/setup';
+import {agentBin, agentRunModel, agentStatus} from '../src/agents/setup';
 import {helperPrompt, HELPER_JOBS, isHelperJob, type HelperJob} from '../src/explainer/helpers';
 import {agentEntry, appendCostEntry, claudeEntry, readCostLedger} from '../src/ledger';
 import {agentOnce} from '../src/studio/onboard';
@@ -37,7 +37,7 @@ const vdir = join(ROOT, ch.paths.videos, slug);
 if (out && relative(vdir, resolve(vdir, out)).startsWith('..')) die('--out: a file inside the video folder');
 let got: StreamEvent | undefined;
 console.error(`${job} helper on ${adapter(ref.agent).label}${ref.model ? ` ${ref.model}` : ''}…`);
-const answer = await agentOnce({bin: cl.bin ?? 'claude', promptsFlag: cl.promptsFlag, model: value, binFor: (id: AgentId) => agentBin(id, ws)},
+const answer = await agentOnce({step: `helper ${job}`, slug, bin: cl.bin ?? 'claude', promptsFlag: cl.promptsFlag, model: value, binFor: (id: AgentId) => agentBin(id, ws)},
   helperPrompt({job: job as HelperJob, slug, videosDir: ch.paths.videos, platform: PLATFORM, ask}), ROOT, [PLATFORM], 15 * 60_000,
   {research: job === 'research', onResult: (x) => { got = x; }}).catch((err) => die((err as Error).message));
 
@@ -45,7 +45,7 @@ try {
   const lf = join(ROOT, ch.paths.ledger);
   if (ref.agent === 'claude' && got?.costUsd !== undefined && got.tokens) appendCostEntry(lf, claudeEntry({at: new Date().toISOString(), slug, step: `helper-${job}`, session: got.session, models: got.models?.length ? got.models : [ref.model ?? 'claude default'], totalUsd: got.costUsd, total: got.tokens}, readCostLedger(lf)));
   else if (ref.agent !== 'claude' && got?.tokens) {
-    const m = got.model ?? got.models?.[0] ?? ref.model ?? agentDefaultModel(ref.agent) ?? `${ref.agent} default`;
+    const m = got.model ?? got.models?.[0] ?? ref.model ?? agentRunModel(ref.agent, got.session) ?? `${ref.agent} default`;
     appendCostEntry(lf, agentEntry({at: new Date().toISOString(), agent: ref.agent, slug, step: `helper-${job}`, session: got.session, model: m, tokens: got.tokens, usd: tokensUsd(got.tokens, priceFor(m, ch.agents?.prices))}));
   }
 } catch { /* the answer matters more than its ledger line */ }

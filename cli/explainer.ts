@@ -21,7 +21,7 @@
  *   vp explainer scenes <slug> [--only a,b] [--since <time>]   render shots' 3D scenes (shot "scene": a composition in the channel's Remotion project scenes/) to frames
  *   vp explainer audit <slug> [--round N]       blind audit of the built video: frames + sheets, 3 fresh Claude auditors (your plan), medians
  *   vp explainer build <slug> [--draft] [--no-end-card]   the video: out/<slug>/<lang>/<slug>-<lang>.mp4 + .srt, with
- *                                                the end card for YouTube's end screen (channel.yaml explainer.endCard, 12 s)
+ *                                                the end card for YouTube's end screen (channel.yaml explainer.endCard, 12 s; 5 s on a video under a minute)
  *   vp explainer end-card <slug>                 add the end card to a video built without one (its shots are not drawn again)
  *   vp explainer shorts <slug> [--only <id>]     vertical cuts from shorts/cuts.json: out/<slug>/shorts/
  *   vp explainer setup                           the Python it needs (Pillow), in a private folder
@@ -56,8 +56,11 @@ import {pythonCmd, venvPython} from '../src/host/os';
 import {analyseBeats} from '../src/beats/run';
 import {snapCuts, onBeatShare, type BeatGrid} from '../src/beats/grid';
 import {agentBin} from '../src/agents/setup';
+import {parseModelRef, type AgentId} from '../src/agents';
+import {agentOnce} from '../src/studio/onboard';
+import {endCardSeconds} from '../src/explainer/config';
 import {platformRoot} from '../src/scaffold/channel';
-import {browserReady, ensureScenes, libraryEntry, linkSceneMedia, scenesDir} from '../src/scaffold/scenes';
+import {browserReady, ensureScenes, kitMissing, libraryEntry, linkSceneMedia, scenesDir} from '../src/scaffold/scenes';
 import {RUNTIME_MARK} from '../src/store/runtime';
 
 const argv = process.argv.slice(2);
@@ -98,8 +101,9 @@ const sounds = () => {
   if (own && !existsSync(own)) die(`the soundtrack ${own} is missing (music.json): put it back or pick another (vp explainer music ${slug})`);
   return {music: own ?? sound('music') ?? sound('bed') ?? sound('focus'), whoosh: sound('whoosh')};
 };
-/** Seconds of end card (channel.yaml explainer.endCard). */
-const endCard = () => ((ch as {explainer?: {endCard?: number}}).explainer?.endCard ?? 12);
+/** Seconds of end card (channel.yaml explainer.endCard), shorter on a video under a minute. */
+const endCard = () => endCardSeconds((ch as {explainer?: {endCard?: number}}).explainer?.endCard,
+  existsSync(f.times) ? Math.max(0, ...(readJson(f.times) as [string, number, number][]).map(([, , b]) => b)) : 0);
 
 /** Everything `vp explainer check` holds the shot list to; card and scene lengths only once the shots have times. */
 const checkProblems = (s: ReturnType<typeof shotList>): string[] => {
@@ -107,6 +111,9 @@ const checkProblems = (s: ReturnType<typeof shotList>): string[] => {
   const times = new Map(existsSync(f.times) ? (readJson(f.times) as [string, number, number][]).map(([id, a, b]) => [id, [a, b] as const]) : []);
   // Shot cards (shot.card): the card exists, fits the intent, length and use limits.
   if (s.shots.some((x) => x.card)) p.push(...shotCardProblems(s.shots, loadCards(platformRoot()).cards, times));
+  // Say it at the shot list, not when the render stops.
+  const lib = s.shots.filter((x) => x.library).map((x) => x.id);
+  if (lib.length && kitMissing(scenesDir(process.cwd(), ch))) p.push(`shot ${lib.join(', ')}: style library scenes can't render here, the video kit is not installed (the owner runs vp scenes setup --kit). Without it give the shot its own scene or a painted picture`);
   // A library scene has a set length: the line it plays under must be one it can fill at a readable pace.
   for (const sh of s.shots) { const span = sh.library && times.get(sh.id); if (span) for (const q of lengthProblems(sh.library!.scene, span[1] - span[0], sh.library!.props?.pace)) p.push(`shot ${sh.id}: ${q}`); }
   // Guest scenes (shot.style) against the base style and the format's guest rules.
@@ -481,13 +488,17 @@ switch (sub) {
     }
     console.log(`${count} frames (one every ${every} s), ${sheets.length} sheets -> ${dir}`);
     const narration = s.shots.map((x) => x.line.trim()).join(' ');
+    // The auditors run on Setup's critic agent. On Claude: the plan's default model, with ffmpeg for extra frames, as always.
+    const critic = (ch as {explainer?: {critic?: string}}).explainer?.critic, on = parseModelRef(critic).agent;
     const bin = agentBin('claude', resolve('..'));
     const t0 = Date.now();
     const runs = await Promise.all(Array.from({length: panel}, (_, i) => {
       const id = String.fromCharCode(97 + i), scratch = join(dir, `extra-${id}`);
-      const brief = auditorBrief({seconds, every, frames, count, sheets, video: f.video, scratch, narration, round, earlier: round > 1 ? 'yes' : undefined});
+      const brief = auditorBrief({seconds, every, frames, count, sheets, video: on === 'claude' ? f.video : resolve(f.auditVideo(round)), scratch, narration, round, noShell: on !== 'claude', earlier: round > 1 ? 'yes' : undefined});
       writeFileSync(join(dir, `brief-${id}.md`), brief);
       console.log(`  auditor ${id}: looking…`);
+      if (on !== 'claude') return agentOnce({bin, model: critic, binFor: (x: AgentId) => agentBin(x, resolve('..')), step: `auditor ${id}`, slug, root: process.cwd()}, brief, dir, [dir, resolve(dirname(f.auditVideo(round)))], 20 * 60_000)
+        .then((text) => ({id, ok: true, text}), (e: Error) => ({id, ok: false, text: e.message}));
       return new Promise<{id: string; ok: boolean; text: string}>((ok) => {
         const p = spawn(bin, ['-p', brief, '--output-format', 'text', '--allowedTools', 'Read,Glob,Bash(ffmpeg:*),Bash(ffprobe:*)', '--add-dir', dir], {cwd: dir, env: claudeEnv(process.env)});
         let out = '', err = '';
@@ -511,7 +522,7 @@ switch (sub) {
     const loop: AuditLoop = existsSync(loopF) ? readJson(loopF) : {loops: 0, round, phase: 'done', rounds: [], at: new Date().toISOString()};
     loop.rounds = [...loop.rounds.filter((r) => r.round !== round), summary].sort((a, b) => a.round - b.round);
     writeFileSync(loopF, JSON.stringify(loop, null, 1) + '\n');
-    appendCostEntry(ledger, {at: new Date().toISOString(), provider: 'claude-plan', kind: 'audit', slug, lang, scene: `audit round ${round}`, seconds: Math.round((Date.now() - t0) / 1000), usd: 0});
+    appendCostEntry(ledger, {at: new Date().toISOString(), provider: `${on}-plan`, kind: 'audit', slug, lang, scene: `audit round ${round}`, seconds: Math.round((Date.now() - t0) / 1000), usd: 0});
     console.log(`ok round ${round}: ${good.length} reports, overall ${summary.overall ?? '?'} (median)${Object.entries(scores).filter(([k]) => k !== 'overall').map(([k, v]) => `, ${k} ${v}`).join('')}`);
     break;
   }

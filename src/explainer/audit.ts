@@ -9,10 +9,10 @@ export type AuditRound = {round: number; overall?: number; scores: Record<string
 /** loops = rounds of fixes the owner asked for; the auditors see the video loops + 1 times (the last only scores it). */
 export type AuditLoop = {loops: number; round: number; phase: 'auditing' | 'fixing' | 'done' | 'stopped'; rounds: AuditRound[]; at: string};
 
-export const auditorBrief = (o: {seconds: number; every: number; frames: string; count: number; sheets: string[]; video: string; scratch: string; narration: string; round: number; earlier?: string}) =>
+export const auditorBrief = (o: {seconds: number; every: number; frames: string; count: number; sheets: string[]; video: string; scratch: string; narration: string; round: number; earlier?: string; noShell?: boolean}) =>
   `You are a senior motion and editorial designer auditing a ${Math.round(o.seconds / 60)}-minute narrated explainer video for YouTube (1920×1080). Be blunt and truthful. Do not be generous, and do not be harsh just to seem rigorous: score what you see.
 
-Frames: ${o.frames}/t001.png … t${String(o.count).padStart(3, '0')}.png, one every ${o.every} s (1280×720; frame n is at ${o.every}·(n−1) s). Overview sheets (6×6 tiles each, in order): ${o.sheets.join(', ')}. The video is ${o.video}; ffmpeg is available to sample more frames (write them under ${o.scratch}/).
+Frames: ${o.frames}/t001.png … t${String(o.count).padStart(3, '0')}.png, one every ${o.every} s (1280×720; frame n is at ${o.every}·(n−1) s). Overview sheets (6×6 tiles each, in order): ${o.sheets.join(', ')}. The video is ${o.video}${o.noShell ? '. Judge from these files: run no commands' : `; ffmpeg is available to sample more frames (write them under ${o.scratch}/)`}.
 
 Narration (the whole script, in order): "${o.narration}"
 ${o.earlier ? `\nThis is round ${o.round}: the video was fixed after earlier audits. Judge it fresh, as it is now.\n` : ''}

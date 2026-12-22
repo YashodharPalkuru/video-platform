@@ -755,7 +755,7 @@ if (!process.env[LAUNCHER_ENV]) {
   setTimeout(() => void tick(), 60e3).unref();
   setInterval(() => void tick(), 10 * 60e3).unref();
 }
-const yt = youtubeRoutes({HttpError, send, readBody, claude: (root, prompt) => claudeOnce(claudeRun(root), prompt, root), startJob: (o) => tools.start(o),
+const yt = youtubeRoutes({HttpError, send, readBody, claude: (root, prompt) => claudeOnce({...claudeRun(root), step: 'YouTube text'}, prompt, root), startJob: (o) => tools.start(o),
   jobs: (root, ch, slug) => tools.list(root, ch, slug),
   history: (root, ch) => channelAnalytics(root, ch, listVideos(root, ch).map((slug) => ({slug, title: slug, published: existsSync(join(root, ch.paths.videos, slug, 'publish', 'youtube.json'))})))});
 
@@ -1050,7 +1050,7 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       if (!LEAD_RE.test(value)) throw new HttpError(400, 'value: a model such as opus, codex:gpt-6.2 or agy');
       const t0 = Date.now();
       try {
-        const answer = await claudeOnce(runnerFor(value), 'Reply with the single word OK and nothing else. Do not read files or run commands.', root, [], 3 * 60_000);
+        const answer = await claudeOnce({...runnerFor(value), step: 'model test'}, 'Reply with the single word OK and nothing else. Do not read files or run commands.', root, [], 3 * 60_000);
         return send(res, 200, {ok: true, seconds: Math.round((Date.now() - t0) / 100) / 10, answer: answer.trim().slice(0, 200)});
       } catch (e) {
         return send(res, 200, {ok: false, seconds: Math.round((Date.now() - t0) / 100) / 10, error: (e instanceof HttpError ? e.message : (e as Error).message).slice(0, 400)});
@@ -1073,7 +1073,7 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
     if (parts[3] === 'instructions-draft' && req.method === 'POST') {
       const b = await readBody(req);
       const m = channelMaterial(root);
-      const text = await claudeOnce(claudeRun(root), instructionsPrompt(m, typeof b.ask === 'string' ? b.ask : undefined), root).catch((e) => { throw new HttpError(502, (e as Error).message); });
+      const text = await claudeOnce({...claudeRun(root), step: 'channel instructions'}, instructionsPrompt(m, typeof b.ask === 'string' ? b.ask : undefined), root).catch((e) => { throw new HttpError(502, (e as Error).message); });
       return send(res, 200, {text: withSection(m.instructions || `# ${ch.name}\n`, markdownFrom(text)), sources: {brief: !!m.brief, youtube: !!m.youtube, styles: m.styles.map((x) => x.id)}});
     }
     // Example videos and the owner's YouTube channel → style guides (a channel job: vp style).
@@ -1177,7 +1177,7 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       try {
         const run = claudeRun(root);
         const onClaude = parseModelRef(run.model).agent === 'claude';
-        answer = await claudeOnce({...run, model: process.env.STUDIO_NAME_MODEL || (onClaude ? 'haiku' : run.model)}, namePrompt(ask), root, [], onClaude ? 60_000 : 3 * 60_000);
+        answer = await claudeOnce({...run, step: 'video name', model: process.env.STUDIO_NAME_MODEL || (onClaude ? 'haiku' : run.model)}, namePrompt(ask), root, [], onClaude ? 60_000 : 3 * 60_000);
       } catch { /* the owner's words name it */ }
       const n = readName(answer, ask);
       const slug = uniqueSlug(n.slug, (x) => existsSync(join(root, ch.paths.videos, x)));

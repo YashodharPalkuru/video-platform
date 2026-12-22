@@ -41,3 +41,7 @@ export const Explainer = z.object({
 });
 export type ExplainerConfig = z.infer<typeof Explainer>;
 export const channelConfig = Explainer.prefault({});
+
+/** Seconds of end card for a video whose shots last `body` seconds: the channel's, cut to YouTube's shortest end screen
+ *  (5 s) on a video under a minute, where 12 s of a still card would be a third of it. */
+export const endCardSeconds = (set: number | undefined, body: number) => { const s = set ?? 12; return body > 0 && body < 60 ? Math.min(s, 5) : s; };
