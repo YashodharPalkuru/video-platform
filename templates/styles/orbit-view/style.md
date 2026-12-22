@@ -103,18 +103,13 @@ voice because every lock-on and reading lands on a spoken word.
 - Corner readouts shrunk to about 20 px to fit: keep 40 px, and drop an instrument rather than shrink it.
 
 ## Demo film
-A 45 s piece on one real place (for example a lake that shrank over four decades), the signatures spent in order.
-Render under `demo/` when built.
+Built: `demo/orbit-view.mp4`, 16.2 s, the three library scenes in story order (design-studio ShowcaseStyleDemo, kit 0.22.28): find the place from orbit, measure from it, then go down into it.
 
-| Time | Shot | Signature | What lands |
-|---|---|---|---|
-| 0-3 s | Globe in true colour, limb in frame, slow pull; the red dot already on the lake | establish | the title in the right third, 4 s |
-| 3-11 s | Dive at one tenfold a second, grey below the clouds; lock-on ping on the lake's name | dive | altitude and scale bar settle; hold 2 s |
-| 11-19 s | Locked frame: 1985, 1995, 2005, 2015, 2024 plates scan in, rings left behind, gaps shrinking | time-rings | the lost band flashes; area lost lands at 18 s |
-| 19-26 s | Bracket the old shore and the new one; ticked range line grows, ratchet, number lands | range-line | the shore moved, in km, held 2 s |
-| 26-30 s | Climb two tenfold steps; the lake shrinks to the dot inside its region | context | the scale bar steps twice |
-| 30-38 s | Back down on one irrigated district; drop-out; true colour floods back inside its outline | colour-returns | the cause, named as the colour arrives |
-| 38-45 s | Climb to orbit, the dot stays red; last reading held in silence, credit in the corner | breath | end card on the reticle opening |
+- 0-5.5 s: zoom-to-site (dive): the globe turns to Hyderabad and the zoom snaps down three steps; the real Sentinel-2 picture grows out of the ground under the reticle and the name card lands.
+- 5.5-10.8 s: range-line (range-line): the ground slides under a ticked line from Hyderabad to Bengaluru; the distance counts up and lands at 501 km.
+- 10.8-16.2 s: imagery-dive (dive): straight down through real imagery from 572 km to 49 km, DESCENDING to TARGET, the name chip on the spot.
+
+Still to film: a longer piece on one place over decades that also spends the other two signatures, once the library has a scene for each.
 
 ## Kit
 Kit: coming (templates/styles/orbit-view/kit/). Planned basis: the working dive engine `SatDive` in
