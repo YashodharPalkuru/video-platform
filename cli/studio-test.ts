@@ -22,6 +22,7 @@ import {judge, play, report, testBrief, testLeads, TEST_NOTES, TEST_STEPS, TEST_
 import type {VideoView} from '../src/studio/api-types';
 import {parseDocument} from 'yaml';
 import {probe} from './qa-measure';
+import type {QaFinding} from '../src/qa';
 
 /**
  * Copy a channel for a test: no videos, renders, git history, run data or secrets. Copy-on-write where the disk can
@@ -112,6 +113,7 @@ const main = async () => {
   writeFileSync(join(ws, 'workspace.yaml'), workspaceYaml({version: 1, name: 'Studio test', platform: dirname(dirname(vp)), channels: ['channel'], extensions: []}));
   const ch = loadChannelAt(root), env = testEnv(dir, from), verdicts: Verdict[] = [];
   let studio: ChildProcess | undefined;
+  const ended = () => new Promise<void>((ok) => { if (!studio || studio.exitCode !== null || studio.signalCode) ok(); else { studio.once('exit', () => ok()); setTimeout(ok, 10_000).unref(); } });
   const stop = () => { if (studio?.pid) { try { process.kill(process.platform === 'win32' ? studio.pid : -studio.pid, 'SIGTERM'); } catch { /* ended */ } studio = undefined; } };
   for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => { stop(); process.exit(130); });
   const run = (a: string[]) => spawnSync(process.execPath, [vp, ...a], {cwd: root, env, encoding: 'utf8', maxBuffer: 64 << 20});
@@ -140,7 +142,7 @@ const main = async () => {
         const p = existsSync(video) ? probe(video) : undefined;
         const chk = run(['explainer', 'check', made.slug]);
         let qa: string[] = [];
-        if (p) try { qa = (JSON.parse(run(['qa', made.slug, '--json']).stdout).findings as {severity: string; check: string; message: string}[]).filter((x) => x.severity === 'error').map((x) => `${x.check}: ${x.message}`); } catch { qa = ['vp qa gave no report']; }
+        if (p) try { qa = (JSON.parse(run(['qa', made.slug, '--json']).stdout).findings as QaFinding[]).filter((x) => x.severity === 'error').map((x) => `${x.check}: ${x.msg}`); } catch { qa = ['vp qa gave no report']; }
         verdicts.push(judge(name, played, {
           ...(p ? {video: {seconds: p.durationS, width: p.video?.width, height: p.video?.height, audio: !!p.audio}} : {}),
           check: chk.status === 0 ? [] : `${chk.stdout}\n${chk.stderr}`.split('\n').map((l) => l.trim()).filter((l) => l && !/^\d+ problem/.test(l)).slice(0, 8),
@@ -154,7 +156,7 @@ const main = async () => {
       console.log(report(verdicts.slice(-1)));
       writeFileSync(join(dir, 'results.json'), JSON.stringify({at: new Date().toISOString(), topic, harness, channel: basename(from), results: verdicts}, null, 1));
     }
-  } finally { stop(); }
+  } finally { const gone = ended(); stop(); await gone; }
   // The copy goes unless asked: the videos, the chats, the log and the results stay.
   if (!args.includes('--keep')) rmSync(ws, {recursive: true, force: true, maxRetries: 5, retryDelay: 500});
   console.log(`\n${report(verdicts)}\n\n${dir}${sep}`);
