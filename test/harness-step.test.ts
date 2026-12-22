@@ -282,3 +282,16 @@ test('vp harness: the owner\'s, never an agent\'s', () => {
   assert.match(run({}, 'policy', 'voice', 'x', '--final').stdout, /^paid/);
   assert.equal(run({VP_AGENT_RUN: '1'}, 'approve', 'a1').status, 3);
 });
+
+test('real shot times that no longer fit a card are named at once, not after the build', () => {
+  const root = join(mkdtempSync(join(tmpdir(), 'vp-fit-')), 'chan');
+  writeChannel(root, renderChannel({name: 'Kitchen Physics', handle: '@kitchenphysics', languages: ['en']}, repo));
+  const dir = join(root, 'videos', 'spoon');
+  mkdirSync(join(dir, 'voice'), {recursive: true});
+  const shots = [{id: 's01', line: 'Metal feels cold.', picture: 'a spoon'}, {id: 's02', line: 'It pulls heat from you.', picture: 'heat', card: 'cause-chain', scene: 'heat'}];
+  writeFileSync(join(dir, 'shots.json'), JSON.stringify({shots}));
+  writeFileSync(join(dir, 'voice', 'alignment.json'), JSON.stringify(spanAlignment(shots.map((x) => x.line), [[0, 2], [2, 4.9]])));
+  const r = spawnSync(process.execPath, [VP, 'explainer', 'times', 'spoon'], {cwd: root, encoding: 'utf8'});
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /2 shots timed\n.*s02: 2\.9 s is too short for cause-chain/);
+});

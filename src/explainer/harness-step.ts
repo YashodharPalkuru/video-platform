@@ -1,10 +1,10 @@
 /**
- * The harness (channel.yaml explainer.harness): facts, story and shots run through the harness (packages/harness) on the video's
+ * The harness (channel.yaml explainer.harness): the steps below run through the harness (packages/harness) on the video's
  * lead instead of inside the lead's chat. Pure parts here (tested); the command is cli/harness-step.ts.
  */
 import {parseModelRef} from '../agents/types';
 
-export const HARNESS_STEPS = ['facts', 'story', 'shots'] as const;
+export const HARNESS_STEPS = ['facts', 'story', 'shots', 'publish', 'shorts'] as const;
 export type HarnessStep = (typeof HARNESS_STEPS)[number];
 export const isHarnessStep = (x: unknown): x is HarnessStep => HARNESS_STEPS.includes(x as HarnessStep);
 /** What each step leaves for the lead to show: the harness writes options, never the picked file. */
@@ -12,6 +12,8 @@ export const HARNESS_OUTPUT: Record<HarnessStep, string> = {
   facts: 'facts.md',
   story: 'story-drafts.md and notes.md',
   shots: 'shots-drafts.json and notes.md',
+  publish: 'publish-drafts.md and notes.md',
+  shorts: 'shorts-drafts.json and notes.md',
 };
 const ENGINES = ['claude', 'codex', 'agy'] as const;
 
@@ -35,7 +37,7 @@ export const harnessArgv = (o: {cmd: string | string[]; step: HarnessStep; slug:
 export const harnessRule = (steps: readonly string[]) => {
   const on = HARNESS_STEPS.filter((s) => steps.includes(s));
   if (!on.length) return '';
-  return `The ${on.join(', ')} step${on.length > 1 ? 's run' : ' runs'} through the harness, not in this chat. When the skill reaches ${on.length > 1 ? 'one of them' : 'it'}, do not do it yourself: end your message with a run block {"tool": "harness", "only": "<step>"} (${on.join(' | ')}). When the studio says it ended, read what it wrote (${on.map((s) => `${s}: ${HARNESS_OUTPUT[s]}`).join('; ')}), check it, and carry on as the skill says: for story and shots show the options as a pick with the recommended one marked; write story.md or shots.json only from the owner's pick, then run the shot check on shots.json. If the run failed, say so in one line and do the step yourself.`;
+  return `The ${on.join(', ')} step${on.length > 1 ? 's run' : ' runs'} through the harness, not in this chat. When the skill reaches ${on.length > 1 ? 'one of them' : 'it'}, do not do it yourself: end your message with a run block {"tool": "harness", "only": "<step>"} (${on.join(' | ')}). When the studio says it ended, read what it wrote (${on.map((s) => `${s}: ${HARNESS_OUTPUT[s]}`).join('; ')}), check it, and carry on as the skill says: for story and shots show the options as a pick with the recommended one marked; write story.md or shots.json only from the owner's pick, then run the shot check on shots.json; for publish offer its titles, paint its thumbnail prompts, write publish/pack.md from the pick and show the publish card; for shorts write shorts/cuts.json from its cuts (set each focus or frame from the pictures) and cut them with a run block shorts. If the run failed, say so in one line and do the step yourself.`;
 };
 
 /** The lead's rule when it has the harness tools (explainer.harness.lead). */

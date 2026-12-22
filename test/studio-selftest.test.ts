@@ -28,7 +28,7 @@ test('the stand-in owner never picks anything paid', () => {
   assert.ok(m.do === 'say' && /mac-draft/.test(m.text));
 });
 
-test('the next move: wait while anything runs, answer the live card, end at the review', () => {
+test('the next move: wait while anything runs, answer the live card, end at the publish card', () => {
   const story = msg('a', [card('story', [{recommended: true}])]);
   assert.equal(nextMove(view([story], {busy: true})).do, 'wait');
   assert.equal(nextMove(view([story], {jobs: [job('Build the video', 'running')]})).do, 'wait');
@@ -37,8 +37,12 @@ test('the next move: wait while anything runs, answer the live card, end at the 
   assert.equal(nextMove(view([story, msg('b', [card('story', [{}], 'o0')])])).do, 'say');
   assert.equal(nextMove(view([story, msg('r', [], {role: 'studio', round: 2})])).do, 'say');
   const done = {files: {folder: 'videos/s', video: 'out/s.mp4'}};
-  assert.equal(nextMove(view([msg('c', [card('review', [{approve: true}])])], done)).do, 'finish');
-  assert.equal(nextMove(view([msg('c', [card('look', [{}])])], done)).do, 'pick', 'a video built while an earlier step is still asked about is not the end');
+  const review = nextMove(view([msg('c', [card('review', [{recommended: true}, {approve: true}])])], done));
+  assert.ok(review.do === 'pick' && review.option.approve, 'the review is approved, not sent back for fixes');
+  const publish: ChatBlock = {kind: 'publish', title: 't', description: '', tags: [], thumbnails: []};
+  assert.equal(nextMove(view([msg('p', [publish])], done)).do, 'say', 'the Shorts come after the publish card');
+  assert.equal(nextMove(view([msg('p', [publish])], {...done, shorts: [{id: '1', title: 't', from: 0, to: 20, file: 'x.mp4'}]})).do, 'finish');
+  assert.equal(nextMove(view([msg('p', [publish])])).do, 'say', 'a publish card without a final video is not the end');
 });
 
 /** A studio in memory: each answer shows the next view. */
@@ -53,7 +57,7 @@ const fake = (views: VideoView[], images = {approved: true, ready: true, shots: 
 const quick = {maxMs: 1e6, pollMs: 0};
 
 test('play: picks through to the video, approves the images board, and says why a stuck one stopped', async () => {
-  const done = view([], {files: {folder: 'v', video: 'x.mp4'}});
+  const done = view([msg('p', [{kind: 'publish', title: 't', description: '', tags: [], thumbnails: []}])], {files: {folder: 'v', video: 'x.mp4'}, shorts: [{id: '1', title: 't', from: 0, to: 20, file: 'x.mp4'}]});
   const images = {...view([]), steps: [{id: 'images', name: 'Images', kind: 'you', state: 'now', from: []}]} as VideoView;
   const a = fake([view([msg('a', [card('story', [{}])])]), images, done], {approved: false, ready: true, shots: [{}]});
   const r = await play(a.api, quick);

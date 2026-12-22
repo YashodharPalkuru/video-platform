@@ -101,6 +101,29 @@ const sounds = () => {
 /** Seconds of end card (channel.yaml explainer.endCard). */
 const endCard = () => ((ch as {explainer?: {endCard?: number}}).explainer?.endCard ?? 12);
 
+/** Everything `vp explainer check` holds the shot list to; card and scene lengths only once the shots have times. */
+const checkProblems = (s: ReturnType<typeof shotList>): string[] => {
+  const p = shotProblems(s, (rel) => existsSync(join(f.dir, rel)));
+  const times = new Map(existsSync(f.times) ? (readJson(f.times) as [string, number, number][]).map(([id, a, b]) => [id, [a, b] as const]) : []);
+  // Shot cards (shot.card): the card exists, fits the intent, length and use limits.
+  if (s.shots.some((x) => x.card)) p.push(...shotCardProblems(s.shots, loadCards(platformRoot()).cards, times));
+  // A library scene has a set length: the line it plays under must be one it can fill at a readable pace.
+  for (const sh of s.shots) { const span = sh.library && times.get(sh.id); if (span) for (const q of lengthProblems(sh.library!.scene, span[1] - span[0], sh.library!.props?.pace)) p.push(`shot ${sh.id}: ${q}`); }
+  // Guest scenes (shot.style) against the base style and the format's guest rules.
+  if (s.shots.some((x) => x.style)) {
+    const styles = new Map(loadStyles(platformRoot()).map((x) => [x.id, x.spec]));
+    const base = existsSync(f.style) ? readJson(f.style).id as string : '';
+    const fmt = existsSync(f.format) ? loadFormats(platformRoot()).find((x) => x.id === readJson(f.format).id)?.spec : undefined;
+    p.push(...guestProblems({shots: s.shots, base, styles, format: fmt, times}));
+  }
+  return p;
+};
+/** The voice just set the real shot times: a card's length was chosen from an estimate, so say now which no longer fit, not after the build. */
+const sayMisfits = (s: ReturnType<typeof shotList>) => {
+  const p = checkProblems(s).filter((x) => !/does not exist yet/.test(x));
+  if (p.length) console.log(`with this voice ${p.length} shot problem(s), fix in shots.json before the look (another card or scene, or join shots; keep the words, they are voiced): ${p.join('; ')}`);
+};
+
 switch (sub) {
   case 'status': {
     if (!existsSync(f.dir)) die(`no video ${slug} (${f.dir} does not exist)`);
@@ -112,20 +135,7 @@ switch (sub) {
     break;
   }
   case 'check': {
-    const s = shotList();
-    const p = shotProblems(s, (rel) => existsSync(join(f.dir, rel)));
-    const times = new Map(existsSync(f.times) ? (readJson(f.times) as [string, number, number][]).map(([id, a, b]) => [id, [a, b] as const]) : []);
-    // Shot cards (shot.card): the card exists, fits the intent, length and use limits.
-    if (s.shots.some((x) => x.card)) p.push(...shotCardProblems(s.shots, loadCards(platformRoot()).cards, times));
-    // A library scene has a set length: the line it plays under must be one it can fill at a readable pace.
-    for (const sh of s.shots) { const span = sh.library && times.get(sh.id); if (span) for (const q of lengthProblems(sh.library!.scene, span[1] - span[0], sh.library!.props?.pace)) p.push(`shot ${sh.id}: ${q}`); }
-    // Guest scenes (shot.style) against the base style and the format's guest rules.
-    if (s.shots.some((x) => x.style)) {
-      const styles = new Map(loadStyles(platformRoot()).map((x) => [x.id, x.spec]));
-      const base = existsSync(f.style) ? readJson(f.style).id as string : '';
-      const fmt = existsSync(f.format) ? loadFormats(platformRoot()).find((x) => x.id === readJson(f.format).id)?.spec : undefined;
-      p.push(...guestProblems({shots: s.shots, base, styles, format: fmt, times}));
-    }
+    const s = shotList(), p = checkProblems(s);
     for (const x of p) console.log(`  ${x}`);
     console.log(p.length ? `${p.length} problem(s)` : `ok: ${s.shots.length} shots`);
     process.exit(p.some((x) => !/does not exist yet/.test(x)) ? 1 : 0);
@@ -183,6 +193,7 @@ switch (sub) {
       writeFileSync(f.times, JSON.stringify(times, null, 1) + '\n');
       rmSync(tmp, {recursive: true, force: true});
       console.log(`ok draft voice (macOS ${v}, free, testing only): ${times.length} shots, ${t.toFixed(1)} s`);
+      sayMisfits(s);
       break;
     }
     const voice = arg('voice') ?? (existsSync(f.voiceJson) ? readJson(f.voiceJson).voice : undefined) ?? die('--voice <ElevenLabs voice id> (or voice/voice.json from the Voice pick)');
@@ -201,6 +212,7 @@ switch (sub) {
     writeFileSync(f.times, JSON.stringify(times, null, 1) + '\n');
     cost('voice', spoken.length, voice);
     console.log(`ok ${times.length} shots, ${times.at(-1)![2].toFixed(1)} s of voice (${voiceModel().model})`);
+    sayMisfits(s);
     break;
   }
   case 'times': {
@@ -218,6 +230,7 @@ switch (sub) {
     const times = (() => { try { return timesOf(JSON.parse(readFileSync(f.alignment, 'utf8')), s.shots); } catch (e) { return die((e as Error).message); } })();
     writeFileSync(f.times, JSON.stringify(times, null, 1) + '\n');
     console.log(`${times.length} shots timed`);
+    sayMisfits(s);
     break;
   }
   case 'image': {
