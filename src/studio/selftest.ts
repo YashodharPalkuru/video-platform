@@ -8,10 +8,11 @@ import type {ChatBlock, ChatMessage, PickOption, VideoView} from './api-types';
 
 export const TEST_STEPS = HARNESS_STEPS;
 /** Steps a test video may not need: held to the harness only when the video went through them. Topic never is: the test gives it. */
-const IF_USED: Partial<Record<string, (v: Seen) => boolean>> = {
+const IF_USED: Partial<Record<string, (v: Seen, f: Facts) => boolean>> = {
   topic: () => false,
   look: (v) => v.chat.messages.some((m) => m.blocks?.some((b) => b.kind === 'pick' && b.step === 'look')),
-  scenes: (v) => v.jobs.some((j) => /^Render (3D )?scenes/.test(j.label)),
+  // The Scenes step plans scene code: a shot from the style library has none.
+  scenes: (_v, f) => f.ownScenes,
 };
 export const FREE_VOICE = 'mac-draft';
 export const TEST_TOPIC = 'Why a metal spoon feels colder than a wooden spoon in the same room';
@@ -84,9 +85,13 @@ export const play = async (api: StudioApi, o: {maxMs: number; pollMs?: number; l
   const now = o.now ?? Date.now, sleep = o.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
   const end = now() + o.maxMs, picks: string[] = [];
   let nudges = 0, calm = 0;
+  // The studio shows a video's last 12 jobs; the verdict needs them all.
+  const jobs = new Map<string, VideoView['jobs'][number]>();
   for (;;) {
-    const view = await api.view();
-    const move = nextMove(view);
+    const now12 = await api.view();
+    for (const j of now12.jobs) jobs.set(j.id, j);
+    const view = {...now12, jobs: [...jobs.values()]};
+    const move = nextMove(now12);
     // Between a job's end and the lead waking up the studio looks idle for a moment: act only when it stays so.
     calm = move.do === 'wait' ? 0 : calm + 1;
     if (move.do === 'finish' && calm > 1) return {ended: 'finished', picks, view};
@@ -122,6 +127,8 @@ export type Facts = {
   check: string[]; qa: string[];
   /** Voice, music or image providers charged during the run (the copy's own ledger). */
   charged: string[];
+  /** Whether a shot renders a scene written for this video (not one from the style library). */
+  ownScenes: boolean;
 };
 export type Verdict = {name: string; ok: boolean; problems: string[]; notes: string[]; minutes: number; picks: string[]; seconds?: number; harness: string[]};
 
@@ -136,7 +143,7 @@ export const judge = (name: string, p: Played, f: Facts, o: {minutes: number; st
   }
   const jobs = p.view.jobs.map((j) => ({...j, step: j.label.match(/^(\w+) via the harness$/)?.[1].toLowerCase()}));
   const harness = o.steps.filter((s) => jobs.some((j) => j.step === s && j.status === 'done'));
-  for (const s of o.steps) if (!harness.includes(s) && (IF_USED[s]?.(p.view) ?? true)) problems.push(`${s} did not run through the harness`);
+  for (const s of o.steps) if (!harness.includes(s) && (IF_USED[s]?.(p.view, f) ?? true)) problems.push(`${s} did not run through the harness`);
   const refused = p.view.chat.messages.flatMap((m) => m.trail ?? []).find((t) => t.startsWith('Harness tools not added'));
   if (o.tools && refused) problems.push(refused);
   // A job that failed and then worked is the flow healing itself: worth a look, not a failure.

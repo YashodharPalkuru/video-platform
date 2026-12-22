@@ -181,6 +181,32 @@ export const addLibrary = (dir: string) => {
   return changed;
 };
 
+/** The entry `vp explainer scenes` renders library shots from: StyleScene alone, so a library shot works in any scenes
+ *  project, also one whose own Root does not list StyleScene, and nobody has to edit that Root. Rewritten when it differs. */
+const LIBRARY_ENTRY = `/* Made by vp explainer scenes: renders shots with "library" (the kit's style library). Do not edit. */
+import React from 'react';
+import {Composition, getInputProps, registerRoot} from 'remotion';
+import {StyleScene as Kit} from '@studio/video-core/styles';
+
+const FPS = 30;
+type P = {scene?: string; props?: Record<string, unknown>; duration?: number};
+const StyleScene: React.FC<P> = () => {
+  const p = getInputProps() as P;
+  return <Kit scene={p.scene ?? ''} props={p.props} />;
+};
+registerRoot(() => (
+  <Composition id="StyleScene" component={StyleScene} fps={FPS} width={1920} height={1080} durationInFrames={5 * FPS} defaultProps={{duration: 5}}
+    calculateMetadata={({props}) => ({durationInFrames: Math.max(1, Math.ceil((props.duration ?? 5) * FPS))})} />
+));
+`;
+/** Writes that entry; its path in the project, or undefined when the video kit is not installed there. */
+export const libraryEntry = (dir: string): string | undefined => {
+  if (!existsSync(join(dir, 'node_modules', '@studio', 'video-core', 'package.json'))) return undefined;
+  const rel = 'src/studio-library-entry.tsx', f = join(dir, rel);
+  if (!existsSync(f) || readFileSync(f, 'utf8') !== LIBRARY_ENTRY) { mkdirSync(join(dir, 'src'), {recursive: true}); writeFileSync(f, LIBRARY_ENTRY); }
+  return rel;
+};
+
 const npm = () => (process.platform === 'win32' ? 'npm.cmd' : 'npm');
 const remotionBin = (dir: string) => join(dir, 'node_modules', '.bin', process.platform === 'win32' ? 'remotion.cmd' : 'remotion');
 

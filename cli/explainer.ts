@@ -57,7 +57,7 @@ import {analyseBeats} from '../src/beats/run';
 import {snapCuts, onBeatShare, type BeatGrid} from '../src/beats/grid';
 import {agentBin} from '../src/agents/setup';
 import {platformRoot} from '../src/scaffold/channel';
-import {browserReady, ensureScenes, linkSceneMedia, scenesDir} from '../src/scaffold/scenes';
+import {browserReady, ensureScenes, libraryEntry, linkSceneMedia, scenesDir} from '../src/scaffold/scenes';
 import {RUNTIME_MARK} from '../src/store/runtime';
 
 const argv = process.argv.slice(2);
@@ -411,6 +411,7 @@ switch (sub) {
     if (!existsSync(bin) && !platformRuntime) die(`Remotion is not installed in ${proj}: vp scenes setup`);
     if (!browserReady(proj)) console.log("Remotion's browser is not downloaded yet: this first render downloads it (about 460 MB). vp scenes setup does it ahead.");
     const entry = ['src/index.ts', 'src/index.tsx', 'src/index.js'].find((e) => existsSync(join(proj, e))) ?? die(`no src/index.ts in ${proj}`);
+    const kitEntry = todo.some((x) => x.library) ? libraryEntry(proj) ?? die(`a shot uses the style library, but the video kit is not installed in ${proj}: vp scenes setup --kit`) : entry;
     // A shot's own photos ("media/<file>" in images or hero) come from the channel's media folder.
     const linked = linkSceneMedia(proj, PUBLIC(), (ch as unknown as {media?: {dir?: string}}).media?.dir ?? 'media');
     if (linked === 'linked' || linked === 'copied') console.log(`channel media ${linked} into ${relative(process.cwd(), join(proj, 'public'))}`);
@@ -433,7 +434,7 @@ switch (sub) {
         // A library scene plays at the pace that fills its line (its own length over the shot's) unless the shot sets one.
         ...(sh.library ? {scene: sh.library.scene, props: {...(paceFor(sh.library.scene, duration) ? {pace: paceFor(sh.library.scene, duration)} : {}), ...(sh.library.props ?? {})}} : {})};
       // A library scene renders through the kit's one composition (vp scenes setup --kit); its frames go to scenes/<scene>.
-      const comp = sh.library ? 'StyleScene' : sh.scene!;
+      const comp = sh.library ? 'StyleScene' : sh.scene!, from = sh.library ? kitEntry : entry;
       // Remotion refuses a sequence folder whose name looks like it has an extension (x.rendering): a plain suffix.
       const out = resolve(f.dir, 'scenes', sh.scene!), tmp = `${out}-rendering`;
       // --since <time> (the studio resuming a render a restart stopped): a scene whose frames were finished after that
@@ -442,8 +443,8 @@ switch (sub) {
       rmSync(tmp, {recursive: true, force: true});
       console.log(`== ${sh.scene}${sh.library ? ` = ${sh.library.scene}` : ''} (shot ${sh.id}, ${duration.toFixed(1)} s)`);
       const r = platformRuntime
-        ? await import('./scene-runtime').then(({renderSceneSequence}) => renderSceneSequence({proj, entry, comp, outDir: tmp, props})).then(() => ({status: 0}), (e) => { console.error(String(e?.message ?? e)); return {status: 1}; })
-        : spawnSync(bin, ['render', entry, comp, tmp, '--sequence', '--image-format=png', '--gl=angle', '--concurrency=4', `--props=${JSON.stringify(props)}`], {cwd: proj, stdio: 'inherit'});
+        ? await import('./scene-runtime').then(({renderSceneSequence}) => renderSceneSequence({proj, entry: from, comp, outDir: tmp, props})).then(() => ({status: 0}), (e) => { console.error(String(e?.message ?? e)); return {status: 1}; })
+        : spawnSync(bin, ['render', from, comp, tmp, '--sequence', '--image-format=png', '--gl=angle', '--concurrency=4', `--props=${JSON.stringify(props)}`], {cwd: proj, stdio: 'inherit'});
       if (r.status !== 0) { rmSync(tmp, {recursive: true, force: true}); die(`Remotion could not render ${sh.scene} (exit ${r.status})`); }
       // Swap in only when the whole render worked: a stopped render keeps the old frames.
       rmSync(out, {recursive: true, force: true});

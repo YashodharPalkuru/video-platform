@@ -63,6 +63,9 @@ test('play: picks through to the video, approves the images board, and says why 
   const r = await play(a.api, quick);
   assert.equal(r.ended, 'finished');
   assert.deepEqual(a.did, ['pick a/0/o0', 'approve']);
+  const old = {...job('Facts via the harness', 'done'), id: 'v.1'}, late12 = {...job('Cut the Shorts', 'done'), id: 'v.2'};
+  const b = await play(fake([view([], {jobs: [old]}), {...done, jobs: [late12]}]).api, quick);
+  assert.deepEqual(b.view.jobs.map((j) => j.label), ['Facts via the harness', 'Cut the Shorts'], 'jobs the studio no longer lists still count');
   const s = fake([view([msg('a', [], {text: 'I am not sure.'})])]);
   const stuck = await play(s.api, quick);
   assert.equal(stuck.ended, 'stuck');
@@ -77,14 +80,15 @@ test('play: picks through to the video, approves the images board, and says why 
 
 test('judge: works only when every step ran through the harness, there is a real video, and nothing was charged', () => {
   const jobs = TEST_STEPS.map((s) => job(`${s[0].toUpperCase()}${s.slice(1)} via the harness`, 'done'));
-  const ok = {video: {seconds: 27, audio: true}, check: [], qa: ['loudness: quiet'], charged: []};
+  const ok = {video: {seconds: 27, audio: true}, check: [], qa: ['loudness: quiet'], charged: [], ownScenes: false};
   const o = {minutes: 12, steps: TEST_STEPS, tools: true};
   const played = (j: ToolJob[], m: ChatMessage[] = []) => ({ended: 'finished' as const, picks: [], view: view(m, {jobs: j})});
   assert.deepEqual(judge('claude', played(jobs), ok, o), {name: 'claude', ok: true, problems: [], notes: ['qa: loudness: quiet'], minutes: 12, picks: [], harness: [...TEST_STEPS], seconds: 27});
   assert.match(judge('codex', played(jobs.filter((j) => j.label !== 'Facts via the harness')), ok, o).problems.join(), /facts did not run through the harness/);
   const without = jobs.filter((j) => !/^(Topic|Look|Scenes)/.test(j.label));
   assert.ok(judge('codex', played(without), ok, o).ok, 'a video that needed no look or scenes is fine');
-  assert.match(judge('codex', played([...without, job('Render 3D scenes', 'done')]), ok, o).problems.join(), /scenes did not run/);
+  assert.ok(judge('codex', played([...without, job('Render 3D scenes', 'done')]), ok, o).ok, 'library scenes need no scene code');
+  assert.match(judge('codex', played(without), {...ok, ownScenes: true}, o).problems.join(), /scenes did not run/);
   assert.match(judge('codex', played(without, [msg('l', [card('look', [{}], 'o0')])]), ok, o).problems.join(), /look did not run/);
   assert.match(judge('codex', played(jobs), {...ok, charged: ['elevenlabs voice']}, o).problems.join(), /charged: elevenlabs/);
   assert.match(judge('codex', played(jobs), {...ok, video: undefined}, o).problems.join(), /no final video/);
