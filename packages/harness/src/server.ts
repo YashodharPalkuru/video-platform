@@ -2,6 +2,7 @@
  * The MCP server: the TOOLS from tools.ts, run against one channel folder. Every engine (Claude Code, Codex,
  * Antigravity) connects to the same server, so a step behaves the same whichever model leads it.
  */
+import {spawnSync} from 'node:child_process';
 import {existsSync, readdirSync, readFileSync, statSync, writeFileSync} from 'node:fs';
 import {join, relative, resolve} from 'node:path';
 import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -44,7 +45,7 @@ export const inside = (dir: string, file: string): string => {
   return p;
 };
 
-type Result = {text: string; code: number | null};
+type Result = {text: string; code: number | null; image?: {data: string; mimeType: string}};
 
 const runVp = async (o: ServerOptions, args: string[]): Promise<Result> => {
   const r = await vp(args, {vp: o.vp, cwd: o.channel, agentRun: true, timeoutMs: o.timeoutMs ?? 15 * 60_000});
@@ -62,6 +63,23 @@ const lessons = (channel: string): string => {
   return parts.join('\n\n') || 'The channel has no CLAUDE.md, playbook/ or lessons/ yet.';
 };
 
+const IMAGE_TYPES: Record<string, string> = {png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp'};
+/** Engines refuse pictures over about 5 MB of base64. */
+const MAX_IMAGE = 3_500_000;
+/** A picture for the model: as a 1600 px JPEG when ffmpeg is there (a contact sheet is a large PNG), else as it is. */
+const imageOf = (o: ServerOptions, vdir: string, slug: string, file: string): Result => {
+  const info = channelInfo(o.channel);
+  const p = file === 'sheet' ? join(info.out, slug, info.lang, 'sheet.png') : inside(vdir, file);
+  const type = IMAGE_TYPES[p.split('.').pop()!.toLowerCase()];
+  if (!type) throw new Error(`${file}: not a picture (png, jpg or webp)`);
+  if (!existsSync(p)) throw new Error(file === 'sheet' ? `no contact sheet for ${slug} yet: it is made with the final build` : `${file}: no such file in ${slug}`);
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-i', p, '-frames:v', '1', '-vf', 'scale=min(1600\\,iw):-2', '-q:v', '4', '-f', 'mjpeg', '-'], {maxBuffer: 32 << 20});
+  const jpeg = r.status === 0 && r.stdout.length > 0;
+  const data = jpeg ? r.stdout : readFileSync(p);
+  if (data.length > MAX_IMAGE) throw new Error(`${file}: too large to show (${Math.round(data.length / 1e6)} MB) and ffmpeg could not shrink it`);
+  return {text: `${file} of ${slug}`, code: 0, image: {data: data.toString('base64'), mimeType: jpeg ? 'image/jpeg' : type}};
+};
+
 const fileTool = async (o: ServerOptions, t: ToolDef, a: Record<string, any>): Promise<Result> => {
   if (t.file === 'skill') {
     const root = vpRoot(o.vp, o.channel);
@@ -76,6 +94,7 @@ const fileTool = async (o: ServerOptions, t: ToolDef, a: Record<string, any>): P
   }
   const vdir = join(videosDir(o.channel), a.slug);
   if (!existsSync(vdir)) throw new Error(`no video "${a.slug}" in ${relative(o.channel, videosDir(o.channel)) || '.'}`);
+  if (t.file === 'image') return imageOf(o, vdir, a.slug, a.file);
   const p = inside(vdir, a.file);
   if (t.file === 'read') {
     if (!existsSync(p)) throw new Error(`${a.file}: no such file in ${a.slug}`);
@@ -167,7 +186,7 @@ export const createServer = (o: ServerOptions): McpServer => {
     s.registerTool(t.name, {description: t.description, inputSchema: t.input, annotations: {readOnlyHint: t.risk === 'read', destructiveHint: false, openWorldHint: t.name === 'helper'}},
       async (a: Record<string, any>) => {
         const r = await callTool(o, t, a ?? {});
-        return {content: [{type: 'text' as const, text: clip(r.text)}], isError: r.code !== 0};
+        return {content: [{type: 'text' as const, text: clip(r.text)}, ...(r.image ? [{type: 'image' as const, ...r.image}] : [])], isError: r.code !== 0};
       });
   }
   return s;

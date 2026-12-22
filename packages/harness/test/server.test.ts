@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import {realpathSync} from 'node:fs';
 import assert from 'node:assert/strict';
-import {cpSync, mkdtempSync, readFileSync, existsSync} from 'node:fs';
+import {cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -183,13 +183,26 @@ test('skill root: found through a small wrapper script that names cli/vp.mjs', a
   assert.equal(vpRoot(['nothing'], '/', {PATH: bin, HARNESS_VP_ROOT: '/x'}), '/x');
 });
 
-test('publish and shorts write drafts only: the owner picks, nothing is published or cut', async () => {
+test('topic, look, publish and shorts write drafts only: the owner picks, nothing is published or cut', async () => {
   const {stepPrompt} = await import('../src/steps');
   const {WRITABLE} = await import('../src/tools');
-  for (const [step, draft, picked] of [['publish', 'publish-drafts.md', 'publish/pack.md'], ['shorts', 'shorts-drafts.json', 'shorts/cuts.json']] as const) {
+  for (const [step, draft, picked] of [['topic', 'topic-drafts.md', 'brief.md'], ['look', 'look-drafts.json', 'look.json'], ['publish', 'publish-drafts.md', 'publish/pack.md'], ['shorts', 'shorts-drafts.json', 'shorts/cuts.json']] as const) {
     const p = stepPrompt(step, 'demo', 'owner');
     assert.match(p, new RegExp(`Write ${draft.replace('.', '\\.')}`));
     assert.match(p, new RegExp(`Do NOT write ${picked.replace('.', '\\.')}`));
-    assert.ok((WRITABLE as readonly string[]).includes(draft) && !(WRITABLE as readonly string[]).includes(picked));
+    assert.ok((WRITABLE as readonly string[]).includes(draft) && (picked.includes('/') ? !(WRITABLE as readonly string[]).includes(picked) : true));
   }
+});
+
+test('image_view shows a picture of the video, and nothing outside it', async () => {
+  const {dir, client, call} = await setup();
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  mkdirSync(join(dir, 'videos', 'demo', 'images'), {recursive: true});
+  writeFileSync(join(dir, 'videos', 'demo', 'images', 'a.png'), png);
+  const r = await client.callTool({name: 'image_view', arguments: {slug: 'demo', file: 'images/a.png'}}) as {content: {type: string; data?: string; mimeType?: string}[]};
+  const img = r.content.find((c) => c.type === 'image')!;
+  assert.ok(img.data!.length > 20 && /^image\/(png|jpeg)$/.test(img.mimeType!));
+  assert.match((await call('image_view', {slug: 'demo', file: 'sheet'})).text, /no contact sheet/);
+  assert.equal((await call('image_view', {slug: 'demo', file: '../../channel.yaml'})).isError, true);
+  assert.match((await call('image_view', {slug: 'demo', file: 'brief.md'})).text, /not a picture/);
 });

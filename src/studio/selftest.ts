@@ -7,6 +7,12 @@ import {HARNESS_STEPS} from '../explainer/harness-step';
 import type {ChatBlock, ChatMessage, PickOption, VideoView} from './api-types';
 
 export const TEST_STEPS = HARNESS_STEPS;
+/** Steps a test video may not need: held to the harness only when the video went through them. Topic never is: the test gives it. */
+const IF_USED: Partial<Record<string, (v: Seen) => boolean>> = {
+  topic: () => false,
+  look: (v) => v.chat.messages.some((m) => m.blocks?.some((b) => b.kind === 'pick' && b.step === 'look')),
+  scenes: (v) => v.jobs.some((j) => /^Render (3D )?scenes/.test(j.label)),
+};
 export const FREE_VOICE = 'mac-draft';
 export const TEST_TOPIC = 'Why a metal spoon feels colder than a wooden spoon in the same room';
 export const testBrief = (topic: string) => `${topic}. A 25 second video: 4 or 5 short shots, about 60 words in all.`;
@@ -130,7 +136,7 @@ export const judge = (name: string, p: Played, f: Facts, o: {minutes: number; st
   }
   const jobs = p.view.jobs.map((j) => ({...j, step: j.label.match(/^(\w+) via the harness$/)?.[1].toLowerCase()}));
   const harness = o.steps.filter((s) => jobs.some((j) => j.step === s && j.status === 'done'));
-  for (const s of o.steps) if (!harness.includes(s)) problems.push(`${s} did not run through the harness`);
+  for (const s of o.steps) if (!harness.includes(s) && (IF_USED[s]?.(p.view) ?? true)) problems.push(`${s} did not run through the harness`);
   const refused = p.view.chat.messages.flatMap((m) => m.trail ?? []).find((t) => t.startsWith('Harness tools not added'));
   if (o.tools && refused) problems.push(refused);
   // A job that failed and then worked is the flow healing itself: worth a look, not a failure.

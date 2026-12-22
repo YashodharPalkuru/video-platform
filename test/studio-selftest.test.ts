@@ -81,7 +81,11 @@ test('judge: works only when every step ran through the harness, there is a real
   const o = {minutes: 12, steps: TEST_STEPS, tools: true};
   const played = (j: ToolJob[], m: ChatMessage[] = []) => ({ended: 'finished' as const, picks: [], view: view(m, {jobs: j})});
   assert.deepEqual(judge('claude', played(jobs), ok, o), {name: 'claude', ok: true, problems: [], notes: ['qa: loudness: quiet'], minutes: 12, picks: [], harness: [...TEST_STEPS], seconds: 27});
-  assert.match(judge('codex', played(jobs.slice(1)), ok, o).problems.join(), /facts did not run through the harness/);
+  assert.match(judge('codex', played(jobs.filter((j) => j.label !== 'Facts via the harness')), ok, o).problems.join(), /facts did not run through the harness/);
+  const without = jobs.filter((j) => !/^(Topic|Look|Scenes)/.test(j.label));
+  assert.ok(judge('codex', played(without), ok, o).ok, 'a video that needed no look or scenes is fine');
+  assert.match(judge('codex', played([...without, job('Render 3D scenes', 'done')]), ok, o).problems.join(), /scenes did not run/);
+  assert.match(judge('codex', played(without, [msg('l', [card('look', [{}], 'o0')])]), ok, o).problems.join(), /look did not run/);
   assert.match(judge('codex', played(jobs), {...ok, charged: ['elevenlabs voice']}, o).problems.join(), /charged: elevenlabs/);
   assert.match(judge('codex', played(jobs), {...ok, video: undefined}, o).problems.join(), /no final video/);
   assert.match(judge('agy', played(jobs, [msg('a', [], {trail: ['Harness tools not added: x']})]), ok, o).problems.join(), /not added/);
