@@ -89,19 +89,12 @@ The data comes before the story: the story is what the data says.
 - Clean vector marks in a sans face: give every stroke graphite grain and write notes by hand.
 
 ## Demo film
-A 50 s piece on one real record (for example yearly rainfall in one city over a century), the signatures spent in
-order. Render under `demo/` when built.
+Built: `demo/chart-story.mp4`, 9.3 s, the two library scenes: a count that broke its trend, then the line that bent. Rendered by design-studio ShowcaseStyleDemo on kit 0.22.28.
 
-| Time | Shot | Signature | What lands |
-|---|---|---|---|
-| 0-6 s | Empty sheet, the handwritten question; one mark for this year with its note | one-mark | the value, held 2 s |
-| 6-12 s | Pull back as the axes grow; ratchet out to a hundred years | context | the range in the kicker |
-| 12-20 s | Track the pencil drawing the series on the beat, notes pinned to two droughts | cause | two notes in blue |
-| 20-26 s | The record year tears through the top of the plot; rescale in four clicks | break-frame | the record value in red |
-| 26-33 s | Silence, then the years sweep into a unit grid, one square per wet year | morph | the count of wet years, said as it lands |
-| 33-40 s | Slope chart of two decades, held | compare | the difference pinned in red |
-| 40-47 s | After the last real mark a dashed empty slot; the pencil hovers and leaves | empty-cell | "next year?" in handwriting |
-| 47-50 s | Drift over the notes, the full chart and its source line | breath | source line |
+- 0-4.6 s: bar-build: AI chips shipped, 2019-2024; the bars rise in turn, the last one lands in red at 107 million and a note points to it: one year changed the curve.
+- 4.6-9.3 s: line-reveal: compute used to train AI, the line draws itself left to right and the bend at 2012 is ringed and named.
+
+Still to film: a 30-60 s piece on one real subject that spends the other signatures, once the library has a scene for each.
 
 ## Kit
 Kit: coming (templates/styles/chart-story/kit/).

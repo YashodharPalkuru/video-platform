@@ -93,17 +93,12 @@ Facts → **Heat model** → Shot line → Voice → **Scene** → Build → Rev
 - Thin hot features vanish at distance: frame closer, or read them with a box maximum.
 
 ## Demo film
-A 40 s piece on one real house on a winter night, showing where its heat escapes. Render under `demo/` when built.
+Built: `demo/heat-vision.mp4`, 10.3 s, the two library scenes: one machine in heat, then two loads on one scale. Rendered by design-studio ShowcaseStyleDemo on kit 0.22.28.
 
-| Time | Shot | Signature | What lands |
-|---|---|---|---|
-| 0-6 s | The house at dusk in natural colour, slow push; a scan line turns it to heat | scan-to-heat | outside air and roof readings, held 2 s |
-| 6-13 s | Inside, camera trucks along a wall past a fixed split; studs and a hot pipe cross into heat | travelling-split | the pipe's label on its leader at 10 s |
-| 13-18 s | Locked on the wall, span narrows from 30 °C to 6 °C; damp patch surfaces | reveal | the damp patch's temperature |
-| 18-24 s | Threshold written; silence; every leak above it turns isotherm green with the alarm | isotherm-alarm | three leaks counted, worst maximum held |
-| 24-28 s | Tilt over the roof ridge: the leaks are a pattern across the whole roof | context | the roof's span |
-| 28-36 s | Before and after insulation, one locked scale side by side; verdict border in pale green | same-scale | the difference in °C, held 2.5 s |
-| 36-40 s | Plume of warm air from the chimney drifts; scan back to the ordinary picture | breath | end on the plain house |
+- 0-5.2 s: heat-reveal: a laptop under load in thermal colour, the scale bar on the right; CPU, charger and battery readings land one by one and the camera leans in on the hottest.
+- 5.2-10.3 s: heat-compare (same-scale): the same phone idle and gaming, side by side on one scale; spot readings land in each and the difference lands between them, +48 °C.
+
+Still to film: a 30-60 s piece on one real subject that spends the other signatures, once the library has a scene for each.
 
 ## Kit
 Kit: coming (templates/styles/heat-vision/kit/).
