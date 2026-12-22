@@ -618,6 +618,21 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "hero": 0
   }
  },
+ "heat-vision/scan-to-heat": {
+  "title": "Scan to heat",
+  "fits": "the ordinary picture first, then the heat it hides",
+  "intents": [
+   "reveal",
+   "establish"
+  ],
+  "seconds": 5.5,
+  "reads": {
+   "title": "WHAT THE EYE MISSES",
+   "items": 1,
+   "values": 3,
+   "hero": 0
+  }
+ },
  "laser-scan/point-sweep": {
   "title": "Point sweep",
   "fits": "a place or object built from a scan",
