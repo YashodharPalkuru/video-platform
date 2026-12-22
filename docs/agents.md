@@ -79,7 +79,7 @@ more on the prompt; prefer them for text steps (Research, Localize, Publish pack
 | gemini-3.8-flash | 0.75 | 0.075 | 3.75 | same; doubles on 1 Jan 2027 |
 | gemini-3.5-flash-lite | 0.30 | 0.03 | 2.50 | same |
 
-For comparison, Claude: Opus 5.5 $4/$20, Sonnet 5.5 $2/$10, Fable 5.2 $8/$40.
+For comparison, Claude: Opus 5.6 $4/$20, Sonnet 5.6 $2/$10, Fable 5.2 $8/$40.
 
 ## Known limits
 
