@@ -69,7 +69,7 @@ export class Tools {
     if (this.running(o.root, o.ch, o.slug, o.label)) throw new Error(`${o.label} is already running`);
     // A build reads the frames, images, voice and music those jobs write: starting it mid-way built from half the files.
     if (o.args[0] === 'explainer' && o.args[1] === 'build') {
-      const feeding = this.list(o.root, o.ch, o.slug).find((j) => (j.status === 'running' || j.status === 'queued') && /^(Render (3D )?scenes|Paint (the )?images|Repaint |Full voice|Make music|Set up the )/.test(j.label));
+      const feeding = this.list(o.root, o.ch, o.slug).find((j) => (j.status === 'running' || j.status === 'queued') && /^(Render (3D )?scenes|Paint (the )?images|Repaint |Full voice|Make music|Set up the |Queued jobs$)/.test(j.label));
       if (feeding) throw new Error(`wait until "${feeding.label}" finishes: the build needs what it makes`);
     }
     // Renders write gigabytes: refuse up front rather than stop half way with a full disk.

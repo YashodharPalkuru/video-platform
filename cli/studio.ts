@@ -20,6 +20,7 @@ import {basename, dirname, extname, isAbsolute, join, relative, resolve} from 'n
 import {hostOs} from '../src/host/os';
 import {fileURLToPath} from 'node:url';
 import {abs, isChannel, loadWorkspace, Workspace, WORKSPACE_FILE, workspaceYaml} from '../src/studio/workspace';
+import {hasQueued, QUEUED_LABEL, queuedArgs} from '../src/explainer/harness-step';
 import {claudeBin, claudeStatus, machineChecks, scenesChecks, type ClaudeStatus} from '../src/studio/setup';
 import {scenesDir, scenesState} from '../src/scaffold/scenes';
 import {agentBin, agentChecks, agentStatus} from '../src/agents/setup';
@@ -216,6 +217,13 @@ const chat = new StudioChat({
   platform: PLATFORM, vp: VP,
   rail: (c) => { try { return railLine(railOf(c.root, c.ch, c.slug)); } catch { return undefined; } },
   run: (c, tool, only) => tools.start({...c, label: runsOf(c.slug, only)[tool].label, args: runsOf(c.slug, only)[tool].args}).id,
+  queued: (c) => {
+    if (!c.ch.explainer.harness?.lead) return undefined;
+    let trace: string;
+    try { trace = readFileSync(join(c.root, '.harness', 'runs', `lead-${c.slug}`, 'trace.jsonl'), 'utf8'); } catch { return undefined; }
+    const last = tools.list(c.root, c.ch, c.slug).find((j) => j.label === QUEUED_LABEL);
+    return hasQueued(trace, last?.startedAt) ? tools.start({...c, label: QUEUED_LABEL, args: queuedArgs(c.slug)}).id : undefined;
+  },
   steps: (c) => { try { return railOf(c.root, c.ch, c.slug).map((s) => ({id: s.id, name: s.name, state: s.stale ? 'stale' : s.state})); } catch { return undefined; } },
   onStart: (c) => { void SYNC?.open(c.channel, c.slug); },
   onEnd: (c) => { void SYNC?.save(c.channel, c.slug, 'claude'); },

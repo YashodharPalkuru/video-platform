@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {renderChannel, writeChannel} from '../src/scaffold/channel';
 import {agentRunRefusal} from '../src/agents/guard';
 import {directorPrompt, parseDirector} from '../src/studio/director';
-import {harnessArgv, harnessCmd, harnessEnv, harnessRule, HARNESS_STEPS, leadEngine} from '../src/explainer/harness-step';
+import {harnessArgv, harnessCmd, harnessEnv, harnessRule, HARNESS_STEPS, hasQueued, leadEngine, queuedArgs} from '../src/explainer/harness-step';
 import {Explainer} from '../src/explainer/config';
 import {adapter, priceFor} from '../src/agents';
 import {scriptLanguage, spanAlignment, shotTimes} from '../src/explainer/timing';
@@ -302,4 +302,30 @@ test('a harness step shows as running on its own step in the rail', () => {
   assert.equal(jobStep('Review via the harness'), 'review');
   assert.equal(jobStep('Build the video'), 'build');
   assert.equal(jobStep('Archive'), undefined);
+});
+
+test('jobs the lead queued run once: after its message, and again only for new ones', () => {
+  const line = (at: string, x: object = {}) => JSON.stringify({at, t: 'tool', tool: 'job_start', ok: true, args: {argv: ['master', 'tea']}, ...x});
+  assert.equal(hasQueued(line('2026-12-22T19:14:00Z')), true);
+  assert.equal(hasQueued(line('2026-12-22T19:14:00Z'), '2026-12-22T19:15:00Z'), false, 'its queue ran since');
+  assert.equal(hasQueued(`${line('2026-12-22T19:14:00Z')}\n${line('2026-12-22T19:20:00Z')}`, '2026-12-22T19:15:00Z'), true);
+  assert.equal(hasQueued(line('2026-12-22T19:14:00Z', {ok: false})), false, 'refused');
+  assert.equal(hasQueued(line('2026-12-22T19:14:00Z', {args: {argv: ['render', 'tea'], where: 'cloud'}})), false, 'a cloud worker takes it');
+  assert.equal(hasQueued('{"at":"x","tool":"job_start'), false, 'a half-written line');
+  assert.deepEqual(queuedArgs('tea'), ['harness', 'jobs', 'work', '--once', '--machine', 'mac', '--slug', 'tea']);
+});
+
+test('the studio starts what the lead queued when its message ends', POSIX, async () => {
+  const root = join(mkdtempSync(join(tmpdir(), 'vp-queued-')), 'chan');
+  writeChannel(root, renderChannel({name: 'Kitchen Physics', handle: '@kitchenphysics', languages: ['en']}, repo));
+  process.env.FAKE_AGENT = 'codex'; process.env.FAKE_AGENT_LOG = join(root, 'calls.jsonl');
+  const c: Ctx = {channel: 'k', root, ch: loadChannelAt(root), slug: 'tea'}, asked: string[] = [];
+  const chat = new StudioChat({agent: () => ({bin: join(repo, 'test/fixtures/agents/fake-agent.mjs')}), lead: () => 'codex', platform: repo, vp: 'vp', queued: (x) => { asked.push(x.slug); return 'job-1'; }});
+  chat.ask(c, 'go');
+  const t = Date.now();
+  while (chat.busy(c)) { if (Date.now() - t > 10_000) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 25)); }
+  delete process.env.FAKE_AGENT; delete process.env.FAKE_AGENT_LOG;
+  assert.deepEqual(asked, ['tea']);
+  const last = chat.get(c).messages.at(-1)!;
+  assert.deepEqual([last.role, last.job], ['studio', 'job-1']); assert.match(last.text, /Running the jobs the lead queued/);
 });

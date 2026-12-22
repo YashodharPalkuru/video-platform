@@ -11,7 +11,7 @@
  *
  * Owner commands (all take --channel <dir>; the store is HARNESS_STORE, default <channel>/.harness/store):
  * harness approvals [--all]              what agents asked for        harness approve <id> [--again] | deny <id> ["note"]
- * harness jobs [--all]                   durable jobs                 harness jobs work [--once] [--machine mac|cloud]
+ * harness jobs [--all]                   durable jobs                 harness jobs work [--once] [--machine mac|cloud] [--slug <video>]
  * harness jobs add <vp args...> [--where mac|cloud]   queue a long command   harness jobs cancel <id>
  * harness jobs fetch <id>                a cloud job's outputs into the channel (HARNESS_BLOBS=s3://bucket/prefix)
  * harness memory [--all]                 lessons                      harness memory add "<text>" --source <s> [--tags a,b]
@@ -28,7 +28,7 @@ import {DEFAULT_THRESHOLDS, evaluate, type EvalItem} from '../src/eval';
 import {HARNESS_CLI, runStep, serveCommand} from '../src/runner';
 import {approve, denyApproval, listApprovals} from '../src/approvals';
 import {channelInfo} from '../src/channel';
-import {cancelJob, enqueue, getJob, listJobs, work} from '../src/jobs';
+import {cancelJob, enqueue, getJob, isFor, listJobs, work, type Job} from '../src/jobs';
 import {collectOutputs, fileState, openSink, restore} from '../src/blobs';
 import {addLesson, listLessons, setLessonStatus} from '../src/memory';
 import {classify} from '../src/policy';
@@ -143,6 +143,8 @@ if (cmd === 'serve') {
 
 async function owner(cmd: string) {
   const all = bool('all'), once = bool('once'), again = bool('again'), whereFlag = flag('where'), source = flag('source'), tagsFlag = flag('tags'), machineFlag = flag('machine'), channel = resolve(flag('channel') ?? process.env.HARNESS_CHANNEL ?? '.'), vp = vpArgv(flag('vp'));
+  // only for jobs work: in jobs add, --slug is the queued command's own
+  const slug = cmd === 'jobs' && argv[1] === 'work' ? flag('slug') : undefined;
   const [, sub, ...args] = argv;
   if (cmd === 'policy') {
     const d = classify(argv.slice(1));
@@ -173,12 +175,21 @@ async function owner(cmd: string) {
       const machine = (machineFlag ?? 'any') as 'mac' | 'cloud' | 'any';
       const sink = openSink();
       let baseline = new Map<string, string>();
-      const n = await work(s, ch, {vp, cwd: channel, once, machine, log: (m) => console.log(m),
+      const ended: Job[] = [];
+      const n = await work(s, ch, {vp, cwd: channel, once, machine, log: (m) => console.log(m), ended: (j) => { if (slug) ended.push(j); }, ...(slug ? {only: (j) => isFor(j, slug)} : {}),
         // Only a cloud worker (fresh checkout) restores a job's snapshot and sends outputs back; a local worker
         // already has the files, and restoring there would overwrite edits made after the job was queued.
         ...(sink && machine === 'cloud' ? {before: async (j) => { if (j.inputs) await restore(sink, channel, j.inputs, {clean: true}); baseline = fileState(channel); },
           after: async (j) => ({outputs: await collectOutputs(sink, channel, ch, j.id, baseline)})} : {})});
-      console.log(`${n} job(s) run`); return;
+      if (!slug) { console.log(`${n} job(s) run`); return; }
+      // One video's jobs (the studio runs these for its lead): how each ended, and a failure as the exit code.
+      const held = (await listJobs(s, ch, 'running')).filter((j) => isFor(j, slug));
+      const last = (j: Job) => (j.tail ?? '').trim().split('\n').at(-1)?.trim().slice(0, 300) ?? '';
+      for (const j of ended) console.log(`${j.status === 'done' ? '✓' : '✗'} vp ${j.argv.join(' ')} ${j.status}${j.code ? ` (exit ${j.code})` : ''}${last(j) ? `: ${last(j)}` : ''}`);
+      for (const j of held) console.log(`✗ vp ${j.argv.join(' ')} is held by another worker until ${j.lease?.until.slice(11, 19) ?? '?'} UTC: try again after that`);
+      if (!ended.length && !held.length) console.log('nothing was waiting');
+      if (held.length || ended.some((j) => j.status !== 'done')) process.exitCode = 1;
+      return;
     }
     if (sub === 'add') {
       const {job, existing} = await enqueue(s, ch, args, {by: 'owner', ...cloudOptions(channel, args, whereFlag as 'any' | 'mac' | 'cloud' | undefined)});

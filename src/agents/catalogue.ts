@@ -2,7 +2,8 @@
  * The models Setup offers per provider, with a plain note and the API price where one is known (src/agents/prices.ts).
  * A saved value is "<agent>:<id>" ("opus" alone for Claude); "default" lets the provider pick (your plan's default).
  * Browser-safe. Checked 21 Dec 2026:
- *   Claude      Claude Code aliases (opus = Opus 5.5, sonnet = Sonnet 5.5, haiku = Haiku 5.5, fable = Fable 5.2)
+ *   Claude      Claude Code aliases, Claude Code 2.1.354 or later (opus = Opus 5.6, sonnet = Sonnet 5.6, haiku = Haiku 5.5,
+ *               fable = Fable 5.2; an older Claude Code still runs 5.5)
  *   ChatGPT     learn.chatgpt.com/docs/models (Codex `-m` ids; availability depends on plan and rollout)
  *   Gemini      agy's own model list on the owner's Mac (21 Dec 2026): gemini-helium and gemini-4-hydrogen, each with
  *               -low/-medium/-high/-xhigh effort. gemini-4-neon and gemini-4-carbon (antigravity.google/docs/models, paid
@@ -23,8 +24,8 @@ const m = (provider: Provider, id: string, label: string, speed: Speed, note: st
   ({provider, id, label, speed, note, ...(priceFor(id) ? {price: priceFor(id)} : {})});
 
 export const CATALOGUE: CatalogueModel[] = [
-  m('claude', 'opus', 'Opus 5.5', 'deep', 'Strongest Claude: long, careful work (lead, story)'),
-  m('claude', 'sonnet', 'Sonnet 5.5', 'balanced', 'Everyday work at lower use of your plan (research, checks)'),
+  m('claude', 'opus', 'Opus 5.6', 'deep', 'Strongest Claude: long, careful work (lead, story)'),
+  m('claude', 'sonnet', 'Sonnet 5.6', 'balanced', 'Everyday work at lower use of your plan (research, checks)'),
   m('claude', 'haiku', 'Haiku 5.5', 'fast', 'Quick, small asks (names, short drafts)'),
   m('claude', 'fable', 'Fable 5.2', 'deep', 'Claude\'s writing-focused model'),
   m('claude', 'account', 'Your default', 'balanced', 'Whatever your Claude Code is set to'),

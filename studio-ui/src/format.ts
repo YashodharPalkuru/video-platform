@@ -11,3 +11,13 @@ export const ago = (ms: number) => {
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 export const usd = (n: number) => (n < 0.005 ? '$0' : n < 10 ? `$${n.toFixed(2)}` : `$${Math.round(n).toLocaleString('en-US')}`);
 export const count = (n?: number) => (n === undefined ? '—' : n >= 10000 ? `${(n / 1000).toFixed(n >= 100000 ? 0 : 1)}k` : n.toLocaleString('en-US'));
+/**
+ * A studio job's report to the lead (see onDone in cli/studio.ts) as the owner reads it: one short line, with the log
+ * lines and the lead's instructions apart. Undefined for any other message.
+ */
+export const jobNote = (text: string): {title: string; detail: string} | undefined => {
+  const m = /^(The studio finished|The studio's job failed|You stopped): ([^\n]+)(?:\n([\s\S]*))?$/.exec(text);
+  if (!m) return undefined;
+  const label = m[2].trim().replace(/\.$/, '');
+  return {title: `${m[1] === 'The studio finished' ? 'Done' : m[1] === 'You stopped' ? 'Stopped' : 'Failed'}: ${label}`, detail: (m[3] ?? '').trim()};
+};

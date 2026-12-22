@@ -134,7 +134,7 @@ const custom = async (o: ServerOptions, t: ToolDef, a: Record<string, any>): Pro
   if (!s) return no('the shared store is off for this run (no HARNESS_STORE), so jobs, approvals and memory are unavailable');
   if (t.custom === 'job_start') {
     const {job, existing} = await enqueue(s, ch, a.argv, {by: o.engine, run: o.run, ...cloudOptions(o.channel, a.argv, a.where)});
-    return ok(`${existing ? 'Already queued' : 'Queued'}: job ${job.id} (${job.status}). Check it later with job_status; do not wait in a loop.`);
+    return ok(`${existing ? 'Already queued' : 'Queued'}: job ${job.id} (${job.status}). ${o.run?.startsWith('lead-') && a.where !== 'cloud' ? 'The studio runs it when your message ends, and tells you how it went: finish your message now, do not wait and do not ask the owner to start anything.' : 'Check it later with job_status; do not wait in a loop.'}`);
   }
   if (t.custom === 'job_status') {
     if (a.id) { const j = await getJob(s, ch, a.id); return j ? ok(JSON.stringify(j, null, 2)) : no(`no job ${a.id}`); }

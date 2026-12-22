@@ -67,15 +67,17 @@ export const cancelJob = async (s: DocStore, channel: string, id: string) => {
  */
 export const fits = (where: Job['where'], machine: 'mac' | 'cloud' | 'any') =>
   where === 'cloud' ? machine === 'cloud' : where === 'mac' ? machine !== 'cloud' : true;
+/** A video's jobs: queued by its lead's run, or naming it in the command. */
+export const isFor = (j: Job, slug: string) => j.run === `lead-${slug}` || j.argv.includes(slug);
 const runnable = (j: Job, now: number, machine: 'mac' | 'cloud' | 'any') =>
   fits(j.where ?? 'any', machine)
     ? (j.status === 'queued' && (!j.notBefore || Date.parse(j.notBefore) <= now)) || (j.status === 'running' && !!j.lease && Date.parse(j.lease.until) < now)
     : false;
 
 /** Claim the oldest runnable job for this holder, or nothing. Only one of several racing workers gets each job. */
-export const claim = async (s: DocStore, channel: string, holder: string, machine: 'mac' | 'cloud' | 'any' = 'any', now = Date.now()): Promise<Job | undefined> => {
+export const claim = async (s: DocStore, channel: string, holder: string, machine: 'mac' | 'cloud' | 'any' = 'any', now = Date.now(), only?: (j: Job) => boolean): Promise<Job | undefined> => {
   for (const j of await listJobs(s, channel)) {
-    if (!runnable(j, now, machine)) continue;
+    if ((only && !only(j)) || !runnable(j, now, machine)) continue;
     const cur = await s.get(pk(channel), j.id);
     if (!cur || !runnable(of(cur), now, machine)) continue;
     const c = of(cur);
@@ -114,8 +116,8 @@ export const finish = async (s: DocStore, channel: string, id: string, holder: s
 };
 
 /** Milliseconds until the next queued job this machine may run comes off its retry delay, or undefined if none. */
-export const nextRetryIn = async (s: DocStore, channel: string, machine: 'mac' | 'cloud' | 'any', now = Date.now()) => {
-  const due = (await listJobs(s, channel)).filter((j) => j.status === 'queued' && j.notBefore && fits(j.where ?? 'any', machine)).map((j) => Date.parse(j.notBefore!) - now);
+export const nextRetryIn = async (s: DocStore, channel: string, machine: 'mac' | 'cloud' | 'any', now = Date.now(), only?: (j: Job) => boolean) => {
+  const due = (await listJobs(s, channel)).filter((j) => (!only || only(j)) && j.status === 'queued' && j.notBefore && fits(j.where ?? 'any', machine)).map((j) => Date.parse(j.notBefore!) - now);
   return due.length ? Math.max(0, Math.min(...due)) : undefined;
 };
 
@@ -125,19 +127,21 @@ export type WorkHooks = {
   before?: (j: Job) => Promise<void>;
   /** After it: send back outputs; what it returns is saved on the job. */
   after?: (j: Job) => Promise<Partial<Job>>;
+  /** A job that will not run again: done, or failed on its last attempt. */
+  ended?: (j: Job) => void;
 };
-export const work = async (s: DocStore, channel: string, o: {vp: string[]; cwd: string; holder?: string; once?: boolean; machine?: 'mac' | 'cloud' | 'any'; idleMs?: number; maxWaitMs?: number; log?: (m: string) => void; stop?: AbortSignal} & WorkHooks) => {
+export const work = async (s: DocStore, channel: string, o: {vp: string[]; cwd: string; holder?: string; once?: boolean; machine?: 'mac' | 'cloud' | 'any'; idleMs?: number; maxWaitMs?: number; only?: (j: Job) => boolean; log?: (m: string) => void; stop?: AbortSignal} & WorkHooks) => {
   const holder = o.holder ?? `${hostname()}#${process.pid}`, log = o.log ?? (() => undefined);
   let ran = 0;
   const idle = () => new Promise((r) => setTimeout(r, o.idleMs ?? 5000));
   while (!o.stop?.aborted) {
     let j: Job | undefined;
-    try { j = await claim(s, channel, holder, o.machine ?? 'any'); }
+    try { j = await claim(s, channel, holder, o.machine ?? 'any', Date.now(), o.only); }
     catch (e) { log(`store error while claiming: ${(e as Error).message}; trying again`); if (o.once) throw e; await idle(); continue; }
     if (!j) {
       if (!o.once) { await idle(); continue; }
       // once = drain the queue: a failed attempt waiting out its retry delay is still this worker's to run
-      const wait = await nextRetryIn(s, channel, o.machine ?? 'any').catch(() => undefined);
+      const wait = await nextRetryIn(s, channel, o.machine ?? 'any', Date.now(), o.only).catch(() => undefined);
       if (wait === undefined || wait > (o.maxWaitMs ?? 10 * 60_000)) break;
       log(`a retry is due in ${Math.ceil(wait / 1000)} s; waiting`);
       await new Promise((r) => setTimeout(r, wait + 50));
@@ -160,6 +164,7 @@ export const work = async (s: DocStore, channel: string, o: {vp: string[]; cwd: 
       catch (e) { log(`store error while saving job ${j.id}: ${(e as Error).message}`); if (i >= 4) break; await idle(); }
     }
     log(`job ${j.id} ${after ? after.status : 'dropped (cancelled or taken over)'} in ${(r.ms / 1000).toFixed(1)} s`);
+    if (after && after.status !== 'queued') o.ended?.(after);
     ran++;
   }
   return ran;

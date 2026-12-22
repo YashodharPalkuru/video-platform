@@ -19,6 +19,8 @@ export const CLAUDE_TOOLS = [
   'Bash(cd *)', 'Bash(grep *)', 'Bash(head *)', 'Bash(tail *)', 'Bash(wc *)', 'Bash(sort *)', 'Bash(uniq *)', 'Bash(echo *)',
   // The studio chat's own work (chat-first, 15 Dec 2026): subagents for research and critics, files it arranges, frames it checks.
   'Agent', 'Task', 'Bash(mkdir *)', 'Bash(cp *)', 'Bash(mv *)', 'Bash(ffmpeg *)',
+  // Type-check scene code before a render that takes minutes (writes nothing).
+  'Bash(npx tsc --noEmit*)',
 ];
 /** Never: these spend money or leave the machine. */
 export const CLAUDE_DENIED = ['Bash(git push*)', 'Bash(git commit*)', 'Bash(*--final*)', 'Bash(*--confirm*)', 'Bash(rm -rf*)', 'Bash(curl *)'];
