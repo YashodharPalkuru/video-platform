@@ -88,15 +88,13 @@ Kit: coming (templates/styles/scale-zoom/kit/)
 - A label wiped in on top of its own subject: place it in the free third, joined by a leader.
 
 ## Demo film
-A 50 s piece, "from your hand to a red blood cell", the signatures spent in order. Render under `demo/` when built.
+Built: `demo/scale-zoom.mp4`, 30.8 s, all six library scenes, from a grain of sand to Earth and back down to an atom. Rendered by design-studio ShowcaseStyleDemo on kit 0.22.28.
 
-| Time | Shot | Signature | What lands |
-|---|---|---|---|
-| 0-5 s | Pull back from the guide's lens to a hand at a third of the frame | establish | title rises, readout "1x" |
-| 5-11 s | A ring locks on a fingertip; dive through it into skin | through-the-ring | readout steps to "10x", then "100x" |
-| 11-18 s | Guide fires a dotted line across a capillary to a cell; dots blip, then stream | sight-line | "0.01 mm" lands as said |
-| 18-24 s | A red blood cell and a grain of fine sand side by side at one scale, locked | compare | two names, two numbers, held 3 s |
-| 24-31 s | Half-beat silence; the guide shrinks to true size beside the cell | true-size | the punchline, held 2.5 s |
-| 31-35 s | Drift across a field of cells, no labels | breath | music thins |
-| 35-43 s | Pull back out through every ring, readout running backwards | context | back to the hand |
-| 43-50 s | Ribbon slides to centre, its stops light one by one, bell on each | scale-ribbon | the closing line on the last stop |
+- 0-5 s: size-ladder: from an ant to a mountain, one rung at a time.
+- 5-10 s: size-compare: how tall, a person, a bus and a tree on one scale.
+- 10-15 s: through-the-ring: the ring locks on Hyderabad and the camera dives through it.
+- 15-21 s: true-size: a one-rupee coin, then the guide shrinks to its true 2 mm.
+- 21-26 s: sight-line: the guide turns to the space station and the dotted line runs out to it.
+- 26-30.8 s: scale-ribbon: from a galaxy to an atom, the stops lighting in turn.
+
+Still to film: a 30-60 s piece on one real subject that spends the other signatures, once the library has a scene for each.

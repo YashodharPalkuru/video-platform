@@ -83,18 +83,12 @@ As a guest or title: mark the shot `"style": "swiss-grid"` with an intent, then 
 - Sub lines and chapter labels set smaller than 40 px: raise them to 40 px or cut the words.
 
 ## Demo film
-A 40 s piece on how a standard shipping container changed trade, spending every signature in order. Render under
-`demo/` when built.
+Built: `demo/swiss-grid.mp4`, 9.3 s, the two library scenes: a chapter opens, then one figure fills the grid. Rendered by design-studio ShowcaseStyleDemo on kit 0.22.28.
 
-| Time | Shot | Signature | What lands |
-|---|---|---|---|
-| 0-3 s | Spread: the statement left, a container drawn as one bar right | establish | statement held 2.5 s |
-| 3-11 s | Four rules land on the left page (one size, one lock, one crane, one ship); the box on the right changes with each; pull to a wall of 9 | programme | the wall held 2 s |
-| 11-16 s | 16 ports as black blocks; one red block drifts in off-grid; the readout turns to off grid | the-exception | the port named, held 2 s |
-| 16-21 s | The old steps (unload, sort, carry, reload) listed; the knife crosses "sort" and "carry" | knife-delete | the list re-flows, held 2 s |
-| 21-26 s | Two equal cells: hours to load in 1955 and today | compare | held 3 s |
-| 26-33 s | Silence for a beat; the cost-per-tonne numeral climbs in and lands with the stamp | giant-numeral | the number held 2.5 s |
-| 33-40 s | One page pan to the end spread; a rule draws across the white | breath | title flush left, held 3 s |
+- 0-4.6 s: grid-chapter: chapter 02 in a red column, the title and a photo snapping to the grid, the chapter strip along the edge.
+- 4.6-9.3 s: big-number (giant-numeral): the distance to the Moon counts up to 384,400 km beside the Moon, its unit and a row of thirty Earths after it.
+
+Still to film: a 30-60 s piece on one real subject that spends the other signatures, once the library has a scene for each.
 
 ## Kit
 Kit: coming (templates/styles/swiss-grid/kit/)

@@ -87,18 +87,12 @@ Topic → Facts → Story → Shots → Voice → Soundtrack → **Scenes** → 
   of the frame.
 
 ## Demo film
-A 40 s piece on how a square wave is built from sine waves, the signatures spent in order. Render under `demo/`
-when built.
+Built: `demo/scope-maths.mp4`, 9.8 s, the two library scenes: one wave, then two waves drawing a figure. Rendered by design-studio ShowcaseStyleDemo on kit 0.22.28.
 
-| Time | Shot | Signature | What lands |
-|---|---|---|---|
-| 0-5 s | Power-on dot, grid; the beam writes "square wave" and the letters unwind into a sine | text-to-shape | the title, held 1.5 s |
-| 5-13 s | One circle, then 3, 5, 9, 25 circles stack; the tip writes a squarer and squarer wave | epicycles | N = 25 on the readout |
-| 13-17 s | Pull back over the whole wave on a coarser grid | context | frequency readout |
-| 17-24 s | Knob zoom onto the corner of the wave in three detents; the overshoot that never goes away | knob-zoom | the overshoot in percent |
-| 24-31 s | STOP; two amber cursors measure the overshoot peak against the flat top | cursor-measure | about 9%, said as it lands |
-| 31-36 s | Crash dive with 1000 terms: the overshoot is still there | punchline | "still 9%" |
-| 36-40 s | Drift, the full wave running with afterglow, hum only, then power-off to a dot | breath | none |
+- 0-4.9 s: scope-wave: y = sin(x) on the scope grid, the frequency tripled to sin(3x) with the readouts following.
+- 4.9-9.8 s: lissajous: x = sin(3t), y = sin(2t) traced by the beam, the phase stepping round to 90 degrees.
+
+Still to film: a 30-60 s piece on one real subject that spends the other signatures, once the library has a scene for each.
 
 ## Kit
 Kit: coming (templates/styles/scope-maths/kit/).
