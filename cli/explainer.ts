@@ -120,7 +120,7 @@ const checkProblems = (s: ReturnType<typeof shotList>): string[] => {
 };
 /** The voice just set the real shot times: a card's length was chosen from an estimate, so say now which no longer fit, not after the build. */
 const sayMisfits = (s: ReturnType<typeof shotList>) => {
-  const p = checkProblems(s).filter((x) => !/does not exist yet/.test(x));
+  const p = checkProblems(s).filter((x) => !/does not exist yet|is not rendered yet/.test(x));
   if (p.length) console.log(`with this voice ${p.length} shot problem(s), fix in shots.json before the look (another card or scene, or join shots; keep the words, they are voiced): ${p.join('; ')}`);
 };
 
