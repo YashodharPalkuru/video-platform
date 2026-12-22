@@ -118,14 +118,14 @@ test('a lead without live messages: a message sent while it works waits in the q
   delete process.env.FAKE_AGENT;
 });
 
-test('Antigravity blocked by a permission: the chat shows why, never a blank "done"', POSIX, async () => {
+test('Antigravity blocked by a permission: the studio sends it on twice, then the chat shows why', POSIX, async () => {
   const c = channel();
   process.env.FAKE_AGENT = 'agy-denied';
   const chat = chatWith('agy');
   chat.ask(c, 'start');
-  await until(() => !chat.busy(c));
+  await until(() => !chat.busy(c) && chat.get(c).messages.at(-1)!.status === 'failed');
   const m = chat.get(c).messages.at(-1)!;
-  assert.equal(m.status, 'failed');
+  assert.equal(chat.get(c).messages.filter((x) => x.role === 'you' && x.text.startsWith('The studio went on: ')).length, 2);
   assert.match(m.text, /needed permission for Bash/);
   delete process.env.FAKE_AGENT;
 });

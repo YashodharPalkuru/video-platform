@@ -72,6 +72,8 @@ const allow = ['--settings', JSON.stringify({permissions: {allow: AGY_ALLOW}})];
 test('antigravity: plan mode for checks, conversation resume, allow rules per run', () => {
   assert.deepEqual(agyArgs({...run, readOnly: true, resume: 'C1'}), ['-p', 'P', '--output-format', 'stream-json', '--mode', 'plan', '--model', 'm1', '--add-dir', '/plat', '--add-dir', '/design', '--conversation', 'C1', ...allow]);
   assert.ok(agyArgs(run).includes('accept-edits'));
+  const rule = (c: string) => AGY_ALLOW.some((a) => { const m = /^command\(regex:(.*)\)$/.exec(a); return m && new RegExp(m[1]).test(c); });
+  assert.ok(rule("node -e 'const a = 1;\nconsole.log(a)'") && !rule('node other.mjs') && !rule('rm -rf x'));
   assert.ok(AGY_ALLOW.includes('command(echo)'), 'combined commands with echo pass (21 Dec check: one was blocked)');
 });
 

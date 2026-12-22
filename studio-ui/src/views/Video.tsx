@@ -13,7 +13,7 @@ import {Composer, modelName} from '../parts/Composer';
 import {agentOf} from '../parts/models';
 import {Markdown} from '../parts/Markdown';
 import {Icon} from '../icons';
-import {clock, jobNote} from '../format';
+import {clock, jobNote, pickNote} from '../format';
 import {redoAfter} from '../../../src/explainer/progress';
 import {go, href, useRoute} from '../route';
 import {PanelSheet} from '../parts/Panel';
@@ -170,13 +170,15 @@ function Message({m, v, file, zoom, busy, onPick, onPublish, onRetry, onQueued, 
   const note = job ? <JobNote {...job} /> : null;
   if (m.role === 'you' && m.queued) return (
     <div className="you queued">{m.about ? <span className="at">{m.about}</span> : null}{note ?? m.text}
-      <div className="q-row"><span className="mono sm">{busy ? 'Queued · goes when Claude finishes' : 'Waiting · not sent yet'}</span>
+      <div className="q-row"><span className="mono sm">{busy ? 'Queued · goes when the lead finishes' : 'Waiting · not sent yet'}</span>
         <button className="btn sm" onClick={() => onQueued(m.id, 'send')}>Send now</button>
         <button className="btn sm ghost" onClick={() => onQueued(m.id, 'drop')}>Remove</button></div>
     </div>
   );
   if (note) return <div className={`studio-note${replaced ? ' replaced' : ''}`}><span className="dot" />{note}{retry}</div>;
-  if (m.role === 'you') return <div className={`you${replaced ? ' replaced' : ''}`}>{m.about ? <span className="at">{m.about}</span> : null}{m.text}{m.added ? <span className="mono sm added">Added while Claude worked</span> : null}{retry ? <div style={{marginTop: 8}}>{retry}</div> : null}</div>;
+  const pick = pickNote(m.text);
+  if (m.role === 'you' && pick) return <div className={`you${replaced ? ' replaced' : ''}`}><JobNote {...pick} /></div>;
+  if (m.role === 'you') return <div className={`you${replaced ? ' replaced' : ''}`}>{m.about ? <span className="at">{m.about}</span> : null}{m.text}{m.added ? <span className="mono sm added">Added while the lead worked</span> : null}{retry ? <div style={{marginTop: 8}}>{retry}</div> : null}</div>;
   if (m.role === 'studio') return <div className="studio-note"><span className="dot" />{m.text}{retry}</div>;
   return (
     <div className={`claude${replaced ? ' replaced' : ''}`}>
@@ -196,6 +198,8 @@ function Block({b, i, v, file, zoom, busy, onPick, onPublish, stale: newer, repl
   if (b.kind === 'show') return <Show items={b.items} file={file} zoom={zoom} />;
   if (b.kind === 'run') {
     const j = v.jobs.find((x) => x.id === b.job);
+    // Once it ended, its report below ("Done: …") says so; an old job is no longer in the list at all.
+    if (b.job && !b.error && (!j || (j.status !== 'running' && j.status !== 'queued'))) return null;
     return <div className="studio-note run-note"><span className={`dot${j?.status === 'running' || j?.status === 'queued' ? ' live' : ''}`} />
       {b.error ? `Could not start ${b.tool}: ${b.error}` : j ? `${j.label} · ${STATUS[j.status]}${j.status === 'running' ? ' · under Running for you' : ''}` : `Starting ${b.tool}…`}</div>;
   }
@@ -460,7 +464,8 @@ function VideoActions({v, channel, slug, act, comment, zoom, openPanel, openStep
   const live = v.jobs.filter((j) => j.status === 'running' || j.status === 'queued');
   const failed = v.jobs.filter((j) => j.status === 'failed' && j.retry);
   const costs = v.panels?.find((p) => p.id === 'ledger' || /cost/i.test(p.title));
-  const runLabel = live.length ? `${live[0].label}${live.length > 1 ? ` +${live.length - 1}` : ''}` : thinking ? 'Claude' : failed.length ? `${failed.length} failed` : 'Activity';
+  const leadName = {claude: 'Claude', codex: 'ChatGPT', agy: 'Gemini', gemini: 'Gemini'}[agentOf(v.chat.lead ?? 'account') as string] ?? 'The lead';
+  const runLabel = live.length ? `${live[0].label}${live.length > 1 ? ` +${live.length - 1}` : ''}` : thinking ? leadName : failed.length ? `${failed.length} failed` : 'Activity';
   if (!slot) return null;
   return createPortal(<>
     {movie ? <button className={`pill-btn watch-btn${open === 'watch' ? ' on' : ''}`} onClick={() => setOpen(open === 'watch' ? null : 'watch')} aria-label="Watch the video"><Icon name="play" size={12} /><span className="lbl">Watch</span></button> : null}
@@ -471,7 +476,7 @@ function VideoActions({v, channel, slug, act, comment, zoom, openPanel, openStep
     {open === 'run' ? (
       <div className="pop run-pop" role="dialog" aria-label="Running and recent">
         <span className="mono">Running and recent</span>
-        {thinking ? <div className="job"><div className="h"><b>Claude</b><span className="s"><span className="dot live" /><span className="mono sm">Working</span></span></div><span className="muted" style={{fontSize: 12}}>{thinking.progress ?? 'Thinking…'}</span></div> : null}
+        {thinking ? <div className="job"><div className="h"><b>{leadName}</b><span className="s"><span className="dot live" /><span className="mono sm">Working</span></span></div><span className="muted" style={{fontSize: 12}}>{thinking.progress ?? 'Thinking…'}</span></div> : null}
         {v.jobs.slice(0, 6).map((j) => <JobBox key={j.id} j={j} channel={channel} act={act} />)}
         {!thinking && !v.jobs.length ? <span className="muted" style={{fontSize: 13}}>Nothing running. Paid steps and uploads only run when you click.</span> : null}
       </div>) : null}
@@ -600,7 +605,7 @@ function StepPanel({v, channel, slug, step, file, zoom, onClose, onRedo, onVoice
                       <div className="row" style={{justifyContent: 'space-between'}}><b>{r.round === 1 ? 'Before (round 1)' : r.last ? `Final (round ${r.round})` : `After loop ${r.round - 1}`}</b>
                         <span className="mono">{r.overall !== undefined ? `${r.overall.toFixed(1)} / 10` : '–'}</span></div>
                       {r.video ? <video src={file(r.video)} controls preload="metadata" playsInline /> : <span className="muted sm">Video not kept</span>}
-                      <span className="mono sm">{r.last ? 'Scored only' : 'Claude changed after this round'}</span>
+                      <span className="mono sm">{r.last ? 'Scored only' : 'The lead changed after this round'}</span>
                       {r.fixes ? <div className="md"><Markdown text={r.fixes} /></div> : <span className="muted sm">{r.last ? '' : 'No notes yet'}</span>}
                     </section>
                   ))}
@@ -618,7 +623,7 @@ function StepPanel({v, channel, slug, step, file, zoom, onClose, onRedo, onVoice
         {s.state !== 'later' || s.stale ? (ask ? (
           <div className="job failed">
             <b>Redo {s.name}?</b>
-            <span style={{fontSize: 13, lineHeight: 1.5}}>{d.redoes.length ? `Claude goes back to ${s.name} and comes forward again. These are redone after it, in order: ${d.redoes.join(', ')}. Paid steps still wait for your click.` : 'Claude redoes only this step. Nothing after it changes.'}</span>
+            <span style={{fontSize: 13, lineHeight: 1.5}}>{d.redoes.length ? `The lead goes back to ${s.name} and comes forward again. These are redone after it, in order: ${d.redoes.join(', ')}. Paid steps still wait for your click.` : 'The lead redoes only this step. Nothing after it changes.'}</span>
             <div className="row"><button className="btn red" disabled={v.busy} onClick={() => void onRedo()}>Go back to {s.name}</button><button className="btn" onClick={() => setAsk(false)}>Cancel</button></div>
             {v.busy ? <span className="muted" style={{fontSize: 12}}>The lead is answering: redo when it has finished.</span> : null}
           </div>

@@ -52,6 +52,8 @@ const MAX_MESSAGES = 300;
 const TIMEOUT_MS = 60 * 60_000;
 /** An agent that prints nothing this long is stuck (Antigravity hung twice in the 21 Dec check). Claude is exempt: a long vp command prints nothing until it ends. */
 const IDLE_MS = 20 * 60_000;
+/** How often in a row the studio sends a lead on after a blocked command, before it asks the owner. */
+const MAX_GO_ON = 2;
 const TRAIL = 8;
 const LOG = 60;
 
@@ -60,6 +62,8 @@ const real = (p: string) => { try { return realpathSync(p); } catch { return p; 
 export class StudioChat {
   private kids = new Map<string, ReturnType<typeof spawn>>();
   private stopped = new Set<string>();
+  /** Answers in a row that ended on a blocked command, per video. */
+  private blocked = new Map<string, number>();
   /** Videos whose queued message goes as soon as the answer being stopped has ended (Send now). */
   private sendAfterStop = new Set<string>();
   /** The running answer's stdin: a message the owner sends while Claude works joins that answer. */
@@ -260,7 +264,7 @@ export class StudioChat {
       idle = setTimeout(() => halt(`Stopped: ${ag.label} sent nothing for ${IDLE_MS / 60_000} minutes (stuck). Say "go on" to try again.`), IDLE_MS);
     };
     quiet();
-    let buf = '', result = '', sid = s.session, failed = false, lastErr = '', cost: number | undefined, tokens: ReturnType<typeof resultTokens>, seenModel: string | undefined;
+    let buf = '', result = '', sid = s.session, failed = false, lastErr = '', denied: string[] = [], cost: number | undefined, tokens: ReturnType<typeof resultTokens>, seenModel: string | undefined;
     child.stdout!.on('data', (b: Buffer) => {
       quiet();
       buf += b.toString();
@@ -273,6 +277,7 @@ export class StudioChat {
         if (e.replayed) pending.delete(e.replayed);
         const bad = e.log?.split('\n').filter((l) => l.startsWith('✗ ')).at(-1);
         if (bad) lastErr = bad.slice(2);
+        if (e.denied) denied = e.denied;
         if (e.error && e.result === undefined) failed = true;
         if (e.result !== undefined) {
           result = e.result; failed = failed || !!e.error; cost = e.costUsd; if (e.tokens) tokens = {tokens: e.tokens, models: e.models ?? []};
@@ -318,6 +323,20 @@ export class StudioChat {
       }
       if (failed || code !== 0 || !result.trim()) {
         const stoppedByOwner = this.stopped.delete(key);
+        // A headless agent ends its answer when a command is not on its allow list. Its session is intact, so the studio
+        // sends it on without that command; after MAX_GO_ON in a row the owner sees the failure.
+        const tries = this.blocked.get(key) ?? 0;
+        if (denied.length && sid && !stoppedByOwner && !limit && tries < MAX_GO_ON) {
+          this.blocked.set(key, tries + 1);
+          this.update(c, reply.id, (m) => { m.status = 'done'; m.session = sid; m.text = result.trim() || 'One command was blocked. Going on without it.'; delete m.progress; });
+          setImmediate(() => {
+            if (this.busy(c)) return;
+            try { this.ask(c, `The studio went on: a command was blocked.\nNot allowed here: ${denied.join(', ')}\nDo not run it again. Use your own file tools (read, edit, search), vp or the harness tools instead, and carry on from where you were.`); }
+            catch (e) { this.note(c, `The lead could not go on: ${(e as Error).message}`); }
+          });
+          return;
+        }
+        this.blocked.delete(key);
         this.update(c, reply.id, (m) => {
           m.status = 'failed'; m.session = sid; delete m.progress;
           m.text = stoppedByOwner ? 'Stopped.' : limit || (failed ? [result.trim(), lastErr].filter(Boolean).join('\n\n') : result.trim()) || lastErr || `${ag.label} stopped without an answer (exit ${code}).`;
@@ -326,6 +345,7 @@ export class StudioChat {
         if (this.sendAfterStop.delete(key)) setImmediate(() => this.next(c));
         return;
       }
+      this.blocked.delete(key);
       // The answer took the video back (a step that was done is to do again): a new round starts at that step.
       try {
         const after = this.d.steps?.(c);

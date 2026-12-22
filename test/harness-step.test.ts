@@ -260,6 +260,9 @@ test('agy: a denied command is named even when agy reports its own error; read-o
   const e = p(JSON.stringify({event: 'result', result: {status: 'ERROR', error: {message: 'no output produced'}, denied_actions: [{display_name: 'rg -n title shots-drafts.json'}], usage: {}}}));
   const ev = e.log ?? '';
   assert.match(ev, /denied: rg -n title/);
+  const q = adapter('agy').parser();
+  q(JSON.stringify({event: 'step_update', step_update: {state: 'ACTIVE', step_type: 'tool', tool_name: 'run_command', tool_info: {parameters: {CommandLine: 'node other.mjs'}}}}));
+  assert.deepEqual(q(JSON.stringify({event: 'result', result: {status: 'ERROR', error: 'no output produced', denied_actions: [{action: 'command'}], usage: {}}})).denied, ['node other.mjs']);
   const s = JSON.parse(adapter('agy').args({prompt: 'p', addDirs: []}).at(-1)!).permissions.allow;
   assert.ok(s.includes('command(rg)') && s.includes('command(jq)'));
 });
