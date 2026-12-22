@@ -116,7 +116,7 @@ const checkProblems = (s: ReturnType<typeof shotList>): string[] => {
   if (s.shots.some((x) => x.card)) p.push(...shotCardProblems(s.shots, loadCards(platformRoot()).cards, times));
   // Say it at the shot list, not when the render stops.
   const lib = s.shots.filter((x) => x.library).map((x) => x.id);
-  if (lib.length && kitMissing(scenesDir(process.cwd(), ch))) p.push(`shot ${lib.join(', ')}: style library scenes can't render here, the video kit is not installed (the owner runs vp scenes setup --kit). Without it give the shot its own scene or a painted picture`);
+  if (lib.length && kitMissing(scenesDir(process.cwd(), ch))) p.push(`shot ${lib.join(', ')}: style library scenes can't render here, the video kit is not installed (the owner runs vp scenes setup --kit). Without it keep the style and give the shot its own scene`);
   // A library scene has a set length: the line it plays under must be one it can fill at a readable pace.
   for (const sh of s.shots) { const span = sh.library && times.get(sh.id); if (span) for (const q of lengthProblems(sh.library!.scene, span[1] - span[0], sh.library!.props?.pace)) p.push(`shot ${sh.id}: ${q}`); }
   // Guest scenes (shot.style) against the base style and the format's guest rules.

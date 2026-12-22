@@ -8,7 +8,7 @@ import {cardsFor} from '../src/shots/card';
 import {shotCardProblems} from '../src/shots/check';
 import {Shot} from '../src/explainer/shots';
 import {INTENT_IDS} from '../src/styles/intents';
-import {addKit, addLibrary, kitMissing, libraryEntry, scenesState} from '../src/scaffold/scenes';
+import {addKit, addLibrary, kitMissing, kitOutOfReach, libraryEntry, scenesState} from '../src/scaffold/scenes';
 
 const root = join(import.meta.dirname, '..');
 const {cards, problems} = loadCards(root);
@@ -79,6 +79,14 @@ test('library shots render from an entry of their own: the project\'s Root is ne
   const rel = libraryEntry(dir)!;
   assert.match(readFileSync(join(dir, rel), 'utf8'), /registerRoot[\s\S]*id="StyleScene"/);
   assert.equal(readFileSync(join(dir, 'src', 'Root.tsx'), 'utf8'), 'mine');
+});
+
+test('a missing kit with no token does not stop the scenes setup; any other missing package still installs', () => {
+  const kit = ['@studio/video-core', '@studio/video-geo', '@types/three', 'three', 'maplibre-gl'];
+  assert.equal(kitOutOfReach(kit, {}), true);
+  assert.equal(kitOutOfReach(kit, {GITHUB_PACKAGES_TOKEN: 'x'}), false);
+  assert.equal(kitOutOfReach([...kit, 'remotion'], {}), false);
+  assert.equal(kitOutOfReach(['three'], {}), false);
 });
 
 test('a shot can use a library scene, and needs a frames folder name with it', () => {
