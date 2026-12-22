@@ -6,10 +6,14 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {approve, denyApproval, listApprovals, requestApproval} from '../src/approvals';
 import {cancelJob, claim, enqueue, finish, getJob, LEASE_MS, listJobs, renew, work} from '../src/jobs';
+import {spawnSync} from 'node:child_process';
+import {channelInfo} from '../src/channel';
+import {openStore} from '../src/store';
 import {addLesson, listLessons, recall, setLessonStatus} from '../src/memory';
 import {MemoryDocStore} from '../src/store';
 
 const FIX = fileURLToPath(new URL('./fixtures/', import.meta.url));
+const CLI = fileURLToPath(new URL('../cli/harness.mjs', import.meta.url));
 const VP = [process.execPath, join(FIX, 'fake-vp.mjs')];
 const chan = () => { const d = mkdtempSync(join(tmpdir(), 'ch-')); cpSync(join(FIX, 'channel'), d, {recursive: true}); return d; };
 
@@ -156,4 +160,18 @@ test('two racing requests for one paid command file one approval', async () => {
     assert.equal(a.id, b.id);
   } finally { delete process.env.FAKE_VP_SLEEP; }
   assert.equal((await listApprovals(s, 'c', 'pending')).length, 1);
+});
+
+test('jobs work --slug: runs one video\'s jobs, leaves the others, and fails when one failed', async () => {
+  const dir = chan(), store = await openStore(dir), id = channelInfo(dir).id;
+  const mine = (await enqueue(store, id, ['render', 'demo'])).job, led = (await enqueue(store, id, ['watch', '--clip', 'x.mp4'], {run: 'lead-demo'})).job;
+  const other = (await enqueue(store, id, ['master', 'older-video'])).job;
+  const go = (env = {}) => spawnSync(process.execPath, [CLI, 'jobs', '--channel', dir, '--vp', VP.join(' '), 'work', '--once', '--machine', 'mac', '--slug', 'demo'], {encoding: 'utf8', env: {...process.env, HARNESS_STORE: '', HARNESS_RETRY_BASE_MS: '50', ...env}});
+  const r = go();
+  assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /✓ vp render demo done[\s\S]*✓ vp watch --clip x\.mp4 done/);
+  assert.deepEqual([(await getJob(store, id, mine.id))?.status, (await getJob(store, id, led.id))?.status, (await getJob(store, id, other.id))?.status], ['done', 'done', 'queued']);
+  await enqueue(store, id, ['stills', 'demo']);
+  const bad = go({FAKE_VP_FAIL: 'stills'});
+  assert.equal(bad.status, 1); assert.match(bad.stdout, /✗ vp stills demo failed \(exit 1\): .*failed on purpose/);
+  assert.match(go().stdout, /nothing was waiting/);
 });

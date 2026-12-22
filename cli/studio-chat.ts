@@ -40,6 +40,8 @@ type Deps = {
   steps?: (c: Ctx) => {id: string; name: string; state: string}[] | undefined;
   /** Start a long step as a studio job (Claude's run block): the job's id. Throws when it cannot start. */
   run?: (c: Ctx, tool: RunTool, only?: string) => string;
+  /** The answer ended without a run block: start what the lead queued with job_start, if anything (the job's id). */
+  queued?: (c: Ctx) => string | undefined;
   /** Claude starts an answer on this video (the store takes its lease). */
   onStart?: (c: Ctx) => void;
   /** Claude's answer ended, however it ended (the store pushes what it changed). */
@@ -346,6 +348,9 @@ export class StudioChat {
         try { job = this.d.run(c, run.tool, run.only); } catch (e) { error = (e as Error).message; }
         this.update(c, reply.id, (m) => { const b = m.blocks?.find((x) => x.kind === 'run'); if (b?.kind === 'run') { if (job) b.job = job; if (error) b.error = error; } });
         if (error) this.note(c, `The studio could not start that: ${error}`);
+      } else {
+        try { const job = this.d.queued?.(c); if (job) this.note(c, 'Running the jobs the lead queued.', job); }
+        catch (e) { this.note(c, `The studio could not run the queued jobs: ${(e as Error).message}`); }
       }
       setImmediate(() => this.next(c));
     });
