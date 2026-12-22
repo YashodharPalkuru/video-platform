@@ -295,18 +295,23 @@ export const demoFilm = ({spec: s, files, md}: AuditInput): DemoFilm => {
 };
 
 /** Signatures nothing rendered shows: a clip proves a signature when their ids share a word ("dive" in
- *  "imagery-dive"); a demo film proves it when the film is rendered and its shot list names the signature. A shot
- *  list with nothing rendered proves nothing (plannedSignatures: partial credit only). */
+ *  "imagery-dive"); a demo film proves it when the film is rendered and one timed shot of its shot list names the
+ *  signature AND the library scene that shot plays (a scene with a rendered clip). Naming a signature elsewhere in
+ *  the section ("still to film: the other three signatures") or on a shot that plays no real scene proves nothing.
+ *  A shot list with nothing rendered proves nothing (plannedSignatures: partial credit only). */
 export const unprovenSignatures = (input: AuditInput): string[] => {
   const {spec: s, files, md} = input;
   const has = (p: string) => files.includes(p);
   const clips = s.library ? s.library.scenes.filter((sc) => has(`previews/${sc}.mp4`)) : files.filter((f) => /^previews\/.+\.mp4$/.test(f)).map((f) => f.slice(9, -4));
   const clipWords = new Set(clips.flatMap(idWords));
-  const demo = files.some(DEMO_FILE) ? mdSection(md, DEMO_SECTION).toLowerCase() : '';
+  const shots = files.some(DEMO_FILE) ? mdSection(md, DEMO_SECTION).toLowerCase().split(/\n/).filter((l) => TIME.test(l)) : [];
+  // A style with a library proves a signature only on a shot that plays one of its scenes; one without draws its film
+  // some other way, so the timed shot alone counts.
+  const playsScene = (l: string) => !s.library || clips.some((sc) => l.includes(sc.toLowerCase()));
   return s.signatures.filter((x) => {
     const w = idWords(x.id);
     if (w.some((t) => clipWords.has(t))) return false;
-    return !(demo && w.length && w.every((t) => demo.includes(t)));
+    return !(w.length && shots.some((l) => w.every((t) => l.includes(t)) && playsScene(l)));
   }).map((x) => x.id);
 };
 /** Unproven signatures that an unbuilt demo film's shot list at least plans. */
@@ -346,7 +351,7 @@ function proof(input: AuditInput): Finding[] {
     // The demo film check: built, a timed shot list, every signature spent, 30-60 s, a real hero.
     const d = demoFilm(input);
     if (!d.built) f.push({cost: 1, fix: `The demo film is a plan only: ask design-studio to build it from the shot list and render it to demo/${s.id}.mp4. A shot list proves nothing until it plays.`});
-    if (!d.shots) f.push({cost: 0.75, fix: 'The demo film has no shot list with times: write it in style.md "## Demo film" (one line per shot: time, what the hero does, the move, the signature it spends).'});
+    if (!d.shots) f.push({cost: 0.75, fix: 'The demo film has no shot list with times: write it in style.md "## Demo film" (one line per shot: time, the library scene it plays, the signature it spends, what the hero does).'});
     else if (d.missing.length) f.push({cost: Math.min(1.5, (1.5 * d.missing.length) / Math.max(1, s.signatures.length)), fix: `The demo film's shot list spends no ${d.missing.join(', ')}: give each signature a timed shot named after it, so the film proves every reason to pick the style.`});
     if (d.seconds !== undefined && (d.seconds < 30 || d.seconds > 60) && d.shots) f.push({cost: 0.25, fix: `The demo film runs about ${d.seconds} s: 30-60 s is long enough to hold together and short enough to rebuild.`});
     if (d.placeholder) f.push({cost: 0.5, fix: 'The demo film\'s hero is a placeholder: use a real object, person or place, so the look review judges a finished frame.'});
