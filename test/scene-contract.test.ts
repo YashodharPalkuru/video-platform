@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {contractProblems, lengthProblems, paceFor, SCENE_CONTRACT} from '../src/styles/scene-contract';
 import {SCENE_FIT} from '../src/styles/scene-fit-data';
-import {SCENE_MEDIA} from '../src/styles/scene-media';
+import {SCENE_MEDIA, sceneMedia} from '../src/styles/scene-media';
 
 test('the contract covers the library: every scene has a length, intents and what it fits', () => {
   const all = Object.entries(SCENE_CONTRACT);
@@ -11,6 +11,11 @@ test('the contract covers the library: every scene has a length, intents and wha
   // Fit limits and picture needs name only scenes the kit has.
   const styles = new Set(Object.keys(SCENE_CONTRACT).map((k) => k.split('/')[0]));
   for (const k of [...Object.keys(SCENE_FIT), ...Object.keys(SCENE_MEDIA)]) assert.ok(k.endsWith('/*') ? styles.has(k.split('/')[0]) : SCENE_CONTRACT[k], `${k} is not in the library`);
+});
+
+test('every scene that reads a picture has a picture need, so the Media step fetches it', () => {
+  const missing = Object.entries(SCENE_CONTRACT).filter(([k, c]) => c.reads && ('hero' in c.reads || 'images' in c.reads) && !sceneMedia(k)).map(([k]) => k);
+  assert.deepEqual(missing, [], `add to src/styles/scene-media.ts: ${missing.join(', ')}`);
 });
 
 test('a shot that leaves out a text field is stopped: the scene would show its demo words', () => {
