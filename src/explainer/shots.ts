@@ -7,6 +7,7 @@
 import {mediaMet, sceneMedia} from '../styles/scene-media';
 import {fitProblems} from '../styles/scene-fit';
 import {contractProblems} from '../styles/scene-contract';
+import {itemProblems} from '../styles/scene-items';
 import {z} from 'zod';
 import {INTENT_IDS, type Intent} from '../styles/intents';
 
@@ -129,7 +130,7 @@ export const shotProblems = (s: ShotList, exists: (rel: string) => boolean = () 
     if (ids.has(sh.id)) out.push(`shot ${sh.id}: id used twice`);
     ids.add(sh.id);
     for (const img of sh.scene ? [] : [sh.image, sh.reveal?.image]) if (img && img !== 'grid' && !img.startsWith('#') && !exists(img)) out.push(`shot ${sh.id}: ${img} does not exist yet`);
-    if (sh.library) for (const f of [...contractProblems(sh.library.scene, sh.library.props), ...fitProblems(sh.library.scene, sh.library.props)]) out.push(`shot ${sh.id}: ${f}`);
+    if (sh.library) for (const f of [...contractProblems(sh.library.scene, sh.library.props), ...fitProblems(sh.library.scene, sh.library.props), ...itemProblems(sh.library.scene, sh.library.props)]) out.push(`shot ${sh.id}: ${f}`);
     { const m = sh.library && sceneMedia(sh.library.scene);
       if (m && m.need === 'required' && !mediaMet(m, sh.library?.props)) out.push(`shot ${sh.id}: ${sh.library!.scene} needs pictures in library.props.${m.prop} (${m.what}); without them it shows a placeholder (vp media wants)`); }
     if (sh.library && !sh.scene) out.push(`shot ${sh.id}: a library scene needs "scene" too (the frames folder name, e.g. "${sh.id}-${sh.library.scene.split('/')[1]}")`);
