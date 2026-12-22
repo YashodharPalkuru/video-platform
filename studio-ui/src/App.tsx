@@ -21,6 +21,8 @@ export const useStudio = () => useContext(Ctx);
 export const errText = (e: unknown) => (e as Error).message ?? String(e);
 
 const THEME = 'vp-studio-theme';
+/** The build this page was loaded with (undefined in dev). */
+const MINE = document.querySelector<HTMLScriptElement>('script[src*="assets/index-"]')?.src.split('/').pop();
 const CH = 'vp-studio-channel';
 const LAUNCHER = 'vp-studio-launcher-path';
 const store = {get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } }};
@@ -183,6 +185,7 @@ export function App() {
           </div>
         </header>
         {ws?.disk && ws.disk.free < LOW_DISK && !err ? <div className="offline" role="alert"><span className="dot" />Only {(ws.disk.free / 1e9).toFixed(1)} GB left on this computer. Renders stop when it fills. <a href={href({page: 'setup', channel: chId})}>Free space in Setup › Storage</a></div> : null}
+        {ws?.build && !err && MINE && ws.build !== MINE ? <div className="offline" role="status"><span className="dot" />The studio was updated. This page is the old version. <button className="btn sm" onClick={() => location.reload()}>Reload</button></div> : null}
         {err && ws ? <div className="offline" role="alert"><span className="dot" />{downText} {startBtn ?? (going && going !== 'stop' ? null : <>Start it again with <code>vp studio</code>.</>)}</div> : null}
         {err && !ws ? <div className="page"><h1>{going === 'stop' ? 'The studio is stopped' : 'The studio server is not answering'}</h1>{startBtn ? <p>{startBtn}</p> : <p className="muted">{err === 'stopped' ? '' : `${err}. `}Start it again with <code>vp studio</code>.</p>}</div>
           : !ws ? <div className="empty">Loading…</div>

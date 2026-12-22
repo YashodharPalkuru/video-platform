@@ -44,7 +44,9 @@ export const railLine = (steps: StepView[]) => {
 
 export type StepView = {id: string; name: string; kind: StepKind; state: 'done' | 'now' | 'later'; detail?: string; stale?: boolean; from: string[];
   /** A studio job for this step is running or queued now (its label). */
-  running?: string};
+  running?: string;
+  /** This video does not need the step (its style or format skips it): no tick, nothing to redo. */
+  skip?: boolean};
 /** Which step a studio job belongs to, from its label (the job lane names jobs; the rail shows them on their step). */
 export const jobStep = (label: string): string | undefined =>
   label.match(/^(\w+) via the harness$/)?.[1].toLowerCase()
@@ -175,6 +177,16 @@ export const stepViews = (f: ExplainerFiles, has: Has, read: Read, age?: Age, op
     // A step this video skips waits for its turn like the others: a tick on it before the story exists reads as a mistake.
     const early = now && (skipped(s.id) || (s.id === 'images' && allScenes));
     const state = done && !early ? 'done' : now ? 'later' : ((now = true), 'now');
-    return {id: s.id, name: s.name, kind: s.kind, state, from: STEP_FROM[s.id] ?? [], ...(detail ? {detail} : {}), ...(stale.has(s.id) ? {stale: true} : {})};
+    const skip = skipped(s.id) || (s.id === 'images' && allScenes);
+    // A code-drawn style (comic) draws its scenes flat: only a channel's own 3D shots are "3D".
+    const name = s.id === 'scenes' && (sty.scenes || fmt.scenes) ? 'Scenes' : s.name;
+    return {id: s.id, name, kind: s.kind, state, from: STEP_FROM[s.id] ?? [], ...(detail ? {detail} : {}), ...(stale.has(s.id) ? {stale: true} : {}), ...(skip ? {skip} : {})};
   });
+};
+
+/** Steps made in an earlier round whose source is open again: they are redone after it. A step that needs nothing from the open ones stays done. */
+export const redoAfter = (steps: StepView[], i: number): StepView | undefined => {
+  const s = steps[i];
+  if (s.state !== 'done' || s.stale || s.skip) return undefined;
+  return steps.slice(0, i).find((x) => (x.state !== 'done' || x.stale) && downstreamOf(x.id, {scenes: true}).includes(s.id));
 };
