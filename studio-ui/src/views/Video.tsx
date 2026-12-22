@@ -100,8 +100,9 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
           // A step not reached yet has nothing to show: locked until the one before it is done.
           const locked = s.state === 'later' && !s.stale;
           const after = locked ? v.steps.slice(0, i).reverse().find((x) => x.state !== 'done') ?? v.steps[i - 1] : undefined;
-          // Done in an earlier round, but a step above it is open again: it gets redone after that one.
-          const earlier = redoAfter(v.steps, i);
+          // Done in an earlier round, but a step above it is open again: it gets redone after that one. In the first round
+          // it was only made early (a brief that says "no music"): nothing to redo.
+          const earlier = round > 1 ? redoAfter(v.steps, i) : undefined;
           return (
           <button key={s.id} className={`step ${s.stale ? 'stale' : s.state}${sel === s.id ? ' sel' : ''}${locked ? ' locked' : ''}${earlier ? ' earlier' : ''}`} onClick={() => { if (locked) return; setSel(sel === s.id ? null : s.id); }}
             aria-disabled={locked || undefined} title={locked && after ? `Opens after ${after.name}` : undefined}
