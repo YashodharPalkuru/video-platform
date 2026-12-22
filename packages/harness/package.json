@@ -1,0 +1,32 @@
+{
+  "name": "@studio/harness",
+  "version": "0.1.0",
+  "description": "Agent harness for the video studio: tools as MCP, memory, jobs, evals, traces. Uses video-platform through its vp command.",
+  "scripts": {
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc -p .",
+    "harness": "tsx cli/harness.ts"
+  },
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "3.1185.0",
+    "@aws-sdk/client-s3": "3.1185.0",
+    "@aws-sdk/lib-dynamodb": "3.1185.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "tsx": "4.23.15",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
+  },
+  "private": true,
+  "type": "module",
+  "bin": {
+    "harness": "cli/harness.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
