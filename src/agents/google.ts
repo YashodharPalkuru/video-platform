@@ -113,7 +113,8 @@ export const agyParser = () => {
     }
     if (m.event === 'result') {
       const response = typeof m.response === 'string' ? m.response : '';
-      const denied: string[] = (m.denied_actions ?? []).map((d: any) => d?.display_name ?? d?.action).filter(Boolean);
+      // 1.6.1 may name only the kind of action ("command"): the last command tried says which one.
+      const denied: string[] = (m.denied_actions ?? []).map((d: any) => d?.display_name ?? (d?.action === 'command' && lastCommand ? lastCommand : d?.action)).filter(Boolean);
       if (!denied.length && lastCommand && /permission|auto-denied/i.test(errText(m.error))) denied.push(lastCommand);
       const bad = (m.status && !/^(success|ok|done|completed)$/i.test(String(m.status))) || !!m.error;
       // An empty answer is a failure, never a silent "done": most often a command needed a permission headless agy can't ask for.

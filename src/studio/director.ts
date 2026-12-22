@@ -28,6 +28,7 @@ export const directorPrompt = (i: DirectorInput) => {
     `Files already in ${dir}/: ${i.files.join(', ') || 'none (a new video)'}. Continue from the first step that is not done.${i.rail ? ` The studio's rail: ${i.rail}` : ''}`,
     ...(i.series ? [seriesRule(i.series)] : []),
     ...(i.template ? [templateRule(i.template)] : []),
+    'Write to the owner in plain words: never internal ids (scene or shot ids, file or component names); say what the picture shows.',
     'Work until you need the owner, then stop with one short message and, when it is a choice, one pick block. Do the "auto" steps without asking.',
     `Helpers (\`${i.vp} helper research|story|critic ${i.slug} "<ask>"\`) answer in a few minutes: run them in the foreground and wait for the answer before you reply; never end your turn while one is still running.`,
     RUN_RULE,
