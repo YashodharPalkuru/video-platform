@@ -14,6 +14,7 @@ import {agentOf} from '../parts/models';
 import {Markdown} from '../parts/Markdown';
 import {Icon} from '../icons';
 import {clock, jobNote} from '../format';
+import {redoAfter} from '../../../src/explainer/progress';
 import {go, href, useRoute} from '../route';
 import {PanelSheet} from '../parts/Panel';
 import {ImagesBoard} from '../parts/ImagesBoard';
@@ -60,6 +61,17 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
   const live = !!v && (v.busy || v.jobs.some((j) => j.status === 'running' || j.status === 'queued'));
   useEffect(() => { const t = setInterval(load, live ? 1500 : 6000); return () => clearInterval(t); }, [load, live]);
   useEffect(() => { const n = v?.chat.messages.length ?? 0; if (n > seen.current) { end.current?.scrollIntoView({behavior: seen.current ? 'smooth' : 'auto', block: 'end'}); seen.current = n; } }, [v?.chat.messages.length]);
+  // Opening a video lands on the latest card: pictures and cards load after the first scroll and push it down.
+  const loaded = !!v;
+  useEffect(() => {
+    if (!loaded) return;
+    let moved = false;
+    const stop = () => { moved = true; };
+    const on = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+    on.forEach((e) => addEventListener(e, stop, {passive: true, once: true}));
+    const ts = [300, 900, 2000].map((ms) => setTimeout(() => { if (!moved) end.current?.scrollIntoView({behavior: 'auto', block: 'end'}); }, ms));
+    return () => { ts.forEach(clearTimeout); on.forEach((e) => removeEventListener(e, stop)); };
+  }, [loaded, slug]);
   useEffect(() => () => title(undefined), [title]);
 
   if (err && !v) return <div className="page"><h1>Video not found</h1><p className="muted">{err}</p></div>;
@@ -89,16 +101,15 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
           const locked = s.state === 'later' && !s.stale;
           const after = locked ? v.steps.slice(0, i).reverse().find((x) => x.state !== 'done') ?? v.steps[i - 1] : undefined;
           // Done in an earlier round, but a step above it is open again: it gets redone after that one.
-          const open = v.steps.findIndex((x) => x.state !== 'done' || x.stale);
-          const earlier = s.state === 'done' && !s.stale && open >= 0 && i > open;
+          const earlier = redoAfter(v.steps, i);
           return (
           <button key={s.id} className={`step ${s.stale ? 'stale' : s.state}${sel === s.id ? ' sel' : ''}${locked ? ' locked' : ''}${earlier ? ' earlier' : ''}`} onClick={() => { if (locked) return; setSel(sel === s.id ? null : s.id); }}
             aria-disabled={locked || undefined} title={locked && after ? `Opens after ${after.name}` : undefined}
             aria-current={s.state === 'now' ? 'step' : undefined} aria-expanded={locked ? undefined : sel === s.id}>
-            <span className="n">{s.stale || earlier ? '↺' : s.state === 'done' ? <Icon name="check" size={13} /> : i + 1}</span>
+            <span className="n">{s.stale || earlier ? '↺' : s.skip ? '–' : s.state === 'done' ? <Icon name="check" size={13} /> : i + 1}</span>
             <span className="t">
               <div><span className="name">{s.name}</span><span className="mono sm">{s.stale ? 'Out of date' : s.kind === 'you' ? 'You pick' : 'Auto'}</span></div>
-              {s.running ? <span className="d run"><span className="dot live" /> {s.running}</span> : locked && /^Not needed/.test(s.detail ?? '') ? <span className="d">{s.detail}</span> : locked && after ? <span className="d">Opens after {after.name}</span> : earlier ? <span className="d">Redo after {v.steps[v.steps.findIndex((x) => x.state !== 'done' || x.stale)]?.name}</span> : s.detail ? <span className="d">{s.detail}</span> : null}
+              {s.running ? <span className="d run"><span className="dot live" /> {s.running}</span> : s.skip && !s.stale ? <span className="d">{s.detail}</span> : locked && after ? <span className="d">Opens after {after.name}</span> : earlier ? <span className="d">Redo after {earlier.name}</span> : s.detail ? <span className="d">{s.detail}</span> : null}
             </span>
             {s.state === 'now' && waitingStep?.kind === 'pick' && (waitingStep.step ?? s.id) === s.id ? <span className="dot red wait" aria-label="waiting for you" /> : null}
           </button>
@@ -188,7 +199,7 @@ function Block({b, i, v, file, zoom, busy, onPick, onPublish, stale: newer, repl
     return <div className="studio-note run-note"><span className={`dot${j?.status === 'running' || j?.status === 'queued' ? ' live' : ''}`} />
       {b.error ? `Could not start ${b.tool}: ${b.error}` : j ? `${j.label} · ${STATUS[j.status]}${j.status === 'running' ? ' · under Running for you' : ''}` : `Starting ${b.tool}…`}</div>;
   }
-  if (b.kind === 'publish') return <Publish b={b} file={file} hasVideo={!!v.files.video} onSend={(x) => onPublish(i, x)} />;
+  if (b.kind === 'publish') return <Publish b={b} file={file} hasVideo={!!v.files.video} blocked={v.uploadBlocked} onSend={(x) => onPublish(i, x)} />;
   if (b.kind === 'shorts') return <ShortsCard v={v} ids={b.ids} stale={!!(newer || replaced)} />;
   const letters = 'ABCDEF';
   const stale = newer || replaced;
@@ -206,7 +217,7 @@ function Block({b, i, v, file, zoom, busy, onPick, onPublish, stale: newer, repl
               {o.video ? <video src={file(o.video)} controls preload="metadata" playsInline /> : null}
               <h2>{o.title}</h2>
               {o.body ? <p>{o.body}</p> : null}
-              {o.audio ? <audio src={file(o.audio)} controls preload="none" /> : null}
+              {o.audio ? <audio src={file(o.audio)} controls preload="metadata" /> : null}
               {o.note ? <span className="mono sm">{o.note}</span> : null}
               {o.voice && !b.picked && !stale ? <span className="mono sm">{o.voice === 'mac-draft' ? 'Picking makes a free draft voice on this Mac (testing only)' : 'Picking makes the full voice (paid)'}</span> : null}
               {o.music && !b.picked && !stale ? <span className="mono sm">Picking makes this track with ElevenLabs Music (paid)</span> : null}
@@ -235,7 +246,7 @@ function Show({items, file, zoom}: {items: ShowItem[]; file: (p: string) => stri
         const kind = kindOf(it.path, it.kind);
         return (
           <figure key={k}>
-            {kind === 'video' ? <video src={u} controls preload="metadata" playsInline /> : kind === 'audio' ? <audio src={u} controls preload="none" /> : <button className="pic" aria-label={`Open picture${it.caption ? `: ${it.caption}` : ''}`} onClick={() => zoom(u)}><img src={u} alt={it.caption ?? ''} loading="lazy" /></button>}
+            {kind === 'video' ? <video src={u} controls preload="metadata" playsInline /> : kind === 'audio' ? <audio src={u} controls preload="metadata" /> : <button className="pic" aria-label={`Open picture${it.caption ? `: ${it.caption}` : ''}`} onClick={() => zoom(u)}><img src={u} alt={it.caption ?? ''} loading="lazy" /></button>}
             {it.caption ? <figcaption>{it.caption}</figcaption> : null}
           </figure>
         );
@@ -244,7 +255,7 @@ function Show({items, file, zoom}: {items: ShowItem[]; file: (p: string) => stri
   );
 }
 
-function Publish({b, file, hasVideo, onSend}: {b: Extract<ChatBlock, {kind: 'publish'}>; file: (p: string) => string; hasVideo: boolean;
+function Publish({b, file, hasVideo, blocked, onSend}: {b: Extract<ChatBlock, {kind: 'publish'}>; file: (p: string) => string; hasVideo: boolean; blocked?: string;
   onSend: (x: {title: string; description: string; tags: string[]; thumbnail?: string; schedule?: string; playlist?: string}) => void}) {
   const [t, setT] = useState(b.title);
   const [d, setD] = useState(b.description);
@@ -267,19 +278,19 @@ function Publish({b, file, hasVideo, onSend}: {b: Extract<ChatBlock, {kind: 'pub
       <div className="field"><label className="mono sm" htmlFor="pw">Go public at (optional; empty = stays private for your last look)</label><input id="pw" type="datetime-local" className="input" value={when} onChange={(e) => setWhen(e.target.value)} disabled={!!sent} /></div>
       {sent ? <div className="studio-note"><span className="dot" />Sent {new Date(sent.at).toLocaleString()}{sent.schedule ? `, public at ${new Date(sent.schedule).toLocaleString()}` : ', private'}. Progress is under Running for you.</div> : (
         <div className="row">
-          <button className="btn red" disabled={!hasVideo || !t.trim() || clicked} onClick={() => {
+          <button className="btn red" disabled={!hasVideo || !!blocked || !t.trim() || clicked} onClick={() => {
             if (!confirm(when ? `Upload to YouTube now, public at ${new Date(when).toLocaleString()}?` : 'Upload to YouTube now, as a private video?')) return;
             setClicked(true); setTimeout(() => setClicked(false), 8000);
             onSend({title: t.trim(), description: d, tags: tags.split(',').map((x) => x.trim()).filter(Boolean), thumbnail: thumb, schedule: when ? new Date(when).toISOString() : undefined, playlist: b.playlist});
           }}>{clicked ? 'Sending…' : 'Upload'}</button>
-          {!hasVideo ? <span className="muted" style={{fontSize: 13}}>Build the final video first.</span> : null}
+          {!hasVideo ? <span className="muted" style={{fontSize: 13}}>Build the final video first.</span> : blocked ? <span className="muted" style={{fontSize: 13}}>{blocked}</span> : null}
         </div>
       )}
     </div>
   );
 }
 /** One Short in the Shorts box: watch it, pick when it goes public (empty = stays private), upload. */
-function ShortRow({s, href, onUpload}: {s: VideoView['shorts'][number]; href: string; onUpload: (schedule?: string) => Promise<boolean>}) {
+function ShortRow({s, href, blocked, onUpload}: {s: VideoView['shorts'][number]; href: string; blocked?: string; onUpload: (schedule?: string) => Promise<boolean>}) {
   const [when, setWhen] = useState('');
   // One click: the button stays off from the click until the studio says the upload finished or failed.
   const [clicked, setClicked] = useState(false);
@@ -291,7 +302,7 @@ function ShortRow({s, href, onUpload}: {s: VideoView['shorts'][number]; href: st
         : s.sending || clicked ? <span className="row"><span className="dot live" /><span className="mono sm">Uploading…</span></span>
         : <span className="row"><a className="btn sm ghost" href={href} target="_blank" rel="noreferrer">Watch</a>
           <input type="datetime-local" className="input" aria-label={`Go public at (${s.title})`} title="Go public at (optional; empty = stays private)" value={when} onChange={(e) => setWhen(e.target.value)} />
-          <button className="btn sm" onClick={() => {
+          <button className="btn sm" disabled={!!blocked} title={blocked} onClick={() => {
             if (!confirm(when ? `Upload "${s.title}" now, public at ${new Date(when).toLocaleString()}?` : `Upload "${s.title}" to YouTube as a private Short?`)) return;
             setClicked(true);
             void onUpload(when ? new Date(when).toISOString() : undefined).then((ok) => { if (!ok) setClicked(false); });
@@ -429,7 +440,7 @@ function StepTools({v, channel, slug, step, act, comment, openPanel, onVoice, fi
   </>) : null;
   if (step === 'shorts' && v.shorts.length) return (
     <div className="job"><div className="h"><b>Shorts</b><button className="btn sm" disabled={v.busy} onClick={() => void act(() => api.tool(channel, slug, 'shorts'))}>Cut Shorts</button></div>
-      {v.shorts.map((s) => <ShortRow key={s.id} s={s} href={s.file ? file(s.file) : ''}
+      {v.shorts.map((s) => <ShortRow key={s.id} s={s} blocked={v.uploadBlocked} href={s.file ? file(s.file) : ''}
         onUpload={async (schedule) => { let ok = true; await act(() => api.tool(channel, slug, 'short-upload', {short: s.id, ...(schedule ? {schedule} : {})}).catch((e) => { ok = false; throw e; })); return ok; }} />)}
     </div>);
   return null;
@@ -572,7 +583,7 @@ function StepPanel({v, channel, slug, step, file, zoom, onClose, onRedo, onVoice
         <div className="job"><span className="mono sm">Where it stands</span>
           {d.picked ? <div className="picked"><span className="mono sm">Picked</span><b>{d.picked}</b></div> : null}
           {d.text ? <div className="md"><Markdown text={d.text} /></div> : null}
-          {d.audio ? <audio src={file(d.audio)} controls preload="none" /> : null}
+          {d.audio ? <audio src={file(d.audio)} controls preload="metadata" /> : null}
           {d.image ? <button className="pic" aria-label={`Open the ${s.name.toLowerCase()} picture`} onClick={() => zoom(file(d.image!))}><img src={file(d.image)} alt="" /></button> : null}
           {d.video ? <video src={file(d.video)} controls preload="metadata" playsInline /> : null}
           {d.videos?.map((p) => <video key={p} src={file(p)} controls preload="metadata" playsInline />)}

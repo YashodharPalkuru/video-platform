@@ -92,6 +92,8 @@ export type VideoView = {
   /** uploaded: the YouTube video id once it is up (url: its YouTube Studio page); sending: its upload is running. */
   shorts: {id: string; title: string; from: number; to: number; file?: string; uploaded?: string; url?: string; sending?: boolean}[];
   updated: number;
+  /** Why nothing of this video may go to YouTube yet (a voice for testing only), in the owner's words. */
+  uploadBlocked?: string;
   /** Marked done by the owner (Tools offers to undo it). */
   markedDone?: {at: string};
   /** The owner dropped this idea: the page offers Restore. */
