@@ -142,7 +142,9 @@ export type KeyStatus = {name: string; label: string; provider: string; set: boo
 /** Setup's model per job. Any value may name any agent: "opus" (Claude), "codex:gpt-6.2", "agy". `quick` unset = the chat's. */
 /** The harness (channel.yaml explainer.harness): these steps run through it. cmd: another copy than vp's own. null on save = off. */
 export type HarnessSettings = {cmd?: string | string[]; steps: HarnessStep[]; lead?: boolean; store?: string};
-export type Models = {chat: string; research: string; story: string; critic: string; quick?: string; images: 'codex' | 'agy'; voice?: {id: string; name?: string}; harness?: HarnessSettings | null};
+export type Models = {chat: string; research: string; story: string; critic: string; quick?: string; images: 'codex' | 'agy'; voice?: {id: string; name?: string}; harness?: HarnessSettings | null;
+  /** The channel's main and guest styles (channel.yaml explainer.style); null on save = none. */
+  style?: {main?: string; guests: string[]} | null};
 export type ChannelSettings = {id: string; root: string; profile: ChannelProfile; keys: KeyStatus[]; instructions: string; models: Models;
   youtube: {connected: boolean; channelTitle?: string; client?: boolean; clientFile?: string}; accounts: {claude: string; codex: string; agy: string};
   /** Example videos studied (style/<id>/style.md), the owner's YouTube channel read, and the brief kept from New channel. */
@@ -184,6 +186,9 @@ export type StyleSummary = {id: string; title: string; summary: string; family?:
   audit?: {score: number; top?: string; look?: number; files?: number; status?: 'draft' | 'ready'}};
 /** clips: the library scenes that have a preview clip (templates/styles/<id>/previews/<scene>.mp4). */
 export type StyleDetail = StyleSummary & {spec: Style; text: string; clips: string[]; audit?: StyleAudit};
+/** The Shots step's style picks. `style` on a shot = a guest; absent = the video's own. `channel`: one of the channel's guests; `images`: it needs painted pictures. */
+export type ShotStyles = {base: {id: string; title: string}; shots: {id: string; n: number; line: string; style?: string}[];
+  styles: {id: string; title: string; bestFor: string[]; channel: boolean; images: boolean}[]; problems: string[]; advice: string[]; /** Saved, but the lead could not start. */ warning?: string};
 /** POST /api/styles/suggest {topic}: base styles ranked, the top ones with a reason; guest styles that fit a part of it. */
 export type StyleSuggestions = {base: {id: string; score: number; why: string}[]; guests: {id: string; need: string; why: string}[]};
 

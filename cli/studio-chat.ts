@@ -224,7 +224,7 @@ export class StudioChat {
     const tools = h?.lead ? harnessAttach({cmd: h.cmd, engine: ag.id, slug: c.slug, root: c.root, store: h.store}) : undefined;
     if (tools && !tools.ok) this.update(c, reply.id, (m) => { m.trail = [...(m.trail ?? []), `Harness tools not added: ${tools.why}`]; });
     const prompt = directorPrompt({slug: c.slug, videosDir: c.ch.paths.videos, outDir: c.ch.paths.out, platform: this.d.platform, vp: this.d.vp, text, about,
-      first: !s.session, now, timeZone, files, rail: this.d.rail?.(c), series: s.session ? undefined : seriesOf(c), harness: c.ch.explainer.harness?.steps, harnessTools: !!tools?.ok,
+      first: !s.session, now, timeZone, files, rail: this.d.rail?.(c), series: s.session ? undefined : seriesOf(c), harness: c.ch.explainer.harness?.steps, harnessTools: !!tools?.ok, style: c.ch.explainer.style,
       ...(!s.session && existsSync(join(vdir, 'template.md')) ? {template: `${c.ch.paths.videos}/${c.slug}/template.md`} : {})});
     const model = ag.id === 'claude' ? process.env.STUDIO_CLAUDE_MODEL || ref.model : ref.model;
     const live = caps.liveMessages;

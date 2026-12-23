@@ -9,6 +9,7 @@ import {errText, useStudio} from '../App';
 import {go, href} from '../route';
 import {Icon} from '../icons';
 import {Storage} from '../parts/Storage';
+import {ChannelStyles} from '../parts/StylePicks';
 import {leadNote} from '../parts/models';
 import {CATALOGUE, FIRST_PICK, joinValue, modelsOf, PROVIDERS, splitValue, type Provider} from '../../../src/agents/catalogue';
 import {DICTATION_LANGS, getDictationLang, NO_SPEECH_HINT, setDictationLang, speechUsable} from '../parts/Dictation';
@@ -409,10 +410,10 @@ function StyleRow({channel, s, onChange}: {channel: string; s: ChannelSettings; 
 }
 
 /** One channel's own settings: instructions, YouTube, audience, and the example videos it learned from. */
-const CH_SECTIONS = [['profile', 'Profile and YouTube'], ['instructions', 'Instructions'], ['examples', 'Example videos'], ['folder', 'Folder']] as const;
+const CH_SECTIONS = [['profile', 'Profile and YouTube'], ['instructions', 'Instructions'], ['style', 'Style'], ['examples', 'Example videos'], ['folder', 'Folder']] as const;
 type ChSec = typeof CH_SECTIONS[number][0];
 
-/** One channel's own settings, with the same left menu as Setup: profile and YouTube, instructions, example videos, folder. */
+/** One channel's own settings, with the same left menu as Setup: profile and YouTube, instructions, style, example videos, folder. */
 export function ChannelPage({channel}: {channel?: string}) {
   const {ws, toast, title} = useStudio();
   const [s, setS] = useState<ChannelSettings | null>(null);
@@ -452,6 +453,8 @@ export function ChannelPage({channel}: {channel?: string}) {
                 <RewriteBtn channel={channel!} onText={(t) => { setInstr(t); toast('Claude rewrote the instructions: read them, then Save'); }} />
               </div>
             </section>
+          ) : sec === 'style' ? (
+            <section className="panel"><ChannelStyles key={channel} value={s.models.style} onSave={async (style) => { const r = await api.saveModels(channel!, {...s.models, style}); setS({...s, models: r.models}); toast('Saved'); }} /></section>
           ) : sec === 'examples' ? (
             <section className="panel"><StyleRow channel={channel!} s={s} onChange={() => void reload()} /></section>
           ) : (

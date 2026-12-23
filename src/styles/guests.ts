@@ -26,7 +26,7 @@ export const guestRuns = (shots: GuestShot[], base: string, times: Map<string, r
 };
 const prevId = (shots: GuestShot[], id: string) => { const i = shots.findIndex((s) => s.id === id); return i > 0 ? shots[i - 1].id : undefined; };
 
-export const guestProblems = (o: {shots: GuestShot[]; base: string; styles: Map<string, Style>; format?: Pick<Format, 'guests'>; times: Map<string, readonly [number, number]>}): {problems: string[]; advice: string[]} => {
+export const guestProblems = (o: {shots: GuestShot[]; base: string; styles: Map<string, Style>; format?: Pick<Format, 'guests'>; times: Map<string, readonly [number, number]>; /** The channel's guest styles; empty or absent = any. */ allowed?: string[]}): {problems: string[]; advice: string[]} => {
   const rules = o.format?.guests ?? {max: 3, share: 0.3, minRun: 4};
   const runs = guestRuns(o.shots, o.base, o.times);
   // problems: the scene cannot work. advice: the format's taste limits, which the owner may go past on purpose.
@@ -47,6 +47,8 @@ export const guestProblems = (o: {shots: GuestShot[]; base: string; styles: Map<
   const scenes = runs.filter((r) => !titles.has(r));
   const kinds = [...new Set(scenes.map((r) => r.style))];
   if (kinds.length > rules.max) advice.push(`${kinds.length} guest styles (${kinds.join(', ')}): at most ${rules.max}`);
+  const off = o.allowed?.length ? kinds.filter((k) => !o.allowed!.map(styleIdOf).includes(k)) : [];
+  if (off.length) advice.push(`${off.join(', ')}: not one of the channel's guest styles (${o.allowed!.join(', ')})`);
   const total = [...o.times.values()].reduce((a, [s, e]) => a + (e - s), 0);
   const guest = scenes.reduce((a, r) => a + r.seconds, 0);
   if (total > 0 && guest / total > rules.share) advice.push(`guest scenes are ${Math.round((100 * guest) / total)}% of the video: at most ${Math.round(rules.share * 100)}%`);

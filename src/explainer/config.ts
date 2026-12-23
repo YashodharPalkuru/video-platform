@@ -6,6 +6,9 @@ import {z} from 'zod';
 /** No leading dash: the value is passed to `claude --model`, so it must never read as a flag. */
 const Model = z.string().min(1).max(80).regex(/^((claude|codex|agy|gemini):)?\w[\w.\-[\]]*$/, 'a model name such as opus, sonnet or claude-opus-4-8');
 
+/** A style's id (templates/styles/<id>). */
+const StyleId = z.string().regex(/^[a-z][a-z0-9-]{0,30}$/, 'a style id such as painted or tiny-world');
+
 /**
  * Who does what in the studio. Every job takes any agent: a plain model (opus, sonnet) is Claude Code, `codex:<model>`
  * is Codex, `agy:<model>` Antigravity, a bare `codex` / `agy` that agent's own default. `chat` leads the video (one
@@ -26,6 +29,9 @@ export const Explainer = z.object({
   endCard: z.number().refine((n) => n === 0 || (n >= 5 && n <= 20), 'endCard: 0 (none) or 5 to 20 seconds').default(12),
   /** The channel's narrator, offered first at the Voice step. */
   voice: z.object({provider: z.literal('elevenlabs').default('elevenlabs'), id: z.string().min(6), name: z.string().optional()}).optional(),
+  /** The channel's look: main = the style new videos start in (unless the owner picks another), guests = the styles its
+      shots may borrow. Empty or absent = the lead suggests a style per video, any style may be a guest. */
+  style: z.object({main: StyleId.optional(), guests: z.array(StyleId).max(40).default([])}).optional(),
   /** Off when absent: these steps run through the harness (packages/harness, `vp harness-step`) on the video's lead,
       which writes the options and stops; the lead then shows them as a pick. cmd: only to use another copy of the
       harness (a list when a path has spaces); absent = the one that comes with vp. lead: the video's lead gets the

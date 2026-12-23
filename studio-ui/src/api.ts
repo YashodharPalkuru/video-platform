@@ -1,7 +1,7 @@
 /** Typed client for the vp studio server (cli/studio.ts). Every write sends x-vp-studio, which the server requires. */
 import type {PanelView} from '../../src/studio/extension';
 import type {Idea, ScoutRun} from '../../src/ideas/ideas';
-import type {AiKeyInfo, ImagesBoard, SeriesSummary, StorageInfo, StyleDetail, StyleSuggestions, StyleSummary, Template, TemplateSummary, VideoName} from '../../src/studio/api-types';
+import type {AiKeyInfo, ImagesBoard, SeriesSummary, StorageInfo, StyleDetail, StyleSuggestions, ShotStyles, StyleSummary, Template, TemplateSummary, VideoName} from '../../src/studio/api-types';
 import type {ChannelDraft, PanelRef, Analytics, ChannelProfile, ChannelSettings, ChatState, KeyStatus, Models, NewChannel, RemoteInfo, SetupInfo, StepDetail, ToolJob, VideoView, WorkspaceInfo, StudioInfo} from '../../src/studio/api-types';
 
 import type {LiveVideo, ReleaseRow, Thread, TodoItem, Chapter, VideoEdits, Reach, ToDo, ToDoSection, Suggestions, Suggestion} from '../../src/youtube/manage';
@@ -90,7 +90,7 @@ export const api = {
   scoutIdeas: (ch: string) => call<IdeasView>('POST', `${c(ch)}/ideas/scout`, {}),
   ideaAction: (ch: string, id: string, action: 'save' | 'unsave' | 'drop' | 'restore', reason?: string) => call<IdeasView>('POST', `${c(ch)}/ideas/${enc(id)}`, {action, ...(reason ? {reason} : {})}),
   talkIdea: (ch: string, id: string, text: string) => call<{reply: string; changed: boolean; idea: IdeaView}>('POST', `${c(ch)}/ideas/${enc(id)}/talk`, {text}),
-  newVideo: (ch: string, text: string, instructions?: string, name?: {title: string; slug: string; series?: string; episode?: number; template?: string; idea?: string; lead?: string}) => call<{slug: string; warning?: string}>('POST', `${c(ch)}/videos`, {text, instructions, ...name, tz: tz()}),
+  newVideo: (ch: string, text: string, instructions?: string, name?: {title: string; slug: string; series?: string; episode?: number; template?: string; style?: string; idea?: string; lead?: string}) => call<{slug: string; warning?: string}>('POST', `${c(ch)}/videos`, {text, instructions, ...name, tz: tz()}),
   nameVideo: (ch: string, text: string, instructions?: string, series?: string) => call<VideoName>('POST', `${c(ch)}/video-name`, {text, instructions, series}),
   series: (ch: string) => call<{series: SeriesSummary[]}>('GET', `${c(ch)}/series`),
   newSeries: (ch: string, title: string) => call<SeriesSummary>('POST', `${c(ch)}/series`, {title}),
@@ -116,6 +116,9 @@ export const api = {
   markDone: (ch: string, slug: string, on: boolean) => call<{ok: boolean}>('POST', `${v(ch, slug)}/done`, {on}),
   drop: (ch: string, slug: string, on: boolean, reason?: string) => call<{ok: boolean}>('POST', `${v(ch, slug)}/drop`, {on, ...(reason ? {reason} : {})}),
   redoStep: (ch: string, slug: string, step: string) => call<ChatState>('POST', `${v(ch, slug)}/steps/${enc(step)}/redo`, {}),
+  shotStyles: (ch: string, slug: string) => call<ShotStyles>('GET', `${v(ch, slug)}/shot-styles`),
+  /** check: what the picks would do, nothing saved. */
+  setShotStyles: (ch: string, slug: string, changes: Record<string, string | null>, check?: boolean) => call<ShotStyles>('POST', `${v(ch, slug)}/shot-styles`, {changes, ...(check ? {check} : {})}),
   retryJob: (ch: string, id: string) => call<{ok: boolean; job: ToolJob}>('POST', `${c(ch)}/jobs/${enc(id)}/retry`, {}),
   stopJob: (id: string) => call<{ok: boolean}>('POST', `/api/jobs/${enc(id)}/stop`, {}),
   yt: {

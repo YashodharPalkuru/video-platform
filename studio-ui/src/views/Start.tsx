@@ -3,11 +3,12 @@
  * from the naming card. Or the owner's own idea in the composer below. One message starts a video; Claude takes it from there.
  */
 import {useCallback, useEffect, useRef, useState} from 'react';
-import type {ChannelSettings, SeriesSummary, TemplateSummary, VideoName, VideoSummary} from '../../../src/studio/api-types';
+import type {ChannelSettings, SeriesSummary, StyleSummary, TemplateSummary, VideoName, VideoSummary} from '../../../src/studio/api-types';
 import {agentOf, leadNote, MODEL_OPTIONS, modelLabel} from '../parts/models';
 import {api, type IdeaView, type IdeasView} from '../api';
 import {IdeaCard, ideaTag} from '../parts/IdeaCard';
 import {errText, useStudio} from '../App';
+import {forVideo} from '../parts/StylePicks';
 import {Composer, modelName} from '../parts/Composer';
 import {go, href} from '../route';
 import {ago} from '../format';
@@ -27,6 +28,10 @@ export function Start({channel}: {channel: string}) {
   const [tpl, setTpl] = useState('');
   // Who leads this video: the channel's (Setup) unless picked here. Kept for the whole video once it starts.
   const [lead, setLead] = useState('');
+  // The style this video is drawn in: the channel's main one unless picked here; 'suggest' = the lead offers some.
+  const [style, setStyle] = useState('');
+  const [styles, setStyles] = useState<StyleSummary[]>([]);
+  useEffect(() => { api.styles().then((r) => setStyles(forVideo(r.styles)), () => setStyles([])); }, []);
   useEffect(() => { api.templates().then((r) => setTemplates(r.templates), () => setTemplates([])); }, []);
   // a series' next episode starts from the template its latest episode used
   const pickSeries = (id: string) => {
@@ -85,7 +90,7 @@ export function Start({channel}: {channel: string}) {
     setStarting(true);
     try {
       const n = pending.name;
-      const r = await api.newVideo(channel, pending.text, notes.trim() || undefined, {title: n.title.trim(), slug: n.slug.trim(), ...(n.series ? {series: n.series, episode: n.episode} : {}), ...(tpl ? {template: tpl} : {}), ...(pending.idea ? {idea: pending.idea} : {}), ...(lead ? {lead} : {})});
+      const r = await api.newVideo(channel, pending.text, notes.trim() || undefined, {title: n.title.trim(), slug: n.slug.trim(), ...(n.series ? {series: n.series, episode: n.episode} : {}), ...(tpl ? {template: tpl} : {}), ...(style ? {style} : {}), ...(pending.idea ? {idea: pending.idea} : {}), ...(lead ? {lead} : {})});
       if (r.warning) toast(r.warning, true);
       reload();
       go({channel, slug: r.slug});
@@ -98,6 +103,7 @@ export function Start({channel}: {channel: string}) {
     if (!t) return;
     try { const x = await api.newSeries(channel, t); setSeries((s) => [...s, x]); setInSeries(x.id); setNewSeries(null); toast(`Series "${x.title}" made: its bible is series/${x.id}/bible.md`); } catch (e) { toast(errText(e), true); }
   };
+  const mainStyle = settings?.models.style?.main;
   const videos = (ch?.videos ?? []).filter((v) => !v.dropped);
   const all = ideas?.ideas ?? [];
   const waiting = all.filter((i) => i.status === 'new');
@@ -151,24 +157,30 @@ export function Start({channel}: {channel: string}) {
         <div className="group" ref={nameRef}>
           {withIdeas ? <span className="mono">Or your own idea</span> : null}
           {ch ? (
-            <div className="row" style={{gap: 8, alignItems: 'center', flexWrap: 'wrap'}}>
-              <label className="mono" htmlFor="series">Series</label>
+            <div className="row picks">
+              <span className="pair"><label className="mono" htmlFor="series">Series</label>
               <select id="series" className="pill" value={inSeries} disabled={!!pending} onChange={(e) => (e.target.value === '+' ? setNewSeries('') : pickSeries(e.target.value))}>
                 <option value="">None (a single video)</option>
                 {series.map((x) => <option key={x.id} value={x.id}>{x.title} · episode {x.next}</option>)}
                 <option value="+">New series…</option>
-              </select>
-              <label className="mono" htmlFor="tpl" style={{marginLeft: 12}}>Template</label>
+              </select></span>
+              <span className="pair"><label className="mono" htmlFor="tpl">Template</label>
               <select id="tpl" className="pill" value={tpl} disabled={!!pending} onChange={(e) => (e.target.value === '+' ? go({page: 'templates', template: '_new'}) : setTpl(e.target.value))}>
                 <option value="">None</option>
                 {templates.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
                 <option value="+">New template…</option>
-              </select>
-              <label className="mono" htmlFor="lead" style={{marginLeft: 12}}>Lead</label>
+              </select></span>
+              <span className="pair"><label className="mono" htmlFor="style">Style</label>
+              <select id="style" className="pill" value={style} disabled={!!pending} title="How the whole video looks and moves" onChange={(e) => setStyle(e.target.value)}>
+                <option value="">{tpl ? "The template's" : mainStyle ? `Channel's (${styles.find((x) => x.id === mainStyle)?.title ?? mainStyle})` : settings ? 'Suggest some for me' : "Channel's"}</option>
+                {tpl || mainStyle || !settings ? <option value="suggest">Suggest some for me</option> : null}
+                {styles.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+              </select></span>
+              <span className="pair"><label className="mono" htmlFor="lead">Lead</label>
               <select id="lead" className="pill" value={lead} disabled={!!pending} title="Kept for the whole video once it starts" onChange={(e) => setLead(e.target.value)}>
                 <option value="">{settings ? `Channel's (${modelLabel(settings.models.chat)})` : "Channel's"}</option>
                 {MODEL_OPTIONS.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
-              </select>
+              </select></span>
               {leadNote(lead || settings?.models.chat || '') ? <span className="muted" style={{fontSize: 12, flexBasis: '100%'}}>{leadNote(lead || settings?.models.chat || '')}</span> : null}
               {newSeries !== null ? (<>
                 <input className="input" aria-label="New series name" placeholder="AI, from the name to now" autoFocus value={newSeries} style={{width: 260}}

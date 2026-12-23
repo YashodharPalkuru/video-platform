@@ -84,7 +84,7 @@ export type Suggestions = {base: BaseSuggestion[]; guests: GuestSuggestion[]};
  *   while guestProblems stays clean (at most `max` guest styles, `share` of the runtime, runs of `minRun` s), with
  *   shot lengths estimated from the words and the format's pace.
  */
-export const suggestStyles = (styles: Style[], input: {topic: string; shots?: SuggestShot[]; format?: Pick<Format, 'guests'> & Partial<Pick<Format, 'pace'>>; current?: string}): Suggestions => {
+export const suggestStyles = (styles: Style[], input: {topic: string; shots?: SuggestShot[]; format?: Pick<Format, 'guests'> & Partial<Pick<Format, 'pace'>>; current?: string; /** The channel's guest styles; empty or absent = any. */ guests?: string[]}): Suggestions => {
   const shots = input.shots ?? [];
   const weight = new Map<Need, {score: number; words: Set<string>}>();
   const add = (hits: NeedHit[], k: number) => { for (const h of hits) { const w = weight.get(h.need) ?? {score: 0, words: new Set()}; w.score += h.score * k; h.words.forEach((x) => w.words.add(x)); weight.set(h.need, w); } };
@@ -113,7 +113,7 @@ export const suggestStyles = (styles: Style[], input: {topic: string; shots?: Su
     const hits = needsFor(sh.line).filter((h) => !baseStyle?.needs.includes(h.need));
     const options: Cand[] = [];
     for (const st of styles) {
-      if (st.id === baseId) continue;
+      if (st.id === baseId || (input.guests?.length && !input.guests.includes(st.id))) continue;
       const asScene = st.uses.includes('scene') && st.bridges.length > 0;
       const asTitle = !!titleNeed && st.uses.includes('title');
       if (asTitle && st.needs.includes(titleNeed!)) options.push({shot: sh.id, style: st.id, need: titleNeed!, strength: 2 + st.needs.length ** -1, title: true, why: `the ${titleNeed === 'opener' ? 'first' : titleNeed === 'end-card' ? 'last' : 'section'} shot → ${titleNeed}`});

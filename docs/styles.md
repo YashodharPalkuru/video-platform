@@ -130,6 +130,17 @@ shots.json, with an `"intent"` so the guest's camera grammar picks the move.
   Title styles (openers, chapter cards, end cards) are exempt on the first, last and section shots.
 - `vp explainer check <slug>` reports guest problems (unknown style, not made for scenes, no bridge) and advice once shots.json has guests.
 
+## Who picks the style
+| Where | What it sets | Kept in |
+|---|---|---|
+| Channel settings › Style | The main style new videos start in, and the guests single shots may borrow (none ticked = any) | channel.yaml `explainer.style: {main, guests}` |
+| New video › Style | This video's style: the channel's, another one, or "Suggest some for me" (the lead offers a pick). With a template, the template's look unless one is picked | the video's `style.json` |
+| Shots step › Styles, shot by shot | One shot's style. Saving writes `style` in shots.json and asks the lead to rework only those shots; the words stay | `shots.json` |
+
+The nearest pick wins: shot, video, series or template, channel, suggester. `--suggest` offers only the channel's guests
+when it has any, and `check` prints a guest from outside the list as advice. Server: `GET` and `POST
+/api/channels/<ch>/videos/<slug>/shot-styles` (`{changes: {"<shot>": "<style>" | null}, check?: true}`; `check` saves nothing).
+
 ## Library scenes
 
 The video kit (design-studio `packages/video/src/video-core/styles`, published as `@studio/video-core/styles` from 0.11.0) draws the style library (about 145 scenes across 31 styles in 0.22; `vp scenes list` prints them). From 0.12.0 every library scene carries its style's finish (grain, paper, light, glow, a slow camera drift) and takes `props.hero`, a real or generated picture of the shot's object that the scene grades to the style (thermal, hologram, blueprint...). From 0.19 some scenes also take `props.images`, several pictures in an order the scene's file header names (Manga Action's six moments of one character, History Comic's puppet bodies and arm pieces, Archive Desk's scans, Heat Vision's compare cards), and a picture can carry the style's one spot colour (Manga's red ball) through the grade. A shot uses one with `library`:
