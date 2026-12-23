@@ -8,12 +8,15 @@
  * nothing is recognised and VP_AGENT_RUN alone decides. Node-only.
  */
 import {execFile, spawnSync} from 'node:child_process';
-import {mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {userInfo} from 'node:os';
 import {join} from 'node:path';
 
 // The account's home, not $HOME: a command cannot point the check at an empty folder.
 const DIR = join(userInfo().homedir, '.cache', 'video-platform', 'agent-runs');
+/** The system's own tool, by its full path: a short PATH does not hide it, and nothing on PATH can stand in for it. */
+const tool = (name: string) => ['/bin', '/usr/bin', '/usr/sbin'].map((d) => join(d, name)).find((f) => existsSync(f)) ?? name;
+const PS = tool('ps'), LSOF = tool('lsof');
 const PS_ENV = {...process.env, LC_ALL: 'C'};
 
 type Proc = {ppid: number; started: string};
@@ -23,11 +26,11 @@ const parsePs = (out: string) => new Map(out.split('\n').flatMap((l): [number, P
 }));
 const psAll = (): Map<number, Proc> => {
   if (process.platform === 'win32') return new Map();
-  const r = spawnSync('ps', ['-axo', 'pid=,ppid=,lstart='], {encoding: 'utf8', timeout: 5000, env: PS_ENV, maxBuffer: 1 << 24});
+  const r = spawnSync(PS, ['-axo', 'pid=,ppid=,lstart='], {encoding: 'utf8', timeout: 5000, env: PS_ENV, maxBuffer: 1 << 24});
   return r.status === 0 ? parsePs(r.stdout) : new Map();
 };
 const startedOf = (pid: number) => {
-  const r = spawnSync('ps', ['-o', 'lstart=', '-p', String(pid)], {encoding: 'utf8', timeout: 5000, env: PS_ENV});
+  const r = spawnSync(PS, ['-o', 'lstart=', '-p', String(pid)], {encoding: 'utf8', timeout: 5000, env: PS_ENV});
   return r.status === 0 ? r.stdout.trim() : '';
 };
 
@@ -72,7 +75,7 @@ export const fromAgent = (pid: number): boolean => {
 /** The process on this computer holding the other end of a local connection (its own port), when it can be read. */
 export const processOnPort = (port: number) => new Promise<number | undefined>((ok) => {
   if (!Number.isInteger(port) || port <= 0) return ok(undefined);
-  execFile('lsof', ['-nP', `-iTCP:${port}`, '-Fpn'], {timeout: 5000}, (_e, out) => { // lsof exits 1 on harmless warnings
+  execFile(LSOF, ['-nP', `-iTCP:${port}`, '-Fpn'], {timeout: 5000}, (_e, out) => { // lsof exits 1 on harmless warnings
     let pid: number | undefined;
     for (const l of String(out ?? '').split('\n')) {
       if (l[0] === 'p') pid = Number(l.slice(1));

@@ -1,0 +1,23 @@
+{
+  "id": "drawn-presenter",
+  "title": "Drawn presenter",
+  "summary": "A drawn person who tells the story; the mouth follows the voice",
+  "kind": "character",
+  "layouts": {
+    "default": "corner",
+    "intents": {
+      "punchline": "full",
+      "section": "full",
+      "compare": "hidden",
+      "count": "hidden"
+    }
+  },
+  "frame": {
+    "face": [
+      0.5,
+      0.32
+    ],
+    "zoom": 1.75,
+    "ground": "#f2efe6"
+  }
+}

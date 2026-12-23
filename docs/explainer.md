@@ -15,6 +15,8 @@ in a channel repo.
 | `vp explainer sample "<text>" --voice <id> --out voice/samples/x.mp3 --confirm` | a voice sample, at most 300 characters (repeat `--voice --out` for more voices) | ElevenLabs credits (refused without `--confirm`) |
 | `vp explainer voice <slug> --voice <id> --confirm` | the whole story read aloud, with each shot's start and end | ElevenLabs credits (refused without `--confirm`) |
 | `vp explainer voice <slug> --draft` | the same files with this Mac's own voice (`say`), one line at a time so shot times are exact; for testing a video end to end. The publish gate refuses it | free (macOS only) |
+| `vp explainer host <slug> --use <name>` | who is on screen, from the host library ([The host](#the-host)) | free |
+| `vp explainer host <slug> --take <recording>` | a person's recording as narration and picture ([The host](#the-host)) | free (whisper on this computer) |
 | `vp explainer times <slug>` | redo the shot timings from the saved voice (after fixing a line's punctuation) | free |
 | `vp explainer image <slug> --out <rel.png> --prompt "..." [--ref <rel.png>]` | one image | your ChatGPT or Google plan |
 | `vp explainer images <slug> [--only <id,id>]` | every missing shot image, styled by the picked look | your plan |
@@ -34,6 +36,52 @@ anything with `--confirm`.
 shot-times.json, voice.json) · `overlays.py` (optional drawing for this video only) · `picks.json` (your picks,
 written by the studio) · `publish/pack.md`, thumbnails, `publish/youtube.json` · `shorts/cuts.json`.
 Renders go to `out/<slug>/<lang>/`: `<slug>-<lang>.mp4`, `-draft.mp4`, `.srt`, `sheet.png`; Shorts to `out/<slug>/shorts/`.
+
+## The host
+
+A video picks a format (what happens), a style (how it looks) and a host (who talks, and where they sit). Without
+`host.json` it is voice only and every frame is drawn as before. `vp explainer host <slug>` lists the hosts, `--use
+<name>` picks one.
+
+| Kind | On screen | Voice |
+|---|---|---|
+| `voice` | nobody | any |
+| `recording` | a person's own recording | the recording is the narration |
+| `character` | a drawn person or caricature; the mouth follows the voice | any |
+| `avatar` | not built yet | |
+
+**Where they live.** The platform's hosts are `templates/hosts/<id>/{host.json, host.md}`: the kind, the layouts and what
+the owner has to give. They are public, so they never hold a real person's face, recording or voice id. A channel makes
+its own in `hosts/<name>/host.json`: `{"title": "Asha", "from": "drawn-presenter", "voice": "<voice id>"}`. That is where a
+voice belongs to a host: the video's voice step starts from it. Optional there: `layouts`, `frame`, and `pictures/` for a
+channel's own character: `closed.png`, `half.png`, `open.png` and `blink.png`, transparent, one drawing in the same size and
+place, where only the mouth and the eyes change.
+
+**Where they sit.** The host moves by what each shot is for (its `intent`), so one host works with every format:
+
+| Layout | Use it for |
+|---|---|
+| `corner` | most of the video; `--corner bottom-left` moves it |
+| `side` | one idea explained slowly |
+| `full` | the hook, a joke, the ending; covers the shot's picture and labels |
+| `hidden` | a picture that needs the whole frame; the default for `you`, who comes in full at the big moments |
+
+`--layout side` sets the video's layout, `--layout full --intent punchline,section` those intents', `--layout hidden
+--only 4,9` those shots'. A plan can also set the first and the last shot (`first`, `last`). Who wins: the shot, then
+first and last, then the intent, then the video's. `vp explainer check` names labels and
+captions the round window covers.
+
+**Plans.** Where a host sits is also its own library, `templates/host-plans/<id>.json`: `{id, title, summary, layouts}`,
+with `layouts` as in a host. Any plan goes with any host: `--plan <id>` replaces the layouts the host came with, and it
+stays when the video changes host. Layouts set for single shots stay too.
+
+**A recording.** `--take <recording>` reads it with whisper on this computer, finds each shot's line in it, and writes
+the same `voice/` files a bought voice does; it names lines that were not said and long parts that are not in the
+script. It is copied to `videos/<slug>/host/`, which git ignores. `face` and `zoom` in `host.json` say where the face is
+and how tight the window is.
+
+A new layout is one entry in `LAYOUTS` (`src/explainer/host.ts`) and one function in `cli/explainer/host.py`; a new kind of
+host is one entry in `KINDS` and one class in `SOURCES`.
 
 ## The shot list
 
@@ -108,6 +156,15 @@ without these tools and its reply notes why. `explainer.harness` holds two setti
 settings › Lessons and requests, with Approve and Decline. An approved command runs as a studio job; an approved lesson is
 read by every model from then on, until Stop using.
 
+**Titles.** The Topic step writes 6 topics as titles and the Publish step writes 8 titles; a blind contest (`vp contest <slug>
+title`) ranks them and the owner sees the best 3. A topic the owner gave is never judged.
+
+**Three levels.** A lesson holds for one video, one channel or every channel. Where two disagree the video's wins, then
+the channel's, then the platform's. What the owner says about one video counts for it at once; the other two wait for the
+owner, who picks the level on the card. Lessons for every channel live in `~/StudioData/settings/memory`
+(`HARNESS_PLATFORM_STORE` names another place). Before each step the models also read `vp taste notes`: the picks where
+the owner did not take the recommended option, or typed an answer instead.
+
 **Quality check.** `vp harness bench due --engine claude` makes Story and Shots for 3 fixed topics
 (`packages/harness/suites/topics`) with that engine and has the channel's critic score them. A suite is due when the video
 skill or the step prompts, the lead's model or the critic changed since its last run (`vp harness bench status`). A mean more
@@ -134,6 +191,7 @@ An approval counts for the build it was given on: after another build the Review
 | a `vp explainer` command | `COMMANDS` in `cli/explainer/index.ts` (one file in `cli/explainer/commands/`) | the command line, `--help` |
 | what a late change does | `FRESH_RULES` in `src/explainer/freshness.ts` | the steps on the left, `vp explainer status`, the lead |
 | a check on the story | `STORY_CHECKS` in `src/explainer/story-check.ts` | `vp explainer check --story`, the harness's Story step |
+| a rule on the story's shape | "## Story rules" in the format's `format.md`, or `STORY_RULES` in `src/explainer/story-judge.ts` for every format without them | `vp explainer check --story --judge` |
 | a check on a hook | `HOOK_CHECKS` in `src/explainer/story-check.ts` | `vp contest <slug> hook` |
 | a check on the shot list | `SHOT_CHECKS` in `src/explainer/check.ts` | `vp explainer check`, `--drafts`, the build |
 | an upload gate | `UPLOAD_GATES` in `src/explainer/gate.ts` | `vp publish`, the studio's upload button |

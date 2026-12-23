@@ -72,15 +72,15 @@ test('models: defaults when channel.yaml says nothing, saved to explainer:, bad 
 
 test('server: empty folder → setup checks → new channel → settings, keys, instructions, models', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'vp-ws-'));
-  const port = 4400 + Math.floor(Math.random() * 500);
-  const srv = spawn(process.execPath, [join(repo, 'cli/vp.mjs'), 'studio', '--workspace', ws, '--port', String(port)], {env: {...process.env, PATH: `${join(process.execPath, '..')}`, GITHUB_PACKAGES_TOKEN: '', STUDIO_CLAUDE_BIN: '/nonexistent/claude'}, stdio: ['ignore', 'pipe', 'pipe']});
+  const srv = spawn(process.execPath, [join(repo, 'cli/vp.mjs'), 'studio', '--workspace', ws, '--port', '0'], {env: {...process.env, PATH: `${join(process.execPath, '..')}`, GITHUB_PACKAGES_TOKEN: '', STUDIO_CLAUDE_BIN: '/nonexistent/claude'}, stdio: ['ignore', 'pipe', 'pipe']});
   try {
-    await new Promise<void>((res, rej) => {
+    const origin = await new Promise<string>((res, rej) => {
       const t = setTimeout(() => rej(new Error('server did not start')), 20000);
-      srv.stdout.on('data', (b) => { if (String(b).includes('vp studio:')) { clearTimeout(t); res(); } });
+      let out = '';
+      srv.stdout.on('data', (b) => { out += b; const m = /http:\/\/(?:localhost|127\.0\.0\.1):\d+/.exec(out); if (m) { clearTimeout(t); res(m[0]); } });
       srv.on('exit', (c) => { clearTimeout(t); rej(new Error(`server exited ${c}`)); });
     });
-    const base = `http://127.0.0.1:${port}/api`;
+    const base = `${origin}/api`;
     const h = {'x-vp-studio': '1', 'content-type': 'application/json'};
     assert.deepEqual((await (await fetch(`${base}/workspace`)).json()).channels, []);
     const setup = await (await fetch(`${base}/setup`)).json();

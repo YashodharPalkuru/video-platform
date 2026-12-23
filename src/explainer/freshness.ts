@@ -84,7 +84,7 @@ export const FRESH_RULES: FreshRule[] = [
   {step: 'scenes', level: 'redo', why: 'The voice changed: render the scenes again', when: (v) => v.scenes.some((s) => v.after(v.f.times, `${v.f.dir}/scenes/${s.scene}`))},
   {step: 'scenes', level: 'redo', why: 'A shot or the style changed: render its scene again', when: (v) => v.scenes.some((s) => !!v.scenesMade[s.scene!] && v.scenesMade[s.scene!] !== sceneKey(s, v.style))},
   {step: 'build', level: 'redo', why: 'Changed since the last build: build again', when: (v, redo) => v.built > 0 && (redo.has('voice') || redo.has('scenes')
-    || [v.f.voice, v.f.shots, v.f.look, v.f.music, v.f.overlays, ...v.images.map((i) => `${v.f.dir}/${i}`), ...v.scenes.map((s) => `${v.f.dir}/scenes/${s.scene}`)].some((p) => v.time(p) > v.built + SLACK))},
+    || [v.f.voice, v.f.shots, v.f.look, v.f.music, v.f.overlays, v.f.host, ...v.images.map((i) => `${v.f.dir}/${i}`), ...v.scenes.map((s) => `${v.f.dir}/scenes/${s.scene}`)].some((p) => v.time(p) > v.built + SLACK))},
   {step: 'review', level: 'redo', why: 'Built again after you approved it: watch it once more', when: (v) => reviewIsOld(v) && !v.auditing && !v.published},
   {step: 'publish', level: 'check', why: 'Built again after the title and description were written', when: (v) => !v.published && v.after(v.f.video, v.f.pack, 'publish')},
   {step: 'shorts', level: 'check', why: 'Built again after the Shorts were cut', when: (v) => !v.published && v.after(v.f.video, v.f.cuts, 'shorts')},

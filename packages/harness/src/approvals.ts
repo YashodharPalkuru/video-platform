@@ -94,10 +94,10 @@ export const denyApproval = async (s: DocStore, channel: string, id: string, not
  * Approve. For a vp command, run it now as the owner and record the outcome; claiming it first (pending -> approved)
  * makes sure two clicks never run a paid command twice. For a lesson, onLesson activates it.
  */
-export const approve = async (s: DocStore, channel: string, id: string, o: {vp: string[]; cwd: string; onLesson?: (lessonId: string) => Promise<void>; again?: boolean; timeoutMs?: number}): Promise<Approval> => {
+export const approve = async (s: DocStore, channel: string, id: string, o: {vp: string[]; cwd: string; onLesson?: (lessonId: string, run?: string) => Promise<void>; again?: boolean; timeoutMs?: number}): Promise<Approval> => {
   const a = await decide(s, channel, id, o.again ? ['failed'] : ['pending'], {status: 'approved', decidedAt: new Date().toISOString()});
   if (a.kind === 'lesson') {
-    try { await o.onLesson?.(a.lessonId!); } catch (e) { return decide(s, channel, id, ['approved'], {status: 'failed', note: (e as Error).message}); }
+    try { await o.onLesson?.(a.lessonId!, a.run); } catch (e) { return decide(s, channel, id, ['approved'], {status: 'failed', note: (e as Error).message}); }
     return decide(s, channel, id, ['approved'], {status: 'done'});
   }
   let r: VpResult;

@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {renderChannel, writeChannel} from '../src/scaffold/channel';
 import {loadChannelAt} from '../src/studio/channels';
-import {addChoice, backfill, channelChoices, choiceOf, choicesInChat, ignoreChoices, readChoices, tasteByStep} from '../src/taste/choices';
+import {addChoice, backfill, channelChoices, choiceOf, choicesInChat, ignoreChoices, readChoices, tasteByStep, tasteNotes} from '../src/taste/choices';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
 const card = {step: 'story', question: 'Which story?', options: [{id: 'a', title: 'The puzzle', body: 'It melts', recommended: true}, {id: 'b', title: 'The person', note: 'slower'}, {id: 'c', title: 'The number', image: 'look/x.png'}]};
@@ -49,4 +49,18 @@ test('words typed instead of a pick are kept with the card they answer', () => {
   assert.deepEqual(got(m('claude', 'x'), m('claude', 'y', 'a'), m('you', 'more like this')), [['a', undefined]], 'a replaced card was not answered, and a picked one keeps its pick');
   const [s] = tasteByStep([choiceOf(card, undefined, at(1), 'mix them')]);
   assert.deepEqual([s.picks, s.typed, s.recommended], [0, 1, 0]);
+});
+
+test('taste notes: only what taught something, newest first', () => {
+  const card = {step: 'hook', options: [{id: 'a', title: 'The number', recommended: true as const}, {id: 'b', title: 'The question'}]};
+  const t = tasteNotes([{...choiceOf(card, 'a', '2026-01-01'), slug: 'one'}, {...choiceOf(card, 'b', '2026-01-02'), slug: 'two'}, {...choiceOf(card, undefined, '2026-01-03', 'too\ndramatic'), slug: 'three'}]);
+  assert.deepEqual(t.split('\n').map((l) => l.split(':')[0]), ['- hook (three)', '- hook (two)']);
+  assert.match(t, /said "too dramatic"[\s\S]*picked "The question" over the recommended "The number"/);
+});
+
+test('a message the studio wrote itself is not the owner\'s answer', () => {
+  const card = {kind: 'pick' as const, step: 'build', options: [{id: 'a', title: 'Go on', recommended: true}, {id: 'b', title: 'Stop'}]};
+  const m = (role: 'you' | 'claude', text: string, blocks?: unknown) => ({id: text, role, at: '2026-01-01', text, blocks}) as never;
+  assert.deepEqual(choicesInChat({messages: [m('claude', 'q', [card]), m('you', 'The studio finished: Build a draft.\ndone')]}), []);
+  assert.deepEqual(choicesInChat({messages: [m('claude', 'q', [card]), m('you', 'The studio finished: Build a draft.\ndone'), m('you', 'slower please')]}).map((c) => c.said), ['slower please']);
 });

@@ -1,0 +1,9 @@
+{
+  "id": "voice-only",
+  "title": "Voice only",
+  "summary": "A narrator, nobody on screen",
+  "kind": "voice",
+  "layouts": {
+    "default": "hidden"
+  }
+}

@@ -133,7 +133,7 @@ export const runBench = async (o: BenchOptions): Promise<Score[]> => {
     const home = join(o.channel, '.harness', 'bench', batch);
     const {dir: copy, video, env} = benchChannel(o.channel, join(home, `${engine}-${t.slug}`), {engine, model, slug, from: topicDir(ch.videos, t), keep: o.suite.keep});
     log(`${engine} ${o.suite.step} ${t.slug} (helpers on ${helperRef(engine, model)})…`);
-    const r = await run({engine, step: o.suite.step as StepId, slug, channel: copy, model, vp: o.vp.join(' '), storeSpec, env,
+    const r = await run({engine, step: o.suite.step as StepId, slug, channel: copy, model, vp: o.vp.join(' '), storeSpec, env: {...env, HARNESS_PLATFORM_STORE: storeSpec},
       runsDir: join(o.channel, '.harness', 'runs'), pricesFrom: o.channel});
     const helperUsd = await ledgerUsd(o.vp, copy, env);
     let score: number | undefined, note: string | undefined, criticUsd: number | undefined;

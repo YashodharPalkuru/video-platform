@@ -30,6 +30,8 @@ export const ignoreChoices = (vdir: string, why: string) => write(vdir, {...read
 
 /** The studio's own words for a click (pickMessage). */
 const isPick = (text: string) => text.startsWith('Picked: ');
+/** A message the studio wrote to the lead itself (a job's end, a board's button): it stands in the chat as the owner's, but it is not their words. */
+const byStudio = (text: string) => /^(The studio finished: |The studio's job failed: |I went through the images on the board )/.test(text);
 /**
  * The answers a video's chat still holds: options picked, and words typed instead of picking (the owner's first message
  * after an open card, before the next card). The time is the card's: the chat does not keep the click's.
@@ -37,7 +39,7 @@ const isPick = (text: string) => text.startsWith('Picked: ');
 export const choicesInChat = (s: {messages: ChatState['messages']}): Choice[] => s.messages.flatMap((m, i) => {
   const cards = (m.blocks ?? []).flatMap((b) => (b.kind === 'pick' ? [b] : []));
   if (!cards.length) return [];
-  const next = s.messages.slice(i + 1).find((x) => x.role === 'you' || x.blocks?.some((b) => b.kind === 'pick'));
+  const next = s.messages.slice(i + 1).find((x) => (x.role === 'you' && !byStudio(x.text)) || x.blocks?.some((b) => b.kind === 'pick'));
   const said = next?.role === 'you' && !isPick(next.text) && !cards.some((b) => b.picked) ? next.text.trim().slice(0, 1000) : '';
   return cards.flatMap((b) => (b.picked ? [choiceOf(b, b.picked, m.at)] : said ? [choiceOf(b, undefined, m.at, said)] : []));
 });
@@ -65,7 +67,7 @@ export const backfill = (root: string, ch: Channel): number => {
 export const channelChoices = (root: string, ch: Channel): (Choice & {slug: string})[] => listVideos(root, ch).flatMap((slug) => {
   let f: ChoiceFile;
   try { f = readChoices(join(root, ch.paths.videos, slug)); } catch { return []; } // one broken file must not hide the rest
-  return f.ignore ? [] : f.choices.map((c) => ({...c, slug}));
+  return f.ignore ? [] : f.choices.filter((c) => !c.said || !byStudio(c.said)).map((c) => ({...c, slug}));
 }).sort((a, b) => (a.at < b.at ? -1 : 1));
 
 export type StepTaste = {step: string; picks: number; /** Cards answered in words instead of a pick. */ typed: number; /** Cards that recommended an option, and how often the owner took it. */ recommended: number; taken: number; /** Share a blind guess would get on those cards. */ luck: number};
@@ -74,3 +76,17 @@ export const tasteByStep = (cs: Choice[]): StepTaste[] => [...new Set(cs.map((c)
   return {step, picks: mine.length, typed: all.length - mine.length, recommended: rec.length, taken: rec.filter((c) => c.options.find((o) => o.id === c.picked)?.recommended).length,
     luck: rec.length ? rec.reduce((a, c) => a + 1 / c.options.length, 0) / rec.length : 0};
 });
+
+/**
+ * What the choices say, for the model that writes the next options: the answers that taught something (typed words, or
+ * another option than the recommended one), newest first. A pick of the recommended option only confirms the model's own guess.
+ */
+export const tasteNotes = (cs: (Choice & {slug: string})[], limit = 12): string => {
+  const short = (t: string, n = 160) => { const x = t.replace(/\s+/g, ' ').trim(); return x.length > n ? `${x.slice(0, n - 1)}…` : x; };
+  return [...cs].reverse().flatMap((c) => {
+    const picked = c.options.find((o) => o.id === c.picked), rec = c.options.find((o) => o.recommended);
+    if (c.said) return [`- ${c.step} (${c.slug}): took none of the options and said "${short(c.said, 240)}"`];
+    if (!picked || !rec || picked === rec) return [];
+    return [`- ${c.step} (${c.slug}): picked "${short(picked.title)}" over the recommended "${short(rec.title)}"`];
+  }).slice(0, limit).join('\n');
+};

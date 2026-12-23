@@ -104,6 +104,8 @@ every rule.
 | `videos/<slug>/facts.md` | Artifact | facts |  |
 | `videos/<slug>/hook.md` | Artifact | hook | the opening words the owner picked |
 | `videos/<slug>/hook-contest.json` | Artifact | hook-contest | how the hooks did in the blind contest |
+| `videos/<slug>/title-contest.json` | Artifact | title-contest | how the titles did in the blind contest |
+| `videos/<slug>/story-judge.json` | Artifact | story-judge | which story rules each script keeps, and where viewers may leave |
 | `videos/<slug>/story.md` | Artifact | story | the script |
 | `videos/<slug>/script.md` | Artifact | story | older name of the script |
 | `videos/<slug>/drafts/*` | Artifact | draft | key = file name |
@@ -122,6 +124,7 @@ every rule.
 | `videos/<slug>/images/**` | Artifact | image | bytes in a blob; key = file name |
 | `videos/<slug>/photos/**` | Artifact | photo | bytes in a blob + Blob META licence |
 | `videos/<slug>/visuals/**` | Artifact | style-frame | bytes in a blob |
+| `videos/<slug>/host/**` | local |  | the recording of the person on screen: large and personal, stays on the Mac |
 | `videos/<slug>/scenes/**` | local |  | derived: Remotion frames that vp explainer scenes renders from the scene code + shots.json + voice timings |
 | `videos/<slug>/voice/voice.mp3` | Artifact | voice | per language: lang set; bytes in a blob |
 | `videos/<slug>/voice/voice.json` | Artifact | voice-meta |  |
@@ -160,6 +163,7 @@ every rule.
 | `public/voice/**` | local |  | voice copies for Remotion, rebuilt from voice artifacts |
 | `public/**` | Doc | sound | sounds and fonts; bytes in blobs |
 | `ideas/ideas.json` | Idea |  | one Idea item per idea; runs as a Doc |
+| `hosts/**` | Doc | host | the channel's own hosts: which voice and pictures; bytes in blobs |
 | `series/<id>/series.yaml` | Series |  |  |
 | `series/<id>/bible.md` | Doc | series-bible | key = series id |
 | `ledger/**` | CostEntry |  | one item per jsonl line |
@@ -305,7 +309,7 @@ uploads. restic encrypts on this computer, so Drive only ever holds encrypted pa
 |---|---|
 | Repository | `~/Library/CloudStorage/GoogleDrive-<account>/My Drive/StudioData-backup` (found automatically); `VP_BACKUP_REPO` points it anywhere restic can write (a disk, `rclone:…`, `s3:…`) |
 | Password | macOS Keychain item `vp-studio-backup`, read by `security` when restic needs it. Never in the store, a file, git or a log. **Keep a copy in a password manager**: without it the backup can't be read |
-| What | `db/`, `blobs/`, `store.json`, `ROLLBACK.md`, `settings/workspace.yaml`, `settings/templates` |
+| What | `db/`, `blobs/`, `store.json`, `ROLLBACK.md`, `settings/workspace.yaml`, `settings/templates`, `settings/memory` |
 | Not | `settings/.studio` (tools and API keys: reinstall from Setup), `settings/.vp-studio` (remote sign-in token), logs, `~/StudioCache` (made again from the store) |
 | When | Daily at 02:00 (launchd `com.video-platform.backup`; a run missed while asleep starts on wake) |
 | Keep | 7 daily, 4 weekly, 12 monthly; pruned on Sundays |
