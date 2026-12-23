@@ -5,7 +5,7 @@
 import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {register} from 'tsx/esm/api';
-process.env.VP_BIN ??= fileURLToPath(import.meta.url); // the batch queue starts jobs with this same launcher
+process.env.VP_BIN ??= fileURLToPath(import.meta.url); // the studio restarts itself with this same launcher
 register();
 const src = new URL('./vp.ts', import.meta.url);
 const dist = new URL('../dist/cli/vp.js', import.meta.url);

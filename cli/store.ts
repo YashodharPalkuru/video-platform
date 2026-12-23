@@ -73,7 +73,7 @@ switch (sub) {
       console.log(`${st.changes.length} to push, ${st.unchanged} unchanged, ${st.notSynced} local-only`);
       break;
     }
-    const r = await push(s, {ch, video, holder, createdBy: createdBy(), jobId: process.env.VP_QUEUE_JOB, keepLease: flag('keep')});
+    const r = await push(s, {ch, video, holder, createdBy: createdBy(), keepLease: flag('keep')});
     for (const u of r.unmapped) console.log(`skip   ${u} (no rule in FILE_MAP)`);
     console.log(`pushed ${ch}${video ? `/${video}` : ''}: ${r.versions} new version${r.versions === 1 ? '' : 's'}, ${r.changes.filter((c) => c.kind === 'delete').length} deleted, ${r.unchanged} unchanged${r.released.length ? `; lease given back (${r.released.join(', ')})` : ''}`);
     break;

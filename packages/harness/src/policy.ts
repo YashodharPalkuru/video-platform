@@ -58,7 +58,6 @@ export const POLICY: Rule[] = [
   // money, places, machines
   {cmd: 'ledger', sub: ['add'], risk: 'owner', what: 'ledger entries are written by the tools'},
   {cmd: 'ledger', risk: 'read', what: 'costs and caps'},
-  {cmd: 'where', risk: 'read', what: 'where each step runs'},
   {cmd: 'agents', risk: 'read', what: 'installed agents and prices'},
   {cmd: 'audition', risk: 'paid', what: 'paid voice comparison'},
   {cmd: 'publish', risk: 'outward', what: 'YouTube upload (dry run without --upload)'},

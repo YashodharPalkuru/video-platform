@@ -36,7 +36,7 @@ export const platformModules = (root = platformRoot()) =>
 /** The platform's entry points, as a package the channel's code can import (`@studio/video-platform/render` …). */
 const SHIM: Record<string, string> = {
   '.': 'src/index.ts', './schema': 'src/schema/storyboard.ts', './render': 'src/render/createVideo.tsx',
-  './ledger': 'src/ledger/index.ts', './queue': 'src/queue/index.ts', './webpack': 'cli/webpack-override.ts',
+  './ledger': 'src/ledger/index.ts', './webpack': 'cli/webpack-override.ts',
 };
 
 const isFarm = (nm: string) => existsSync(join(nm, RUNTIME_MARK));

@@ -197,7 +197,7 @@ Tools keep working on plain files: a pull writes a channel folder in today's exa
 | `vp pull … --steal` | takes a lease that ran out; a live one only after a yes (`--yes` skips the question) |
 | `vp pull … --force` | overwrites edits that were not pushed (refused otherwise) |
 | `vp push <ch> [video]` | changed, new and deleted files -> new versions; gives the lease back (`--keep` holds it) |
-| `vp push … --by claude` | `created_by` of the new versions (or `VP_CREATED_BY`); `job_id` from `VP_QUEUE_JOB` |
+| `vp push … --by claude` | `created_by` of the new versions (or `VP_CREATED_BY`) |
 | `vp push … --dry-run` | lists what would be pushed |
 | `vp store lease <ch> <video> --take / --renew / --release` | the studio renews every 15 min while a video is open, and releases on close |
 | `vp store init / status [ch] / verify` | make the folders; counts, leases and the cache's changes; re-hash every blob and check every pointer |

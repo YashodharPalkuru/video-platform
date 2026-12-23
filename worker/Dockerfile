@@ -1,13 +1,12 @@
-# vp cloud worker: runs one `vp <args>` job for a channel on Google Cloud Run (docs/where-work-runs.md).
-# The channel folder arrives through a Cloud Storage volume at /mnt/ws; the channel's own pinned platform is
-# installed from its package-lock.json, so this image holds tools only (no platform code to keep in step).
+# Tools image for cloud work: ffmpeg, Chrome's libraries, fonts, Python, Node.js. No platform code in it.
+# The harness worker image is built on it (packages/harness/docker/Dockerfile, packages/harness/docs/cloud.md).
 FROM ubuntu:24.04
 ARG NODE_VERSION=22.24.0
 
-# ffmpeg (voice, QA, Shorts), python3 (framing/pace checks), espeak-ng (free draft voice on Linux), rsync (copy in/out),
+# ffmpeg (voice, QA, Shorts), python3 (framing/pace checks), espeak-ng (free draft voice on Linux),
 # Chrome's libraries for Remotion, and Noto fonts so Hindi/Telugu/Tamil text renders.
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      ffmpeg python3 espeak-ng rsync ca-certificates curl xz-utils git \
+      ffmpeg python3 espeak-ng ca-certificates curl xz-utils git \
       libnss3 libdbus-1-3 libatk1.0-0t64 libatk-bridge2.0-0t64 libgbm1 libasound2t64 libxrandr2 libxkbcommon0 libxfixes3 \
       libxcomposite1 libxdamage1 libpango-1.0-0 libcairo2 libcups2t64 \
       fonts-noto-core fonts-noto-ui-core fonts-noto-color-emoji \
@@ -21,5 +20,3 @@ RUN arch=$(dpkg --print-architecture | sed 's/amd64/x64/') \
 
 ENV NODE_ENV=production PYTHONDONTWRITEBYTECODE=1 FORCE_COLOR=0
 WORKDIR /work
-COPY entry.mjs /worker/entry.mjs
-ENTRYPOINT ["node", "/worker/entry.mjs"]

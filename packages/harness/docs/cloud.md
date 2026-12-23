@@ -114,5 +114,3 @@ aws ecs run-task --cluster harness --launch-type FARGATE --task-definition harne
 ## Open
 
 - Not run on real AWS yet. First real run: one `vp explainer build` of examples/minimal, compare output with the Mac's.
-- vp also has its own Cloud Run path for single commands (`run:` in channel.yaml, docs/where-work-runs.md in vp).
-  The harness worker is the queue consumer; both can coexist. Pick one cloud before scaling.

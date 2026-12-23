@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import {
   DEFAULT_FX, appendCostEntry, capUse, costOf, fmtMoney, parseCostLedger, readCostLedger, resolvePricing, spendCheck, summarize, type CostEntry,
 } from '../src/ledger';
+import {fmtDuration} from '../src/ledger/duration';
 import {Channel} from '../src/schema/channel';
 import {usedThisMonth} from '../src/engine/gates';
 
@@ -71,12 +72,16 @@ test('money caps: per month over all videos, per video over all time; INR caps c
   assert.ok(Math.abs((capUse(e, 'a', {currency: 'USD', perMonth: 16, perVideo: 32}, pricing, now).perMonth ?? 0) - 0.5) < 1e-9);
 });
 
-test('append: one line per entry, queue job id added from VP_QUEUE_JOB', () => {
+test('durations read as people say them', () => {
+  assert.deepEqual([12, 250, 3900].map(fmtDuration), ['12 s', '4 min 10 s', '1 h 05 min']);
+});
+
+test('append: one line per entry, the job id of an old line is kept', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ledger-'));
   try {
     const f = join(dir, 'sub', 'ledger.jsonl');
-    appendCostEntry(f, voice('2026-12-01T00:00:00Z', 1), {VP_QUEUE_JOB: 'q1/a.en.voice'});
-    appendCostEntry(f, voice('2026-12-01T00:00:00Z', 2), {});
+    appendCostEntry(f, {...voice('2026-12-01T00:00:00Z', 1), job: 'q1/a.en.voice'});
+    appendCostEntry(f, voice('2026-12-01T00:00:00Z', 2));
     const lines = readFileSync(f, 'utf8').trim().split('\n');
     assert.equal(lines.length, 2);
     assert.equal(readCostLedger(f)[0].job, 'q1/a.en.voice');
