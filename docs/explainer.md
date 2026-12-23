@@ -121,7 +121,7 @@ limiter. The bed and whoosh are channel.yaml `sounds` entries `music/bed` (or `f
 
 ```yaml
 explainer:
-  chat: opus          # the lead you talk to; any agent: opus, codex, agy, codex:<model> (Setup › Models). Kept per video once it starts
+  chat: opus          # the lead you talk to; any agent: opus, codex, agy, codex:<model> (Settings › Models). Kept per video once it starts
   research: sonnet    # helpers the lead calls with `vp helper research|story|critic`; codex or agy for ChatGPT / Gemini
   # quick: haiku      # optional: one-off asks (names, drafts, idea talk); default = chat
   story: opus
@@ -143,7 +143,7 @@ the contact sheet, at most 3 fixes), `publish-drafts.md` and `shorts-drafts.json
 scenes, Shorts, audit, uploads: result, time, what a paid provider charged) and every one-off AI call (video names, ideas,
 style guides, channel instructions, the helpers: model, tokens, cost). Only the facts of a run are kept, never the prompt or
 the answer (`src/studio/run-trace.ts`). Paid and outward jobs still start only on the owner's click. The blind audit runs on
-the agent Setup names as the critic.
+the agent Settings names as the critic.
 
 Every video's lead also gets the harness tools, added to its own (`harness attach` gives the flags:
 Claude `--mcp-config`, Codex `-c mcp_servers.vp.*`, Antigravity `.agents/mcp_config.json`, kept out of git with
@@ -169,7 +169,7 @@ the owner did not take the recommended option, or typed an answer instead.
 **Quality check.** `vp harness bench due --engine claude` makes Story and Shots for 3 fixed topics
 (`packages/harness/suites/topics`) with that engine and has the channel's critic score them. A suite is due when the video
 skill or the step prompts, the lead's model or the critic changed since its last run (`vp harness bench status`). A mean more
-than `dropLimit` below the last accepted run is a drop and never becomes the new baseline by itself. In the studio: Setup ›
+than `dropLimit` below the last accepted run is a drop and never becomes the new baseline by itself. In the studio: Settings ›
 Models › Quality check. `explainer.harness.checks: night` starts a due check by itself between 1 and 5 at night.
 
 Google's image quota on a Pro plan is about a dozen images, then a few hours' wait; ChatGPT is the default for that

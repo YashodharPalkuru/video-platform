@@ -14,6 +14,8 @@ export type DirectorInput = {slug: string; videosDir: string; outDir: string; pl
   template?: string;
   /** What that template decides, in words, and the lines that say how to carry it out (templateDecisions). */
   decided?: string[];
+  /** That file is a header alone: no template was picked, only the defaults. */
+  bareTemplate?: boolean;
   /** The channel's styles (channel.yaml explainer.style): what a video starts in and which guests its shots may borrow. */
   style?: {main?: string; guests: string[]};
   /** The lead has the harness tools (false when they could not start). */
@@ -30,7 +32,7 @@ export const directorPrompt = (i: DirectorInput) => {
     `Run the tools as: ${i.vp} explainer <command> ${i.slug} (and ${i.vp} explainer --help). Renders land in ${i.outDir}/${i.slug}/.`,
     `Files already in ${dir}/: ${i.files.join(', ') || 'none (a new video)'}. Continue from the first step that is not done.${i.rail ? ` The studio's rail: ${i.rail}` : ''}`,
     ...(i.series ? [seriesRule(i.series)] : []),
-    ...(i.template ? [templateRule(i.template, i.decided)] : []),
+    ...(i.template ? [templateRule(i.template, i.decided, i.bareTemplate)] : []),
     ...(i.style?.main || i.style?.guests.length ? [styleRule(i.style, `${i.vp} explainer style ${i.slug}`)] : []),
     'Write to the owner in plain words: never internal ids (scene or shot ids, file or component names); say what the picture shows.',
     'Work until you need the owner, then stop with one short message and, when it is a choice, one pick block. Do the "auto" steps without asking.',
@@ -45,10 +47,11 @@ export const directorPrompt = (i: DirectorInput) => {
   ].join('\n\n');
 };
 
-/** A video made from a template follows it: what its header decides is taken without a card, the rest guides the work. */
-export const templateRule = (file: string, decided: string[] = []) =>
-  `This video follows the template in ${file}: read it before the topic step. Use its format, look, voice, music, pacing, structure and rules unless the owner asks otherwise. ${decided.length
-    ? `The owner started from it so that you do not stop for these; they are decided, never offer a card or ask about them:\n${decided.map((x) => `- ${x}`).join('\n')}\nEverything else that is a taste choice (topic, story, shots, review) stays the owner's pick. When the owner wants one of the decided things different in this video, run \`explainer template <slug> --set style=<id>\` (format, style, guests, host, plan, voice, music): it changes this video only.`
+/** Every video has a template.md: its header says what the video is made with, taken without a card. When it came from a
+ *  template (more than a header), the text under it guides the work too. */
+export const templateRule = (file: string, decided: string[] = [], bare = false) =>
+  `${bare ? `What this video is made with is in the header of ${file}.` : `This video follows the template in ${file}: read it before the topic step. Use its format, look, voice, music, pacing, structure and rules unless the owner asks otherwise.`} ${decided.length
+    ? `The studio set these from the template, the channel and the platform so that you do not stop for them; they are decided, never offer a card or ask about them:\n${decided.map((x) => `- ${x}`).join('\n')}\nEverything else that is a taste choice (topic, story, shots, review) stays the owner's pick. When the owner wants one of the decided things different in this video, run \`explainer template <slug> --set style=<id>\` (format, style, guests, host, plan, voice, music): it changes this video only. The studio also suggests a template and style that fit the story, in the video's Set-up panel: the owner takes it there, so do not offer that yourself.`
     : 'Offer its choices first in each pick.'} A series bible, when there is one, wins where the two differ.`;
 
 /** What each decision means for the lead's work: one line per choice, for templateRule. */

@@ -1,6 +1,6 @@
 /**
  * The video's chat: one agent session per video that does the work (skill video-explainer) and talks to the owner.
- * The lead is any agent (Claude Code, Codex, Antigravity): the channel's Setup value when the video's first message
+ * The lead is any agent (Claude Code, Codex, Antigravity): the channel's Settings value when the video's first message
  * goes, then locked for that video (ChatState.lead). Claude takes the owner's later messages while it works (stdin);
  * other agents answer one message at a time and later ones wait in the queue. Conversation in <out>/studio/chat/<slug>.json; the session id is kept there, so a studio restart (or opening
  * the session in Claude Code) continues the same conversation. Each owner message resumes the session with the
@@ -33,7 +33,7 @@ export type Ctx = {channel: string; root: string; ch: Channel; slug: string};
 type Deps = {
   /** The agent's binary when it is installed and signed in, else null. */
   agent: (id: AgentId) => {bin: string; promptsFlag?: boolean} | null;
-  /** The channel's lead model value (Setup's chat job): "opus", "codex:gpt-6.2", "agy". */
+  /** The channel's lead model value (Settings' chat job): "opus", "codex:gpt-6.2", "agy". */
   lead: (c: Ctx) => string;
   platform: string;
   /** How Claude calls vp from the channel folder. */
@@ -215,7 +215,7 @@ export class StudioChat {
     const caps = AGENT_CAPS[ag.id];
     if (this.kids.has(key)) throw new Error(`${ag.label} is still working on the last message: stop it or wait`);
     const cl = this.d.agent(ag.id);
-    if (!cl) throw new Error(`${ag.label} is not ready on this computer: see Setup`);
+    if (!cl) throw new Error(`${ag.label} is not ready on this computer: see Settings`);
     const s = this.get(c);
     // The first message fixes the lead for the whole video.
     if (!s.leadLocked) { s.lead = lead; s.leadLocked = true; }
@@ -235,7 +235,7 @@ export class StudioChat {
     const tplF = join(vdir, TEMPLATE_FILE), tpl = existsSync(tplF) ? readFileSync(tplF, 'utf8') : undefined;
     const prompt = directorPrompt({slug: c.slug, videosDir: c.ch.paths.videos, outDir: c.ch.paths.out, platform: this.d.platform, vp: this.d.vp, text, about,
       first: !s.session, now, timeZone, files, rail: this.d.rail?.(c), series: s.session ? undefined : seriesOf(c), harnessTools: tools.ok, style: stylesFor(c.ch.explainer.style, tpl),
-      ...(!s.session && tpl !== undefined ? {template: `${c.ch.paths.videos}/${c.slug}/${TEMPLATE_FILE}`, decided: templateDecisions(readChoices(tpl), platformLibrary(this.d.platform, c.root))} : {})});
+      ...(!s.session && tpl !== undefined ? {template: `${c.ch.paths.videos}/${c.slug}/${TEMPLATE_FILE}`, bareTemplate: !tpl.replace(/^---[\s\S]*?\n---\s*/, '').trim(), decided: templateDecisions(readChoices(tpl), platformLibrary(this.d.platform, c.root))} : {})});
     const model = ag.id === 'claude' ? process.env.STUDIO_CLAUDE_MODEL || ref.model : ref.model;
     const live = caps.liveMessages;
     const args = ag.args({prompt, addDirs: [this.d.platform], promptsFlag: !!cl.promptsFlag, resume: s.session, model, stdin: live, network: true, ...(tools.ok ? {mcp: tools.mcp} : {})});

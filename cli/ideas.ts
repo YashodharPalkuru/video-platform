@@ -30,7 +30,7 @@ if (sub === 'list' || !sub) {
     ? (() => { const w = ws && loadWorkspace(ws); if (!w) throw new Error('--all needs --workspace <dir> with a workspace.yaml'); return w.channels.map((c) => abs(ws!, c)).filter(isChannel); })()
     : [process.cwd()];
   const st = claudeStatus(ws ?? resolve('..'));
-  if (!st.available || !st.signedIn) { console.error(`vp ideas: Claude is ${st.available ? 'not signed in' : 'not installed'}; open the studio's Setup`); process.exit(1); }
+  if (!st.available || !st.signedIn) { console.error(`vp ideas: Claude is ${st.available ? 'not signed in' : 'not installed'}; open the studio's Settings`); process.exit(1); }
   let failed = false;
   for (const root of roots) {
     let ch;

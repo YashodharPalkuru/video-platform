@@ -23,22 +23,28 @@ differ from the others in its story, not its look: `test/styles.test.ts` fails w
 (`formatLikeness` in `src/styles/spec.ts`, 0.6 at most). Test for a new idea: when the script would not change, it is a
 style, not a format.
 
-### Templates decide at the start
+### What a video starts with
 
-A template (`templates/<id>/template.md` in the workspace; the platform ships some in `templates/videos/<id>/`) names one
-entry from each library in its header. What it names is taken for every video made from it, and nobody is asked again:
+A video always starts with a full set of choices, so nobody has to be asked. For each line below, the first one that says
+something wins (`layered` in `src/templates/defaults.ts`):
 
-| Line | Picks from | Left out |
+1. the owner's change for this video (its Set-up panel, or `vp explainer template <slug> --set style=<id>`)
+2. its template (`templates/<id>/template.md` in the workspace; the platform ships some in `templates/videos/<id>/`)
+3. the channel (Settings › Video defaults: `explainer.style`, `explainer.voice` and `explainer.defaults` in channel.yaml)
+4. the platform (`PLATFORM_DEFAULTS`)
+
+| Line | Picks from | Nobody says anything |
 |---|---|---|
-| `format`, `style`, `host`, `plan` (where the host sits) | The library entry's id | Asked per video |
+| `format`, `style`, `host`, `plan` (where the host sits) | The library entry's id | Explainer, Comic book, voice only |
 | `guests` | Style ids, or `all` | Every style may be a guest |
-| `voice` | A voice's id, then its name | The channel's narrator, else asked |
-| `music` | One line on the mood, or `none` | Asked per video |
+| `voice` | A voice's id, then its name | Asked: it costs money |
+| `music` | One line on the mood, or `none` | The lead finds a track |
 
-- A video keeps its own copy, `videos/<slug>/template.md`. A change for one video (New video, the Topic step, or
-  `vp explainer template <slug> --set style=<id>`) lands there and never in the template. The video wins over the
-  template, the template over the channel.
-- `picks.json` says who decided: `"by": "template:<id>"` or `"by": "channel"`; no `by` = the owner.
+- A video keeps its own copy, `videos/<slug>/template.md`, also when it follows no template. A change for one video lands
+  there and never in the template or the channel. Another template keeps the lines the owner chose.
+- `picks.json` says who decided: `"by": "template:<id>"`, `"channel"` or `"platform"`; no `by` = the owner.
+- A template in prose only, without a header, decides nothing: the lead reads it and asks.
+- `vp explainer fit <slug>` suggests what fits the story (`fit.json`). It only suggests.
 - Paid work (the voice, a new music track) still waits for the owner's click.
 - A new kind of choice is one entry in `CHOICES` (`src/templates/choices.ts`).
 

@@ -33,7 +33,7 @@ export const agentStatus = (id: AgentId, workspace?: string, env = process.env):
     ...(id === 'agy' ? {note: 'The studio gives each Antigravity run its allowed commands (vp, node, ls, cat...); nothing to set up.'} : {})};
 };
 
-/** Optional Setup rows for the other agents: installed? signed in? (A channel only needs the ones its models name.) */
+/** Optional Settings rows for the other agents: installed? signed in? (A channel only needs the ones its models name.) */
 export const agentChecks = (list: AgentStatus[]) => list.map((s) => ({
   id: `agent-${s.id}`, label: `${s.label} (optional: channel.yaml models "${s.id}:<model>")`, required: false,
   ok: s.available && s.signedIn !== false,
@@ -43,7 +43,7 @@ export const agentChecks = (list: AgentStatus[]) => list.map((s) => ({
 }));
 
 /**
- * The model an agent runs when the studio names none (Setup says just "codex"), for pricing its tokens: Codex's
+ * The model an agent runs when the studio names none (Settings says just "codex"), for pricing its tokens: Codex's
  * ~/.codex/config.toml `model`. Undefined when the agent keeps it to itself (the ledger line stays unpriced).
  */
 export const agentDefaultModel = (id: AgentId, env = process.env): string | undefined => {

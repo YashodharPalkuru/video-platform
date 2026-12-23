@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtempSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {listTemplates, markdownOnly, readTemplate, saveTemplate, templateId, useTemplate, videoMaterial, videoTemplate} from '../src/templates/templates';
+import {listTemplates, markdownOnly, readTemplate, saveTemplate, startFrom, templateId, videoMaterial, videoTemplate} from '../src/templates/templates';
 import {planArchive} from '../src/archive/archive';
 import {directorPrompt} from '../src/studio/director';
 
@@ -17,7 +17,7 @@ test('templates: save, list, read, use on a new video', () => {
   assert.equal(t.title, 'Comic book explainer');
   assert.equal(t.summary, 'Panels as code.');
   const v = join(ws, 'ch', 'videos', 'x');
-  useTemplate(ws, id, v);
+  startFrom(ws, v, {template: id});
   assert.equal(videoTemplate(v), id);
   assert.match(readFileSync(join(v, 'template.md'), 'utf8'), /Cream paper/);
   assert.equal(readTemplate(ws, 'nope'), null);

@@ -1,4 +1,4 @@
-/** One proposed video on the home page: what, why now (with its sources), and the owner's choices. */
+/** One proposed video on the Ideas page: what, why now (with its sources), and the owner's choices. */
 import {useState} from 'react';
 import type {IdeaView} from '../api';
 

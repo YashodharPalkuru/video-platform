@@ -21,7 +21,7 @@ const loadWs = (): {dir: string; ws: Workspace; lone: boolean} => {
 
 const loaded = loadWs();
 export const WS_DIR = loaded.dir;
-// Plan or API key per AI company (Setup › Models and accounts): every tool the studio starts inherits the choice.
+// Plan or API key per AI company (Settings › Accounts and keys): every tool the studio starts inherits the choice.
 applyAiKeys(WS_DIR);
 export let WS = loaded.ws;
 export const PLATFORM = WS.platform ? abs(WS_DIR, WS.platform) : PKG;

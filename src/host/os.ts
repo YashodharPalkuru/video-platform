@@ -36,7 +36,7 @@ export const pythonCmd = (env = process.env): string | null => {
     const r = spawnSync(c, ['--version'], {encoding: 'utf8', timeout: 8000, env});
     if (r.status === 0 && /Python 3/.test(`${r.stdout}${r.stderr}`)) return own ? (py = c) : c;
   }
-  return null; // not cached: Setup "Check again" finds a Python installed meanwhile
+  return null; // not cached: Settings "Check again" finds a Python installed meanwhile
 };
 
 /** A virtualenv's python: bin/python on macOS/Linux, Scripts\python.exe on Windows. */

@@ -1,15 +1,17 @@
-/** A video's page: the video, its panels, its template, done, dropped, archived. */
+/** A video's page: the video, its panels, its set-up, done, dropped, archived. */
 import {platformLibrary} from '../../../src/library/library';
 import {setDone, setDropped} from '../../../src/series/series';
-import {type Choices, choicesFrom, choiceTitles, readChoices} from '../../../src/templates/choices';
-import {changeForVideo, readTemplate, videoTemplate} from '../../../src/templates/templates';
+import {CHOICE_KEYS, CHOICES, choicesFrom, choiceTitles} from '../../../src/templates/choices';
+import {channelChoices} from '../../../src/templates/defaults';
+import {changeForVideo, switchTemplate, videoChoices} from '../../../src/templates/templates';
 import {at, files} from '../files';
 import {HttpError, readBody, send} from '../http';
 import {QUIET, tools} from '../jobs';
 import {chat} from '../lead';
 import {panelAction, panelCtx, panelsFor, panelView} from '../panels';
 import {archiveJob} from '../storage';
-import {applyTemplate, templateText} from '../templates';
+import {applyTemplate, settingUp} from '../templates';
+import {setupView, suggestSetup} from '../video-setup';
 import {videoSummary, videoView} from '../video';
 import {PLATFORM, SYNC, WS_DIR} from '../workspace';
 import type {Route, VideoRequest} from './table';
@@ -31,22 +33,33 @@ export const videoRoutes: Route<VideoRequest>[] = [
     }
     return false;
   }},
-  {path: 'template', handle: async ({req, res, root, ch, slug, c}) => {
-    // What this video's template decided, and a change for this video only.
-    const vdir = at(root, files(root, ch, slug).dir), id = videoTemplate(vdir), lib = platformLibrary(PLATFORM, root);
-    const view = () => { const text = templateText(vdir); return id && text !== undefined ? {id, title: readTemplate(WS_DIR, id, PLATFORM)?.title ?? id, choices: readChoices(text)} : null; };
-    if (req.method === 'GET') return send(res, 200, {template: view()});
+  {path: 'setup', handle: async ({req, res, parts, root, ch, slug, c}) => {
+    // What this video is made with; a change, or another template, for this video only; and what would suit its story.
+    if (parts[6] === 'fit' && req.method === 'POST') {
+      suggestSetup(c);
+      return send(res, 200, setupView(c));
+    }
+    if (parts[6]) return false;
+    if (req.method === 'GET') return send(res, 200, setupView(c));
     if (req.method === 'PUT') {
-      if (!view()) throw new HttpError(404, 'this video was not made from a template');
-      const change = choicesFrom((await readBody(req)).choices), keys = Object.keys(change);
-      if (!keys.length) throw new HttpError(400, 'nothing to change');
-      let now: Choices;
-      try { now = changeForVideo(vdir, change, lib, true); } catch (e) { throw new HttpError(400, (e as Error).message); }
-      const said = choiceTitles(now, lib).filter((x) => keys.includes(x.key)).map((x) => `${x.name}: ${x.title}`);
-      const open = keys.filter((k) => !(k in now));
+      const vdir = at(root, files(root, ch, slug).dir), lib = platformLibrary(PLATFORM, root), channel = channelChoices(ch.explainer), b = await readBody(req);
+      const change = choicesFrom(b.choices), keys = Object.keys(change), to = b.template;
+      if (to === undefined && !keys.length) throw new HttpError(400, 'nothing to change');
+      if (to !== undefined && to !== null && typeof to !== 'string') throw new HttpError(400, 'template: its id, or null for none');
+      if (settingUp(c)) throw new HttpError(409, 'the last change is still being set up: try again in a moment');
+      const was = videoChoices(vdir, channel);
+      try {
+        if (to !== undefined) switchTemplate(WS_DIR, vdir, {...(to ? {template: to} : {}), platform: PLATFORM, lib, channel, changes: change});
+        else changeForVideo(vdir, change, lib, true, channel);
+      } catch (e) { throw new HttpError(400, (e as Error).message); }
+      const view = setupView(c), now = view.choices;
+      const said = choiceTitles(now, lib).filter((x) => JSON.stringify(now[x.key]) !== JSON.stringify(was[x.key])).map((x) => `${x.name}: ${x.title}`);
+      const open = CHOICE_KEYS.filter((k) => was[k] !== undefined && now[k] === undefined);
       applyTemplate(c);
-      chat.queue(c, `For this video only, I changed what the template decides. ${[...said, ...open.map((k) => `${k}: ask me`)].join('. ')}. Redo only what this touches, and tell me first if something paid must be made again.`);
-      return send(res, 200, {template: view()});
+      const head = to ? `This video now follows the template "${view.template!.title}": read template.md.` : to === null ? 'This video follows no template any more.' : 'I changed the set-up of this video.';
+      const say = `${head} ${[...said, ...open.map((k) => `${CHOICES[k].name}: ask me`)].join('. ')}${said.length || open.length ? '. ' : ''}Redo only what this touches, and tell me first if something paid must be made again.`;
+      try { chat.queue(c, say); } catch (e) { chat.note(c, `The set-up is saved, but the lead could not be told: ${(e as Error).message}`); }
+      return send(res, 200, setupView(c));
     }
     return false;
   }},

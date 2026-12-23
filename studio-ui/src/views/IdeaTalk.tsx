@@ -18,7 +18,7 @@ export function IdeaTalk({channel, id}: {channel: string; id: string}) {
   }, [channel, id, title, toast]);
   useEffect(() => { end.current?.scrollIntoView({block: 'end'}); }, [idea?.talk.length, busy]);
   if (!view) return <main className="talk"><span className="muted">Loading…</span></main>;
-  if (!idea) return <main className="start"><div className="start-in"><p>This idea is gone (a new scout replaced it). <a href={href({channel})}>Back to ideas</a></p></div></main>;
+  if (!idea) return <main className="start"><div className="start-in"><p>This idea is gone (a new scout replaced it). <a href={href({page: 'ideas', channel})}>Back to ideas</a></p></div></main>;
   const send = async (t: string) => {
     setBusy(true);
     setIdea({...idea, talk: [...idea.talk, {role: 'owner', text: t, at: new Date().toISOString()}]});
@@ -26,15 +26,15 @@ export function IdeaTalk({channel, id}: {channel: string; id: string}) {
     catch (e) { setIdea(idea); setText(t); toast(errText(e), true); } finally { setBusy(false); }
   };
   const act = async (action: 'save' | 'unsave' | 'drop', reason?: string) => {
-    try { const v = await api.ideaAction(channel, id, action, reason); if (action === 'drop') { toast('Dropped. The next scout reads this.'); go({channel}); return; } setIdea(v.ideas.find((x) => x.id === id) ?? idea); }
+    try { const v = await api.ideaAction(channel, id, action, reason); if (action === 'drop') { toast('Dropped. The next scout reads this.'); go({page: 'ideas', channel}); return; } setIdea(v.ideas.find((x) => x.id === id) ?? idea); }
     catch (e) { toast(errText(e), true); }
   };
-  const startIt = () => { sessionStorage.setItem('vp-start-idea', id); go({channel}); };
+  const startIt = () => go({page: 'new', channel, slug: id});
   const sr = idea.series ? view.series.find((s) => s.id === idea.series!.id) : undefined;
   return (
     <main className="talk">
       <div className="group">
-        <a className="mono" href={href({channel})}>← Ideas</a>
+        <a className="mono" href={href({page: 'ideas', channel})}>← Ideas</a>
         <IdeaCard idea={idea} busy={busy} tag={ideaTag(idea, sr?.title)} onStart={startIt}
           onSave={() => void act(idea.status === 'saved' ? 'unsave' : 'save')} onDrop={(r) => void act('drop', r)} />
         {idea.versions.length ? <span className="muted">{idea.versions.length} earlier wording{idea.versions.length === 1 ? '' : 's'}: “{idea.versions.at(-1)!.title}”</span> : null}

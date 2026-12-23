@@ -6,6 +6,8 @@ import type {StepView} from '../explainer/progress';
 import type {Style} from '../styles/spec';
 import type {StyleAudit} from '../styles/audit';
 import type {Choices, Library} from '../templates/choices';
+import type {ChannelDefaults, Sources} from '../templates/defaults';
+import type {Fit} from '../templates/fit';
 export type {ChoiceKey, Choices, Library} from '../templates/choices';
 export type {StepView} from '../explainer/progress';
 
@@ -64,7 +66,7 @@ export type ChatMessage = {
 };
 /** sessionRoot: the channel folder the session belongs to; a chat copied to another folder starts a new session there. */
 /**
- * `lead`: the model value that leads this video ("opus", "codex:gpt-6.2", "agy"). Taken from the channel's Setup when
+ * `lead`: the model value that leads this video ("opus", "codex:gpt-6.2", "agy"). Taken from the channel's Settings when
  * the video's first message goes and kept for the whole video (one session, one agent); before that the owner may pick
  * another. `leadLocked`: the first message went, so it can no longer change.
  */
@@ -123,7 +125,7 @@ export type WorkspaceInfo = {
 /** The studio server itself (GET /api/studio): Restart and Stop in the header. `launcher` is the always-on page that starts it. */
 export type StudioInfo = {pid: number; startedAt: string; port: number; asService: boolean; service: {supported: boolean; installed: boolean}; launcher?: string; canRestart: boolean; working?: string};
 
-/** Setup > Phones and tablets (GET /api/remote). `pair` and `qr` for Wi-Fi go only to the studio computer itself. */
+/** Settings > Phones and talking (GET /api/remote). `pair` and `qr` for Wi-Fi go only to the studio computer itself. */
 export type RemoteInfo =
   | {mode: 'local'; commands: {remote: string; lan: string}}
   | {mode: 'tailscale'; url: string; served: boolean; command?: string; users: string[]; qr: string}
@@ -142,7 +144,7 @@ export type ChannelProfile = {
   banned: string[];
 };
 export type KeyStatus = {name: string; label: string; provider: string; set: boolean; from?: 'channel' | 'shell'; needed: boolean};
-/** Setup's model per job. Any value may name any agent: "opus" (Claude), "codex:gpt-6.2", "agy". `quick` unset = the chat's. */
+/** Settings' model per job. Any value may name any agent: "opus" (Claude), "codex:gpt-6.2", "agy". `quick` unset = the chat's. */
 /** One thing that waits for the owner: a command a lead may not run itself, or a lesson for the channel's memory. */
 /** Where a lesson holds: one video, one channel, every channel. Where two disagree, the first of these wins. */
 export type LessonLevel = 'video' | 'channel' | 'platform';
@@ -160,7 +162,9 @@ export type HarnessSettings = {store: string; /** The quality check: started by 
 export type QualityCheck = {suite: string; topics: number; due: string[]; at?: string; batch?: string; mean?: number; before?: number; dropped?: boolean; failed?: number};
 export type Models = {chat: string; research: string; story: string; critic: string; quick?: string; images: 'codex' | 'agy'; voice?: {id: string; name?: string}; harness?: HarnessSettings;
   /** The channel's main and guest styles (channel.yaml explainer.style); null on save = none. */
-  style?: {main?: string; guests: string[]} | null};
+  style?: {main?: string; guests: string[]} | null;
+  /** What else its new videos start with (channel.yaml explainer.defaults); null on save = the platform's. */
+  defaults?: ChannelDefaults | null};
 export type ChannelSettings = {id: string; root: string; profile: ChannelProfile; keys: KeyStatus[]; instructions: string; models: Models;
   youtube: {connected: boolean; channelTitle?: string; client?: boolean; clientFile?: string}; accounts: {claude: string; codex: string; agy: string};
   /** Example videos studied (style/<id>/style.md), the owner's YouTube channel read, and the brief kept from New channel. */
@@ -185,7 +189,7 @@ export type Analytics = {
 export type SeriesSummary = {id: string; title: string; code: string; episodes: number; next: number; playlist: boolean};
 /** A proposed name for a new video: nothing is written until the owner starts it. */
 export type VideoName = {title: string; slug: string; fromClaude: boolean; series?: string; episode?: number};
-/** Setup › Storage (GET/PUT /api/storage). */
+/** Settings › This computer (GET/PUT /api/storage). */
 export type StorageInfo = {
   archive: {dir: string; auto?: boolean; present: boolean; space?: {free: number; size: number}} | null;
   drives: {name: string; path: string; free: number; size: number}[];
@@ -212,10 +216,10 @@ export type StyleDetail = StyleSummary & {spec: Style; text: string; clips: stri
 /** The Shots step's style picks. `style` on a shot = a guest; absent = the video's own. `channel`: one of the channel's guests; `images`: it needs painted pictures. */
 export type ShotStyles = {base: {id: string; title: string}; shots: {id: string; n: number; line: string; style?: string}[];
   styles: {id: string; title: string; bestFor: string[]; channel: boolean; images: boolean}[]; problems: string[]; advice: string[]; /** Saved, but the lead could not start. */ warning?: string};
-/** What a video's template decided for it (GET/PUT …/videos/<slug>/template). */
-export type VideoTemplate = {id: string; title: string; choices: Choices};
+/** What a video is made with and who decided each part, and what would suit it (GET/PUT …/videos/<slug>/setup). */
+export type VideoSetup = {template?: {id: string; title: string}; choices: Choices; from: Sources; fit?: Fit; /** A suggestion is being worked out. */ fitting?: boolean; /** The last change is being set up; the next one waits. */ settingUp?: boolean};
 /** POST /api/styles/suggest {topic}: base styles ranked, the top ones with a reason; guest styles that fit a part of it. */
 export type StyleSuggestions = {base: {id: string; score: number; why: string}[]; guests: {id: string; need: string; why: string}[]};
 
-/** Setup › Models and accounts: plan or API key for each AI company (never the key itself). */
+/** Settings › Accounts and keys: plan or API key for each AI company (never the key itself). */
 export type AiKeyInfo = {id: 'anthropic' | 'openai' | 'google'; label: string; plan: string; console: string; mode: 'plan' | 'key'; keySet: boolean};

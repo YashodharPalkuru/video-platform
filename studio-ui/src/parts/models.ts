@@ -1,4 +1,4 @@
-/** The models any studio job can run on (Setup, New video). A plain value is Claude; codex / agy are those agents' own defaults. */
+/** The models any studio job can run on (Settings, New video). A plain value is Claude; codex / agy are those agents' own defaults. */
 export type ModelOption = {v: string; l: string};
 export const CLAUDE_MODELS: ModelOption[] = [{v: 'opus', l: 'Claude Opus'}, {v: 'sonnet', l: 'Claude Sonnet'}, {v: 'haiku', l: 'Claude Haiku'}, {v: 'account', l: 'Claude (your default)'}];
 export const OTHER_MODELS: ModelOption[] = [{v: 'codex', l: 'ChatGPT (Codex)'}, {v: 'agy', l: 'Gemini (Antigravity)'}];

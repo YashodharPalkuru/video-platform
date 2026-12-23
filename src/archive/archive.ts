@@ -77,7 +77,7 @@ export const archiveDest = (to: string, channel: string, slug: string) => join(t
 /** Copies, checks, then removes the moved originals. Safe to run again: files already on the drive and matching are not copied twice. */
 export async function archiveVideo(o: {root: string; paths: {videos: string; out: string}; channel: string; slug: string; to: string; log?: (m: string) => void}) {
   const log = o.log ?? (() => {});
-  if (!existsSync(o.to)) throw new Error(`${o.to} is not there: plug the drive in, or pick another place in Setup › Storage`);
+  if (!existsSync(o.to)) throw new Error(`${o.to} is not there: plug the drive in, or pick another place in Settings › This computer`);
   const plan = planArchive(o.root, o.paths, o.slug);
   const dest = archiveDest(o.to, o.channel, o.slug);
   mkdirSync(dest, {recursive: true});

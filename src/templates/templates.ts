@@ -3,8 +3,8 @@
  * <workspace>/templates/<id>/template.md (+ previews/*.png|jpg). Its header names what it decides (format, style, guests,
  * host, voice, music: choices.ts) and the text under it is the rest (pacing, structure, rules). The platform ships some
  * in templates/videos/<id>/, read-only: a workspace template with the same id wins.
- * A video made from one gets a copy as videos/<slug>/template.md (so its Claude reads it, and git keeps it with the
- * video) and {"template": id} in video.json. A template can be written with Claude from the owner's words or a style
+ * Every video has its own videos/<slug>/template.md (so its Claude reads it, and git keeps it with the video): the
+ * template's text with this video's choices in the header, or the header alone; {"template": id} is in video.json. A template can be written with Claude from the owner's words or a style
  * guide, or drafted from a finished video: its chat, picks (and what was turned down), story, shots, look, voice, music.
  */
 import {copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync} from 'node:fs';
@@ -18,7 +18,8 @@ const ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const PIC = /\.(png|jpe?g|webp)$/i;
 
 import type {Template, TemplateSummary} from '../studio/api-types';
-import {choiceProblems, choiceTitles, decides, readChoices, writeChoices, type ChoiceKey, type Choices, type Library} from './choices';
+import {CHOICE_KEYS, choiceProblems, choiceTitles, decides, NO_MUSIC, readChoices, VOICE_ONLY, writeChoices, type ChoiceKey, type Choices, type Library} from './choices';
+import {layered, type Source, type Sources} from './defaults';
 export type {Template, TemplateSummary};
 
 const front = (text: string) => {
@@ -98,51 +99,66 @@ export const copyPreviews = (ws: string, id: string, vdir: string, n = 4) => {
 const readObj = (f: string): Record<string, unknown> => { try { return JSON.parse(readFileSync(f, 'utf8')) ?? {}; } catch { return {}; } };
 /** Who made a choice, as picks.json keeps it. No `by` = the owner's own pick; a template's or the channel's is no sign of taste. */
 type Mark = {title: string; option: string; at: string; voice?: string; by?: string};
-export type UseOptions = {platform?: string; lib?: Library;
-  /** Taken where the template says nothing (the channel's main style, its narrator). */
-  defaults?: Choices;
+export type StartOptions = {
+  /** Its template's id; none = the channel's and the platform's defaults alone. */
+  template?: string; platform?: string; lib?: Library;
+  /** The channel's own choices (channelChoices), taken where the template says nothing. */
+  channel?: Choices;
   /** The owner's changes for this one video; a key set to undefined = ask me. */
   changes?: Partial<Record<ChoiceKey, unknown>>};
 /**
- * A new video made from a template: its own copy (videos/<slug>/template.md, with the owner's changes for this video in
- * its header), video.json {template}, and picks.json saying who decided what. A template that decides nothing (prose
- * only) is copied as it is, and the lead asks as before.
+ * What a video is made with, written once: its own template.md (the template's text, or a header alone) with every
+ * choice in the header, video.json {template}, and picks.json saying who decided what. Also how a video changes to
+ * another template later. A template that decides nothing (prose only) is copied as it is, and the lead asks as before.
  */
-export const useTemplate = (ws: string, id: string, vdir: string, o: UseOptions = {}) => {
-  const t = readTemplate(ws, id, o.platform);
-  if (!t) throw new Error(`no template ${id}`);
-  const own = readChoices(t.text), changes = o.changes ?? {};
-  const all = decides(own) || Object.values(changes).some((x) => x !== undefined);
-  const text = all ? writeChoices(t.text, {...(decides(own) ? {guests: [], ...o.defaults} : {}), ...own, ...changes}) : t.text;
-  const choices = readChoices(text);
+export const startFrom = (ws: string, vdir: string, o: StartOptions) => {
+  const t = o.template ? readTemplate(ws, o.template, o.platform) : null;
+  if (o.template && !t) throw new Error(`no template ${o.template}`);
+  const {choices, from} = layered({template: t?.choices, channel: o.channel, changes: o.changes, lib: o.lib});
   const bad = o.lib ? choiceProblems(choices, o.lib) : [];
-  if (bad.length) throw new Error(`the template "${t.title}" cannot be used: ${bad.join('; ')}`);
+  if (bad.length) throw new Error(`${t ? `the template "${t.title}"` : 'the channel\'s defaults'} cannot be used: ${bad.join('; ')}`);
   mkdirSync(vdir, {recursive: true});
-  writeFileSync(join(vdir, TEMPLATE_FILE), text);
-  const f = join(vdir, 'video.json');
-  writeFileSync(f, `${JSON.stringify({...readObj(f), template: id}, null, 2)}\n`);
-  if (all) {
-    const pf = join(vdir, 'picks.json'), marks: Record<string, Mark> = {};
-    for (const c of choiceTitles(choices, o.lib ?? NO_LIBRARY)) {
-      const by = c.key in changes ? undefined : c.key in own || c.key === 'guests' ? `template:${id}` : 'channel';
-      marks[c.key] = markOf(choices, c, by);
-    }
-    writeFileSync(pf, `${JSON.stringify({...readObj(pf), ...marks}, null, 2)}\n`);
-  }
-  return {...t, text, choices};
+  const every = Object.fromEntries(CHOICE_KEYS.map((k) => [k, choices[k]]));
+  writeFileSync(join(vdir, TEMPLATE_FILE), t && !decides(choices) ? t.text : writeChoices(t?.text ?? '', every));
+  const f = join(vdir, 'video.json'), {template: _was, ...video} = readObj(f);
+  if (t || _was || existsSync(f)) writeFileSync(f, `${JSON.stringify({...video, ...(t ? {template: t.id} : {})}, null, 2)}\n`);
+  const pf = join(vdir, 'picks.json'), picks = readObj(pf) as Record<string, Mark>;
+  for (const k of CHOICE_KEYS) if (picks[k]?.by || k in choices) delete picks[k];
+  for (const c of choiceTitles(choices, o.lib ?? NO_LIBRARY)) { const by = from[c.key]; picks[c.key] = markOf(choices, c, by === 'you' ? undefined : by === 'template' ? `template:${t!.id}` : by); }
+  if (Object.keys(picks).length || existsSync(pf)) writeFileSync(pf, `${JSON.stringify(picks, null, 2)}\n`);
+  return {template: t ? {id: t.id, title: t.title} : undefined, choices, from};
 };
 export const NO_LIBRARY: Library = {formats: [], styles: [], hosts: [], plans: []};
 const optionOf = (c: Choices, k: ChoiceKey) => (k === 'voice' ? c.voice!.id : k === 'guests' ? c.guests!.join(', ') || 'all' : String(c[k]));
 const markOf = (c: Choices, x: {key: ChoiceKey; title: string}, by?: string): Mark =>
   ({title: x.title, option: optionOf(c, x.key), at: new Date().toISOString(), ...(x.key === 'voice' ? {voice: c.voice!.id} : {}), ...(by ? {by} : {})});
+const idIn = (f: string): string | undefined => { const x = readObj(f).id; return typeof x === 'string' ? x : undefined; };
+/** What a video is made with: its header, else (a video from before every video had one) what its own files say. */
+export const videoChoices = (vdir: string, channel: Choices = {}): Choices => {
+  const f = join(vdir, TEMPLATE_FILE), own = existsSync(f) ? readChoices(readFileSync(f, 'utf8')) : {};
+  if (decides(own)) return own;
+  const host = readObj(join(vdir, 'host.json')), v = readObj(join(vdir, 'picks.json')).voice as Mark | undefined;
+  const at = (k: string) => existsSync(join(vdir, k)), music = at('music.json') ? readObj(join(vdir, 'music.json')) : undefined;
+  const c: Choices = {format: idIn(join(vdir, 'format.json')), style: idIn(join(vdir, 'style.json')), guests: channel.guests,
+    host: at('host.json') ? host.name as string | undefined : at('shots.json') ? VOICE_ONLY : undefined, plan: host.plan as string | undefined,
+    // the free draft voice is a stand-in, not a choice
+    voice: v?.voice && /^[A-Za-z0-9]{10,40}$/.test(v.voice) ? {id: v.voice, name: v.title} : undefined, music: music && !music.file ? NO_MUSIC : undefined};
+  return Object.fromEntries(Object.entries(c).filter(([, x]) => x !== undefined)) as Choices;
+};
+/** Who made each choice, from picks.json: a mark without `by` is the owner's own click. */
+export const choiceSources = (vdir: string): Sources => {
+  const picks = readObj(join(vdir, 'picks.json')) as Record<string, Mark | undefined>, out: Sources = {};
+  for (const k of CHOICE_KEYS) { const m = picks[k]; if (m) out[k] = !m.by ? 'you' : m.by.startsWith('template:') ? 'template' : m.by as Source; }
+  return out;
+};
 /**
- * One video's copy of its template, changed; the template itself stays. picks.json stops saying the template decided it:
- * `owner` (a click in the studio) records it as their own pick, a tool only takes the old mark away.
+ * One video's choices, changed; its template itself stays. picks.json stops saying the template decided it: `owner` (a
+ * click in the studio) records it as their own pick, a tool only takes the old mark away.
  */
-export const changeForVideo = (vdir: string, change: Partial<Record<ChoiceKey, unknown>>, lib: Library, owner = false): Choices => {
+export const changeForVideo = (vdir: string, change: Partial<Record<ChoiceKey, unknown>>, lib: Library, owner = false, channel?: Choices): Choices => {
   const f = join(vdir, TEMPLATE_FILE), pf = join(vdir, 'picks.json');
-  if (!existsSync(f)) throw new Error('this video was not made from a template');
-  const text = writeChoices(readFileSync(f, 'utf8'), change), choices = readChoices(text), bad = choiceProblems(choices, lib);
+  const was = existsSync(f) ? readFileSync(f, 'utf8') : writeChoices('', videoChoices(vdir, channel));
+  const text = writeChoices(was, change), choices = readChoices(text), bad = choiceProblems(choices, lib);
   if (bad.length) throw new Error(bad.join('; '));
   writeFileSync(f, text);
   const picks = readObj(pf) as Record<string, Mark | undefined>;
@@ -150,6 +166,13 @@ export const changeForVideo = (vdir: string, change: Partial<Record<ChoiceKey, u
   if (owner) for (const c of choiceTitles(choices, lib)) if (c.key in change) picks[c.key] = markOf(choices, c);
   if (owner || existsSync(pf)) writeFileSync(pf, `${JSON.stringify(picks, null, 2)}\n`);
   return choices;
+};
+/** Another template for a video that has started: what the owner chose for it stays where the template says nothing, and
+ *  so does their voice in any case (it may already be paid for). */
+export const switchTemplate = (ws: string, vdir: string, o: StartOptions) => {
+  const now = videoChoices(vdir, o.channel), from = choiceSources(vdir), next = o.template ? readTemplate(ws, o.template, o.platform)?.choices ?? {} : {};
+  const mine = Object.fromEntries(CHOICE_KEYS.filter((k) => from[k] === 'you' && now[k] !== undefined && (k === 'voice' || !(k in next))).map((k) => [k, now[k]]));
+  return startFrom(ws, vdir, {...o, changes: {...mine, ...o.changes}});
 };
 export const videoTemplate = (vdir: string): string | undefined => {
   try { const j = JSON.parse(readFileSync(join(vdir, 'video.json'), 'utf8')); return typeof j.template === 'string' ? j.template : undefined; } catch { return undefined; }

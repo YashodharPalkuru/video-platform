@@ -69,9 +69,14 @@ const open = async (path, viewport = {width: 1280, height: 860}) => {
   return page;
 };
 
-test('Home lists the video and opens it', async () => {
+test('Home lists the videos and opens one; Ideas is a page of its own', async () => {
   const p = await open('/');
-  await p.getByText('Why a metal spoon gets hot').first().click();
+  await p.getByRole('heading', {name: 'Videos'}).waitFor();
+  await p.locator('.v-row', {hasText: 'Why a metal spoon gets hot'}).waitFor();
+  await p.getByRole('navigation', {name: 'Studio'}).getByRole('link', {name: 'Ideas'}).click();
+  await p.getByRole('button', {name: 'Scout now'}).waitFor();
+  await p.getByRole('navigation', {name: 'Studio'}).getByRole('link', {name: 'Videos'}).click();
+  await p.getByRole('link', {name: /Why a metal spoon gets hot/}).click();
   await p.locator('.step', {hasText: 'Topic'}).waitFor();
   assert.equal(await p.locator('.step').count() >= 13, true);
   await p.close();
@@ -95,34 +100,50 @@ test('a message is answered in the chat, with a card to pick from', async () => 
   await p.close();
 });
 
-test('a template decides at the start; one line changed is for that video only', async () => {
-  const p = await open('/');
-  await p.getByLabel('Template', {exact: true}).selectOption('big-question');
-  await p.getByText("I won't stop to ask").waitFor();
-  assert.equal(await p.getByLabel('Style', {exact: true}).inputValue(), 'comic');
-  await p.getByLabel('Style', {exact: true}).selectOption('painted');
-  await p.getByLabel('Music', {exact: true}).selectOption('none');
-  await p.locator('#msg').fill('How does a dam hold back a lake?');
+const start = async (p, topic, slug) => {
+  await p.locator('#msg').fill(topic);
   await p.keyboard.press('Enter');
-  const name = p.locator('#vslug'); await name.waitFor(); await name.fill('dam');
-  await p.getByRole('button', {name: /^Start/}).last().click();
-  await p.waitForURL(/chan\/dam/);
-  const d = join(root, 'videos', 'dam'), read = (f) => { try { return JSON.parse(readFileSync(join(d, f), 'utf8')); } catch { return {}; } };
-  assert.match(readFileSync(join(d, 'template.md'), 'utf8'), /^style: painted$/m);
-  assert.equal(read('picks.json').format.by, 'template:big-question'); assert.equal(read('picks.json').style.by, undefined);
-  for (let i = 0; i < 60 && read('music.json').file !== null; i++) await p.waitForTimeout(250);
-  assert.deepEqual([read('format.json').id, read('style.json').id, read('music.json').file], ['explainer', 'painted', null]);
-  // later, from the Topic step
-  await p.locator('.step', {hasText: 'Topic'}).click();
-  await p.getByText('Decided by the template').waitFor();
-  await p.getByLabel('Format', {exact: true}).selectOption('what-went-wrong');
-  await p.getByRole('button', {name: 'Change for this video'}).click();
-  for (let i = 0; i < 60 && read('format.json').id !== 'what-went-wrong'; i++) await p.waitForTimeout(250);
-  assert.equal(read('format.json').id, 'what-went-wrong');
+  const name = p.locator('#vslug'); await name.waitFor(); await name.fill(slug);
+  await p.getByRole('button', {name: 'Start the video'}).click();
+  await p.waitForURL(new RegExp(`chan/${slug}`));
+  const d = join(root, 'videos', slug), read = (f) => { try { return JSON.parse(readFileSync(join(d, f), 'utf8')); } catch { return {}; } };
+  /** What the studio writes a moment later, in the background. */
+  const until = async (ok) => { for (let i = 0; i < 80 && !ok(); i++) await p.waitForTimeout(250); };
+  return {d, read, until};
+};
+
+test('a video starts from the channel\'s defaults, then the platform\'s; the Set-up suggests what fits and changes only this video', async () => {
+  const p = await open('/_settings/defaults/chan');
+  await p.getByLabel('Music', {exact: true}).selectOption('none');
+  await p.getByLabel('Style', {exact: true}).selectOption('painted'); // no drawing kit to download
+  for (let i = 0; i < 40 && !/main: painted/.test(readFileSync(join(root, 'channel.yaml'), 'utf8')); i++) await p.waitForTimeout(100);
+  assert.match(readFileSync(join(root, 'channel.yaml'), 'utf8'), /music: none/);
+  await p.goto(`${base}/#/_new-video/chan`);
+  assert.equal(await p.getByLabel('Template', {exact: true}).count(), 0, 'nothing to decide before the video exists');
+  const {d, read, until} = await start(p, 'How does a dam hold back a lake?', 'dam');
+  await until(() => read('music.json').file === null && read('format.json').id);
+  assert.deepEqual([read('picks.json').format.by, read('picks.json').music.by, read('format.json').id, read('music.json').file], ['platform', 'channel', 'explainer', null]);
+  // the Set-up says who decided each part, and what fits the story better
+  const panel = p.getByRole('complementary', {name: 'Set-up of this video'});
+  await p.locator('.step', {hasText: 'Set-up'}).click();
+  await panel.getByText('Channel default', {exact: true}).first().waitFor();
+  await panel.getByRole('button', {name: 'Use Line Art as the style'}).click({timeout: 20_000});
+  await panel.getByRole('button', {name: 'Save 1 change'}).click();
+  await until(() => /^style: line-art$/m.test(readFileSync(join(d, 'template.md'), 'utf8')));
+  assert.equal(read('picks.json').style.by, undefined, 'the owner\'s own pick');
+  await until(() => read('style.json').id === 'line-art');
+  assert.equal(read('style.json').id, 'line-art');
+  // a template for this video keeps the owner's own style
+  const template = panel.getByLabel('Template', {exact: true});
+  await p.waitForFunction(() => !document.querySelector('#su-template')?.disabled, undefined, {timeout: 20_000});
+  await template.selectOption('case-file');
+  await until(() => read('format.json').id === 'what-went-wrong');
+  assert.deepEqual([read('format.json').id, read('picks.json').format.by], ['what-went-wrong', 'template:case-file']);
   await p.close();
 });
 
-for (const [name, path] of [['Home', '/'], ['Video', '/chan/spoon'], ['Styles', '/_styles'], ['Formats', '/_library/formats'], ['Hosts', '/_library/hosts'], ['Voices', '/_library/voices'], ['Templates', '/_templates'], ['A template', '/_templates/case-file'], ['Setup', '/_setup'], ['YouTube', '/_youtube/chan'], ['Channel settings', '/_channel/chan']]) {
+for (const [name, path] of [['Home', '/'], ['Ideas', '/_ideas/chan'], ['New video', '/_new-video/chan'], ['Video', '/chan/spoon'], ['Styles', '/_styles'], ['Formats', '/_library/formats'], ['Hosts', '/_library/hosts'], ['Voices', '/_library/voices'], ['Templates', '/_templates'], ['A template', '/_templates/case-file'], ['YouTube', '/_youtube/chan'],
+  ...['profile', 'defaults', 'instructions', 'models', 'limits', 'memory', 'accounts', 'computer', 'devices'].map((x) => [`Settings, ${x}`, `/_settings/${x}/chan`]), ['The old Setup address', '/_setup'], ['The old channel address', '/_channel/chan']]) {
   test(`${name} fits a phone and throws nothing`, async () => {
     const p = await open(path, {width: 390, height: 844});
     await p.waitForLoadState('networkidle').catch(() => undefined);

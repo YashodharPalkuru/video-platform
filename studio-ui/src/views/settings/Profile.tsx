@@ -1,0 +1,88 @@
+/** Who the channel is: its YouTube account, audience, language and folder. */
+import {useEffect, useState} from 'react';
+import type {ChannelSettings} from '../../../../src/studio/api-types';
+import {api} from '../../api';
+import {errText, useStudio} from '../../App';
+import type {ChannelSection} from './Settings';
+
+const LANG: Record<string, string> = {en: 'English', te: 'Telugu', hi: 'Hindi'};
+export function ProfileSection({channel, s, reload}: ChannelSection) {
+  const {ws} = useStudio();
+  return (
+    <section className="panel">
+      <h2>Profile</h2>
+      <YouTubeRow channel={channel} y={s.youtube} remote={!!ws?.client?.remote} onChange={reload} />
+      <div className="kv"><span>Audience</span><span className="muted">{[s.profile.audience.niche, s.profile.audience.level, s.profile.audience.country].filter(Boolean).join(', ') || 'Not set'}</span></div>
+      <div className="kv"><span>Language</span><span className="muted">{LANG[s.profile.baseLanguage] ?? s.profile.baseLanguage}</span></div>
+      <div className="kv"><span className="two">Folder<span className="muted">A git repository: instructions, scripts and choices are saved there, renders are not</span></span><span className="muted" style={{overflowWrap: 'anywhere'}}>{s.root}</span></div>
+    </section>
+  );
+}
+
+/**
+ * YouTube sign-in, from the studio computer or a phone. No OAuth client yet: the one-time Google steps and an upload
+ * for the client JSON. Then Sign in opens Google; on the studio computer it comes back by itself, on a phone the last
+ * page does not load and its address is pasted here.
+ */
+function YouTubeRow({channel, y, remote, onChange}: {channel: string; y: ChannelSettings['youtube']; remote: boolean; onChange: () => void}) {
+  const {toast} = useStudio();
+  const [waiting, setWaiting] = useState(false);
+  const [pasted, setPasted] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (!waiting || y.connected) return; const t = setInterval(onChange, 3000); return () => clearInterval(t); }, [waiting, y.connected, onChange]);
+  useEffect(() => { if (y.connected) setWaiting(false); }, [y.connected]);
+  const status = y.connected ? `Connected${y.channelTitle ? ` · ${y.channelTitle}` : ''}` : y.client ? 'Not signed in' : 'Needs a one-time Google setup';
+  const upload = async (f: File | undefined) => {
+    if (!f) return;
+    try { await api.youtubeClient(channel, await f.text()); toast('Google client saved on the studio computer'); onChange(); } catch (e) { toast(errText(e), true); }
+  };
+  const signIn = async () => {
+    // open the tab first (a phone blocks a pop-up opened after an await), then point it at Google
+    const tab = window.open('about:blank', '_blank');
+    try { const {url} = await api.youtubeLogin(channel); if (tab) tab.location.href = url; else location.href = url; setWaiting(true); }
+    catch (e) { tab?.close(); toast(errText(e), true); }
+  };
+  const finish = async () => {
+    setBusy(true);
+    try { const r = await api.youtubeFinish(channel, pasted); toast(`Signed in: ${r.channelTitle}`); setPasted(''); setWaiting(false); onChange(); }
+    catch (e) { toast(errText(e), true); } finally { setBusy(false); }
+  };
+  return (
+    <div className="group" style={{gap: 10, padding: '12px 0', borderBottom: '1px solid var(--line)'}}>
+      <div className="kv" style={{border: 'none', padding: 0}}><span>YouTube account</span><span className="muted">{status}</span></div>
+      {!y.client ? (
+        <>
+          <ol className="muted" style={{fontSize: 13, lineHeight: 1.6, margin: 0, paddingLeft: 18, overflowWrap: 'anywhere'}}>
+            <li>Open the <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">Google Cloud console</a> and make a new project.</li>
+            <li>Enable <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noreferrer">YouTube Data API v3</a> , <a href="https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com" target="_blank" rel="noreferrer">YouTube Analytics API</a> and <a href="https://console.cloud.google.com/apis/library/youtubereporting.googleapis.com" target="_blank" rel="noreferrer">YouTube Reporting API</a> (impressions and click rate).</li>
+            <li><a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noreferrer">Google Auth Platform</a>: External, add your Google account as a test user, then press <b>Publish app</b> (In production). Left in Testing, the sign-in expires every 7 days.</li>
+            <li><a href="https://console.cloud.google.com/auth/clients/create" target="_blank" rel="noreferrer">Create a client</a> of type Desktop app and download its JSON.</li>
+            <li>Upload that file here.</li>
+          </ol>
+          <label className="btn sm inv" style={{alignSelf: 'flex-start', cursor: 'pointer'}}>Upload client JSON<input type="file" accept=".json,application/json" hidden onChange={(e) => void upload(e.target.files?.[0])} /></label>
+        </>
+      ) : (
+        <>
+          <div className="row" style={{gap: 10, flexWrap: 'wrap'}}>
+            <button className={`btn sm${y.connected ? '' : ' inv'}`} onClick={() => void signIn()}>{y.connected ? 'Sign in again' : 'Sign in to YouTube'}</button>
+            <span className="muted" style={{fontSize: 13}}>Pick the Google account that owns the channel.</span>
+          </div>
+          {waiting && !y.connected ? (
+            <div className="group" style={{gap: 8}}>
+              <span className="muted" style={{fontSize: 13, lineHeight: 1.5}}>
+                {remote ? 'After you allow access, Google ends on a page that does not load (it points at the studio computer). Copy that page\'s address and paste it here.'
+                  : 'Finish in the Google tab: it comes back here by itself. If it ends on a page that does not load, paste that page\'s address here.'}
+              </span>
+              <div className="row" style={{gap: 8, flexWrap: 'wrap'}}>
+                <input className="input" style={{flex: '1 1 240px', minWidth: 0}} placeholder="http://127.0.0.1:…/youtube/callback?state=…&code=…" value={pasted} onChange={(e) => setPasted(e.target.value)} aria-label="Address of the page Google ended on" />
+                <button className="btn sm inv" disabled={!pasted.trim() || busy} onClick={() => void finish()}>{busy ? 'Signing in…' : 'Finish sign-in'}</button>
+              </div>
+            </div>
+          ) : null}
+          <span className="muted" style={{fontSize: 12, lineHeight: 1.5}}>Sign-in stops working after a week? Your Google app is still in Testing: open <a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noreferrer">Google Auth Platform › Audience</a>, press Publish app, then sign in again here. Google shows an "unverified app" warning for your own app: choose Advanced › Continue.</span>
+          <label className="muted" style={{fontSize: 12, cursor: 'pointer', alignSelf: 'flex-start'}}>Replace the Google client<input type="file" accept=".json,application/json" hidden onChange={(e) => void upload(e.target.files?.[0])} /></label>
+        </>
+      )}
+    </div>
+  );
+}

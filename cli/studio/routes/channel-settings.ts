@@ -2,9 +2,12 @@
 import {createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {basename, join, relative} from 'node:path';
 import {agentStatus} from '../../../src/agents/setup';
+import {platformLibrary} from '../../../src/library/library';
 import type {ChannelProfile, Models} from '../../../src/studio/api-types';
 import {channelMaterial, claudeOnce, instructionsPrompt, markdownFrom} from '../../../src/studio/onboard';
 import {KEY_CATALOGUE, keyStatus, readModels, readProfile, setChannelKey, writeModels, writeProfile} from '../../../src/studio/profile';
+import {choiceProblems} from '../../../src/templates/choices';
+import {readTemplate} from '../../../src/templates/templates';
 import {clientFile, loadClient, loadToken} from '../../../src/youtube/auth';
 import {accountFor} from '../../youtube-session';
 import {claudeNow, claudeRun, LEAD_RE, runnerFor} from '../agents';
@@ -13,7 +16,7 @@ import {readJson} from '../files';
 import {HttpError, readBody, send} from '../http';
 import {tools} from '../jobs';
 import {styleSpecs} from '../styles';
-import {CHANNEL_JOBS, WS_DIR} from '../workspace';
+import {CHANNEL_JOBS, PLATFORM, WS_DIR} from '../workspace';
 import {needYoutube} from '../youtube-login';
 import type {ChannelRequest, Route} from './table';
 
@@ -48,7 +51,7 @@ export const channelSettingsRoutes: Route<ChannelRequest>[] = [
     return false;
   }},
   {path: 'models', handle: async ({req, res, parts, root}) => {
-    // Setup's Test button: one tiny ask on the model a job would use, so a sign-in or quota problem shows before a video.
+    // Settings' Test button: one tiny ask on the model a job would use, so a sign-in or quota problem shows before a video.
     if (parts[4] === 'test' && req.method === 'POST') {
       const value = String((await readBody(req)).value ?? '').trim();
       if (!LEAD_RE.test(value)) throw new HttpError(400, 'value: a model such as opus, codex:gpt-6.2 or agy');
@@ -66,6 +69,11 @@ export const channelSettingsRoutes: Route<ChannelRequest>[] = [
         const st = styleSpecs().get(id);
         if (!st) throw new HttpError(400, `no style ${id}`);
         if (use === 'video' ? !st.uses.includes('video') : !st.uses.some((u) => u !== 'video')) throw new HttpError(400, `${st.title} is made for ${st.uses.join(' and ')} use, not as a ${use === 'video' ? 'main' : 'guest'} style`);
+      }
+      if (b.defaults) {
+        const {template, ...rest} = b.defaults, bad = choiceProblems(rest, platformLibrary(PLATFORM, root));
+        if (template && !readTemplate(WS_DIR, template, PLATFORM)) bad.push(`no template ${template}`);
+        if (bad.length) throw new HttpError(400, bad.join('; '));
       }
       const problems = writeModels(root, b);
       if (problems.length) throw new HttpError(400, problems.join('; '));

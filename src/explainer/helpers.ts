@@ -1,5 +1,5 @@
 /**
- * The lead's helpers: research, story and critic, each on the agent Setup names for it (channel.yaml explainer.research
+ * The lead's helpers: research, story and critic, each on the agent Settings names for it (channel.yaml explainer.research
  * / story / critic). Any lead calls them the same way, `vp helper <job> <slug> "<ask>"`, and gets the answer as text;
  * helpers only read (research also searches the web), the lead writes the files. Browser-safe: prompt text only.
  */

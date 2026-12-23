@@ -19,7 +19,7 @@ export const TEST_TOPIC = 'Why a metal spoon feels colder than a wooden spoon in
 export const testBrief = (topic: string) => `${topic}. A 25 second video: 4 or 5 short shots, about 60 words in all.`;
 export const TEST_NOTES = 'This is a test of the studio, nobody will publish it. Voice: the free draft voice (this Mac) only. Soundtrack: none. At most 2 painted images; no 3D. Build the final video. After the review: no audit, 1 thumbnail is enough, then show the publish card. Then cut one Short (the whole video may be it) and stop.';
 
-/** `claude` = the plan's default model; anything else is a model value as Setup writes it ("codex", "agy", "codex:<model>"). */
+/** `claude` = the plan's default model; anything else is a model value as Settings writes it ("codex", "agy", "codex:<model>"). */
 export const testLeads = (list = 'claude,codex,agy') => [...new Set(list.split(',').map((s) => s.trim()).filter(Boolean))].map((name) => ({name, lead: name === 'claude' ? 'account' : name}));
 
 type Card = Extract<ChatBlock, {kind: 'pick'}>;

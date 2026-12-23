@@ -119,7 +119,7 @@ const holdWorkspaceFiles = async (channel: string, files: Record<string, string>
  * Variables that make an engine bill an API key or a cloud account instead of the owner's signed-in plan (Claude Code
  * prefers ANTHROPIC_API_KEY over the claude.ai login in -p mode; Bedrock/Vertex switches route to AWS/Google billing).
  * Removed from every engine run, per company, unless the studio's own opt-in for that company is set: the same
- * STUDIO_*_API_KEY=1 flags video-platform uses (Setup's "Plan or API key").
+ * STUDIO_*_API_KEY=1 flags video-platform uses (Settings' "Plan or API key").
  */
 export const PAID_ROUTES: {flag: string; vars: string[]}[] = [
   {flag: 'STUDIO_CLAUDE_API_KEY', vars: ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX']},

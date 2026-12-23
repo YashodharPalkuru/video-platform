@@ -48,7 +48,7 @@ export function Composer({placeholder, onSend, busy, onStop, model, about, onCle
           </div>
         ) : d.transcribing ? (
           <div className="rec-bar" aria-live="polite"><span className="rec-dot busy" /><span className="mono sm rec-time">Transcribing on your computer…</span></div>
-        ) : model ? <span className="pill" title="Change in Setup › Models">{model}</span> : <span />}
+        ) : model ? <span className="pill" title="Change in Settings › Models">{model}</span> : <span />}
         <div className="composer-r">
           {d.listening ? (
             <>

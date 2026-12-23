@@ -1,5 +1,5 @@
 /**
- * Channel onboarding with the owner's agent (Claude unless Setup names another): the owner talks about the channel (typed or dictated), Claude drafts its name,
+ * Channel onboarding with the owner's agent (Claude unless Settings names another): the owner talks about the channel (typed or dictated), Claude drafts its name,
  * audience and instructions; example videos become style guides (style/<id>/style.md); the instructions can be
  * rewritten from the brief, the style guides and the owner's YouTube channel. Claude runs read-only, once per ask,
  * on the owner's Claude plan, and only returns text: the studio writes the files.
@@ -14,7 +14,7 @@ import {stopTree} from '../host/os';
 import {recordRun} from './run-trace';
 
 /**
- * Which agent answers a one-off job, and how to start it. `model` is a Setup value: "opus" (Claude), "codex:gpt-6.2",
+ * Which agent answers a one-off job, and how to start it. `model` is a Settings value: "opus" (Claude), "codex:gpt-6.2",
  * "agy" (that agent's own default). `bin` is Claude's binary; other agents come from `binFor` (default: agentBin).
  */
 export type AgentRunner = {bin: string; promptsFlag?: boolean; model?: string; binFor?: (id: AgentId) => string;

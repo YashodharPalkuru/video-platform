@@ -28,9 +28,9 @@ channel repo for the video-performance skill. Both use **your own** Google OAuth
 5. In the channel repo: `npx vp youtube login`. The browser opens; pick the account that owns the channel.
    Add the printed `youtube.channelId` to `channel.yaml`: from then on publish and analytics refuse any other channel.
 
-From the studio (any device, a phone too): Setup › YouTube account lists these steps, takes the client JSON as an upload,
+From the studio (any device, a phone too): Settings › Profile lists these steps, takes the client JSON as an upload,
 and has **Sign in to YouTube**. Google's last page is the studio's own loopback address: on the studio computer it
-finishes by itself; on a phone that page does not load, so copy its address and paste it into Setup.
+finishes by itself; on a phone that page does not load, so copy its address and paste it into Settings.
 
 Tokens: `~/.config/video-platform/youtube/tokens/<account>.json` (mode 600). `<account>` = `channel.yaml youtube.account`,
 else the handle. `VP_CONFIG_DIR` moves the whole folder. Scopes: publish = `youtube.force-ssl` (upload, thumbnail,

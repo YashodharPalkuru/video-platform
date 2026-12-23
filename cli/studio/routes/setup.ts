@@ -1,4 +1,4 @@
-/** Setup: accounts, checks, storage, the microphone, and the studio itself. */
+/** Settings: accounts, checks, storage, the microphone, and the studio itself. */
 import {spawnSync} from 'node:child_process';
 import {chmodSync, existsSync, mkdirSync, writeFileSync} from 'node:fs';
 import {dirname, isAbsolute, join} from 'node:path';
@@ -20,7 +20,7 @@ import type {Request, Route} from './table';
 
 export const setupRoutes: Route<Request>[] = [
   {path: 'storage', handle: async ({req, res, client}) => {
-    // Setup › Storage: where finished videos' renders go, and each video's share of this computer's disk.
+    // Settings › This computer: where finished videos' renders go, and each video's share of this computer's disk.
     if (req.method === 'GET') return send(res, 200, storageView());
     if (req.method === 'PUT') {
       if (client.remote) throw new HttpError(403, 'the archive place is set on the studio computer');
@@ -71,7 +71,7 @@ export const setupRoutes: Route<Request>[] = [
     return false;
   }},
   {path: 'claude-login', handle: async ({req, res}) => {
-    // Sign in to Claude from Setup: Claude Code's own sign-in, in a Terminal window on the studio computer (it opens the
+    // Sign in to Claude from Settings: Claude Code's own sign-in, in a Terminal window on the studio computer (it opens the
     // browser there). The page then checks again until it is signed in.
     if (req.method === 'POST') {
       const st = claudeNow(true);
@@ -80,7 +80,7 @@ export const setupRoutes: Route<Request>[] = [
       if (hostOs() !== 'darwin') throw new HttpError(409, `On the studio computer, run in a terminal: "${st.bin}" auth login`);
       const f = join(WS_DIR, '.studio', 'claude-sign-in.command');
       mkdirSync(dirname(f), {recursive: true});
-      writeFileSync(f, `#!/bin/sh\n# Made by the studio's Setup: Claude Code's own sign-in (your Claude plan).\nclear\necho "Signing in to Claude for the studio. A browser opens: sign in, then come back to the studio."\n"${st.bin}" auth login\necho\necho "Done. You can close this window."\n`);
+      writeFileSync(f, `#!/bin/sh\n# Made by the studio's Settings: Claude Code's own sign-in (your Claude plan).\nclear\necho "Signing in to Claude for the studio. A browser opens: sign in, then come back to the studio."\n"${st.bin}" auth login\necho\necho "Done. You can close this window."\n`);
       chmodSync(f, 0o755);
       spawnSync('open', ['-a', 'Terminal', f]);
       return send(res, 200, {ok: true, opened: true});

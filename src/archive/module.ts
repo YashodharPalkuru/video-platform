@@ -4,7 +4,7 @@ import {defineModule} from '../platform-module';
 export default defineModule({
   id: 'archive',
   title: 'Archive',
-  where: '`src/archive/`, `vp archive`, Setup › Storage in the studio',
+  where: '`src/archive/`, `vp archive`, Settings › This computer in the studio',
   order: 67,
   summary: 'a finished video\'s renders (what git ignores, and out/<slug>) move to a drive, each file checked before the original goes; music and voice stay and get a copy there; videos/<slug>/archived.json says where; Bring back copies them home',
   commands: [

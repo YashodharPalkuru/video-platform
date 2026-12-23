@@ -1,5 +1,5 @@
 /**
- * The models Setup offers per provider, with a plain note and the API price where one is known (src/agents/prices.ts).
+ * The models Settings offers per provider, with a plain note and the API price where one is known (src/agents/prices.ts).
  * A saved value is "<agent>:<id>" ("opus" alone for Claude); "default" lets the provider pick (your plan's default).
  * Browser-safe. Checked 21 Dec 2026:
  *   Claude      Claude Code aliases, Claude Code 2.1.354 or later (opus = Opus 5.6, sonnet = Sonnet 5.6, haiku = Haiku 5.5,
@@ -40,7 +40,7 @@ export const CATALOGUE: CatalogueModel[] = [
   m('agy', 'default', 'Your default', 'balanced', 'The model Antigravity picks for your plan'),
 ];
 
-/** The model Setup picks first when a job moves to a company: the one each company recommends for this work. */
+/** The model Settings picks first when a job moves to a company: the one each company recommends for this work. */
 export const FIRST_PICK: Record<Provider, string> = {claude: 'opus', codex: 'gpt-6.2-sol', agy: 'gemini-4-hydrogen'};
 
 /** "codex:gpt-6.2-sol" -> provider + model id; "opus" -> claude/opus; "codex" -> codex/default. */

@@ -39,7 +39,7 @@ export function paint(c: VideoContext, rel: string, subject: string, refs: strin
   // agy exits 0 even when the image quota is spent: the file is the only proof.
   if (!existsSync(out) || statSync(out).mtimeMs <= before) {
     const tail = (r.stderr || r.stdout || '').trim().split('\n').slice(-2).join(' ');
-    throw new Error(`no image came back (${gemini ? 'agy' : 'codex'} exit ${r.status})${/RESOURCE_EXHAUSTED|429/.test(tail) ? ': the Google image quota is used up for now (it resets in a few hours); switch Images to ChatGPT in Setup' : `: ${tail}`}`);
+    throw new Error(`no image came back (${gemini ? 'agy' : 'codex'} exit ${r.status})${/RESOURCE_EXHAUSTED|429/.test(tail) ? ': the Google image quota is used up for now (it resets in a few hours); switch Images to ChatGPT in Settings' : `: ${tail}`}`);
   }
   appendCostEntry(ledger, {at: new Date().toISOString(), provider: gemini ? 'google-plan' : 'chatgpt-plan', kind: 'image', slug, scene: rel, usd: 0, seconds: Math.round((Date.now() - t0) / 1000), note: gemini ? 'Google plan via Antigravity' : 'ChatGPT plan via Codex'});
   console.log(`✓ ${rel} (${Math.round((Date.now() - t0) / 1000)} s)`);

@@ -11,6 +11,7 @@
  *   contains "RUNDRAFT" -> hands a draft build to the studio (a run block)
  *   an auditor's brief (--output-format text) -> a plain report with a scores block (round 1 scores 6, later rounds 8)
  *   "Read every report" (an audit round ended) -> fixes, then a run block build
+ *   "Choose how to make one" (vp explainer fit) -> a suggestion in JSON
  *   otherwise         -> a short answer with a review pick card (3 options, b recommended)
  */
 import {appendFileSync} from 'node:fs';
@@ -81,6 +82,7 @@ if (/^CHANNEL_DRAFT/.test(prompt)) await done('Here it is.\n```json\n' + JSON.st
 if (/^INSTRUCTIONS_DRAFT/.test(prompt)) await done('```markdown\n## Who it is for\nRewritten from ' + (/<style_guide/.test(prompt) ? 'the style guides' : 'the brief') + '.\n```');
 if (/^VIDEO_NAME/.test(prompt)) { const m = /first message: """([\s\S]*?)"""/.exec(prompt)?.[1].replace(/\s+/g, ' ').trim() ?? 'x'; await done(JSON.stringify({title: `Named: ${m}`, slug: `named ${m}`})); }
 if (/^STYLE_GUIDE/.test(prompt)) await done('```markdown\n## At a glance\nA fake study of the example.\n\n## Do this on our channel\n- Open on the object.\n```');
+if (/^Choose how to make one/.test(prompt)) await done(JSON.stringify({template: {id: 'big-question', why: 'It asks one question and builds up to the answer.'}, format: {id: 'explainer', why: 'One idea, explained step by step.'}, style: {id: 'line-art', why: 'Clean drawings show how the parts push on each other.'}, host: {id: 'voice-only', why: 'The drawings carry it; nobody has to be on screen.'}, guests: [{id: 'chart-story', why: 'The one moment with numbers.'}]}));
 if (/Read every report/.test(prompt)) await done('Moving the label up in shot 3.\n```run\n{"tool": "build"}\n```');
 if (/RUNDRAFT/.test(prompt)) await done('Building a draft for you.\n```run\n{"tool": "draft"}\n```');
 const pick = {step: 'review', question: 'What should change?', options: [

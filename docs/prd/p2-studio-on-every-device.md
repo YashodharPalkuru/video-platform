@@ -12,7 +12,7 @@ takes setup that only works in some places:
 - **Wi-Fi (`--lan`):** the phone must be on the same network. You pair by QR code over plain http, so it is for home only.
 - **Tailscale (`--remote`):** works anywhere, but Tailscale has to be installed and signed in on both devices.
 - **YouTube sign-in:** Google sends you back to the studio computer's loopback address. On a phone, you copy the
-  address of the page that fails to load and paste it into Setup.
+  address of the page that fails to load and paste it into Settings.
 - **Which computer:** no way to choose. You open one address, and that address is one computer.
 
 The owner wants to open one web address on any device and keep working.

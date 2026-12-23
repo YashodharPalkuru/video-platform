@@ -1,6 +1,6 @@
 # Coding agents: Claude, OpenAI Codex, Gemini
 
-Every studio job can run on any of four coding-agent CLIs, **the lead (the studio chat) included**: Setup › Models picks
+Every studio job can run on any of four coding-agent CLIs, **the lead (the studio chat) included**: Settings › Models picks
 one per job (lead, research, story, critic, quick asks, images), or one model for everything. A video keeps the lead it
 started with (one agent, one session, resumed with that agent's own flag); new videos take the channel's lead, or one
 picked on the New video form. Differences the studio absorbs:
@@ -8,7 +8,7 @@ picked on the New video form. Differences the studio absorbs:
 | | Claude | Codex / Antigravity / Gemini CLI |
 |---|---|---|
 | A message while the lead works | joins its answer (stdin) | waits in the chat and goes when it finishes |
-| Helpers (research, story, critic) | `vp helper <job>` on Setup's model for that job | same |
+| Helpers (research, story, critic) | `vp helper <job>` on Settings' model for that job | same |
 | Paid or outward steps | refused by vp in any agent run (`VP_AGENT_RUN`), plus Claude's deny list | refused by vp in any agent run |
 | A run that prints nothing for 20 min | (exempt: a long vp command is quiet) | stopped, with the reason in the chat |
 | An empty answer | shown as failed, with the reason | same (e.g. Antigravity blocked a command) |

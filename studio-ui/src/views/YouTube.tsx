@@ -6,6 +6,7 @@
 import {Fragment, useCallback, useEffect, useMemo, useState} from 'react';
 import {type ShortLinkItem, api, type Quota, type ReleaseRow, type YtChannel, type YtItem, type YtListed, type YtPlaylist, type YtThread} from '../api';
 import {errText, useStudio} from '../App';
+import {PageHead, Tabs} from '../parts/Page';
 import {href} from '../route';
 import {count} from '../format';
 import {Icon} from '../icons';
@@ -55,19 +56,13 @@ export function YouTubePage({channel, tab}: {channel: string; tab?: string}) {
   useEffect(() => { title('YouTube'); }, [title]);
   useEffect(() => { api.yt.quota(channel).then(setQ, () => setQ(null)); }, [channel, tab]);
   useEffect(() => { if (t !== 'todo') api.yt.todo(channel).then((x) => setN(x.count), () => setN(null)); }, [channel, t]);
-  const tabLink = (id: string, label: React.ReactNode, on: boolean) =>
-    <a key={id} href={href({page: 'youtube', channel, slug: id})} aria-current={on ? 'page' : undefined}>{label}</a>;
   return (
     <WatchHost channel={channel}>
     <main className="page wide">
-      <div className="group">
-        <h1>YouTube</h1>
-      </div>
-      <nav className="yt-tabs" aria-label="YouTube">
-        {tabLink('todo', <>To do{n ? <span className="yt-count">{n}</span> : null}</>, t === 'todo')}
-        {tabLink('dashboard', 'Dashboard', t === 'dashboard')}
-        {MORE.map((x) => tabLink(x.id, x.label, t === 'more' && x.id === (more ?? 'releases')))}
-      </nav>
+      <PageHead title="YouTube" />
+      <Tabs label="YouTube" on={t === 'more' ? more ?? 'releases' : t} tabs={[
+        {id: 'todo', name: <>To do{n ? <span className="yt-count">{n}</span> : null}</>}, {id: 'dashboard', name: 'Dashboard'}, ...MORE.map((x) => ({id: x.id as string, name: x.label})),
+      ].map((x) => ({...x, to: href({page: 'youtube', channel, slug: x.id})}))} />
       {t === 'todo' ? <ToDoView channel={channel} onCount={setN} />
         : video ? <VideoNumbers channel={channel} slug={video} />
         : t === 'dashboard' ? <Dashboard channel={channel} />

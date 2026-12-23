@@ -3,7 +3,7 @@
  * recording into text with Whisper (whisper.cpp, POST /api/transcribe). No audio goes to Google or Apple.
  *
  * Recording needs a secure page (https, or the studio computer itself): over the plain-http Wi-Fi link the mic
- * explains how to use the phone keyboard's mic instead. The language is kept in this browser (Setup).
+ * explains how to use the phone keyboard's mic instead. The language is kept in this browser (Settings).
  */
 import {useCallback, useEffect, useRef, useState} from 'react';
 
@@ -66,7 +66,7 @@ export function useDictation(onText: (text: string) => void) {
     setError(null);
     if (!speechUsable()) { setError(NO_SPEECH_HINT); return; }
     const ready = await dictationReady();
-    if (!ready.ready) { setError(`Dictation is not set up on the studio computer yet. ${ready.fix ?? ''} ${ready.command ?? ''} (Setup lists it.)`.trim()); readyP = null; return; }
+    if (!ready.ready) { setError(`Dictation is not set up on the studio computer yet. ${ready.fix ?? ''} ${ready.command ?? ''} (Settings, This computer lists it.)`.trim()); readyP = null; return; }
     let stream: MediaStream;
     try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}); } catch (e) { setError(micError(e)); return; }
     const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find((m) => MediaRecorder.isTypeSupported?.(m));

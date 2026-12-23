@@ -39,13 +39,13 @@ export function NewChannel() {
     try {
       const r = await api.createChannel({name: name.trim(), handle: handle.trim() ? (handle.trim().startsWith('@') ? handle.trim() : `@${handle.trim()}`) : undefined,
         niche: niche.trim() || undefined, level: level.trim() || undefined, country: country.trim() || undefined, instructions: instructions.trim() || undefined, brief: brief.trim() || undefined});
-      // Example videos are studied in the background (its Channel settings page shows them); the channel is usable at once.
+      // Example videos are studied in the background (its Instructions settings shows them); the channel is usable at once.
       for (const u of links) await api.studyVideo(r.id, u).catch((e) => toast(errText(e), true));
       for (const f of files) { toast(`Uploading ${f.name}…`); await api.uploadStyleVideo(r.id, f).catch((e) => toast(errText(e), true)); }
       const n = links.length + files.length;
-      toast(n ? `${name} is ready. Claude is studying ${n === 1 ? 'the example video' : `${n} example videos`} (Channel settings shows them).` : `${name} is ready`);
+      toast(n ? `${name} is ready. Claude is studying ${n === 1 ? 'the example video' : `${n} example videos`} (Settings, Instructions shows them).` : `${name} is ready`);
       reload();
-      go(n ? {page: 'channel', channel: r.id} : {channel: r.id});
+      go(n ? {page: 'settings', section: 'instructions', channel: r.id} : {channel: r.id});
     } catch (e) { toast(errText(e), true); } finally { setBusy(false); }
   };
   const f = (id: string, label: string, v: string, set: (x: string) => void, ph?: string) => (

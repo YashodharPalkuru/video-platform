@@ -19,7 +19,8 @@ import {redoAfter} from '../../../src/explainer/progress';
 import {go, href, useRoute} from '../route';
 import {PanelSheet} from '../parts/Panel';
 import {ImagesBoard} from '../parts/ImagesBoard';
-import {VideoTemplateBox} from '../parts/Decides';
+import {FitStrip, SetupPanel, useSetup} from '../parts/SetupPanel';
+import {choiceTitles} from '../../../src/templates/choices';
 import {ShotStylePicks} from '../parts/StylePicks';
 import type {PanelRef} from '../../../src/studio/api-types';
 
@@ -57,6 +58,14 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
     const r = railRef.current, b = r?.querySelector<HTMLElement>('.step[aria-current]');
     if (r && b && r.scrollWidth > r.clientWidth) r.scrollLeft = b.offsetLeft - (r.clientWidth - b.offsetWidth) / 2;
   }, [nowStep]);
+  const setup = useSetup(channel, slug, v?.updated);
+  // A video that just started opens on its set-up, where there is room for it beside the chat (studio.css: 1600 px).
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!v || !setup.s || opened.current) return;
+    opened.current = true;
+    if (matchMedia('(min-width: 1600px)').matches && v.chat.messages.length <= 4 && v.steps.every((x) => x.id === 'topic' || x.state !== 'done' || x.skip)) setSel('setup');
+  }, [v, setup.s]);
   const end = useRef<HTMLDivElement>(null);
   const seen = useRef(0);
   const load = useCallback(() => api.video(channel, slug).then((x) => { setV(x); setErr(null); title(x.title); }, (e) => setErr(errText(e))), [channel, slug, title]);
@@ -94,6 +103,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
   const round = v.chat.messages.filter((m) => m.round).length + 1;
   // Steps behind the current one: the bar and "Step N of M" agree.
   const done = (() => { const k = v.steps.findIndex((x) => x.state !== 'done' || x.stale); return k < 0 ? v.steps.length : k; })();
+  const shotsMade = v.steps.find((x) => x.id === 'shots')?.state === 'done';
   const comment = (t: string) => { setAbout(t); setTimeout(() => document.getElementById('msg')?.focus(), 50); };
 
   return (
@@ -102,6 +112,10 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
         <div className="rail-title">{v.title}</div>
         <div className="head"><span className="mono">Progress</span>{round > 1 ? <span className="mono sm round-n">Round {round}</span> : null}</div>
         <div className="progress" role="progressbar" aria-label="Steps done" aria-valuemin={0} aria-valuemax={v.steps.length} aria-valuenow={done}><span style={{width: `${Math.round(done / v.steps.length * 100)}%`}} /></div>
+        <button className={`step set-up${sel === 'setup' ? ' sel' : ''}`} aria-expanded={sel === 'setup'} onClick={() => setSel(sel === 'setup' ? null : 'setup')}>
+          <span className="n"><Icon name="gear" size={13} /></span>
+          <span className="t"><div><span className="name">Set-up</span></div><span className="d">{setup.s && setup.lib ? setup.s.template?.title ?? choiceTitles(setup.s.choices, setup.lib).filter((x) => x.key === 'format' || x.key === 'style').map((x) => x.title).join(', ') : 'What it is made with'}</span></span>
+        </button>
         {v.steps.map((s, i) => {
           // A step not reached yet has nothing to show: locked until the one before it is done.
           const locked = s.state === 'later' && !s.stale;
@@ -144,6 +158,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
           {(() => { const im = v.steps.find((x) => x.id === 'images'); return im?.state === 'now' && /review them/.test(im.detail ?? '') ? (
             <div className="board-cta"><span>The images are ready. Look through them shot by shot before the build.</span>
               <button className="btn inv sm" onClick={() => setBoard(true)}>Review the images</button></div>) : null; })()}
+          {shotsMade || sel === 'setup' ? null : <FitStrip slug={slug} setup={setup} onOpen={() => setSel('setup')} />}
           <Composer placeholder={v.busy ? (agentOf(lead) === 'claude' ? 'Claude is working. Your message joins its answer…' : `${modelName(lead)} is working. Your message waits, and goes when it finishes…`) : 'Message, or say what to change…'} onSend={send} busy={v.busy}
             onStop={() => void act(() => api.stop(channel, slug))} model={modelName(lead)} about={about} onClearAbout={() => setAbout(undefined)} value={draft} onValue={setDraft} />
         </div>
@@ -151,7 +166,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
 
       <Grip label="Resize the details" value={laneW} min={LANE_MIN} max={LANE_MAX} reset={LANE_DEFAULT} set={(w) => setLaneW(clampLane(w))} dir={wide ? 1 : -1} className="lane-grip" />
       {sel ? <div className="sheet-scrim" onClick={() => setSel(null)} aria-hidden="true" /> : null}
-      {sel ? <StepPanel key={sel} v={v} channel={channel} slug={slug} step={sel} file={(p) => api.file(channel, p, v.updated)} zoom={setZoom} onClose={() => setSel(null)}
+      {sel === 'setup' ? <SetupPanel channel={channel} slug={slug} setup={setup} shotsMade={shotsMade} onClose={() => setSel(null)} onSaved={() => void act(async () => undefined)} /> : sel ? <StepPanel key={sel} v={v} channel={channel} slug={slug} step={sel} file={(p) => api.file(channel, p, v.updated)} zoom={setZoom} onClose={() => setSel(null)}
         onKeep={() => act(async () => { await api.keepStep(channel, slug, sel); })}
         onRedo={() => act(async () => { await api.redoStep(channel, slug, sel); setSel(null); })}
         onVoice={() => act(async () => { await api.tool(channel, slug, 'voice'); })} onBoard={() => setBoard(true)}
@@ -579,7 +594,6 @@ function logTail(j: ToolJob) {
 function StepPanel({v, channel, slug, step, file, zoom, onClose, onKeep, onRedo, onVoice, onBoard, act, comment, openPanel}: {v: VideoView; channel: string; slug: string; step: string; file: (p: string) => string;
   zoom: (u: string) => void; onClose: () => void; onKeep: () => Promise<void>; onRedo: () => Promise<void>; onVoice: () => Promise<void>; onBoard: () => void;
   act: (f: () => Promise<unknown>) => Promise<void>; comment: (t: string) => void; openPanel: (p: PanelRef) => void}) {
-  const {toast} = useStudio();
   const [d, setD] = useState<StepDetail | null>(null);
   const [ask, setAsk] = useState(false);
   const [compare, setCompare] = useState(false);
@@ -630,12 +644,10 @@ function StepPanel({v, channel, slug, step, file, zoom, onClose, onKeep, onRedo,
           {step === 'images' ? <button className="btn inv" onClick={onBoard}>Review the images, shot by shot</button> : null}
           {d.images?.length ? <div className="thumbs">{d.images.map((p) => <button key={p} className="pic" aria-label={`Open ${p}`} onClick={() => zoom(file(p))}><img src={file(p)} alt="" loading="lazy" /></button>)}</div> : null}
         </div>
-        {step === 'topic' ? <VideoTemplateBox key={slug} channel={channel} slug={slug} updated={v.updated} toast={toast} onSaved={() => void act(async () => undefined)} /> : null}
-        <div className="field"><span className="mono sm">Earlier versions</span>
-          {d.versions.length ? <ul className="versions">{d.versions.slice().reverse().map((x, k) => <li key={k}><s>{x.title}</s><span>{new Date(x.at).toLocaleString()}</span></li>)}</ul> : <span className="muted" style={{fontSize: 13}}>None yet</span>}
-        </div>
-        <div className="field"><span className="mono sm">Made from</span><span style={{fontSize: 13}}>{d.from.length ? d.from.join(', ') : 'Your brief'}</span>
-          <span className="mono sm" style={{marginTop: 6}}>Feeds</span><span style={{fontSize: 13}}>{d.feeds.length ? d.feeds.join(', ') : 'Nothing after it'}</span></div>
+        <details className="step-more"><summary>History and links{d.versions.length ? <span className="muted"> {d.versions.length} earlier version{d.versions.length === 1 ? '' : 's'}</span> : null}</summary>
+          {d.versions.length ? <ul className="versions">{d.versions.slice().reverse().map((x, k) => <li key={k}><s>{x.title}</s><span>{new Date(x.at).toLocaleString()}</span></li>)}</ul> : <span className="muted">No earlier versions</span>}
+          <span><span className="muted">Made from </span>{d.from.length ? d.from.join(', ') : 'your brief'}</span>
+          <span><span className="muted">Used by </span>{d.feeds.length ? d.feeds.join(', ') : 'nothing after it'}</span></details>
         {s.state !== 'later' || s.stale ? (ask ? (
           <div className="job failed">
             <b>Redo {s.name}?</b>
