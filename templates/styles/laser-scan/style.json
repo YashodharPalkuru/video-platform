@@ -207,14 +207,15 @@
       "composition": 8,
       "type": 7.5,
       "colour": 8,
-      "motion": 7
+      "motion": 7.5
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-21",
+    "at": "2026-12-23",
     "notes": [
       "Kit 0.17.0: real USGS elevation as points: photo-to-points, canopy-peel to the relief, condense, section-cut with a ridge-to-valley profile.",
-      "Fixed (design-studio #142): the summit reading sits on a plate top right, off the relief and the credit; credit 40 px and stroked; photo-to-points scans in brighter, larger points. Composition 7 to 8, type 7 to 7.5. Still: motion 7."
+      "Fixed (design-studio #142): the summit reading sits on a plate top right, off the relief and the credit; credit 40 px and stroked; photo-to-points scans in brighter, larger points. Composition 7 to 8, type 7 to 7.5. Still: motion 7.",
+      "design-studio #267 (kit 0.22.49): canopy-peel orbits (yaw -42 to -24) while the plane steps down; photo-to-points turns and pushes over the sheet before the crane and swings on the held oblique. Clips re-rendered. Motion 7 to 7.5. Still: type 7.5, and condense cuts its reading sub-line under long stress text."
     ]
   },
   "status": "draft"
