@@ -200,12 +200,12 @@
     "poster": "previews/imagery-dive.jpg"
   },
   "review": {
-    "score": 7.3,
+    "score": 7.4,
     "areas": {
       "finish": 7.5,
       "hero": 7.5,
       "composition": 7.5,
-      "type": 7,
+      "type": 7.5,
       "colour": 7.5,
       "motion": 7
     },
@@ -220,7 +220,8 @@
       "design-studio #167: zoom-to-site lands on real Sentinel-2 imagery of the site under the reticle instead of the drawn town. Hero 7 to 7.5, composition 6.5 to 7.",
       "design-studio #213 (kit 0.22.24), checked frame by frame from 291 km to landing: the real picture now sits on the ground at its true size and grows with the zoom (a sharp patch under the reticle at 291 km, an oval of streets at 47 km, full frame at landing), with the soft ground kept under it; the bare blue grid, the drawn town squares and the full-frame cross-fade are gone. Finish 7 to 7.5, motion 6.5 to 7. Still: the soft ground is green-brown noise beside a grey photo; range-line is still drawn ground, not imagery.",
       "design-studio #223 (kit 0.22.29), checked in the demo film (16.2 s, Hyderabad): when a real picture is given, the soft ground drains toward its grey as the zoom closes (full colour above 42,000 km, a fifth of it by 4,200 km), so the oval of real streets lands on ground of its own tone instead of green-brown noise. Colour 7 to 7.5. Still: range-line is drawn ground, not imagery; composition and type 7.",
-      "design-studio #237 (kit 0.22.35): in range-line the distance no longer stops at the far end half over the sea beside the end marker; once the line is drawn it settles beside the middle of the line, away from the place names, tied to it by a short tick like a dimension. Composition 7 to 7.5. Still: type and motion 7; range-line ground is drawn, not imagery."
+      "design-studio #237 (kit 0.22.35): in range-line the distance no longer stops at the far end half over the sea beside the end marker; once the line is drawn it settles beside the middle of the line, away from the place names, tied to it by a short tick like a dimension. Composition 7 to 7.5. Still: type and motion 7; range-line ground is drawn, not imagery.",
+      "design-studio #244 (kit 0.22.38): the HUD in all three scenes is set like an instrument panel (the name in bold tracked caps over a hairline, the reading and coordinates in a lighter weight) and range-line place names are tracked and stroked, so the eye reads name, then numbers. Type 7 to 7.5. Still: motion 7; range-line ground is drawn, not imagery."
     ]
   }
 }
