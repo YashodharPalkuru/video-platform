@@ -1,5 +1,17 @@
 /** Voice timing: where each shot's line falls in the voice (from ElevenLabs' character alignment). Pure (tested). */
 export type Alignment = {characters: string[]; character_start_times_seconds: number[]; character_end_times_seconds: number[]};
+export type Word = [word: string, start: number, end: number];
+/** The spoken words with their times. */
+export const words = (al: Alignment): Word[] => {
+  const out: Word[] = [];
+  let open = false;
+  al.characters.forEach((c, i) => {
+    if (/\s/.test(c)) { open = false; return; }
+    if (open) { const w = out.at(-1)!; w[0] += c; w[2] = al.character_end_times_seconds[i]; return; }
+    out.push([c, al.character_start_times_seconds[i], al.character_end_times_seconds[i]]); open = true;
+  });
+  return out;
+};
 const fail = (m: string): never => { throw new Error(m); };
 /** Each shot's start and end in the voice: its line found in the spoken characters, in order. */
 export function shotTimes(al: Alignment, shots: {id: string; line: string}[]): [string, number, number][] {

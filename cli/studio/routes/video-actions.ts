@@ -46,7 +46,7 @@ export const videoActionsRoutes: Route<VideoRequest>[] = [
         const cut = (readJson(at(root, f.cuts))?.cuts ?? []).find((x: {id: string}) => String(x.id) === id);
         if (!cut || !existsSync(at(root, f.short(id)))) throw new HttpError(404, 'no such Short (cut it first)');
         if (cut.uploaded) throw new HttpError(409, `Short ${id} is already on YouTube (${cut.uploaded})`);
-        const draftVoice = uploadBlocked(root, f);
+        const draftVoice = uploadBlocked(root, f, id);
         if (draftVoice) throw new HttpError(409, draftVoice);
         const shortRec = readJson(join(root, ch.paths.videos, slug, 'publish', `youtube-short-${id}.json`));
         if (Object.values(shortRec?.uploads ?? {}).some((u) => (u as {videoId?: string}).videoId)) throw new HttpError(409, `Short ${id} is already on YouTube`);

@@ -7,7 +7,7 @@ Called by `vp explainer build|sheet|shorts` (cli/explainer.ts), never by hand. N
   build.py endcard --dir VIDEO_DIR --in BUILT.mp4 --out OUT.mp4 [--music F] [--whoosh F] [--end-card S]
                                                          add the end card to a built video (its frames are reused)
   build.py sheet  --dir VIDEO_DIR --out SHEET.png          16 frames in a 4x4 grid, shot ids on them (a self-check)
-  build.py short  --dir VIDEO_DIR --cut ID --long LONG.mp4 --out SHORT.mp4   one vertical 1080x1920 cut
+  build.py short  --dir VIDEO_DIR --plan PLAN.json --out SHORT.mp4 [--music F]   one tall 1080x1920 Short (src/explainer/shorts.ts plans it)
 
 VIDEO_DIR holds shots.json (the spec, src/explainer/shots.ts), voice/shot-times.json and voice/alignment.json.
 Frames are drawn in Python and piped to ffmpeg as raw video, so nothing large is written to disk.
@@ -325,14 +325,15 @@ def said():
 # The host (host.json): a person laid over the shots. None = voice only, every frame as drawn.
 HOST = host_layer.load(D, W, H, FPS)
 
-def frame_at(T, cap=True, card=True, host=True):
+def frame_at(T, cap=True, card=True, host=True, until=None):
+    """The picture at T. until: the film leaves here, so a shot ending then hands over to nothing."""
     if card and END and T >= BODY: return end_card(T - BODY), shots[-1]
     k = next((i for i, (s, e) in enumerate(spans) if s <= T < e), len(spans) - 1)
     sh = shots[k]; s, e = spans[k]; t = T - s
     im = background(sh, t, e - s)
     if not sh.get('scene'): im = finish(im.convert('RGB'), int(T * FPS))
     kind = sh.get('join', 'cut'); d_join = JOIN_S.get(kind, 0)
-    joining = k + 1 < len(shots) and d_join and t > (e - s) - d_join
+    joining = k + 1 < len(shots) and d_join and t > (e - s) - d_join and (until is None or e < until - 0.2)
     if joining:
         nx = shots[k + 1]; n_im = background(nx, 0.0, spans[k + 1][1] - spans[k + 1][0])
         if not nx.get('scene'): n_im = finish(n_im.convert('RGB'), int(T * FPS))
@@ -470,9 +471,12 @@ def endcard():
     if r.returncode: sys.exit('ffmpeg failed while joining the end card')
     mix(silent, out)
 
-def mix(silent, out):
+def mix(silent, out, voice=None, total=None):
+    """Adds the sound. voice, total: a Short's own voice track and length (no end card, no whooshes)."""
+    TOTAL, END, marks = (total, 0, []) if voice else (globals()['TOTAL'], globals()['END'], list(zip(shots, spans)))
+    voice = voice or D + 'voice/voice.mp3'
     # sound: voice, a music bed ducked under it, a whoosh on the shots that ask for one, a limiter
-    ins = ['-i', silent, '-i', D + 'voice/voice.mp3']; fc = []; mix = ['[vo]']
+    ins = ['-i', silent, '-i', voice]; fc = []; mix = ['[vo]']
     music, whoosh = arg('music'), arg('whoosh')
     if music and os.path.exists(music):
         # the bed is looped inside the graph (aloop), never with -stream_loop: the studio's ffmpeg 6.0 writes the whole file
@@ -488,7 +492,7 @@ def mix(silent, out):
     else:
         fc.append(f'[1]apad=whole_dur={TOTAL:.2f}[vo]')
     if whoosh and os.path.exists(whoosh):
-        for j, (sh, (s, _)) in enumerate(zip(shots, spans)):
+        for j, (sh, (s, _)) in enumerate(marks):
             if not sh.get('whoosh'): continue
             idx = ins.count('-i')
             ins += ['-i', whoosh]; ms = int(max(0, s - 0.35) * 1000)
@@ -520,13 +524,15 @@ def previews():
         im.save(os.path.join(out, f"{sh['id']}.jpg"), quality=82)
     print('done', out, flush=True)
 
+# What the apps draw over a tall video (YouTube Shorts, Instagram Reels, LinkedIn): nothing to read above or below this.
+SAFE = (0.12, 0.75)
+FASTEST = 2  # a shot under a new line plays at most this fast (shortPlan keeps to it too)
+
 def short():
-    cuts = json.load(open(D + 'shorts/cuts.json'))['cuts']
-    cut = next((c for c in cuts if str(c['id']) == arg('cut')), None)
-    if not cut: sys.exit(f"no cut {arg('cut')} in shorts/cuts.json")
-    a, b = cut['from'], cut['to']; VW, VH = 1080, 1920
-    groups = spoken([w for w in words() if a <= w[1] < b])
-    # focus: one x (0-1) for the whole cut, or keyframes [[seconds into the cut, x], ...]: the crop pans smoothly between them
+    """One Short from its plan: stretches of the video played one after another, with their own words and sound."""
+    plan = json.load(open(arg('plan'))); cut = plan['cut']; VW, VH = 1080, 1920
+    groups = spoken([tuple(w) for w in plan['words']]); total = plan['seconds']
+    # focus: one x (0-1) for the whole Short, or keyframes [[seconds into it, x], ...]: the crop pans smoothly between them
     fk = cut.get('focus', 0.5)
     keys = sorted([(float(k[0]), float(k[1])) for k in fk]) if isinstance(fk, list) else [(0.0, float(fk))]
     def fx_at(t):
@@ -536,42 +542,53 @@ def short():
                 u = (t - t0) / max(t1 - t0, 1e-6); u = u * u * (3 - 2 * u)
                 return x0 + (x1 - x0) * u
         return keys[-1][1]
-    # frame "fit": the whole picture (or "box": [x, y, w, h] of it) across the full width, on a plain background
-    # ("bg": [r, g, b]); the hook stays above it for the whole cut and the captions sit below it. Default "crop".
-    fit = cut.get('frame') == 'fit'
-    if fit:
-        bx, by, bw, bh = cut.get('box', [0, 0, W, H])
-        ph = round(VW * bh / bw); py = round((VH - ph) / 2)
-        bg = tuple(cut.get('bg', [14, 20, 36])) + (255,)
-    hook_y = py / 2 if fit else 260
-    cap_y = py + ph + (VH - py - ph) / 2 if fit else VH * 0.72
-    out = arg('out'); silent = out + '.video.mp4'; fps = SPEC.get('fps', 30)
-    cleanup(silent)
+    # frame "fit": the whole picture (or a "box": [x, y, w, h] of it) across the full width, on a plain background
+    # ("bg": [r, g, b]); the hook stays above it all along and the captions sit below it. Default "crop".
+    fit = cut.get('frame') == 'fit'; bg = tuple(cut.get('bg') or [14, 20, 36]) + (255,)
+    boxes = [st.get('box') or cut.get('box') or [0, 0, W, H] for st in plan['stretches']]
+    top, bottom = SAFE[0] * VH, SAFE[1] * VH
+    # One layout for the whole Short, so the words never jump between stretches: sized for its tallest picture.
+    tall = max(round(VW * b[3] / b[2]) for b in boxes) if fit else 0
+    mid = max(top + 170 + tall / 2, (top + bottom) / 2)
+    hook_y = max(top + 50, (top + mid - tall / 2) / 2) if fit else 260
+    cap_y = min(mid + tall / 2 + 100, bottom - 50) if fit else VH * 0.72
+    out = arg('out'); silent = out + '.video.mp4'; track = out + '.voice.wav'; fps = SPEC.get('fps', 30)
+    cleanup(silent); cleanup(track)
     p = ffmpeg_pipe(silent, VW, VH, fps)
-    for i in range(int((b - a) * fps)):
-        T = a + i / fps
-        im, sh = frame_at(T, cap=False, host=False)
+    for i in range(int(total * fps)):
+        t = i / fps
+        k = next((n for n, st in enumerate(plan['stretches']) if t < st['end']), len(plan['stretches']) - 1); st = plan['stretches'][k]
+        # A joined piece plays at its own speed and holds its last picture; under a new line the shot is stretched to the line.
+        into = t - st['at']; T = st['from'] + (into * min(max((st['to'] - st['from']) / (st['end'] - st['at']), 0.6), FASTEST) if plan['written'] else into)
+        T = min(T, st['to'] - 1 / fps)
+        im, sh = frame_at(T, cap=False, host=False, until=st['to'])
         if fit:
+            bx, by, bw, bh = boxes[k]; ph = round(VW * bh / bw)
             v = Image.new('RGBA', (VW, VH), bg)
-            v.paste(im.resize((VW, ph), Image.LANCZOS, box=(bx, by, bx + bw, by + bh)).convert('RGBA'), (0, py))
+            v.paste(im.resize((VW, ph), Image.LANCZOS, box=(bx, by, bx + bw, by + bh)).convert('RGBA'), (0, round(mid - ph / 2)))
         else:
-            cw = H * 9 / 16; x0 = min(max(fx_at(T - a) * W - cw / 2, 0), W - cw)
+            cw = H * 9 / 16; x0 = min(max(fx_at(t) * W - cw / 2, 0), W - cw)
             v = im.resize((VW, VH), Image.BILINEAR, box=(x0, 0, x0 + cw, H)).convert('RGBA')
-        if HOST: v = HOST.over_short(v.convert('RGB'), sh, T, cap_y).convert('RGBA')
+        if HOST and not plan['written']: v = HOST.over_short(v.convert('RGB'), sh, T, cap_y).convert('RGBA')
         lay = Image.new('RGBA', (VW, VH), (0, 0, 0, 0)); d = ImageDraw.Draw(lay, 'RGBA')
-        if cut.get('hook') and (fit or T - a < 2.5):
+        if cut.get('hook') and (fit or t < 2.5):
             f = font_px(72, cut['hook'])
             hb = d.multiline_textbbox((VW / 2, hook_y), wrap(cut['hook'], 18), font=f, anchor='mm', align='center')
             d.rounded_rectangle([hb[0] - 30, hb[1] - 24, hb[2] + 30, hb[3] + 24], 24, fill=(0, 0, 0, 200))
             d.multiline_text((VW / 2, hook_y), wrap(cut['hook'], 18), font=f, fill=(255, 255, 255), anchor='mm', align='center')
-        # captions: the words being said, 3 at a time, big, in the lower third (fit: below the picture)
-        say(d, T, groups, VW / 2, cap_y, 72, VW - 120)
+        # captions: the words being said, 3 at a time, big (fit: below the picture)
+        say(d, t, groups, VW / 2, cap_y, 72, VW - 120)
         v.alpha_composite(lay); p.stdin.write(v.convert('RGB').tobytes())
     p.stdin.close(); p.wait()
-    r = subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', silent, '-ss', f'{a:.2f}', '-t', f'{b - a:.2f}', '-i', arg('long'), '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-shortest', out])
-    os.remove(silent)
-    if r.returncode: sys.exit('ffmpeg failed while adding the sound')
-    print('done', out)
+    if p.returncode: sys.exit('ffmpeg failed while encoding frames')
+    # The voice: its pieces at their places, with a soft edge so a join never clicks.
+    n = len(plan['sound'])
+    fc = ';'.join([f'[0]asplit={n}' + ''.join(f'[i{j}]' for j in range(n))] + [
+        f"[i{j}]atrim={x['from']}:{x['to']},asetpts=PTS-STARTPTS,afade=t=in:d=0.02,areverse,afade=t=in:d=0.03,areverse,adelay={int(x['at'] * 1000)}:all=1[p{j}]" for j, x in enumerate(plan['sound'])]
+        + [''.join(f'[p{j}]' for j in range(n)) + f'amix=inputs={n}:normalize=0,apad=whole_dur={total}[a]'])
+    r = subprocess.run(['ffmpeg', '-nostdin', '-y', '-v', 'error', '-i', plan['voice'], '-filter_complex', fc, '-map', '[a]', '-t', str(total), track])
+    if r.returncode: sys.exit('ffmpeg failed while joining the voice')
+    mix(silent, out, voice=track, total=total)
 
 def wrap(s, n):
     out, line = [], ''

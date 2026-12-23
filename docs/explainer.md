@@ -23,7 +23,8 @@ in a channel repo.
 | `vp explainer images <slug> [--only <id,id>]` | every missing shot image, styled by the picked look | your plan |
 | `vp explainer sheet <slug>` | 16 frames on one image, for checking before anyone watches | free |
 | `vp explainer build <slug> [--draft] [--fresh]` | the video and its captions; `--draft` is half size and fast; only shots that changed are drawn ([A small fix](#a-small-fix)) | free (this computer) |
-| `vp explainer shorts <slug> [--only <id>]` | vertical Shorts from `shorts/cuts.json`, hook and captions burned in; `focus` is one x (0–1) or keyframes `[[s, x], ...]` for a panning crop; `"frame": "fit"` (optional `"box": [x, y, w, h]`, `"bg": [r, g, b]`) shows the whole picture across the width instead, with the hook above it for the whole cut and the captions below it (for wide pictures whose labels a 9:16 crop would cut) | free |
+| `vp explainer shorts <slug> [--only <id>] [--voice <id> --confirm \| --draft-voice] [--anyway]` | vertical Shorts from `shorts/cuts.json`: `script` = new words in their own voice over shots of the video, `parts` = pieces of the video joined (old `from`/`to` still work). Runs the Shorts check first and refuses a Short that never answers (`--anyway` overrides). Hook and captions burned in, clear of the apps' buttons. `focus`, `frame: "fit"`, `box`, `bg` set the picture | free for `parts`; a new voice for `script` is paid, `--draft-voice` is free and can never be uploaded |
+| `vp explainer check <slug> --shorts [--drafts] [--judge]` | does each Short open cold, ask, answer and end on a whole sentence; `--judge` has the critic read each one as a stranger (advice only, not yet measured) | free; `--judge` uses the plan |
 | `vp beats <audio>` | the soundtrack's beat grid; picking a track stores it and the build puts cuts on the beat ([beats.md](beats.md)) | free |
 | `vp explainer setup` | the render engine's Python (Pillow) in a private folder, once | free |
 

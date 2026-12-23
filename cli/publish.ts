@@ -58,7 +58,7 @@ const short = arg('short') ? (() => {
   return {id: String(cut.id), title: String(cut.title ?? slug), video: ef.short(String(cut.id))};
 })() : undefined;
 // The voice is checked even with --skip-facts: a draft (Mac) voice or a build older than the voice never goes out.
-if (explainer) gates.push(...voiceGate(join(ch.paths.videos, slug), arg('video') ?? short?.video ?? vef.video));
+if (explainer) gates.push(...voiceGate(join(ch.paths.videos, slug), arg('video') ?? short?.video ?? vef.video, short?.id));
 const plan = buildPublishPlan(ch, slug, {explainer, lang: arg('lang'), privacy: privacy as 'private' | 'unlisted' | undefined, publishAt: schedule, video: short?.video ?? arg('video'), thumbnail: arg('thumbnail'), newUpload: flag('new-upload'), gates,
   ...(short ? {short: {id: short.id, title: short.title}} : {})});
 

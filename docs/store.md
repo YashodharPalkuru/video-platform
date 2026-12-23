@@ -140,6 +140,10 @@ every rule.
 | `videos/<slug>/publish/youtube.json` | Publication |  | the upload record |
 | `videos/<slug>/publish/youtube-short-*` | Publication |  | kind short |
 | `videos/<slug>/shorts/cuts.json` | Artifact | short-cuts |  |
+| `videos/<slug>/shorts/posts.md` | Artifact | short-posts |  |
+| `videos/<slug>/shorts/*/voice.mp3` | Artifact | short-voice |  |
+| `videos/<slug>/shorts/*/voice.json` | Artifact | short-voice-meta |  |
+| `videos/<slug>/shorts/*/alignment.json` | Artifact | short-alignment |  |
 | `videos/<slug>/audit/loop.json` | Artifact | audit-loop |  |
 | `videos/<slug>/audit/**` | Artifact | audit | key = round + file; sheets in blobs |
 | `videos/<slug>/look/**` | Artifact | look-study | look trials: frames, demo clips, scripts |

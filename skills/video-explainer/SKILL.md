@@ -33,7 +33,40 @@ Before a step, read `style.md` and `format.md` in the video folder when they are
 12. **Review** (you pick). Show the video and ask what feels flat. For a moment that feels wrong, `vp watch --clip <mp4> --srt <its .srt> --from <s> --to <s>` makes timestamped sheets of just that stretch, so you look at the motion instead of guessing. Options are the fixes you would make (and "approve as is", with `"approve": true`). The owner can point at a moment; their message then starts with the time and the shot on screen (`[at 0:42, shot s07]`). Change only that shot: its entry in shots.json, and its image or scene when that is what is wrong (a `run` block `images` or `scenes` with `"only": "<shot id>"`), then a `run` block `build`. The build draws only the shots that changed and its first line names them; when it names a shot nobody asked to change, tell the owner why (a picture two shots share, a join). When other shots have the same problem, name them and ask before touching them. The approval is for this build only: after any later build, show the video and ask again.
 13. **Audit** (you pick, optional). After the owner approves the review, ask whether to run the blind audit: a pick with "Run the audit" and "Skip" (`"audit": 0`). If they want it, a second pick asks how many loops, options with `"audit": 1`, `2`, `3` (recommend 2). Each loop: 3 fresh auditors with no other context watch sampled frames of the final video and report defects and scores (on the owner's Claude plan, about 10 minutes); you fix what at least two of them name and end with a run block `build`; the next round starts by itself. One last round only scores the final video. The studio tells you each step: never ask the owner between loops, and never start `vp explainer audit` yourself in the studio. When the loop is done, show the final video, the scores per round, and what you left unfixed and why, then the review pick again: the fixes made a new build.
 14. **Publish** (you pick). Write `publish/pack.md` (`## Title`, `## Description` with chapters, sources and the music credit from `music.json` when it names a track (no line about music when there is none), `## Tags`, each a fenced block). Offer 3 titles (write 8 that the finished video keeps true, run `vp contest <slug> title`, take the best 3) and 3 thumbnails (`vp explainer image ... --out publish/thumb-<n>.png`, a bold picture, no text unless the channel says so). Then show a publish card (below). Uploads are the owner's button: never run `vp publish --upload`. The Shorts do not wait for the upload: end the same message with a pick (step `shorts`): cut the Shorts now, or after the upload.
-15. **Shorts** (you pick). Find 3 parts that stand alone (open on a hook, end on a full payoff, 15–60 s). Write `shorts/cuts.json` `{"cuts": [{"id": "1", "title", "from": s, "to": s, "hook": "big words for the first 2 s", "focus": 0.5}]}` then `vp explainer shorts <slug>` and show them. The vertical crop is 9:16 of the frame: `focus` is where its centre sits (0–1 across). When a label or the action moves sideways, give keyframes `"focus": [[0, 0.3], [4.5, 0.7]]` (seconds into the cut, x): the crop pans smoothly between them. When the pictures are wide (labels or headers across the frame), use `"frame": "fit"` instead (optional `"box": [x, y, w, h]` of the frame to show): the whole picture across the width, the hook above it for the whole cut, captions below. Check frames of each Short for clipped labels before showing it.
+15. **Shorts** (you pick). Up to 3, and fewer when the video has fewer questions worth one. The format and the rules are in [Shorts](#shorts): follow them for every Short of every video. Write `shorts-drafts.json`, run `vp explainer check <slug> --shorts --drafts` and fix every problem, then show each Short's words, its question and its answer with a pick (step `shorts`): `"shorts": "voice"` on the option that makes them (new words are read in the video's voice, paid), `"shorts": "draft"` for a free test. Copy the drafts to `shorts/cuts.json` before you offer the pick. The pick runs `vp explainer shorts <slug>` for you. Once they are made, look at frames of each one, then show them all and let the owner keep or change them.
+
+## Shorts
+
+A Short is a whole small story for someone who never saw the video. It asks one question, answers it, and ends. A piece lifted out of the middle of a video does none of that.
+
+**Two ways to make one:**
+- **Written** (`script`): new words for this Short in the video's voice, over shots of the video. This is the default.
+- **Joined** (`parts`): pieces of the video with their own sound. Only when those exact words already ask the question and already answer it. One straight piece is rarely enough: join the line that asks, the lines that explain and the line that answers.
+
+**Rules (the check holds the ones it can):**
+1. One question, one answer. A second idea is the next Short.
+2. The first line works cold: something odd, concrete or wrong. Never a word that leans back ("so", "but", "this", "that's why") and never a name the viewer has not met.
+3. The question is said in the first third, in words or as a claim that begs one.
+4. Each line follows from the one before. Leave out every term the answer does not need.
+5. The answer is said near the end, in one plain sentence that would make sense alone. The last line never asks, teases or trails off.
+6. As long as the story needs: usually 25 to 60 s. Never trim the answer to save seconds. Under 15 s is seldom a story; over 60 s must earn it; 180 s is the most YouTube takes.
+7. It points at nothing outside itself: no "next episode", "full video", "link below", "as we saw", "subscribe". The same file then works on YouTube, Instagram, Facebook and LinkedIn. Links and tags belong in each network's caption.
+8. Only facts in `facts.md`, with the same numbers the video uses.
+9. No two Shorts of a video give the same answer.
+
+**Format**, `{"cuts": [...]}` in `shorts-drafts.json` (with a `why` each), then `shorts/cuts.json`:
+
+```json
+{"id": "1", "title": "...", "hook": "BIG WORDS ON TOP", "frame": "fit", "box": [x, y, w, h],
+ "question": "exact words that ask", "answer": "exact words that answer",
+ "script": [{"say": "one line", "shot": "<shot id>", "at": 1.5, "box": [x, y, w, h], "cue": "[curious]"}]}
+```
+
+`shot` is the shot of the video that shows what the line says; `at` starts that many seconds into it; `box` and `cue` are optional. A joined one has `"parts": [{"from": s, "to": s, "box": [...]}]` in place of `script`: seconds in the video, each part starting and ending with a sentence.
+
+**Picture.** `"frame": "fit"` shows the whole picture across the width with the hook above and the captions below; give `box` the narrowest part that still holds everything, because a narrower box is drawn bigger. For a picture with one subject use the crop (leave `frame` out): `focus` is where its centre sits (0 to 1 across), or keyframes `[[0, 0.3], [4.5, 0.7]]` (seconds into the Short, x). Hook and captions stay clear of the buttons the apps draw over a video. When a question deserves its own tall pictures, make it a video of its own from a tall template.
+
+**Other networks.** Write `shorts/posts.md` with a caption per Short for YouTube, Instagram and LinkedIn: the question first, the answer's gist, 3 to 5 tags. The owner posts to the other networks by hand.
 
 ## Going back
 When the owner's ask changes an earlier step (a longer video, another angle, a new story), go back to that step and come forward again in order: story → shots → voice. The rail follows the files: a shot list older than the story, or a voice made from other words than the shot list, shows as the step to do again. A step that says "look at this" was made from something that changed after it (the facts after the story, the style after the shots): read both, then fix the step, or keep it with `vp explainer keep <slug> <step>`. After the shots change, the voice is out of date: say so and offer the voice card again (the current voice first, so keeping it is one click); the owner's pick, or "Make the voice again" in the studio, remakes it. Never go on to the look, images or build with a voice that no longer matches the shots.
@@ -59,7 +92,7 @@ Long steps go to the studio, not your shell: the final build, a draft, painting 
 ```run
 {"tool": "build"}
 ```
-Tools: `build`, `draft`, `images`, `shorts`, `sheet`, `scenes`, `end-card`. The studio runs it under Running for you with its own progress, and when it ends you get "The studio finished: …" (or "failed") as the next message: check the result then. Never start a long render yourself and wait on it with `sleep`: the owner's chat is stuck on one line until it ends. In a plain Claude Code session (no studio), run the `vp explainer` command yourself.
+Tools: `build`, `draft`, `images`, `shorts` (joined Shorts, or ones whose voice is already made; new words need the owner's pick), `sheet`, `scenes`, `end-card`. The studio runs it under Running for you with its own progress, and when it ends you get "The studio finished: …" (or "failed") as the next message: check the result then. Never start a long render yourself and wait on it with `sleep`: the owner's chat is stuck on one line until it ends. In a plain Claude Code session (no studio), run the `vp explainer` command yourself.
 
 ## Never
 Move on after a failed step ("The studio's job failed"): say what went wrong and wait for the owner to retry. Spend money (voice `--confirm`, paid APIs) or upload: those happen on the owner's click (`vp ledger` shows what was spent and the caps). Commit or push. Edit `picks.json`. Put an unverified claim in the script.

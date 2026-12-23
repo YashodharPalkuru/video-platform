@@ -106,7 +106,7 @@ const option = (o: any, k: number): PickOption | null => {
   if (!o || typeof o !== 'object' || !str(o.title)) return null;
   return {id: String(o.id ?? String.fromCharCode(97 + k)).slice(0, 20), title: str(o.title, 120)!, ...(str(o.body) ? {body: str(o.body)} : {}), ...(str(o.note, 300) ? {note: str(o.note, 300)} : {}),
     ...(o.recommended === true ? {recommended: true} : {}), ...(safeRel(o.image) ? {image: safeRel(o.image)} : {}), ...(safeRel(o.audio) ? {audio: safeRel(o.audio)} : {}),
-    ...(safeRel(o.video) ? {video: safeRel(o.video)} : {}), ...(typeof o.voice === 'string' && /^[\w-]{6,40}$/.test(o.voice) ? {voice: o.voice} : {}), ...(sampleOf(o.sample) ? {sample: sampleOf(o.sample)} : {}), ...(str(o.music, 400)?.trim() ? {music: str(o.music, 400)!.trim()} : {}), ...(typeof o.format === 'string' && /^[a-z][a-z0-9-]{0,30}$/.test(o.format) ? {format: o.format} : {}), ...(o.approve === true ? {approve: true} : {}), ...(Number.isInteger(o.audit) && o.audit >= 0 && o.audit <= 5 ? {audit: o.audit} : {})};
+    ...(safeRel(o.video) ? {video: safeRel(o.video)} : {}), ...(typeof o.voice === 'string' && /^[\w-]{6,40}$/.test(o.voice) ? {voice: o.voice} : {}), ...(sampleOf(o.sample) ? {sample: sampleOf(o.sample)} : {}), ...(str(o.music, 400)?.trim() ? {music: str(o.music, 400)!.trim()} : {}), ...(typeof o.format === 'string' && /^[a-z][a-z0-9-]{0,30}$/.test(o.format) ? {format: o.format} : {}), ...(o.shorts === 'voice' || o.shorts === 'draft' ? {shorts: o.shorts} : {}), ...(o.approve === true ? {approve: true} : {}), ...(Number.isInteger(o.audit) && o.audit >= 0 && o.audit <= 5 ? {audit: o.audit} : {})};
 };
 
 /** Claude's answer → the text the owner reads and the blocks the app draws. A malformed block stays as text, so nothing is lost. */

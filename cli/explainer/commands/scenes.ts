@@ -5,7 +5,7 @@ import {join, relative, resolve} from 'node:path';
 import {PUBLIC} from '../../channel';
 import {sceneKey} from '../../../src/explainer/freshness';
 import {sceneNamed} from '../../../src/explainer/scene-code';
-import type {Alignment} from '../../../src/explainer/timing';
+import {type Alignment, words} from '../../../src/explainer/timing';
 import {browserReady, libraryEntry, linkSceneMedia, scenesDir} from '../../../src/scaffold/scenes';
 import {RUNTIME_MARK} from '../../../src/store/runtime';
 import {paceFor} from '../../../src/styles/scene-contract';
@@ -44,17 +44,7 @@ export const scenes: Command = {
     const linked = linkSceneMedia(proj, PUBLIC(), (ch as unknown as {media?: {dir?: string}}).media?.dir ?? 'media');
     if (linked === 'linked' || linked === 'copied') console.log(`channel media ${linked} into ${relative(process.cwd(), join(proj, 'public'))}`);
     const times = new Map((readJson(f.times) as [string, number, number][]).map(([id, a, b]) => [id, [a, b] as const]));
-    const words: [string, number][] = [];
-    if (existsSync(f.alignment)) {
-      const al = readJson(f.alignment) as Alignment;
-      let cur = '', t0 = 0;
-      al.characters.forEach((c, i) => {
-        if (/\s/.test(c)) { if (cur) words.push([cur, t0]); cur = ''; return; }
-        if (!cur) t0 = al.character_start_times_seconds[i];
-        cur += c;
-      });
-      if (cur) words.push([cur, t0]);
-    }
+    const said = existsSync(f.alignment) ? words(readJson(f.alignment) as Alignment) : [];
     // A scene nobody has written stops here, all of them named at once, not one by one after the others have rendered.
     const named = sceneNamed(proj), unsure = todo.filter((x) => !x.library && !named(x.scene!));
     if (unsure.length) {
@@ -68,7 +58,7 @@ export const scenes: Command = {
     for (const sh of todo) {
       const span = times.get(sh.id) ?? die(`shot ${sh.id} has no timing: vp explainer times ${slug}`);
       const duration = Math.round((span[1] - span[0]) * 1000) / 1000;
-      const props = {shot: sh.id, duration, size: s.size, words: words.filter(([, t]) => t >= span[0] && t < span[1]).map(([w, t]) => [w, Math.round((t - span[0]) * 1000) / 1000]),
+      const props = {shot: sh.id, duration, size: s.size, words: said.filter(([, t]) => t >= span[0] && t < span[1]).map(([w, t]) => [w, Math.round((t - span[0]) * 1000) / 1000]),
         // A library scene plays at the pace that fills its line (its own length over the shot's) unless the shot sets one.
         ...(sh.library ? {scene: sh.library.scene, props: {...(paceFor(sh.library.scene, duration) ? {pace: paceFor(sh.library.scene, duration)} : {}), ...(sh.library.props ?? {})}} : {})};
       // A library scene renders through the kit's one composition (vp scenes setup --kit); its frames go to scenes/<scene>.
