@@ -104,6 +104,8 @@ every rule.
 | `videos/<slug>/facts.md` | Artifact | facts |  |
 | `videos/<slug>/hook.md` | Artifact | hook | the opening words the owner picked |
 | `videos/<slug>/hook-contest.json` | Artifact | hook-contest | how the hooks did in the blind contest |
+| `videos/<slug>/title-contest.json` | Artifact | title-contest | how the titles did in the blind contest |
+| `videos/<slug>/story-judge.json` | Artifact | story-judge | which story rules each script keeps, and where viewers may leave |
 | `videos/<slug>/story.md` | Artifact | story | the script |
 | `videos/<slug>/script.md` | Artifact | story | older name of the script |
 | `videos/<slug>/drafts/*` | Artifact | draft | key = file name |

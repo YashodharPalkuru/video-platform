@@ -7,6 +7,9 @@ import type {StoryContext} from '../src/explainer/story-check';
 import {platformRoot} from '../src/scaffold/channel';
 import {loadFormats} from '../src/styles/library';
 
+/** Who watches, in one line for a judge. */
+export const viewerOf = (ch: Channel) => [ch.audience.level, ch.audience.niche && `into ${ch.audience.niche}`, ch.audience.country].filter(Boolean).join(', ') || undefined;
+
 export const storyContext = (root: string, ch: Channel, slug: string): Omit<StoryContext, 'text'> => {
   const f = explainerFiles(ch.paths.videos, ch.paths.out, slug);
   const text = (p: string) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : undefined);

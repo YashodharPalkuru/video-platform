@@ -10,7 +10,7 @@ import {tmpdir} from 'node:os';
 import {join, relative, resolve} from 'node:path';
 import {askerFor, type Asker} from './ask';
 import {loadChannel} from './channel';
-import {storyContext} from './story-context';
+import {storyContext, viewerOf} from './story-context';
 import {contest, contestPrompt, isContest, MAX_OPTIONS, verdict} from '../src/explainer/contest';
 import {checkStory, HOOK_CHECKS, storyOptions} from '../src/explainer/story-check';
 
@@ -38,7 +38,7 @@ if (options.length < 2) die(`${options.length} option${options.length === 1 ? ''
 
 let judge: Asker;
 try { judge = askerFor({job: 'critic', slug, root, ch, step: `contest-${kind}`}); } catch (e) { die((e as Error).message); }
-const empty = mkdtempSync(join(tmpdir(), 'vp-contest-')), viewer = [ch.audience.level, ch.audience.niche && `into ${ch.audience.niche}`, ch.audience.country].filter(Boolean).join(', ') || undefined;
+const empty = mkdtempSync(join(tmpdir(), 'vp-contest-')), viewer = viewerOf(ch);
 let free = 4, asked = 0, failed = 0;
 const waiting: (() => void)[] = [];
 const vote = async (a: string, b: string) => {
