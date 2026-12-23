@@ -68,9 +68,9 @@ export const storyVerdict = (answer: string, text: string, rules: StoryRule[]): 
 };
 
 /**
- * Two readings of the same script made one: a rule is missing only when both readings miss it. On 20 versions of 5 real
- * stories (23 Dec 2026) one reading changed its mind on about 1 rule in 6; both together still found every part that had
- * been taken out, and dropped the false alarms.
+ * Two readings of the same script made one: a rule is missing only when both readings miss it (one reading alone changed
+ * its mind on about 1 rule in 6). Trial on 5 real stories, 23 Dec 2026: 14 of 15 parts taken out were found; on the
+ * untouched stories 5 of 15 rules were called missing, 3 of them rightly. Good enough for advice, not for a gate.
  */
 export const agreed = (a: StoryVerdict, b: StoryVerdict): StoryVerdict => ({
   rules: a.rules.map((x, i) => (x.kept ? x : b.rules[i].kept ? b.rules[i] : x.kept === false ? x : b.rules[i])),
