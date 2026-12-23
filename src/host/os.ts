@@ -115,3 +115,8 @@ export const isMain = (moduleUrl: string, argv1 = process.argv[1], os: Os = host
   const b = P.resolve(argv1);
   return os === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
 };
+
+/** Is a process alive on this machine? (EPERM = alive, owned by someone else.) */
+export const pidAlive = (pid: number) => {
+  try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM'; }
+};

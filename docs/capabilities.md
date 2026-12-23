@@ -50,7 +50,7 @@ Adding a tool: add its row here and a line in the skill step that uses it. Chann
 ## Internal
 
 Commands the owner or the platform runs, not a skill step:
-`vp agents` (which coding agents are signed in) · `vp channel` (check channel.yaml) · `vp archive` (move finished renders to a drive) · `vp where` (where each step runs) ·
+`vp agents` (which coding agents are signed in) · `vp channel` (check channel.yaml) · `vp archive` (move finished renders to a drive) ·
 `vp create-channel` (new channel repo) · `vp studio` (the studio app) · `vp workspace` (the studio's workspace) ·
 `vp audition` (paid voice comparison, the owner's) ·
 `vp pull` / `vp push` (sync a channel folder with the store) · `vp import` (a channel repo into the store) · `vp store` (store folders, status, verify, import plan, leases). · `vp taste` (what the owner picked and turned down, from

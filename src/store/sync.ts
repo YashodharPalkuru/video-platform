@@ -14,7 +14,7 @@ import {closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, r
 import {homedir, hostname, userInfo} from 'node:os';
 import {dirname, join, relative, sep} from 'node:path';
 import {currentVersion, keys, mapPath, newVersion, type FileRule, type HeadInit, type HeadKey} from './model';
-import {pidAlive} from '../queue/store';
+import {pidAlive} from '../host/os';
 import {GENERATED, readGenerated} from './runtime';
 import {ConditionFailed, isConditionFailed, type Item, type Stores} from './types';
 

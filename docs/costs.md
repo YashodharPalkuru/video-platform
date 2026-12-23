@@ -27,7 +27,7 @@ Subscription credits are prepaid: the ₹ figure is what the usage is worth at A
 
 ### Claude tokens (API-equivalent)
 
-Every Claude run (studio steps, reviews, the video lead, the studio chats when they run through the queue) adds a
+Every Claude run (studio steps, reviews, the video lead, the studio chats) adds a
 `kind: claude` line: the run's tokens (`input`, `output`, `cacheRead`, `cacheWrite`) and `apiEquivalentUsd`, Claude
 Code's own estimate at API prices (`total_cost_usd` and `modelUsage` from the stream-json result message;
 [docs](https://code.claude.com/docs/en/agent-sdk/cost-tracking), checked 12 Dec 2026). Both are client-side estimates.

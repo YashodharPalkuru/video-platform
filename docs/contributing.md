@@ -1,8 +1,7 @@
 # Contributing: add a tool to the platform
 
-The platform is a small core (engine, schema, voice, render) plus **modules**: QA, Shorts, assets, the batch queue,
-the cost ledger, YouTube, the studio. A module registers itself, so adding one never edits a shared list. Two
-modules built at the same time do not conflict.
+The platform is a small core (engine, schema, voice, render) plus **modules**: QA, media, the cost ledger,
+YouTube, the studio. A module registers itself, so adding one never edits a shared list. Two modules built at the same time do not conflict.
 
 ## Layout of a module
 

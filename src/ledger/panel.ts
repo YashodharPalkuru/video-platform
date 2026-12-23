@@ -3,7 +3,7 @@ import {join} from 'node:path';
 import {defineExtension, type PanelContext, type Section, type Stat} from '../studio/extension';
 import {PRICES_AS_OF, capUse, fmtMoney, readCostLedger, resolvePricing, summarize, type GroupKey} from './index';
 import {capsFromEnv, usedThisMonth} from '../engine/gates';
-import {fmtDuration} from '../queue/report';
+import {fmtDuration} from './duration';
 import {AGENT_PRICES_AS_OF} from '../agents/prices';
 
 const fmtTokens = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n));

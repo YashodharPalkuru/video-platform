@@ -95,7 +95,7 @@ For comparison, Claude: Opus 5.6 $4/$20, Sonnet 5.6 $2/$10, Fable 5.2 $8/$40.
 
 1. `src/agents/<name>.ts`: an `Adapter` (args from an `AgentRun`, env, a stream parser returning `StreamEvent`s,
    `skills: 'path'` unless it can load the platform plugin, login text).
-2. Add the id to `AGENT_IDS` (src/agents/types.ts), `ADAPTERS` (src/agents/index.ts), the `Model` pattern in
-   src/models/config.ts and `JobSpec.agent` (src/queue/types.ts). Add it to `SESSION_AGENTS` only if it can start a
+2. Add the id to `AGENT_IDS` (src/agents/types.ts), `ADAPTERS` (src/agents/index.ts), and the `Model` pattern in
+   src/models/config.ts. Add it to `SESSION_AGENTS` only if it can start a
    session under a chosen id (then it can run the video lead).
 3. Prices in src/agents/prices.ts; a fixture of its real stream in test/fixtures/agents/.

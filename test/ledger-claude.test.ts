@@ -39,32 +39,6 @@ test('Claude runs are reported apart from money and never count against spend ca
   assert.equal(summarize(entries, pricing, ['scene'], {kind: 'claude'}).rows[0].key.scene, 'script');
 });
 
-// The fake claude here is a #!/bin/sh script, which Windows can't start; the logic under test is the same there.
-test('executor: a Claude run writes its tokens and API-equivalent cost to the ledger; a resumed run logs only its share', {skip: process.platform === 'win32'}, async () => {
-  const {mkdtempSync, writeFileSync, chmodSync, readFileSync} = await import('node:fs');
-  const {tmpdir} = await import('node:os');
-  const {join} = await import('node:path');
-  const {createExecutor} = await import('../cli/queue-exec');
-  const dir = mkdtempSync(join(tmpdir(), 'cl-'));
-  const bin = join(dir, 'claude');
-  writeFileSync(join(dir, 'n'), '0');
-  writeFileSync(join(dir, 'r1.jsonl'), result(0.5, 100, 50) + '\n');
-  writeFileSync(join(dir, 'r2.jsonl'), result(0.8, 160, 80) + '\n');
-  // First call prints r1, the next r2 (a resumed session reports the whole session's totals).
-  writeFileSync(bin, `#!/bin/sh\nif [ -f '${join(dir, 'once')}' ]; then cat '${join(dir, 'r2.jsonl')}'; else touch '${join(dir, 'once')}'; cat '${join(dir, 'r1.jsonl')}'; fi\n`);
-  chmodSync(bin, 0o755);
-  const ledger = join(dir, 'ledger.jsonl');
-  const exec = createExecutor({claudeBin: bin, ledgerFile: () => ledger});
-  const job = {id: 'v.script', slug: 'v', step: 'script', kind: 'claude' as const, args: ['-p', 'x'], after: [], slot: 'claude'};
-  const r1 = await exec(job, {root: dir, log: join(dir, 'l1'), env: {}, confirmPaid: false} as never).done;
-  const r2 = await exec(job, {root: dir, log: join(dir, 'l2'), env: {}, confirmPaid: false} as never).done;
-  assert.equal(r1.meta?.costUsd, 0.5);
-  assert.ok(Math.abs((r2.meta?.costUsd ?? 0) - 0.3) < 1e-9);
-  assert.deepEqual(r2.meta?.tokens, {input: 60, output: 30, cacheRead: 0, cacheWrite: 0});
-  const lines = readFileSync(ledger, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-  assert.deepEqual(lines.map((l) => [l.provider, l.kind, l.slug, l.scene, l.job]), [['claude', 'claude', 'v', 'script', 'v.script'], ['claude', 'claude', 'v', 'script', 'v.script']]);
-});
-
 test('perRunClaude: old studio-chat lines (running session totals) become each answer\'s own share', async () => {
   const {perRunClaude} = await import('../src/ledger/claude');
   const tk = (o: number) => ({input: 10, output: o, cacheRead: 0, cacheWrite: 0});

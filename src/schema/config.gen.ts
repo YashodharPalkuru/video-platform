@@ -4,8 +4,7 @@ import {channelConfig as explainer} from '../explainer/config';
 import {channelConfig as media} from '../media/config';
 import {channelConfig as models} from '../models/config';
 import {channelConfig as qa} from '../qa/config';
-import {channelConfig as run} from '../run/config';
 import {channelConfig as youtube} from '../youtube/config';
 
 /** channel.yaml sections owned by modules, spread into the Channel schema (src/schema/channel.ts). */
-export const MODULE_CONFIG = {agents, explainer, media, models, qa, run, youtube};
+export const MODULE_CONFIG = {agents, explainer, media, models, qa, youtube};

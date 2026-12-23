@@ -11,7 +11,7 @@ import {loadChannel} from './channel';
 import {LEDGER, channelPricing, logLedger, readLedger} from './ledger';
 import {capsFromEnv, usedThisMonth} from '../src/engine/gates';
 import {PRICES_AS_OF, capUse, fmtMoney, summarize, type CostEntry, type GroupKey} from '../src/ledger';
-import {fmtDuration} from '../src/queue/report';
+import {fmtDuration} from '../src/ledger/duration';
 
 const args = process.argv.slice(2);
 const opt = (k: string) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : undefined; };

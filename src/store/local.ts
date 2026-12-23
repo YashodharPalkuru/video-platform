@@ -14,7 +14,7 @@ import {link, open, readdir, readFile, rename, rm, stat, utimes} from 'node:fs/p
 import {homedir, hostname} from 'node:os';
 import {join} from 'node:path';
 import {pipeline} from 'node:stream/promises';
-import {pidAlive} from '../queue/store';
+import {pidAlive} from '../host/os';
 import {
   ConditionFailed, SHA256, SPILL_BYTES,
   type BlobStat, type BlobStore, type DeleteOptions, type DocStore, type Item, type ItemInput, type PutOptions,
