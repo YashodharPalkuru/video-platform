@@ -9,6 +9,7 @@ import type {Alignment} from '../../../src/explainer/timing';
 import {browserReady, libraryEntry, linkSceneMedia, scenesDir} from '../../../src/scaffold/scenes';
 import {RUNTIME_MARK} from '../../../src/store/runtime';
 import {paceFor} from '../../../src/styles/scene-contract';
+import {ownRenderTmp} from '../../render-tmp';
 import {type Command, die, readJson} from '../command';
 import {idOf} from '../video';
 
@@ -36,6 +37,7 @@ export const scenes: Command = {
     const platformRuntime = !existsSync(bin) && existsSync(join(proj, 'node_modules', RUNTIME_MARK));
     if (!existsSync(bin) && !platformRuntime) die(`Remotion is not installed in ${proj}: vp scenes setup`);
     if (!browserReady(proj)) console.log("Remotion's browser is not downloaded yet: this first render downloads it (about 460 MB). vp scenes setup does it ahead.");
+    ownRenderTmp();
     const entry = ['src/index.ts', 'src/index.tsx', 'src/index.js'].find((e) => existsSync(join(proj, e))) ?? die(`no src/index.ts in ${proj}`);
     const kitEntry = todo.some((x) => x.library) ? libraryEntry(proj) ?? die(`a shot uses the style library, but the video kit is not installed in ${proj}: vp scenes setup --kit`) : entry;
     // A shot's own photos ("media/<file>" in images or hero) come from the channel's media folder.
