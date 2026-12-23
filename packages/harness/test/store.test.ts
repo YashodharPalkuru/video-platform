@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {mkdtempSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {isConditionFailed, LocalDocStore, MemoryDocStore, update, type DocStore} from '../src/store';
+import {isConditionFailed, LocalDocStore, MemoryDocStore, newId, update, type DocStore} from '../src/store';
 import {DynamoDocStore} from '../src/store-dynamo';
 
 const adapters: [string, () => Promise<DocStore>][] = [
@@ -46,3 +46,9 @@ for (const [name, open] of adapters) {
     assert.equal((await s.get('C', 'n'))?.n, 8);
   });
 }
+
+test('newId: ids made in the same millisecond sort in the order they were made', () => {
+  const ids = Array.from({length: 500}, newId);
+  assert.deepEqual([...ids].sort(), ids);
+  assert.equal(new Set(ids).size, 500);
+});

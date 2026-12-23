@@ -173,3 +173,14 @@ test('Setup catalogue: a saved value splits into company + model and back; every
   }
   assert.ok(CATALOGUE.find((m) => m.id === 'gpt-6.2-sol')?.price, 'priced from prices.ts');
 });
+
+test('a queued message the agent is not ready for stays in the queue, with a note', () => {
+  const c = channel(), bins: Record<string, string> = {};
+  const chat = new StudioChat({agent: (id) => (bins[id] ? {bin: bins[id]} : null), lead: () => 'codex', platform: repo, vp: 'vp'});
+  const f = join(c.root, c.ch.paths.out, 'studio', 'chat', `${c.slug}.json`);
+  mkdirSync(join(f, '..'), {recursive: true});
+  writeFileSync(f, JSON.stringify({version: 2, slug: c.slug, messages: [{id: 'q-1', role: 'you', at: '', text: 'make it shorter', queued: true}, {id: 'q-2', role: 'you', at: '', text: 'second', queued: true}]}));
+  const s = chat.sendNow(c, 'q-1');
+  assert.deepEqual(s.messages.filter((m) => m.queued).map((m) => m.text), ['make it shorter', 'second']);
+  assert.ok(s.messages.some((m) => m.role === 'studio' && /waiting, it was not sent/.test(m.text)));
+});
