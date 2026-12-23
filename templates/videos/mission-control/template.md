@@ -6,6 +6,7 @@ format: mission-retold
 style: dark-report
 guests: all
 host: voice-only
+plan: bookends
 music: quiet tension, soft pulse like a clock; silence when it goes wrong
 ---
 # Mission control

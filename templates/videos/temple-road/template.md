@@ -6,6 +6,7 @@ format: sacred-place
 style: cheriyal-scroll
 guests: all
 host: voice-only
+plan: bookends
 music: soft veena and tanpura drone, slow, no percussion until the story turns
 ---
 # Temple road

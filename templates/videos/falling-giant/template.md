@@ -6,6 +6,7 @@ format: why-its-falling
 style: chart-story
 guests: all
 host: voice-only
+plan: swap
 music: steady low pulse, thoughtful, no vocals; it thins out before the last answer
 ---
 # Falling giant

@@ -6,6 +6,7 @@ format: what-went-wrong
 style: dark-report
 guests: all
 host: voice-only
+plan: bookends
 music: low, slow, tense pads with no drums; it drops out when the cause is told
 ---
 # The case file
