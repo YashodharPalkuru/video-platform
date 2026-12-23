@@ -71,3 +71,20 @@ test('a moment names the shot on screen, after the cuts moved onto the beat', ()
   assert.deepEqual([0, 4.15, 4.2, 12.9, 13].map((t) => shotAt(s, t)), ['shot s1', 'shot s1', 'shot s2', 'shot s3', 'the end card']);
   assert.equal(shotAt(shotStarts([]), 3), undefined); assert.equal(shotAt(undefined, 3), undefined);
 });
+
+test('a tall video draws the words being said, three at a time, and draws a shot again when its words move', {skip: !engine && 'no python/ffmpeg'}, () => {
+  const d = mkdtempSync(join(tmpdir(), 'tall-')), keep = join(d, 'keep'), out = join(d, 'o.mp4');
+  mkdirSync(join(d, 'voice'));
+  const words = ['one', 'two', 'three', 'four'], text = words.join(' ');
+  const say = (step: number) => { const at = [...text].map((_, i) => i * step); writeFileSync(join(d, 'voice', 'alignment.json'), JSON.stringify({characters: [...text], character_start_times_seconds: at, character_end_times_seconds: at.map((x) => x + step)})); };
+  say(0.05);
+  writeFileSync(join(d, 'voice', 'shot-times.json'), JSON.stringify([['a', 0, 1]]));
+  run('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=d=1', join(d, 'voice', 'voice.mp3')]);
+  const build = (more: object = {}) => { writeFileSync(join(d, 'shots.json'), JSON.stringify({size: [180, 320], fps: 10, tail: 0.1, shots: [{id: 'a', line: text, image: '#ffffff'}], ...more})); return /drawing (.*)/.exec(run(python, [ENGINE, 'build', '--dir', d, '--out', out, '--end-card', '0', '--keep', keep]))?.[1] ?? 'all'; };
+  // The darkest pixel of the band where the words go: the plate behind them.
+  const dark = () => Math.min(...spawnSync('ffmpeg', ['-v', 'error', '-ss', '0.3', '-i', out, '-frames:v', '1', '-vf', 'crop=180:30:0:235,format=gray', '-f', 'rawvideo', '-']).stdout);
+  build(); assert.ok(dark() < 90, 'words are on the picture');
+  assert.equal(build(), 'nothing');
+  say(0.04); assert.equal(build(), 'all', 'its only shot is drawn again');
+  build({captions: false}); assert.ok(dark() > 150, 'captions: false leaves them out');
+});

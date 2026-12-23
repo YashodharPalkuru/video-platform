@@ -17,6 +17,11 @@ A style never holds a story, sections or pacing. A format never holds a colour, 
 | `explainer` | One question, answered step by step |
 | `what-went-wrong` | A real failure, worked as a case: event, clues, wrong suspect, cause |
 | `build-it-up` | The simplest version fails, one part is added, repeat until it is the real thing |
+| `real-reason` | A tall Short: the line everybody learnt by heart, and what it really means |
+
+A format's `aspect` sets the frame: `9:16` makes a tall video. `shots.json` then needs `"size": [1080, 1920]` (the check
+says so), library scenes get that size (Night Glow lays itself out for it; most other styles are drawn for a wide frame
+only), the words being said are drawn on the picture (`"captions": false` turns that off), and there is no end card.
 
 A new format is one folder: `templates/formats/<id>/` with `format.json` and `format.md`. Nothing else lists it. It has to
 differ from the others in its story, not its look: `test/styles.test.ts` fails when two formats run the same way

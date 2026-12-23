@@ -37,8 +37,15 @@ export type CheckLevel = 'block' | 'fix' | 'advice';
 export type CheckResult = Record<CheckLevel, string[]>;
 export type ShotCheck = {id: string; run: (c: CheckContext) => Partial<CheckResult>};
 
+/** The frame each format aspect is made in. */
+export const FRAME: Record<Format['aspect'], [number, number]> = {'16:9': [1920, 1080], '9:16': [1080, 1920], '1:1': [1080, 1080]};
+
 export const SHOT_CHECKS: ShotCheck[] = [
   {id: 'list', run: (c) => ({block: shotProblems(c.list, c.exists, c.written)})},
+  {id: 'frame', run: ({list, format}) => {
+    const want = format && FRAME[format.aspect];
+    return want && Math.abs(list.size[0] / list.size[1] - want[0] / want[1]) > 0.02 ? {block: [`shots.json "size" is ${list.size.join(' x ')}; the ${format.title} format is ${format.aspect}: set "size": [${want.join(', ')}]`]} : {};
+  }},
   {id: 'kit', run: (c) => {
     const lib = c.list.shots.filter((x) => x.library).map((x) => x.id);
     return lib.length && c.kitMissing() ? {fix: [`shot ${lib.join(', ')}: style library scenes can't render here, the video kit is not installed (the owner runs vp scenes setup --kit). Without it keep the style and give the shot its own scene`]} : {};

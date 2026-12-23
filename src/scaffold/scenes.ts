@@ -189,14 +189,14 @@ import {Composition, getInputProps, registerRoot} from 'remotion';
 import {StyleScene as Kit} from '@studio/video-core/styles';
 
 const FPS = 30;
-type P = {scene?: string; props?: Record<string, unknown>; duration?: number};
+type P = {scene?: string; props?: Record<string, unknown>; duration?: number; size?: [number, number]};
 const StyleScene: React.FC<P> = () => {
   const p = getInputProps() as P;
   return <Kit scene={p.scene ?? ''} props={p.props} />;
 };
 registerRoot(() => (
   <Composition id="StyleScene" component={StyleScene} fps={FPS} width={1920} height={1080} durationInFrames={5 * FPS} defaultProps={{duration: 5}}
-    calculateMetadata={({props}) => ({durationInFrames: Math.max(1, Math.ceil((props.duration ?? 5) * FPS))})} />
+    calculateMetadata={({props}) => ({durationInFrames: Math.max(1, Math.ceil((props.duration ?? 5) * FPS)), width: props.size?.[0] ?? 1920, height: props.size?.[1] ?? 1080})} />
 ));
 `;
 /** Library scenes can't render here: the project's packages are installed, the video kit is not. (Nothing installed at
