@@ -5,7 +5,7 @@
  * other agents answer one message at a time and later ones wait in the queue. Conversation in <out>/studio/chat/<slug>.json; the session id is kept there, so a studio restart (or opening
  * the session in Claude Code) continues the same conversation. Each owner message resumes the session with the
  * owner's words; Claude may edit the channel repo and run vp, but never spends money or uploads (CLAUDE_DENIED), so
- * those happen on the owner's clicks (cli/studio.ts). Answers stream into the file; the app polls it.
+ * those happen on the owner's clicks (cli/studio/). Answers stream into the file; the app polls it.
  */
 import {onKey} from '../src/studio/aikeys';
 import {randomUUID} from 'node:crypto';

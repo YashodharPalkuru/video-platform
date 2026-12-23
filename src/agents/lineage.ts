@@ -1,7 +1,7 @@
 /**
  * Who is really asking? VP_AGENT_RUN marks an agent's run, but a command can start a child without it, and the studio's
  * address answers anything on this computer. So the studio also notes the process id of every agent it starts, and
- * a paid or outward command (cli/vp.ts) or a write to the studio (cli/studio.ts) is refused when it descends from one.
+ * a paid or outward command (cli/vp.ts) or a write to the studio (cli/studio/server.ts) is refused when it descends from one.
  *
  * Limits, on purpose: a process that outlives its agent loses its parents and is no longer recognised, and an agent
  * can still read files this user can read. Only a sandbox around the agent closes those. macOS and Linux; elsewhere

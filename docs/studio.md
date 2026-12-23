@@ -37,7 +37,7 @@ Light and dark (Monodot, one red signal) with the sun button; the layout folds f
 ## How it works
 
 ```
-studio-ui (React)  ──HTTP──>  cli/studio.ts  ──spawn──>  claude -p --resume <video's session>   (cwd = channel repo)
+studio-ui (React)  ──HTTP──>  cli/studio/    ──spawn──>  claude -p --resume <video's session>   (cwd = channel repo)
                                    │                          └─ runs: node vp.mjs --channel . explainer <cmd> <slug>
                                    ├─ cli/studio-chat.ts   the conversation: out/studio/chat/<slug>.json
                                    └─ cli/studio-tools.ts  jobs on your click: out/studio/jobs/<slug>.<id>.json + .log
@@ -55,6 +55,19 @@ studio-ui (React)  ──HTTP──>  cli/studio.ts  ──spawn──>  claude 
   upload the same way. When a job ends, Claude is told and carries on.
 - Claude's format (in `src/studio/director.ts`, tested): fenced `pick`, `show` and `publish` blocks with JSON
   inside, paths relative to the video folder. A malformed block is shown as text, so nothing is lost.
+
+### Where to add something
+
+`cli/studio.ts` only hands over to `cli/studio/`. There, `server.ts` starts the studio, each other file is one area
+(chat, jobs, rail, board, storage, ...), and `routes/` holds what the server answers.
+
+| To add | Put it in | It is then |
+|---|---|---|
+| an answer for a channel or a video | the list in the fitting `cli/studio/routes/*.ts` | found by its path; two handlers for one path stop the start |
+| a new group of answers | a file in `cli/studio/routes/`, named in `routes/index.ts` | the same |
+| a button that runs a job | `runsOf` in `cli/studio/jobs.ts` | a job with a log, Stop and Retry |
+| something on a timer | `cli/studio/timers.ts` | run while the studio is on |
+| a panel on a video or channel page | `studio` in the module's `module.ts` | shown without touching the server |
 
 ## Starting and stopping the studio
 
