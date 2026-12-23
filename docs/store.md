@@ -124,6 +124,7 @@ every rule.
 | `videos/<slug>/images/**` | Artifact | image | bytes in a blob; key = file name |
 | `videos/<slug>/photos/**` | Artifact | photo | bytes in a blob + Blob META licence |
 | `videos/<slug>/visuals/**` | Artifact | style-frame | bytes in a blob |
+| `videos/<slug>/host/**` | local |  | the recording of the person on screen: large and personal, stays on the Mac |
 | `videos/<slug>/scenes/**` | local |  | derived: Remotion frames that vp explainer scenes renders from the scene code + shots.json + voice timings |
 | `videos/<slug>/voice/voice.mp3` | Artifact | voice | per language: lang set; bytes in a blob |
 | `videos/<slug>/voice/voice.json` | Artifact | voice-meta |  |
@@ -162,6 +163,7 @@ every rule.
 | `public/voice/**` | local |  | voice copies for Remotion, rebuilt from voice artifacts |
 | `public/**` | Doc | sound | sounds and fonts; bytes in blobs |
 | `ideas/ideas.json` | Idea |  | one Idea item per idea; runs as a Doc |
+| `hosts/**` | Doc | host | the channel's own hosts: which voice and pictures; bytes in blobs |
 | `series/<id>/series.yaml` | Series |  |  |
 | `series/<id>/bible.md` | Doc | series-bible | key = series id |
 | `ledger/**` | CostEntry |  | one item per jsonl line |
