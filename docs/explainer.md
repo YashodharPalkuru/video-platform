@@ -59,14 +59,19 @@ place, where only the mouth and the eyes change.
 
 | Layout | Use it for |
 |---|---|
-| `corner` (default) | most of the video; `--corner bottom-left` moves it |
+| `corner` | most of the video; `--corner bottom-left` moves it |
 | `side` | one idea explained slowly |
 | `full` | the hook, a joke, the ending; covers the shot's picture and labels |
-| `hidden` | a picture that needs the whole frame |
+| `hidden` | a picture that needs the whole frame; the default for `you`, who comes in full at the big moments |
 
 `--layout side` sets the video's layout, `--layout full --intent punchline,section` those intents', `--layout hidden
---only 4,9` those shots'. The shot wins over its intent, and the intent over the video. `vp explainer check` names labels and
+--only 4,9` those shots'. A plan can also set the first and the last shot (`first`, `last`). Who wins: the shot, then
+first and last, then the intent, then the video's. `vp explainer check` names labels and
 captions the round window covers.
+
+**Plans.** Where a host sits is also its own library, `templates/host-plans/<id>.json`: `{id, title, summary, layouts}`,
+with `layouts` as in a host. Any plan goes with any host: `--plan <id>` replaces the layouts the host came with, and it
+stays when the video changes host. Layouts set for single shots stay too.
 
 **A recording.** `--take <recording>` reads it with whisper on this computer, finds each shot's line in it, and writes
 the same `voice/` files a bought voice does; it names lines that were not said and long parts that are not in the

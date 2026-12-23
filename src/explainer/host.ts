@@ -36,8 +36,14 @@ export const PICTURES = ['closed', 'half', 'open', 'blink'] as const;
 
 const Id = z.string().regex(/^[a-z][a-z0-9-]{0,40}$/);
 const IntentId = z.enum(INTENT_IDS as [Intent, ...Intent[]]);
-/** Where the host sits by what a shot is for (its `intent`), so one host works with every format. */
-const Layouts = z.object({default: z.enum(LAYOUT_IDS).default('corner'), intents: z.partialRecord(IntentId, z.enum(LAYOUT_IDS)).default({})}).strict();
+/** Where the host sits by what a shot is for (its `intent`), so one host works with every format; `first` and `last` are the video's first and last shot. */
+const Seat = z.enum(LAYOUT_IDS);
+const Layouts = z.object({default: Seat.default('corner'), intents: z.partialRecord(IntentId, Seat).default({}), first: Seat.optional(), last: Seat.optional()}).strict();
+/** Only what a channel's host changes: no defaults here, or they would win over the platform entry's. */
+const OwnLayouts = z.object({default: Seat, intents: z.partialRecord(IntentId, Seat), first: Seat, last: Seat}).partial().strict();
+/** A platform entry, templates/host-plans/<id>.json: where any host sits through a video, whoever the host is. */
+export const HostPlan = z.object({id: Id, title: z.string().min(1), summary: z.string().min(1), layouts: Layouts}).strict();
+export type HostPlan = z.infer<typeof HostPlan>;
 /** How the host's picture is framed; the video may change any of it. */
 const Frame = z.object({
   corner: z.enum(CORNERS), size: z.number().min(0.1).max(0.35), zoom: z.number().min(1).max(4),
@@ -54,7 +60,7 @@ export type HostEntry = z.infer<typeof HostEntry>;
 /** A channel's own host, <channel>/hosts/<name>/host.json: a platform entry with this channel's voice (and pictures/). */
 export const ChannelHost = z.object({
   title: z.string().min(1), from: Id, voice: z.string().min(1).optional(),
-  layouts: Layouts.partial().optional(), frame: Frame.default({}),
+  layouts: OwnLayouts.default({}), frame: Frame.default({}),
 }).strict();
 export type ChannelHost = z.infer<typeof ChannelHost>;
 
@@ -62,6 +68,8 @@ export const Host = z.object({
   version: z.literal(1).default(1),
   /** The library host it came from, and the voice that belongs to it. */
   name: Id.optional(), voice: z.string().optional(),
+  /** The library plan its layouts came from. */
+  plan: Id.optional(),
   kind: z.enum(['recording', 'character']).default('recording'),
   /** recording: the file, in the video's folder (host/ is never committed). Missing until one is taken in. */
   take: z.string().regex(/^host\/[\w.-]+$/, 'a file in the video\'s host/ folder').optional(),
@@ -76,20 +84,24 @@ export const Host = z.object({
   zoom: z.number().min(1).max(4).default(1.6),
   /** character: the colour behind it. */
   ground: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#f2efe6'),
-  /** Layouts by what a shot is for; a shot's own (`shots`, by id) wins. */
+  /** Layouts of the first and last shot, and by what a shot is for; a shot's own (`shots`, by id) wins. */
+  first: z.enum(LAYOUT_IDS).optional(), last: z.enum(LAYOUT_IDS).optional(),
   intents: z.partialRecord(IntentId, z.enum(LAYOUT_IDS)).default({}),
   shots: z.record(z.string(), z.enum(LAYOUT_IDS)).default({}),
 }).strict();
 export type Host = z.infer<typeof Host>;
 
-/** The shot's own layout, else its intent's, else the video's. host.py Host.layout does the same. */
-export const layoutOf = (h: Host, shot: {id: string; intent?: string}): Layout => h.shots[shot.id] ?? h.intents[shot.intent as Intent] ?? h.layout;
+/** The shot's own layout, else the first or last shot's, else its intent's, else the video's. host.py Host.layout does the same. */
+export const layoutOf = (h: Host, shot: {id: string; intent?: string}, shots: {id: string}[]): Layout =>
+  h.shots[shot.id] ?? (shot.id === shots[0]?.id ? h.first : undefined) ?? (shot.id === shots.at(-1)?.id ? h.last : undefined) ?? h.intents[shot.intent as Intent] ?? h.layout;
 
 /** A library host for one video. Who wins: the channel's host over the platform entry it comes from. */
-export const hostFrom = (name: string, entry: HostEntry, own?: ChannelHost): Host => Host.parse({
-  name, kind: entry.kind, ...(own?.voice ? {voice: own.voice} : {}), ...entry.frame, ...own?.frame,
-  layout: own?.layouts?.default ?? entry.layouts.default, intents: {...entry.layouts.intents, ...own?.layouts?.intents},
-});
+export const hostFrom = (name: string, entry: HostEntry, own?: ChannelHost): Host => {
+  const {default: layout, ...seats} = {...entry.layouts, ...own?.layouts, intents: {...entry.layouts.intents, ...own?.layouts.intents}};
+  return Host.parse({name, kind: entry.kind, ...(own?.voice ? {voice: own.voice} : {}), ...entry.frame, ...own?.frame, layout, ...seats});
+};
+/** The host sits where the plan says, instead of where its own library entry does. Layouts set for single shots stay. */
+export const withPlan = (h: Host, p: HostPlan): Host => ({...h, plan: p.id, layout: p.layouts.default, intents: p.layouts.intents, first: p.layouts.first, last: p.layouts.last});
 
 /** The round window as a box in 0-1 of the frame [x0, y0, x1, y1]. host.py places it the same way (MARGIN). */
 export const MARGIN = 0.025;
@@ -106,7 +118,7 @@ export const hostProblems = (h: Host, s: ShotList): string[] => {
   const [x0, y0, x1, y1] = cornerBox(h, W / H);
   const hits = (a0: number, b0: number, a1: number, b1: number) => a0 < x1 && a1 > x0 && b0 < y1 && b1 > y0;
   for (const sh of s.shots) {
-    if (layoutOf(h, sh) !== 'corner') continue;
+    if (layoutOf(h, sh, s.shots) !== 'corner') continue;
     // Widths are estimates (about 0.58 of the letter height each): close calls are the contact sheet's job.
     for (const t of sh.tags ?? []) {
       const w = (t.text.length * t.size * 0.58 * k) / 2 / W, tall = (t.size * k) / 2 / H;

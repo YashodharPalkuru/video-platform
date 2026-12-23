@@ -1,7 +1,7 @@
 /** Who talks, from the host library or a person's own recording, and where they sit in each shot. */
 import {existsSync, rmSync} from 'node:fs';
 import {CORNERS, hostProblems, KINDS, LAYOUTS, layoutOf, type Layout} from '../../../src/explainer/host';
-import {loadHosts, useHost} from '../../../src/explainer/host-library';
+import {loadHosts, loadPlans, useHost, usePlan} from '../../../src/explainer/host-library';
 import {readHost, useTake, writeHost} from '../../../src/explainer/host-take';
 import {platformRoot} from '../../../src/scaffold/channel';
 import {INTENT_IDS, type Intent} from '../../../src/styles/intents';
@@ -9,9 +9,10 @@ import {type Command, die} from '../command';
 
 export const host: Command = {
   name: 'host',
-  valued: ['use', 'take', 'layout', 'corner', 'only', 'intent'],
+  valued: ['use', 'plan', 'take', 'layout', 'corner', 'only', 'intent'],
   usage: [
     'vp explainer host <slug> [--use <name>]      who talks and where they sit (docs/explainer.md, The host): lists the hosts, or picks one.',
+    '    [--plan <id>] where the host sits through the video, from the plans any host can use.',
     '    [--take <recording>] a person\'s recording becomes the narration and is laid over the shots.',
     '    [--layout corner|side|full|hidden [--only <id,id> | --intent <intent,intent>]] [--corner bottom-left] [--off]',
   ],
@@ -26,6 +27,12 @@ export const host: Command = {
         console.log(`ok the host is ${pick.title}${r.host?.voice ? `, with voice ${r.host.voice}` : ''}`);
         for (const n of r.needs) console.log(`  needs: ${n}`);
         if (!r.host) return;
+      }
+      if (arg('plan')) {
+        const all = loadPlans(platformRoot()), p = all.find((x) => x.id === arg('plan'));
+        if (!p) return die(`no plan ${arg('plan')} (${all.map((x) => x.id).join(', ')})`);
+        usePlan(f, p);
+        console.log(`ok where the host sits: ${p.title}`);
       }
       if (arg('take')) {
         const r = useTake(f, shotList(), arg('take')!, lang);
@@ -45,6 +52,8 @@ export const host: Command = {
         if (arg('layout') || arg('corner')) die(`${slug} is voice only: pick a host first (--use <name>)`);
         console.log(`${slug} is voice only. Hosts:`);
         for (const x of loadHosts(platformRoot(), process.cwd())) console.log(`  ${x.name.padEnd(20)} ${x.title}: ${x.entry.summary}${KINDS[x.entry.kind].drawn || x.entry.kind === 'voice' ? '' : ' (not built yet)'}`);
+        console.log('Plans, where a host sits (--plan <id>):');
+        for (const p of loadPlans(platformRoot())) console.log(`  ${p.id.padEnd(20)} ${p.title}: ${p.summary}`);
         return;
       }
       const layout = arg('layout'), corner = arg('corner');
@@ -60,7 +69,7 @@ export const host: Command = {
       if (corner) h!.corner = corner as typeof CORNERS[number];
       if (layout || corner) writeHost(f, h!);
       if (!s) return;
-      console.log(s.shots.map((x) => `  ${x.id.padEnd(8)} ${layoutOf(h!, x)}`).join('\n'));
+      console.log(s.shots.map((x) => `  ${x.id.padEnd(8)} ${layoutOf(h!, x, s.shots)}`).join('\n'));
       for (const x of hostProblems(h!, s)) console.log(`  ${x}`);
     } catch (e) { die((e as Error).message); }
   },

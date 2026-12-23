@@ -9,7 +9,7 @@ import {test} from 'node:test';
 import {explainerFiles} from '../src/explainer/files';
 import {cornerBox, heardWords, Host, hostFrom, hostProblems, KIND_IDS, KINDS, LAYOUT_IDS, layoutOf, matchTake, type Heard} from '../src/explainer/host';
 import {hostVoiceProblem, readHost, useTake} from '../src/explainer/host-take';
-import {loadHosts, useHost} from '../src/explainer/host-library';
+import {loadHosts, loadPlans, useHost, usePlan} from '../src/explainer/host-library';
 import {ShotList} from '../src/explainer/shots';
 import {shotTimes} from '../src/explainer/timing';
 
@@ -130,7 +130,32 @@ test('the platform\'s hosts are complete, and hold no voice or recording', () =>
 
 test('a layout: the shot\'s own, else its intent\'s, else the video\'s', () => {
   const h = Host.parse({kind: 'character', layout: 'side', intents: {punchline: 'full'}, shots: {a: 'hidden'}});
-  assert.deepEqual([{id: 'a', intent: 'punchline'}, {id: 'b', intent: 'punchline'}, {id: 'c', intent: 'cause'}, {id: 'd'}].map((s) => layoutOf(h, s)), ['hidden', 'full', 'side', 'side']);
+  assert.deepEqual([{id: 'a', intent: 'punchline'}, {id: 'b', intent: 'punchline'}, {id: 'c', intent: 'cause'}, {id: 'd'}].map((s, _, all) => layoutOf(h, s, all)), ['hidden', 'full', 'side', 'side']);
+});
+
+test('a plan seats any host, in the check and the engine alike, and stays when the host changes', {skip: !engine && 'no python/ffmpeg'}, () => {
+  const {root, f, list} = video(), dir = join(root, 'templates', 'host-plans');
+  mkdirSync(dir, {recursive: true});
+  const plan = {id: 'ends', title: 'Start and end', summary: 'x', layouts: {default: 'hidden', first: 'full', last: 'side', intents: {punchline: 'corner'}}};
+  writeFileSync(join(dir, 'ends.json'), JSON.stringify(plan));
+  const [p] = loadPlans(root), hosts = loadHosts(PLATFORM), pick = (n: string) => hosts.find((h) => h.name === n)!;
+  assert.throws(() => usePlan(f, p), /voice only/);
+  // The first shot is also a punchline: the plan's first wins over the intent.
+  const shots = [...list.shots, {...list.shots[1], id: 's3'}].map((s, i) => ({...s, intent: i < 2 ? 'punchline' : 'cause'}));
+  writeFileSync(f.shots, JSON.stringify({...list, shots}));
+  const want = ['full', 'corner', 'hidden', 'side'];
+  useHost(f, pick('drawn-presenter')); usePlan(f, p);
+  const h = readHost(f)!;
+  assert.deepEqual(shots.map((s) => layoutOf(h, s, shots)), want);
+  ff('-f', 'lavfi', '-i', 'sine=d=1', f.voice);
+  const r = spawnSync(python, ['-c', `import json, sys, host
+h = host.load(sys.argv[1], 320, 180, 20)
+print(','.join(h.layout(s) for s in json.load(open(sys.argv[1] + 'shots.json'))['shots']))`, `${f.dir}/`], {cwd: DIR, encoding: 'utf8'});
+  assert.equal(r.stdout.trim(), want.join(','), r.stderr);
+  useHost(f, pick('you'));
+  assert.deepEqual([readHost(f)!.plan, readHost(f)!.first, readHost(f)!.layout], ['ends', 'full', 'hidden']);
+  writeFileSync(join(dir, 'other.json'), JSON.stringify(plan));
+  assert.throws(() => loadPlans(root), /not its file name/);
 });
 
 test('a channel host brings its voice and its own layouts over the platform entry', () => {
@@ -142,6 +167,8 @@ test('a channel host brings its voice and its own layouts over the platform entr
   assert.equal(r.host!.voice, 'voice-123'); assert.equal(r.host!.intents.punchline, 'side'); assert.equal(r.host!.intents.section, 'full');
   assert.equal(hostVoiceProblem(f), undefined, 'a character speaks with any voice');
   assert.deepEqual(hostFrom('asha', asha.entry, asha.own), readHost(f));
+  writeFileSync(join(ch, 'hosts', 'asha', 'host.json'), JSON.stringify({title: 'Me', from: 'you', layouts: {intents: {punchline: 'side'}}}));
+  assert.equal(useHost(f, loadHosts(PLATFORM, ch).find((h) => h.name === 'asha')!).host!.layout, 'hidden', 'changing one intent leaves the entry\'s default');
   // You, before recording: says what it needs, and nothing is built with it yet.
   assert.equal(useHost(f, hosts.find((h) => h.name === 'you')!).needs.length, 1);
   assert.match(hostVoiceProblem(f)!, /no recording/);

@@ -4,13 +4,16 @@
   "summary": "Your own recording: your voice, and you on screen",
   "kind": "recording",
   "layouts": {
-    "default": "corner",
+    "default": "hidden",
+    "first": "full",
+    "last": "full",
     "intents": {
       "establish": "full",
+      "context": "full",
       "punchline": "full",
+      "breath": "full",
       "section": "full",
-      "compare": "hidden",
-      "count": "hidden"
+      "compare": "side"
     }
   },
   "needs": [

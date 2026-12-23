@@ -138,12 +138,14 @@ LAYOUTS = {'corner': corner, 'side': side, 'full': full, 'hidden': lambda im, ho
 class Host:
     def __init__(self, folder, w, h, fps):
         self.spec = json.load(open(folder + 'host.json'))
+        ids = [str(s['id']) for s in json.load(open(folder + 'shots.json'))['shots']]
+        self.ends = {ids[-1]: self.spec.get('last'), **({ids[0]: self.spec['first']} if self.spec.get('first') else {})}
         self.source = SOURCES[self.spec.get('kind', 'recording')](folder, self.spec, w, h, fps)
 
     def layout(self, shot):
-        """The shot's own layout, else its intent's, else the video's (host.ts layoutOf)."""
-        s = self.spec
-        return s.get('shots', {}).get(str(shot['id'])) or s.get('intents', {}).get(shot.get('intent')) or s.get('layout', 'corner')
+        """The shot's own layout, else the first or last shot's, else its intent's, else the video's (host.ts layoutOf)."""
+        s, id = self.spec, str(shot['id'])
+        return s.get('shots', {}).get(id) or self.ends.get(id) or s.get('intents', {}).get(shot.get('intent')) or s.get('layout', 'corner')
 
     def over(self, im, shot, t):
         """The finished picture with the host in it. After a recording ends, the picture alone."""
