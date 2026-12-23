@@ -1,0 +1,25 @@
+{
+  "id": "mission-retold",
+  "title": "The mission",
+  "summary": "One real mission told scene by scene, in order, from the point of no return to the way out.",
+  "purpose": "Teach how something works through people who had to make it work, one decision at a time.",
+  "skip": [],
+  "aspect": "16:9",
+  "length": [
+    480,
+    1080
+  ],
+  "sections": [
+    {"id": "edge", "name": "The point of no return", "share": 0.08, "intents": ["establish", "punchline"]},
+    {"id": "plan", "name": "The people and the plan", "share": 0.17, "intents": ["context", "count"]},
+    {"id": "in", "name": "Going in", "share": 0.25, "intents": ["establish", "focus", "section"]},
+    {"id": "wrong", "name": "It goes wrong", "share": 0.2, "intents": ["focus", "punchline", "breath"]},
+    {"id": "out", "name": "The way out", "share": 0.2, "intents": ["cause", "focus", "reveal"]},
+    {"id": "cost", "name": "What it cost", "share": 0.1, "intents": ["context", "breath"]}
+  ],
+  "pace": {"wpm": [132, 155], "maxStill": 5, "breaths": 4},
+  "camera": {"minMoves": 5, "maxHits": 2, "signature": true, "maxRepeat": 3},
+  "text": {"cps": 15, "hold": 1.5, "minimum": 1.8, "title": 4},
+  "required": ["sources card", "end screen"],
+  "audit": {"tension": 8, "clarity": 7, "visuals": 7}
+}

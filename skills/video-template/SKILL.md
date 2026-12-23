@@ -35,7 +35,7 @@ Stop asking when you have enough for every section (usually two or three rounds)
 
 ## The template
 
-The header decides. Every video made from the template takes `format`, `style`, `guests`, `host`, `voice` and `music` as they are, and the owner is not asked again, so name only what was really chosen, with ids that exist (`vp styles`, `templates/formats/`, `vp voices list`). Leave out a line nobody decided: that one is asked for each video. No `guests` line means any style. The studio refuses a name it does not know.
+The header decides. Every video made from the template takes `format`, `style`, `guests`, `host`, `plan` (where a host on screen sits; ignored for voice-only), `voice` and `music` as they are, and the owner is not asked again, so name only what was really chosen, with ids that exist (`vp styles`, `templates/formats/`, `vp voices list`). Leave out a line nobody decided: that one is asked for each video. No `guests` line means any style. The studio refuses a name it does not know.
 
 ```
 ---
@@ -46,6 +46,7 @@ format: <id from templates/formats/>
 style: <id from templates/styles/ that can hold a whole video>
 guests: <style ids single shots may borrow, comma separated; all = any style>
 host: voice-only
+plan: swap
 voice: <the voice's id, then its name>
 music: <mood, instruments and tempo in one line; none = no music>
 ---

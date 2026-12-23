@@ -3,7 +3,7 @@
  * template (for every video after) and on a video already started. "Ask me" = not decided: the lead offers a pick.
  */
 import {useEffect, useState} from 'react';
-import {CHOICES, choicesFrom, NO_MUSIC, type ChoiceKey, type Choices} from '../../../src/templates/choices';
+import {CHOICES, choicesFrom, matters, NO_MUSIC, type ChoiceKey, type Choices} from '../../../src/templates/choices';
 import type {LibraryView, LibraryVoice} from '../../../src/studio/api-types';
 import {api} from '../api';
 import {href} from '../route';
@@ -51,6 +51,7 @@ export function Decides({choices, lib, onChange, disabled, wide}: {choices: Choi
           <label key={s.id}><input type="checkbox" checked={chosen.includes(s.id)} onChange={(e) => { const next = e.target.checked ? [...chosen, s.id] : chosen.filter((x) => x !== s.id); onChange('guests', next.join(', ') || 'all'); }} /> {s.title}</label>
         ))}</fieldset> : null}
       {one('host', lib.hosts)}
+      {matters(choices, 'plan') ? one('plan', lib.plans) : null}
       <Row name={CHOICES.voice.name} note={voice ? 'Paid: you approve the cost before it is made' : undefined}>
         <select className="pill" aria-label="Voice" disabled={disabled} value={voice?.id ?? ''} onChange={(e) => { const v = lib.voices.find((x) => x.id === e.target.value); onChange('voice', v ? `${v.id} ${v.name}` : null); }}>
           <option value="">Ask me</option>

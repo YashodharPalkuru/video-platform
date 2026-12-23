@@ -235,7 +235,7 @@ export class StudioChat {
     const tplF = join(vdir, TEMPLATE_FILE), tpl = existsSync(tplF) ? readFileSync(tplF, 'utf8') : undefined;
     const prompt = directorPrompt({slug: c.slug, videosDir: c.ch.paths.videos, outDir: c.ch.paths.out, platform: this.d.platform, vp: this.d.vp, text, about,
       first: !s.session, now, timeZone, files, rail: this.d.rail?.(c), series: s.session ? undefined : seriesOf(c), harnessTools: tools.ok, style: stylesFor(c.ch.explainer.style, tpl),
-      ...(!s.session && tpl !== undefined ? {template: `${c.ch.paths.videos}/${c.slug}/${TEMPLATE_FILE}`, decided: templateDecisions(readChoices(tpl), platformLibrary(this.d.platform))} : {})});
+      ...(!s.session && tpl !== undefined ? {template: `${c.ch.paths.videos}/${c.slug}/${TEMPLATE_FILE}`, decided: templateDecisions(readChoices(tpl), platformLibrary(this.d.platform, c.root))} : {})});
     const model = ag.id === 'claude' ? process.env.STUDIO_CLAUDE_MODEL || ref.model : ref.model;
     const live = caps.liveMessages;
     const args = ag.args({prompt, addDirs: [this.d.platform], promptsFlag: !!cl.promptsFlag, resume: s.session, model, stdin: live, network: true, ...(tools.ok ? {mcp: tools.mcp} : {})});

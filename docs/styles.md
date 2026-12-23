@@ -30,7 +30,7 @@ entry from each library in its header. What it names is taken for every video ma
 
 | Line | Picks from | Left out |
 |---|---|---|
-| `format`, `style`, `host` | The library entry's id | Asked per video |
+| `format`, `style`, `host`, `plan` (where the host sits) | The library entry's id | Asked per video |
 | `guests` | Style ids, or `all` | Every style may be a guest |
 | `voice` | A voice's id, then its name | The channel's narrator, else asked |
 | `music` | One line on the mood, or `none` | Asked per video |

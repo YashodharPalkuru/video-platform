@@ -1,0 +1,25 @@
+{
+  "id": "why-its-falling",
+  "title": "Why it is falling",
+  "summary": "Something that looked unstoppable is losing: the drop, how it used to work, the first crack, the forces, and whether it ends.",
+  "purpose": "Explain how a system works by showing what stopped holding it up.",
+  "skip": [],
+  "aspect": "16:9",
+  "length": [
+    420,
+    960
+  ],
+  "sections": [
+    {"id": "drop", "name": "The drop", "share": 0.1, "intents": ["count", "establish"]},
+    {"id": "peak", "name": "How it used to work", "share": 0.2, "intents": ["context", "cause"]},
+    {"id": "crack", "name": "The first crack", "share": 0.15, "intents": ["focus", "reveal"]},
+    {"id": "forces", "name": "The forces", "share": 0.33, "intents": ["count", "compare", "cause"]},
+    {"id": "left", "name": "Who is left holding it", "share": 0.12, "intents": ["compare", "context"]},
+    {"id": "end", "name": "Is it over?", "share": 0.1, "intents": ["punchline", "breath"]}
+  ],
+  "pace": {"wpm": [142, 165], "maxStill": 4, "breaths": 2},
+  "camera": {"minMoves": 4, "maxHits": 1, "signature": true, "maxRepeat": 3},
+  "text": {"cps": 15, "hold": 1.5, "minimum": 1.8, "title": 4},
+  "required": ["sources card", "end screen"],
+  "audit": {"clarity": 8, "tension": 7, "visuals": 7}
+}

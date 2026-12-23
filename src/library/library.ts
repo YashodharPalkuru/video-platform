@@ -1,5 +1,5 @@
 /**
- * The libraries a template picks from: formats, styles and hosts (templates/<kind>/<id>/) and voices (the channel's own
+ * The libraries a template picks from: formats, styles, hosts and host plans (templates/<kind>/) and voices (the channel's own
  * and the platform's catalogue). Each stays its own folder with its own reader; this only lists them side by side.
  * Node only (fs).
  */
@@ -7,16 +7,24 @@ import {existsSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {loadCatalogue, type VoiceLibrary} from '../engine/voice-library';
 import {loadFormats, loadStylesLenient} from '../styles/library';
-import type {Library, Named} from '../templates/choices';
+import {KINDS} from '../explainer/host';
+import {loadHosts, loadPlans, type LibraryHost} from '../explainer/host-library';
+import type {HostNamed, Library} from '../templates/choices';
 import type {FormatCard, LibraryVoice} from '../studio/api-types';
 
-/** Who the viewer sees. Only the narrator's voice today; the others come with `vp explainer host`. */
-export const HOSTS: Named[] = [{id: 'voice-only', title: 'Voice only', summary: 'The narrator is heard and never seen.'}];
+/** Who the viewer meets: the platform's hosts and the channel's own, only the ones a video can be made with today. */
+const hostList = (platform: string, channel?: string): HostNamed[] => {
+  let all: LibraryHost[];
+  try { all = loadHosts(platform, channel); } catch (e) { if (!channel) throw e; all = loadHosts(platform); } // a broken file of the channel's: the platform's still list
+  return all.filter((h) => !h.problems.length && (h.entry.kind === 'voice' || KINDS[h.entry.kind].drawn)).map((h) => ({id: h.name, title: h.title, summary: h.entry.summary, kind: h.entry.kind,
+    ...(h.own?.voice ? {voice: h.own.voice} : {}), ...(h.entry.needs.length ? {needs: h.entry.needs} : {})}));
+};
 
-export const platformLibrary = (platform: string): Library => ({
+export const platformLibrary = (platform: string, channel?: string): Library => ({
   formats: loadFormats(platform).filter((x) => !x.problems.length).map(({id, spec}) => ({id, title: spec.title, summary: spec.summary})),
   styles: loadStylesLenient(platform).styles.filter((x) => !x.problems.length).map(({id, spec}) => ({id, title: spec.title, summary: spec.summary, uses: spec.uses})),
-  hosts: HOSTS,
+  hosts: hostList(platform, channel),
+  plans: loadPlans(platform).map(({id, title, summary}) => ({id, title, summary})),
 });
 
 export const formatCards = (platform: string): FormatCard[] => loadFormats(platform).filter((x) => !x.problems.length).map(({id, spec: f}) =>

@@ -131,7 +131,7 @@ export const useTemplate = (ws: string, id: string, vdir: string, o: UseOptions 
   }
   return {...t, text, choices};
 };
-export const NO_LIBRARY: Library = {formats: [], styles: [], hosts: []};
+export const NO_LIBRARY: Library = {formats: [], styles: [], hosts: [], plans: []};
 const optionOf = (c: Choices, k: ChoiceKey) => (k === 'voice' ? c.voice!.id : k === 'guests' ? c.guests!.join(', ') || 'all' : String(c[k]));
 const markOf = (c: Choices, x: {key: ChoiceKey; title: string}, by?: string): Mark =>
   ({title: x.title, option: optionOf(c, x.key), at: new Date().toISOString(), ...(x.key === 'voice' ? {voice: c.voice!.id} : {}), ...(by ? {by} : {})});
@@ -156,7 +156,7 @@ export const videoTemplate = (vdir: string): string | undefined => {
 };
 
 /** The header's choices are taken without asking, so a line with nothing sure to say is left out. */
-const HEADER_RULE = 'In the header, format, style, guests, voice and music are taken as they are for every video made from this template, and nobody is asked again: name only what was really chosen, with ids that exist, and leave out a line you are not sure of.';
+const HEADER_RULE = 'In the header, format, style, guests, host, plan, voice and music are taken as they are for every video made from this template, and nobody is asked again: name only what was really chosen, with ids that exist, and leave out a line you are not sure of.';
 const SECTIONS = `---
 title: <a short name for this kind of video>
 summary: <one sentence: what a video made from this template is like>
@@ -164,6 +164,8 @@ from: <where it came from, e.g. "made from the video <slug>" or "written with Cl
 format: <id from templates/formats/>
 style: <id from templates/styles/ that can hold a whole video>
 guests: <style ids single shots may borrow, comma separated; "all" for any>
+host: <who the viewer meets: voice-only, or an id from templates/hosts/>
+plan: <where a host on screen sits, an id from templates/host-plans/; leave out for voice-only>
 voice: <the voice's id, then its name>
 music: <mood, instruments, tempo in one line; "none" for no music>
 ---

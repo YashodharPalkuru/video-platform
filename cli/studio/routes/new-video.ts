@@ -61,7 +61,7 @@ export const createVideo = async ({req, res, parts, channel, root, ch}: ChannelR
   if (b.template && !tpl) throw new HttpError(404, `no template ${b.template}`);
   // What the owner changed for this one video. The Style pick is one of them when the template decides things.
   const changed = {...(tpl && decides(tpl.choices) && b.style ? {style: wanted} : {}), ...choicesFrom(b.choices)};
-  const bad = tpl ? choiceProblems({...tpl.choices, ...changed} as Choices, platformLibrary(PLATFORM)) : [];
+  const lib = platformLibrary(PLATFORM, root), bad = tpl ? choiceProblems({...tpl.choices, ...changed} as Choices, lib) : [];
   if (bad.length) throw new HttpError(400, bad.join('; '));
   const title = (typeof b.title === 'string' && b.title.trim() ? b.title : text).replace(/\s+/g, ' ').trim().slice(0, 120);
   const sr = typeof b.series === 'string' && b.series ? readSeries(root, b.series) : null;
@@ -74,9 +74,11 @@ export const createVideo = async ({req, res, parts, channel, root, ch}: ChannelR
   mkdirSync(vdir, {recursive: true});
   let decided: Choices = {};
   if (tpl) {
-    const main = ch.explainer.style?.main && styleIdOf(ch.explainer.style.main), v = ch.explainer.voice;
+    const main = ch.explainer.style?.main && styleIdOf(ch.explainer.style.main);
+    // A host of the channel's own brings its voice; else the channel's narrator.
+    const who = lib.hosts.find((h) => h.id === ('host' in changed ? changed.host : tpl.choices.host)), v = who?.voice ? {id: who.voice, name: who.title} : ch.explainer.voice;
     const defaults: Choices = {...(main ? {style: main} : {}), ...(v ? {voice: {id: v.id, ...(v.name ? {name: v.name} : {})}} : {})};
-    decided = useTemplate(WS_DIR, tpl.id, vdir, {platform: PLATFORM, lib: platformLibrary(PLATFORM), defaults, changes: changed}).choices;
+    decided = useTemplate(WS_DIR, tpl.id, vdir, {platform: PLATFORM, lib, defaults, changes: changed}).choices;
   }
   if (sr) setVideoSeries(vdir, sr.id, Number.isInteger(b.episode) && (b.episode as number) > 0 ? b.episode as number : nextEpisode(join(root, ch.paths.videos), sr.id));
   const notes = String(b.instructions ?? '').trim().slice(0, 4000);
