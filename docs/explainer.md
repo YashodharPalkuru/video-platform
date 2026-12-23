@@ -108,6 +108,9 @@ without these tools and its reply notes why. `explainer.harness` holds two setti
 settings › Lessons and requests, with Approve and Decline. An approved command runs as a studio job; an approved lesson is
 read by every model from then on, until Stop using.
 
+**Titles.** The Topic step writes 6 topics as titles and the Publish step writes 8 titles; a blind contest (`vp contest <slug>
+title`) ranks them and the owner sees the best 3. A topic the owner gave is never judged.
+
 **Three levels.** A lesson holds for one video, one channel or every channel. Where two disagree the video's wins, then
 the channel's, then the platform's. What the owner says about one video counts for it at once; the other two wait for the
 owner, who picks the level on the card. Lessons for every channel live in `~/StudioData/settings/memory`
