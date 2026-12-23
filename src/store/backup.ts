@@ -86,15 +86,20 @@ export const backupProblem = (s: BackupState | null, daily: boolean, now = Date.
   return daily && now - Date.parse(s.at) > LATE_MS ? {lastOk} : undefined;
 };
 
+/**
+ * macOS answers EDEADLK when a file is only in the cloud and this process may not fetch it (Apple TN3150). A scheduled
+ * job starts that way unless its plist says MaterializeDatalessFiles, and no waiting helps.
+ */
+const cloudOnly = (r: {stderr: string; stdout: string}) => (/resource deadlock avoided/i.test(r.stderr || r.stdout) ? ' (Google Drive keeps this file online only and the scheduled job may not fetch it: run `vp store backup schedule` once, which allows it)' : '');
 /** restic's error output without anything that could be a secret (it never prints the password; keep it short). */
-const errOf = (r: {stderr: string; stdout: string}) => (r.stderr || r.stdout).trim().split('\n').slice(-3).join(' ').slice(0, 400);
+const errOf = (r: {stderr: string; stdout: string}) => (r.stderr || r.stdout).trim().split('\n').slice(-3).join(' ').slice(0, 400) + cloudOnly(r);
 
 /** One backup: create the repository the first time (only when restic says it is not there), back up, prune when due. Writes the result for `status`. */
 /** restic says the repository is not there (exit 10 since restic 0.17; older ones only say it). */
 export const repoMissing = (r: {status: number | null; stderr: string; stdout: string}) =>
   r.status === 10 || /repository does not exist|Is there a repository at the following location/i.test(r.stderr || r.stdout);
-/** Google Drive for Desktop is still fetching or uploading the file restic asked for: it passes by itself, but can take a while. */
-export const driveBusy = (r: {stderr: string; stdout: string}) => /resource deadlock avoided|resource temporarily unavailable|resource busy|operation timed out|interrupted system call/i.test(r.stderr || r.stdout);
+/** Google Drive for Desktop is still fetching the file restic asked for: it passes by itself, but can take a while. */
+export const driveBusy = (r: {stderr: string; stdout: string}) => /resource temporarily unavailable|resource busy|operation timed out|interrupted system call/i.test(r.stderr || r.stdout);
 /** The waits before each next try: any trouble opening the repository, and (longer, about 40 minutes) a busy Drive at any step. */
 const OPEN_WAITS_MS = [30_000, 30_000, 30_000], BUSY_WAITS_MS = [30_000, 60_000, 180_000, 300_000, 600_000, 1_200_000];
 const sleep = (ms: number) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
@@ -141,7 +146,7 @@ export const backupNow = (root: string, o: {run?: Run; env?: NodeJS.ProcessEnv; 
     seconds: Math.round((Date.now() - t0) / 1000), ...(pruned ? {pruned} : {})});
 };
 
-/** launchd agent: daily at 02:00; launchd runs a missed calendar job when the Mac wakes. */
+/** launchd agent: daily at 02:00; launchd runs a missed calendar job when the Mac wakes. It may fetch files Google Drive keeps online only. */
 export const backupPlist = (o: {node: string; vp: string; storeDir: string; log: string; path?: string}) => `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -155,6 +160,7 @@ export const backupPlist = (o: {node: string; vp: string; storeDir: string; log:
   <key>StandardOutPath</key><string>${esc(o.log)}</string>
   <key>StandardErrorPath</key><string>${esc(o.log)}</string>
   <key>LowPriorityIO</key><true/>
+  <key>MaterializeDatalessFiles</key><true/>
   <key>Nice</key><integer>10</integer>
 </dict>
 </plist>

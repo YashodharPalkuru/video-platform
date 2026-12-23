@@ -324,8 +324,9 @@ vp store backup check         # repository integrity (--read-data reads every pa
 vp store restore --to <empty dir> [--snapshot <id>] [--include <path>]
 ```
 
-Google Drive can be busy with a file restic needs ("resource deadlock avoided"): the backup then waits and tries again for about
-40 minutes. When it still fails, or no backup ran for two days, the studio shows a red line on every page with **Back up now**.
+Google Drive may keep the backup's files online only. The schedule lets the nightly job fetch them (`MaterializeDatalessFiles`); a
+schedule made before 23 Dec 2026 does not, and fails with "resource deadlock avoided": run `vp store backup schedule` once. When
+Drive is only slow, the backup waits and tries again for about 40 minutes. When it still fails, or no backup ran for two days, the studio shows a red line on every page with **Back up now**.
 
 Restore into a new folder, compare, then stop the studio and swap folders. Never restore over the live store.
 
