@@ -9,6 +9,7 @@ in a channel repo.
 |---|---|---|
 | `vp explainer status <slug> [--json]` | which steps are done (the studio's rail) | free |
 | `vp explainer check <slug> [--drafts]` | `shots.json` (or every option in `shots-drafts.json`, before the pick) against its files, cards, library scenes, guest styles, and the format's length, pace, camera and must-haves (advice) | free |
+| `vp explainer check <slug> --story [--drafts]` | `story.md` (or every script in `story-drafts.md`, before the pick): each number against `facts.md`, the opening, the ending, turns, length, words copied from an example video. No model, about a second | free |
 | `vp explainer keep <slug> <step>` | a step marked "look at this" is still fine | free |
 | `vp explainer sample "<text>" --voice <id> --out voice/samples/x.mp3 --confirm` | a voice sample, at most 300 characters (repeat `--voice --out` for more voices) | ElevenLabs credits (refused without `--confirm`) |
 | `vp explainer voice <slug> --voice <id> --confirm` | the whole story read aloud, with each shot's start and end | ElevenLabs credits (refused without `--confirm`) |
@@ -98,8 +99,19 @@ Every video's lead also gets the harness tools, added to its own (`harness attac
 Claude `--mcp-config`, Codex `-c mcp_servers.vp.*`, Antigravity `.agents/mcp_config.json`, kept out of git with
 `.git/info/exclude`). Its vp calls are then traced in `.harness/runs/lead-<slug>/trace.jsonl` (`vp harness runs`), checked
 by the harness policy, and it reads and proposes the channel's lessons. If the harness cannot be started, the lead runs
-without these tools and its reply notes why. `explainer.harness.store` is the only setting: `local` (files, the default) or
+without these tools and its reply notes why. `explainer.harness` holds two settings, `checks` (below) and `store`: `local` (files, the default) or
 `dynamo:<table>[@region]`. `lead`, `steps` and `cmd` in an older channel.yaml are ignored.
+
+**Approvals and lessons.** A lead cannot spend, send anything out or change the channel's memory: it files a request
+(`request_approval`, `memory_propose`) and stops. The request shows in its video, above the message box, and in channel
+settings › Lessons and requests, with Approve and Decline. An approved command runs as a studio job; an approved lesson is
+read by every model from then on, until Stop using.
+
+**Quality check.** `vp harness bench due --engine claude` makes Story and Shots for 3 fixed topics
+(`packages/harness/suites/topics`) with that engine and has the channel's critic score them. A suite is due when the video
+skill or the step prompts, the lead's model or the critic changed since its last run (`vp harness bench status`). A mean more
+than `dropLimit` below the last accepted run is a drop and never becomes the new baseline by itself. In the studio: Setup ›
+Models › Quality check. `explainer.harness.checks: night` starts a due check by itself between 1 and 5 at night.
 
 Google's image quota on a Pro plan is about a dozen images, then a few hours' wait; ChatGPT is the default for that
 reason.
@@ -120,6 +132,7 @@ An approval counts for the build it was given on: after another build the Review
 |---|---|---|
 | a `vp explainer` command | `COMMANDS` in `cli/explainer/index.ts` (one file in `cli/explainer/commands/`) | the command line, `--help` |
 | what a late change does | `FRESH_RULES` in `src/explainer/freshness.ts` | the steps on the left, `vp explainer status`, the lead |
+| a check on the story | `STORY_CHECKS` in `src/explainer/story-check.ts` | `vp explainer check --story`, the harness's Story step |
 | a check on the shot list | `SHOT_CHECKS` in `src/explainer/check.ts` | `vp explainer check`, `--drafts`, the build |
 | an upload gate | `UPLOAD_GATES` in `src/explainer/gate.ts` | `vp publish`, the studio's upload button |
 

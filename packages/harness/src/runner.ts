@@ -154,7 +154,7 @@ const stamp = (p: string) => { try { const s = statSync(p); return `${s.mtimeMs}
 export const outputProblem = (dir: string, files: string[], before: Map<string, string>): string | undefined => {
   for (const f of files) {
     const p = join(dir, f), now = stamp(p);
-    if (!now) return `the engine stopped without writing ${f}`;
+    if (!now) return `${NOT_WRITTEN} ${f}`;
     if (now === before.get(f)) return `the engine stopped without changing ${f} (it is from an earlier run)`;
     const text = readFileSync(p, 'utf8');
     if (!text.trim()) return `${f} is empty`;
@@ -163,12 +163,13 @@ export const outputProblem = (dir: string, files: string[], before: Map<string, 
   return undefined;
 };
 
-export const runStep = async (o: StepOptions): Promise<StepRun> => {
+const NOT_WRITTEN = 'the engine stopped without writing';
+const runOnce = async (o: StepOptions, again?: string): Promise<StepRun> => {
   const run = newRunId(), dir = join(o.runsDir ?? join(o.channel, '.harness', 'runs'), run);
   mkdirSync(dir, {recursive: true});
   const traceFile = join(dir, 'trace.jsonl'), trace = new Trace(traceFile, run);
   const mcp = serveCommand({engine: o.engine, channel: o.channel, vp: o.vp, env: o.env, storeSpec: o.storeSpec, traceFile, run});
-  const call = engineCall(o.engine, mcp, stepPrompt(o.step, o.slug, o.picks, stepContext(o.channel, o.slug, o.note)), dir, o.model);
+  const call = engineCall(o.engine, mcp, stepPrompt(o.step, o.slug, o.picks, {...stepContext(o.channel, o.slug, o.note), ...(again ? {again} : {})}), dir, o.model);
   writeFiles(call);
   // agy reads MCP servers only from <workspace>/.agents/mcp_config.json: one agy run per channel at a time holds it
   const release = call.workspaceFiles ? await holdWorkspaceFiles(o.channel, call.workspaceFiles) : undefined;
@@ -196,4 +197,17 @@ export const runStep = async (o: StepOptions): Promise<StepRun> => {
   trace.write({t: 'run-end', ok, ms, note: u.error ?? `exit ${code}`,
     usage: {...(u.session ? {session: u.session} : {}), ...(model ? {model} : {}), input: u.input, output: u.output, cached: u.cached, turns: u.turns, ...(usd !== undefined ? {usd} : {})}});
   return {run, ok, code, ms, usage: u, ...(usd !== undefined ? {usd} : {}), ...(model ? {model} : {}), trace: traceFile, dir};
+};
+
+/**
+ * One step. An engine that ends its turn before it wrote the step's file gets one more try, told what happened, so a
+ * half-done step is finished here and not by the owner. Time, tokens and cost are both tries'; the run id is the last one's.
+ */
+export const runStep = async (o: StepOptions): Promise<StepRun> => {
+  const a = await runOnce(o);
+  if (a.ok || a.code !== 0 || !a.usage.error?.startsWith(NOT_WRITTEN)) return a;
+  const b = await runOnce(o, a.usage.error);
+  const usd = a.usd !== undefined && b.usd !== undefined ? a.usd + b.usd : undefined, {usd: _one, ...rest} = b;
+  return {...rest, ms: a.ms + b.ms, ...(usd !== undefined ? {usd} : {}),
+    usage: {...b.usage, input: a.usage.input + b.usage.input, output: a.usage.output + b.usage.output, cached: a.usage.cached + b.usage.cached, turns: a.usage.turns + b.usage.turns}};
 };

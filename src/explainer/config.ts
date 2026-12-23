@@ -36,6 +36,8 @@ export const Explainer = z.object({
       itself is always on; `cmd`, `steps` and `lead` in an older channel.yaml are ignored. */
   harness: z.object({
     store: z.string().regex(/^(local|dynamo:[\w.-]+(@[a-z0-9-]+)?)$/, 'store: local or dynamo:<table>[@region]').default('local'),
+    /** The quality check (vp harness bench) when the instructions or a model changed: ask = the owner starts it, night = it starts by itself. */
+    checks: z.enum(['ask', 'night']).default('ask'),
   }).prefault({}),
 });
 export type ExplainerConfig = z.infer<typeof Explainer>;

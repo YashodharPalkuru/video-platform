@@ -63,6 +63,9 @@ import {randomBytes} from 'node:crypto';
 import {accountFor} from './youtube-session';
 import {youtubeRoutes} from './studio-youtube';
 import {ideasRoutes} from './studio-ideas';
+import {addChoice, choiceOf, syncChoices} from '../src/taste/choices';
+import {inboxRoutes} from './studio-inbox';
+import {benchRoutes} from './studio-bench';
 import {markStarted} from '../src/ideas/ideas';
 import {readIdeas, writeIdeas} from '../src/ideas/store';
 import {scout as scoutIdeas} from '../src/ideas/scout';
@@ -752,7 +755,9 @@ const pick = (c: Ctx, msgId: string, blockIndex: number, optionId: string) => {
   }
   mkdirSync(dirname(picksF), {recursive: true});
   writeJson(picksF, picks);
+  addChoice(at(c.root, f.dir), choiceOf(b, o.id, new Date().toISOString()));
   chat.patch(c, msgId, (x) => { const bb = x.blocks?.[blockIndex]; if (bb?.kind === 'pick') bb.picked = o.id; });
+  syncChoices(at(c.root, f.dir), chat.get(c)); // cards answered in words since the last pick
   let extra: string | undefined;
   if (o.audit) {
     const l: AuditLoop = {loops: o.audit, round: 1, phase: 'auditing', rounds: [], at: new Date().toISOString()};
@@ -820,6 +825,12 @@ const publish = async (c: Ctx, msgId: string, blockIndex: number, body: {title: 
 };
 
 /** YouTube after the upload: the video's YouTube tab, Releases, All uploads, Playlists, Channel, Comments, Reach. */
+const bench = benchRoutes({HttpError, send, readBody, vp: join(PLATFORM, 'cli', 'vp.mjs'), startJob: (o) => tools.start(o), channelJobs: CHANNEL_JOBS});
+setInterval(() => void (async () => {
+  if (chat.busyAny() || tools.active) return;
+  for (const c of channels()) { try { if (await bench.night({channel: c.id, root: c.root, ch: loadChannelAt(c.root)})) return; } catch { /* a broken channel or no sign-in: the next turn */ } }
+})(), 20 * 60e3).unref();
+const inbox = inboxRoutes({HttpError, send, readBody, vp: join(PLATFORM, 'cli', 'vp.mjs'), startJob: (o) => tools.start(o), channelJobs: CHANNEL_JOBS, isVideo: (c, slug) => existsSync(join(c.root, c.ch.paths.videos, slug))});
 const ideas = ideasRoutes({HttpError, send, readBody, claudeRun: (root) => claudeRun(root)});
 // The idea scout's run times (channel.yaml ideas.times, default 8:00 once a day). Under the always-on launcher, the
 // launcher keeps this timer (it runs while the studio is stopped too); a studio started on its own keeps it here.
@@ -1305,6 +1316,8 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       catch (e) { chat.note(c, `The lead could not start: ${(e as Error).message}`); return send(res, 200, {ok: true, slug, warning: (e as Error).message}); }
       return send(res, 200, {ok: true, slug});
     }
+    if (parts[3] === 'bench' && await bench.handle(req, res, parts, {channel: parts[2], root, ch})) return;
+    if (parts[3] === 'inbox' && await inbox(req, res, parts, {channel: parts[2], root, ch})) return;
     if (parts[3] === 'ideas' && await ideas.handle(req, res, parts, root, ch)) return;
     if (parts[3] === 'youtube' && parts[4] && await yt.channel(req, res, url, parts, root, ch)) return;
     if (parts[3] === 'videos' && parts[4] && parts[5] === 'youtube' && await yt.video(req, res, parts, root, ch, parts[2], parts[4])) return;

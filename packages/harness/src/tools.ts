@@ -29,6 +29,8 @@ export const TOOLS: ToolDef[] = [
     input: {slug}, vp: (a) => ['explainer', 'status', a.slug]},
   {name: 'video_check', risk: 'read', description: 'Check the shot list against its cards, the style and the format; with drafts true, every option in shots-drafts.json.',
     input: {slug, drafts: z.boolean().optional()}, vp: (a) => ['explainer', 'check', a.slug, ...(a.drafts ? ['--drafts'] : [])]},
+  {name: 'story_check', risk: 'read', description: 'Check story.md, or with drafts true every script in story-drafts.md: each number against facts.md, the opening, the ending, turns, length, words copied from example videos. No model, takes a second.',
+    input: {slug, drafts: z.boolean().optional()}, vp: (a) => ['explainer', 'check', a.slug, '--story', ...(a.drafts ? ['--drafts'] : [])]},
   {name: 'step_keep', risk: 'write', description: 'A step video_status asks to look at (something it was made from changed after it) is still fine: keep it. Only after reading both files.',
     input: {slug, step: z.string().regex(/^[a-z]+$/)}, vp: (a) => ['explainer', 'keep', a.slug, a.step]},
   {name: 'style_list', risk: 'read', description: 'List the styles a video can use, with the current one marked.',

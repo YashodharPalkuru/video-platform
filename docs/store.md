@@ -128,6 +128,7 @@ every rule.
 | `videos/<slug>/voice/samples/**` | Artifact | voice-sample | bytes in a blob |
 | `videos/<slug>/picks.json` | Pick |  | one Pick item per step |
 | `videos/<slug>/picks-history.json` | Pick |  | older picks: more Pick items (sk has the time) |
+| `videos/<slug>/choices.json` | Artifact | choices | every pick card with all its options: what a taste is learned from |
 | `videos/<slug>/publish/pack.md` | Artifact | publish-pack |  |
 | `videos/<slug>/publish/thumbnail.png` | Artifact | thumbnail | the chosen one; bytes in a blob |
 | `videos/<slug>/publish/thumb-*` | Artifact | thumbnail-variant | key = n |
