@@ -63,7 +63,7 @@ export const workspaceYaml = (w: Workspace) =>
 /** Notes for Claude at the workspace root: where things live and the review contract. */
 export const workspaceClaudeMd = (w: Workspace) => `# Video workspace
 
-${w.platform ? `- \`${w.platform}/\`: video platform (vp CLI, storyboard engine, the video-* skills in \`skills/\`, \`docs/standard.md\`).\n` : ''}${w.design ? `- \`${w.design}/\`: design system and video kits (components the channels import).\n` : ''}${w.channels.map((c) => `- \`${c}/\`: channel repo (channel.yaml, playbook/, videos/<slug>/).`).join('\n')}
+${w.platform ? `- \`${w.platform}/\`: video platform (vp CLI, explainer tools, the video-* skills in \`skills/\`, \`docs/standard.md\`).\n` : ''}${w.design ? `- \`${w.design}/\`: design system and video kits (components the channels import).\n` : ''}${w.channels.map((c) => `- \`${c}/\`: channel repo (channel.yaml, playbook/, videos/<slug>/).`).join('\n')}
 
 Work on a video from inside its channel repo. Run vp as \`npx vp\` there.
 

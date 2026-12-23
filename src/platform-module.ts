@@ -21,7 +21,7 @@ export type CommandDef = {
   usage: string[];
   /** The command prints its own usage for --help (vp.ts passes --help through). */
   ownHelp?: boolean;
-  /** Arguments put before the user's (e.g. `vp check` runs cli/facts.ts as `facts check ...`). */
+  /** Arguments put before the user's (e.g. `vp x` running cli/y.ts as `y x ...`). */
   prepend?: string[];
 };
 

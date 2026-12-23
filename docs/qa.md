@@ -43,7 +43,7 @@ the frame is caught. A still of each problem frame is kept in `out/<slug>/<lang>
 Decoration that may bleed on purpose: put `data-vp-qa="ignore"` on it or an ancestor.
 
 Not measured: text drawn into canvas or WebGL (maps, 3D labels), and missing glyphs (a font without Telugu shows
-boxes but measures fine). Check those on the contact sheet (`vp stills`).
+boxes but measures fine). Check those on the contact sheet (`vp explainer sheet`).
 
 ## Safe areas
 

@@ -52,19 +52,10 @@ export const claudeStatus = (workspace?: string, env = process.env): ClaudeStatu
 
 const major = (v: string) => Number(/v?(\d+)/.exec(v)?.[1] ?? 0);
 
-/** Free draft voice per computer: macOS `say`, Windows SAPI voices (built in), else espeak-ng. */
-const draftVoiceCheck = (os: Os, env: NodeJS.ProcessEnv): SetupCheck => {
-  if (os === 'darwin') return {id: 'voice', label: 'Free draft voice (macOS say)', required: false, ok: run('say', ['-v', '?']).ok, detail: 'built in'};
-  if (os === 'win32') {
-    const r = run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).GetInstalledVoices() | % { $_.VoiceInfo.Culture.Name } | Sort-Object -Unique']);
-    const langs = r.ok ? r.out.split(/\r?\n/).map((l) => l.trim()).filter(Boolean) : [];
-    return {id: 'voice', label: 'Free draft voice (Windows voices)', required: false, ok: langs.length > 0,
-      detail: langs.length ? `voices for ${langs.join(', ')}` : 'no Windows voices found',
-      fix: langs.length ? undefined : 'Add a voice in Settings > Time & language > Speech > Manage voices (Hindi and Telugu come with those language packs).'};
-  }
-  const e = run(env.ESPEAK_BIN ?? 'espeak-ng', ['--version']);
-  return {id: 'voice', label: 'Free draft voice (espeak-ng)', required: false, ok: e.ok, detail: e.ok ? e.out.split('\n')[0] : 'not found', fix: e.ok ? undefined : 'Install it:', command: e.ok ? undefined : INSTALL.espeak.linux};
-};
+/** The free draft voice is macOS `say`; another computer needs a paid voice. */
+const draftVoiceCheck = (os: Os): SetupCheck => os === 'darwin'
+  ? {id: 'voice', label: 'Free draft voice (macOS say)', required: false, ok: run('say', ['-v', '?']).ok, detail: 'built in'}
+  : {id: 'voice', label: 'Free draft voice', required: false, ok: false, detail: 'only on a Mac', fix: 'Pick a paid voice in the channel settings.'};
 
 /** Machine checks. `claude` is passed in so the caller can cache it (it takes a second). */
 export const machineChecks = (claude: ClaudeStatus, env = process.env, os: Os = hostOs()): SetupCheck[] => {
@@ -92,7 +83,7 @@ export const machineChecks = (claude: ClaudeStatus, env = process.env, os: Os = 
       command: bash ? undefined : INSTALL.git.win32}] : []),
     {id: 'ffmpeg', label: 'ffmpeg (audio mixing, QA, Shorts)', required: false, ok: ffmpeg.ok, detail: ffmpeg.ok ? ffmpeg.out.split('\n')[0].slice(0, 60) : 'not found', fix: ffmpeg.ok ? undefined : 'Install it, then open a new terminal and restart vp studio:', command: ffmpeg.ok ? undefined : INSTALL.ffmpeg[os]},
     {id: 'python', label: 'Python 3 (framing and pace checks)', required: false, ok: !!python, detail: python ?? 'not found', fix: python ? undefined : 'Install it (the checks are skipped without it):', command: python ? undefined : INSTALL.python[os]},
-    draftVoiceCheck(os, env),
+    draftVoiceCheck(os),
     {id: 'packages-token', label: 'GitHub Packages token (installs the platform into a channel)', required: false, ok: token,
       detail: token ? 'GITHUB_PACKAGES_TOKEN is set' : 'not set in the shell that started the studio',
       fix: token ? undefined : `Create a classic GitHub token with read:packages, run this once, then open a new terminal and restart vp studio.`,

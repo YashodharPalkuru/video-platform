@@ -3,7 +3,7 @@ import React from 'react';
 import {AbsoluteFill, interpolate, registerRoot, useCurrentFrame} from 'remotion';
 import {createVideoRoot} from '@studio/video-platform/render';
 import {registry} from './registry';
-import sample from '../videos/hello/storyboard.json';
+import sample from './sample.json';
 
 /** Transitions named in channel.yaml `transitions`. Replace with your kit's when you have one. */
 const Transition: React.FC<{enter?: string; exit?: string; durationInFrames: number; children: React.ReactNode}> = ({enter, exit, durationInFrames, children}) => {

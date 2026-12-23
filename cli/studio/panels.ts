@@ -21,9 +21,9 @@ for (const e of WS.extensions ?? []) {
   } catch (err) { console.warn(`extension ${e} not loaded: ${(err as Error).message}`); }
 }
 
-/** Video panels that make sense for an explainer (the storyboard pipeline's queue, icon and scene-Shorts panels do not). */
+/** Video panels that make sense for an explainer (a workspace extension's own panels show only on an old storyboard video). */
 const EXPLAINER_PANELS = new Set(['youtube/publish', 'costs/video-costs', 'qa/qa']);
-/** A video made in this studio, even before it has a shot list (the storyboard pipeline's videos have storyboard.json). */
+/** A video made in this studio, even before it has a shot list (videos of the removed storyboard pipeline have storyboard.json). */
 const studioVideo = (ctx: PanelContext) => !existsSync(join(ctx.root, ctx.channel.paths.videos, ctx.slug!, 'storyboard.json'));
 
 export const panelsFor = (ctx: PanelContext, scope: 'video' | 'channel') =>

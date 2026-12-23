@@ -105,7 +105,7 @@ test('vp_run follows the policy; jobs, approvals and memory go through the store
     const r = await client.callTool({name, arguments: args}) as {content: {text: string}[]; isError?: boolean};
     return {text: r.content.map((c) => c.text).join(''), isError: !!r.isError};
   };
-  assert.deepEqual(JSON.parse((await call('vp_run', {argv: ['pace', 'demo']})).text).args, ['pace', 'demo']);
+  assert.deepEqual(JSON.parse((await call('vp_run', {argv: ['qa', 'demo']})).text).args, ['qa', 'demo']);
   assert.match((await call('vp_run', {argv: ['render', 'demo']})).text, /job_start/);
   assert.match((await call('vp_run', {argv: ['publish', 'demo', '--upload']})).text, /request_approval/);
   assert.match((await call('vp_run', {argv: ['studio']})).text, /owner/);

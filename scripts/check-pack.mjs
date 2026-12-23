@@ -6,7 +6,7 @@
 //   3. plain `node` (NODE_OPTIONS cleared, so no tsx) imports every export by package name, from inside node_modules,
 //      where Node refuses to strip types (ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING)
 //   4. the installed `vp` bin runs against examples/minimal
-//   5. `vp create-channel` from the tarball makes a channel that `vp channel` and `vp validate hello` accept
+//   5. `vp create-channel` from the tarball makes a channel that `vp channel` accepts
 // Usage: node scripts/check-pack.mjs [--keep]
 import {execFileSync, spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync} from 'node:fs';
@@ -67,7 +67,7 @@ try {
 
   // 4. the bin runs (it registers tsx only for the channel's own TypeScript)
   const vp = join(dest, pkg.bin.vp);
-  for (const args of [['channel'], ['validate', 'hello']]) {
+  for (const args of [['channel'], ['styles', 'list']]) {
     const r = spawnSync(process.execPath, [vp, '--channel', join(root, 'examples/minimal'), ...args], {env, encoding: 'utf8'});
     if (r.status !== 0) problems.push(`vp ${args.join(' ')} failed:\n${(r.stderr || r.stdout).trim().split('\n').slice(0, 6).join('\n')}`);
     else console.log(`ok  vp ${args.join(' ')}`);
@@ -77,7 +77,7 @@ try {
   const fresh = join(tmp, 'consumer', 'fresh-channel');
   const made = spawnSync(process.execPath, [vp, 'create-channel', fresh, '--yes', '--name', 'Pack Check', '--languages', 'en,es', '--made-for-kids', 'no', '--ai-use', 'no'], {env, encoding: 'utf8'});
   if (made.status !== 0) problems.push(`vp create-channel failed:\n${(made.stderr || made.stdout).trim().split('\n').slice(0, 6).join('\n')}`);
-  else for (const args of [['channel'], ['validate', 'hello'], ['check', 'hello']]) {
+  else for (const args of [['channel'], ['styles', 'list']]) {
     const r = spawnSync(process.execPath, [vp, '--channel', fresh, ...args], {env, encoding: 'utf8'});
     if (r.status !== 0) problems.push(`new channel: vp ${args.join(' ')} failed:\n${(r.stderr || r.stdout).trim().split('\n').slice(0, 8).join('\n')}`);
     else console.log(`ok  new channel: vp ${args.join(' ')}`);

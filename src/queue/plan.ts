@@ -1,7 +1,7 @@
 /** Turn "these videos, these languages, these steps" into jobs with dependencies. Pure; tested in test/queue.test.ts. */
 import type {JobEstimate, JobSpec, QueueOptions, Step} from './types';
 
-/** Voice providers that cost nothing (same list as engine/gates FREE_PROVIDERS). */
+/** Voice providers that cost nothing. */
 const FREE = new Set(['draft', 'sapi', 'espeak']);
 
 export const STEP_ORDER: Step[] = ['validate', 'voice', 'stills', 'render'];

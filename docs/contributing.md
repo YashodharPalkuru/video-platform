@@ -57,14 +57,13 @@ Zod only, with no Node imports, because the channel schema also loads in Remotio
 ## Studio panel
 
 A panel returns sections (stats, table, files, markdown, alert, actions). An action is a list of `vp` arguments,
-and it runs through the job queue. See [studio.md](studio.md#extensions) and `src/studio/extension.ts`. Give a
+and it runs as a studio job. See [studio.md](studio.md#extensions) and `src/studio/extension.ts`. Give a
 disabled action a `disabled` reason (shown as text), and an action that costs money or uploads a `confirm` text.
 
 ## Running work
 
-Long or heavy work runs as queue jobs (`src/queue`), never in its own scheduler. The studio and `vp queue` share
-one queue, and slot limits (render 1, stills 1, claude 2, paid 1, light 4) hold across both. `slotFor(args)` in
-`src/queue/plan.ts` puts a vp command in its slot. Add your command there if it is Chrome-heavy or paid.
+Long or heavy work runs as a studio job (`cli/studio-tools.ts`), never in its own scheduler: two heavy jobs at once, the
+rest wait. `runsOf` in `cli/studio/jobs.ts` lists what a button or Claude's run block may start.
 
 ## Conventions
 

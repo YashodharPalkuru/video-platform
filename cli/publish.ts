@@ -6,7 +6,7 @@
  *   --schedule <ISO time> --confirm-schedule   private now, YouTube makes it public at that time
  *   --video <mp4> --thumbnail <png>        other files than the defaults
  *   --new-upload                           upload a second video although youtube.json has one for this language
- *   --skip-facts                           skip the `vp check --stage upload` gate (dry run only)
+ *   --skip-facts                           skip the fact check (dry run only)
  *   --json                                 the plan (or result) as JSON
  * Sign in first: vp youtube login --for publish (docs/youtube.md).
  */
@@ -35,7 +35,7 @@ if (privacy && !['private', 'unlisted'].includes(privacy)) { console.error(`--pr
 const schedule = arg('schedule');
 const upload = flag('upload');
 if (schedule && upload && !flag('confirm-schedule')) { console.error(`--schedule makes the video PUBLIC at ${schedule} without another check. Add --confirm-schedule if that is what you want.`); process.exit(2); }
-if (flag('skip-facts') && upload) { console.error('--skip-facts is for dry runs only: uploads need `vp check --stage upload` to pass.'); process.exit(2); }
+if (flag('skip-facts') && upload) { console.error('--skip-facts is for dry runs only: uploads need the fact check to pass.'); process.exit(2); }
 
 /** Fact-check errors as blocker lines; a code that repeats a lot (e.g. ten missing sign-offs) becomes one line. */
 const factGates = async () => {
@@ -43,7 +43,7 @@ const factGates = async () => {
   const byCode = new Map<string, typeof errs>();
   for (const i of errs) byCode.set(i.code, [...(byCode.get(i.code) ?? []), i]);
   return [...byCode].flatMap(([code, list]) => list.length > 3
-    ? [`fact check: ${list.length} × ${code} (${list.map((i) => i.scene ?? i.claim ?? /"([^"]+)"/.exec(i.message)?.[1]).filter(Boolean).slice(0, 12).join(', ')}); details: vp check ${slug} --stage upload`]
+    ? [`fact check: ${list.length} × ${code} (${list.map((i) => i.scene ?? i.claim ?? /"([^"]+)"/.exec(i.message)?.[1]).filter(Boolean).slice(0, 12).join(', ')})`]
     : list.map((i) => `fact check: ${code}${i.scene ? ` [${i.scene}]` : ''} ${i.message}`));
 };
 // An explainer (studio chat) has its own gate: sourced facts, a valid shot list and the owner's approved review.

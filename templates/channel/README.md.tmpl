@@ -9,17 +9,14 @@ this repo holds only what is this channel's own (profile, scenes, videos, playbo
 export GITHUB_PACKAGES_TOKEN=...   # classic token with read:packages (platform packages are on GitHub Packages)
 npm install
 npx vp channel                     # checks channel.yaml
-npx vp validate hello              # the sample video
-npx vp voice hello                 # free draft voice
-npx vp stills hello                # review frames
-npm run studio                     # Remotion Studio
+npx vp studio                      # the studio app: make a video in the browser
 ```
 
 ## Making a video
 
-`videos/<slug>/` holds everything for one video. With the video-platform Claude plugin installed:
-topics → research → script → visuals → localize → thumbnail → publish → performance. The CLI does the checks and renders:
-`vp validate | check | voice | stills | render | master | publish | analytics`.
+`videos/<slug>/` holds everything for one video. In the studio, Claude takes it from topic to Shorts and stops for your
+pick at each step that is a matter of taste. The same tools on the command line: `vp explainer --help`, `vp publish`,
+`vp analytics`.
 
 ## Layout
 
@@ -27,7 +24,7 @@ topics → research → script → visuals → localize → thumbnail → publis
 |---|---|
 | channel.yaml | audience, languages, voices, budget, YouTube defaults |
 | remotion/ | the channel's scenes (`registry.tsx`) and Remotion entry |
-| videos/&lt;slug&gt;/ | brief, research, claims, script, storyboard, thumbnails, publish pack |
+| videos/&lt;slug&gt;/ | brief, facts, story, shots, images, voice, thumbnails, publish pack |
 | playbook/ | the channel's rules for each skill |
 | lessons/ | what real videos taught (from video-performance) |
 | performance/history.csv | one row per published video (vp analytics) |

@@ -8,8 +8,8 @@ const root = fileURLToPath(new URL('../skills/', import.meta.url));
 const skills = readdirSync(root, {withFileTypes: true}).filter((d) => d.isDirectory()).map((d) => d.name);
 const BRANDED = /bit explorer|bit-explorer|monodot|kind of burgundy|think school|palki|\byash\b|\/mnt\/project-files/i;
 
-test('13 skills, each with name + description frontmatter matching its folder', () => {
-  assert.equal(skills.length, 13);
+test('9 skills, each with name + description frontmatter matching its folder', () => {
+  assert.equal(skills.length, 9);
   for (const s of skills) {
     const md = readFileSync(`${root}${s}/SKILL.md`, 'utf8');
     const fm = /^---\nname: (.+)\ndescription: (.+)\n---/.exec(md);
@@ -71,6 +71,6 @@ test('every registered vp command is named in a skill or in docs/capabilities.md
   const {MODULES} = await import('../src/modules.gen');
   const {platformGaps} = await import('../scripts/check-awareness');
   const commands = MODULES.flatMap((m) => (m.commands ?? []).map((c) => c.name));
-  assert.ok(commands.length > 40);
+  assert.ok(commands.length > 30);
   assert.deepEqual(platformGaps(commands).filter((g) => g.startsWith('vp ')), [], 'name the command in the skill step that uses it, or list it as internal');
 });

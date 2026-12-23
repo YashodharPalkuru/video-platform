@@ -8,4 +8,3 @@ export * from './engine/quantities';
 export * from './engine/voice-types';
 export * from './engine/voice-library';
 export * from './standard';
-export * from './shorts';

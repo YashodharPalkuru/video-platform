@@ -7,7 +7,6 @@
  *   advice  signs of a weak story; fine when the writer meant it
  */
 import {inMagnitude, numbers, sameValue} from '../factcheck/extract';
-import {STORY} from '../standard/early';
 import type {Format} from '../styles/spec';
 import type {CheckResult} from './check';
 import {scriptLanguage} from './timing';
@@ -26,6 +25,8 @@ export type StoryContext = {
 export type StoryCheck = {id: string; run: (c: StoryContext) => Partial<CheckResult>};
 
 const WPM = 150;
+/** Distinct numbers a story may speak: at least maxNumbers, more in a longer video. */
+const STORY = {maxNumbers: 3, numbersPerMin: 2};
 /** Only the words said aloud: no headings, comments, tables or lines in brackets. */
 export const spoken = (text: string) => text.split('\n').filter((l) => !/^\s*(#|\||>|---)/.test(l)).join('\n').replace(/^\s*\[[^\]]*\]\s*$/gm, '').trim();
 const wordsOf = (t: string) => t.split(/\s+/).filter(Boolean);

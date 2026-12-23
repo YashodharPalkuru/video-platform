@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><title>Kettle</title>
-  <path d="M 13 40 L 33 40 L 30.5 16 L 15.5 16 Z" fill="none" stroke="currentColor"/>
-  <path d="M 15.5 16 C 17 11 29 11 30.5 16" fill="none" stroke="currentColor"/>
-  <circle cx="23" cy="9" r="2.4" fill="currentColor" stroke="none"/>
-  <path d="M 31 20 C 40 20 41 34 32.5 35" fill="none" stroke="currentColor"/>
-  <path d="M 14 27 L 7 19" fill="none" stroke="currentColor"/>
-  <path d="M 10 44 L 36 44" fill="none" stroke="currentColor"/>
-  <path d="M 18 33 L 28 33" class="accent" fill="none" stroke="#D02A06"/>
-</svg>

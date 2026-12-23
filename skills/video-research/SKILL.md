@@ -1,6 +1,6 @@
 ---
 name: video-research
-description: Research and fact-check a video topic or script for any channel: sourced notes, a claims sheet with statuses (research.md + claims.json for vp check), and a citation list.
+description: Research and fact-check a video topic or script for any channel: sourced notes, a claims sheet with statuses (research.md + claims.json), and a citation list.
 ---
 
 # Video research and fact-check
@@ -79,13 +79,12 @@ Date: <YYYY-MM-DD>. Mode: research|fact-check.
 ## Claims sheet       | id | Claim (as spoken) | Source figure (exact, unit, as-of) | Source | Tier | Status | Fix / hedge | On-screen cite |
 ## Citation list      | S# | Title | Publisher | URL | Published/updated | Accessed | Tier |
 ```
-2. `videos/<slug>/claims.json` (what `vp check` reads; schema: `vp facts schema`). One claim per research row: `id` kebab-case, `ref` = C#, `text`, `kind`, `values` (every number the narration or a chart uses, including years), `phrases` for numberless claims ("billions of switches"), `scenes` (once a storyboard exists), `sources` (url, title, publisher, type primary|secondary|tertiary, quote), `checked`, `confidence`, `status`, `onScreenCite`. **`verified` stays false**: only a person sets it, with `verifiedBy`.
-   With a storyboard: `vp facts init <slug>` stubs every unsourced number; fill them, then `vp check <slug>` must show no NUMBER_UNSOURCED / DATA_UNSOURCED.
+2. `videos/<slug>/claims.json` (checked before an upload). One claim per research row: `id` kebab-case, `ref` = C#, `text`, `kind`, `values` (every number the narration or a chart uses, including years), `phrases` for numberless claims ("billions of switches"), `scenes` (once a storyboard exists), `sources` (url, title, publisher, type primary|secondary|tertiary, quote), `checked`, `confidence`, `status`, `onScreenCite`. **`verified` stays false**: only a person sets it, with `verifiedBy`.
 3. Quantities in the storyboard take `source` = the claim id. Numbers a shot will draw (a chart, a count, a date stamp: a library scene's `values`) are claims too, each in `values` with its source.
 
 ## Handoff
 
-video-script uses only VERIFIED or ESTIMATE rows, or WEAK with its hedge. Before voicing, run fact-check mode on the final script and `vp check <slug> --stage voice`.
+The story uses only VERIFIED or ESTIMATE rows, or WEAK with its hedge. Before voicing, run fact-check mode on the final script.
 
 ## Rules
 

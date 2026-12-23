@@ -4,7 +4,6 @@ import {Channel} from '../src/schema/channel';
 import {Storyboard} from '../src/schema/storyboard';
 import {applySfx, soundStats, suggestSfx, timeProps, SOUND_ROLES, TRANSITION_SOUND, COMPONENT_SOUND} from '../src/audio/cues';
 import {checkVariety} from '../src/standard/variety';
-import {LIBRARY, libraryUsage, libraryCatalogue} from '../src/standard/library';
 
 const sb = () => Storyboard.parse({version: 1, meta: {slug: 'v', title: {en: 'V'}, ground: 'ink'}, scenes: [
   {id: 'cold-01', component: 'FullBleed', props: {media: {src: 'media/a.jpg'}, titleAt: '@hook'}, motion: {transition: 'tear'}},
@@ -38,17 +37,4 @@ test('sound rules are on by default (v1.4) and fail with the fix when a channel 
   assert.equal(checkVariety(sb(), {...loose, minSfxShare: null, sfxAtTransitions: null}).ok, true);
   const r = checkVariety(sb(), {...loose, minSfxShare: 0.5, sfxAtTransitions: true});
   assert.match(r.fails.join('\n'), /sound cues in 1 of 4 scenes/); assert.match(r.fails.join('\n'), /transition with no sound after: cold-01, mech-02/);
-});
-
-test('library: details and transitions are in the catalogue and counted in usage', () => {
-  const b = Storyboard.parse({version: 1, meta: {slug: 'v', title: {en: 'V'}, ground: 'ink'}, scenes: [
-    {id: 'a-01', component: 'Scene', props: {marks: [{component: 'Annotate', kind: 'circle'}], headline: {text: 'x'}}, motion: {transition: 'tear'}},
-    {id: 'a-02', component: 'Parallax'},
-  ]});
-  const u = libraryUsage(b);
-  assert.deepEqual(u.details.used, {Headline: 1, Annotate: 1}); assert.deepEqual(u.transitions.used, {tear: 1}); assert.equal(u.layouts.used.Parallax, 1);
-  assert.ok(u.details.unused.includes('Puppet'));
-  assert.match(libraryCatalogue(), /Annotate: marker circle/); assert.match(libraryCatalogue(), /whip: "meanwhile"/);
-  assert.doesNotMatch(libraryCatalogue({transitions: ['fade', 'tear']}), /whip:/);
-  assert.equal(new Set(LIBRARY.map((i) => i.name)).size, LIBRARY.length);
 });

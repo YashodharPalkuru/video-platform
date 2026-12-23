@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><title>Refrigerator</title>
-  <rect x="11" y="4" width="26" height="40" rx="3" fill="none" stroke="currentColor"/>
-  <path d="M 11 17 L 37 17" fill="none" stroke="currentColor"/>
-  <path d="M 16 9 L 16 13" fill="none" stroke="currentColor"/>
-  <path d="M 16 22 L 16 31" class="accent" fill="none" stroke="#D02A06"/>
-</svg>
