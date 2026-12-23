@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><title>Headphones</title>
-  <path d="M 9 28 L 9 24 A 15 15 0 0 1 39 24 L 39 28" fill="none" stroke="currentColor"/>
-  <rect x="5" y="26" width="9" height="15" rx="3" fill="none" stroke="currentColor"/>
-  <rect x="34" y="26" width="9" height="15" rx="3" class="accent" fill="none" stroke="#D02A06"/>
-</svg>

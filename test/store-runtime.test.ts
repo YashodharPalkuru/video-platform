@@ -93,7 +93,7 @@ test('runtime: vp explainer loads Remotion\'s bundler only for a scene render', 
 
 test('runtime: the entry is the same text vp create-channel writes', () => {
   const tpl = readFileSync(join(repo, 'templates', 'channel', 'remotion', 'index.tsx.tmpl'), 'utf8');
-  assert.equal(entrySource(['en'], '../videos/hello/storyboard.json'), tpl.replace('{{languages_json}}', '["en"]'));
+  assert.equal(entrySource(['en'], './sample.json'), tpl.replace('{{languages_json}}', '["en"]'));
 });
 
 test('runtime: generated and installed files stay out of the store; the registry is stored', () => {
@@ -104,15 +104,15 @@ test('runtime: generated and installed files stay out of the store; the registry
   assert.equal(mapPath('scenes/node_modules/three/index.js')?.rule.item, 'local');
 });
 
-test('runtime: vp validate works in a channel folder with no install of its own', () => {
+test('runtime: vp channel works in a channel folder with no install of its own', () => {
   const d = tmp();
   try {
     cpSync(join(repo, 'examples', 'minimal'), d, {recursive: true});
     rmSync(join(d, 'remotion'), {recursive: true}); // the example's own files import the repo by relative path: use the template's
     const vp = (...a: string[]) => spawnSync(process.execPath, [VP, ...a], {cwd: d, encoding: 'utf8'});
-    assert.notEqual(vp('validate', 'hello').status, 0, 'without the runtime the registry cannot load');
+    assert.notEqual(vp('channel').status, 0, 'without the runtime the registry cannot load');
     assert.equal(ensureRuntime(d).mode, 'platform');
-    const r = vp('validate', 'hello');
+    const r = vp('channel');
     assert.equal(r.status, 0, r.stdout + r.stderr);
   } finally { rmSync(d, {recursive: true, force: true}); }
 });

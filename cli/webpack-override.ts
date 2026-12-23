@@ -17,7 +17,6 @@ const SELF: Record<string, string> = {
   '@studio/video-platform$': 'src/index.ts',
   '@studio/video-platform/schema$': 'src/schema/storyboard.ts',
   '@studio/video-platform/render$': 'src/render/createVideo.tsx',
-  '@studio/video-platform/assets$': 'src/assets/index.ts',
 };
 const selfAlias = () => (process.env.VP_RENDER_INSTALLED || !existsSync(path.join(ROOT, 'src/render/createVideo.tsx')) ? {}
   : Object.fromEntries(Object.entries(SELF).map(([k, f]) => [k, path.join(ROOT, f)])));

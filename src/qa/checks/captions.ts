@@ -20,7 +20,7 @@ export const captions = defineCheck({
     if (!plan) return 'no storyboard';
     const out: QaFinding[] = [];
     const want = planCues(plan);
-    if (srt === null) out.push(finding('captions', 'missing', mode === 'final' ? 'error' : 'warn', {msg: 'no .srt next to the video', fix: 'vp render writes <slug>-<lang>.srt; upload it with the video'}));
+    if (srt === null) out.push(finding('captions', 'missing', mode === 'final' ? 'error' : 'warn', {msg: 'no .srt next to the video', fix: 'upload the .srt with the video'}));
     else if (srt !== undefined) {
       const have = parseSrt(srt);
       const same = (a: Cue, b: Cue) => a.text === b.text && Math.abs(a.from - b.from) < 0.002 && Math.abs(a.to - b.to) < 0.002;
@@ -56,7 +56,7 @@ export const captions = defineCheck({
       }
       const at = (s.from + s.audio.startFrame) / fps;
       if (Math.abs(worst.d) > qa.captionDriftS) {
-        out.push(finding('captions', 'drift', Math.abs(worst.d) > 2 * qa.captionDriftS ? 'error' : 'warn', {scene: s.id, time: at + worst.t, msg: `words are ${Math.abs(worst.d).toFixed(2)} s ${worst.d > 0 ? 'late' : 'early'} vs the voice near "${worst.word}" (max ${qa.captionDriftS} s)`, fix: 'regenerate the voice with timestamps or re-run the aligner (vp voice --force)'}, plan));
+        out.push(finding('captions', 'drift', Math.abs(worst.d) > 2 * qa.captionDriftS ? 'error' : 'warn', {scene: s.id, time: at + worst.t, msg: `words are ${Math.abs(worst.d).toFixed(2)} s ${worst.d > 0 ? 'late' : 'early'} vs the voice near "${worst.word}" (max ${qa.captionDriftS} s)`, fix: 'regenerate the voice with timestamps'}, plan));
         continue;
       }
       // No phrase drift, but words that sit entirely in silence: timings that do not belong to this audio.

@@ -1,5 +1,9 @@
 # Where work runs (local or cloud)
 
+> **Not in use since 23 Dec 2026.** Only the storyboard pipeline's batch queue sent jobs elsewhere, and it is removed.
+> The studio runs every job on its own computer. The routing code and the Cloud Run worker are kept for when explainer
+> builds move to the cloud; the harness has its own path (packages/harness/docs/cloud.md).
+
 By default **everything runs on the studio computer**, as before. A channel can move chosen kinds of work elsewhere
 with a `run:` section in `channel.yaml`. `vp where` prints the result for the channel.
 

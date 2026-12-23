@@ -14,10 +14,6 @@ import {Explainer} from '../explainer/config';
 /** Keys the voice providers read (cli/voice/*.ts `keys`; test/studio-profile.test.ts keeps the two in step). */
 export const KEY_CATALOGUE: {name: string; label: string; provider: string}[] = [
   {name: 'ELEVENLABS_API_KEY', label: 'ElevenLabs API key', provider: 'elevenlabs'},
-  {name: 'GOOGLE_TTS_API_KEY', label: 'Google Text-to-Speech API key', provider: 'google'},
-  {name: 'AZURE_SPEECH_KEY', label: 'Azure Speech key', provider: 'azure'},
-  {name: 'AZURE_SPEECH_REGION', label: 'Azure Speech region (e.g. centralindia)', provider: 'azure'},
-  {name: 'SARVAM_API_KEY', label: 'Sarvam API key', provider: 'sarvam'},
 ];
 
 export const channelFile = (root: string) => (existsSync(join(root, 'channel.yaml')) ? join(root, 'channel.yaml') : join(root, 'channel.yml'));

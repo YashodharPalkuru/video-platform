@@ -7,7 +7,7 @@ import {
   DEFAULT_FX, appendCostEntry, capUse, costOf, fmtMoney, parseCostLedger, readCostLedger, resolvePricing, spendCheck, summarize, type CostEntry,
 } from '../src/ledger';
 import {Channel} from '../src/schema/channel';
-import {usedThisMonth, parseLedger} from '../src/engine/gates';
+import {usedThisMonth} from '../src/engine/gates';
 
 const pricing = resolvePricing({}, {});
 const voice = (at: string, credits: number, slug = 'a', provider = 'elevenlabs'): CostEntry => ({at, provider, kind: 'voice', slug, lang: 'en', scene: 's', voice: 'v', model: 'm', chars: credits, credits});
@@ -18,7 +18,7 @@ test('old voice-only ledger lines still parse; bad lines are skipped, not fatal'
   assert.equal(entries.length, 1);
   assert.equal(entries[0].kind, 'voice');
   assert.deepEqual(bad, [2, 3]);
-  assert.equal(parseLedger(old).length, 1);
+  assert.equal(parseCostLedger(old).entries.length, 1);
   // render lines have no credits: the monthly credit count ignores them
   assert.equal(usedThisMonth([voice('2026-12-02T00:00:00Z', 5), {at: '2026-12-02T00:00:00Z', provider: 'elevenlabs', kind: 'render', slug: 'a', seconds: 30}], 'elevenlabs', new Date('2026-12-10')), 5);
 });

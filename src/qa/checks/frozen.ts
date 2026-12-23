@@ -1,4 +1,4 @@
-/** Pace rules 1-2 of the standard, per place in the video (vp render only prints the worst value). */
+/** Pace rules 1-2 of the standard, per place in the video. */
 import {defineCheck, type QaFinding} from '../types';
 import {clock, finding} from '../util';
 

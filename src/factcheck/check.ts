@@ -1,4 +1,4 @@
-// Storyboard + claims sheet checker. Pure: returns issues; cli/facts.ts prints them and sets the exit code.
+// Storyboard + claims sheet checker. Pure: returns issues; cli/fact-gate.ts runs it before an upload.
 import type {Scene, Storyboard} from '../schema/storyboard';
 import type {FactCheckRules} from '../schema/channel';
 import type {VoiceManifest} from '../engine/voice-types';
@@ -73,7 +73,7 @@ export function check(sb: Storyboard, sheet: ClaimsSheetT | null, opts: CheckOpt
   const used = new Set<string>();
   const hook = (s: Scene) => opts.facts?.[s.component];
 
-  if (!sheet) add({level: strict ? 'error' : 'warn', code: 'NO_CLAIMS_SHEET', message: `no claims sheet for "${slug}". Create one: vp facts init ${slug}`});
+  if (!sheet) add({level: strict ? 'error' : 'warn', code: 'NO_CLAIMS_SHEET', message: `no claims sheet for "${slug}". Write videos/${slug}/claims.json (skill video-research)`});
   else if (sheet.story !== slug) add({level: 'error', code: 'SHEET_STORY_MISMATCH', message: `claims sheet is for "${sheet.story}", storyboard is "${slug}"`});
 
   // 1. Every number (spoken, on screen, or in chart data) is covered by a claim for that scene, or exempted.
@@ -202,7 +202,7 @@ export function check(sb: Storyboard, sheet: ClaimsSheetT | null, opts: CheckOpt
   // 6. Sources end card lists every source of a used claim.
   const card = sb.scenes.filter((s) => CITATION_COMPONENTS.has(s.component)).map((s) => s.props as {items?: Array<{url?: string}>});
   const need = sourceList(sb, {...(sheet ?? {story: slug, claims: []}), claims: claims.filter((c) => used.has(c.id))});
-  if (!card.length) add({level: 'info', code: 'NO_SOURCES_CARD', message: `no Sources end card in the storyboard (vp facts sources ${slug}); the description must then carry the list`});
+  if (!card.length) add({level: 'info', code: 'NO_SOURCES_CARD', message: `no Sources end card in the storyboard; the description must then carry the list`});
   else {
     const have = new Set(card.flatMap((c) => (c.items ?? []).map((i) => i.url)).filter(Boolean));
     for (const s of need) if (!have.has(s.url)) add({level: 'warn', code: 'SOURCES_CARD_INCOMPLETE', message: `Sources card is missing ${s.publisher}: ${s.url}`});

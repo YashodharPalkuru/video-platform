@@ -97,7 +97,7 @@ if (isMain(import.meta.url)) {
     const sb = loadStoryboard(f); const lang = arg('lang') ?? 'en'; const draft = process.argv.includes('--draft');
     const dir = resolve(OUT(), sb.meta.slug, lang);
     const video = join(dir, `${sb.meta.slug}-${lang}${draft ? '-draft' : ''}.mp4`);
-    if (!existsSync(video)) { console.error(`no render at ${video}: run vp render first`); process.exit(2); }
+    if (!existsSync(video)) { console.error(`no render at ${video}: build the video first`); process.exit(2); }
     r = runFilm(video, {json, save: join(dir, `film${draft ? '-draft' : ''}.json`), plan: join(dir, 'plan.json'), sb});
     if (process.argv.includes('--brief')) {
       const fd = join(dir, 'film'); rmSync(fd, {recursive: true, force: true}); mkdirSync(join(fd, 'frames'), {recursive: true});

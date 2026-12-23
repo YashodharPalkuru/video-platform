@@ -35,12 +35,12 @@ test('render: valid channel.yaml, package pinned to this platform version, sampl
   assert.equal(p.dependencies.remotion, pkg.devDependencies.remotion);
   assert.match(String(files.get('.npmrc')), /^@\w[\w-]*:registry=https:\/\/npm\.pkg\.github\.com$/m);
   assert.doesNotMatch(String(files.get('.npmrc')), /ghp_|_authToken=[^$]/, 'no token in the repo');
-  for (const f of ['.gitignore', '.env.example', 'CLAUDE.md', 'README.md', 'remotion/index.tsx', 'remotion/registry.tsx', 'playbook/publish.md', 'lessons/script.md', 'performance/history.csv', 'public/sounds/tick.wav', 'videos/hello/claims.json'])
+  for (const f of ['.gitignore', '.env.example', 'CLAUDE.md', 'README.md', 'remotion/index.tsx', 'remotion/registry.tsx', 'playbook/publish.md', 'lessons/script.md', 'performance/history.csv', 'public/sounds/tick.wav', 'remotion/sample.json'])
     assert.ok(files.has(f), f);
   assert.ok(![...files.keys()].some((f) => f.endsWith('.tmpl') || f.includes('_gitignore')));
   assert.match(String(files.get('remotion/index.tsx')), /languages: \["en","es"\]/);
   assert.match(String(files.get('remotion/registry.tsx')), /from '@studio\/video-platform\/schema'/);
-  const sb = validateStoryboard(JSON.parse(String(files.get('videos/hello/storyboard.json'))), registry as never, ch.languages, undefined, ch.baseLanguage);
+  const sb = validateStoryboard(JSON.parse(String(files.get('remotion/sample.json'))), registry as never, ch.languages, undefined, ch.baseLanguage);
   assert.equal(sb.ok, true, JSON.stringify(sb.issues));
   assert.equal(String(files.get('performance/history.csv')).trim().split(',').length, 18);
   for (const [f, c] of files) if (typeof c === 'string') assert.doesNotMatch(c, /\{\{\w+\}\}/, `unfilled placeholder in ${f}`);

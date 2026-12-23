@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><title>Kick scooter</title>
-  <circle cx="10" cy="38" r="5" fill="none" stroke="currentColor"/>
-  <path d="M 10 38 L 13 33 L 33 33" fill="none" stroke="currentColor"/>
-  <path d="M 36 38 L 31 7" fill="none" stroke="currentColor"/>
-  <path d="M 25 7 L 36 7" fill="none" stroke="currentColor"/>
-  <circle cx="37" cy="38" r="5" class="accent" fill="none" stroke="#D02A06"/>
-</svg>

@@ -82,24 +82,6 @@ test('sources list, description and read-aloud script', () => {
   assert.match(script, /## cold open/); assert.ok(!script.includes('{#y}'));
 });
 
-test('CLI: vp check exits 0 at draft and 1 at voice; facts init stubs unsourced numbers', () => {
-  const ch = mkdtempSync(join(tmpdir(), 'vp-facts-'));
-  writeFileSync(join(ch, 'channel.yaml'), `version: 1\nname: T\nhandle: "@t"\nlanguages: [en, hi, es]\nremotion: {registry: ${JSON.stringify(fileURLToPath(new URL('./fixtures/registry.ts', import.meta.url)))}}\n`);
-  mkdirSync(join(ch, 'videos/chips'), {recursive: true});
-  cpSync(join(dir, 'storyboard.json'), join(ch, 'videos/chips/storyboard.json'));
-  cpSync(join(dir, 'claims.json'), join(ch, 'videos/chips/claims.json'));
-  const vp = (...a: string[]) => spawnSync(process.execPath, [fileURLToPath(new URL('../cli/vp.mjs', import.meta.url)), ...a], {cwd: ch, encoding: 'utf8'});
-  const ok = vp('check', 'chips', '--json');
-  assert.equal(ok.status, 0, ok.stderr);
-  assert.equal(JSON.parse(ok.stdout).errors, 0);
-  assert.equal(vp('check', 'chips', '--stage', 'voice').status, 1);
-  writeFileSync(join(ch, 'videos/chips/claims.json'), JSON.stringify({...sheetRaw, claims: []}));
-  const init = vp('facts', 'init', 'chips');
-  assert.equal(init.status, 0, init.stderr);
-  const stub = JSON.parse(readFileSync(join(ch, 'videos/chips/claims.json'), 'utf8'));
-  assert.ok(stub.claims.length >= 3 && stub.claims.every((c: any) => c.verified === false && c.text.startsWith('[VERIFY]')));
-});
-
 test('speakable blanks {q:key:1}/{q:key:2}/{q:key:n} without leaking the suffix digit', () => {
   for (const t of ['{q:orbit:1}', '{q:orbit:2}', '{q:orbit:n}', '{q:orbit}']) {
     assert.deepEqual(numbers(speakable(`Height ${t} up`), 'en'), [], t);

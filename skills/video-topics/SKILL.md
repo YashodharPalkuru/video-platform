@@ -8,7 +8,7 @@ description: Find and rank video topics for any channel (niche and audience from
 Input: number of candidates (default 10), optional news window (default 14 days), optional seed topics. Niche, lanes and audience come from the channel.
 Output:
 1. **Ranked table** of candidates with scores and evidence.
-2. **Topic briefs** for the top 3: `videos/<slug>/brief.md`. video-research and video-script read these.
+2. **Topic briefs** for the top 3: `videos/<slug>/brief.md`. video-research and video-explainer read these.
 3. **Notes**: assumptions, what could not be measured, confidence.
 
 ## Channel context (do this first)

@@ -11,7 +11,7 @@ import {parseModelRef, type ModelRef} from '../agents/types';
  */
 /** `agent:model` runs another coding agent (src/agents): codex:gpt-6.2-sol, agy:gemini-4-carbon, gemini:flash. */
 const Model = z.string().min(1).regex(/^((claude|codex|agy|gemini):)?[\w.\-[\]]+$/, 'a model alias or id, e.g. sonnet, claude-opus-5-5 or codex:gpt-6.2-sol');
-/** `watch`: the Watch gate's reviewers (vp watch-gate). Unset: opus (see watchModel), not `default`. */
+/** `watch` is accepted so an older channel.yaml still loads; nothing reads it. */
 const STEP = z.enum(['topic', 'research', 'script', 'media', 'visuals', 'thumbnail', 'localize', 'publish', 'watch']);
 /**
  * Platform defaults: what a channel gets when its channel.yaml says nothing. Chosen from measurement (12 Dec 2026):
@@ -89,14 +89,4 @@ export const modelOverrides = (r: ResolvedModels): ModelsConfig | undefined => {
     ...(r.fix !== r.default ? {fix: r.fix} : {}),
   };
   return Object.keys(out).length ? (out as ModelsConfig) : undefined;
-};
-
-/**
- * Agent + model for the Watch gate's reviewers: `models.steps.watch`, else opus (the model the blind tests were
- * calibrated with, 13 Dec 2026: haiku reviewers are untested; quality over cost). `all` and STUDIO_CLAUDE_MODEL still win.
- */
-export const watchModel = (m: ModelsConfig | undefined, env: {STUDIO_CLAUDE_MODEL?: string} = {}): ModelRef => {
-  const own = (m?.steps as Record<string, string | undefined> | undefined)?.watch;
-  if (env.STUDIO_CLAUDE_MODEL || m?.all) return runModel(m, {kind: 'review'}, env);
-  return parseModelRef(own === ACCOUNT_DEFAULT ? undefined : own ?? 'opus');
 };

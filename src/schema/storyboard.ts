@@ -63,7 +63,7 @@ export const MotionBeat = z.object({
 });
 
 export const Motion = z.object({
-  /** The scene's visual beats and how each moves (MOTION_TYPES). Checked by vp variety: no type over 30%, 5+ types. */
+  /** The scene's visual beats and how each moves (MOTION_TYPES). Aim: no type over 30%, 5+ types. */
   beats: z.array(MotionBeat).optional(),
   /** How the scene enters. Hard cuts are the default (reference style). */
   enter: z.enum(['cut', 'fade', 'slide']).default('cut'),
@@ -168,7 +168,7 @@ export const Scene = z.object({
   duration: Duration.default({min: 1.5, padBefore: 0.35, padAfter: 0.6}),
   /**
    * The ground this scene sits on (e.g. paper, ink, accent, blueprint, deep, photo; channel.yaml grounds). Unset = the
-   * video's default ground (meta.ground). Change it at section changes and every few scenes (vp variety).
+   * video's default ground (meta.ground). Change it at section changes and every few scenes.
    */
   ground: z.string().regex(/^[a-z][a-z0-9-]*$/, 'ground name like "paper"').optional(),
   /** Script section this scene belongs to (e.g. cold_open, mechanism, close). Checked against channel.yaml factcheck.sections. */
@@ -180,7 +180,7 @@ export const Scene = z.object({
   /** Free-form note for the reviewer. Never rendered. */
   note: z.string().optional(),
   /**
-   * How this scene changes when it is cut into a vertical video (vp shorts): another component and/or props merged
+   * How this scene changes when it is cut into a vertical video: another component and/or props merged
    * over `props`. `skip: true` keeps the scene out of every short.
    */
   vertical: z.object({component: z.string().min(1).optional(), props: z.record(z.string(), z.unknown()).optional(), skip: z.boolean().optional()}).optional(),
@@ -215,7 +215,7 @@ export const Storyboard = z.object({
     burnCaptions: z.boolean().default(false),
     /** Caption style name passed to the channel's Caption component (e.g. karaoke, build, standard). Kit default when unset. */
     captionStyle: z.string().min(1).optional(),
-    /** Set by `vp shorts` on the storyboards it writes: the long video and scenes this one was cut from. */
+    /** Set by the removed Shorts cutter on the storyboards it writes: the long video and scenes this one was cut from. */
     derivedFrom: z.object({slug: z.string(), kind: z.string(), scenes: z.array(z.string()), hash: z.string().optional()}).optional(),
     /** Languages this storyboard must render in. */
     langs: z.array(Lang).default(['en']),
@@ -240,14 +240,14 @@ export const Storyboard = z.object({
    * Physical numbers, stored once with their source. Text: "{q:key}" or a whole "$q.key" value shows both
    * systems; narration: "{q:key}" speaks each language's system (channel.yaml units; default US units in English for US audiences, metric otherwise). See src/engine/quantities.ts.
    */
-  /** Set only by `vp approve` (src/engine/gates.ts). Each stage records the narration fingerprint it approved. */
+  /** Written by the removed storyboard pipeline: the narration fingerprint each stage approved. */
   approved: z.object({script: z.object({hash: z.string(), at: z.string()}).optional(), draft: z.object({hash: z.string(), at: z.string()}).optional()}).optional(),
   /** Music bed under the whole video (loops), ducked under the voice. */
   music: Music.optional(),
   /** The objects of the story for meaning-driven motion, by id (scene `acts` move them). */
   cast: z.record(z.string().regex(/^[a-zA-Z0-9_-]+$/), CastMember).optional(),
   quantities: z.record(z.string().regex(/^[a-z0-9_]+$/, 'snake_case key'), Quantity).default({}),
-  /** Hints for `vp shorts`. Without them the cutter scores every run of scenes on its own. */
+  /** Hints for the removed Shorts cutter; read by nothing, kept so older storyboards still load. */
   shorts: z.object({
     /** Segments the writer wants as Shorts, first to last scene id. Always picked first, in this order. */
     picks: z.array(z.object({from: z.string(), to: z.string(), title: Localized.optional()})).default([]),

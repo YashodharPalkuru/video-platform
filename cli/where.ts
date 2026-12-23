@@ -4,7 +4,7 @@ import {routeJob} from '../src/run/route';
 
 const cfg = runConfigAt(process.cwd());
 const rows: {work: string; where: string; note?: string}[] = [
-  ...['voice', 'stills', 'render', 'qa', 'shorts', 'validate'].map((c) => ({work: `vp ${c}`, job: {kind: 'vp' as const, args: [c], step: c}})),
+  ...['qa', 'master', 'watch'].map((c) => ({work: `vp ${c}`, job: {kind: 'vp' as const, args: [c], step: c}})),
   ...['topic', 'research', 'script', 'visuals', 'thumbnail', 'localize', 'publish'].map((s) => ({work: `${s} (agent)`, job: {kind: 'claude' as const, args: ['-p'], step: s}})),
 ].map(({work, job}) => {
   try { const r = routeJob(job, cfg); return {work, where: r.name, ...('reason' in r && r.reason ? {note: r.reason} : {})}; }

@@ -91,23 +91,6 @@ For comparison, Claude: Opus 5.6 $4/$20, Sonnet 5.6 $2/$10, Fable 5.2 $8/$40.
 - Codex `input_tokens` is taken to include `cached_input_tokens` (OpenAI usage convention).
 - Autopilot still needs Claude Code signed in (lead, chat).
 
-## End-to-end test (no model, no sign-in)
-
-`npm run e2e` (scripts/e2e/run.mjs) starts a real `vp studio` on a copy of examples/minimal, makes a new video and lets
-Autopilot walk Topic → draft render. `scripts/e2e/fake-agent.mjs` stands in for the agent: it answers in Claude Code's
-stream-json (or Codex's `exec --json`) and writes each step's files; every vp step (fact check, draft voice, stills,
-render, check) runs for real. It also asks the studio chat one question and checks how runs were started (plugin,
-sandbox, lead session id then resume). CI runs it three ways:
-
-| Run | Expect |
-|---|---|
-| `node scripts/e2e/run.mjs` | Claude path, lead on: `done`, draft mp4 for en and es |
-| `--strict` | platform visual standard as is: the fixes run, then Autopilot **blocks** on the standard |
-| `--agent codex` | steps and checks on the Codex adapter, lead on Claude: `done` |
-
-`--no-lead` runs plain reviews; `--keep` leaves `examples/_e2e-*/` (git-ignored). Needs espeak-ng and ffmpeg.
-It proves the wiring, not the quality of a real model's work.
-
 ## Adding an agent
 
 1. `src/agents/<name>.ts`: an `Adapter` (args from an `AgentRun`, env, a stream parser returning `StreamEvent`s,
@@ -115,4 +98,4 @@ It proves the wiring, not the quality of a real model's work.
 2. Add the id to `AGENT_IDS` (src/agents/types.ts), `ADAPTERS` (src/agents/index.ts), the `Model` pattern in
    src/models/config.ts and `JobSpec.agent` (src/queue/types.ts). Add it to `SESSION_AGENTS` only if it can start a
    session under a chosen id (then it can run the video lead).
-3. Prices in src/agents/prices.ts; a fixture of its real stream in test/fixtures/agents/; a mode in scripts/e2e/fake-agent.mjs.
+3. Prices in src/agents/prices.ts; a fixture of its real stream in test/fixtures/agents/.

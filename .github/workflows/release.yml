@@ -39,9 +39,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - name: Example channel still works
-        run: |
-          node cli/vp.mjs --channel examples/minimal channel
-          node cli/vp.mjs --channel examples/minimal validate hello
+        run: node cli/vp.mjs --channel examples/minimal channel
       - name: Packed tarball runs without a TypeScript loader
         run: npm run check:pack
       - name: Name for the registry (scope = repo owner, lower case)

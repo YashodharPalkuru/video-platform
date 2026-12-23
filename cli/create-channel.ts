@@ -73,7 +73,7 @@ next:
   cd ${dir}
   export GITHUB_PACKAGES_TOKEN=...   # classic token, read:packages
   npm install
-  npx vp channel && npx vp validate hello
-  npx vp voice hello && npx vp stills hello
+  npx vp channel                     # checks channel.yaml
+  npx vp studio                      # make the first video in the browser
 ${undecided.length ? `\nbefore the first upload, decide ${undecided.join(' and ')} in channel.yaml (youtube.defaults)` : ''}`);
 } catch (e) { console.error((e as Error).message); process.exit(1); }
