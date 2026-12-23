@@ -83,3 +83,12 @@ console.log(JSON.stringify({type: 'result', is_error: false, num_turns: 1, sessi
   assert.equal(readFileSync(seen, 'utf8'), 'true');
   assert.deepEqual([r.usd, r.usage.input, r.usage.turns], [0.5, 20, 2]);
 });
+
+test('a new topic is told what the channel already has; other steps are not', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'harness-'));
+  cpSync(join(FIX, 'channel'), dir, {recursive: true});
+  for (const [v, text] of [['gps', '# How GPS works\n'], ['bench-x', '# A test\n'], ['new', 'pick a topic\n']]) { mkdirSync(join(dir, 'videos', v), {recursive: true}); writeFileSync(join(dir, 'videos', v, 'brief.md'), text); }
+  const p = stepPrompt('topic', 'new', 'owner', stepContext(dir, 'new'));
+  assert.match(p, /already has these videos.*"How GPS works"/); assert.doesNotMatch(p, /A test/);
+  assert.doesNotMatch(stepPrompt('story', 'new', 'owner', stepContext(dir, 'new')), /already has/);
+});

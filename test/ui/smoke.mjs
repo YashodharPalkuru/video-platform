@@ -32,7 +32,7 @@ before(async () => {
   put('facts.md', '1. Copper conducts. https://example.org/a\n', 9); // after the story: "look at this"
   put('shots.json', JSON.stringify({shots: [{id: '1', line: 'Why does a spoon get hot?', image: 'grid'}]}), 10);
   server = spawn(process.execPath, [join(repo, 'cli/vp.mjs'), 'studio', '--workspace', ws, '--port', '0', '--no-open'], {
-    env: {...process.env, STUDIO_CLAUDE_BIN: join(repo, 'test/e2e/fake-claude.mjs'), ELEVENLABS_API_KEY: ''}, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32'});
+    env: {...process.env, STUDIO_CLAUDE_BIN: join(repo, 'test/e2e/fake-claude.mjs'), ELEVENLABS_API_KEY: '', HARNESS_PLATFORM_STORE: join(ws, 'every')}, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32'});
   let out = '';
   base = await new Promise((ok, no) => {
     const see = (b) => { out += b; const m = out.match(/http:\/\/(?:localhost|127\.0\.0\.1):\d+/); if (m) ok(m[0]); };
@@ -48,6 +48,18 @@ after(async () => {
   // the studio and what it started write until they are gone: the folder goes after them
   if (server?.pid) { const gone = new Promise((ok) => server.once('close', ok)); try { process.kill(process.platform === 'win32' ? server.pid : -server.pid); } catch { /* gone */ } await Promise.race([gone, new Promise((ok) => setTimeout(ok, 5000))]); }
   rmSync(ws, {recursive: true, force: true, maxRetries: 10, retryDelay: 200});
+});
+
+/** A lesson the video's lead proposes, through the harness tools as its engine would. */
+const propose = (text) => new Promise((ok, no) => {
+  const kid = spawn(process.execPath, [join(repo, 'cli/vp.mjs'), '--channel', root, 'harness', 'serve', '--run', 'lead-spoon'], {stdio: ['pipe', 'pipe', 'inherit'], env: {...process.env, HARNESS_PLATFORM_STORE: join(ws, 'every')}});
+  const say = (m) => kid.stdin.write(`${JSON.stringify({jsonrpc: '2.0', ...m})}\n`);
+  let out = '';
+  kid.stdout.on('data', (b) => { out += b; if (out.includes('waits for the owner')) kid.stdin.end(); });
+  kid.on('close', () => (out.includes('waits for the owner') ? ok() : no(new Error(out))));
+  say({method: 'initialize', id: 0, params: {protocolVersion: '2025-06-18', capabilities: {}, clientInfo: {name: 'test', version: '1'}}});
+  say({method: 'notifications/initialized'});
+  say({method: 'tools/call', id: 1, params: {name: 'memory_propose', arguments: {text, source: 'spoon'}}});
 });
 
 const open = async (path, viewport = {width: 1280, height: 860}) => {
@@ -121,5 +133,17 @@ for (const [name, path] of [['Home', '/'], ['Video', '/chan/spoon'], ['Styles', 
     await p.close();
   });
 }
+
+test('a proposed lesson: the owner picks where it counts, on a phone too', async () => {
+  await propose('Say numbers in lakh and crore');
+  const p = await open('/chan/spoon', {width: 390, height: 844});
+  const card = p.getByRole('group', {name: 'Proposed lesson'});
+  await card.waitFor();
+  if (process.env.SHOT) await p.screenshot({path: process.env.SHOT});
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing runs off the phone');
+  await card.getByRole('button', {name: 'All my channels'}).click();
+  await card.waitFor({state: 'detached'});
+  await p.close();
+});
 
 test('no screen threw an error', () => assert.deepEqual(errors, []));

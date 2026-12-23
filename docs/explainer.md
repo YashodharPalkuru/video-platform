@@ -108,6 +108,15 @@ without these tools and its reply notes why. `explainer.harness` holds two setti
 settings › Lessons and requests, with Approve and Decline. An approved command runs as a studio job; an approved lesson is
 read by every model from then on, until Stop using.
 
+**Titles.** The Topic step writes 6 topics as titles and the Publish step writes 8 titles; a blind contest (`vp contest <slug>
+title`) ranks them and the owner sees the best 3. A topic the owner gave is never judged.
+
+**Three levels.** A lesson holds for one video, one channel or every channel. Where two disagree the video's wins, then
+the channel's, then the platform's. What the owner says about one video counts for it at once; the other two wait for the
+owner, who picks the level on the card. Lessons for every channel live in `~/StudioData/settings/memory`
+(`HARNESS_PLATFORM_STORE` names another place). Before each step the models also read `vp taste notes`: the picks where
+the owner did not take the recommended option, or typed an answer instead.
+
 **Quality check.** `vp harness bench due --engine claude` makes Story and Shots for 3 fixed topics
 (`packages/harness/suites/topics`) with that engine and has the channel's critic score them. A suite is due when the video
 skill or the step prompts, the lead's model or the critic changed since its last run (`vp harness bench status`). A mean more

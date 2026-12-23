@@ -35,7 +35,7 @@ test('the inbox: what waits in plain fields, a failure says why, and only lesson
       {id: 'a4', kind: 'vp', status: 'done', at, reason: 'old', risk: 'paid', argv: ['x']},
     ],
     lessons: [
-      {id: 'l1', text: 'Say numbers in lakh', status: 'proposed', at, source: 'tea', why: 'you asked twice'},
+      {id: 'l1', text: 'Say numbers in lakh', status: 'proposed', at, source: 'tea', why: 'you asked twice', level: 'platform'},
       {id: 'l2', text: 'No jokes in the hook', status: 'active', at, source: 'tea'},
       {id: 'l3', text: 'Old one', status: 'active', at, source: 'tea', expires: at},
       {id: 'l4', text: 'Gone', status: 'retired', at, source: 'tea'},
@@ -43,7 +43,7 @@ test('the inbox: what waits in plain fields, a failure says why, and only lesson
   }, Date.parse(at) + 1);
   assert.deepEqual(v.waiting, [
     {id: 'a1', kind: 'command', at, text: 'the voice is picked', paid: true, outward: false, command: 'vp explainer voice tea', quote: '900 credits', slug: 'tea'},
-    {id: 'a2', kind: 'lesson', at, text: 'Say numbers in lakh', paid: false, outward: false, why: 'you asked twice'},
+    {id: 'a2', kind: 'lesson', at, text: 'Say numbers in lakh', paid: false, outward: false, level: 'platform', why: 'you asked twice'},
     {id: 'a3', kind: 'command', at, text: 'music', paid: true, outward: false, command: 'vp explainer music tea', failed: 'over the limit'},
   ]);
   assert.deepEqual(v.lessons.map((l) => l.id), ['l2']);
@@ -52,6 +52,7 @@ test('the inbox: what waits in plain fields, a failure says why, and only lesson
 
 test('the inbox routes work on the harness\'s own store: approve and retire a lesson, decline, and run a command as a job', async () => {
   const root = join(mkdtempSync(join(tmpdir(), 'vp-inbox-')), 'chan');
+  process.env.HARNESS_PLATFORM_STORE = join(root, '..', 'every'); // never the owner's own
   writeChannel(root, renderChannel({name: 'Kitchen Physics', handle: '@kitchenphysics', languages: ['en']}, repo));
   mkdirSync(join(root, 'videos', 'tea'), {recursive: true});
   await askAsLead(root, 'tea', [
@@ -64,7 +65,7 @@ test('the inbox routes work on the harness\'s own store: approve and retire a le
   const route = inboxRoutes({HttpError, send: (_r, _c, b) => { sent = b; }, readBody: async () => body, vp: VP, channelJobs: '_channel', isVideo: (_c, x) => x === 'tea',
     startJob: (o) => { jobs.push([o.slug, o.args]); return {id: 'j'} as never; }});
   const c = {channel: 'k', root, ch: loadChannelAt(root)};
-  const call = async (method: string, path: string, action?: string) => { body = {action}; assert.ok(await route({method} as never, {} as never, ['api', 'channels', 'k', 'inbox', ...path.split('/').filter(Boolean)], c)); return sent; };
+  const call = async (method: string, path: string, action?: string, level?: string) => { body = {action, level}; assert.ok(await route({method} as never, {} as never, ['api', 'channels', 'k', 'inbox', ...path.split('/').filter(Boolean)], c)); return sent; };
   const waiting = (await call('GET', '')).waiting as {id: string; text: string; slug?: string}[];
   const [good, bad, cmd] = ['Say numbers in lakh and crore', 'Always start with a joke', 'the voice is picked'].map((t) => waiting.find((w) => w.text === t)!);
   assert.deepEqual([waiting.length, good.slug, bad.slug, cmd.slug], [3, 'tea', 'tea', 'tea']);
@@ -73,6 +74,17 @@ test('the inbox routes work on the harness\'s own store: approve and retire a le
   await call('POST', `requests/${cmd.id}`, 'approve');
   assert.deepEqual(jobs, [['tea', ['harness', 'approve', cmd.id]]], 'nothing ran here: the job runs it');
   await assert.rejects(call('POST', `requests/${good.id}`, 'approve'), /already done/);
+  // approved for another level than proposed: it moves there, and another channel has it too
+  await askAsLead(root, 'tea', [['memory_propose', {text: 'Never open with a greeting', source: 'tea'}]]);
+  const greet = (await call('GET', '')).waiting.find((w: {kind: string}) => w.kind === 'lesson');
+  assert.equal(greet.level, 'channel');
+  await assert.rejects(call('POST', `requests/${greet.id}`, 'approve', 'world'), /level: one of/);
+  await call('POST', `requests/${greet.id}`, 'approve', 'platform');
+  const other = join(root, '..', 'other');
+  writeChannel(other, renderChannel({name: 'Other', handle: '@other', languages: ['en']}, repo));
+  assert.ok(await route({method: 'GET'} as never, {} as never, ['api', 'channels', 'o', 'inbox'], {channel: 'o', root: other, ch: loadChannelAt(other)}));
+  assert.deepEqual(sent.lessons.map((l: {text: string; level: string}) => [l.text, l.level]), [['Never open with a greeting', 'platform']]);
+  await call('POST', `lessons/${sent.lessons[0].id}`, 'retire');
   const {lessons: [lesson]} = await call('GET', '');
   assert.deepEqual((await call('POST', `lessons/${lesson.id}`, 'retire')).lessons, []);
 });
