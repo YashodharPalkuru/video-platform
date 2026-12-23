@@ -41,7 +41,7 @@ Topic → `vp explainer sing <slug> <recording>` (voice, notes, shots and the si
 Drawn by design-studio, never in video-platform: river-line, held-note. Both take only the song; `vp explainer scenes` passes it.
 
 ## Demo film
-A swara line up and down, sung by a computer voice with a drawn singer: 28 s and an end card, made with `vp explainer sing` from a plain room recording. In demo/dusk-river.mp4. The singer was cut out with a hand-made matte, because the cut-out tool only finds real people.
+A swara line up and down, sung by a computer voice with a drawn singer: 27 s and an end card, made with `vp explainer sing` from a plain room recording. In demo/dusk-river.mp4. The singer was cut out with a hand-made matte, because the cut-out tool only finds real people.
 
 | # | Time | Shot | Camera | Signature |
 |---|---|---|---|---|
@@ -49,7 +49,7 @@ A swara line up and down, sung by a computer voice with a drawn singer: 28 s and
 | 2 | 5-11 s | dusk-river/river-line: it comes down, the singer in the round corner | locked | river-line |
 | 3 | 11-18.4 s | dusk-river/river-line: up to the high Sa, the singer in front | locked | river-line |
 | 4 | 18.4-23.8 s | dusk-river/river-line: down again, the singer in the side panel | locked | river-line |
-| 5 | 23.8-28 s | dusk-river/held-note: the last Sa, the singer close | push 2% | held-note |
+| 5 | 23.3-27 s | dusk-river/held-note: the last Sa, the singer close | push 2% | held-note |
 
 ## Hard rules
 - Only the notes that were heard, at the time they were heard.
