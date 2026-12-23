@@ -70,6 +70,8 @@ export const POLICY: Rule[] = [
   {cmd: 'series', sub: ['list'], bare: true, risk: 'read', what: 'series'},
   {cmd: 'series', sub: ['new', 'add', 'remove'], risk: 'write', what: 'edit series'},
   {cmd: 'series', sub: ['playlist'], risk: 'outward', what: 'YouTube playlists'},
+  {cmd: 'taste', sub: ['show'], bare: true, risk: 'read', what: 'what the owner chose, by step'},
+  {cmd: 'taste', risk: 'owner', what: 'whose picks count is the owner\'s call'},
   {cmd: 'ideas', sub: ['list'], risk: 'read', what: 'video ideas'},
   {cmd: 'ideas', sub: ['scout'], risk: 'long', what: 'idea scout'},
   // money, places, machines
@@ -109,6 +111,7 @@ export type Decision = {risk: Risk; rule?: Rule; why: string};
 /** The risk of one vp command line (without the leading "vp"). */
 export const classify = (argv: string[]): Decision => {
   const [cmd, sub] = argv;
+  if (argv.length <= 1 && (cmd === undefined || /^(--help|-h|help)$/.test(cmd))) return {risk: 'read', why: 'the list of vp commands'};
   const bare = sub === undefined || sub.startsWith('-');
   const rule = POLICY.find((r) => r.cmd === cmd && r.sub && (bare ? r.bare : r.sub.includes(sub)))
     ?? POLICY.find((r) => r.cmd === cmd && !r.sub);

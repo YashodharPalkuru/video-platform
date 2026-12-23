@@ -28,6 +28,8 @@ test('flags raise the risk, never lower it', () => {
   assert.equal(r('explainer sample x --confirm=1'), 'paid');
 });
 test('owner-only and unknown commands are refused', () => {
+  for (const c of [[], ['--help'], ['help']]) assert.equal(classify(c).risk, 'read', 'the list of commands is only a list');
+  assert.equal(classify(['--help', 'publish', '--upload']).risk, 'owner');
   for (const c of ['studio', 'approve x draft', 'youtube login', 'push ch', 'ledger add', 'nope', 'queue run']) assert.ok(['owner', 'outward'].includes(r(c)), c);
   assert.equal(r('approve x status'), 'owner', 'approve <video> status: the video comes first, so the whole command is the owner\'s');
 });

@@ -133,7 +133,7 @@ export type Facts = {
 export type Verdict = {name: string; ok: boolean; problems: string[]; notes: string[]; minutes: number; picks: string[]; seconds?: number; harness: string[]};
 
 /** What counts as working: the whole flow ended by itself with a real video, each harness step ran through the harness, nothing was paid. */
-export const judge = (name: string, p: Played, f: Facts, o: {minutes: number; steps: readonly string[]; tools: boolean}): Verdict => {
+export const judge = (name: string, p: Played, f: Facts, o: {minutes: number; steps: readonly string[]}): Verdict => {
   const problems: string[] = [], notes: string[] = [];
   if (p.ended !== 'finished') problems.push(p.why ?? p.ended);
   if (!f.video) problems.push('no final video');
@@ -145,7 +145,7 @@ export const judge = (name: string, p: Played, f: Facts, o: {minutes: number; st
   const harness = o.steps.filter((s) => jobs.some((j) => j.step === s && j.status === 'done'));
   for (const s of o.steps) if (!harness.includes(s) && (IF_USED[s]?.(p.view, f) ?? true)) problems.push(`${s} did not run through the harness`);
   const refused = p.view.chat.messages.flatMap((m) => m.trail ?? []).find((t) => t.startsWith('Harness tools not added'));
-  if (o.tools && refused) problems.push(refused);
+  if (refused) problems.push(refused);
   // A job that failed and then worked is the flow healing itself: worth a look, not a failure.
   for (const j of p.view.jobs) if (j.status === 'failed') (p.view.jobs.some((x) => x.label === j.label && x.status === 'done') ? notes : problems).push(`${j.label} failed${j.code != null ? ` (exit ${j.code})` : ''}`);
   for (const c of f.charged) problems.push(`charged: ${c}`);

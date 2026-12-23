@@ -1,6 +1,5 @@
 /**
- * The harness (channel.yaml explainer.harness): the steps below run through the harness (packages/harness) on the video's
- * lead instead of inside the lead's chat. Pure parts here (tested); the command is cli/harness-step.ts.
+ * The harness: the steps below run through packages/harness on the video's lead, never inside the lead's chat. Pure parts here (tested); the command is cli/harness-step.ts.
  */
 import {parseModelRef} from '../agents/types';
 import type {ExplainerFiles} from './files';
@@ -39,9 +38,6 @@ export const missingBefore = (step: HarnessStep, f: ExplainerFiles, has: (p: str
 
 const ENGINES = ['claude', 'codex', 'agy'] as const;
 
-/** The harness command as argv: a list as given, a string split on spaces. */
-export const harnessCmd = (cmd: string | string[]) => (Array.isArray(cmd) ? cmd : cmd.trim().split(/\s+/));
-
 /** The video's lead (a model ref such as opus, codex:gpt-6.2, agy) → the harness engine and model. */
 export const leadEngine = (lead: string): {engine: (typeof ENGINES)[number]; model?: string} => {
   const r = parseModelRef(lead);
@@ -50,19 +46,15 @@ export const leadEngine = (lead: string): {engine: (typeof ENGINES)[number]; mod
 };
 
 /** argv for `harness run`: the owner picks (the harness writes the options and stops). */
-export const harnessArgv = (o: {cmd: string | string[]; step: HarnessStep; slug: string; lead: string; channel: string; vp: string; note?: string}) => {
+export const harnessArgv = (o: {cmd: string[]; step: HarnessStep; slug: string; lead: string; channel: string; vp: string; note?: string}) => {
   const e = leadEngine(o.lead);
-  return [...harnessCmd(o.cmd), 'run', o.step, o.slug, '--engine', e.engine, ...(e.model ? ['--model', e.model] : []), '--picks', 'owner', '--channel', o.channel, '--vp', o.vp, ...(o.note ? ['--note', o.note] : [])];
+  return [...o.cmd, 'run', o.step, o.slug, '--engine', e.engine, ...(e.model ? ['--model', e.model] : []), '--picks', 'owner', '--channel', o.channel, '--vp', o.vp, ...(o.note ? ['--note', o.note] : [])];
 };
 
-/** The lead's rule when the trial is on: it hands these steps to the studio and then shows what came back. */
-export const harnessRule = (steps: readonly string[]) => {
-  const on = HARNESS_STEPS.filter((s) => steps.includes(s));
-  if (!on.length) return '';
-  return `The ${on.join(', ')} step${on.length > 1 ? 's run' : ' runs'} through the harness, not in this chat. When the skill reaches ${on.length > 1 ? 'one of them' : 'it'}, do not do it yourself: end your message with a run block {"tool": "harness", "only": "<step>"} (${on.join(' | ')}). When the owner asked for something in particular, or for a redo with changes, add their words as "note" in the block: the step sees nothing else of this chat. When the studio says it ended, read what it wrote, check it, and carry on as the skill says, options as a pick with the recommended one marked:\n${on.map((s) => { const o = HARNESS_OUTPUT[s]; return `- ${s}${o.when ? ` (${o.when})` : ''}: ${o.files}; ${o.then}.`; }).join('\n')}\nIf the run failed, say so in one line and do the step yourself.`;
-};
+/** The lead's rule: it hands these steps to the studio and then shows what came back. */
+export const HARNESS_RULE = `The ${HARNESS_STEPS.join(', ')} steps run through the harness, not in this chat. When the skill reaches one of them, do not do it yourself: end your message with a run block {"tool": "harness", "only": "<step>"} (${HARNESS_STEPS.join(' | ')}). When the owner asked for something in particular, or for a redo with changes, add their words as "note" in the block: the step sees nothing else of this chat. When the studio says it ended, read what it wrote, check it, and carry on as the skill says, options as a pick with the recommended one marked:\n${HARNESS_STEPS.map((s) => { const o = HARNESS_OUTPUT[s]; return `- ${s}${o.when ? ` (${o.when})` : ''}: ${o.files}; ${o.then}.`; }).join('\n')}\nIf the run failed, say so in one line with the reason and offer to run it again; do not do the step yourself.`;
 
-/** The lead's rule when it has the harness tools (explainer.harness.lead). */
+/** The lead's rule when it has the harness tools (left out only when they could not be started). */
 export const HARNESS_TOOLS_RULE = 'You also have the harness tools (MCP server "vp"): use them for vp work where one fits, instead of running vp in a shell: video_status, video_read and video_write, video_check, shot_cards and shot_card, style_list and style_suggest, library_scenes, voices_list, helper, qa, and vp_run for any other vp command. Read the video files with video_read rather than shell commands. Read channel_lessons at the start, memory_recall before a pick, and memory_propose a lesson when the owner teaches one. Every call is traced. Long steps stay run blocks to the studio; a long command no run block covers (vp master, a build with --no-end-card) goes through job_start, which the studio runs when your message ends (not in the same message as a run block). Paid or outward steps stay the owner\'s click.';
 /** The studio job that runs what the lead queued with job_start: only this video's jobs, only on this computer. */
 export const QUEUED_LABEL = 'Queued jobs';

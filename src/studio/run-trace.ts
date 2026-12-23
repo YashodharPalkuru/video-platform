@@ -2,25 +2,17 @@
  * The studio's own runs in the harness's list (`vp harness runs`): each job it starts (voice, images, builds, scenes,
  * Shorts, audit, uploads) and each one-off AI call (names, ideas, style guides, instructions). One small file per run in
  * the harness's trace format, <channel>/.harness/runs/<run>/trace.jsonl: a start and an end line, no prompt, no answer.
- * Only for channels with the harness on. A trace is a record, never a gate: a failure to write it is ignored.
+ * A trace is a record, never a gate: a failure to write it is ignored.
  */
 import {appendFileSync, existsSync, mkdirSync, readFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
-import {parse} from 'yaml';
 import type {Tokens} from '../ledger/claude';
 
 export type RunRecord = {engine: string; step: string; slug?: string; startedAt: string; endedAt?: string; ok: boolean; note?: string;
   usage?: {model?: string; session?: string; tokens: Tokens; usd?: number}};
 
-const harnessOn = (root: string) => {
-  try {
-    const f = ['channel.yaml', 'channel.yml'].map((x) => join(root, x)).find((x) => existsSync(x));
-    return !!f && !!(parse(readFileSync(f, 'utf8')) as {explainer?: {harness?: unknown}})?.explainer?.harness;
-  } catch { return false; }
-};
-
 export const recordRun = (root: string, r: RunRecord): string | undefined => {
-  if (!harnessOn(root)) return undefined;
+  if (!['channel.yaml', 'channel.yml'].some((x) => existsSync(join(root, x)))) return undefined;
   try {
     const end = r.endedAt ?? new Date().toISOString(), slug = r.slug ?? '-';
     const run = `${r.startedAt.replace(/[-:.TZ]/g, '').slice(0, 14)}-${r.engine}-${r.step.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)}-${Math.random().toString(36).slice(2, 6)}`;

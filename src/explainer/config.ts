@@ -1,5 +1,4 @@
 /** channel.yaml `explainer:` (registered through the generated config list). Browser-safe: zod only. */
-import {HARNESS_STEPS} from './harness-step';
 import {z} from 'zod';
 
 /** A Claude Code model alias or id, or `codex:<model>` / `agy:<model>` for another agent where a step allows it. */
@@ -32,18 +31,14 @@ export const Explainer = z.object({
   /** The channel's look: main = the style new videos start in (unless the owner picks another), guests = the styles its
       shots may borrow. Empty or absent = the lead suggests a style per video, any style may be a guest. */
   style: z.object({main: StyleId.optional(), guests: z.array(StyleId).max(40).default([])}).optional(),
-  /** Off when absent: these steps run through the harness (packages/harness, `vp harness-step`) on the video's lead,
-      which writes the options and stops; the lead then shows them as a pick. cmd: only to use another copy of the
-      harness (a list when a path has spaces); absent = the one that comes with vp. lead: the video's lead gets the
-      harness tools too (traced, policy-checked vp calls, memory, approvals), added to its own. */
+  /** Where the harness (packages/harness) keeps lessons, approvals and jobs: local (files in the channel's
+      .harness/store) or dynamo:<table>[@region] (DynamoDB, shared by computers; needs AWS credentials here). The harness
+      itself is always on; `cmd`, `steps` and `lead` in an older channel.yaml are ignored. */
   harness: z.object({
-    cmd: z.union([z.string().min(1), z.array(z.string().min(1)).min(1)]).optional(),
-    steps: z.array(z.enum(HARNESS_STEPS)).default([]),
-    lead: z.boolean().default(false),
-    /** Where the harness keeps lessons, approvals and jobs: local (files in the channel's .harness/store) or
-        dynamo:<table>[@region] (DynamoDB, shared by computers; needs AWS credentials here). */
     store: z.string().regex(/^(local|dynamo:[\w.-]+(@[a-z0-9-]+)?)$/, 'store: local or dynamo:<table>[@region]').default('local'),
-  }).refine((h) => h.lead || h.steps.length > 0, 'harness: turn on the lead tools or at least one step').optional(),
+    /** The quality check (vp harness bench) when the instructions or a model changed: ask = the owner starts it, night = it starts by itself. */
+    checks: z.enum(['ask', 'night']).default('ask'),
+  }).prefault({}),
 });
 export type ExplainerConfig = z.infer<typeof Explainer>;
 export const channelConfig = Explainer.prefault({});

@@ -70,3 +70,16 @@ test('a step follows the style and the format the video has; the owner\'s length
   assert.doesNotMatch(stepPrompt('facts', 'demo', 'owner', ctx), /format\.md/);
   assert.match(stepPrompt('shots', 'demo', 'owner', ctx), /video_check with drafts true/);
 });
+
+test('an engine that stops too soon gets one more try, told why; the cost is both tries\'', async () => {
+  const dir = chan(), p = join(dir, 'slow.mjs'), seen = join(dir, 'seen'), out = join(dir, 'videos', 'demo', 'facts.md');
+  writeFileSync(p, `import {existsSync, writeFileSync} from 'node:fs';
+const again = existsSync(${JSON.stringify(seen)}), told = process.argv.join(' ').includes('ended too soon');
+writeFileSync(${JSON.stringify(seen)}, String(told));
+if (again) writeFileSync(${JSON.stringify(out)}, '1. A fact');
+console.log(JSON.stringify({type: 'result', is_error: false, num_turns: 1, session_id: 's', total_cost_usd: 0.25, usage: {input_tokens: 10, output_tokens: 5}}));\n`);
+  const r = await go(dir, 'facts', [process.execPath, p]);
+  assert.equal(r.ok, true, r.usage.error);
+  assert.equal(readFileSync(seen, 'utf8'), 'true');
+  assert.deepEqual([r.usd, r.usage.input, r.usage.turns], [0.5, 20, 2]);
+});

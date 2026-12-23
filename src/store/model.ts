@@ -301,6 +301,7 @@ export const FILE_MAP: FileRule[] = [
   {pattern: 'videos/<slug>/voice/samples/**', item: 'Artifact', kind: 'voice-sample', note: 'bytes in a blob'},
   {pattern: 'videos/<slug>/picks.json', item: 'Pick', note: 'one Pick item per step'},
   {pattern: 'videos/<slug>/picks-history.json', item: 'Pick', note: 'older picks: more Pick items (sk has the time)'},
+  {pattern: 'videos/<slug>/choices.json', item: 'Artifact', kind: 'choices', note: 'every pick card with all its options: what a taste is learned from'},
   {pattern: 'videos/<slug>/publish/pack.md', item: 'Artifact', kind: 'publish-pack', note: ''},
   {pattern: 'videos/<slug>/publish/thumbnail.png', item: 'Artifact', kind: 'thumbnail', note: 'the chosen one; bytes in a blob'},
   {pattern: 'videos/<slug>/publish/thumb-*', item: 'Artifact', kind: 'thumbnail-variant', note: 'key = n'},

@@ -1091,3 +1091,8 @@ table.models-t tbody tr { cursor: default; }
 .btn.ghost[aria-pressed="true"] { background: var(--sf2); }
 /* A long job name on a phone: the dot says it; the name is in its title. */
 @media (max-width: 479px) { .top-r > .pill-btn.busy .lbl { display: none; } }
+/* A request or lesson waiting for the owner (parts/Inbox.tsx) */
+.ask { display: flex; flex-direction: column; gap: 8px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; font-size: 14px; overflow-wrap: anywhere; }
+.ask code, .ask pre { font-size: 12px; white-space: pre-wrap; }
+.ask pre { margin: 8px 0 0; max-height: 200px; overflow: auto; }
+.asks { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; max-height: 45vh; overflow: auto; }

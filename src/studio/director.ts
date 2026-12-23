@@ -5,7 +5,7 @@
  */
 import {RUN_TOOLS, type ChatBlock, type PickOption} from './api-types';
 import {choiceTitles, NO_MUSIC, type Choices, type Library} from '../templates/choices';
-import {HARNESS_TOOLS_RULE, harnessRule, isHarnessStep} from '../explainer/harness-step';
+import {HARNESS_RULE, HARNESS_TOOLS_RULE, isHarnessStep} from '../explainer/harness-step';
 
 export type DirectorInput = {slug: string; videosDir: string; outDir: string; platform: string; vp: string; text: string; first: boolean; about?: string; now: string; timeZone?: string; files: string[]; rail?: string;
   /** The video is an episode of a series (series/<id>/): its bible is read first and kept true. */
@@ -16,16 +16,14 @@ export type DirectorInput = {slug: string; videosDir: string; outDir: string; pl
   decided?: string[];
   /** The channel's styles (channel.yaml explainer.style): what a video starts in and which guests its shots may borrow. */
   style?: {main?: string; guests: string[]};
-  /** Steps the harness runs (channel.yaml explainer.harness.steps); absent = none. */
-  harness?: readonly string[];
-  /** The lead has the harness tools (explainer.harness.lead). */
+  /** The lead has the harness tools (false when they could not start). */
   harnessTools?: boolean};
 
 /** The first message of a video's session carries the rules; later ones only the owner's words (the session remembers). */
 export const directorPrompt = (i: DirectorInput) => {
   const dir = `${i.videosDir}/${i.slug}`;
   const msg = i.about ? `[at ${i.about}] ${i.text}` : i.text;
-  if (!i.first) return `${msg}\n\n(Now ${i.now}${i.timeZone ? `, owner's time zone ${i.timeZone}` : ''}. Files in ${dir}/: ${i.files.join(', ') || 'none'}.${i.rail ? ` The studio's rail: ${i.rail}` : ''} ${RUN_RULE}${i.harness?.length ? ` ${harnessRule(i.harness)}` : ''} ${SHORTS_RULE})`;
+  if (!i.first) return `${msg}\n\n(Now ${i.now}${i.timeZone ? `, owner's time zone ${i.timeZone}` : ''}. Files in ${dir}/: ${i.files.join(', ') || 'none'}.${i.rail ? ` The studio's rail: ${i.rail}` : ''} ${RUN_RULE} ${HARNESS_RULE} ${SHORTS_RULE})`;
   return [
     `You are making the video "${i.slug}" with its owner, in the studio app. You are in the channel repo; the video folder is ${dir}/.`,
     `Follow the skill ${i.platform.replace(/\/+$/, '')}/skills/video-explainer/SKILL.md (read it now, and the channel's CLAUDE.md, playbook/ and lessons/). The channel's instructions win over the skill.`,
@@ -38,7 +36,7 @@ export const directorPrompt = (i: DirectorInput) => {
     'Work until you need the owner, then stop with one short message and, when it is a choice, one pick block. Do the "auto" steps without asking.',
     `Helpers (\`${i.vp} helper research|story|critic ${i.slug} "<ask>"\`) answer in a few minutes: run them in the foreground and wait for the answer before you reply; never end your turn while one is still running.`,
     RUN_RULE,
-    ...(i.harness?.length ? [harnessRule(i.harness)] : []),
+    HARNESS_RULE,
     ...(i.harnessTools ? [HARNESS_TOOLS_RULE] : []),
     SHORTS_RULE,
     'Never spend money, upload, commit or push, and never edit picks.json: the owner\'s clicks in the studio do those.',

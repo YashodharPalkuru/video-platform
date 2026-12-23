@@ -1,7 +1,7 @@
 /**
  * vp studio test: does the whole studio still work? Starts a second studio on a copy of this channel, makes one short
  * video per agent through the chat with a stand-in owner (src/studio/selftest.ts) up to the publish card and one Short, and says pass or fail for each.
- *   vp studio test [--engines claude,codex,agy] [--channel <dir>] [--topic "..."] [--minutes 60] [--keep] [--no-harness]
+ *   vp studio test [--engines claude,codex,agy] [--channel <dir>] [--topic "..."] [--minutes 60] [--keep]
  * Uses your plans (Claude, ChatGPT, Google), never a paid key: the copy has no .env, no voice keys and no YouTube
  * sign-in. The channel, its videos and the running studio are not touched. Results: ~/StudioTests/<time>/.
  */
@@ -50,13 +50,13 @@ export const copyChannel = (from: string, to: string) => {
   spawnSync('git', ['init', '-q'], {cwd: to});
 };
 
-/** The copy's settings for one agent: it does every job of the video, with the harness on (or off), and no idea scout. */
-export const setLead = (root: string, lead: string, harness: boolean) => {
+/** The copy's settings for one agent: it does every job of the video, and no idea scout. */
+export const setLead = (root: string, lead: string) => {
   const f = channelFile(root), d = parseDocument(readFileSync(f, 'utf8'));
   d.setIn(['ideas', 'enabled'], false);
   writeFileSync(f, d.toString({flowCollectionPadding: false}));
   const bad = writeModels(root, {...readModels(root), chat: lead, research: lead, story: lead, quick: lead,
-    harness: harness ? {lead: true, steps: [...TEST_STEPS], store: 'local'} : null});
+    harness: {store: 'local', checks: 'ask'}});
   if (bad.length) throw new Error(bad.join('; '));
 };
 
@@ -105,7 +105,6 @@ const main = async () => {
   if (!(minutes > 0)) die('--minutes <per video>');
   const leads = testLeads(opt('engines'));
   for (const l of leads) { try { parseModelRef(l.lead); } catch (e) { die((e as Error).message); } }
-  const harness = !args.includes('--no-harness');
   const topic = opt('topic') ?? TEST_TOPIC;
   const vp = [new URL('./vp.mjs', import.meta.url), new URL('../../cli/vp.mjs', import.meta.url)].map((u) => fileURLToPath(u)).find((p) => existsSync(p))!;
   const dir = join(opt('out') ? resolve(opt('out')!) : join(homedir(), 'StudioTests'), new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-'));
@@ -139,7 +138,7 @@ const main = async () => {
       // Voice commands write to VOICE_LEDGER, the explainer's steps to the copied channel's own ledger.
       const ledgers = [env.VOICE_LEDGER!, resolve(root, ch.paths.ledger)], before = ledgers.map((l) => charges(l).length);
       try {
-        setLead(root, lead, harness);
+        setLead(root, lead);
         const made = await api.create({text: testBrief(topic), title: `Test ${name}`, slug, instructions: TEST_NOTES, lead});
         if (made.warning) throw new Error(made.warning);
         const played = await play(api.video(made.slug), {maxMs: minutes * 60_000, log: console.log});
@@ -155,14 +154,14 @@ const main = async () => {
           ...(p ? {video: {seconds: p.durationS, width: p.video?.width, height: p.video?.height, audio: !!p.audio}} : {}),
           check: chk.status === 0 ? [] : `${chk.stdout}\n${chk.stderr}`.split('\n').map((l) => l.trim()).filter((l) => l && !/^\d+ problem/.test(l)).slice(0, 8),
           qa: [...new Set(qa)].slice(0, 8), charged: [...new Set(ledgers.flatMap((l, i) => charges(l).slice(before[i])))],
-        }, {minutes: (Date.now() - t0) / 60_000, steps: harness ? TEST_STEPS : [], tools: harness}));
+        }, {minutes: (Date.now() - t0) / 60_000, steps: TEST_STEPS}));
         if (p) copyFileSync(video, join(dir, `${slug}.mp4`));
         writeFileSync(join(dir, `${slug}.json`), JSON.stringify(played.view, null, 1));
       } catch (e) {
         verdicts.push({name, ok: false, problems: [(e as Error).message], notes: [], minutes: Math.round((Date.now() - t0) / 6000) / 10, picks: [], harness: []});
       }
       console.log(report(verdicts.slice(-1)));
-      writeFileSync(join(dir, 'results.json'), JSON.stringify({at: new Date().toISOString(), topic, harness, channel: basename(from), results: verdicts}, null, 1));
+      writeFileSync(join(dir, 'results.json'), JSON.stringify({at: new Date().toISOString(), topic, channel: basename(from), results: verdicts}, null, 1));
     }
   } finally { const gone = ended(); stop(); await gone; }
   // The copy goes unless asked: the videos, the chats, the log and the results stay.

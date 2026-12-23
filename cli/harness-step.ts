@@ -1,6 +1,6 @@
 /**
  * vp harness-step topic|facts|story|shots|look|scenes|review|publish|shorts <slug> [--note "<the owner's words>"]
- * The harness (channel.yaml explainer.harness): runs one step through packages/harness on the video's lead
+ * Runs one step through packages/harness on the video's lead
  * (the lead kept in the studio chat, else explainer.chat). The harness writes the options and stops; the owner picks in
  * the studio. A step whose earlier files are missing does not start. Started by the studio as a job; refused inside an agent's run.
  */
@@ -9,7 +9,7 @@ import {spawnSync} from 'node:child_process';
 import {join} from 'node:path';
 import {markSelf} from '../src/agents/lineage';
 import {loadChannel} from './channel';
-import {harnessFor, harnessVp} from './harness-attach';
+import {harnessCmd, harnessVp} from './harness-attach';
 import {explainerFiles} from '../src/explainer/files';
 import {harnessArgv, harnessEnv, HARNESS_STEPS, isHarnessStep, missingBefore, type HarnessStep} from '../src/explainer/harness-step';
 
@@ -19,9 +19,6 @@ const [arg, slug] = args;
 if (!isHarnessStep(arg) || !slug || !/^[a-z0-9][a-z0-9-]*$/.test(slug)) die(`usage: vp harness-step ${HARNESS_STEPS.join('|')} <slug>`);
 const step = arg as HarnessStep;
 const ch = loadChannel();
-const h = ch.explainer.harness;
-if (!h) die('the harness is off for this channel (channel.yaml explainer.harness)');
-if (!h!.steps.includes(step)) die(`${step} is not on in explainer.harness.steps (${h!.steps.join(', ')})`);
 const ROOT = process.cwd();
 if (!existsSync(join(ROOT, ch.paths.videos, slug))) die(`no video ${slug}`);
 const files = explainerFiles(ch.paths.videos, ch.paths.out, slug, ch.baseLanguage);
@@ -33,7 +30,7 @@ try { const s = JSON.parse(readFileSync(join(ROOT, ch.paths.out, 'studio', 'chat
 const v = harnessVp();
 if (!v.vp) die(v.why ?? 'no vp');
 const vp = v.vp!;
-const cmd = harnessFor(h!.cmd);
+const cmd = harnessCmd();
 if (!cmd) die('the harness is not part of this install of vp');
 let argv: string[] = [];
 try { argv = harnessArgv({cmd: cmd!, step, slug, lead, channel: ROOT, vp, note}); } catch (e) { die((e as Error).message); }
@@ -41,6 +38,6 @@ console.log(`harness ${step} on ${lead}: ${argv.join(' ')}`);
 markSelf(); // everything under this process is the engine's work: nothing in it may spend or publish
 // The engine's raw event stream stays out of the job log (the lead reads its end); the harness's own lines and the
 // trace say what happened.
-const r = spawnSync(argv[0], argv.slice(1), {cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'], env: {...process.env, ...harnessEnv(h!)}});
+const r = spawnSync(argv[0], argv.slice(1), {cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'], env: {...process.env, ...harnessEnv(ch.explainer.harness)}});
 if (r.error) die(`could not start the harness (${argv[0]}): ${r.error.message}`);
 process.exit(r.status ?? 1);
