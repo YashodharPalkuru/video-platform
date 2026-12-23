@@ -52,6 +52,10 @@ opens as an iris from there), `"whip"` (a fast pan) or `"dissolve"`; the default
 shots carry moving grain and a soft vignette; tune or turn them off with `"finish": {"grain": 0.05, "vignette": 0.3}`
 at the top of shots.json (0 turns one off). Rendered scenes bring their own finish.
 
+Labels, captions, Shorts words and the end card can be in Telugu or Hindi: the engine switches to the Noto fonts in
+`cli/explainer/fonts/`, and the end card's own words follow the narration's language. It needs FriBiDi
+(`brew install fribidi`; ffmpeg from Homebrew brings it). In `overlays.py`, pass the text: `ctx['F'](48, text)`.
+
 Rules the schema keeps: labels at least 60 px tall at 1920 wide (84 is the default; readable on a phone), a shot's
 `line` must be words the voice actually says (timing finds them in order).
 

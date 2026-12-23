@@ -3,6 +3,7 @@
  * lead instead of inside the lead's chat. Pure parts here (tested); the command is cli/harness-step.ts.
  */
 import {parseModelRef} from '../agents/types';
+import type {ExplainerFiles} from './files';
 
 export const HARNESS_STEPS = ['topic', 'facts', 'story', 'shots', 'look', 'scenes', 'review', 'publish', 'shorts'] as const;
 export type HarnessStep = (typeof HARNESS_STEPS)[number];
@@ -19,6 +20,23 @@ export const HARNESS_OUTPUT: Record<HarnessStep, {files: string; then: string; w
   publish: {files: 'publish-drafts.md and notes.md', then: 'offer its titles, paint its thumbnail prompts, write publish/pack.md from the pick and show the publish card'},
   shorts: {files: 'shorts-drafts.json and notes.md', then: 'write shorts/cuts.json from its cuts (set each focus or frame from the pictures) and cut them with a run block shorts'},
 };
+/** What a step works from, in the order the pipeline makes it. A list inside means any one of them will do. */
+const HARNESS_NEEDS: Record<HarnessStep, [step: string, files: (keyof ExplainerFiles)[]][]> = {
+  topic: [],
+  facts: [['topic', ['brief']]],
+  story: [['topic', ['brief']], ['facts', ['facts']]],
+  shots: [['story', ['story']]],
+  look: [['shots', ['shots']]],
+  scenes: [['shots', ['shots']], ['voice', ['times']]],
+  review: [['shots', ['shots']], ['build', ['video', 'draft']]],
+  publish: [['story', ['story']], ['build', ['video', 'draft']]],
+  shorts: [['shots', ['shots']], ['voice', ['times']], ['build', ['video', 'draft']]],
+};
+/** The earlier steps a harness step still waits for (rail ids); skip: steps this video's style or format leaves out. */
+export const missingBefore = (step: HarnessStep, f: ExplainerFiles, has: (p: string) => boolean, skip: readonly string[] = []) =>
+  HARNESS_NEEDS[step].filter(([id, files]) => !skip.includes(id) && !files.some((k) => has(f[k] as string)))
+    .map(([id, files]) => ({step: id, file: f[files[0]] as string}));
+
 const ENGINES = ['claude', 'codex', 'agy'] as const;
 
 /** The harness command as argv: a list as given, a string split on spaces. */
@@ -32,16 +50,16 @@ export const leadEngine = (lead: string): {engine: (typeof ENGINES)[number]; mod
 };
 
 /** argv for `harness run`: the owner picks (the harness writes the options and stops). */
-export const harnessArgv = (o: {cmd: string | string[]; step: HarnessStep; slug: string; lead: string; channel: string; vp: string}) => {
+export const harnessArgv = (o: {cmd: string | string[]; step: HarnessStep; slug: string; lead: string; channel: string; vp: string; note?: string}) => {
   const e = leadEngine(o.lead);
-  return [...harnessCmd(o.cmd), 'run', o.step, o.slug, '--engine', e.engine, ...(e.model ? ['--model', e.model] : []), '--picks', 'owner', '--channel', o.channel, '--vp', o.vp];
+  return [...harnessCmd(o.cmd), 'run', o.step, o.slug, '--engine', e.engine, ...(e.model ? ['--model', e.model] : []), '--picks', 'owner', '--channel', o.channel, '--vp', o.vp, ...(o.note ? ['--note', o.note] : [])];
 };
 
 /** The lead's rule when the trial is on: it hands these steps to the studio and then shows what came back. */
 export const harnessRule = (steps: readonly string[]) => {
   const on = HARNESS_STEPS.filter((s) => steps.includes(s));
   if (!on.length) return '';
-  return `The ${on.join(', ')} step${on.length > 1 ? 's run' : ' runs'} through the harness, not in this chat. When the skill reaches ${on.length > 1 ? 'one of them' : 'it'}, do not do it yourself: end your message with a run block {"tool": "harness", "only": "<step>"} (${on.join(' | ')}). When the studio says it ended, read what it wrote, check it, and carry on as the skill says, options as a pick with the recommended one marked:\n${on.map((s) => { const o = HARNESS_OUTPUT[s]; return `- ${s}${o.when ? ` (${o.when})` : ''}: ${o.files}; ${o.then}.`; }).join('\n')}\nIf the run failed, say so in one line and do the step yourself.`;
+  return `The ${on.join(', ')} step${on.length > 1 ? 's run' : ' runs'} through the harness, not in this chat. When the skill reaches ${on.length > 1 ? 'one of them' : 'it'}, do not do it yourself: end your message with a run block {"tool": "harness", "only": "<step>"} (${on.join(' | ')}). When the owner asked for something in particular, or for a redo with changes, add their words as "note" in the block: the step sees nothing else of this chat. When the studio says it ended, read what it wrote, check it, and carry on as the skill says, options as a pick with the recommended one marked:\n${on.map((s) => { const o = HARNESS_OUTPUT[s]; return `- ${s}${o.when ? ` (${o.when})` : ''}: ${o.files}; ${o.then}.`; }).join('\n')}\nIf the run failed, say so in one line and do the step yourself.`;
 };
 
 /** The lead's rule when it has the harness tools (explainer.harness.lead). */

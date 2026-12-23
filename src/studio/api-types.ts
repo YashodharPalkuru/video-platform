@@ -33,7 +33,7 @@ export type ChatBlock =
   | {kind: 'pick'; step?: string; question?: string; options: PickOption[]; picked?: string}
   | {kind: 'show'; items: ShowItem[]}
   /** Claude asks the studio to run a long step as a job (under Running for you); the studio wakes Claude when it ends. */
-  | {kind: 'run'; tool: RunTool; only?: string; job?: string; error?: string}
+  | {kind: 'run'; tool: RunTool; only?: string; /** harness: the owner's words for this step. */ note?: string; job?: string; error?: string}
   /** Claude offers the video's cut Shorts for upload; the owner picks which and when, and the click uploads them. */
   | {kind: 'shorts'; ids?: string[]}
   | {kind: 'publish'; title: string; description: string; tags: string[]; thumbnails: string[]; playlist?: string; schedule?: string; sent?: {job: string; at: string; schedule?: string}};

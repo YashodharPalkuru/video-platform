@@ -12,6 +12,8 @@ import {readTrace, summarize} from '../src/trace';
 
 const FIX = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const VP = [process.execPath, join(FIX, 'fake-vp.mjs')];
+/** What the smoke step must leave behind, for the stand-in engines below. */
+const MADE = `import {writeFileSync as made} from 'node:fs'; made('videos/demo/notes.md', 'next: facts');\n`;
 const chan = () => { const d = mkdtempSync(join(tmpdir(), 'bench-')); cpSync(join(FIX, 'channel'), d, {recursive: true}); return d; };
 
 test('runStep: the engine\'s usage lands in the trace; an error result fails the run even with exit 0', async () => {
@@ -100,7 +102,7 @@ test('runStep: agy\'s workspace config is placed for the run and removed after; 
   const {writeFileSync, mkdirSync} = await import('node:fs');
   // the fake engine prints whether the config exists while it runs
   const probe = join(dir, 'probe.mjs');
-  writeFileSync(probe, `import {existsSync} from 'node:fs'; console.log(JSON.stringify({event: 'result', result: {status: existsSync('.agents/mcp_config.json') ? 'SUCCESS' : 'MISSING', usage: {}}}));`);
+  writeFileSync(probe, `${MADE}import {existsSync} from 'node:fs'; console.log(JSON.stringify({event: 'result', result: {status: existsSync('.agents/mcp_config.json') ? 'SUCCESS' : 'MISSING', usage: {}}}));`);
   const r = await runStep({engine: 'agy', step: 'smoke', slug: 'demo', channel: dir, binOverride: [process.execPath, probe]});
   assert.equal(r.ok, true, r.usage.error); assert.equal(existsSync(cfg), false, 'removed after the run');
   assert.equal(existsSync(join(dir, '.agents')), false, 'and no empty .agents/ folder is left behind');
@@ -110,7 +112,7 @@ test('runStep: agy\'s workspace config is placed for the run and removed after; 
   // a studio lead's harness file (harness attach) is put back as it was, not deleted under the lead
   writeFileSync(cfg, '{"harness-managed": true, "mcpServers": {"vp": {"command": "lead"}}}');
   const probeRun = join(dir, 'probe-run.mjs');
-  writeFileSync(probeRun, `import {readFileSync} from 'node:fs'; console.log(JSON.stringify({event: 'result', result: {status: readFileSync('.agents/mcp_config.json', 'utf8').includes('"lead"') ? 'STALE' : 'SUCCESS', usage: {}}}));`);
+  writeFileSync(probeRun, `${MADE}import {readFileSync} from 'node:fs'; console.log(JSON.stringify({event: 'result', result: {status: readFileSync('.agents/mcp_config.json', 'utf8').includes('"lead"') ? 'STALE' : 'SUCCESS', usage: {}}}));`);
   const r2 = await runStep({engine: 'agy', step: 'smoke', slug: 'demo', channel: dir, binOverride: [process.execPath, probeRun]});
   assert.equal(r2.ok, true, 'the run had its own server');
   assert.equal(readFileSync(cfg, 'utf8'), '{"harness-managed": true, "mcpServers": {"vp": {"command": "lead"}}}');
@@ -128,7 +130,7 @@ test('runStep: a Codex run gets an API-equivalent cost from vp\'s price table, w
   const codexHome = mkdtempSync(join(tmpdir(), 'codex-'));
   writeFileSync(join(codexHome, 'config.toml'), 'model = "gpt-6.2-sol"\n[profiles.x]\nmodel = "other"\n');
   const eng = join(dir, 'codex.mjs');
-  writeFileSync(eng, `console.log(JSON.stringify({type: 'thread.started', thread_id: 't1'})); console.log(JSON.stringify({type: 'turn.completed', usage: {input_tokens: 1000000, cached_input_tokens: 0, output_tokens: 100000}}));`);
+  writeFileSync(eng, `${MADE}console.log(JSON.stringify({type: 'thread.started', thread_id: 't1'})); console.log(JSON.stringify({type: 'turn.completed', usage: {input_tokens: 1000000, cached_input_tokens: 0, output_tokens: 100000}}));`);
   const prev = process.env.CODEX_HOME; process.env.CODEX_HOME = codexHome;
   try {
     const r = await runStep({engine: 'codex', step: 'smoke', slug: 'demo', channel: dir, vp: `${process.execPath} ${join(FIX, 'fake-vp.mjs')}`, binOverride: [process.execPath, eng]});
@@ -145,7 +147,7 @@ test('summarize: a run recorded before usage existed is unmeasured, not zero', (
 test('runStep: engines never see API keys or cloud billing switches unless that company is opted in', async () => {
   const dir = chan(), {writeFileSync} = await import('node:fs');
   const probe = join(dir, 'keys.mjs');
-  writeFileSync(probe, `console.log(JSON.stringify({type: 'result', is_error: !!(process.env.ANTHROPIC_API_KEY || process.env.CLAUDE_CODE_USE_BEDROCK || process.env.OPENAI_API_KEY), result: 'x', total_cost_usd: 0, usage: {}}));`);
+  writeFileSync(probe, `${MADE}console.log(JSON.stringify({type: 'result', is_error: !!(process.env.ANTHROPIC_API_KEY || process.env.CLAUDE_CODE_USE_BEDROCK || process.env.OPENAI_API_KEY), result: 'x', total_cost_usd: 0, usage: {}}));`);
   const prev = {...process.env};
   Object.assign(process.env, {ANTHROPIC_API_KEY: 'k1', CLAUDE_CODE_USE_BEDROCK: '1', OPENAI_API_KEY: 'k2'});
   const go = (env?: Record<string, string>) => runStep({engine: 'claude', step: 'smoke', slug: 'demo', channel: dir, env, binOverride: [process.execPath, probe]});

@@ -1,5 +1,5 @@
 /** What the harness reads from a channel folder: its id (for store keys) and where its videos live. */
-import {readFileSync} from 'node:fs';
+import {existsSync, readFileSync} from 'node:fs';
 import {basename, join, resolve} from 'node:path';
 import {parse} from 'yaml';
 
@@ -12,4 +12,14 @@ export const channelInfo = (dir: string): ChannelInfo => {
   try { y = (parse(readFileSync(join(dir, 'channel.yaml'), 'utf8')) ?? {}) as typeof y; } catch { /* no channel.yaml: defaults */ }
   const id = (y.handle?.replace(/^@/, '') || basename(dir)).toLowerCase().replace(/[^a-z0-9._-]+/g, '-');
   return {dir, id, videos: join(dir, y.paths?.videos ?? 'videos'), out: join(dir, y.paths?.out ?? 'out'), lang: y.baseLanguage ?? 'en', ...(y.handle ? {handle: y.handle} : {})};
+};
+
+/** The bible of the series a video belongs to (video.json "series" → series/<id>/bible.md), when there is one. */
+export const seriesBible = (channel: string, slug: string): string | undefined => {
+  try {
+    const id = JSON.parse(readFileSync(join(channelInfo(channel).videos, slug, 'video.json'), 'utf8')).series;
+    if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)) return undefined;
+    const p = join(resolve(channel), 'series', id, 'bible.md');
+    return existsSync(p) ? p : undefined;
+  } catch { return undefined; }
 };

@@ -6,7 +6,8 @@ import {spawnSync} from 'node:child_process';
 import {existsSync, readdirSync, readFileSync, statSync, writeFileSync} from 'node:fs';
 import {join, relative, resolve} from 'node:path';
 import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
-import {channelInfo} from './channel';
+import {channelInfo, seriesBible} from './channel';
+import {SERIES_BIBLE} from './steps';
 import {quoteWith, requestApproval} from './approvals';
 import {openSink, snapshotInputs} from './blobs';
 import {enqueue, getJob, listJobs} from './jobs';
@@ -95,6 +96,11 @@ const fileTool = async (o: ServerOptions, t: ToolDef, a: Record<string, any>): P
   const vdir = join(videosDir(o.channel), a.slug);
   if (!existsSync(vdir)) throw new Error(`no video "${a.slug}" in ${relative(o.channel, videosDir(o.channel)) || '.'}`);
   if (t.file === 'image') return imageOf(o, vdir, a.slug, a.file);
+  if (t.file === 'read' && a.file === SERIES_BIBLE) {
+    const b = seriesBible(o.channel, a.slug);
+    if (!b) throw new Error(`${a.slug} is not in a series with a bible`);
+    return {text: readFileSync(b, 'utf8'), code: 0};
+  }
   const p = inside(vdir, a.file);
   if (t.file === 'read') {
     if (!existsSync(p)) throw new Error(`${a.file}: no such file in ${a.slug}`);

@@ -343,6 +343,11 @@ test('a video format that skips Look and Images ticks them only at their turn, a
   assert.equal(later.find((s) => s.id === 'images')!.state, 'done');
   assert.ok(by('scenes'), 'a scene format shows the 3D step even before the channel has a Remotion project');
   assert.equal(rail.find((s) => s.state === 'now')!.id, 'music');
+  // a painted guest shot in a comic video is painted, so it is reviewed too
+  const comic = JSON.stringify({id: 'comic', title: 'Comic book', skip: ['look', 'images']});
+  const mixed = JSON.stringify({shots: [{id: '1', line: 'a', scene: 's1'}, {id: '2', line: 'b', image: 'images/b.png', style: 'painted'}]});
+  const guest = stepViews(f, (p) => all.has(p) || p === f.music, (k) => (k === 'shots' ? mixed : k === 'style' ? comic : undefined)).find((s) => s.id === 'images')!;
+  assert.deepEqual([guest.state, guest.detail], ['now', '0 of 1 images']);
   const plain = stepViews(f, (p) => all.has(p), (k) => (k === 'shots' ? shots : undefined));
   assert.equal(plain.find((s) => s.id === 'look')!.state, 'now');
   assert.equal(plain.find((s) => s.id === 'scenes'), undefined);

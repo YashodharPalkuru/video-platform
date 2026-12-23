@@ -124,9 +124,11 @@ shots.json, with an `"intent"` so the guest's camera grammar picks the move.
 
 - A style says where it can be used (`uses`: video, scene, title), how it enters and leaves another style's video
   (`bridges`), and its ready-made moments (`signatures`, each with the content it fits).
-- The format caps guests (`guests`): at most 3 guest styles, at most 30% of the runtime, each guest run at least 4 s.
+- The format advises on guests (`guests`): at most 3 guest styles, at most 30% of the runtime, each guest run at least 4 s.
+  Going past it is the owner's choice: `check` prints it as advice, not as a problem. A library scene of another style
+  counts as a guest even when the shot has no `"style"`.
   Title styles (openers, chapter cards, end cards) are exempt on the first, last and section shots.
-- `vp explainer check <slug>` reports guest problems once shots.json has guests.
+- `vp explainer check <slug>` reports guest problems (unknown style, not made for scenes, no bridge) and advice once shots.json has guests.
 
 ## Library scenes
 

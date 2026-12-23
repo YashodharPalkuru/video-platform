@@ -5,6 +5,7 @@
  */
 import type {ExplainerFiles} from './files';
 import {auditLine} from './audit';
+import {styleIdOf} from '../styles/aliases';
 
 export type StepKind = 'you' | 'auto';
 export type ChatStep = {id: string; name: string; kind: StepKind; done: (f: ExplainerFiles, has: Has) => boolean; detail: (f: ExplainerFiles, read: Read) => string | undefined};
@@ -137,17 +138,20 @@ const staleSteps = (f: ExplainerFiles, has: Has, read: Read, age?: Age) => {
 export type RailOpts = {scenes?: boolean};
 export const stepViews = (f: ExplainerFiles, has: Has, read: Read, age?: Age, opts?: RailOpts): StepView[] => {
   const stale = staleSteps(f, has, read, age);
-  let shots: {image?: string; reveal?: {image: string}; scene?: string}[] = [];
+  let shots: {image?: string; reveal?: {image: string}; scene?: string; style?: string}[] = [];
   try { shots = JSON.parse(read('shots') ?? '').shots ?? []; } catch { /* none yet */ }
-  // A shot that is a 3D or comic scene draws its own picture: its painted image is only an optional backdrop.
-  const imgs = shots.filter((s) => !s.scene).flatMap((s) => [s.image, s.reveal?.image]).filter((x): x is string => !!x && x !== 'grid' && !x.startsWith('#'));
   const allScenes = shots.length > 0 && shots.every((s) => s.scene);
   const picks = (() => { try { return JSON.parse(read('picks') ?? '{}'); } catch { return {}; } })();
   // The video's style (style.json, `vp explainer style --use`) and format (format.json): a code-drawn style like comic
   // has no Look or Images. Videos made before styles existed carry the style's skip in format.json.
-  const json = (k: 'format' | 'style') => { try { return JSON.parse(read(k) ?? '{}') as {title?: string; skip?: string[]; scenes?: boolean}; } catch { return {}; } };
+  const json = (k: 'format' | 'style') => { try { return JSON.parse(read(k) ?? '{}') as {id?: string; title?: string; skip?: string[]; scenes?: boolean}; } catch { return {}; } };
   const fmt = json('format'), sty = json('style');
-  const skipped = (id: string) => !!sty.skip?.includes(id) || !!fmt.skip?.includes(id);
+  const skips = (id: string) => !!sty.skip?.includes(id) || !!fmt.skip?.includes(id);
+  // A shot that is a 3D or comic scene draws its own picture: its painted image is only an optional backdrop.
+  // In a style with no Images step (comic), only a guest shot in another style is painted, and then reviewed as usual.
+  const isGuest = (s: {style?: string}) => !!s.style && styleIdOf(s.style) !== (sty.id ?? fmt.id);
+  const imgs = shots.filter((s) => !s.scene && (!skips('images') || isGuest(s))).flatMap((s) => [s.image, s.reveal?.image]).filter((x): x is string => !!x && x !== 'grid' && !x.startsWith('#'));
+  const skipped = (id: string) => skips(id) && (id !== 'images' || !imgs.length);
   const skipper = sty.skip?.length ? `${sty.title ?? 'this'} style` : `${fmt.title ?? 'this'} format`;
   // 3D: the shots with a scene each have frames (rendered after the voice last changed), and the owner said yes or none.
   const scenes = [...new Set(shots.map((s) => s.scene).filter((x): x is string => !!x))];

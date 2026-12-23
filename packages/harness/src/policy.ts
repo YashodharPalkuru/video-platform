@@ -21,7 +21,7 @@ export type Rule = {cmd: string; sub?: string[]; bare?: boolean; risk: Risk; wha
 export const POLICY: Rule[] = [
   // the explainer, step by step
   {cmd: 'explainer', sub: ['status', 'check'], risk: 'read', what: 'steps done, shot list checks'},
-  {cmd: 'explainer', sub: ['style', 'format', 'music'], risk: 'write', what: 'list or pick the style, format, soundtrack (--use and --none write)'},
+  {cmd: 'explainer', sub: ['style', 'format', 'music', 'times'], risk: 'write', what: 'list or pick the style, format, soundtrack (--use and --none write); re-time the shots'},
   {cmd: 'explainer', sub: ['image', 'images', 'sheet', 'draft', 'build', 'shorts', 'end-card', 'audit'], risk: 'long', what: 'paint, draw sheets, build'},
   {cmd: 'explainer', sub: ['sample', 'voice'], risk: 'paid', what: 'voice credits'},
   {cmd: 'explainer', sub: ['setup'], risk: 'owner', what: 'install tools'},

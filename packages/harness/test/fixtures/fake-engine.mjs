@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // Stands in for an engine: prints Claude-style stream-json (init + result) and exits. FAKE_ENGINE_ERROR=1: an error result.
+import {existsSync, writeFileSync} from 'node:fs';
+if (existsSync('videos/demo')) writeFileSync('videos/demo/notes.md', 'next: facts'); // what the smoke step must leave
 const err = process.env.FAKE_ENGINE_ERROR === '1';
 console.log(JSON.stringify({type: 'system', subtype: 'init', session_id: 'sess-1', model: 'fake-model'}));
 console.log(JSON.stringify({type: 'result', is_error: err, result: err ? 'Authentication error' : 'done', num_turns: 3, session_id: 'sess-1', total_cost_usd: 0.01,

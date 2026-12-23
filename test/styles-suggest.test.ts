@@ -78,7 +78,7 @@ test('guest proposals keep inside the format caps', () => {
   const byId = new Map(LIB.map((s) => [s.id, s]));
   const times = new Map(shots.map((s, i) => [s.id, [i * 7, i * 7 + 7] as const]));
   const st = new Map(r.guests.map((g) => [g.shot, g.style]));
-  assert.deepEqual(guestProblems({shots: shots.map((s) => ({id: s.id, style: st.get(s.id)})), base: 'blueprint-cutaway', styles: byId, format: {guests: caps}, times}), []);
+  assert.deepEqual(guestProblems({shots: shots.map((s) => ({id: s.id, style: st.get(s.id)})), base: 'blueprint-cutaway', styles: byId, format: {guests: caps}, times}), {problems: [], advice: []});
   const long = suggestStyles(LIB, {topic: 'x', shots: [{id: 'a', line: 'the map'}], current: 'blueprint-cutaway', format: {guests: {max: 3, share: 1, minRun: 4}}});
   assert.deepEqual(long.guests, [], 'a guest run under minRun is not proposed');
 });

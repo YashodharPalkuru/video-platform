@@ -3,12 +3,13 @@
  * server, stream its events into the usage parser, and close the trace. `harness run` and `harness bench` both use it.
  */
 import {spawn} from 'node:child_process';
-import {closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync} from 'node:fs';
+import {closeSync, existsSync, statSync, mkdirSync, openSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {engineCall, writeFiles, type EngineId, type McpCommand} from './engines';
-import {stepPrompt, type Picks, type StepId} from './steps';
+import {seriesBible, channelInfo} from './channel';
+import {stepOutputs, stepPrompt, type StepContext, type Picks, type StepId} from './steps';
 import {absoluteStoreSpec} from './store';
 import {Trace} from './trace';
 import {runVp} from './vprun';
@@ -84,7 +85,9 @@ export type StepOptions = {engine: EngineId; step: StepId; slug: string; channel
   /** Where the run's trace folder goes (default <channel>/.harness/runs), and whose prices.json applies (default channel). */
   runsDir?: string; pricesFrom?: string;
   /** owner: write the options for the owner to pick in the studio; agent (default, bench): pick and say why. */
-  picks?: Picks};
+  picks?: Picks;
+  /** The owner's own words for this run ("make it funnier"). */
+  note?: string};
 
 /** Write files into the channel for the run's length, one holder at a time (a lock file), and take them away after. */
 const holdWorkspaceFiles = async (channel: string, files: Record<string, string>): Promise<() => void> => {
@@ -137,16 +140,39 @@ export const serveCommand = (o: {engine: EngineId; channel: string; vp?: string;
     env: {...engineEnv(o.env ?? {}), ...(vpRootDir ? {HARNESS_VP_ROOT: vpRootDir} : {}), HARNESS_CHANNEL: o.channel, HARNESS_TRACE: o.traceFile, HARNESS_RUN: o.run, HARNESS_ENGINE: o.engine, ...(o.vp ? {HARNESS_VP: o.vp} : {}), ...(store ? {HARNESS_STORE: store} : {})}};
 };
 
+/** The template and series bible this video has, for the step's prompt. */
+export const stepContext = (channel: string, slug: string, note?: string): StepContext => ({
+  ...(existsSync(join(channelInfo(channel).videos, slug, 'template.md')) ? {template: true} : {}),
+  ...(seriesBible(channel, slug) ? {series: true} : {}),
+  ...(note?.trim() ? {note: note.trim()} : {}),
+});
+
+/** Why a step's files do not count as made: not there, empty, untouched by this run, or JSON that cannot be read. */
+const stamp = (p: string) => { try { const s = statSync(p); return `${s.mtimeMs}:${s.size}`; } catch { return ''; } };
+export const outputProblem = (dir: string, files: string[], before: Map<string, string>): string | undefined => {
+  for (const f of files) {
+    const p = join(dir, f), now = stamp(p);
+    if (!now) return `the engine stopped without writing ${f}`;
+    if (now === before.get(f)) return `the engine stopped without changing ${f} (it is from an earlier run)`;
+    const text = readFileSync(p, 'utf8');
+    if (!text.trim()) return `${f} is empty`;
+    if (f.endsWith('.json')) { try { JSON.parse(text); } catch (e) { return `${f} is not valid JSON: ${(e as Error).message}`; } }
+  }
+  return undefined;
+};
+
 export const runStep = async (o: StepOptions): Promise<StepRun> => {
   const run = newRunId(), dir = join(o.runsDir ?? join(o.channel, '.harness', 'runs'), run);
   mkdirSync(dir, {recursive: true});
   const traceFile = join(dir, 'trace.jsonl'), trace = new Trace(traceFile, run);
   const mcp = serveCommand({engine: o.engine, channel: o.channel, vp: o.vp, env: o.env, storeSpec: o.storeSpec, traceFile, run});
-  const call = engineCall(o.engine, mcp, stepPrompt(o.step, o.slug, o.picks), dir, o.model);
+  const call = engineCall(o.engine, mcp, stepPrompt(o.step, o.slug, o.picks, stepContext(o.channel, o.slug, o.note)), dir, o.model);
   writeFiles(call);
   // agy reads MCP servers only from <workspace>/.agents/mcp_config.json: one agy run per channel at a time holds it
   const release = call.workspaceFiles ? await holdWorkspaceFiles(o.channel, call.workspaceFiles) : undefined;
   trace.write({t: 'run-start', engine: o.engine, step: o.step, slug: o.slug});
+  const vdir = join(channelInfo(o.channel).videos, o.slug), outputs = stepOutputs(o.step, o.picks);
+  const before = new Map(outputs.map((f) => [f, stamp(join(vdir, f))]));
   const t0 = Date.now();
   const [bin, ...pre] = o.binOverride ?? [call.bin];
   const child = spawn(bin, [...pre, ...call.args], {cwd: o.channel, stdio: ['ignore', 'pipe', 'inherit'], env: engineEnv({...process.env, ...o.env, ...call.env, VP_AGENT_RUN: '1'})});
@@ -163,6 +189,7 @@ export const runStep = async (o: StepOptions): Promise<StepRun> => {
   const vp = (o.vp ?? process.env.HARNESS_VP ?? 'vp').split(/\s+/).filter(Boolean);
   const prices = [loadPrices(o.pricesFrom ?? o.channel), u.usd === undefined && model ? await vpPrices(vp, o.channel) : {}];
   const usd = priceUsage(u, prices, model);
+  if (code === 0 && !u.error) { const why = outputProblem(vdir, outputs, before); if (why) u.error = why; }
   const ok = code === 0 && !u.error;
   trace.write({t: 'run-end', ok, ms, note: u.error ?? `exit ${code}`,
     usage: {...(u.session ? {session: u.session} : {}), ...(model ? {model} : {}), input: u.input, output: u.output, cached: u.cached, turns: u.turns, ...(usd !== undefined ? {usd} : {})}});
