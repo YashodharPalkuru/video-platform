@@ -27,7 +27,8 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
   "reads": {
    "title": "SUBJECT: THE LASER",
    "label": "CLASSIFIED",
-   "items": 3
+   "items": 3,
+   "hero": 0
   }
  },
  "swiss-grid/grid-chapter": {
