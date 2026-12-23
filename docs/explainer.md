@@ -22,7 +22,7 @@ in a channel repo.
 | `vp explainer image <slug> --out <rel.png> --prompt "..." [--ref <rel.png>]` | one image | your ChatGPT or Google plan |
 | `vp explainer images <slug> [--only <id,id>]` | every missing shot image, styled by the picked look | your plan |
 | `vp explainer sheet <slug>` | 16 frames on one image, for checking before anyone watches | free |
-| `vp explainer build <slug> [--draft]` | the video and its captions; `--draft` is half size and fast | free (this computer) |
+| `vp explainer build <slug> [--draft] [--fresh]` | the video and its captions; `--draft` is half size and fast; only shots that changed are drawn ([A small fix](#a-small-fix)) | free (this computer) |
 | `vp explainer shorts <slug> [--only <id>]` | vertical Shorts from `shorts/cuts.json`, hook and captions burned in; `focus` is one x (0–1) or keyframes `[[s, x], ...]` for a panning crop; `"frame": "fit"` (optional `"box": [x, y, w, h]`, `"bg": [r, g, b]`) shows the whole picture across the width instead, with the hook above it for the whole cut and the captions below it (for wide pictures whose labels a 9:16 crop would cut) | free |
 | `vp beats <audio>` | the soundtrack's beat grid; picking a track stores it and the build puts cuts on the beat ([beats.md](beats.md)) | free |
 | `vp explainer setup` | the render engine's Python (Pillow) in a private folder, once | free |
@@ -83,6 +83,21 @@ and how tight the window is.
 
 A new layout is one entry in `LAYOUTS` (`src/explainer/host.ts`) and one function in `cli/explainer/host.py`; a new kind of
 host is one entry in `KINDS` and one class in `SOURCES`.
+
+## A small fix
+
+A build keeps each shot it drew as a small video in `out/<slug>/<lang>/drawn/final/` (and `draft/`), named by a fingerprint of
+everything its picture is made from: its entry in `shots.json`, its images or scene frames, `overlays.py` when it uses an
+overlay, its length, the host when one is in it, the finish, the engine and ffmpeg. The next build draws only the shots
+whose fingerprint changed, says which, and joins all of them without encoding again. The sound, loudness and render check
+are done over the whole video each time.
+
+- Two shots that share a picture are both drawn again, and so is a shot that joins (push, whip, dissolve) into a changed one.
+- A new voice changes the lengths, so most shots are drawn again.
+- An overlay that reads a file of its own is not watched: `--fresh` draws every shot.
+- The folder takes about as much disk as the video. It is safe to delete.
+
+In the studio, "Comment at this moment" names the shot on screen, and the lead changes that shot only.
 
 ## The shot list
 

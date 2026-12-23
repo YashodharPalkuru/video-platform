@@ -1,5 +1,5 @@
 /** The video and what is drawn from it: stills, the contact sheet, the end card, the vertical cuts. */
-import {existsSync, mkdirSync, renameSync} from 'node:fs';
+import {existsSync, mkdirSync, renameSync, rmSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {masterInPlace} from '../../../src/explainer/master';
 import {appendCostEntry} from '../../../src/ledger/store';
@@ -39,8 +39,9 @@ export const sheet: Command = {
 export const build: Command = {
   name: 'build',
   usage: [
-    'vp explainer build <slug> [--draft] [--no-end-card]   the video: out/<slug>/<lang>/<slug>-<lang>.mp4 + .srt, with',
-    '                                             the end card for YouTube\'s end screen (channel.yaml explainer.endCard, 12 s; 5 s on a video under a minute)',
+    'vp explainer build <slug> [--draft] [--no-end-card] [--fresh]   the video: out/<slug>/<lang>/<slug>-<lang>.mp4 + .srt, with',
+    '                                             the end card for YouTube\'s end screen (channel.yaml explainer.endCard, 12 s; 5 s on a video under a minute).',
+    '                                             Only shots that changed since the last build are drawn; --fresh draws them all',
   ],
   run: (c) => {
     const {flag, slug, lang, f, ledger, shotList, needVoice, renderCheck, endCard} = c;
@@ -53,8 +54,10 @@ export const build: Command = {
     mkdirSync(dirname(out), {recursive: true});
     const {music, whoosh} = sounds(c);
     const cuts = beatCuts(c, s);
+    const keep = f.drawn(flag('draft') ? 'draft' : 'final');
+    if (flag('fresh')) rmSync(keep, {recursive: true, force: true});
     const t0 = Date.now();
-    py(['build', '--dir', f.dir, '--out', out, ...(cuts ? ['--cuts', cuts] : []), '--end-card', String(flag('no-end-card') ? 0 : endCard()), ...(flag('draft') ? ['--draft'] : ['--srt', f.captions]), ...(music ? ['--music', music] : []), ...(whoosh ? ['--whoosh', whoosh] : [])]);
+    py(['build', '--dir', f.dir, '--out', out, '--keep', keep, ...(cuts ? ['--cuts', cuts] : []), '--end-card', String(flag('no-end-card') ? 0 : endCard()), ...(flag('draft') ? ['--draft'] : ['--srt', f.captions]), ...(music ? ['--music', music] : []), ...(whoosh ? ['--whoosh', whoosh] : [])]);
     if (!flag('draft')) console.log(masterInPlace(out, join(platformRoot(), 'cli', 'vp.mjs')));
     appendCostEntry(ledger, {at: new Date().toISOString(), provider: 'render', kind: 'render', slug, lang, scene: flag('draft') ? 'draft' : 'final', seconds: Math.round((Date.now() - t0) / 1000)});
     if (!flag('draft')) py(['sheet', '--dir', f.dir, '--out', f.sheet, '--end-card', String(flag('no-end-card') ? 0 : endCard())]);

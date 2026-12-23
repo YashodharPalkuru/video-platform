@@ -142,6 +142,23 @@ test('a video starts from the channel\'s defaults, then the platform\'s; the Set
   await p.close();
 });
 
+test('a comment while watching names the shot on screen, and the lead gets it', async () => {
+  const d = join(root, 'videos', 'kettle'), o = join(root, 'out', 'kettle', 'en');
+  mkdirSync(join(d, 'voice'), {recursive: true}); mkdirSync(o, {recursive: true});
+  writeFileSync(join(d, 'brief.md'), '# Why a kettle sings\n');
+  writeFileSync(join(d, 'shots.json'), JSON.stringify({shots: ['s1', 's2'].map((id) => ({id, line: 'x', image: 'grid'}))}));
+  writeFileSync(join(d, 'voice', 'shot-times.json'), '[["s1", 0.2, 4], ["s2", 4.4, 9]]');
+  writeFileSync(join(o, 'kettle-en-draft.mp4'), ''); // the moment is asked of the player, not of the file
+  const p = await open('/chan/kettle');
+  await p.getByRole('button', {name: 'Watch the video'}).click();
+  await p.locator('.watch-box video').evaluate((x) => Object.defineProperty(x, 'currentTime', {value: 4.6}));
+  await p.locator('.watch-box').getByRole('button', {name: 'Comment at this moment'}).click();
+  await p.locator('.composer .about', {hasText: 'At 0:04, shot s2'}).waitFor();
+  await p.locator('#msg').fill('too dark'); await p.locator('#msg').press('Enter');
+  await p.locator('.you', {hasText: 'too dark'}).locator('.at', {hasText: '0:04, shot s2'}).waitFor();
+  await p.close();
+});
+
 test('an older video, with choices but no record of who made them, does not say they are missing', async () => {
   const p = await open('/chan/spoon'), panel = p.getByRole('complementary', {name: 'Set-up of this video'});
   await p.locator('.step', {hasText: 'Set-up'}).click();

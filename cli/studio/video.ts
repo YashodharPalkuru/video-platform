@@ -3,6 +3,7 @@ import {existsSync, readFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {archiveNote} from '../../src/archive/archive';
 import type {RailFile} from '../../src/explainer/freshness';
+import {shotStarts} from '../../src/explainer/moment';
 import {chatStepOf, holdAt, withRunning} from '../../src/explainer/progress';
 import type {Channel} from '../../src/schema/channel';
 import {readDone, readDropped, readSeries, readVideoSeries} from '../../src/series/series';
@@ -35,6 +36,7 @@ export const videoView = (channel: string, root: string, ch: Channel, slug: stri
     jobs: tools.list(root, ch, slug), busy: chat.busy(c),
     files: {folder: f.dir, ...(existsSync(at(root, f.video)) ? {video: f.video} : {}), ...(existsSync(at(root, f.draft)) ? {draft: f.draft} : {}),
       ...(existsSync(at(root, f.sheet)) ? {sheet: f.sheet} : {}), ...(existsSync(at(root, f.captions)) ? {captions: f.captions} : {})},
+    ...(() => { const t = readJson(at(root, f.times)); return Array.isArray(t) ? {shotStarts: shotStarts(t, readJson(at(root, f.beatCuts)), readJson(at(root, f.shots))?.tail)} : {}; })(),
     ...(rec?.videoId ? {youtube: {videoId: rec.videoId, privacy: rec.privacy, publishAt: rec.publishAt, studio: studioUrl(rec.videoId),
       done: ['upload', ...(rec.thumbnail ? ['thumbnail'] : []), ...(Object.keys(rec.captions).length ? ['captions'] : []), ...(Object.keys(rec.playlists).length ? ['playlist'] : [])]}} : {}),
     // Uploaded: the Short's publish record (publish/youtube-short-<id>.json) has a video id; sending: its upload job runs.

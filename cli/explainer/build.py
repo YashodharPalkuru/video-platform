@@ -2,7 +2,8 @@
 
 Called by `vp explainer build|sheet|shorts` (cli/explainer.ts), never by hand. Needs Pillow and ffmpeg.
 
-  build.py build  --dir VIDEO_DIR --out OUT.mp4 [--draft] [--music F] [--whoosh F] [--srt OUT.srt] [--end-card S] [--until SHOT]
+  build.py build  --dir VIDEO_DIR --out OUT.mp4 [--draft] [--music F] [--whoosh F] [--srt OUT.srt] [--end-card S] [--until SHOT] [--keep DIR]
+                                                         --keep: shots drawn before and not changed since are used again
   build.py endcard --dir VIDEO_DIR --in BUILT.mp4 --out OUT.mp4 [--music F] [--whoosh F] [--end-card S]
                                                          add the end card to a built video (its frames are reused)
   build.py sheet  --dir VIDEO_DIR --out SHEET.png          16 frames in a 4x4 grid, shot ids on them (a self-check)
@@ -11,8 +12,9 @@ Called by `vp explainer build|sheet|shorts` (cli/explainer.ts), never by hand. N
 VIDEO_DIR holds shots.json (the spec, src/explainer/shots.ts), voice/shot-times.json and voice/alignment.json.
 Frames are drawn in Python and piped to ffmpeg as raw video, so nothing large is written to disk.
 """
-import json, math, os, re, subprocess, sys, importlib.util
+import json, math, os, re, shutil, subprocess, sys, tempfile, importlib.util
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, features
+import drawn
 import host as host_layer
 
 A = sys.argv
@@ -358,19 +360,62 @@ def srt(path):
     ts = lambda x: f'{int(x // 3600):02d}:{int(x % 3600 // 60):02d}:{int(x % 60):02d},{int(x * 1000 % 1000):03d}'
     open(path, 'w').write(''.join(f'{n + 1}\n{ts(a)} --> {ts(b)}\n{t}\n\n' for n, (a, b, t) in enumerate(cues)))
 
+def backdrop(sh):
+    """The files a shot's background is read from."""
+    names = [sh.get('image'), (sh.get('reveal') or {}).get('image')]
+    files = [n if os.path.isabs(n) else D + n for n in names if n and n != 'grid' and not n.startswith('#')]
+    return [drawn.mark(p) for p in files + ([D + 'scenes/' + sh['scene']] if sh.get('scene') else [])]
+
+def shot_marks(runs):
+    """One fingerprint per shot (and the end card): all its frames are made from. What frame_at reads belongs here."""
+    base = [drawn.tools(), W, H, FPS, _FONT, SPEC.get('finish')]
+    # where the host sits is asked per shot below: moving it in one shot leaves the others as they are
+    host = [{k: v for k, v in HOST.spec.items() if k not in ('name', 'plan', 'layout', 'first', 'last', 'intents', 'shots')}, drawn.mark(D + 'voice/voice.mp3'), drawn.mark(D + 'host')] if HOST else None
+    out = []
+    for k, (sh, (s, e)) in enumerate(zip(shots, spans)):
+        run = runs[k]
+        mine = [drawn.seen(sh), len(run), round(e - s, 4), round(run[0] / FPS - s, 4) if run else 0, backdrop(sh), drawn.mark(D + 'overlays.py') if sh.get('overlay') else None]
+        # a join shows the first moment of the next shot
+        nxt = [drawn.behind(shots[k + 1]), backdrop(shots[k + 1])] if k + 1 < len(shots) and JOIN_S.get(sh.get('join', 'cut')) else None
+        # the host moves with the voice, so its frames also depend on when the shot comes
+        person = [host, HOST.layout(sh), round(s, 4)] if HOST and HOST.layout(sh) != 'hidden' else None
+        out.append(drawn.fingerprint(base, mine, nxt, person))
+    if END: out.append(drawn.fingerprint(out[-1], 'end card', END, SPEC.get('next'), script_of(' '.join(sh['line'] for sh in shots))))
+    return out
+
 def build():
     out = arg('out'); silent = out + '.video.mp4'; cleanup(silent)
-    n = int(TOTAL * FPS)
-    p = ffmpeg_pipe(silent, W, H, FPS)
-    last = -1
+    keep = arg('keep') or tempfile.mkdtemp(prefix='vp-shots-')
+    os.makedirs(keep, exist_ok=True)
+    if not arg('keep'):
+        import atexit; atexit.register(shutil.rmtree, keep, True)
+    n = int(TOTAL * FPS); names = [str(sh['id']) for sh in shots] + (['the end card'] if END else [])
+    runs = [[] for _ in names]  # which frames belong to which shot, the way frame_at picks them
     for i in range(n):
-        im, _ = frame_at(i / FPS)
-        p.stdin.write(im.tobytes())
-        pct = int(100 * i / n) // 10 * 10
-        if pct != last: last = pct; print(f'frames {pct}%', flush=True)
-    p.stdin.close(); p.wait()
-    if p.returncode: sys.exit('ffmpeg failed while encoding frames')
+        T = i / FPS
+        runs[len(shots) if END and T >= BODY else next((k for k, (s, e) in enumerate(spans) if s <= T < e), len(spans) - 1)].append(i)
+    pieces = [(os.path.join(keep, m + '.mp4'), r, name) for m, r, name in zip(shot_marks(runs), runs, names) if r]
+    todo = [x for x in pieces if not os.path.exists(x[0])]
+    if len(todo) < len(pieces):
+        print(f"{len(pieces) - len(todo)} of {len(pieces)} shots are as they were; drawing {', '.join(x[2] for x in todo) or 'nothing'}", flush=True)
+    total = sum(len(r) for _, r, _ in todo); done = 0; last = -1
+    for path, frames, name in todo:
+        half = path + '.part.mp4'; cleanup(half)
+        p = ffmpeg_pipe(half, W, H, FPS)
+        for i in frames:
+            p.stdin.write(frame_at(i / FPS)[0].tobytes())
+            pct = int(100 * done / total) // 10 * 10; done += 1
+            if pct != last: last = pct; print(f'frames {pct}%', flush=True)
+        p.stdin.close(); p.wait()
+        if p.returncode: sys.exit('ffmpeg failed while encoding frames')
+        os.replace(half, path)
+    drawn.join([x[0] for x in pieces], n, silent)
     mix(silent, out)
+    # Shots that are not in this video any more. The opening is part of a longer one: it clears nothing.
+    if not arg('until'):
+        mine = {os.path.basename(x[0]) for x in pieces}
+        for f in os.listdir(keep):
+            if f not in mine: os.remove(os.path.join(keep, f))
 
 def endcard():
     """A built video + the end card, without drawing its shots again: its picture is cut at the last shot's end, the
