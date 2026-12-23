@@ -36,7 +36,7 @@ function Limits({s, onSave}: {s: ChannelSettings; onSave: (b: ChannelSettings['p
     <>
       <h2>Spending limits</h2>
       <p className="muted" style={{margin: 0}}>Every paid voice, sample and track is checked against these before it starts. One credit is about one character: a 10-minute video needs around 9,000.</p>
-      {row('lim-run', 'One go', 'The most a single voice or track may use', run, setRun, 'credits')}
+      {row('lim-run', 'One voice or track', 'The most one of them may use', run, setRun, 'credits')}
       {row('lim-month', 'Each month', 'All voices, samples and tracks together', month, setMonth, 'credits')}
       <div className="kv"><span>Money limits in</span>
         <span className="seg" role="group" aria-label="Currency">{(['INR', 'USD'] as const).map((c) => <button key={c} className={`btn sm${cur === c ? ' on' : ''}`} aria-pressed={cur === c} onClick={() => setCur(c)}>{c === 'INR' ? '₹' : '$'}</button>)}</span></div>

@@ -65,7 +65,7 @@ function TemplateView({id, channel, remote, onSaved}: {id: string; channel?: str
         {decides(t.choices) ? null : <p className="muted" style={{margin: 0}}>This template is prose only, so every pick is still asked. Set a line and it is taken from then on.</p>}
         <Decides choices={t.choices} lib={lib} wide disabled={remote} onChange={(k, v) => void change(k, v)} />
       </>) : null}
-      {edit === null ? <div className="md"><Markdown text={t.text.replace(/^---\n[\s\S]*?\n---\n?/, '')} /></div> : (<>
+      {edit === null ? <div className="md"><Markdown text={t.text.replace(/^---\n[\s\S]*?\n---\n?/, '').replace(/^\s*# .*\n/, '')} /></div> : (<>
         <textarea className="notes" style={{minHeight: 480, fontFamily: "'Space Mono', ui-monospace, monospace", fontSize: 13}} value={edit} onChange={(e) => setEdit(e.target.value)} />
         <div className="row"><button className="btn sm inv" onClick={() => void save()}>Save</button><button className="btn sm ghost" onClick={() => setEdit(null)}>Cancel</button></div>
       </>)}

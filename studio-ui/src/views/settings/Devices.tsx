@@ -13,7 +13,10 @@ export function DevicesSection() {
       <section className="panel">
         <h2>Phones and tablets</h2>
         {!remote ? <span className="muted">…</span> : remote.mode === 'local' ? (
-          <span className="muted">Only this computer can open the studio now. To use it from your phone, restart it with <code>{remote.commands.remote}</code> (Tailscale, safest) or <code>{remote.commands.lan}</code> (same Wi-Fi).</span>
+          <><p className="muted" style={{margin: 0}}>Off: only this computer can open the studio.</p>
+          <details className="why"><summary>Open it on your phone</summary>Stop the studio, then start it in a terminal with one of these:
+            <div className="kv"><span className="two">Anywhere<span className="muted">Through your own Tailscale network. The safest way.</span></span><code>{remote.commands.remote}</code></div>
+            <div className="kv"><span className="two">At home<span className="muted">Any device on the same Wi-Fi, paired with a code.</span></span><code>{remote.commands.lan}</code></div></details></>
         ) : remote.mode === 'tailscale' ? (
           <div className="cols"><div><div className="kv"><span>Address</span><a href={remote.url}>{remote.url}</a></div><p className="muted" style={{fontSize: 13}}>Scan with your phone's camera. It opens the studio, or, if the phone isn't on Tailscale yet, shows how to join with this account.</p>{remote.command ? <p className="muted">Publish it once: <code>{remote.command}</code></p> : null}</div>
             <div className="qr" dangerouslySetInnerHTML={{__html: remote.qr}} /></div>
@@ -24,9 +27,9 @@ export function DevicesSection() {
       </section>
       <section className="panel">
         <h2>Talk instead of type</h2>
-        <p className="muted" style={{margin: 0}}>The mic in the message box records in this browser; this computer turns it into text with Whisper (free, offline, nothing sent to Google or Apple). The language is kept in this browser.</p>
+        <p className="muted" style={{margin: 0}}>Press the mic in the message box and talk. This computer turns it into text: free, and nothing leaves it.</p>
         <div className="kv">
-          <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>Dictation language<span className="muted" style={{fontSize: 12}}>{speechUsable() ? 'Turned into text on the studio computer (Whisper), not by the browser' : NO_SPEECH_HINT}</span></span>
+          <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>Dictation language<span className="muted" style={{fontSize: 12}}>{speechUsable() ? 'For this browser' : NO_SPEECH_HINT}</span></span>
           <select className="pill" aria-label="Dictation language" defaultValue={getDictationLang()} onChange={(e) => { setDictationLang(e.target.value); toast('Saved'); }}>
             {DICTATION_LANGS.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
           </select>

@@ -126,7 +126,7 @@ test('a video starts from the channel\'s defaults, then the platform\'s; the Set
   // the Set-up says who decided each part, and what fits the story better
   const panel = p.getByRole('complementary', {name: 'Set-up of this video'});
   await p.locator('.step', {hasText: 'Set-up'}).click();
-  await panel.getByText('Channel default', {exact: true}).first().waitFor();
+  await panel.getByText("This channel's default", {exact: true}).first().waitFor();
   await panel.getByRole('button', {name: 'Use Line Art as the style'}).click({timeout: 20_000});
   await panel.getByRole('button', {name: 'Save 1 change'}).click();
   await until(() => /^style: line-art$/m.test(readFileSync(join(d, 'template.md'), 'utf8')));

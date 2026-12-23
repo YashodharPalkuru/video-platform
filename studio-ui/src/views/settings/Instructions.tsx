@@ -13,8 +13,8 @@ export function InstructionsSection({channel, s, setS, reload}: ChannelSection) 
   return (<>
             <section className="panel">
               <h2>Instructions</h2>
-              <p className="muted" style={{margin: 0}}>What Claude reads before every video in this channel: voice, audience, look and rules. Saved as the channel's CLAUDE.md.</p>
-              <textarea id="instr" aria-label="Channel instructions" className="input" style={{minHeight: 360, fontSize: 14}} value={instr} onChange={(e) => setInstr(e.target.value)} />
+              <p className="muted" style={{margin: 0}}>What Claude reads before every video in this channel: voice, audience, look and rules.</p>
+              <textarea id="instr" aria-label="Channel instructions" placeholder="Who watches, how the narrator talks, what every video must do, what to avoid. Rewrite with Claude writes a first draft for you." className="input" style={{minHeight: 360, fontSize: 14}} value={instr} onChange={(e) => setInstr(e.target.value)} />
               <div className="row">
                 <button className="btn sm inv" disabled={saving || instr === s.instructions} onClick={async () => {
                   setSaving(true);
@@ -57,7 +57,7 @@ function StyleRow({channel, s, onChange}: {channel: string; s: ChannelSettings; 
   const g = s.style;
   return (
     <div className="style-row">
-      <h3 style={{margin: 0, fontSize: 15}}>Learn from example videos</h3>
+      <h2>Learn from example videos</h2>
       <p className="muted" style={{margin: 0, fontSize: 14}}>Paste a link to a video whose style you like, or upload one from this device. Claude studies its pictures, script, pace and structure and keeps a style guide that every new video reads. It describes the approach and never copies the video. The downloaded video is deleted afterwards.</p>
       <div className="row">
         <label className="sr" htmlFor="sv">Example video link</label>

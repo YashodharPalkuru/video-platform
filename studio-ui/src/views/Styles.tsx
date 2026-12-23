@@ -97,7 +97,7 @@ function Preview({s, big}: {s: StyleSummary; big?: boolean}) {
 /** The auditor's score (vp styles audit): green from 9, amber from 7, red below. */
 const band = (n: number) => (n >= 9 ? 'good' : n >= 7 ? 'fair' : 'low');
 const Score = ({s}: {s: StyleSummary}) => s.audit ? (
-  <span className={`sty-chip sty-score ${band(s.audit.score)}`} title={`Audit ${s.audit.score}/10 (look ${s.audit.look ?? 'not reviewed'}${s.audit.files !== undefined ? `, files ${s.audit.files}` : ''})${s.audit.top ? `. First fix: ${s.audit.top}` : ': nothing to fix'}`}>Audit {s.audit.score.toFixed(1)}</span>
+  <span className={`sty-chip sty-score ${band(s.audit.score)}`} title={`Audit ${s.audit.score}/10 (look ${s.audit.look ?? 'not reviewed'}${s.audit.files !== undefined ? `, files ${s.audit.files}` : ''})${s.audit.top ? `. First fix: ${s.audit.top}` : ': nothing to fix'}`}>Quality {s.audit.score.toFixed(1)}</span>
 ) : null;
 
 const Chips = ({s}: {s: StyleSummary}) => (

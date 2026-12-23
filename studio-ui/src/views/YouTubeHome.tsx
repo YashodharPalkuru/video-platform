@@ -114,9 +114,9 @@ export function ToDoView({channel, onCount}: {channel: string; onCount?: (n: num
   if (!t) return <div className="empty">Loading…</div>;
   return (
     <div className="todo">
-      {!t.connected ? <div className="panel"><b>YouTube is not connected</b><span className="muted">Releases, comments and numbers need your YouTube sign-in.</span><div><a className="btn sm" href={href({page: 'settings', section: 'profile', channel})}>Connect YouTube</a></div></div> : null}
+      {!t.connected ? <div className="panel"><b>YouTube is not connected</b><span className="muted">Releases, comments and numbers need your YouTube sign-in.</span><div><a className="btn inv" href={href({page: 'settings', section: 'profile', channel})}>Connect YouTube</a></div></div> : null}
       {t.error ? <p className="failed">YouTube did not answer: {t.error}. The list shows what the studio last knew.</p> : null}
-      {t.count === 0 && !t.upcoming.length ? <div className="panel"><b>Nothing needs you</b><span className="muted">New Shorts to release, comments to answer and YouTube-only steps show up here.</span></div> : null}
+      {t.connected && t.count === 0 && !t.upcoming.length ? <div className="panel"><b>Nothing needs you</b><span className="muted">New Shorts to release, comments to answer and YouTube-only steps show up here.</span></div> : null}
       {t.release.map((g) => <ReleaseGroup key={g.slug} channel={channel} g={g} reload={load} skip={skip} off={off} />)}
       {t.upload.map((g) => <UploadGroup key={g.slug} channel={channel} g={g} reload={load} skip={skip} off={off} />)}
       {t.reply.count || t.reply.error ? <Replies channel={channel} r={t.reply} reload={load} skip={skip} off={off} /> : null}

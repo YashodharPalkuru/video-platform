@@ -138,8 +138,8 @@ export function App() {
             <a className="brand" href={href({channel: chId})} aria-label="Studio home"><span className="dot" /><b>Studio</b></a>
             {chans.length ? (
               <div className="chip-wrap">
-                <button className="chip" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu" aria-label={`Channel: ${ch?.name ?? 'none'}`}>
-                  <span className="avatar">{(ch?.name ?? '?').charAt(0).toUpperCase()}</span><span className="chip-name">{ch?.name ?? 'Channel'}</span> <Icon name="down" size={14} />
+                <button className="chip" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu">
+                  <span className="sr">Channel</span><span className="avatar" aria-hidden>{(ch?.name ?? '?').charAt(0).toUpperCase()}</span><span className="chip-name">{ch?.name ?? 'Channel'}</span> <Icon name="down" size={14} />
                 </button>
                 {open ? (
                   <div className="menu ch-menu" role="menu" onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>

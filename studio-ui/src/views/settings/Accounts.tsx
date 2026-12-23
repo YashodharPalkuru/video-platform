@@ -4,6 +4,7 @@ import type {AiKeyInfo, ChannelSettings, SetupInfo} from '../../../../src/studio
 import {PROVIDERS} from '../../../../src/agents/catalogue';
 import {api} from '../../api';
 import {errText, useStudio} from '../../App';
+import {href} from '../../route';
 import {usedBy} from './Models';
 import type {StudioSection} from './Settings';
 
@@ -22,10 +23,11 @@ export function AccountsSection({channel, name, s, setS}: StudioSection) {
                 <span className="muted" style={{fontSize: 12}}>{by.length ? `Used by: ${by.join(', ')}` : 'Not used by any job: no sign-in needed'}</span>
               </span>
             );
+            const status = s?.accounts[p.id] ?? 'Shown once you have a channel', ready = /^Signed in/.test(status);
             const body = (<>
-              {p.id === 'claude' ? <ClaudeSignIn setup={setup} onChange={setSetup} bare />
-                : <div className="kv"><span>Account</span><span className={/^Signed in/.test(s?.accounts[p.id] ?? '') ? 'muted' : by.length ? 'err-text' : 'muted'}>{s?.accounts[p.id] ?? 'Shown once you have a channel'}</span></div>}
-              <AiKeys only={p.keyId} bare />
+              {p.id === 'claude' ? <ClaudeSignIn setup={setup} onChange={setSetup} />
+                : <span className={ready || !by.length ? 'muted' : 'err-text'} style={{fontSize: 13}}>{status}{ready ? '' : '. '}{!ready && s ? <a href={href({page: 'settings', section: 'computer', channel})}>How to set it up</a> : null}</span>}
+              <AiKey id={p.keyId} />
             </>);
             return by.length ? (
               <div key={p.id} className="acct">{head}{body}</div>
@@ -62,8 +64,8 @@ function KeyRow({channel, name, label, set, from, onSaved}: {channel: string; na
   );
 }
 
-/** Plan or API key for Claude, ChatGPT and Gemini, for the whole studio. The plan is the default: no bill per use. */
-function AiKeys({only, bare}: {only?: AiKeyInfo['id']; bare?: boolean} = {}) {
+/** Plan or API key for one company, for the whole studio. The plan is the default: no bill per use. */
+function AiKey({id}: {id: AiKeyInfo['id']}) {
   const {toast} = useStudio();
   const [list, setList] = useState<AiKeyInfo[] | null>(null);
   const [open, setOpen] = useState<AiKeyInfo['id'] | null>(null);
@@ -81,15 +83,12 @@ function AiKeys({only, bare}: {only?: AiKeyInfo['id']; bare?: boolean} = {}) {
     if (!confirm(`Forget the ${p.label} API key? ${p.label} goes back to your plan.`)) return;
     try { setList((await api.removeAiKey(p.id)).providers); } catch (e) { toast(errText(e), true); }
   };
-  const Wrap = bare ? 'div' : 'section';
   return (
-    <Wrap className={bare ? undefined : 'panel'} style={bare ? {display: 'flex', flexDirection: 'column', gap: 8} : undefined}>
-      {bare ? null : <><h2>Plan or API key</h2>
-      <p className="muted" style={{margin: 0}}>Each AI runs on your own plan by default, with no bill per message. Choose API key to run it on a key instead: you pay the company for every use, and long video chats add up.</p></>}
-      {!list ? <span className="muted">Checking…</span> : list.filter((p) => !only || p.id === only).map((p) => (
+    <>
+      {!list ? <span className="muted">Checking…</span> : list.filter((p) => p.id === id).map((p) => (
         <div key={p.id} style={{display: 'flex', flexDirection: 'column', gap: 8}}>
           <div className="kv">
-            <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>{p.label}<span className="muted" style={{fontSize: 12}}>{p.mode === 'key' ? 'API key · billed per use' : p.plan}{p.keySet && p.mode === 'plan' ? ' · a key is saved' : ''}</span></span>
+            <span className="two">{p.mode === 'key' ? 'Runs on your API key' : 'Runs on your plan'}<span className="muted">{p.mode === 'key' ? 'You pay for every use' : p.keySet ? 'No bill per use. A key is saved too' : 'No bill per use'}</span></span>
             <span style={{display: 'flex', gap: 6, alignItems: 'center'}}>
               <span className="seg" role="group" aria-label={`${p.label}: plan or API key`}>
                 <button className={`btn sm${p.mode === 'plan' ? ' on' : ''}`} aria-pressed={p.mode === 'plan'} disabled={busy} onClick={() => p.mode !== 'plan' && save(p, 'plan')}>Your plan</button>
@@ -108,13 +107,12 @@ function AiKeys({only, bare}: {only?: AiKeyInfo['id']; bare?: boolean} = {}) {
           ) : null}
         </div>
       ))}
-      {bare ? null : <span className="muted" style={{fontSize: 12}}>Keys stay in this workspace's .studio/keys.env on the studio computer, readable only by you, and are never shown again.</span>}
-    </Wrap>
+    </>
   );
 }
 
 /** Claude, for the whole studio (not per channel): Claude Code's own sign-in, on your Claude plan. */
-function ClaudeSignIn({setup, onChange, bare}: {setup: SetupInfo | null; onChange: (s: SetupInfo) => void; bare?: boolean}) {
+function ClaudeSignIn({setup, onChange}: {setup: SetupInfo | null; onChange: (s: SetupInfo) => void}) {
   const {toast} = useStudio();
   const [waiting, setWaiting] = useState(false);
   const inst = setup?.checks.find((c) => c.id === 'claude');
@@ -128,17 +126,9 @@ function ClaudeSignIn({setup, onChange, bare}: {setup: SetupInfo | null; onChang
     } catch (e) { toast(errText(e), true); }
     setWaiting(false);
   };
-  const row = (
-      <div className="kv">
-        <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>Claude account<span className="muted" style={{fontSize: 12}}>{!setup ? 'Checking…' : !inst?.ok ? 'Claude Code is not installed: press Install everything on the studio setup page' : login?.ok ? login.detail : waiting ? 'A Terminal window opened on the studio computer: sign in in the browser it opens' : 'Not signed in'}</span></span>
-        {setup && inst?.ok && !login?.ok ? <button className="btn sm" disabled={waiting} onClick={signIn}>{waiting ? 'Waiting for sign-in…' : 'Sign in to Claude'}</button> : setup && login?.ok ? <span className="muted">Signed in</span> : null}
-      </div>);
-  if (bare) return row;
+  const say = !setup ? 'Checking…' : !inst?.ok ? 'Claude Code is not installed: press Install everything on the studio setup page' : login?.ok ? 'Signed in' : waiting ? 'A Terminal window opened on the studio computer: sign in in the browser it opens' : 'Not signed in';
   return (
-    <section className="panel">
-      <h2>Claude</h2>
-      <p className="muted" style={{margin: 0}}>The studio runs Claude Code with your Claude plan, so there is no per-message bill.</p>
-      {row}
-    </section>
+    <span className="row"><span className={!setup || login?.ok ? 'muted' : 'err-text'} style={{fontSize: 13}}>{say}</span>
+      {setup && inst?.ok && !login?.ok ? <button className="btn sm" disabled={waiting} onClick={signIn}>{waiting ? 'Waiting for sign-in…' : 'Sign in to Claude'}</button> : null}</span>
   );
 }

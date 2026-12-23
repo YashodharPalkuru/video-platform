@@ -16,7 +16,11 @@ const ABOUT: Record<Show, string> = {
   dropped: 'The next scout reads why you dropped these and stays away from them.',
 };
 const NONE: Record<Show, string> = {new: 'No new ideas are waiting.', saved: 'Nothing saved yet.', dropped: 'Nothing dropped.'};
-const time = (iso: string) => new Date(iso).toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'});
+/** "8:00 AM" today; another day says which: "tomorrow 8:00 AM", "Mon 8:00 AM". */
+const time = (iso: string) => {
+  const d = new Date(iso), day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), off = Math.round((day(d) - day(new Date())) / 864e5);
+  return `${off === 0 ? '' : off === 1 ? 'tomorrow ' : off === -1 ? 'yesterday ' : `${d.toLocaleDateString(undefined, {weekday: 'short'})} `}${d.toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'})}`;
+};
 
 export function Ideas({channel}: {channel: string}) {
   const {toast, title} = useStudio();
@@ -49,10 +53,10 @@ export function Ideas({channel}: {channel: string}) {
       {err && !v ? <p className="failed">{err}</p> : !v ? <div className="empty">Loading…</div> : (<>
         <div className="ideas-bar">
           <div className="seg" role="group" aria-label="Which ideas">{tabs.map(([id, name]) => <button key={id} className={`btn sm${show === id ? ' on' : ''}`} aria-pressed={show === id} onClick={() => setShow(id)}>{name} {of(id).length}</button>)}</div>
-          <span className="muted">{[v.last ? `${v.last.ok ? 'Last scout' : 'Last scout failed'} ${time(v.last.at)}` : 'Not scouted yet', v.next ? `next ${time(v.next)}` : 'daily scout is off'].join(', ')}</span>
+          <span className="muted">{[v.last ? `Last scout ${time(v.last.at)}` : 'Not scouted yet', v.next ? `next ${time(v.next)}` : 'daily scout is off'].join(', ')}</span>
         </div>
         {v.running ? <div className="scouting" role="status"><span className="dot live" /><span>Claude is reading your channel and this week's news ({v.model}). A few minutes; new ideas replace the waiting ones.</span></div> : null}
-        {v.last && !v.last.ok && !v.running ? <p className="failed">The last scout failed: {v.last.error ?? 'no answer'}. The next run time tries again, or press Scout now.</p> : null}
+        {v.last && !v.last.ok && !v.running ? <div className="muted">The last scout did not finish{of('new').length ? ', so these ideas are from an earlier one' : ''}. Press Scout now to try again.{v.last.error ? <details className="why"><summary>What went wrong</summary>{v.last.error}</details> : null}</div> : null}
         {list.length ? <div className="ideas">{list.map((i, k) => (
           <IdeaCard key={i.id} idea={i} num={show === 'new' ? k + 1 : undefined} busy={acting} tag={ideaTag(i, series(i)?.title, due(i))}
             onStart={() => go({page: 'new', channel, slug: i.id})} onTalk={() => go({page: 'idea', channel, slug: i.id})}

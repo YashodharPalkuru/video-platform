@@ -5,7 +5,7 @@
  */
 import {spawnSync} from 'node:child_process';
 import {existsSync, readdirSync, readFileSync, statSync} from 'node:fs';
-import {join, relative, sep} from 'node:path';
+import {basename, dirname, join, relative, sep} from 'node:path';
 import {Format, formatProblems, Style, styleProblems} from './spec';
 import {auditAll, type AuditInput, type StyleAudit} from './audit';
 
@@ -46,26 +46,36 @@ const filesIn = (dir: string, root = dir): string[] => readdirSync(dir, {withFil
 const SEEN = /^(previews|demo|film|kit|project\/src)\/|^(poster|preview)[^/]*\.(jpe?g|png|mp4|webm)$|^demo[^/]*\.mp4$/;
 /** Day (YYYY-MM-DD) of the latest change to a style's frames: the last commit that touched them, or the file time of
  *  one changed since (uncommitted). File times alone would call every review stale after a fresh checkout. */
-export const framesChanged = (dir: string, files: string[]): string | undefined => {
+export const framesChanged = (dir: string, files: string[], git = gitDays(dirname(dir))): string | undefined => {
   const seen = files.filter((f) => SEEN.test(f));
   if (!seen.length) return undefined;
-  const day = (t: number) => new Date(t - new Date(t).getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
-  const log = spawnSync('git', ['log', '-1', '--format=%cs', '--', ...seen], {cwd: dir, encoding: 'utf8'});
-  if (log.status !== 0) return day(Math.max(...seen.map((f) => statSync(join(dir, f)).mtimeMs)));
-  // Uncommitted (changed or new) frames: porcelain paths are from the repo root, so match on the folder-relative end.
-  const st = (spawnSync('git', ['status', '--porcelain', '--untracked-files=all', '--', ...seen], {cwd: dir, encoding: 'utf8'}).stdout ?? '').split('\n').filter(Boolean);
-  const dirty = seen.filter((f) => st.some((l) => l.endsWith(`/${f}`))).map((f) => join(dir, f));
-  const dates = [log.stdout.trim(), ...dirty.map((f) => day(statSync(f).mtimeMs))].filter(Boolean).sort();
-  return dates.at(-1);
+  const id = basename(dir), saved = (f: string) => dayOf(statSync(join(dir, f)).mtimeMs);
+  return seen.flatMap((f) => (!git ? [saved(f)] : [git.committed.get(`${id}/${f}`) ?? '', ...(git.dirty.some((l) => l.endsWith(`/${id}/${f}`)) ? [saved(f)] : [])])).filter(Boolean).sort().at(-1);
+};
+const dayOf = (t: number) => new Date(t - new Date(t).getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+/** For every file under a folder: the day of its last commit, and git's status lines for the ones changed since. Asked
+ *  once for the whole library: asking per style held the studio for 3 s on each gallery visit. Undefined outside git. */
+const gitDays = (root: string): {committed: Map<string, string>; dirty: string[]} | undefined => {
+  const git = (...args: string[]) => spawnSync('git', ['-c', 'core.quotepath=off', ...args], {cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024});
+  const log = git('log', '--format=@%cs', '--name-only', '--no-renames', '--relative', '--', '.');
+  if (log.status !== 0) return undefined;
+  const committed = new Map<string, string>();
+  let day = '';
+  // Newest first, so the first time a file is named is its last change.
+  for (const l of log.stdout.split('\n')) if (/^@\d{4}-/.test(l)) day = l.slice(1); else if (l && !committed.has(l)) committed.set(l, day);
+  return {committed, dirty: (git('status', '--porcelain', '--untracked-files=all', '--', '.').stdout ?? '').split('\n').filter(Boolean)};
 };
 /** What the auditor (src/styles/audit.ts) reads for one style: its spec, style.md, file list, own code, and when its
  *  frames last changed (for the look review's staleness). */
-export const auditInput = (e: Entry<Style>): AuditInput => {
+export const auditInput = (e: Entry<Style>, git = gitDays(dirname(e.dir))): AuditInput => {
   const files = filesIn(e.dir);
   const md = existsSync(join(e.dir, 'style.md')) ? readFileSync(join(e.dir, 'style.md'), 'utf8') : '';
   const code = files.filter((f) => /^(kit|project\/src)\/.*\.(tsx?|jsx?|mjs)$/.test(f)).map((f) => readFileSync(join(e.dir, f), 'utf8')).join('\n');
-  const changed = framesChanged(e.dir, files);
+  const changed = framesChanged(e.dir, files, git);
   return {spec: e.spec, md, files, code, ...(changed ? {changed} : {})};
 };
 /** Audit every style in the library against the others. */
-export const auditStyles = (entries: Entry<Style>[]): StyleAudit[] => auditAll(entries.map(auditInput));
+export const auditStyles = (entries: Entry<Style>[]): StyleAudit[] => {
+  const git = new Map([...new Set(entries.map((e) => dirname(e.dir)))].map((root) => [root, gitDays(root)]));
+  return auditAll(entries.map((e) => auditInput(e, git.get(dirname(e.dir)))));
+};

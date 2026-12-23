@@ -66,7 +66,7 @@ export function Decides({choices, lib, onChange, disabled, wide, empty = {}, ext
           if (v === 'write') setBrief(music && music !== NO_MUSIC ? music : ''); else if (v !== 'brief') { setBrief(null); onChange('music', v || null); }
         }}>
           <option value="">{empty.music ?? 'Ask me'}</option>
-          {music && music !== NO_MUSIC ? <option value="brief">The lead finds a track like this</option> : null}
+          {music && music !== NO_MUSIC ? <option value="brief">A track like this</option> : null}
           <option value={NO_MUSIC}>No music</option>
           <option value="write">Describe it…</option>
         </select>

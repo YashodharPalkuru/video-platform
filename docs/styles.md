@@ -38,7 +38,7 @@ something wins (`layered` in `src/templates/defaults.ts`):
 | `format`, `style`, `host`, `plan` (where the host sits) | The library entry's id | Explainer, Comic book, voice only |
 | `guests` | Style ids, or `all` | Every style may be a guest |
 | `voice` | A voice's id, then its name | Asked: it costs money |
-| `music` | One line on the mood, or `none` | The lead finds a track |
+| `music` | One line on the mood, or `none` | A track that fits (the lead finds it) |
 
 - A video keeps its own copy, `videos/<slug>/template.md`, also when it follows no template. A change for one video lands
   there and never in the template or the channel. Another template keeps the lines the owner chose.

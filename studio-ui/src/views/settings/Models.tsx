@@ -14,7 +14,7 @@ export const ROLES: {k: Job; label: string; hint: string}[] = [
   {k: 'research', label: 'Research and facts', hint: 'Web search with sources'},
   {k: 'story', label: 'Story and shots', hint: 'Drafts the 3 options'},
   {k: 'critic', label: 'Second opinion', hint: 'Checks a story or shot list before you see it'},
-  {k: 'quick', label: 'Quick asks', hint: 'Video names, channel drafts, talking about an idea'},
+  {k: 'quick', label: 'Small tasks', hint: 'Video names, channel drafts, talking about an idea'},
 ];
 const SPEED = {deep: 'deepest', balanced: 'balanced', fast: 'fastest'} as const;
 export const providerOf = (id: Provider) => PROVIDERS.find((p) => p.id === id)!;

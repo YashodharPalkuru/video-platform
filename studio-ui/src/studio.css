@@ -83,7 +83,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .composer-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .composer-r { display: flex; align-items: center; gap: 8px; }
 .pill { display: flex; align-items: center; gap: 6px; background: var(--sf2); border: none; border-radius: 8px; padding: 8px 12px; font-size: 13px; cursor: pointer; }
-select.pill { appearance: none; padding-right: 28px; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 15px) 55%, calc(100% - 10px) 55%; background-size: 5px 5px; background-repeat: no-repeat; }
+select.pill { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a6a6a6' stroke-width='2' stroke-linecap='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E"); background-position: right 12px center; background-size: 14px 14px; background-repeat: no-repeat; padding-right: 36px; }
 .about { display: flex; gap: 8px; align-items: center; font-size: 13px; }
 .live-words { font-size: 13px; color: var(--ink2); padding: 0 4px; }
 
@@ -316,7 +316,7 @@ button.pic:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .composer { padding: 12px 10px 10px 16px; }
 }
 .show video { max-height: 420px; object-fit: contain; background: #000; }
-.style-row { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+.style-row { display: flex; flex-direction: column; gap: 12px; }
 .style-row .files a { display: block; font-size: 14px; padding: 4px 0; color: var(--ink); }
 .new-channel { display: flex; flex-direction: column; gap: 18px; }
 .lane[hidden] { display: none; }
@@ -725,7 +725,6 @@ select.input, .setup-body select { appearance: none; -webkit-appearance: none; p
 @media (max-width: 767px) { .brand b { display: inline; font-size: 16px; } .brand .dot { display: none; } .top { padding: 10px 12px; gap: 8px; } .top-l { gap: 10px; } }
 @media (max-width: 380px) { .brand b { display: none; } .brand .dot { display: inline-block; } }
 /* ---- Audit round 2 ---- */
-.setup-body select.pill { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a6a6a6' stroke-width='2' stroke-linecap='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E"); background-position: right 12px center; background-size: 14px 14px; background-repeat: no-repeat; padding-right: 36px; }
 /* The step opens over the chat below big monitors; dimmed behind. */
 @media (min-width: 1280px) and (max-width: 1599px) {
   .video > .steppanel { position: fixed; right: 0; top: var(--toph, 73px); bottom: 0; width: min(480px, 40vw); z-index: 41; background: var(--sf); box-shadow: var(--shadow); border-left: 1px solid var(--line); }
@@ -751,7 +750,7 @@ select.input, .setup-body select { appearance: none; -webkit-appearance: none; p
 @media (min-width: 861px) { .dash-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 /* Scrolling pill rows and the step strip show that they scroll. */
 @media (max-width: 900px) {
-  .seg, .rail { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .rail { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
   .lane.steppanel::before { content: ''; align-self: center; width: 36px; height: 4px; border-radius: 2px; background: var(--ls); margin: 0 0 4px; flex: none; }
 }
 /* The chat fades out under the composer instead of running behind it. */
@@ -1139,3 +1138,12 @@ table.models-t tbody tr { cursor: default; }
 .page-about { margin: 0; max-width: 680px; line-height: 1.5; }
 .setup-pick { display: none; min-height: 44px; }
 @media (max-width: 900px) { .setup-nav { display: none; } .setup-pick { display: block; } }
+/* A fold for what most people never need. */
+.why { font-size: 14px; line-height: 1.5; }
+.why > summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; gap: 8px; text-decoration: underline; text-underline-offset: 3px; }
+.why[open] { display: flex; flex-direction: column; gap: 10px; }
+.step-more > summary::before { content: '+'; color: var(--ink2); }
+.step-more[open] > summary::before { content: '\2212'; }
+.panel code { font-family: 'Space Mono', ui-monospace, monospace; font-size: 13px; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .decides-row, .setup-panel .decides-row { grid-template-columns: 1fr; gap: 6px; } .decides select { width: 100%; } .decides-row > div { align-items: stretch; } .setup-panel .decides-row > .mono, .setup-panel .decides-row > label { padding-top: 0; } .tabs-nav { gap: 18px; padding-right: 28px; } }
+.panel .md :is(h4, h5, h6) { font-size: 16px; line-height: 1.4; font-weight: 600; margin: 24px 0 6px; }

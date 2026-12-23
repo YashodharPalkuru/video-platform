@@ -99,11 +99,14 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
   // This video's lead (kept once it started), else the channel's for a video not started yet.
   const lead = v.chat.lead ?? settings?.models.chat ?? 'account';
   const waitingStep = lastClaude?.status === 'done' ? lastClaude.blocks?.find((b) => b.kind === 'pick' && !b.picked) : undefined;
+  const waits = (id: string) => waitingStep?.kind === 'pick' && (waitingStep.step ?? id) === id;
   const lastRound = v.chat.messages.map((m) => !!m.round).lastIndexOf(true);
   const round = v.chat.messages.filter((m) => m.round).length + 1;
   // Steps behind the current one: the bar and "Step N of M" agree.
   const done = (() => { const k = v.steps.findIndex((x) => x.state !== 'done' || x.stale); return k < 0 ? v.steps.length : k; })();
   const shotsMade = v.steps.find((x) => x.id === 'shots')?.state === 'done';
+  // Work done outside this chat: say where it stands, not how to begin.
+  const next = done && done < v.steps.length ? v.steps[done].name : undefined;
   const comment = (t: string) => { setAbout(t); setTimeout(() => document.getElementById('msg')?.focus(), 50); };
 
   return (
@@ -129,10 +132,10 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
             aria-current={s.state === 'now' ? 'step' : undefined} aria-expanded={locked ? undefined : sel === s.id}>
             <span className="n">{s.stale || earlier ? '↺' : s.skip ? '–' : s.state === 'done' ? <Icon name="check" size={13} /> : i + 1}</span>
             <span className="t">
-              <div><span className="name">{s.name}</span><span className="mono sm">{s.stale ? 'Out of date' : s.check ? 'Look at this' : s.kind === 'you' ? 'You pick' : 'Auto'}</span></div>
-              {s.running ? <span className="d run"><span className="dot live" /> {s.running}</span> : s.skip && !s.stale ? <span className="d">{s.detail}</span> : locked && after ? <span className="d">Opens after {after.name}</span> : earlier ? <span className="d">Redo after {earlier.name}</span> : s.check ? <span className="d">{s.check}</span> : s.detail ? <span className="d">{s.detail}</span> : null}
+              <div><span className="name">{s.name}</span><span className="mono sm">{s.stale ? 'Out of date' : s.check ? 'Look at this' : s.state === 'now' && waitingStep ? 'Your turn' : s.kind === 'you' ? 'You pick' : 'Auto'}</span></div>
+              {s.running ? <span className="d run"><span className="dot live" /> {s.running}</span> : s.skip && !s.stale ? <span className="d">{s.detail}</span> : locked && after ? (after.state === 'now' ? <span className="d">Opens after {after.name}</span> : null) : earlier ? <span className="d">Redo after {earlier.name}</span> : s.check ? <span className="d">{s.check}</span> : s.detail ? <span className="d">{s.detail}</span> : null}
             </span>
-            {s.state === 'now' && waitingStep?.kind === 'pick' && (waitingStep.step ?? s.id) === s.id ? <span className="dot red wait" aria-label="waiting for you" /> : null}
+            {s.state === 'now' && waits(s.id) ? <span className="dot red wait" aria-label="waiting for you" /> : null}
           </button>
         ); })}
       </aside>
@@ -145,7 +148,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
             <button className="btn sm" onClick={() => void act(() => api.drop(channel, slug, false))}>Restore</button></div>
         ) : null}
         <div className="msgs" aria-live="polite">
-          {v.chat.messages.length === 0 ? <div className="claude muted">Say what this video should explain and I'll start.</div> : null}
+          {v.chat.messages.length === 0 ? <div className="claude muted">{next ? `Next: ${next}. Say "go on" and I start there, or say what to change.` : done ? 'All steps are done. Say what to change.' : "Say what this video should explain and I'll start."}</div> : null}
           {v.chat.messages.map((m, k) => <Message key={m.id} m={m} v={v} file={file} zoom={setZoom} busy={v.busy} replaced={k < lastRound}
             onPick={(i, o) => act(() => api.pick(channel, slug, m.id, i, o.id))}
             onRetry={(id) => act(() => api.retryJob(channel, id))}
@@ -158,7 +161,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
           {(() => { const im = v.steps.find((x) => x.id === 'images'); return im?.state === 'now' && /review them/.test(im.detail ?? '') ? (
             <div className="board-cta"><span>The images are ready. Look through them shot by shot before the build.</span>
               <button className="btn inv sm" onClick={() => setBoard(true)}>Review the images</button></div>) : null; })()}
-          {shotsMade || sel === 'setup' ? null : <FitStrip slug={slug} setup={setup} onOpen={() => setSel('setup')} />}
+          {shotsMade || sel === 'setup' || waitingStep ? null : <FitStrip slug={slug} setup={setup} onOpen={() => setSel('setup')} />}
           <Composer placeholder={v.busy ? (agentOf(lead) === 'claude' ? 'Claude is working. Your message joins its answer…' : `${modelName(lead)} is working. Your message waits, and goes when it finishes…`) : 'Message, or say what to change…'} onSend={send} busy={v.busy}
             onStop={() => void act(() => api.stop(channel, slug))} model={modelName(lead)} about={about} onClearAbout={() => setAbout(undefined)} value={draft} onValue={setDraft} />
         </div>

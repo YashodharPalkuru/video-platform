@@ -22,7 +22,7 @@ export function IdeaCard({idea, num, tag, onStart, onTalk, onSave, onDrop, onRes
         {num ? <span className="mono ink">{String(num).padStart(2, '0')}</span> : null}
         <span className="mono">{tag}</span>
         <span style={{flex: 1}} />
-        <span className="mono">Effort {idea.effort}</span>
+        <span className="mono">{{S: 'Quick to make', M: 'Medium effort', L: 'Big effort'}[idea.effort]}</span>
       </div>
       <h2>{idea.title}</h2>
       {idea.pitch ? <p>{idea.pitch}</p> : null}

@@ -14,7 +14,7 @@ export function ProfileSection({channel, s, reload}: ChannelSection) {
       <YouTubeRow channel={channel} y={s.youtube} remote={!!ws?.client?.remote} onChange={reload} />
       <div className="kv"><span>Audience</span><span className="muted">{[s.profile.audience.niche, s.profile.audience.level, s.profile.audience.country].filter(Boolean).join(', ') || 'Not set'}</span></div>
       <div className="kv"><span>Language</span><span className="muted">{LANG[s.profile.baseLanguage] ?? s.profile.baseLanguage}</span></div>
-      <div className="kv"><span className="two">Folder<span className="muted">A git repository: instructions, scripts and choices are saved there, renders are not</span></span><span className="muted" style={{overflowWrap: 'anywhere'}}>{s.root}</span></div>
+      <div className="kv"><span className="two">Folder<span className="muted">Instructions, scripts and choices are kept here with their history; finished video files are not</span></span><span className="muted" style={{overflowWrap: 'anywhere'}}>{s.root}</span></div>
     </section>
   );
 }
@@ -31,7 +31,7 @@ function YouTubeRow({channel, y, remote, onChange}: {channel: string; y: Channel
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (!waiting || y.connected) return; const t = setInterval(onChange, 3000); return () => clearInterval(t); }, [waiting, y.connected, onChange]);
   useEffect(() => { if (y.connected) setWaiting(false); }, [y.connected]);
-  const status = y.connected ? `Connected${y.channelTitle ? ` · ${y.channelTitle}` : ''}` : y.client ? 'Not signed in' : 'Needs a one-time Google setup';
+  const status = y.connected ? `Connected${y.channelTitle ? ` · ${y.channelTitle}` : ''}` : y.client ? 'Not signed in' : 'Not connected';
   const upload = async (f: File | undefined) => {
     if (!f) return;
     try { await api.youtubeClient(channel, await f.text()); toast('Google client saved on the studio computer'); onChange(); } catch (e) { toast(errText(e), true); }
@@ -51,7 +51,8 @@ function YouTubeRow({channel, y, remote, onChange}: {channel: string; y: Channel
     <div className="group" style={{gap: 10, padding: '12px 0', borderBottom: '1px solid var(--line)'}}>
       <div className="kv" style={{border: 'none', padding: 0}}><span>YouTube account</span><span className="muted">{status}</span></div>
       {!y.client ? (
-        <>
+        <details className="why"><summary>Connect YouTube</summary>
+          <span>Once, about 10 minutes, free: Google wants you to make your own key for the studio.</span>
           <ol className="muted" style={{fontSize: 13, lineHeight: 1.6, margin: 0, paddingLeft: 18, overflowWrap: 'anywhere'}}>
             <li>Open the <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">Google Cloud console</a> and make a new project.</li>
             <li>Enable <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noreferrer">YouTube Data API v3</a> , <a href="https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com" target="_blank" rel="noreferrer">YouTube Analytics API</a> and <a href="https://console.cloud.google.com/apis/library/youtubereporting.googleapis.com" target="_blank" rel="noreferrer">YouTube Reporting API</a> (impressions and click rate).</li>
@@ -60,7 +61,7 @@ function YouTubeRow({channel, y, remote, onChange}: {channel: string; y: Channel
             <li>Upload that file here.</li>
           </ol>
           <label className="btn sm inv" style={{alignSelf: 'flex-start', cursor: 'pointer'}}>Upload client JSON<input type="file" accept=".json,application/json" hidden onChange={(e) => void upload(e.target.files?.[0])} /></label>
-        </>
+        </details>
       ) : (
         <>
           <div className="row" style={{gap: 10, flexWrap: 'wrap'}}>
