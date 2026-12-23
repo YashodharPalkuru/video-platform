@@ -198,7 +198,7 @@
     "score": 7.8,
     "areas": {
       "finish": 8,
-      "hero": 7,
+      "hero": 7.5,
       "composition": 8,
       "type": 8,
       "colour": 8,
@@ -206,11 +206,12 @@
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-21",
+    "at": "2026-12-23",
     "notes": [
       "Kit 0.18.0: cut paper with torn edges, a running agent with a red scarf: word-skyline (THE VAULT as buildings), shape-rhyme-run, stop-time, title-assembly.",
       "title-assembly opens on an empty frame for about 1 s; the agent is a stiff cut-out with little pose change while running.",
-      "design-studio #146: title-assembly lands its first word by 1 s (ground pieces snap in a quarter beat apart). Motion 7 to 7.5. Still: the running agent is a stiff cut-out."
+      "design-studio #146: title-assembly lands its first word by 1 s (ground pieces snap in a quarter beat apart). Motion 7 to 7.5. Still: the running agent is a stiff cut-out.",
+      "design-studio #261 (kit 0.22.46): the dossier takes the subject's photo, printed in the file's two inks with a paper clip, in place of the blank silhouette; scene-media asks for it (vp #345). Clip re-rendered with a photo. Hero 7 to 7.5. Still: the running agent is a stiff cut-out."
     ]
   },
   "status": "draft"
