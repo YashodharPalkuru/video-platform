@@ -99,8 +99,8 @@ export const parseLedger = (jsonl: string): LedgerEntry[] => parseCostLedger(jso
 /** Cap check for a planned spend. Empty = allowed. */
 export const capCheck = (credits: number, used: number, caps: {perRun: number; perMonth: number}): string[] => {
   const why: string[] = [];
-  if (credits > caps.perRun) why.push(`run needs ~${credits} credits, over the per-run cap of ${caps.perRun} (VOICE_MAX_CREDITS_PER_RUN): split by --lang or raise the cap`);
-  if (used + credits > caps.perMonth) why.push(`month so far ${used} + this run ~${credits} = ${used + credits}, over the monthly cap of ${caps.perMonth} (VOICE_MAX_CREDITS_PER_MONTH)`);
+  if (credits > caps.perRun) why.push(`run needs ~${credits} credits, over the per-run cap of ${caps.perRun} (VOICE_MAX_CREDITS_PER_RUN): raise the cap (channel settings, Spending limits) or split the run`);
+  if (used + credits > caps.perMonth) why.push(`month so far ${used} + this run ~${credits} = ${used + credits}, over the monthly cap of ${caps.perMonth} (VOICE_MAX_CREDITS_PER_MONTH): raise it in channel settings, Spending limits`);
   return why;
 };
 

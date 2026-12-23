@@ -9,7 +9,7 @@ in a channel repo.
 |---|---|---|
 | `vp explainer status <slug> [--json]` | which steps are done (the studio's rail) | free |
 | `vp explainer check <slug>` | `shots.json` against its schema; missing images | free |
-| `vp explainer sample "<text>" --voice <id> --out voice/samples/x.mp3` | a voice sample, at most 300 characters | ElevenLabs credits |
+| `vp explainer sample "<text>" --voice <id> --out voice/samples/x.mp3 --confirm` | a voice sample, at most 300 characters (repeat `--voice --out` for more voices) | ElevenLabs credits (refused without `--confirm`) |
 | `vp explainer voice <slug> --voice <id> --confirm` | the whole story read aloud, with each shot's start and end | ElevenLabs credits (refused without `--confirm`) |
 | `vp explainer voice <slug> --draft` | the same files with this Mac's own voice (`say`), one line at a time so shot times are exact; for testing a video end to end. The publish gate refuses it | free (macOS only) |
 | `vp explainer times <slug>` | redo the shot timings from the saved voice (after fixing a line's punctuation) | free |

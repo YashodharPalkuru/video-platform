@@ -12,6 +12,8 @@ export type {StepView} from '../explainer/progress';
 export type PickOption = {id: string; title: string; body?: string; note?: string; recommended?: boolean; image?: string; audio?: string; video?: string;
   /** Voice step: the ElevenLabs voice this option uses (picking it makes the paid full voice). */
   voice?: string;
+  /** Voice step: a line of the script (≤ 300 characters) to hear in these voices (picking it makes the paid samples). */
+  sample?: {text: string; voices: {id: string; name: string}[]};
   /** Soundtrack step: a brief for a new ElevenLabs Music track (picking it makes the paid track). */
   music?: string;
   /** Format step (start of a video): the video format to use (templates/formats/<id>): picking it sets it up. */

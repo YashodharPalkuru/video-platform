@@ -8,6 +8,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 import {MODULES} from '../src/modules.gen';
 import type {CommandDef} from '../src/platform-module';
 import {agentRunRefusal} from '../src/agents/guard';
+import {fromAgent} from '../src/agents/lineage';
 
 const COMMANDS = new Map<string, CommandDef>(MODULES.flatMap((m) => (m.commands ?? []).map((c) => [c.name, c] as const)));
 const HELP = [
@@ -31,7 +32,9 @@ if (!def) {
   process.exit(2);
 }
 // An agent's run (the studio sets VP_AGENT_RUN for every agent it starts) never spends or publishes: the owner clicks.
-const refused = agentRunRefusal(cmd, rest, process.env);
+// The marker can be dropped on the way, so a command that would be refused also looks at who started it.
+const would = agentRunRefusal(cmd, rest, {VP_AGENT_RUN: '1'});
+const refused = would && (process.env.VP_AGENT_RUN === '1' || fromAgent(process.ppid)) ? would : undefined;
 if (refused) { console.error(`vp ${cmd}: refused in an agent run. ${refused}`); process.exit(3); }
 // Commands with their own usage text print it; for the rest, `--help` shows the module's usage lines instead of running it.
 if ((rest.includes('--help') || rest.includes('-h')) && !def.ownHelp) {

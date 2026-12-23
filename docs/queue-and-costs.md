@@ -96,7 +96,7 @@ costs:                  # NEW, optional
     render: {minute: 0}
 ```
 
-Credit caps limit one provider's plan; money caps limit all paid work together. Both are checked by `vp voice --final`, `vp audition`, the voice panel and the queue.
+Credit caps limit one provider's plan; money caps limit all paid work together. Both are checked by `vp voice --final`, `vp audition`, the voice panel and the queue, and by the explainer's voice, samples and music (`src/ledger/paid.ts`). Music counts as about 1,875 credits a minute, an estimate from its API price. Change the caps in the studio: channel settings, Spending limits.
 
 ## Library API (for the studio and other tools)
 
