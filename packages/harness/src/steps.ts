@@ -56,7 +56,7 @@ export const stepOutputs = (step: StepId, picks: Picks = 'agent'): string[] => {
 };
 
 /** What else shapes this video, read before the work: its template, its series' bible, and what the owner asked for. */
-export type StepContext = {template?: boolean; series?: boolean; note?: string};
+export type StepContext = {template?: boolean; series?: boolean; note?: string; /** The channel's main and guest styles. */ style?: {main?: string; guests: string[]}};
 
 /** Steps that can stop for the owner's pick; topic-to-shots runs through every pick, so it is agent-only. */
 export const ownerPickable = (step: StepId) => step !== 'topic-to-shots';
@@ -69,6 +69,7 @@ export const stepPrompt = (step: StepId, slug: string, picks: Picks = 'agent', c
   ...(SKILL_STEP[step] ? [`Then call skill with name "video-explainer" and step "${SKILL_STEP[step]}", and follow it.`] : []),
   ...(ctx.template ? ['This video follows a template: video_read template.md before the work and keep its format, look, voice, pacing, structure and rules.'] : []),
   ...(ctx.series ? [`This video is part of a series: video_read ${SERIES_BIBLE} before the work and keep it true (hero, format, recurring elements, rules, the story so far). Where it differs from the template, the series wins.`] : []),
+  ...(ctx.style ? [`${ctx.style.main ? `The channel's main style is ${ctx.style.main}; the video's own style.json wins when there is one. ` : ''}${ctx.style.guests.length ? `Guest styles for single shots come from: ${ctx.style.guests.join(', ')}. ` : ''}A style the owner already put on a shot stays.`] : []),
   STEPS[step],
   ...(ctx.note ? [`The owner asked for this, and it comes before your own taste: "${ctx.note}". If an earlier draft of this step is in the folder, read it first, keep what the owner did not question, and change what they asked for.`] : []),
   ...(step === 'story' || step === 'shots' ? [PICK[step][picks]] : step === 'topic-to-shots' ? ['Where the skill says the owner picks, pick the option you would recommend and write why in notes.md.'] : []),

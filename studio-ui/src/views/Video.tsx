@@ -18,6 +18,7 @@ import {redoAfter} from '../../../src/explainer/progress';
 import {go, href, useRoute} from '../route';
 import {PanelSheet} from '../parts/Panel';
 import {ImagesBoard} from '../parts/ImagesBoard';
+import {ShotStylePicks} from '../parts/StylePicks';
 import type {PanelRef} from '../../../src/studio/api-types';
 
 /** Block paths are relative to the video folder; the file API wants them relative to the channel. */
@@ -424,6 +425,7 @@ function StepTools({v, channel, slug, step, act, comment, openPanel, onVoice, fi
         {v.files.sheet ? <a className="btn sm ghost" href={file(v.files.sheet)} target="_blank" rel="noreferrer">Contact sheet</a> : null}
       </div>
     </div>);
+  if (step === 'shots' && v.steps.find((x) => x.id === 'shots')?.state === 'done') return <ShotStylePicks channel={channel} slug={slug} updated={v.updated} busy={v.busy} onSaved={() => void act(async () => {})} />;
   if (step === 'voice' && v.voice) return (
     <div className={`job${v.steps.find((x) => x.id === 'voice')?.stale ? ' failed' : ''}`}><div className="h"><b>Voice: {v.voice.name}</b></div>
       {v.steps.find((x) => x.id === 'voice')?.stale ? <span className="muted" style={{fontSize: 13}}>The script changed after the voice was made.</span> : null}

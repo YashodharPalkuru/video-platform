@@ -1036,5 +1036,30 @@ table.models-t tbody tr { cursor: default; }
 @media (min-width: 768px) and (max-width: 1149px) { .top:has(.top-actions) .chip-name { display: none; } .top:has(.top-actions) .nav { gap: 6px; } .top:has(.top-actions) .top-l { gap: 12px; } }
 @media (max-width: 900px) { .top-actions .pill-btn .lbl { max-width: 96px; } }
 @media (max-width: 479px) { .top-actions .pill-btn .lbl { max-width: 72px; } }
+
+/* Style control: channel settings › Style, and the styles per shot on the Shots step. */
+.sp-main { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 220px; }
+.sp-poster { width: 96px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: var(--sf2); display: block; flex: none; }
+.sp-guests { border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sp-guests legend { padding: 0; margin-bottom: 4px; font-size: 14px; }
+.sp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+.sp-card { display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 10px; background: var(--sf2); cursor: pointer; font-size: 13px; box-shadow: inset 0 0 0 1px transparent; }
+.sp-card.on { box-shadow: inset 0 0 0 2px var(--ink); }
+.sp-card:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.sp-card .sp-poster { width: 100%; }
+.sp-card input { accent-color: var(--ink); width: 16px; height: 16px; flex: none; }
+.sp-shots summary { cursor: pointer; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.sp-shots ol { list-style: none; margin: 10px 0 0; padding: 0; max-height: 46vh; overflow: auto; }
+.sp-shots ol li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 6px 8px; padding: 10px 0; border-top: 1px solid var(--line); align-items: baseline; }
+.sp-shots ol li.changed { box-shadow: inset 2px 0 0 var(--acc); padding-left: 8px; }
+.sp-shots ol select { grid-column: 2; width: 100%; }
+.sp-line { font-size: 13px; line-height: 1.45; }
+.sp-advice { font-size: 13px; line-height: 1.5; padding: 10px 0 0; }
+.sp-advice ul { margin: 4px 0 0; padding-left: 18px; }
+.sp-save { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 8px; }
+/* New video: each choice stays next to its name; on a phone one per line, full width. */
+.start .picks { gap: 10px 20px; align-items: center; flex-wrap: wrap; }
+.pair { display: inline-flex; align-items: center; gap: 8px; }
+@media (max-width: 767px) { .start .picks { flex-direction: column; align-items: stretch; } .start .pair { display: grid; grid-template-columns: 84px minmax(0, 1fr); } }
 /* A notice about the studio itself (updated, stopped, disk full) stays in view on a long chat. */
 .offline { position: sticky; top: var(--toph, 0px); z-index: 9; }

@@ -11,6 +11,8 @@ export type DirectorInput = {slug: string; videosDir: string; outDir: string; pl
   series?: {id: string; title: string; episode?: number; bible: string; episodes: string[]};
   /** The video was started from a template: its copy (videos/<slug>/template.md) is the recipe. */
   template?: string;
+  /** The channel's styles (channel.yaml explainer.style): what a video starts in and which guests its shots may borrow. */
+  style?: {main?: string; guests: string[]};
   /** Steps the harness runs (channel.yaml explainer.harness.steps); absent = none. */
   harness?: readonly string[];
   /** The lead has the harness tools (explainer.harness.lead). */
@@ -28,6 +30,7 @@ export const directorPrompt = (i: DirectorInput) => {
     `Files already in ${dir}/: ${i.files.join(', ') || 'none (a new video)'}. Continue from the first step that is not done.${i.rail ? ` The studio's rail: ${i.rail}` : ''}`,
     ...(i.series ? [seriesRule(i.series)] : []),
     ...(i.template ? [templateRule(i.template)] : []),
+    ...(i.style?.main || i.style?.guests.length ? [styleRule(i.style, `${i.vp} explainer style ${i.slug}`)] : []),
     'Write to the owner in plain words: never internal ids (scene or shot ids, file or component names); say what the picture shows.',
     'Work until you need the owner, then stop with one short message and, when it is a choice, one pick block. Do the "auto" steps without asking.',
     `Helpers (\`${i.vp} helper research|story|critic ${i.slug} "<ask>"\`) answer in a few minutes: run them in the foreground and wait for the answer before you reply; never end your turn while one is still running.`,
@@ -44,6 +47,10 @@ export const directorPrompt = (i: DirectorInput) => {
 /** A video made from a template follows it: format, look, voice, music, pacing, structure and rules. */
 export const templateRule = (file: string) =>
   `This video follows the template in ${file}: read it before the topic step. Use its format, look, voice, music, pacing, structure and rules unless the owner asks otherwise, and offer its choices first in each pick. A series bible, when there is one, wins where the two differ.`;
+
+/** The channel's own styles win over the suggester; the owner, the video's own style, a template or a series win over them. */
+export const styleRule = (s: {main?: string; guests: string[]}, cmd: string) =>
+  `${s.main ? `This channel's main style is ${s.main}: unless the owner, style.json, the template or the series names another, set it yourself (${cmd} --use ${s.main}) and do not ask which style. ` : ''}${s.guests.length ? `Its guest styles are ${s.guests.join(', ')}: a single shot may borrow one of these; use another only when the owner asks. ` : ''}A style the owner put on a shot ("style" in shots.json) stays.`;
 
 /** An episode keeps the series' hero, format and recurring elements, and adds itself to the story so far. */
 export const seriesRule = (x: NonNullable<DirectorInput['series']>) =>

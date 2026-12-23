@@ -56,7 +56,7 @@ export const jobStep = (label: string): string | undefined =>
   : /^Full voice/.test(label) ? 'voice'
   : /^Make music/.test(label) ? 'music'
   : /^Audit round/.test(label) ? 'audit'
-  : /^Set up the .* format$/.test(label) ? 'topic'
+  : /^Set up the .* (format|style)$/.test(label) ? 'topic'
   : /^Cut the Shorts/.test(label) ? 'shorts'
   : /^Publish|^Upload/.test(label) ? 'publish'
   : undefined);

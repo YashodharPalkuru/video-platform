@@ -109,6 +109,8 @@ const sounds = () => {
 const endCard = () => endCardSeconds((ch as {explainer?: {endCard?: number}}).explainer?.endCard,
   existsSync(f.times) ? Math.max(0, ...(readJson(f.times) as [string, number, number][]).map(([, , b]) => b)) : 0);
 
+/** The channel's main and guest styles (channel.yaml explainer.style). */
+const channelStyle = (ch as {explainer?: {style?: {main?: string; guests: string[]}}}).explainer?.style;
 /** Everything `vp explainer check` holds the shot list to; card and scene lengths only once the shots have times. */
 const checkProblems = (s: ReturnType<typeof shotList>, advice?: string[]): string[] => {
   const p = shotProblems(s, (rel) => existsSync(join(f.dir, rel)));
@@ -125,7 +127,7 @@ const checkProblems = (s: ReturnType<typeof shotList>, advice?: string[]): strin
     const styles = new Map(loadStyles(platformRoot()).map((x) => [x.id, x.spec]));
     const base = existsSync(f.style) ? readJson(f.style).id as string : '';
     const fmt = existsSync(f.format) ? loadFormats(platformRoot()).find((x) => x.id === readJson(f.format).id)?.spec : undefined;
-    const g = guestProblems({shots: s.shots, base, styles, format: fmt, times});
+    const g = guestProblems({shots: s.shots, base, styles, format: fmt, times, allowed: channelStyle?.guests});
     p.push(...g.problems);
     advice?.push(...g.advice);
   }
@@ -364,7 +366,8 @@ switch (sub) {
       const fmt = (() => { try { return Format.parse(readJson(f.format)); } catch { return formats.find((x) => x.id === 'explainer')?.spec; } })();
       const specs = styles.map((x) => x.spec);
       console.log(`${slug}: ${shots ? `topic and ${shots.length} shots` : 'topic only (no shots.json yet)'}${curOf(f.style) ? `; base style now ${curOf(f.style)}` : ''}\n`);
-      console.log(suggestionLines(specs, suggestStyles(specs, {topic, shots, format: fmt, current: curOf(f.style)})).join('\n'));
+      if (channelStyle?.main || channelStyle?.guests.length) console.log(`This channel: main style ${channelStyle.main ?? 'not set'}; guests ${channelStyle.guests.join(', ') || 'any'} (channel settings, Style)\n`);
+      console.log(suggestionLines(specs, suggestStyles(specs, {topic, shots, format: fmt, current: curOf(f.style) ?? channelStyle?.main, guests: channelStyle?.guests})).join('\n'));
       console.log(`\nPick one: vp explainer style ${slug} --use <id>; a guest is "style": "<id>" on that shot in shots.json.`);
       break;
     }

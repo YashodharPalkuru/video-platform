@@ -22,7 +22,7 @@ import {fileURLToPath} from 'node:url';
 import {abs, isChannel, loadWorkspace, Workspace, WORKSPACE_FILE, workspaceYaml} from '../src/studio/workspace';
 import {hasQueued, QUEUED_LABEL, queuedArgs} from '../src/explainer/harness-step';
 import {claudeBin, claudeStatus, machineChecks, scenesChecks, type ClaudeStatus} from '../src/studio/setup';
-import {scenesDir, scenesState} from '../src/scaffold/scenes';
+import {kitMissing, scenesDir, scenesState} from '../src/scaffold/scenes';
 import {agentBin, agentChecks, agentStatus} from '../src/agents/setup';
 import {parseModelRef, type AgentId} from '../src/agents';
 import {keyStatus, readModels, readProfile, setChannelKey, writeModels, writeProfile, KEY_CATALOGUE} from '../src/studio/profile';
@@ -65,6 +65,8 @@ import {isInside} from '../src/host/os';
 import {auditStyles, loadStylesLenient} from '../src/styles/library';
 import {topFixes, type StyleAudit} from '../src/styles/audit';
 import {suggestStyles, topicGuests} from '../src/styles/suggest';
+import {styleIdOf} from '../src/styles/aliases';
+import {applyShotStyles, shotStylesMessage, shotStylesView, type ShotStyleChanges} from '../src/studio/shot-styles';
 import type {Style} from '../src/styles/spec';
 import {renderSVG, renderUnicodeCompact} from 'uqr';
 import type {Channel} from '../src/schema/channel';
@@ -355,8 +357,8 @@ const tools = new Tools({platform: PLATFORM, onDone: (j, root, ch) => {
       ? 'Let the owner hear it before anything else: a show block with voice/voice.mp3 (kind audio), then a pick: keep this voice and go on to the look, or try another voice. Wait for their pick.'
       : j.status === 'done' && j.label === 'Make music'
       ? 'Let the owner hear it: a show block with the new track (music.json file, as ../../<file>, kind audio), then a pick: keep it, or another track. Wait for their pick.'
-      : j.status === 'done' && /^Set up the .* format$/.test(j.label)
-      ? 'Read the video\'s format.md now and follow it from here on (it wins over the general steps where they differ). Then carry on with the next step on the rail.'
+      : j.status === 'done' && /^Set up the .* (format|style)$/.test(j.label)
+      ? 'Read the video\'s style.md and format.md now and follow them from here on (they win over the general steps where they differ). Then carry on with the next step on the rail.'
       : j.status === 'done' && /^Paint (the images|images )/.test(j.label)
       ? 'Look at the new images yourself first; repaint any that is clearly wrong (move it into images/.old/, then a run block images with only that shot). Then say in one or two lines that the images are ready on the Images board (the Images step in the rail: every shot in order with its layers) and wait: the owner approves them there, or asks for changes. Do not build before they approve.'
       : j.status === 'done' && /^Render (3D )?scenes/.test(j.label)
@@ -408,6 +410,22 @@ const serveFile = (req: IncomingMessage, res: ServerResponse, file: string) => {
 };
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
+const styleSpecs = () => new Map(loadStylesLenient(PLATFORM).styles.filter((x) => !x.problems.length).map((x) => [x.id, x.spec]));
+/** The Shots step's style picks for a video; `changes` shows what they would do before anything is written. */
+const shotStyles = (c: Ctx, changes?: ShotStyleChanges) => {
+  const f = files(c.root, c.ch, c.slug), list = readJson(at(c.root, f.shots));
+  if (!Array.isArray(list?.shots) || !list.shots.length) throw new HttpError(409, 'this video has no shot list yet');
+  const styles = styleSpecs();
+  // A video from before styles existed names its style in format.json.
+  const old = readJson(at(c.root, f.format))?.id as string | undefined;
+  const base = (readJson(at(c.root, f.style))?.id as string | undefined) ?? (old && styles.has(styleIdOf(old)) ? old : undefined);
+  if (!base) throw new HttpError(409, 'this video has no style yet: pick one with the lead first');
+  let r: ReturnType<typeof applyShotStyles>;
+  try { r = applyShotStyles(list.shots, base, changes ?? {}, styles); } catch (e) { throw new HttpError(400, (e as Error).message); }
+  const fmt = readJson(at(c.root, f.format)) ?? undefined, times = (readJson(at(c.root, f.times)) ?? []) as [string, number, number][];
+  return {view: shotStylesView({shots: r.shots as never, base, styles: [...styles.values()], channel: c.ch.explainer.style, noKit: kitMissing(scenesDir(c.root, c.ch)), ...(fmt?.guests ? {format: fmt} : {}), times: new Map(times.map(([id, a, b]) => [id, [a, b] as const]))}),
+    base, styles, changed: r.changed, file: at(c.root, f.shots), list: {...list, shots: r.shots}};
+};
 /** A style as the gallery lists it (StyleSummary in api-types). */
 const styleSummary = (e: {id: string; spec: Style; problems: string[]}, a?: StyleAudit) => ({
   id: e.id, title: e.spec.title, summary: e.spec.summary, ...(e.spec.family ? {family: e.spec.family} : {}), bestFor: e.spec.bestFor, needs: e.spec.needs, uses: e.spec.uses,
@@ -1077,7 +1095,13 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       }
     }
     if (parts[3] === 'models' && req.method === 'PUT') {
-      const problems = writeModels(root, (await readBody(req)) as Models);
+      const b = (await readBody(req)) as Models;
+      if (b.style) for (const [id, use] of [...(b.style.main ? [[b.style.main, 'video']] : []), ...(b.style.guests ?? []).map((g) => [g, 'guest'])]) {
+        const st = styleSpecs().get(id);
+        if (!st) throw new HttpError(400, `no style ${id}`);
+        if (use === 'video' ? !st.uses.includes('video') : !st.uses.some((u) => u !== 'video')) throw new HttpError(400, `${st.title} is made for ${st.uses.join(' and ')} use, not as a ${use === 'video' ? 'main' : 'guest'} style`);
+      }
+      const problems = writeModels(root, b);
       if (problems.length) throw new HttpError(400, problems.join('; '));
       return send(res, 200, {ok: true, models: readModels(root)});
     }
@@ -1208,6 +1232,10 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       const b = await readBody(req);
       const text = String(b.text ?? '').trim().slice(0, 4000);
       if (!text) throw new HttpError(400, 'say what the video should explain');
+      // The style: the owner's pick, else the channel's main one. "suggest" leaves it to the lead, and so does a template (it has its own look).
+      const wanted = typeof b.style === 'string' && b.style ? (b.style === 'suggest' ? undefined : styleIdOf(b.style)) : b.template ? undefined : ch.explainer.style?.main && styleIdOf(ch.explainer.style.main);
+      const styleSpec = wanted ? styleSpecs().get(wanted) : undefined;
+      if (b.style && wanted && !styleSpec?.uses.includes('video')) throw new HttpError(400, styleSpec ? `${styleSpec.title} is made for single shots, not a whole video` : `no style ${wanted}`);
       const title = (typeof b.title === 'string' && b.title.trim() ? b.title : text).replace(/\s+/g, ' ').trim().slice(0, 120);
       const sr = typeof b.series === 'string' && b.series ? readSeries(root, b.series) : null;
       if (b.series && !sr) throw new HttpError(404, `no series ${b.series}`);
@@ -1229,7 +1257,12 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
         if (!LEAD_RE.test(lead)) throw new HttpError(400, 'lead: a model such as opus, codex:gpt-6.2 or agy');
         try { chat.setLead(c, lead); } catch (e) { throw new HttpError(400, (e as Error).message); }
       }
-      try { chat.ask(c, notes ? `${text}\n\nInstructions for this video: ${notes}` : text, undefined, typeof b.tz === 'string' ? b.tz : undefined); }
+      let first = notes ? `${text}\n\nInstructions for this video: ${notes}` : text;
+      if (styleSpec) {
+        try { tools.start({...c, label: `Set up the ${styleSpec.title} style`, args: ['explainer', 'style', slug, '--use', styleSpec.id]}); first += `\n\nStyle: ${styleSpec.title} (${styleSpec.id}). The studio is setting it up now; do not ask which style.`; }
+        catch { first += `\n\nStyle: ${styleSpec.title} (${styleSpec.id}). Set it up first: explainer style ${slug} --use ${styleSpec.id}.`; }
+      } else if (b.style === 'suggest') first += '\n\nStyle: suggest the ones that fit this topic and let me pick.';
+      try { chat.ask(c, first, undefined, typeof b.tz === 'string' ? b.tz : undefined); }
       catch (e) { chat.note(c, `The lead could not start: ${(e as Error).message}`); return send(res, 200, {ok: true, slug, warning: (e as Error).message}); }
       return send(res, 200, {ok: true, slug});
     }
@@ -1277,6 +1310,23 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       if (parts[5] === 'panel-action' && req.method === 'POST') {
         const a = await panelAction(pctx(slug), await readBody(req));
         try { const job = tools.start({...c, ...a}); QUIET.add(job.id); return send(res, 200, {ok: true, job}); } catch (e) { throw new HttpError(409, (e as Error).message); }
+      }
+      if (parts[5] === 'shot-styles' && req.method === 'GET') return send(res, 200, shotStyles(c).view);
+      // check: say what the picks would do; otherwise they are saved in shots.json and the lead reworks those shots.
+      if (parts[5] === 'shot-styles' && req.method === 'POST') {
+        const b = await readBody(req);
+        const changes = b.changes as ShotStyleChanges;
+        if (!changes || typeof changes !== 'object' || Array.isArray(changes) || !Object.values(changes).every((x) => x === null || typeof x === 'string')) throw new HttpError(400, 'changes: {"<shot>": "<style>" or null}');
+        const r = shotStyles(c, changes);
+        if (b.check === true) return send(res, 200, r.view);
+        if (chat.busy(c)) throw new HttpError(409, 'The lead is still answering. Save the styles when it has finished.');
+        const job = tools.list(root, ch, slug).find((j) => j.status === 'running' || j.status === 'queued');
+        if (job) throw new HttpError(409, `wait until "${job.label}" finishes`);
+        if (!r.changed.length) return send(res, 200, r.view);
+        writeJson(r.file, r.list);
+        try { chat.queue(c, shotStylesMessage(r.changed, r.base, r.styles)); }
+        catch (e) { chat.note(c, `The styles are saved in the shot list, but the lead could not start: ${(e as Error).message}`); return send(res, 200, {...r.view, warning: (e as Error).message}); }
+        return send(res, 200, r.view);
       }
       if (parts[5] === 'images' && !parts[6] && req.method === 'GET') return send(res, 200, imagesBoard(c));
       if (parts[5] === 'images' && parts[6] === 'previews' && req.method === 'POST') { try { return send(res, 200, {ok: true, job: previewsFor(c)}); } catch (e) { throw new HttpError(409, (e as Error).message); } }

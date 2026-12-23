@@ -142,6 +142,7 @@ export const serveCommand = (o: {engine: EngineId; channel: string; vp?: string;
 
 /** The template and series bible this video has, for the step's prompt. */
 export const stepContext = (channel: string, slug: string, note?: string): StepContext => ({
+  ...(channelInfo(channel).style ? {style: channelInfo(channel).style} : {}),
   ...(existsSync(join(channelInfo(channel).videos, slug, 'template.md')) ? {template: true} : {}),
   ...(seriesBible(channel, slug) ? {series: true} : {}),
   ...(note?.trim() ? {note: note.trim()} : {}),
