@@ -194,18 +194,18 @@
     "poster": "previews/panel-burst.jpg"
   },
   "review": {
-    "score": 7.9,
+    "score": 8,
     "areas": {
       "finish": 8,
       "hero": 8,
       "composition": 8,
       "type": 7.5,
       "colour": 9,
-      "motion": 7
+      "motion": 7.5
     },
     "against": "reference",
     "reference": "outside reference library: the manga-panel style's styleframe and description (hand-inked heroine, screentone, one red accent, speech balloons)",
-    "at": "2026-12-23",
+    "at": "2026-12-24",
     "notes": [
       "Four signature scenes: panel-burst, anticipation-three, spread-merge, quiet-panel, each with the same drawn heroine and a red ball as the one accent.",
       "Paper, ink borders, dot and hatch tones, speed and focus lines that boil, sound words with ink and paper strokes all match the reference medium.",
@@ -214,7 +214,9 @@
       "Previews now pass generated hand-inked drawings through `images` (design-studio #111): dense hair, folds and cross-hatching, six moments of the throw, and the ball drawn red prints in the spot colour. Hero 6 to 8.",
       "Still under 8: composition (small figures in the 8-cell burst) and type (spread-merge caption box cuts its text at the right edge).",
       "design-studio #145: the eight-cell burst draws each figure at 95% of its cell and the caption stays inside the frame under the push. Composition 7 to 8.",
-      "design-studio #270 (kit 0.22.50): panel-page letters like the other five scenes: a slammed Anton title with ink and paper outlines that lands big and settles, and measured serif narration boxes with an offset ink shadow, typed on. Clip re-rendered. Type 7 to 7.5. Still: motion 7, and Telugu sound effects run small under stress."
+      "design-studio #270 (kit 0.22.50): panel-page letters like the other five scenes: a slammed Anton title with ink and paper outlines that lands big and settles, and measured serif narration boxes with an offset ink shadow, typed on. Clip re-rendered. Type 7 to 7.5. Still: motion 7, and Telugu sound effects run small under stress.",
+      "design-studio #281 (kit 0.23.1): quiet-panel no longer freezes: the sun sinks toward the horizon and its rays turn, clouds drift at three speeds, birds cross flapping on the boil beat, the push deepens to 8%. Clip re-rendered. Motion 7 to 7.5. Still: panel-burst holds once its eight cells are in."
     ]
-  }
+  },
+  "status": "ready"
 }

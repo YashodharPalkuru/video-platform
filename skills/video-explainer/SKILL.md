@@ -47,12 +47,16 @@ A Short is a whole small story for someone who never saw the video. It asks one 
 1. One question, one answer. A second idea is the next Short.
 2. The first line works cold: something odd, concrete or wrong. Never a word that leans back ("so", "but", "this", "that's why") and never a name the viewer has not met.
 3. The question is said in the first third, in words or as a claim that begs one.
-4. Each line follows from the one before. Leave out every term the answer does not need.
+4. Each line follows from the one before. Leave out every term the answer does not need. A step only named ("the cards match", "the numbers are nudged") loses a stranger: show the one small example that makes it happen, or cut the step.
+   Every number has to mean something said aloud ("1 point for being an object"), never a bare list.
+   When the idea needs more than two new things to make sense, it is too big: take a smaller question from the video, one that ends in something everybody knows (a seat number, a crowded room).
 5. The answer is said near the end, in one plain sentence that would make sense alone. The last line never asks, teases or trails off.
 6. As long as the story needs: usually 25 to 60 s. Never trim the answer to save seconds. Under 15 s is seldom a story; over 60 s must earn it; 180 s is the most YouTube takes.
 7. It points at nothing outside itself: no "next episode", "full video", "link below", "as we saw", "subscribe". The same file then works on YouTube, Instagram, Facebook and LinkedIn. Links and tags belong in each network's caption.
 8. Only facts in `facts.md`, with the same numbers the video uses.
 9. No two Shorts of a video give the same answer.
+
+Then `vp explainer check <slug> --shorts --drafts --judge`, once: a model reads the words as a stranger who sees no pictures. It is advice, but when it says a question is never answered, it is usually right that a step was named and not explained: rewrite that line, or pick a smaller question.
 
 **Format**, `{"cuts": [...]}` in `shorts-drafts.json` (with a `why` each), then `shorts/cuts.json`:
 
