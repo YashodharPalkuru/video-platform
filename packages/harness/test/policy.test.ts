@@ -10,7 +10,7 @@ test('reads, writes and long commands', () => {
   assert.equal(r('explainer status x'), 'read');
   assert.equal(r('explainer style x'), 'write');
   assert.equal(r('explainer build x'), 'long');
-  assert.equal(r('render x'), 'long');
+  assert.equal(r('explainer opening x'), 'long');
   assert.equal(r('shots list --intent reveal'), 'read');
   assert.equal(r('styles'), 'read');
   assert.equal(r('styles new foo'), 'write');
@@ -20,7 +20,7 @@ test('reads, writes and long commands', () => {
   assert.equal(r('media get abc'), 'write');
 });
 test('flags raise the risk, never lower it', () => {
-  assert.equal(r('voice x --final --confirm'), 'paid');
+  assert.equal(r('explainer voice x --confirm'), 'paid');
   assert.equal(r('publish x'), 'outward');
   assert.equal(r('publish x --upload'), 'outward');
   assert.equal(r('film x'), 'read');

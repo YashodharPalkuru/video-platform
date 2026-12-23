@@ -106,14 +106,14 @@ test('vp_run follows the policy; jobs, approvals and memory go through the store
     return {text: r.content.map((c) => c.text).join(''), isError: !!r.isError};
   };
   assert.deepEqual(JSON.parse((await call('vp_run', {argv: ['qa', 'demo']})).text).args, ['qa', 'demo']);
-  assert.match((await call('vp_run', {argv: ['render', 'demo']})).text, /job_start/);
+  assert.match((await call('vp_run', {argv: ['explainer', 'build', 'demo']})).text, /job_start/);
   assert.match((await call('vp_run', {argv: ['publish', 'demo', '--upload']})).text, /request_approval/);
   assert.match((await call('vp_run', {argv: ['studio']})).text, /owner/);
-  assert.match((await call('job_start', {argv: ['render', 'demo']})).text, /^Queued: job/);
-  assert.match((await call('job_start', {argv: ['render', 'demo']})).text, /^Already queued/);
-  assert.match((await call('job_status')).text, /queued\s+vp render demo/);
-  assert.equal((await call('job_start', {argv: ['voice', 'demo', '--final', '--confirm']})).isError, true);
-  assert.match((await call('request_approval', {argv: ['voice', 'demo', '--final', '--confirm'], reason: 'final voice'})).text, /approval/);
+  assert.match((await call('job_start', {argv: ['explainer', 'build', 'demo']})).text, /^Queued: job/);
+  assert.match((await call('job_start', {argv: ['explainer', 'build', 'demo']})).text, /^Already queued/);
+  assert.match((await call('job_status')).text, /queued\s+vp explainer build demo/);
+  assert.equal((await call('job_start', {argv: ['explainer', 'voice', 'demo', '--confirm']})).isError, true);
+  assert.match((await call('request_approval', {argv: ['explainer', 'voice', 'demo', '--confirm'], reason: 'final voice'})).text, /approval/);
   assert.match((await call('memory_propose', {text: 'Every shot shows the object being named', source: 'demo'})).text, /waits for the owner/);
   assert.match((await call('memory_recall', {query: 'object'})).text, /no matching/);
   // about one video: it counts at once, there only, and nothing waits for the owner

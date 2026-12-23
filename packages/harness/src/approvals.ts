@@ -19,14 +19,15 @@ const of = (i: Item): Approval => { const {pk: _p, sk: _s, _v, ...rest} = i; ret
 
 /**
  * The command without --confirm: vp's contract is that spending happens only with --confirm, so this prints the
- * estimate and spends nothing. It runs outside the agent guard because the guard also refuses --final.
+ * estimate and spends nothing.
  */
-/** Commands whose run without --confirm is checked to spend nothing (video-platform cli/voice.ts: "Dry run: nothing generated"). */
-export const QUOTABLE = new Set(['voice']);
-const OUTWARD_FLAGS = ['--upload'];
+/** Commands whose run without --confirm is checked to do nothing but say its size (cli/explainer/commands/voice.ts). */
+export const QUOTABLE = [['explainer', 'voice']];
+/** Flags that make a run do something even without --confirm: publish, or write the free draft voice. */
+const ACTS = ['--upload', '--draft'];
 export const dryRunArgv = (argv: string[]) => {
   const confirm = (x: string) => x === '--confirm' || x.startsWith('--confirm=');
-  if (!QUOTABLE.has(argv[0]) || !argv.some(confirm) || argv.some((x) => OUTWARD_FLAGS.some((f) => x === f || x.startsWith(`${f}=`)))) return undefined;
+  if (!QUOTABLE.some((q) => q.every((w, i) => argv[i] === w)) || !argv.some(confirm) || argv.some((x) => ACTS.some((f) => x === f || x.startsWith(`${f}=`)))) return undefined;
   return argv.filter((x) => !confirm(x));
 };
 export const quoteWith = (vp: string[], cwd: string) => async (argv: string[]): Promise<string | undefined> => {
