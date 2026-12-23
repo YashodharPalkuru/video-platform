@@ -4,6 +4,7 @@ import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {MAX_RESUMES, resumable, resumeArgs, Tools} from '../cli/studio-tools';
+import {FileMemo} from '../src/studio/file-memo';
 import {waitForIdle} from '../src/studio/deploy';
 import type {Channel} from '../src/schema/channel';
 
@@ -77,4 +78,39 @@ test('deploy: waits while the studio works, gives up after the wait, says what i
   t = 0; said = [];
   const busy = await waitForIdle(async () => 'Claude, 1 job', {maxMs: 60_000, everyMs: 15_000, sleep: async (ms) => { t += ms; }, now: () => t});
   assert.deepEqual([busy.idle, busy.working, busy.waitedMs], [false, 'Claude, 1 job', 60_000]);
+});
+
+test('heavy jobs: two at a time, the rest wait their turn; a waiting one can be stopped; light jobs do not wait', async () => {
+  const s = setup();
+  writeFileSync(join(s.platform, 'cli', 'vp.mjs'), "const a = process.argv.slice(4); if (a[1] === 'build') setTimeout(() => {}, 500); console.log('x\\n'.repeat(200000) + a[2]);\n");
+  try {
+    const ended: string[] = [];
+    const tools = new Tools({platform: s.platform, onDone: (j) => { ended.push(`${j.slug} ${j.status}`); }});
+    const go = (slug: string, sub = 'build') => tools.start({channel: 'c', root: s.root, ch: s.ch, slug, label: sub, args: ['explainer', sub, slug]});
+    const jobs = ['a', 'b', 'c', 'd'].map((x) => go(x));
+    assert.deepEqual(jobs.map((j) => j.status), ['running', 'running', 'queued', 'queued']);
+    assert.equal(go('e', 'times').status, 'running');
+    assert.equal(tools.liveJob(s.root, 'c'), 'build'); assert.equal(tools.active, 5);
+    assert.throws(() => go('c'), /already running/, 'a waiting job is not queued twice');
+    assert.ok(tools.stop(jobs[2].id));
+    assert.equal(tools.list(s.root, s.ch, 'c')[0].status, 'stopped');
+    for (let i = 0; tools.active && i < 100; i++) await new Promise((r) => setTimeout(r, 50));
+    assert.equal(tools.active, 0);
+    assert.ok(ended.includes('d done') && ended.includes('c stopped') && ended.includes('a done'), ended.join());
+    assert.equal(tools.liveJob(s.root, 'd'), undefined);
+    const log = tools.list(s.root, s.ch, 'd')[0].log;
+    assert.equal(log.length, 60); assert.equal(log.at(-1), 'd', 'the end of a long log');
+  } finally { s.done(); }
+});
+
+test('an answer from files is kept until one changes or it is old', () => {
+  const s = setup(), f = join(s.root, 'x.txt');
+  let made = 0, now = 0;
+  const memo = new FileMemo<number>(1000, () => now), get = () => memo.get('k', [f], () => ++made);
+  try {
+    assert.deepEqual([get(), get()], [1, 1]);
+    writeFileSync(f, 'one'); assert.equal(get(), 2);
+    writeFileSync(f, 'three'); assert.equal(get(), 3);
+    now = 1001; assert.equal(get(), 4);
+  } finally { s.done(); }
 });

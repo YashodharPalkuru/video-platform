@@ -24,6 +24,20 @@ jobs:
       - name: Packed tarball runs without a TypeScript loader
         run: npm run check:pack
 
+  # The studio's screens in a real browser: they open, nothing throws, nothing runs off a phone.
+  screens:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Playwright, on the runner's own Chrome
+        run: npm i --no-save --no-audit --no-fund playwright-core@1.56.1
+      - run: npm run test:ui
+
   # The agent harness (packages/harness): its tests against DynamoDB Local and a local S3, and its owner commands.
   harness:
     runs-on: ubuntu-latest

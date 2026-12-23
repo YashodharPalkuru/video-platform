@@ -140,6 +140,7 @@ An approval counts for the build it was given on: after another build the Review
 ## Where to add a rule
 | To add | Table | Used by |
 |---|---|---|
+| a `vp explainer` command | `COMMANDS` in `cli/explainer/index.ts` (one file in `cli/explainer/commands/`) | the command line, `--help` |
 | what a late change does | `FRESH_RULES` in `src/explainer/freshness.ts` | the steps on the left, `vp explainer status`, the lead |
 | a check on the shot list | `SHOT_CHECKS` in `src/explainer/check.ts` | `vp explainer check`, `--drafts`, the build |
 | an upload gate | `UPLOAD_GATES` in `src/explainer/gate.ts` | `vp publish`, the studio's upload button |

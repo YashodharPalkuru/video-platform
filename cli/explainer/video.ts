@@ -1,0 +1,65 @@
+/** The video a command works on: its channel, its files, and the few things most commands need from them. */
+import {spawnSync} from 'node:child_process';
+import {existsSync, mkdirSync, writeFileSync} from 'node:fs';
+import {dirname, join, resolve} from 'node:path';
+import {hostVoiceProblem} from '../../src/explainer/host-take';
+import {endCardSeconds} from '../../src/explainer/config';
+import {explainerFiles} from '../../src/explainer/files';
+import {ShotList} from '../../src/explainer/shots';
+import {paidProblems} from '../../src/ledger/paid';
+import {platformRoot} from '../../src/scaffold/channel';
+import {loadChannel} from '../channel';
+import {die, readJson, type Args} from './command';
+
+export const idOf = (p: string) => { try { return readJson(p).id as string; } catch { return undefined; } };
+
+export const openVideo = (args: Args, slug: string) => {
+  const {arg} = args;
+  const ch = loadChannel();
+  const lang = arg('lang') ?? ch.baseLanguage;
+  const f = explainerFiles(ch.paths.videos, ch.paths.out, slug, lang);
+  const ledger = resolve(process.env.VOICE_LEDGER ?? ch.paths.ledger);
+  const explainer = (ch as {explainer?: {endCard?: number; style?: {main?: string; guests: string[]}}}).explainer;
+  return {
+    ...args, ch, slug, lang, f, ledger,
+    /** The channel's main and guest styles (channel.yaml explainer.style). */
+    channelStyle: explainer?.style,
+    /** Stop before a paid call that would pass a cap (credits or money). */
+    withinCaps: (credits: number, forSlug: string, chars?: number) => {
+      const why = paidProblems(ch, ledger, {provider: 'elevenlabs', credits, chars, slug: forSlug});
+      if (why.length) die(`not started, nothing was charged:\n${why.map((x) => `  ${x}`).join('\n')}`);
+    },
+    shotList: () => {
+      if (!existsSync(f.shots)) die(`${f.shots} does not exist yet (the Shots step writes it)`);
+      const r = ShotList.safeParse(readJson(f.shots));
+      if (!r.success) die(`${f.shots} is invalid:\n${r.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n')}`);
+      return r.data!;
+    },
+    needVoice: () => { if (!existsSync(f.times)) die(`no voice timing yet (${f.times}): pick the voice first (vp explainer voice)`); const h = hostVoiceProblem(f); if (h) die(h); },
+    /**
+     * The voice model and spoken language. Per video: video.json {"voice": {"model": "eleven_v4", "lang": "te"}} (a
+     * Telugu video in an English channel); else --model / --voice-lang; else Multilingual v2, which detects the language
+     * itself but does not support every language (Telugu among them). language_code goes only to models that take it.
+     */
+    voiceModel: (): {model: string; lang?: string} => {
+      const v = (() => { try { return (readJson(join(f.dir, 'video.json')) as {voice?: {model?: string; lang?: string}}).voice ?? {}; } catch { return {}; } })();
+      return {model: arg('model') ?? v.model ?? 'eleven_multilingual_v2', lang: arg('voice-lang') ?? v.lang};
+    },
+    /** Seconds of end card (channel.yaml explainer.endCard), shorter on a video under a minute. */
+    endCard: () => endCardSeconds(explainer?.endCard,
+      existsSync(f.times) ? Math.max(0, ...(readJson(f.times) as [string, number, number][]).map(([, , b]) => b)) : 0),
+    /** What an image or a scene was made from (images/made.json, scenes/made.json), so a later change shows. */
+    noteMade: (file: string, name: string, key?: string) => {
+      const was = (() => { try { return readJson(file); } catch { return {}; } })();
+      if (key) was[name] = key; else delete was[name];
+      mkdirSync(dirname(file), {recursive: true});
+      writeFileSync(file, JSON.stringify(was, null, 1) + '\n');
+    },
+    /** The render check every final build ends with: the upload gate reads its report. */
+    renderCheck: () => {
+      const r = spawnSync(process.execPath, [join(platformRoot(), 'cli', 'vp.mjs'), 'qa', slug, '--lang', lang], {stdio: 'inherit'});
+      if (r.status !== 0) console.log(`the render check found something (vp qa ${slug}): fix it, or tell the owner why it is fine`);
+    },
+  };
+};
+export type VideoContext = ReturnType<typeof openVideo>;

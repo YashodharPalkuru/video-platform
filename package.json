@@ -67,6 +67,7 @@
     "prepack": "node scripts/build.mjs",
     "check:pack": "node scripts/check-pack.mjs",
     "test": "tsx --test src/engine/*.test.ts src/schema/*.test.ts test/*.test.ts",
+    "test:ui": "node --test test/ui/smoke.mjs",
     "test:harness": "npm test -w @studio/harness",
     "typecheck": "tsc -p . && npm run typecheck -w @studio/harness",
     "modules": "tsx scripts/modules.ts",
