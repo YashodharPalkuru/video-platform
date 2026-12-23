@@ -17,6 +17,7 @@ import {Icon} from '../icons';
 import {clock, jobNote, pickNote} from '../format';
 import {shotAt} from '../../../src/explainer/moment';
 import {redoAfter} from '../../../src/explainer/progress';
+import {watchVideo} from '../notify';
 import {go, href, useRoute} from '../route';
 import {PanelSheet} from '../parts/Panel';
 import {ImagesBoard} from '../parts/ImagesBoard';
@@ -91,6 +92,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
     return () => { ts.forEach(clearTimeout); on.forEach((e) => removeEventListener(e, stop)); };
   }, [loaded, slug]);
   useEffect(() => () => title(undefined), [title]);
+  useEffect(() => watchVideo(channel, slug, reload), [channel, slug, reload]);
   // What this video's lead is asking for (and what no single video asked for), read again when its work starts or ends.
   const inbox = useInbox(channel, live);
   const asks = (inbox.box?.waiting ?? []).filter((i) => !i.slug || i.slug === slug);

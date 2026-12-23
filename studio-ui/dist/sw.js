@@ -35,3 +35,22 @@ self.addEventListener('fetch', (e) => {
     }));
   }
 });
+
+/* Notifications (src/studio/notify.ts sends them): one per video, a newer one replaces it. A tap opens that video. */
+self.addEventListener('push', (e) => {
+  let m = {};
+  try { m = e.data.json(); } catch { /* shown without details */ }
+  e.waitUntil(self.registration.showNotification(m.title || 'Studio', {
+    body: m.body || 'A video is waiting for you.', tag: m.tag || 'studio', renotify: true, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', data: {url: m.url || '#/'}}));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url || '#/', self.registration.scope).href;
+  e.waitUntil((async () => {
+    const open = (await self.clients.matchAll({type: 'window', includeUncontrolled: true})).filter((c) => c.url.startsWith(self.registration.scope));
+    const page = open.find((c) => c.url === url) || open.find((c) => c.visibilityState === 'visible') || open[0];
+    if (!page) return self.clients.openWindow(url);
+    if (page.url !== url) page.postMessage({open: new URL(url).hash});
+    return page.focus();
+  })());
+});

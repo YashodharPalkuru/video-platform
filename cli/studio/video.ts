@@ -11,6 +11,7 @@ import {readDone, readDropped, readSeries, readVideoSeries} from '../../src/seri
 import type {VideoSummary, VideoView} from '../../src/studio/api-types';
 import {videoTitle} from '../../src/studio/channels';
 import {FileMemo} from '../../src/studio/file-memo';
+import {needOf} from '../../src/studio/needs';
 import {videoTemplate} from '../../src/templates/templates';
 import {readRecord, studioUrl} from '../../src/youtube/record';
 import type {Ctx} from '../studio-chat';
@@ -57,20 +58,24 @@ export const videoView = (channel: string, root: string, ch: Channel, slug: stri
 };
 
 /** A video's line on Home. What its files say is remembered until they change; what runs now is asked each time. */
-const summaries = new FileMemo<Omit<VideoSummary, 'busy' | 'job'>>();
+type FromFiles = Omit<VideoSummary, 'busy' | 'job' | 'waiting'>;
+const summaries = new FileMemo<FromFiles>();
 
 export const videoSummary = (channel: string, root: string, ch: Channel, slug: string): VideoSummary => {
   const f = files(root, ch, slug), c: Ctx = {channel, root, ch, slug};
   const looksAt = [f.dir, `${f.dir}/video.json`, `${f.dir}/archived.json`, `${f.dir}/images`, `${f.dir}/scenes`, `${f.dir}/publish`, dirname(f.video), 'channel.yaml',
     `${ch.paths.out}/studio/chat/${slug}.json`, ...Object.values(f).filter((x): x is string => typeof x === 'string')].map((p) => at(root, p));
   const job = tools.liveJob(root, slug), busy = chat.busy(c);
-  return {...summaries.get(`${root}|${slug}`, looksAt, () => fileSummary(c)), busy: busy || !!job, ...(job ? {job} : busy ? {job: 'The lead is working'} : {})};
+  const {need, ...rest} = summaries.get(`${root}|${slug}`, looksAt, () => fileSummary(c));
+  // While the lead answers nothing waits; a job may go on beside a question, but not beside a plain answer (the lead carries on after it).
+  const waits = need && !busy && !(job && need.kind === 'answer');
+  return {...rest, ...(waits ? {need} : {}), waiting: !!waits && need.kind !== 'answer', busy: busy || !!job, ...(job ? {job} : busy ? {job: 'The lead is working'} : {})};
 };
 
-const fileSummary = (c: Ctx): Omit<VideoSummary, 'busy' | 'job'> => {
+const fileSummary = (c: Ctx): FromFiles => {
   const {root, ch, slug} = c, f = files(root, ch, slug), dir = at(root, f.dir);
-  const last = [...chat.get(c).messages].reverse().find((m) => m.role === 'claude');
-  const waiting = !!last && last.status === 'done' && !!last.blocks?.some((b) => b.kind === 'pick' && !b.picked);
+  const messages = chat.get(c).messages, need = needOf(messages);
+  const last = [...messages].reverse().find((m) => m.role === 'claude');
   const now = railOf(root, ch, slug).find((x) => x.state === 'now');
   const rec = existsSync(at(root, f.record)) ? readRecord(at(root, f.record)).uploads[ch.baseLanguage] : undefined;
   const vs = readVideoSeries(dir);
@@ -78,8 +83,8 @@ const fileSummary = (c: Ctx): Omit<VideoSummary, 'busy' | 'job'> => {
   const dropped = readDropped(dir), owner = readDone(dir), template = videoTemplate(dir);
   const done = rec?.videoId ? {by: 'published' as const, ...(rec.uploadedAt ? {at: rec.uploadedAt} : {})} : owner ? {by: 'owner' as const, at: owner.at} : undefined;
   return {
-    slug, title: videoTitle(dir, slug), waiting, updated: Math.max(mtime(dir), last ? Date.parse(last.at) : 0),
-    ...(dropped ? {dropped} : {}), ...(done ? {done} : {}), ...(now ? {now: now.name} : {}), ...(rec?.videoId ? {published: true} : {}),
+    slug, title: videoTitle(dir, slug), updated: Math.max(mtime(dir), last ? Date.parse(last.at) : 0),
+    ...(need ? {need} : {}), ...(dropped ? {dropped} : {}), ...(done ? {done} : {}), ...(now ? {now: now.name} : {}), ...(rec?.videoId ? {published: true} : {}),
     ...(sr ? {series: {id: sr.id, title: sr.title, ...(vs.episode ? {episode: vs.episode} : {})}} : {}),
     ...(archiveNote(root, ch.paths.videos, slug) ? {archived: true} : {}), ...(template ? {template} : {}),
   };

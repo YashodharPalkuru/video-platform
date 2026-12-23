@@ -68,11 +68,29 @@ video data on the phone; nothing is cached except the app's own files.
 
 What changes on a phone: Open in Claude Desktop / Terminal still opens **on the studio computer** (the menu says so).
 
+## Notifications
+
+When a video waits for you (a pick, a publish card, an answer, or something that stopped), the studio sends a
+notification to each device that turned them on: the bell in the header, or Settings > Phones and talking. A tap opens
+that video. The bell lists the same videos, with or without notifications.
+
+| Device | Needs |
+|---|---|
+| The studio computer | Chrome, Edge, Firefox or Safari on `localhost` |
+| Android | the Tailscale address (https). The studio app or a Chrome tab |
+| iPhone, iPad | the Tailscale address, added to the Home Screen (iOS 16.4 or later) |
+| Any phone on `--lan` | not possible: browsers allow notifications on https only. The bell works |
+
+The message goes through the browser's own push service (Google, Apple, Mozilla or Microsoft), encrypted for that one
+browser: they cannot read the video's name. It arrives without Tailscale connected; opening it needs Tailscale. You are not
+told about a video you are looking at, and nothing is sent while the studio computer is asleep or off. The devices and
+the studio's signing key are in `<workspace>/.vp-studio/notify.json`; delete it to sign every device off.
+
 ## Why not native apps
 
 A native iOS/Android app would still need the computer for Claude, renders and voices, so it would be this UI in a
 wrapper plus App Store review and signing (Apple Developer Program, $99 a year). The installable web app gives the
-same home-screen app with none of that. Revisit only for push notifications while the app is closed.
+same home-screen app with none of that, notifications while it is closed included.
 
 ## Later (P2)
 

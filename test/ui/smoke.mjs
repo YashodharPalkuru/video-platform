@@ -218,4 +218,40 @@ test('on a phone the steps are one button: it opens the list, and a step opens f
   await p.close();
 });
 
+test('the bell lists what waits; a push shows a notification; on a phone too', async () => {
+  // A chat that waits for a pick: the bell counts it on every page.
+  mkdirSync(join(root, 'out/studio/chat'), {recursive: true}); mkdirSync(join(root, 'videos/bridge'), {recursive: true});
+  writeFileSync(join(root, 'videos/bridge/brief.md'), '# Why a bridge hums\n');
+  writeFileSync(join(root, 'out/studio/chat/bridge.json'), JSON.stringify({version: 2, slug: 'bridge', messages: [{id: 'c-1', role: 'claude', status: 'done', at: new Date().toISOString(), text: 'Two hooks.', blocks: [{kind: 'pick', question: 'Which hook?', options: [{id: 'a', title: 'A'}, {id: 'b', title: 'B'}]}]}]}));
+  const context = await browser.newContext({viewport: {width: 390, height: 844}, permissions: ['notifications']});
+  const p = await context.newPage();
+  p.on('pageerror', (e) => errors.push(`bell: ${e.message}`));
+  await p.goto(`${base}/#/_settings/devices/chan`);
+  await p.evaluate(() => navigator.serviceWorker.ready);
+  await p.getByRole('heading', {name: 'Notifications'}).waitFor();
+  const bell = p.getByRole('button', {name: /waiting for you/});
+  await bell.click();
+  const list = p.getByRole('dialog', {name: 'Waiting for you'});
+  await list.getByText('Your pick: Which hook?').waitFor({timeout: 15_000}); // the page asks every 8 s
+  if (process.env.SHOT_BELL) await p.screenshot({path: process.env.SHOT_BELL});
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing runs off the phone');
+  const opens = async () => { await list.getByText('Your pick: Which hook?').click(); await p.waitForURL(/chan\/bridge/); };
+  // Playwright's small headless build never shows a notification; Chrome (on GitHub) does.
+  if (await p.evaluate(() => Notification.permission) !== 'granted') { await opens(); await context.close(); return; }
+  // The browser's push service is not there in a test: the message is handed to the service worker as it would.
+  const cdp = await context.newCDPSession(p), regs = [];
+  cdp.on('ServiceWorker.workerRegistrationUpdated', (e) => regs.push(...e.registrations));
+  await cdp.send('ServiceWorker.enable');
+  for (let i = 0; i < 40 && !regs.length; i++) await p.waitForTimeout(100);
+  await cdp.send('ServiceWorker.deliverPushMessage', {origin: base, registrationId: regs[0].registrationId, data: JSON.stringify({title: 'Why a bridge hums', body: 'Your pick: Which hook?', tag: 'chan/bridge', url: '#/chan/bridge'})});
+  const shown = () => p.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => [n.title, n.body, n.data.url]));
+  for (let i = 0; i < 40 && !(await shown()).length; i++) await p.waitForTimeout(100);
+  assert.deepEqual(await shown(), [['Why a bridge hums', 'Your pick: Which hook?', '#/chan/bridge']]);
+  // Opening the video from the bell reads it: its notification goes.
+  await opens();
+  for (let i = 0; i < 40 && (await shown()).length; i++) await p.waitForTimeout(100);
+  assert.deepEqual(await shown(), []);
+  await context.close();
+});
+
 test('no screen threw an error', () => assert.deepEqual(errors, []));
