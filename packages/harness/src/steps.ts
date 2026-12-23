@@ -58,7 +58,7 @@ export const stepOutputs = (step: StepId, picks: Picks = 'agent'): string[] => {
 };
 
 /** What else shapes this video, read before the work: its template, its series' bible, and what the owner asked for. */
-export type StepContext = {/** The rule files the video has: style.md, format.md. */ rules?: string[]; template?: boolean; series?: boolean; note?: string; /** Why an earlier try at this step did not count. */ again?: string; /** The channel's main and guest styles. */ style?: {main?: string; guests: string[]}};
+export type StepContext = {/** The rule files the video has: style.md, format.md. */ rules?: string[]; template?: boolean; series?: boolean; note?: string; /** Why an earlier try at this step did not count. */ again?: string; /** The channel's other videos, by title: a new topic must not repeat one. */ made?: string[]; /** The channel's main and guest styles. */ style?: {main?: string; guests: string[]}};
 
 const RULES: Record<string, string> = {'style.md': 'a style (how it looks, moves and sounds)', 'format.md': 'a format (its sections, length, pace and what it must have)'};
 /** The steps whose work the style and the format shape. */
@@ -78,6 +78,7 @@ export const stepPrompt = (step: StepId, slug: string, picks: Picks = 'agent', c
   ...(ctx.series ? [`This video is part of a series: video_read ${SERIES_BIBLE} before the work and keep it true (hero, format, recurring elements, rules, the story so far). Where it differs from the template, the series wins.`] : []),
   ...(ctx.style ? [`${ctx.style.main ? `The channel's main style is ${ctx.style.main}; the video's own style.json wins when there is one. ` : ''}${ctx.style.guests.length ? `Guest styles for single shots come from: ${ctx.style.guests.join(', ')}. ` : ''}A style the owner already put on a shot stays.`] : []),
   STEPS[step],
+  ...(step === 'topic' && ctx.made?.length ? [`The channel already has these videos; do not propose one of them again, or the same puzzle under another name: ${ctx.made.map((t) => `"${t}"`).join(', ')}.`] : []),
   ...(ctx.note ? [`The owner asked for this, and it comes before your own taste: "${ctx.note}". If an earlier draft of this step is in the folder, read it first, keep what the owner did not question, and change what they asked for.`] : []),
   ...(ctx.again ? [`An earlier try at this step ended too soon: ${ctx.again}. Read what it left in the video folder (drafts, notes.md), go on from there, and write the file before you stop.`] : []),
   ...(step === 'story' || step === 'shots' ? [PICK[step][picks]] : step === 'topic-to-shots' ? ['Where the skill says the owner picks, pick the option you would recommend and write why in notes.md.'] : []),

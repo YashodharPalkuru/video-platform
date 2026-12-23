@@ -99,7 +99,7 @@ const fileTool = async (o: ServerOptions, t: ToolDef, a: Record<string, any>): P
     catch (e) { store = `(the shared store could not be read: ${(e as Error).message}; only the channel's files are above)`; }
     // what the owner picked and turned down: evidence of their taste, best effort (an older vp has no such command)
     const taste = await runVp(o, ['taste', 'notes']).then((r) => (r.code === 0 ? r.text : ''), () => '');
-    return {text: `${lessons(o.channel)}${store ? `\n\n## Lessons in use (the higher one wins)\n${store}` : ''}${taste ? `\n\n## What the owner chose before (evidence, not rules)\n${taste}` : ''}`, code: 0};
+    return {text: `${lessons(o.channel)}${store ? `\n\n## Lessons in use (the higher one wins)\n${store}` : ''}${taste ? `\n\n## What the owner chose before (evidence, not rules; a question or a complaint about the studio says nothing about taste)\n${taste}` : ''}`, code: 0};
   }
   const vdir = join(videosDir(o.channel), a.slug);
   if (!existsSync(vdir)) throw new Error(`no video "${a.slug}" in ${relative(o.channel, videosDir(o.channel)) || '.'}`);
