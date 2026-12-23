@@ -142,7 +142,7 @@ test('runtime: the video kit a channel installed is kept when the links are rebu
   try {
     const src = join(t, 'platform', 'node_modules'), nm = join(t, 'chan', 'scenes', 'node_modules');
     const pkg = (root: string, name: string, version: string) => { mkdirSync(join(root, name), {recursive: true}); writeFileSync(join(root, name, 'package.json'), JSON.stringify({name, version})); };
-    for (const [n, v] of [['remotion', '4.0.549'], ['three', '0.169.0'], ['@react-three/fiber', '8.18.0'], ['gone', '1.0.0']]) pkg(src, n, v);
+    for (const [n, v] of [['remotion', '4.0.549'], ['three', '0.169.0'], ['@react-three/fiber', '8.18.0'], ['@types/three', '0.169.0'], ['gone', '1.0.0']]) pkg(src, n, v);
     mkdirSync(join(src, '.bin')); symlinkSync('../remotion/package.json', join(src, '.bin', 'remotion'));
     linkModules(nm, undefined, src);
     // npm in the channel writes its commands into the channel's own .bin, never the platform's.
@@ -151,12 +151,12 @@ test('runtime: the video kit a channel installed is kept when the links are rebu
     writeFileSync(join(nm, '.bin', 'mine'), 'x');
     assert.deepEqual(readdirSync(join(src, '.bin')), ['remotion']);
     // What npm install of the kit leaves: real folders in place of links.
-    for (const n of ['three', 'remotion']) rmSync(join(nm, n), {recursive: true, force: true});
-    pkg(nm, 'three', '0.187.0'); pkg(nm, 'remotion', '4.0.500'); pkg(nm, '@studio/video-core', '0.22.30'); pkg(nm, 'maplibre-gl', '6.22.0');
+    for (const n of ['three', 'remotion', '@types/three']) rmSync(join(nm, n), {recursive: true, force: true});
+    pkg(nm, 'three', '0.187.0'); pkg(nm, '@types/three', '0.187.1'); pkg(nm, 'remotion', '4.0.500'); pkg(nm, '@studio/video-core', '0.22.30'); pkg(nm, 'maplibre-gl', '6.22.0');
     rmSync(join(src, 'gone'), {recursive: true, force: true});
     linkModules(nm, undefined, src); linkModules(nm, undefined, src);
     const v = (n: string) => JSON.parse(readFileSync(join(nm, n, 'package.json'), 'utf8')).version;
-    assert.deepEqual([v('@studio/video-core'), v('maplibre-gl'), v('three')], ['0.22.30', '6.22.0', '0.187.0'], 'the kit and its own three.js stay');
+    assert.deepEqual([v('@studio/video-core'), v('maplibre-gl'), v('three'), v('@types/three')], ['0.22.30', '6.22.0', '0.187.0', '0.187.1'], 'the kit and its own three.js stay');
     assert.equal(realpathSync(join(nm, 'remotion')), realpathSync(join(src, 'remotion')), 'everything else is the platform\'s');
     assert.equal(realpathSync(join(nm, '@react-three', 'fiber')), realpathSync(join(src, '@react-three', 'fiber')));
     assert.ok(!existsSync(join(nm, 'gone')), 'a link to a package the platform dropped goes');
