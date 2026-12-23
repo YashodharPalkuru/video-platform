@@ -4,6 +4,7 @@ import {existsSync, readdirSync, renameSync, rmSync, statSync} from 'node:fs';
 import {join, relative, resolve} from 'node:path';
 import {PUBLIC} from '../../channel';
 import {sceneKey} from '../../../src/explainer/freshness';
+import {sceneNamed} from '../../../src/explainer/scene-code';
 import type {Alignment} from '../../../src/explainer/timing';
 import {browserReady, libraryEntry, linkSceneMedia, scenesDir} from '../../../src/scaffold/scenes';
 import {RUNTIME_MARK} from '../../../src/store/runtime';
@@ -51,6 +52,16 @@ export const scenes: Command = {
         cur += c;
       });
       if (cur) words.push([cur, t0]);
+    }
+    // A scene nobody has written stops here, all of them named at once, not one by one after the others have rendered.
+    const named = sceneNamed(proj), unsure = todo.filter((x) => !x.library && !named(x.scene!));
+    if (unsure.length) {
+      const props = {shot: unsure[0].id, duration: 5, words: []};
+      const ids = platformRuntime
+        ? await import('../../scene-runtime').then((r) => r.sceneIds(proj, entry, props)).catch(() => undefined)
+        : (() => { const r = spawnSync(bin, ['compositions', entry, '--quiet', `--props=${JSON.stringify(props)}`], {cwd: proj, encoding: 'utf8'}); return r.status === 0 ? r.stdout.split(/\s+/).filter(Boolean) : undefined; })();
+      const gone = ids ? unsure.filter((x) => !ids.includes(x.scene!)) : [];
+      if (gone.length) die(`nothing rendered: ${gone.length} of ${todo.length} scenes have no code in ${relative(process.cwd(), proj) || '.'}/src: ${gone.map((x) => `${x.scene} (shot ${x.id})`).join(', ')}. Write them, or give their shots a library scene; the others can render now with --only`);
     }
     for (const sh of todo) {
       const span = times.get(sh.id) ?? die(`shot ${sh.id} has no timing: vp explainer times ${slug}`);

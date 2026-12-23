@@ -17,6 +17,8 @@ import {shotProblems, type ShotList} from './shots';
 export type CheckContext = {
   list: ShotList;
   exists: (rel: string) => boolean;
+  /** Does the scenes project name this scene anywhere? Absent = not looked at. */
+  written?: (scene: string) => boolean;
   /** Shot id -> [start, end] in the voice; empty before there is one. */
   times: Map<string, readonly [number, number]>;
   cards: () => ShotCard[];
@@ -36,7 +38,7 @@ export type CheckResult = Record<CheckLevel, string[]>;
 export type ShotCheck = {id: string; run: (c: CheckContext) => Partial<CheckResult>};
 
 export const SHOT_CHECKS: ShotCheck[] = [
-  {id: 'list', run: (c) => ({block: shotProblems(c.list, c.exists)})},
+  {id: 'list', run: (c) => ({block: shotProblems(c.list, c.exists, c.written)})},
   {id: 'kit', run: (c) => {
     const lib = c.list.shots.filter((x) => x.library).map((x) => x.id);
     return lib.length && c.kitMissing() ? {fix: [`shot ${lib.join(', ')}: style library scenes can't render here, the video kit is not installed (the owner runs vp scenes setup --kit). Without it keep the style and give the shot its own scene`]} : {};

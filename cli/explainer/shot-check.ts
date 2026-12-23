@@ -3,6 +3,7 @@ import {existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {hostVoiceProblem, readHost} from '../../src/explainer/host-take';
 import {checkShots, notMadeYet, type CheckResult} from '../../src/explainer/check';
+import {sceneNamed} from '../../src/explainer/scene-code';
 import type {ShotList} from '../../src/explainer/shots';
 import {platformRoot} from '../../src/scaffold/channel';
 import {kitMissing, scenesDir} from '../../src/scaffold/scenes';
@@ -13,7 +14,7 @@ import {idOf, type VideoContext} from './video';
 
 /** Holds a shot list to everything in SHOT_CHECKS; card and scene lengths count once the shots have times. */
 export const check = ({f, ch, channelStyle, endCard}: VideoContext, s: ShotList, o: {timed?: boolean} = {}): CheckResult => checkShots({
-  list: s, exists: (rel) => existsSync(join(f.dir, rel)),
+  list: s, exists: (rel) => existsSync(join(f.dir, rel)), written: sceneNamed(scenesDir(process.cwd(), ch)),
   times: new Map(o.timed !== false && existsSync(f.times) ? (readJson(f.times) as [string, number, number][]).map(([id, a, b]) => [id, [a, b] as const]) : []),
   cards: () => loadCards(platformRoot()).cards, styles: () => new Map(loadStyles(platformRoot()).map((x) => [x.id, x.spec])),
   base: idOf(f.style), format: loadFormats(platformRoot()).find((x) => x.id === idOf(f.format))?.spec, guests: channelStyle?.guests,

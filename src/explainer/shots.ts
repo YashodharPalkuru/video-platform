@@ -123,7 +123,7 @@ export const ShotList = z.object({
 export type ShotList = z.infer<typeof ShotList>;
 
 /** Problems a person would catch at a glance: ids, missing pictures, duplicate lines. */
-export const shotProblems = (s: ShotList, exists: (rel: string) => boolean = () => true): string[] => {
+export const shotProblems = (s: ShotList, exists: (rel: string) => boolean = () => true, written: (scene: string) => boolean = () => true): string[] => {
   const out: string[] = [];
   const ids = new Set<string>();
   for (const sh of s.shots) {
@@ -134,7 +134,7 @@ export const shotProblems = (s: ShotList, exists: (rel: string) => boolean = () 
     { const m = sh.library && sceneMedia(sh.library.scene);
       if (m && m.need === 'required' && !mediaMet(m, sh.library?.props)) out.push(`shot ${sh.id}: ${sh.library!.scene} needs pictures in library.props.${m.prop} (${m.what}); without them it shows a placeholder (vp media wants)`); }
     if (sh.library && !sh.scene) out.push(`shot ${sh.id}: a library scene needs "scene" too (the frames folder name, e.g. "${sh.id}-${sh.library.scene.split('/')[1]}")`);
-    if (sh.scene && !exists(`scenes/${sh.scene}`)) out.push(`shot ${sh.id}: scene ${sh.scene} is not rendered yet (vp explainer scenes)`);
+    if (sh.scene && !exists(`scenes/${sh.scene}`)) out.push(`shot ${sh.id}: scene ${sh.scene} is not rendered yet (${sh.library || written(sh.scene) ? 'vp explainer scenes' : 'no code in the scenes project names it: write it first, or use a library scene'})`);
   }
   return out;
 };
