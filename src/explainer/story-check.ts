@@ -26,12 +26,13 @@ export type StoryContext = {
 export type StoryCheck = {id: string; run: (c: StoryContext) => Partial<CheckResult>};
 
 const WPM = 150;
-const spoken = (text: string) => text.split('\n').filter((l) => !/^\s*(#|\||>|---)/.test(l)).join('\n').replace(/^\s*\[[^\]]*\]\s*$/gm, '').trim();
+/** Only the words said aloud: no headings, comments, tables or lines in brackets. */
+export const spoken = (text: string) => text.split('\n').filter((l) => !/^\s*(#|\||>|---)/.test(l)).join('\n').replace(/^\s*\[[^\]]*\]\s*$/gm, '').trim();
 const wordsOf = (t: string) => t.split(/\s+/).filter(Boolean);
 const bare = (t: string) => t.toLowerCase().match(/[\p{L}\p{M}\p{N}']+/gu) ?? [];
 const sentences = (t: string) => t.split(/(?<=[.!?।])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
 const clip = (t: string) => (t.length > 70 ? `${t.slice(0, 67)}...` : t);
-const perMinute = (c: StoryContext) => (c.format ? (c.format.pace.wpm[0] + c.format.pace.wpm[1]) / 2 : WPM);
+const perMinute = (c: Pick<StoryContext, 'format'>) => (c.format ? (c.format.pace.wpm[0] + c.format.pace.wpm[1]) / 2 : WPM);
 /** The word lists below are English; a story in another script skips the checks that read them. */
 const english = (t: string) => !scriptLanguage(t);
 
@@ -45,6 +46,8 @@ export const briefSeconds = (brief = ''): number | undefined => {
   const m = brief.match(/\blength\b[^\n]*?(\d+(?:\.\d+)?)[ -]?(s|sec|secs|seconds?|m|min|mins|minutes?)\b/i) ?? brief.match(/(\d+(?:\.\d+)?)[ -]?(s|sec|secs|seconds?|min|mins|minutes?)\b/i);
   return m ? Number(m[1]) * (/^s/i.test(m[2]) ? 1 : 60) : undefined;
 };
+/** How long a text takes to say, at the format's pace. */
+export const spokenSeconds = (c: Pick<StoryContext, 'text' | 'format'>) => wordsOf(spoken(c.text)).length / perMinute(c) * 60;
 const clock = (s: number) => (s < 90 ? `${Math.round(s)} s` : `${(s / 60).toFixed(1)} min`);
 
 export const STORY_CHECKS: StoryCheck[] = [
