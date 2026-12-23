@@ -15,6 +15,8 @@ import {die, readJson, type Args} from './command';
 
 export const idOf = (p: string) => { try { return readJson(p).id as string; } catch { return undefined; } };
 
+const tallVideo = (shots: string) => { try { const [w, h] = (readJson(shots) as {size?: number[]}).size ?? []; return h > w; } catch { return false; } };
+
 export const openVideo = (args: Args, slug: string) => {
   const {arg} = args;
   const ch = loadChannel();
@@ -47,8 +49,9 @@ export const openVideo = (args: Args, slug: string) => {
       const v = (() => { try { return (readJson(join(f.dir, 'video.json')) as {voice?: {model?: string; lang?: string}}).voice ?? {}; } catch { return {}; } })();
       return {model: arg('model') ?? v.model ?? 'eleven_multilingual_v2', lang: arg('voice-lang') ?? v.lang};
     },
-    /** Seconds of end card (channel.yaml explainer.endCard), shorter on a video under a minute. */
-    endCard: () => endCardSeconds(explainer?.endCard,
+    /** Seconds of end card (channel.yaml explainer.endCard), shorter on a video under a minute; none on a tall one:
+     *  YouTube puts no end screen on a Short, and a Short loops. */
+    endCard: () => tallVideo(f.shots) ? 0 : endCardSeconds(explainer?.endCard,
       existsSync(f.times) ? Math.max(0, ...(readJson(f.times) as [string, number, number][]).map(([, , b]) => b)) : 0),
     /** What an image or a scene was made from (images/made.json, scenes/made.json), so a later change shows. */
     noteMade: (file: string, name: string, key?: string) => {
@@ -59,7 +62,7 @@ export const openVideo = (args: Args, slug: string) => {
     },
     /** The render check every final build ends with: the upload gate reads its report. */
     renderCheck: () => {
-      const r = spawnSync(process.execPath, [join(platformRoot(), 'cli', 'vp.mjs'), 'qa', slug, '--lang', lang], {stdio: 'inherit'});
+      const r = spawnSync(process.execPath, [join(platformRoot(), 'cli', 'vp.mjs'), 'qa', slug, '--lang', lang, ...(tallVideo(f.shots) ? ['--short'] : [])], {stdio: 'inherit'});
       if (r.status !== 0) console.log(`the render check found something (vp qa ${slug}): fix it, or tell the owner why it is fine`);
     },
   };

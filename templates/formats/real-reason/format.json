@@ -1,0 +1,69 @@
+{
+  "id": "real-reason",
+  "title": "The real reason",
+  "summary": "A tall Short on one thing everybody learnt by heart: a picture that looks impossible, the simple thing inside it, the learnt line, what it really means, and where it is used.",
+  "purpose": "Make a student who can recite a line see, in under a minute, what the line means and why anyone needs it.",
+  "skip": [],
+  "aspect": "9:16",
+  "length": [25, 55],
+  "sections": [
+    {
+      "id": "wow",
+      "name": "The impossible picture",
+      "share": 0.16,
+      "intents": ["establish", "reveal"]
+    },
+    {
+      "id": "inside",
+      "name": "Look inside",
+      "share": 0.22,
+      "intents": ["focus", "cause"]
+    },
+    {
+      "id": "learnt",
+      "name": "What we learnt by heart",
+      "share": 0.14,
+      "intents": ["context", "compare"]
+    },
+    {
+      "id": "click",
+      "name": "What it really means",
+      "share": 0.26,
+      "intents": ["cause", "punchline"]
+    },
+    {
+      "id": "use",
+      "name": "Where it is used",
+      "share": 0.22,
+      "intents": ["count", "breath"]
+    }
+  ],
+  "pace": {
+    "wpm": [135, 165],
+    "maxStill": 1.5,
+    "breaths": 1
+  },
+  "camera": {
+    "minMoves": 3,
+    "maxHits": 1,
+    "signature": true,
+    "maxRepeat": 3
+  },
+  "text": {
+    "cps": 15,
+    "hold": 0.8,
+    "minimum": 1.2,
+    "title": 2
+  },
+  "required": [],
+  "guests": {
+    "max": 0,
+    "share": 0,
+    "minRun": 4
+  },
+  "audit": {
+    "clarity": 8,
+    "curiosity": 8,
+    "visuals": 8
+  }
+}

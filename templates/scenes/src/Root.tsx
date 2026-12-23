@@ -12,7 +12,7 @@ export const Root: React.FC = () => (
     {Object.entries(ALL).map(([id, C]) => (
       <Composition key={id} id={id} component={C as React.FC<ShotProps>} fps={FPS} width={1920} height={1080} durationInFrames={5 * FPS}
         defaultProps={{shot: id, duration: 5, words: []}}
-        calculateMetadata={({props}) => ({durationInFrames: Math.max(1, Math.ceil(props.duration * FPS))})} />
+        calculateMetadata={({props}) => ({durationInFrames: Math.max(1, Math.ceil(props.duration * FPS)), width: props.size?.[0] ?? 1920, height: props.size?.[1] ?? 1080})} />
     ))}
   </>
 );

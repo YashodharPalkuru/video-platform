@@ -68,7 +68,7 @@ export const scenes: Command = {
     for (const sh of todo) {
       const span = times.get(sh.id) ?? die(`shot ${sh.id} has no timing: vp explainer times ${slug}`);
       const duration = Math.round((span[1] - span[0]) * 1000) / 1000;
-      const props = {shot: sh.id, duration, words: words.filter(([, t]) => t >= span[0] && t < span[1]).map(([w, t]) => [w, Math.round((t - span[0]) * 1000) / 1000]),
+      const props = {shot: sh.id, duration, size: s.size, words: words.filter(([, t]) => t >= span[0] && t < span[1]).map(([w, t]) => [w, Math.round((t - span[0]) * 1000) / 1000]),
         // A library scene plays at the pace that fills its line (its own length over the shot's) unless the shot sets one.
         ...(sh.library ? {scene: sh.library.scene, props: {...(paceFor(sh.library.scene, duration) ? {pace: paceFor(sh.library.scene, duration)} : {}), ...(sh.library.props ?? {})}} : {})};
       // A library scene renders through the kit's one composition (vp scenes setup --kit); its frames go to scenes/<scene>.
