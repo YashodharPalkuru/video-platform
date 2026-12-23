@@ -19,7 +19,7 @@ import {dirname, join, relative, sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {parse} from 'yaml';
 import {platformRoot} from '../scaffold/channel';
-import {KIT_PEERS, ownBin} from '../scaffold/scenes';
+import {KIT_PEERS, ownBin, THREE_D_DEV} from '../scaffold/scenes';
 
 export const RUNTIME_MARK = '.vp-runtime';
 /** Files ensureRuntime wrote, with their sha256: push skips them while they are unchanged (they are not the channel's). */
@@ -54,8 +54,8 @@ const clearLinks = (nm: string, src: string) => {
   const drop = (at: string, from: string) => {
     if (lstatSync(at).isSymbolicLink() || (existsSync(from) && !keepOwn(at, version(at), version(from)))) rmSync(at, {recursive: true, force: true});
   };
-  // The kit pins its own three.js: a version of those the platform does not have stays too.
-  const keepOwn = (at: string, own?: string, theirs?: string) => own !== theirs && Object.keys(KIT_PEERS).includes(relative(nm, at).split(sep).join('/'));
+  // The kit pins its own three.js, and the types that go with it: a version of those the platform does not have stays too.
+  const keepOwn = (at: string, own?: string, theirs?: string) => own !== theirs && relative(nm, at).split(sep).join('/') in {...KIT_PEERS, ...THREE_D_DEV};
   if (!existsSync(nm)) return;
   for (const e of readdirSync(nm)) {
     if (e.startsWith('.')) rmSync(join(nm, e), {recursive: true, force: true});
