@@ -194,9 +194,9 @@
     "poster": "previews/grid-chapter.jpg"
   },
   "review": {
-    "score": 7.5,
+    "score": 7.6,
     "areas": {
-      "finish": 7,
+      "finish": 7.5,
       "hero": 7.5,
       "composition": 8,
       "type": 8,
@@ -205,7 +205,7 @@
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-22",
+    "at": "2026-12-23",
     "notes": [
       "Strong type; frames are sparse: build a layered poster on the grid, not one number.",
       "Previews now set black-and-white photos on the grid (design-studio #116): a phone mast under the chapter title fills the right half; the Moon sits behind 384,400. Hero 5 to 7, composition 6 to 7.",
@@ -213,7 +213,8 @@
       "design-studio #152: a slow push, an accent pulse along the grid after the poster sets, Earths that pop in and a Moon that rings. Motion 6 to 7. Still: finish 6 (flat fills).",
       "design-studio #169: a fixed paper tooth and faint fibre over the flat inks, so the scenes read as printed. Finish 6 to 7.",
       "design-studio #219 (kit 0.22.27): big-number had a visible collision in its own demo (384,400 ran across the Moon; KM sat on the caption). The number is now sized to the room left of the picture and the unit clears the caption. This repairs what composition 8 already assumed, so no area moves. Still: finish and colour 7 (flat inks, one red).",
-      "design-studio #227 (kit 0.22.30): grid-chapter prints its photo in the page's two inks (ink on paper, contrast lifted so the sky is the paper, not a grey slab) and lands the signal red as a second ink overprinted on the picture's last two columns, the photo showing through. Hero 7 to 7.5, colour 7 to 7.5. Still: finish 7 (flat fills beyond the paper tooth), motion 7, big-number's Moon is a plain grey duotone."
+      "design-studio #227 (kit 0.22.30): grid-chapter prints its photo in the page's two inks (ink on paper, contrast lifted so the sky is the paper, not a grey slab) and lands the signal red as a second ink overprinted on the picture's last two columns, the photo showing through. Hero 7 to 7.5, colour 7 to 7.5. Still: finish 7 (flat fills beyond the paper tooth), motion 7, big-number's Moon is a plain grey duotone.",
+      "design-studio #239 (kit 0.22.36): the big-number picture is screened through a fine 45 degree halftone dot masked by its own tone, so it reads as printed ink rather than a smooth projected grey. Finish 7 to 7.5."
     ]
   }
 }
