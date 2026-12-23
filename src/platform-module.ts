@@ -7,7 +7,7 @@
  * modules table; CI and `npm test` fail if they are stale. See docs/contributing.md.
  *
  * From the manifest the platform derives: `vp <command>` routing and help (cli/vp.ts), studio panels
- * (cli/studio.ts), and the README table. Node-only (panels read files); config.ts stays zod-only so the channel
+ * (cli/studio/panels.ts), and the README table. Node-only (panels read files); config.ts stays zod-only so the channel
  * schema can load anywhere.
  */
 import type {StudioExtension} from './studio/extension';
