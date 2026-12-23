@@ -16,6 +16,7 @@ const count = (s: string | undefined, re: RegExp) => (s ? (s.match(re) ?? []).le
 export const CHAT_STEPS: ChatStep[] = [
   {id: 'topic', name: 'Topic', kind: 'you', done: (f, has) => has(f.brief), detail: (_f, read) => { const t = picked(read, 'topic')?.title; const title = (k: 'format' | 'style') => { try { return JSON.parse(read(k) ?? '').title as string | undefined; } catch { return undefined; } }; const fm = title('style') ?? title('format'); return t && fm ? `${t} · ${fm}` : t ?? fm; }},
   {id: 'facts', name: 'Facts', kind: 'auto', done: (f, has) => has(f.facts), detail: (_f, read) => { const n = count(read('facts'), /^\s*\d+[.)]/gm); return n ? `${n} sourced` : undefined; }},
+  {id: 'hook', name: 'Hook', kind: 'you', done: (f, has) => has(f.hook) || has(f.story), detail: (_f, read) => picked(read, 'hook')?.title},
   {id: 'story', name: 'Story', kind: 'you', done: (f, has) => has(f.story), detail: (_f, read) => picked(read, 'story')?.title},
   {id: 'shots', name: 'Shots', kind: 'you', done: (f, has) => has(f.shots), detail: (_f, read) => { try { return `${JSON.parse(read('shots') ?? '').shots.length} shots`; } catch { return undefined; } }},
   {id: 'voice', name: 'Voice', kind: 'you', done: (f, has) => has(f.voice) && has(f.times), detail: (_f, read) => picked(read, 'voice')?.title},
@@ -90,7 +91,7 @@ export const chatStepOf = (messages: {role: string; status?: string; round?: num
 
 /** What each step is made from. A step redone makes every step after it in this graph out of date. */
 export const STEP_FROM: Record<string, string[]> = {
-  topic: [], facts: ['topic'], story: ['facts'], shots: ['story'], voice: ['shots'], look: ['topic'],
+  topic: [], facts: ['topic'], hook: ['facts'], story: ['hook'], shots: ['story'], voice: ['shots'], look: ['topic'],
   music: ['story'], images: ['shots', 'look'], scenes: ['voice'], build: ['voice', 'images', 'music', 'scenes'], review: ['build'], audit: ['review'], publish: ['review'], shorts: ['build'],
 };
 /** Every step that depends on `id`, in rail order. */

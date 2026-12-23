@@ -17,6 +17,8 @@ export type StoryContext = {
   /** facts.md; undefined = the video has none. */
   facts?: string;
   brief?: string; format?: Format;
+  /** hook.md: the opening the owner picked. */
+  hook?: string;
   banned: string[];
   /** Transcripts of the channel's example videos: to learn from, never to copy. */
   examples: {name: string; text: string}[];
@@ -62,6 +64,11 @@ export const STORY_CHECKS: StoryCheck[] = [
     const missing = numbers(text, lang).filter((n) => n.value >= 10 && !known.some((k) => (n.kind === 'magnitude' ? inMagnitude(n.value, k) : year(n.value) && n.kind === 'digits' ? k === n.value : sameValue(n.value, k, 0.05))));
     return missing.length ? {fix: [...new Set(missing.map((n) => n.raw))].map((r) => `"${r}" is not in facts.md: find its source, or say it without the number`)} : {};
   }},
+  // The owner picked these words: the story has to start with them.
+  {id: 'hook', run: ({text, hook}) => {
+    const first = hook && sentences(spoken(hook))[0], start = bare(text).slice(0, 80).join(' ');
+    return first && !start.includes(bare(first).join(' ')) ? {fix: [`the story does not open with the hook the owner picked: "${clip(first)}"`]} : {};
+  }},
   {id: 'banned', run: ({text, banned}) => ({fix: banned.filter((b) => b.trim() && text.toLowerCase().includes(b.trim().toLowerCase())).map((b) => `the channel never says "${b}"`)})},
   // Learn the pattern of an example video, never its words.
   {id: 'copied', run: ({text, examples}) => {
@@ -103,6 +110,15 @@ export const STORY_CHECKS: StoryCheck[] = [
   {id: 'sentences', run: ({text}) => {
     const long = sentences(text).filter((s) => wordsOf(s).length > 30);
     return long.length ? {advice: [`${long.length} sentence${long.length > 1 ? 's are' : ' is'} over 30 words, hard to say in one breath: "${clip(long[0])}"`]} : {};
+  }},
+];
+
+/** A hook is a story's first words: the checks that make sense on them, and its length. */
+export const HOOK_CHECKS: StoryCheck[] = [
+  ...STORY_CHECKS.filter((k) => ['opening', 'numbers', 'banned', 'copied'].includes(k.id)),
+  {id: 'hook-length', run: (c) => {
+    const n = wordsOf(c.text).length, max = Math.round(perMinute(c) / 2);
+    return english(c.text) && n > max ? {fix: [`${n} words: a hook is at most 30 seconds, about ${max} words`]} : {};
   }},
 ];
 

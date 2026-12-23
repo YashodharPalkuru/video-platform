@@ -102,6 +102,8 @@ every rule.
 | `videos/<slug>/research.md` | Artifact | research |  |
 | `videos/<slug>/claims.json` | Artifact | claims |  |
 | `videos/<slug>/facts.md` | Artifact | facts |  |
+| `videos/<slug>/hook.md` | Artifact | hook | the opening words the owner picked |
+| `videos/<slug>/hook-contest.json` | Artifact | hook-contest | how the hooks did in the blind contest |
 | `videos/<slug>/story.md` | Artifact | story | the script |
 | `videos/<slug>/script.md` | Artifact | story | older name of the script |
 | `videos/<slug>/drafts/*` | Artifact | draft | key = file name |
