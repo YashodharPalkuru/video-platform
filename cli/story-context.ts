@@ -13,5 +13,5 @@ export const storyContext = (root: string, ch: Channel, slug: string): Omit<Stor
   const format = (() => { try { const id = JSON.parse(text(f.format) ?? '').id; return loadFormats(platformRoot()).find((x) => x.id === id)?.spec; } catch { return undefined; } })();
   // The channel's example videos: what they say, to catch words copied from them.
   const examples = (existsSync(join(root, 'style')) ? readdirSync(join(root, 'style')) : []).flatMap((id) => { const t = text(join('style', id, 'transcript.txt')); return t ? [{name: id, text: t}] : []; });
-  return {facts: text(f.facts), brief: text(f.brief), ...(format ? {format} : {}), banned: ch.factcheck.banned, examples};
+  return {facts: text(f.facts), brief: text(f.brief), hook: text(f.hook), ...(format ? {format} : {}), banned: ch.factcheck.banned, examples};
 };

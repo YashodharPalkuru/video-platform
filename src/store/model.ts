@@ -275,6 +275,8 @@ export const FILE_MAP: FileRule[] = [
   {pattern: 'videos/<slug>/research.md', item: 'Artifact', kind: 'research', note: ''},
   {pattern: 'videos/<slug>/claims.json', item: 'Artifact', kind: 'claims', note: ''},
   {pattern: 'videos/<slug>/facts.md', item: 'Artifact', kind: 'facts', note: ''},
+  {pattern: 'videos/<slug>/hook.md', item: 'Artifact', kind: 'hook', note: 'the opening words the owner picked'},
+  {pattern: 'videos/<slug>/hook-contest.json', item: 'Artifact', kind: 'hook-contest', note: 'how the hooks did in the blind contest'},
   {pattern: 'videos/<slug>/story.md', item: 'Artifact', kind: 'story', note: 'the script'},
   {pattern: 'videos/<slug>/script.md', item: 'Artifact', kind: 'story', note: 'older name of the script'},
   {pattern: 'videos/<slug>/drafts/*', item: 'Artifact', kind: 'draft', note: 'key = file name'},

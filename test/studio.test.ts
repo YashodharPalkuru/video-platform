@@ -81,10 +81,10 @@ test('step rail: done from files, the first missing step is now, review only on 
   const files = new Set([f.brief, f.facts, f.story]);
   const read = (k: string) => (k === 'picks' ? JSON.stringify({story: {title: 'Hotter than the metal'}}) : k === 'facts' ? '1. a\n2. b\n' : undefined);
   const v = stepViews(f, (p) => files.has(p), read);
-  assert.deepEqual(v.slice(0, 4).map((s) => s.state), ['done', 'done', 'done', 'now']);
+  assert.deepEqual(v.slice(0, 5).map((s) => s.state), ['done', 'done', 'done', 'done', 'now']);
   assert.equal(v[1].detail, '2 sourced');
-  assert.equal(v[2].detail, 'Hotter than the metal');
-  assert.ok(v.slice(4).every((s) => s.state === 'later'));
+  assert.equal(v[3].detail, 'Hotter than the metal');
+  assert.ok(v.slice(5).every((s) => s.state === 'later'));
   const shots = JSON.stringify({shots: [{id: '1', line: 'a', image: 'images/a.png'}, {id: '2', line: 'b', image: 'images/a.png', reveal: {image: 'images/b.png'}}]});
   const all = new Set([f.brief, f.facts, f.story, f.shots, f.voice, f.times, f.look, f.music, `${f.dir}/images/a.png`, f.draft]);
   const v2 = stepViews(f, (p) => all.has(p), (k) => (k === 'shots' ? shots : undefined));
@@ -244,7 +244,7 @@ test('soundtrack: its own step after the look; a soundtrack newer than the build
   const all = new Set([f.brief, f.facts, f.story, f.shots, f.voice, f.times, f.look]);
   const rail = (age?: (p: string) => number) => stepViews(f, (p) => all.has(p), (k) => (k === 'music' ? JSON.stringify({file: 'music/calm.mp3', title: 'Calm piano'}) : undefined), age);
   const a = rail();
-  assert.deepEqual(a.map((s) => s.id).slice(5, 8), ['look', 'music', 'images']);
+  assert.deepEqual(a.map((s) => s.id).slice(6, 9), ['look', 'music', 'images']);
   assert.equal(a.find((s) => s.id === 'music')!.name, 'Soundtrack');
   assert.equal(a.find((s) => s.id === 'music')!.state, 'now');
   all.add(f.music); all.add(f.draft);
@@ -300,7 +300,7 @@ test('3D step: hidden unless the channel has a Remotion project; done when every
   assert.ok(!downstreamOf('voice').includes('scenes'));
   assert.ok(downstreamOf('voice', {scenes: true}).includes('scenes'));
   const on = rail({images: {title: 'ok'}}, {scenes: true});
-  assert.deepEqual(on.map((s) => s.id).slice(7, 10), ['images', 'scenes', 'build']);
+  assert.deepEqual(on.map((s) => s.id).slice(8, 11), ['images', 'scenes', 'build']);
   assert.equal(on.find((s) => s.id === 'scenes')!.state, 'now');
   assert.equal(on.find((s) => s.id === 'scenes')!.detail, '0 of 1 scene rendered');
   all.add(`${f.dir}/scenes/spin`);
