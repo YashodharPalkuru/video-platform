@@ -18,6 +18,7 @@ import {redoAfter} from '../../../src/explainer/progress';
 import {go, href, useRoute} from '../route';
 import {PanelSheet} from '../parts/Panel';
 import {ImagesBoard} from '../parts/ImagesBoard';
+import {VideoTemplateBox} from '../parts/Decides';
 import {ShotStylePicks} from '../parts/StylePicks';
 import type {PanelRef} from '../../../src/studio/api-types';
 
@@ -573,6 +574,7 @@ function logTail(j: ToolJob) {
 function StepPanel({v, channel, slug, step, file, zoom, onClose, onKeep, onRedo, onVoice, onBoard, act, comment, openPanel}: {v: VideoView; channel: string; slug: string; step: string; file: (p: string) => string;
   zoom: (u: string) => void; onClose: () => void; onKeep: () => Promise<void>; onRedo: () => Promise<void>; onVoice: () => Promise<void>; onBoard: () => void;
   act: (f: () => Promise<unknown>) => Promise<void>; comment: (t: string) => void; openPanel: (p: PanelRef) => void}) {
+  const {toast} = useStudio();
   const [d, setD] = useState<StepDetail | null>(null);
   const [ask, setAsk] = useState(false);
   const [compare, setCompare] = useState(false);
@@ -623,6 +625,7 @@ function StepPanel({v, channel, slug, step, file, zoom, onClose, onKeep, onRedo,
           {step === 'images' ? <button className="btn inv" onClick={onBoard}>Review the images, shot by shot</button> : null}
           {d.images?.length ? <div className="thumbs">{d.images.map((p) => <button key={p} className="pic" aria-label={`Open ${p}`} onClick={() => zoom(file(p))}><img src={file(p)} alt="" loading="lazy" /></button>)}</div> : null}
         </div>
+        {step === 'topic' ? <VideoTemplateBox key={slug} channel={channel} slug={slug} updated={v.updated} toast={toast} onSaved={() => void act(async () => undefined)} /> : null}
         <div className="field"><span className="mono sm">Earlier versions</span>
           {d.versions.length ? <ul className="versions">{d.versions.slice().reverse().map((x, k) => <li key={k}><s>{x.title}</s><span>{new Date(x.at).toLocaleString()}</span></li>)}</ul> : <span className="muted" style={{fontSize: 13}}>None yet</span>}
         </div>

@@ -18,7 +18,10 @@ import {markAgent} from '../src/agents/lineage';
 import {AGENT_RUN_ENV} from '../src/studio/onboard';
 import {agentRunModel} from '../src/agents/setup';
 import type {ChatMessage, ChatState, RunTool} from '../src/studio/api-types';
-import {directorPrompt, parseDirector} from '../src/studio/director';
+import {directorPrompt, parseDirector, templateDecisions} from '../src/studio/director';
+import {platformLibrary} from '../src/library/library';
+import {readChoices, stylesFor} from '../src/templates/choices';
+import {TEMPLATE_FILE} from '../src/templates/templates';
 import {harnessAttach} from './harness-attach';
 import {writeJson} from '../src/studio/json';
 import {episodesOf, readSeries, readVideoSeries, SERIES_DIR} from '../src/series/series';
@@ -230,9 +233,10 @@ export class StudioChat {
     const h = c.ch.explainer.harness;
     const tools = h?.lead ? harnessAttach({cmd: h.cmd, engine: ag.id, slug: c.slug, root: c.root, store: h.store}) : undefined;
     if (tools && !tools.ok) this.update(c, reply.id, (m) => { m.trail = [...(m.trail ?? []), `Harness tools not added: ${tools.why}`]; });
+    const tplF = join(vdir, TEMPLATE_FILE), tpl = existsSync(tplF) ? readFileSync(tplF, 'utf8') : undefined;
     const prompt = directorPrompt({slug: c.slug, videosDir: c.ch.paths.videos, outDir: c.ch.paths.out, platform: this.d.platform, vp: this.d.vp, text, about,
-      first: !s.session, now, timeZone, files, rail: this.d.rail?.(c), series: s.session ? undefined : seriesOf(c), harness: c.ch.explainer.harness?.steps, harnessTools: !!tools?.ok, style: c.ch.explainer.style,
-      ...(!s.session && existsSync(join(vdir, 'template.md')) ? {template: `${c.ch.paths.videos}/${c.slug}/template.md`} : {})});
+      first: !s.session, now, timeZone, files, rail: this.d.rail?.(c), series: s.session ? undefined : seriesOf(c), harness: c.ch.explainer.harness?.steps, harnessTools: !!tools?.ok, style: stylesFor(c.ch.explainer.style, tpl),
+      ...(!s.session && tpl !== undefined ? {template: `${c.ch.paths.videos}/${c.slug}/${TEMPLATE_FILE}`, decided: templateDecisions(readChoices(tpl), platformLibrary(this.d.platform))} : {})});
     const model = ag.id === 'claude' ? process.env.STUDIO_CLAUDE_MODEL || ref.model : ref.model;
     const live = caps.liveMessages;
     const args = ag.args({prompt, addDirs: [this.d.platform], promptsFlag: !!cl.promptsFlag, resume: s.session, model, stdin: live, network: true, ...(tools?.ok ? {mcp: tools.mcp} : {})});

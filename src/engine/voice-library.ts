@@ -5,8 +5,13 @@
  * Other providers (google, azure, sarvam, espeak) stay available via storyboard.voice or --provider.
  */
 import {existsSync, readFileSync} from 'node:fs';
+import {homedir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+
+export const VOICE_ID = /^[A-Za-z0-9]{10,40}$/;
+/** Where a voice's own sample is kept on this computer (downloaded once by `vp voices preview`). */
+export const previewFile = (id: string) => join(process.env.VP_VOICE_PREVIEWS ?? join(homedir(), '.cache', 'video-platform', 'voice-previews'), `${id}.mp3`);
 
 export type LibraryVoice = {name: string; voice_id: string; tagline?: string; note?: string; provider?: string};
 export type VoiceLibrary = {provider: string; voices: Record<string, LibraryVoice[]>};

@@ -6,6 +6,8 @@ import type {StepView} from '../explainer/progress';
 import type {HarnessStep} from '../explainer/harness-step';
 import type {Style} from '../styles/spec';
 import type {StyleAudit} from '../styles/audit';
+import type {Choices, Library} from '../templates/choices';
+export type {ChoiceKey, Choices, Library} from '../templates/choices';
 export type {StepView} from '../explainer/progress';
 
 /** One option on a pick card. Paths are relative to the video folder. */
@@ -178,8 +180,15 @@ export type StorageInfo = {
   here: {free: number; size: number} | null;
   videos: {channel: string; channelName: string; slug: string; title: string; published: boolean; busy: boolean; here: number; archived?: {dir: string; at: string; files: number; bytes: number}; job?: string}[];
 };
-/** Templates (workspace level, templates/<id>/template.md). */
-export type TemplateSummary = {id: string; title: string; summary: string; updated: number; previews: string[]; from?: string};
+/** Templates (workspace level, templates/<id>/template.md). choices: what it decides; shipped: the platform's own, read-only. */
+export type TemplateSummary = {id: string; title: string; summary: string; updated: number; previews: string[]; choices: Choices; shipped?: boolean; from?: string;
+  /** No previews of its own: its style's poster stands in. */ poster?: {style: string; file: string}};
+/** A voice a template or a channel can name. */
+export type LibraryVoice = {id: string; name: string; from: 'narrator' | 'channel' | 'catalogue'; lang?: string; about?: string};
+/** A format as the Library page shows it. */
+export type FormatCard = {id: string; title: string; summary: string; length: [number, number]; wpm: [number, number]; sections: {name: string; share: number}[]};
+/** What a template can pick from (GET /api/library, /api/channels/<id>/library adds the channel's voices). */
+export type LibraryView = Library & {voices: LibraryVoice[]};
 export type Template = TemplateSummary & {text: string};
 /** Styles (platform library, templates/styles/<id>/): the studio's Styles gallery. Read-only. */
 export type StyleSummary = {id: string; title: string; summary: string; family?: string; bestFor: string[]; needs: string[]; uses: ('video' | 'scene' | 'title')[];
@@ -191,6 +200,8 @@ export type StyleDetail = StyleSummary & {spec: Style; text: string; clips: stri
 /** The Shots step's style picks. `style` on a shot = a guest; absent = the video's own. `channel`: one of the channel's guests; `images`: it needs painted pictures. */
 export type ShotStyles = {base: {id: string; title: string}; shots: {id: string; n: number; line: string; style?: string}[];
   styles: {id: string; title: string; bestFor: string[]; channel: boolean; images: boolean}[]; problems: string[]; advice: string[]; /** Saved, but the lead could not start. */ warning?: string};
+/** What a video's template decided for it (GET/PUT …/videos/<slug>/template). */
+export type VideoTemplate = {id: string; title: string; choices: Choices};
 /** POST /api/styles/suggest {topic}: base styles ranked, the top ones with a reason; guest styles that fit a part of it. */
 export type StyleSuggestions = {base: {id: string; score: number; why: string}[]; guests: {id: string; need: string; why: string}[]};
 

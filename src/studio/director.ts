@@ -4,6 +4,7 @@
  * publish card). Pure functions (tested); the process is cli/studio-chat.ts.
  */
 import {RUN_TOOLS, type ChatBlock, type PickOption} from './api-types';
+import {choiceTitles, NO_MUSIC, type Choices, type Library} from '../templates/choices';
 import {HARNESS_TOOLS_RULE, harnessRule, isHarnessStep} from '../explainer/harness-step';
 
 export type DirectorInput = {slug: string; videosDir: string; outDir: string; platform: string; vp: string; text: string; first: boolean; about?: string; now: string; timeZone?: string; files: string[]; rail?: string;
@@ -11,6 +12,8 @@ export type DirectorInput = {slug: string; videosDir: string; outDir: string; pl
   series?: {id: string; title: string; episode?: number; bible: string; episodes: string[]};
   /** The video was started from a template: its copy (videos/<slug>/template.md) is the recipe. */
   template?: string;
+  /** What that template decides, in words, and the lines that say how to carry it out (templateDecisions). */
+  decided?: string[];
   /** The channel's styles (channel.yaml explainer.style): what a video starts in and which guests its shots may borrow. */
   style?: {main?: string; guests: string[]};
   /** Steps the harness runs (channel.yaml explainer.harness.steps); absent = none. */
@@ -29,7 +32,7 @@ export const directorPrompt = (i: DirectorInput) => {
     `Run the tools as: ${i.vp} explainer <command> ${i.slug} (and ${i.vp} explainer --help). Renders land in ${i.outDir}/${i.slug}/.`,
     `Files already in ${dir}/: ${i.files.join(', ') || 'none (a new video)'}. Continue from the first step that is not done.${i.rail ? ` The studio's rail: ${i.rail}` : ''}`,
     ...(i.series ? [seriesRule(i.series)] : []),
-    ...(i.template ? [templateRule(i.template)] : []),
+    ...(i.template ? [templateRule(i.template, i.decided)] : []),
     ...(i.style?.main || i.style?.guests.length ? [styleRule(i.style, `${i.vp} explainer style ${i.slug}`)] : []),
     'Write to the owner in plain words: never internal ids (scene or shot ids, file or component names); say what the picture shows.',
     'Work until you need the owner, then stop with one short message and, when it is a choice, one pick block. Do the "auto" steps without asking.',
@@ -44,9 +47,21 @@ export const directorPrompt = (i: DirectorInput) => {
   ].join('\n\n');
 };
 
-/** A video made from a template follows it: format, look, voice, music, pacing, structure and rules. */
-export const templateRule = (file: string) =>
-  `This video follows the template in ${file}: read it before the topic step. Use its format, look, voice, music, pacing, structure and rules unless the owner asks otherwise, and offer its choices first in each pick. A series bible, when there is one, wins where the two differ.`;
+/** A video made from a template follows it: what its header decides is taken without a card, the rest guides the work. */
+export const templateRule = (file: string, decided: string[] = []) =>
+  `This video follows the template in ${file}: read it before the topic step. Use its format, look, voice, music, pacing, structure and rules unless the owner asks otherwise. ${decided.length
+    ? `The owner started from it so that you do not stop for these; they are decided, never offer a card or ask about them:\n${decided.map((x) => `- ${x}`).join('\n')}\nEverything else that is a taste choice (topic, story, shots, review) stays the owner's pick. When the owner wants one of the decided things different in this video, run \`explainer template <slug> --set style=<id>\` (format, style, guests, host, voice, music): it changes this video only.`
+    : 'Offer its choices first in each pick.'} A series bible, when there is one, wins where the two differ.`;
+
+/** What each decision means for the lead's work: one line per choice, for templateRule. */
+export const templateDecisions = (c: Choices, lib: Library): string[] => choiceTitles(c, lib).map(({key, name, title}) => {
+  const say = `${name}: ${title}`;
+  if (key === 'format' || key === 'style') return `${say} (${c[key]}). The studio is setting it up; its rules land in ${key}.md.`;
+  if (key === 'guests') return `${say}. A single shot may borrow ${c.guests!.length ? 'one of these' : 'any style that fits it'}: choose yourself.`;
+  if (key === 'voice') return `${say} (${c.voice!.id}). Making it costs money, so when the shots are picked offer one voice card with this voice ("voice": "${c.voice!.id}") and the free draft voice, and no other voices.`;
+  if (key === 'music') return c.music === NO_MUSIC ? `${say}. The studio has turned the soundtrack off.` : `${say}. Choose the track in the channel's library that fits this best, set it (explainer music <slug> --use <file>) and say which in one line. Only when nothing there fits, offer a card.`;
+  return `${say}.`;
+});
 
 /** The channel's own styles win over the suggester; the owner, the video's own style, a template or a series win over them. */
 export const styleRule = (s: {main?: string; guests: string[]}, cmd: string) =>

@@ -1063,3 +1063,31 @@ table.models-t tbody tr { cursor: default; }
 @media (max-width: 767px) { .start .picks { flex-direction: column; align-items: stretch; } .start .pair { display: grid; grid-template-columns: 84px minmax(0, 1fr); } }
 /* A notice about the studio itself (updated, stopped, disk full) stays in view on a long chat. */
 .offline { position: sticky; top: var(--toph, 0px); z-index: 9; }
+
+/* What a template decides: one line per choice, changeable in place (parts/Decides.tsx). */
+.decides { display: flex; flex-direction: column; }
+.decides-row { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.decides-row:last-child { border-bottom: 0; }
+.decides-row > div { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; min-width: 0; }
+.decides-row > div > .muted { font-size: 13px; line-height: 1.4; }
+.decides-row .pill { max-width: 100%; }
+.decides-more { border: 0; margin: 0; padding: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; min-width: 0; }
+.decides-more legend { font-size: 13px; padding: 0 0 8px; }
+.decides-more label { display: flex; align-items: center; gap: 6px; flex: 0 0 180px; }
+.decides-more .input { flex: 1 1 240px; }
+@media (min-width: 900px) { .decides.wide { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; align-items: start; } .decides.wide .decides-more { grid-column: 1 / -1; } }
+.panel.tight { padding: 20px 24px; gap: 8px; }
+.tpl-pics img.one { grid-column: 1 / -1; }
+.tpl-has { margin: 4px 0 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.tpl-has > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.tpl-has dd { margin: 0; }
+.lib-tabs { display: flex; gap: 20px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.lib-tabs a { padding: 10px 0; text-decoration: none; color: var(--ink2); border-bottom: 2px solid transparent; white-space: nowrap; }
+.lib-tabs a[aria-current] { color: var(--ink); border-bottom-color: var(--ink); }
+.fmt-parts { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.fmt-parts li { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.fmt-bar { height: 6px; border-radius: 3px; background: var(--sf2); overflow: hidden; }
+.fmt-bar i { display: block; height: 100%; max-width: 100%; background: var(--ink); }
+.btn.ghost[aria-pressed="true"] { background: var(--sf2); }
+/* A long job name on a phone: the dot says it; the name is in its title. */
+@media (max-width: 479px) { .top-r > .pill-btn.busy .lbl { display: none; } }

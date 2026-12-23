@@ -23,6 +23,25 @@ differ from the others in its story, not its look: `test/styles.test.ts` fails w
 (`formatLikeness` in `src/styles/spec.ts`, 0.6 at most). Test for a new idea: when the script would not change, it is a
 style, not a format.
 
+### Templates decide at the start
+
+A template (`templates/<id>/template.md` in the workspace; the platform ships some in `templates/videos/<id>/`) names one
+entry from each library in its header. What it names is taken for every video made from it, and nobody is asked again:
+
+| Line | Picks from | Left out |
+|---|---|---|
+| `format`, `style`, `host` | The library entry's id | Asked per video |
+| `guests` | Style ids, or `all` | Every style may be a guest |
+| `voice` | A voice's id, then its name | The channel's narrator, else asked |
+| `music` | One line on the mood, or `none` | Asked per video |
+
+- A video keeps its own copy, `videos/<slug>/template.md`. A change for one video (New video, the Topic step, or
+  `vp explainer template <slug> --set style=<id>`) lands there and never in the template. The video wins over the
+  template, the template over the channel.
+- `picks.json` says who decided: `"by": "template:<id>"` or `"by": "channel"`; no `by` = the owner.
+- Paid work (the voice, a new music track) still waits for the owner's click.
+- A new kind of choice is one entry in `CHOICES` (`src/templates/choices.ts`).
+
 ## Shot intents
 A format says what each shot is for; a style says how its medium shows that. The shared words are in
 `src/styles/intents.ts`:
@@ -185,7 +204,7 @@ first while `guestProblems` stays clean, with shot lengths estimated from the wo
 
 - `vp explainer style <slug> --suggest`: for a video (its brief, picked topic and shots.json if there is one).
 - `vp styles` lists the library by shelf; `vp styles suggest "<what the video is about>"` works without a video.
-- Studio › **Styles** (next to Templates): cards on shelves, each with its 5 s loop (plays when on screen, muted) or
+- Studio › **Library** › Styles (next to Formats, Hosts and Voices): cards on shelves, each with its 5 s loop (plays when on screen, muted) or
   the palette until a preview exists, "Best for", and chips for Whole video / Guest scene / Titles and Needs images.
   "What's your video about?" marks the best base styles and good guests with the reason. A style's page shows its
   essence, camera table, transitions, bridges, signatures, sound, pitfalls and style.md. Read-only.

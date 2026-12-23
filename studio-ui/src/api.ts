@@ -1,7 +1,7 @@
 /** Typed client for the vp studio server (cli/studio.ts). Every write sends x-vp-studio, which the server requires. */
 import type {PanelView} from '../../src/studio/extension';
 import type {Idea, ScoutRun} from '../../src/ideas/ideas';
-import type {AiKeyInfo, ImagesBoard, SeriesSummary, StorageInfo, StyleDetail, StyleSuggestions, ShotStyles, StyleSummary, Template, TemplateSummary, VideoName} from '../../src/studio/api-types';
+import type {AiKeyInfo, ImagesBoard, SeriesSummary, StorageInfo, StyleDetail, StyleSuggestions, ShotStyles, StyleSummary, Template, FormatCard, LibraryView, VideoTemplate, TemplateSummary, VideoName} from '../../src/studio/api-types';
 import type {ChannelDraft, PanelRef, Analytics, ChannelProfile, ChannelSettings, ChatState, KeyStatus, Models, NewChannel, RemoteInfo, SetupInfo, StepDetail, ToolJob, VideoView, WorkspaceInfo, StudioInfo} from '../../src/studio/api-types';
 
 import type {LiveVideo, ReleaseRow, Thread, TodoItem, Chapter, VideoEdits, Reach, ToDo, ToDoSection, Suggestions, Suggestion} from '../../src/youtube/manage';
@@ -39,6 +39,11 @@ const v = (ch: string, slug: string) => `${c(ch)}/videos/${enc(slug)}`;
 export const api = {
   workspace: () => call<WorkspaceInfo>('GET', '/api/workspace'),
   studio: () => call<StudioInfo>('GET', '/api/studio'),
+  library: (ch?: string) => call<LibraryView>('GET', `/api/library${ch ? `?channel=${encodeURIComponent(ch)}` : ''}`),
+  formats: () => call<{formats: FormatCard[]}>('GET', '/api/library/formats'),
+  voiceFile: (ch: string, id: string) => `/api/channels/${encodeURIComponent(ch)}/voice/${encodeURIComponent(id)}`,
+  videoTemplate: (ch: string, slug: string) => call<{template: VideoTemplate | null}>('GET', `/api/channels/${encodeURIComponent(ch)}/videos/${encodeURIComponent(slug)}/template`),
+  setVideoTemplate: (ch: string, slug: string, choices: Record<string, string | null>) => call<{template: VideoTemplate | null}>('PUT', `/api/channels/${encodeURIComponent(ch)}/videos/${encodeURIComponent(slug)}/template`, {choices}),
   templates: () => call<{templates: TemplateSummary[]}>('GET', '/api/templates'),
   template: (id: string) => call<Template>('GET', `/api/templates/${encodeURIComponent(id)}`),
   saveTemplate: (id: string, text: string) => call<Template>('PUT', `/api/templates/${encodeURIComponent(id)}`, {text}),
@@ -90,7 +95,7 @@ export const api = {
   scoutIdeas: (ch: string) => call<IdeasView>('POST', `${c(ch)}/ideas/scout`, {}),
   ideaAction: (ch: string, id: string, action: 'save' | 'unsave' | 'drop' | 'restore', reason?: string) => call<IdeasView>('POST', `${c(ch)}/ideas/${enc(id)}`, {action, ...(reason ? {reason} : {})}),
   talkIdea: (ch: string, id: string, text: string) => call<{reply: string; changed: boolean; idea: IdeaView}>('POST', `${c(ch)}/ideas/${enc(id)}/talk`, {text}),
-  newVideo: (ch: string, text: string, instructions?: string, name?: {title: string; slug: string; series?: string; episode?: number; template?: string; style?: string; idea?: string; lead?: string}) => call<{slug: string; warning?: string}>('POST', `${c(ch)}/videos`, {text, instructions, ...name, tz: tz()}),
+  newVideo: (ch: string, text: string, instructions?: string, name?: {title: string; slug: string; series?: string; episode?: number; template?: string; choices?: Record<string, string | null>; style?: string; idea?: string; lead?: string}) => call<{slug: string; warning?: string}>('POST', `${c(ch)}/videos`, {text, instructions, ...name, tz: tz()}),
   nameVideo: (ch: string, text: string, instructions?: string, series?: string) => call<VideoName>('POST', `${c(ch)}/video-name`, {text, instructions, series}),
   series: (ch: string) => call<{series: SeriesSummary[]}>('GET', `${c(ch)}/series`),
   newSeries: (ch: string, title: string) => call<SeriesSummary>('POST', `${c(ch)}/series`, {title}),

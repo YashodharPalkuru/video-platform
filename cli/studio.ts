@@ -30,7 +30,7 @@ import {parseModelRef, type AgentId} from '../src/agents';
 import {keyStatus, readModels, readProfile, setChannelKey, writeModels, writeProfile, KEY_CATALOGUE} from '../src/studio/profile';
 import {ChannelAnswers, platformPins, renderChannel, suggestedDir, writeChannel} from '../src/scaffold/channel';
 import type {ImagesBoard, BoardLayer, BoardShot} from '../src/studio/api-types';
-import type {ChannelProfile, ChatBlock, Models, NewChannel, PickOption, VideoSummary, VideoView, StepDetail, RunTool} from '../src/studio/api-types';
+import type {ChannelProfile, ChatBlock, Models, NewChannel, PickOption, TemplateSummary, VideoSummary, VideoView, StepDetail, RunTool} from '../src/studio/api-types';
 import {listVideos, loadChannelAt, safePath, videoTitle} from '../src/studio/channels';
 import {namePrompt, readName, slugify, SLUG_RE, uniqueSlug} from '../src/studio/naming';
 import {createSeries, episodesOf, listSeries, nextEpisode, readSeries, readDone, readDropped, readVideoSeries, setDone, setDropped, setVideoSeries} from '../src/series/series';
@@ -46,7 +46,10 @@ import {writeJson} from '../src/studio/json';
 import {channelAnalytics} from '../src/studio/analytics';
 import {StudioChat, type Ctx} from './studio-chat';
 import {archiveNote, drives, freeSpace, planArchive} from '../src/archive/archive';
-import {copyPreviews, draftFromExamplePrompt, draftFromVideoPrompt, talkPrompt, templateFrom, type TalkMsg, listTemplates, markdownOnly, readTemplate, saveTemplate, templateFile, templateId, useTemplate, videoMaterial, videoTemplate} from '../src/templates/templates';
+import {changeForVideo, copyPreviews, draftFromExamplePrompt, draftFromVideoPrompt, talkPrompt, templateFrom, type TalkMsg, listTemplates, TEMPLATE_FILE, markdownOnly, readTemplate, saveTemplate, templateFile, templateId, useTemplate, videoMaterial, videoTemplate} from '../src/templates/templates';
+import {choiceProblems, choicesFrom, choiceTitles, decides, readChoices, stylesFor, type Choices} from '../src/templates/choices';
+import {previewFile, VOICE_ID} from '../src/engine/voice-library';
+import {formatCards, libraryVoices, platformLibrary} from '../src/library/library';
 import {bibleFile} from '../src/series/series';
 import {readConfig as readStudioConfig, setArchive} from '../src/studio/workspaces';
 import {Tools, type Resumed} from './studio-tools';
@@ -417,6 +420,17 @@ const serveFile = (req: IncomingMessage, res: ServerResponse, file: string) => {
 };
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
+/** A template names only what the libraries have: a wrong name is caught when it is saved, not when a video starts. */
+const checkChoices = (text: string) => { const bad = choiceProblems(readChoices(text), platformLibrary(PLATFORM)); if (bad.length) throw new HttpError(400, bad.join('; ')); };
+/** A template without pictures of its own shows its style's poster. */
+const withPoster = <T extends TemplateSummary>(t: T): T => {
+  const file = t.previews.length || !t.choices.style ? undefined : styleSpecs().get(styleIdOf(t.choices.style))?.preview?.poster;
+  return file ? {...t, poster: {style: styleIdOf(t.choices.style!), file}} : t;
+};
+/** A video's copy of its template, if it has one. */
+const templateText = (vdir: string) => { try { return readFileSync(join(vdir, TEMPLATE_FILE), 'utf8'); } catch { return undefined; } };
+/** Sets up what a video's template decides (format, style, no music), in one job so they never race. */
+const applyTemplate = (c: Ctx) => tools.start({...c, label: "Set up the template's format and style", args: ['explainer', 'template', c.slug, '--apply']});
 const styleSpecs = () => new Map(loadStylesLenient(PLATFORM).styles.filter((x) => !x.problems.length).map((x) => [x.id, x.spec]));
 /** The Shots step's style picks for a video; `changes` shows what they would do before anything is written. */
 const shotStyles = (c: Ctx, changes?: ShotStyleChanges) => {
@@ -430,7 +444,7 @@ const shotStyles = (c: Ctx, changes?: ShotStyleChanges) => {
   let r: ReturnType<typeof applyShotStyles>;
   try { r = applyShotStyles(list.shots, base, changes ?? {}, styles); } catch (e) { throw new HttpError(400, (e as Error).message); }
   const fmt = readJson(at(c.root, f.format)) ?? undefined, times = (readJson(at(c.root, f.times)) ?? []) as [string, number, number][];
-  return {view: shotStylesView({shots: r.shots as never, base, styles: [...styles.values()], channel: c.ch.explainer.style, noKit: kitMissing(scenesDir(c.root, c.ch)), ...(fmt?.guests ? {format: fmt} : {}), times: new Map(times.map(([id, a, b]) => [id, [a, b] as const]))}),
+  return {view: shotStylesView({shots: r.shots as never, base, styles: [...styles.values()], channel: stylesFor(c.ch.explainer.style, templateText(at(c.root, files(c.root, c.ch, c.slug).dir))), noKit: kitMissing(scenesDir(c.root, c.ch)), ...(fmt?.guests ? {format: fmt} : {}), times: new Map(times.map(([id, a, b]) => [id, [a, b] as const]))}),
     base, styles, changed: r.changed, file: at(c.root, f.shots), list: {...list, shots: r.shots}};
 };
 /** A style as the gallery lists it (StyleSummary in api-types). */
@@ -870,14 +884,21 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
     });
   }
   if (parts[1] === 'remote' && req.method === 'GET') return send(res, 200, remoteView(client.remote));
+  // The libraries a template picks from; with a channel, its own voices come first.
+  if (parts[1] === 'library' && parts[2] === 'formats' && req.method === 'GET') return send(res, 200, {formats: formatCards(PLATFORM)});
+  if (parts[1] === 'library' && !parts[2] && req.method === 'GET') {
+    const c = url.searchParams.get('channel');
+    const {root, ch} = c ? channelById(c) : {root: WS_DIR, ch: {}};
+    return send(res, 200, {...platformLibrary(PLATFORM), voices: libraryVoices(root, ch)});
+  }
   // Templates (workspace level): list, read, save, new; Claude drafts one from words, a style guide, another template, or a finished video.
   if (parts[1] === 'templates') {
     const id = parts[2];
-    if (!id && req.method === 'GET') return send(res, 200, {templates: listTemplates(WS_DIR)});
+    if (!id && req.method === 'GET') return send(res, 200, {templates: listTemplates(WS_DIR, PLATFORM).map(withPoster)});
     const SKILL = join(PLATFORM, 'skills', 'video-template', 'SKILL.md');
     const baseOf = (b: Record<string, unknown>) => {
       const base: {label: string; text: string}[] = [];
-      if (typeof b.template === 'string' && b.template) { const t = readTemplate(WS_DIR, b.template); if (t) base.push({label: `the template "${t.title}"`, text: t.text}); }
+      if (typeof b.template === 'string' && b.template) { const t = readTemplate(WS_DIR, b.template, PLATFORM); if (t) base.push({label: `the template "${t.title}"`, text: t.text}); }
       if (typeof b.style === 'string' && typeof b.channel === 'string') {
         const {root} = channelById(b.channel);
         const f = join(root, 'style', b.style.replace(/[^\w.-]/g, ''), 'style.md');
@@ -926,6 +947,7 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       const b = await readBody(req);
       const text = typeof b.text === 'string' ? b.text.trim() : '';
       if (!text) throw new HttpError(400, 'the template is empty');
+      checkChoices(text);
       const title = text.match(/^title:\s*(.+)$/m)?.[1]?.replace(/^["']|["']$/g, '') ?? text.match(/^#\s+(.+)$/m)?.[1] ?? 'Template';
       const nid = templateId(WS_DIR, title);
       saveTemplate(WS_DIR, nid, text);
@@ -933,16 +955,18 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       return send(res, 200, readTemplate(WS_DIR, nid));
     }
     if (id && parts[3] === 'file' && req.method === 'GET') {
-      let f: string; try { f = templateFile(WS_DIR, id, url.searchParams.get('p') ?? ''); } catch (e) { throw new HttpError(400, (e as Error).message); }
+      let f: string; try { f = templateFile(WS_DIR, id, url.searchParams.get('p') ?? '', PLATFORM); } catch (e) { throw new HttpError(400, (e as Error).message); }
       if (!existsSync(f)) throw new HttpError(404, 'no such preview');
       return serveFile(req, res, f);
     }
-    if (id && !parts[3] && req.method === 'GET') { const t = readTemplate(WS_DIR, id); if (!t) throw new HttpError(404, `no template ${id}`); return send(res, 200, t); }
+    if (id && !parts[3] && req.method === 'GET') { const t = readTemplate(WS_DIR, id, PLATFORM); if (!t) throw new HttpError(404, `no template ${id}`); return send(res, 200, t); }
     if (id && !parts[3] && req.method === 'PUT') {
       if (client.remote) throw new HttpError(403, 'templates are edited on the studio computer');
-      if (!readTemplate(WS_DIR, id)) throw new HttpError(404, `no template ${id}`);
+      // One of the platform's templates, edited: saved as this workspace's own, which wins from then on.
+      if (!readTemplate(WS_DIR, id, PLATFORM)) throw new HttpError(404, `no template ${id}`);
       const b = await readBody(req);
       if (typeof b.text !== 'string' || !b.text.trim()) throw new HttpError(400, 'the template is empty');
+      checkChoices(b.text);
       saveTemplate(WS_DIR, id, b.text);
       return send(res, 200, readTemplate(WS_DIR, id));
     }
@@ -1276,6 +1300,12 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       const wanted = typeof b.style === 'string' && b.style ? (b.style === 'suggest' ? undefined : styleIdOf(b.style)) : b.template ? undefined : ch.explainer.style?.main && styleIdOf(ch.explainer.style.main);
       const styleSpec = wanted ? styleSpecs().get(wanted) : undefined;
       if (b.style && wanted && !styleSpec?.uses.includes('video')) throw new HttpError(400, styleSpec ? `${styleSpec.title} is made for single shots, not a whole video` : `no style ${wanted}`);
+      const tpl = typeof b.template === 'string' && b.template ? readTemplate(WS_DIR, b.template, PLATFORM) : null;
+      if (b.template && !tpl) throw new HttpError(404, `no template ${b.template}`);
+      // What the owner changed for this one video. The Style pick is one of them when the template decides things.
+      const changed = {...(tpl && decides(tpl.choices) && b.style ? {style: wanted} : {}), ...choicesFrom(b.choices)};
+      const bad = tpl ? choiceProblems({...tpl.choices, ...changed} as Choices, platformLibrary(PLATFORM)) : [];
+      if (bad.length) throw new HttpError(400, bad.join('; '));
       const title = (typeof b.title === 'string' && b.title.trim() ? b.title : text).replace(/\s+/g, ' ').trim().slice(0, 120);
       const sr = typeof b.series === 'string' && b.series ? readSeries(root, b.series) : null;
       if (b.series && !sr) throw new HttpError(404, `no series ${b.series}`);
@@ -1285,7 +1315,12 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       if (!SLUG.test(slug)) throw new HttpError(400, 'bad slug');
       const vdir = join(root, ch.paths.videos, slug);
       mkdirSync(vdir, {recursive: true});
-      if (typeof b.template === 'string' && b.template) { try { useTemplate(WS_DIR, b.template, vdir); } catch (e) { throw new HttpError(404, (e as Error).message); } }
+      let decided: Choices = {};
+      if (tpl) {
+        const main = ch.explainer.style?.main && styleIdOf(ch.explainer.style.main), v = ch.explainer.voice;
+        const defaults: Choices = {...(main ? {style: main} : {}), ...(v ? {voice: {id: v.id, ...(v.name ? {name: v.name} : {})}} : {})};
+        decided = useTemplate(WS_DIR, tpl.id, vdir, {platform: PLATFORM, lib: platformLibrary(PLATFORM), defaults, changes: changed}).choices;
+      }
       if (sr) setVideoSeries(vdir, sr.id, Number.isInteger(b.episode) && (b.episode as number) > 0 ? b.episode as number : nextEpisode(join(root, ch.paths.videos), sr.id));
       const notes = String(b.instructions ?? '').trim().slice(0, 4000);
       if (typeof b.idea === 'string' && b.idea) { try { writeIdeas(root, markStarted(readIdeas(root), b.idea, slug)); } catch { /* the video matters more */ } }
@@ -1298,10 +1333,13 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
         try { chat.setLead(c, lead); } catch (e) { throw new HttpError(400, (e as Error).message); }
       }
       let first = notes ? `${text}\n\nInstructions for this video: ${notes}` : text;
-      if (styleSpec) {
+      if (decided.format || decided.style) {
+        try { applyTemplate(c); } catch (e) { first += `\n\nThe studio could not set up the template (${(e as Error).message}). Do it first: explainer template ${slug} --apply.`; }
+      } else if (styleSpec) {
         try { tools.start({...c, label: `Set up the ${styleSpec.title} style`, args: ['explainer', 'style', slug, '--use', styleSpec.id]}); first += `\n\nStyle: ${styleSpec.title} (${styleSpec.id}). The studio is setting it up now; do not ask which style.`; }
         catch { first += `\n\nStyle: ${styleSpec.title} (${styleSpec.id}). Set it up first: explainer style ${slug} --use ${styleSpec.id}.`; }
-      } else if (b.style === 'suggest') first += '\n\nStyle: suggest the ones that fit this topic and let me pick.';
+      }
+      if (b.style === 'suggest' && !decided.style) first += '\n\nStyle: suggest the ones that fit this topic and let me pick.';
       try { chat.ask(c, first, undefined, typeof b.tz === 'string' ? b.tz : undefined); }
       catch (e) { chat.note(c, `The lead could not start: ${(e as Error).message}`); return send(res, 200, {ok: true, slug, warning: (e as Error).message}); }
       return send(res, 200, {ok: true, slug});
@@ -1309,6 +1347,34 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
     if (parts[3] === 'ideas' && await ideas.handle(req, res, parts, root, ch)) return;
     if (parts[3] === 'youtube' && parts[4] && await yt.channel(req, res, url, parts, root, ch)) return;
     if (parts[3] === 'videos' && parts[4] && parts[5] === 'youtube' && await yt.video(req, res, parts, root, ch, parts[2], parts[4])) return;
+    // A voice's own free sample, downloaded once (vp voices preview keeps it on this computer).
+    if (parts[3] === 'voice' && parts[4] && req.method === 'GET') {
+      const id = parts[4];
+      if (!VOICE_ID.test(id)) throw new HttpError(400, 'bad voice id');
+      const file = previewFile(id);
+      if (!existsSync(file)) await new Promise<void>((ok) => { spawn(process.execPath, [join(PLATFORM, 'cli', 'vp.mjs'), '--channel', root, 'voices', 'preview', id], {cwd: root, stdio: 'ignore', timeout: 30_000}).on('close', () => ok()).on('error', () => ok()); });
+      return serveFile(req, res, file);
+    }
+    // What this video's template decided, and a change for this video only.
+    if (parts[3] === 'videos' && parts[4] && parts[5] === 'template') {
+      const slug = parts[4];
+      if (!SLUG.test(slug)) throw new HttpError(400, 'bad video name');
+      const c: Ctx = {channel: parts[2], root, ch, slug}, vdir = at(root, files(root, ch, slug).dir), id = videoTemplate(vdir), lib = platformLibrary(PLATFORM);
+      const view = () => { const text = templateText(vdir); return id && text !== undefined ? {id, title: readTemplate(WS_DIR, id, PLATFORM)?.title ?? id, choices: readChoices(text)} : null; };
+      if (req.method === 'GET') return send(res, 200, {template: view()});
+      if (req.method === 'PUT') {
+        if (!view()) throw new HttpError(404, 'this video was not made from a template');
+        const change = choicesFrom((await readBody(req)).choices), keys = Object.keys(change);
+        if (!keys.length) throw new HttpError(400, 'nothing to change');
+        let now: Choices;
+        try { now = changeForVideo(vdir, change, lib, true); } catch (e) { throw new HttpError(400, (e as Error).message); }
+        const said = choiceTitles(now, lib).filter((x) => keys.includes(x.key)).map((x) => `${x.name}: ${x.title}`);
+        const open = keys.filter((k) => !(k in now));
+        applyTemplate(c);
+        chat.queue(c, `For this video only, I changed what the template decides. ${[...said, ...open.map((k) => `${k}: ask me`)].join('. ')}. Redo only what this touches, and tell me first if something paid must be made again.`);
+        return send(res, 200, {template: view()});
+      }
+    }
     // Mark a video done by hand (finished elsewhere, or no upload needed), or undo it.
     if (parts[3] === 'videos' && parts[4] && parts[5] === 'done' && req.method === 'POST') {
       const slug = parts[4];

@@ -45,8 +45,9 @@ before(async () => {
 });
 after(async () => {
   await browser?.close();
-  if (server?.pid) { try { process.kill(process.platform === 'win32' ? server.pid : -server.pid); } catch { /* gone */ } }
-  rmSync(ws, {recursive: true, force: true, maxRetries: 5});
+  // the studio and what it started write until they are gone: the folder goes after them
+  if (server?.pid) { const gone = new Promise((ok) => server.once('close', ok)); try { process.kill(process.platform === 'win32' ? server.pid : -server.pid); } catch { /* gone */ } await Promise.race([gone, new Promise((ok) => setTimeout(ok, 5000))]); }
+  rmSync(ws, {recursive: true, force: true, maxRetries: 10, retryDelay: 200});
 });
 
 const open = async (path, viewport = {width: 1280, height: 860}) => {
@@ -82,7 +83,34 @@ test('a message is answered in the chat, with a card to pick from', async () => 
   await p.close();
 });
 
-for (const [name, path] of [['Home', '/'], ['Video', '/chan/spoon'], ['Styles', '/_styles'], ['Templates', '/_templates'], ['Setup', '/_setup'], ['YouTube', '/_youtube/chan'], ['Channel settings', '/_channel/chan']]) {
+test('a template decides at the start; one line changed is for that video only', async () => {
+  const p = await open('/');
+  await p.getByLabel('Template', {exact: true}).selectOption('big-question');
+  await p.getByText("I won't stop to ask").waitFor();
+  assert.equal(await p.getByLabel('Style', {exact: true}).inputValue(), 'comic');
+  await p.getByLabel('Style', {exact: true}).selectOption('painted');
+  await p.getByLabel('Music', {exact: true}).selectOption('none');
+  await p.locator('#msg').fill('How does a dam hold back a lake?');
+  await p.keyboard.press('Enter');
+  const name = p.locator('#vslug'); await name.waitFor(); await name.fill('dam');
+  await p.getByRole('button', {name: /^Start/}).last().click();
+  await p.waitForURL(/chan\/dam/);
+  const d = join(root, 'videos', 'dam'), read = (f) => { try { return JSON.parse(readFileSync(join(d, f), 'utf8')); } catch { return {}; } };
+  assert.match(readFileSync(join(d, 'template.md'), 'utf8'), /^style: painted$/m);
+  assert.equal(read('picks.json').format.by, 'template:big-question'); assert.equal(read('picks.json').style.by, undefined);
+  for (let i = 0; i < 60 && read('music.json').file !== null; i++) await p.waitForTimeout(250);
+  assert.deepEqual([read('format.json').id, read('style.json').id, read('music.json').file], ['explainer', 'painted', null]);
+  // later, from the Topic step
+  await p.locator('.step', {hasText: 'Topic'}).click();
+  await p.getByText('Decided by the template').waitFor();
+  await p.getByLabel('Format', {exact: true}).selectOption('what-went-wrong');
+  await p.getByRole('button', {name: 'Change for this video'}).click();
+  for (let i = 0; i < 60 && read('format.json').id !== 'what-went-wrong'; i++) await p.waitForTimeout(250);
+  assert.equal(read('format.json').id, 'what-went-wrong');
+  await p.close();
+});
+
+for (const [name, path] of [['Home', '/'], ['Video', '/chan/spoon'], ['Styles', '/_styles'], ['Formats', '/_library/formats'], ['Hosts', '/_library/hosts'], ['Voices', '/_library/voices'], ['Templates', '/_templates'], ['A template', '/_templates/case-file'], ['Setup', '/_setup'], ['YouTube', '/_youtube/chan'], ['Channel settings', '/_channel/chan']]) {
   test(`${name} fits a phone and throws nothing`, async () => {
     const p = await open(path, {width: 390, height: 844});
     await p.waitForLoadState('networkidle').catch(() => undefined);

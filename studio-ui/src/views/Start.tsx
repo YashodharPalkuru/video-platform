@@ -8,6 +8,8 @@ import {agentOf, leadNote, MODEL_OPTIONS, modelLabel} from '../parts/models';
 import {api, type IdeaView, type IdeasView} from '../api';
 import {IdeaCard, ideaTag} from '../parts/IdeaCard';
 import {errText, useStudio} from '../App';
+import {decides} from '../../../src/templates/choices';
+import {Decides, useLibrary, withChanges, type Changes} from '../parts/Decides';
 import {forVideo} from '../parts/StylePicks';
 import {Composer, modelName} from '../parts/Composer';
 import {go, href} from '../route';
@@ -25,7 +27,12 @@ export function Start({channel}: {channel: string}) {
   const [series, setSeries] = useState<SeriesSummary[]>([]);
   const [inSeries, setInSeries] = useState('');
   const [templates, setTemplates] = useState<TemplateSummary[]>([]);
-  const [tpl, setTpl] = useState('');
+  const [tpl, setTplId] = useState('');
+  // What the template decides, and what the owner changed for this one video.
+  const lib = useLibrary(channel);
+  const [mine, setMine] = useState<Changes>({});
+  const setTpl = (id: string) => { setTplId(id); setMine({}); };
+  const chosen = templates.find((t) => t.id === tpl), decided = chosen && decides(chosen.choices) ? chosen : undefined;
   // Who leads this video: the channel's (Setup) unless picked here. Kept for the whole video once it starts.
   const [lead, setLead] = useState('');
   // The style this video is drawn in: the channel's main one unless picked here; 'suggest' = the lead offers some.
@@ -90,7 +97,7 @@ export function Start({channel}: {channel: string}) {
     setStarting(true);
     try {
       const n = pending.name;
-      const r = await api.newVideo(channel, pending.text, notes.trim() || undefined, {title: n.title.trim(), slug: n.slug.trim(), ...(n.series ? {series: n.series, episode: n.episode} : {}), ...(tpl ? {template: tpl} : {}), ...(style ? {style} : {}), ...(pending.idea ? {idea: pending.idea} : {}), ...(lead ? {lead} : {})});
+      const r = await api.newVideo(channel, pending.text, notes.trim() || undefined, {title: n.title.trim(), slug: n.slug.trim(), ...(n.series ? {series: n.series, episode: n.episode} : {}), ...(tpl ? {template: tpl} : {}), ...(decided ? {choices: mine} : style ? {style} : {}), ...(pending.idea ? {idea: pending.idea} : {}), ...(lead ? {lead} : {})});
       if (r.warning) toast(r.warning, true);
       reload();
       go({channel, slug: r.slug});
@@ -103,6 +110,7 @@ export function Start({channel}: {channel: string}) {
     if (!t) return;
     try { const x = await api.newSeries(channel, t); setSeries((s) => [...s, x]); setInSeries(x.id); setNewSeries(null); toast(`Series "${x.title}" made: its bible is series/${x.id}/bible.md`); } catch (e) { toast(errText(e), true); }
   };
+  const narrator = lib?.voices.find((v) => v.from === 'narrator');
   const mainStyle = settings?.models.style?.main;
   const videos = (ch?.videos ?? []).filter((v) => !v.dropped);
   const all = ideas?.ideas ?? [];
@@ -158,24 +166,24 @@ export function Start({channel}: {channel: string}) {
           {withIdeas ? <span className="mono">Or your own idea</span> : null}
           {ch ? (
             <div className="row picks">
-              <span className="pair"><label className="mono" htmlFor="series">Series</label>
-              <select id="series" className="pill" value={inSeries} disabled={!!pending} onChange={(e) => (e.target.value === '+' ? setNewSeries('') : pickSeries(e.target.value))}>
-                <option value="">None (a single video)</option>
-                {series.map((x) => <option key={x.id} value={x.id}>{x.title} · episode {x.next}</option>)}
-                <option value="+">New series…</option>
-              </select></span>
               <span className="pair"><label className="mono" htmlFor="tpl">Template</label>
               <select id="tpl" className="pill" value={tpl} disabled={!!pending} onChange={(e) => (e.target.value === '+' ? go({page: 'templates', template: '_new'}) : setTpl(e.target.value))}>
                 <option value="">None</option>
                 {templates.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
                 <option value="+">New template…</option>
               </select></span>
-              <span className="pair"><label className="mono" htmlFor="style">Style</label>
+              <span className="pair"><label className="mono" htmlFor="series">Series</label>
+              <select id="series" className="pill" value={inSeries} disabled={!!pending} onChange={(e) => (e.target.value === '+' ? setNewSeries('') : pickSeries(e.target.value))}>
+                <option value="">None (a single video)</option>
+                {series.map((x) => <option key={x.id} value={x.id}>{x.title} · episode {x.next}</option>)}
+                <option value="+">New series…</option>
+              </select></span>
+              {decided ? null : <span className="pair"><label className="mono" htmlFor="style">Style</label>
               <select id="style" className="pill" value={style} disabled={!!pending} title="How the whole video looks and moves" onChange={(e) => setStyle(e.target.value)}>
                 <option value="">{tpl ? "The template's" : mainStyle ? `Channel's (${styles.find((x) => x.id === mainStyle)?.title ?? mainStyle})` : settings ? 'Suggest some for me' : "Channel's"}</option>
                 {tpl || mainStyle || !settings ? <option value="suggest">Suggest some for me</option> : null}
                 {styles.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
-              </select></span>
+              </select></span>}
               <span className="pair"><label className="mono" htmlFor="lead">Lead</label>
               <select id="lead" className="pill" value={lead} disabled={!!pending} title="Kept for the whole video once it starts" onChange={(e) => setLead(e.target.value)}>
                 <option value="">{settings ? `Channel's (${modelLabel(settings.models.chat)})` : "Channel's"}</option>
@@ -189,6 +197,13 @@ export function Start({channel}: {channel: string}) {
                 <button className="btn sm ghost" onClick={() => setNewSeries(null)}>Cancel</button>
               </>) : null}
             </div>
+          ) : null}
+          {decided && lib ? (
+            <section className="panel tight" aria-label="What the template decides">
+              <b>{decided.title} decides these. I won't stop to ask.</b>
+              <span className="muted" style={{fontSize: 13}}>Change a line and it changes for this video only. You still pick the topic, the story and the shots.</span>
+              <Decides lib={lib} wide disabled={!!pending} choices={withChanges({...(settings?.models.style?.main ? {style: settings.models.style.main} : {}), ...(narrator ? {voice: {id: narrator.id, name: narrator.name}} : {}), guests: [], ...decided.choices}, mine)} onChange={(k, v) => setMine({...mine, [k]: v})} />
+            </section>
           ) : null}
         </div>
         {pending ? (
