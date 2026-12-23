@@ -195,7 +195,7 @@ async function owner(cmd: string) {
     const id = sub ?? die(`${cmd} <id>`);
     const a = cmd === 'deny' ? await denyApproval(s, ch, id, args.join(' ') || undefined, async (lid) => { await setLesson(m, lid, 'retired'); })
       : await approve(s, ch, id, {vp, cwd: channel, again, onLesson: async (lid, run) => { await acceptLesson(m, lid, level, /^lead-(.+)$/.exec(run ?? '')?.[1]); }});
-    console.log(`${a.id} ${a.status}${a.result ? ` (exit ${a.result.code})\n${a.result.tail.slice(-1500)}` : ''}`);
+    console.log(`${a.id} ${a.status}${a.status === 'failed' && a.note ? `: ${a.note}` : ''}${a.result ? ` (exit ${a.result.code})\n${a.result.tail.slice(-1500)}` : ''}`);
     process.exit(a.status === 'failed' ? 1 : 0);
   }
   if (cmd === 'jobs') {

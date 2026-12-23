@@ -61,8 +61,8 @@ const rank = (ls: Lesson[], q: {query?: string; tags?: string[]; limit?: number}
 
 /** Where one channel's lessons live: its own store, and the store every channel shares (none: no platform level). */
 export type Memory = {store: DocStore; channel: string; platform?: DocStore};
-/** The platform's place in a store; no channel id starts with a star. */
-const EVERY = '*platform';
+/** The platform's place in a store: no channel id has spaces. The local store makes it a folder name, so nothing Windows refuses. */
+const EVERY = 'every channel';
 export const levelOf = (l: Pick<Lesson, 'level'>): Level => l.level ?? 'channel';
 const place = (m: Memory, level: Level): [DocStore, string] => {
   if (level !== 'platform') return [m.store, m.channel];
