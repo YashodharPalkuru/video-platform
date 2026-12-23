@@ -1,4 +1,4 @@
-/** The video and what is drawn from it: stills, the contact sheet, the end card, the vertical cuts. */
+/** The video and what is drawn from it: stills, the contact sheet, the end card. */
 import {existsSync, mkdirSync, renameSync, rmSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {masterInPlace} from '../../../src/explainer/master';
@@ -82,26 +82,5 @@ export const endCardOnly: Command = {
     console.log(masterInPlace(f.video, join(platformRoot(), 'cli', 'vp.mjs')));
     py(['sheet', '--dir', f.dir, '--out', f.sheet, '--end-card', String(endCard())]);
     renderCheck();
-  },
-};
-
-export const shorts: Command = {
-  name: 'shorts',
-  valued: ['only'],
-  usage: [
-    'vp explainer shorts <slug> [--only <id>]     vertical cuts from shorts/cuts.json: out/<slug>/shorts/',
-  ],
-  run: (c) => {
-    const {arg, f} = c;
-    if (!existsSync(f.cuts)) die(`${f.cuts} does not exist yet: Claude picks the cuts (id, from, to, hook, focus)`);
-    if (!existsSync(f.video)) die(`build the video first (${f.video})`);
-    const cuts: {id: string}[] = readJson(f.cuts).cuts;
-    if (arg('only') && !cuts.some((c) => String(c.id) === arg('only'))) die(`no cut ${arg('only')} in ${f.cuts} (cuts: ${cuts.map((c) => c.id).join(', ') || 'none'})`);
-    for (const c of cuts) {
-      if (arg('only') && String(c.id) !== arg('only')) continue;
-      const out = f.short(String(c.id));
-      mkdirSync(dirname(out), {recursive: true});
-      py(['short', '--dir', f.dir, '--cut', String(c.id), '--long', f.video, '--out', out]);
-    }
   },
 };

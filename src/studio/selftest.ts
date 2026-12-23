@@ -29,7 +29,7 @@ export type Move =
   | {do: 'say'; text: string}
   | {do: 'finish'};
 
-const paid = (o: PickOption) => !!o.music || !!o.sample || (!!o.voice && o.voice !== FREE_VOICE);
+const paid = (o: PickOption) => !!o.music || o.shorts === 'voice' || !!o.sample || (!!o.voice && o.voice !== FREE_VOICE);
 /** What the stand-in owner picks: the free voice, approve, no audit, else the recommended free option. Undefined: every option is paid. */
 export const choose = (b: Card): PickOption | undefined => {
   const free = b.options.filter((o) => !paid(o) && !o.audit);

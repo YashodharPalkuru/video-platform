@@ -4,6 +4,7 @@ import {dirname, join} from 'node:path';
 import {archiveNote} from '../../src/archive/archive';
 import type {RailFile} from '../../src/explainer/freshness';
 import {shotStarts} from '../../src/explainer/moment';
+import {shortSeconds} from '../../src/explainer/shorts';
 import {chatStepOf, holdAt, withRunning} from '../../src/explainer/progress';
 import type {Channel} from '../../src/schema/channel';
 import {readDone, readDropped, readSeries, readVideoSeries} from '../../src/series/series';
@@ -19,13 +20,16 @@ import {tools} from './jobs';
 import {chat} from './lead';
 import {railOf} from './rail';
 
+/** A hand-made cuts.json may name no part of the video at all: the page still opens. */
+const lengthOf = (x: Parameters<typeof shortSeconds>[0]) => { try { return shortSeconds(x) || 0; } catch { return 0; } };
+
 export const videoView = (channel: string, root: string, ch: Channel, slug: string): VideoView => {
   const f = files(root, ch, slug);
   if (!existsSync(at(root, f.dir))) throw new HttpError(404, `no video ${slug}`);
   const c: Ctx = {channel, root, ch, slug};
   const read = (k: RailFile) => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
   const rec = existsSync(at(root, f.record)) ? readRecord(at(root, f.record)).uploads[ch.baseLanguage] : undefined;
-  const cuts: {id: string; title?: string; from: number; to: number; uploaded?: string}[] = readJson(at(root, f.cuts))?.cuts ?? [];
+  const cuts: ({id: string; title?: string; uploaded?: string} & Parameters<typeof shortSeconds>[0])[] = readJson(at(root, f.cuts))?.cuts ?? [];
   const chatState = chat.view(c);
   const dropped = readDropped(at(root, f.dir)), markedDone = readDone(at(root, f.dir));
   return {
@@ -45,7 +49,7 @@ export const videoView = (channel: string, root: string, ch: Channel, slug: stri
       const rec = readJson(join(root, ch.paths.videos, slug, 'publish', `youtube-short-${id}.json`));
       const vid = (Object.values(rec?.uploads ?? {}) as {videoId?: string}[]).find((u) => u.videoId)?.videoId;
       const job = tools.list(root, ch, slug).find((j) => j.label === `Upload Short ${id}` && (j.status === 'running' || j.status === 'queued'));
-      return {id, title: x.title ?? `Short ${id}`, from: x.from, to: x.to, ...(existsSync(at(root, f.short(id))) ? {file: f.short(id)} : {}),
+      return {id, title: x.title ?? `Short ${id}`, seconds: Math.round(lengthOf(x)), ...(existsSync(at(root, f.short(id))) ? {file: f.short(id)} : {}),
         ...(vid ? {uploaded: vid, url: `https://studio.youtube.com/video/${vid}/edit`} : x.uploaded ? {uploaded: x.uploaded} : {}), ...(job ? {sending: true} : {})};
     }),
     updated: Math.max(mtime(at(root, f.dir)), ...chatState.messages.slice(-1).map((m) => Date.parse(m.at))),

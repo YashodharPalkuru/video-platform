@@ -26,6 +26,7 @@ import {addReach, differences, isoSeconds, liveOf, needsReply, reachOf, REACH_RE
 import {DAILY_UNITS, categoryId, CATEGORY_IDS} from '../src/youtube/limits';
 import {listVideos, safePath, videoTitle} from '../src/studio/channels';
 import {explainerFiles} from '../src/explainer/files';
+import {shortSeconds} from '../src/explainer/shorts';
 import type {YouTubeApi} from '../src/youtube/api';
 import {fetchInsights, insightsStale, weightedAvgPct, type Insights} from '../src/youtube/insights';
 import {channelCosts} from '../src/studio/analytics';
@@ -243,7 +244,7 @@ export const youtubeRoutes = (d: YtDeps) => {
         && !recs.some((r) => r.slug === slug && r.shortId === String(c.id) && Object.values(r.rec.uploads).some((u) => u.videoId))
         && !jobs.some((j) => j.label === `Upload Short ${c.id}` && j.status === 'done'))
         .map((c) => {
-          const seconds = Number(c.to) - Number(c.from);
+          let seconds = 0; try { seconds = shortSeconds(c); } catch { /* a cut that names no part: no length */ }
           return {id: String(c.id), title: String(c.title ?? `Short ${c.id}`), file: f.short(String(c.id)), ...(seconds > 0 ? {seconds: Math.round(seconds)} : {}),
             ...(jobs.some((j) => j.label === `Upload Short ${c.id}` && (j.status === 'running' || j.status === 'queued')) ? {sending: true} : {})};
         });

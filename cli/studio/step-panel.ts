@@ -2,6 +2,7 @@
 import {existsSync} from 'node:fs';
 import {auditLine, type AuditLoop} from '../../src/explainer/audit';
 import {CHAT_STEPS, downstreamOf, STEP_FROM} from '../../src/explainer/progress';
+import type {Short} from '../../src/explainer/shorts';
 import type {Channel} from '../../src/schema/channel';
 import type {StepDetail} from '../../src/studio/api-types';
 import {at, files, firstChars, hasScenes, readJson} from './files';
@@ -53,8 +54,8 @@ export const stepDetail = (root: string, ch: Channel, slug: string, id: string):
   }
   if (id === 'publish') say(firstChars(at(root, f.pack), FULL));
   if (id === 'shorts') {
-    const cuts: {id: string; from?: number | string; to?: number | string; hook?: string; focus?: string}[] = readJson(at(root, f.cuts))?.cuts ?? [];
-    if (cuts.length) say(`**${cuts.length} Shorts**\n\n${cuts.map((x) => `- **${x.id}** ${x.from ?? ''}${x.to != null ? `–${x.to}` : ''}${x.hook ? `: ${x.hook}` : ''}${x.focus ? ` (${x.focus})` : ''}`).join('\n')}`);
+    const cuts: Partial<Short>[] = readJson(at(root, f.cuts))?.cuts ?? [];
+    if (cuts.length) say(`**${cuts.length} Shorts**\n\n${cuts.map((x) => `- **${x.title ?? x.id}** (${x.script ? 'its own script' : 'cut from the video'})${x.question ? `\n  - Asks: ${x.question}` : ''}${x.answer ? `\n  - Answers: ${x.answer}` : ''}`).join('\n')}`);
     d.videos = cuts.map((x) => f.short(String(x.id))).filter(ex);
   }
   if (!d.text && !d.audio && !d.image && !d.video && !d.images?.length && !d.videos?.length) say(s.state === 'done' ? (s.detail ?? 'Done') : 'Not made yet.');

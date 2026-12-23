@@ -273,12 +273,14 @@ function Block({b, i, v, file, zoom, busy, onPick, onPublish, stale: newer, repl
               {o.voice && !b.picked && !stale ? <span className="mono sm">{o.voice === 'mac-draft' ? 'Picking makes a free draft voice on this Mac (testing only)' : 'Picking makes the full voice (paid)'}</span> : null}
               {o.sample && !b.picked && !stale ? <span className="mono sm">Picking makes {o.sample.voices.length} short sample{o.sample.voices.length > 1 ? 's' : ''} of your script (paid, {o.sample.text.length * o.sample.voices.length} characters)</span> : null}
               {o.music && !b.picked && !stale ? <span className="mono sm">Picking makes this track with ElevenLabs Music (paid)</span> : null}
+              {o.shorts && !b.picked && !stale ? <span className="mono sm">{o.shorts === 'draft' ? 'Picking makes the Shorts with a free draft voice on this Mac (testing only)' : 'Picking makes the Shorts; new words are read in the video\'s voice (paid)'}</span> : null}
               {o.format && !b.picked && !stale ? <span className="mono sm">Picking sets up this format for the video</span> : null}
               {o.audit && !b.picked && !stale ? <span className="mono sm">{o.audit} round{o.audit > 1 ? 's' : ''} of fixes, then a last scoring round · 3 auditors each, on your Claude plan</span> : null}
               {!b.picked && !stale ? (
                 <button className={`btn${o.recommended ? ' red' : ''}`} disabled={!!sending}
                   onClick={() => { if (o.voice && o.voice !== 'mac-draft' && !confirm(`Make the full voice with "${o.title}"? This uses your ElevenLabs credits.`)) return;
                     if (o.sample && !confirm(`Make ${o.sample.voices.length} voice sample${o.sample.voices.length > 1 ? 's' : ''}? This uses about ${o.sample.text.length * o.sample.voices.length} ElevenLabs credits.`)) return;
+                    if (o.shorts === 'voice' && !confirm('Make these Shorts? New words are read in the video\'s voice, which uses your ElevenLabs credits.')) return;
                     if (o.music && !confirm(`Make a new track with ElevenLabs Music ("${o.title}")? This uses your ElevenLabs credits.`)) return; setSending(o.id); onPick(i, o); }}>
                   {sending === o.id ? 'Sending…' : o.approve ? 'Approve' : 'Pick this'}
                 </button>
@@ -350,7 +352,7 @@ function ShortRow({s, href, blocked, onUpload}: {s: VideoView['shorts'][number];
   useEffect(() => { if (!s.sending) setClicked(false); }, [s.sending]);
   return (
     <div className="kv">
-      <span>{s.title} <span className="muted">{clock(s.from)}–{clock(s.to)}</span></span>
+      <span>{s.title} <span className="muted">{clock(s.seconds)}</span></span>
       {s.file ? (s.uploaded ? <span className="row"><span className="mono sm">Uploaded</span>{s.url ? <a className="btn sm ghost" href={s.url} target="_blank" rel="noreferrer">Open in YouTube Studio</a> : null}</span>
         : s.sending || clicked ? <span className="row"><span className="dot live" /><span className="mono sm">Uploading…</span></span>
         : <span className="row"><a className="btn sm ghost" href={href} target="_blank" rel="noreferrer">Watch</a>
@@ -387,7 +389,7 @@ function ShortsCard({v, ids, stale}: {v: VideoView; ids?: string[]; stale: boole
               onChange={(e) => setPick((p) => { const n = new Set(p); if (e.target.checked) n.add(s.id); else n.delete(s.id); return n; })} />
             {s.title}
           </span>
-          <span className="muted" style={{fontSize: 12}}>{s.uploaded ? 'On YouTube' : s.sending ? 'Uploading…' : `${clock(s.from)}–${clock(s.to)}`}</span>
+          <span className="muted" style={{fontSize: 12}}>{s.uploaded ? 'On YouTube' : s.sending ? 'Uploading…' : clock(s.seconds)}</span>
         </label>
       ))}
       {open.length && !stale ? (<>

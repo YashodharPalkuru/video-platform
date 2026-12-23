@@ -40,7 +40,7 @@ Adding a tool: add its row here and a line in the skill step that uses it. Chann
 | Blind audit of an explainer | `vp explainer audit` | video-explainer 13 | none |
 | Thumbnails in the video's style | `style.json` | video-thumbnail, video-publish (Style input) | playbook/thumbnail.md |
 | Publish (dry run; upload is the owner's) | `vp publish` · `vp master` | video-publish, video-explainer 14 | playbook/publish.md |
-| Shorts of an explainer | `vp explainer shorts` | video-explainer 15, video-publish 9 | playbook/publish.md |
+| Shorts of an explainer (each asks and answers one question) | `vp explainer shorts`, `vp explainer check --shorts` | video-explainer 15, video-publish 9 | playbook/publish.md |
 | Analytics | `vp analytics` · `vp youtube status` | video-performance | playbook/performance.md |
 | Ideas | `vp ideas list` | video-topics 1 | playbook/topics.md |
 | Series and playlists | `vp series` | video-topics 1, video-publish (Series input) | playbook/publish.md |

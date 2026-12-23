@@ -82,6 +82,8 @@ export const tools = new Tools({platform: PLATFORM, onDone: (j, root, ch) => {
       ? 'Look at the new images yourself first; repaint any that is clearly wrong (move it into images/.old/, then a run block images with only that shot). Then say in one or two lines that the images are ready on the Images board (the Images step in the rail: every shot in order with its layers) and wait: the owner approves them there, or asks for changes. Do not build before they approve.'
       : j.status === 'done' && /^Render (3D )?scenes/.test(j.label)
       ? 'Let the owner see each rendered scene before the build: a show block with a frame from the middle of each (videos/<slug>/scenes/<id>/, kind image; the Images board also shows them in place), then a pick (step "scenes"): keep them, or what to change. Wait for their pick.'
+      : j.status === 'done' && /^Cut the Shorts/.test(j.label)
+      ? 'Look at each Short yourself first (a few frames: is anything cut off at the sides, does the picture fit the words?) and fix what is wrong. Then let the owner see them all: a show block with every Short (../../out/<slug>/shorts/, kind video), then a pick (step "shorts"): keep them, or what to change. Wait for their pick.'
       : j.status === 'done' ? 'Carry on.'
       : 'Stop here: do not start the next step and do not work around it. In one or two sentences, say what went wrong and what the owner can do (fix the cause, then press Retry on this message). Wait for them.';
     // While Claude answers, the report waits in the queue and goes when the answer ends.

@@ -32,7 +32,8 @@ export const pickedVoice = (root: string, f: ReturnType<typeof files>) => {
 };
 
 /** The free draft voice is for testing: a video or Short spoken by it must not reach YouTube by a stray click. */
-export const uploadBlocked = (root: string, f: ReturnType<typeof files>) => {
+export const uploadBlocked = (root: string, f: ReturnType<typeof files>, short?: string) => {
+  if (short && readJson(at(root, f.shortVoiceJson(short)))?.draft) return 'This Short is spoken by the free draft voice, which is for testing. Make it with the real voice, then upload.';
   const v = readJson(at(root, f.voiceJson))?.voice;
   return v === DRAFT_VOICE || (typeof v === 'string' && v.startsWith('draft:')) ? 'Spoken by the free draft voice, which is for testing. Make the full voice and build again, then upload.' : undefined;
 };

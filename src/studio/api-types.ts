@@ -19,6 +19,8 @@ export type PickOption = {id: string; title: string; body?: string; note?: strin
   sample?: {text: string; voices: {id: string; name: string}[]};
   /** Soundtrack step: a brief for a new ElevenLabs Music track (picking it makes the paid track). */
   music?: string;
+  /** Shorts step: make the Shorts in shorts/cuts.json now, reading the ones with their own words in the video's voice (paid) or this Mac's free draft voice. */
+  shorts?: 'voice' | 'draft';
   /** Format step (start of a video): the video format to use (templates/formats/<id>): picking it sets it up. */
   format?: string;
   /** Review step: picking it approves the video as it is. */
@@ -99,7 +101,7 @@ export type VideoView = {
   shotStarts?: [id: string, start: number][];
   youtube?: {videoId: string; privacy?: string; publishAt?: string; studio: string; done: string[]};
   /** uploaded: the YouTube video id once it is up (url: its YouTube Studio page); sending: its upload is running. */
-  shorts: {id: string; title: string; from: number; to: number; file?: string; uploaded?: string; url?: string; sending?: boolean}[];
+  shorts: {id: string; title: string; /** About how long it is. */ seconds: number; file?: string; uploaded?: string; url?: string; sending?: boolean}[];
   updated: number;
   /** Why nothing of this video may go to YouTube yet (a voice for testing only), in the owner's words. */
   uploadBlocked?: string;
