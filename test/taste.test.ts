@@ -57,3 +57,10 @@ test('taste notes: only what taught something, newest first', () => {
   assert.deepEqual(t.split('\n').map((l) => l.split(':')[0]), ['- hook (three)', '- hook (two)']);
   assert.match(t, /said "too dramatic"[\s\S]*picked "The question" over the recommended "The number"/);
 });
+
+test('a message the studio wrote itself is not the owner\'s answer', () => {
+  const card = {kind: 'pick' as const, step: 'build', options: [{id: 'a', title: 'Go on', recommended: true}, {id: 'b', title: 'Stop'}]};
+  const m = (role: 'you' | 'claude', text: string, blocks?: unknown) => ({id: text, role, at: '2026-01-01', text, blocks}) as never;
+  assert.deepEqual(choicesInChat({messages: [m('claude', 'q', [card]), m('you', 'The studio finished: Build a draft.\ndone')]}), []);
+  assert.deepEqual(choicesInChat({messages: [m('claude', 'q', [card]), m('you', 'The studio finished: Build a draft.\ndone'), m('you', 'slower please')]}).map((c) => c.said), ['slower please']);
+});
