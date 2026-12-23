@@ -19,8 +19,9 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith('.tsx'))) {
   for (const m of src.matchAll(/'([a-z0-9-]+\/[a-z0-9-]+)':\s*(\w+)/g)) {
     const body = params[`${f}:${m[2]}`]; if (body === undefined) continue;
     const reads = {};
+    // A field may be renamed in the destructure (`hero: pic`); it is still read.
     for (const k of FIELDS) {
-      const pm = body.match(new RegExp(`(?:^|[,\\s])${k}(?:\\s*=\\s*('(?:[^'\\\\]|\\\\.)*'|\\[[\\s\\S]*?\\]|[^,]+))?\\s*(?:,|$)`));
+      const pm = body.match(new RegExp(`(?:^|[,\\s])${k}(?:\\s*:\\s*\\w+)?(?:\\s*=\\s*('(?:[^'\\\\]|\\\\.)*'|\\[[\\s\\S]*?\\]|[^,]+))?\\s*(?:,|$)`));
       if (!pm) continue;
       const d = pm[1]?.trim();
       // The demo a shot shows when it leaves the field out: a quoted string, or for a list the number of demo entries.
