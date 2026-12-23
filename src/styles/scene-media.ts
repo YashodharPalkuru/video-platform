@@ -28,6 +28,8 @@ export const SCENE_MEDIA: Record<string, SceneMedia> = {
   'crayon-book/count-along': {prop: 'images', need: 'better', what: 'the thing counted, one cut-out'},
   'crayon-book/wash-reveal': {prop: 'images', need: 'better', what: 'a white-crayon drawing on dark paper, square'},
   'shadow-puppet/*': {prop: 'images', need: 'better', what: 'painted leather puppets: hero, ally, foe, then a tree and a temple (long-road uses the last two as scenery)'},
+  'neon-sign/strike-in-sequence': {prop: 'hero', need: 'better', what: 'a poster-like photo of the subject, lit from behind on the wall'},
+  'metro-map/you-are-here': {prop: 'hero', need: 'better', what: "a photo of the station or place marked 'you are here'"},
   'circuit-flow/chip-zoom': {prop: 'hero', need: 'better', what: 'a cut-out of the chip or board'},
   'sketch-note/*': {prop: 'hero', need: 'better', what: 'a cut-out photo of a drawing hand holding a marker'},
   'swiss-grid/grid-chapter': {prop: 'hero', need: 'better', what: 'a photo for the chapter, black and white'},

@@ -1244,7 +1244,8 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
   "seconds": 5,
   "reads": {
    "title": "You are here",
-   "label": "Park Street"
+   "label": "Park Street",
+   "hero": 0
   }
  },
  "archive-table/negative-develops": {
@@ -1452,7 +1453,8 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
   ],
   "seconds": 5.5,
   "reads": {
-   "items": 5
+   "items": 5,
+   "hero": 0
   }
  },
  "neon-sign/crack-and-drain": {
