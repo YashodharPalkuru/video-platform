@@ -93,6 +93,8 @@ export type VideoView = {
   voice?: {name: string; id: string};
   /** Files the app shows, relative to the channel root, when they exist. */
   files: {video?: string; draft?: string; sheet?: string; captions?: string; folder: string};
+  /** When each shot starts in the built video ('' = the end card), so a comment at a moment names its shot. */
+  shotStarts?: [id: string, start: number][];
   youtube?: {videoId: string; privacy?: string; publishAt?: string; studio: string; done: string[]};
   /** uploaded: the YouTube video id once it is up (url: its YouTube Studio page); sending: its upload is running. */
   shorts: {id: string; title: string; from: number; to: number; file?: string; uploaded?: string; url?: string; sending?: boolean}[];

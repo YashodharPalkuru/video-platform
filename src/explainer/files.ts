@@ -8,10 +8,12 @@ export const explainerFiles = (videos: string, out: string, slug: string, lang =
     dir: v, host: `${v}/host.json`,
     brief: `${v}/brief.md`, facts: `${v}/facts.md`, hook: `${v}/hook.md`, story: `${v}/story.md`, shots: `${v}/shots.json`,
     look: `${v}/look.json`, overlays: `${v}/overlays.py`, images: `${v}/images`, prompts: `${v}/images/prompts.tsv`,
-    voice: `${v}/voice/voice.mp3`, alignment: `${v}/voice/alignment.json`, times: `${v}/voice/shot-times.json`, voiceJson: `${v}/voice/voice.json`,
+    voice: `${v}/voice/voice.mp3`, alignment: `${v}/voice/alignment.json`, times: `${v}/voice/shot-times.json`, voiceJson: `${v}/voice/voice.json`, beatCuts: `${v}/voice/beat-cuts.json`,
     picks: `${v}/picks.json`, checked: `${v}/checked.json`, scenesMade: `${v}/scenes/made.json`, imagesMade: `${v}/images/made.json`, pack: `${v}/publish/pack.md`, thumbnail: `${v}/publish/thumbnail.png`, record: `${v}/publish/youtube.json`,
     cuts: `${v}/shorts/cuts.json`, music: `${v}/music.json`, auditLoop: `${v}/audit/loop.json`, format: `${v}/format.json`, formatRules: `${v}/format.md`, style: `${v}/style.json`, styleRules: `${v}/style.md`,
     video: `${out}/${slug}/${lang}/${slug}-${lang}.mp4`, draft: `${out}/${slug}/${lang}/${slug}-${lang}-draft.mp4`,
+    /** Each shot as it was last drawn: a build draws only the ones that changed. Safe to delete. */
+    drawn: (kind: 'final' | 'draft') => `${out}/${slug}/${lang}/drawn/${kind}`,
     /** The first half minute, before the rest is made. */
     opening: `${out}/${slug}/${lang}/${slug}-${lang}-opening.mp4`,
     qa: `${out}/${slug}/${lang}/qa.json`,

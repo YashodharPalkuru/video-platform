@@ -1249,7 +1249,7 @@ describe('vp studio e2e', {skip}, () => {
       await page.locator('#msg').press('Enter');
       await page.locator('.you', {hasText: 'the label is too small'}).locator('.at', {hasText: '0:42'}).waitFor();
       await idle();
-      assert.match(fakeRuns().at(-1).prompt, /^\[at 0:42\] the label is too small/);
+      assert.match(fakeRuns().at(-1).prompt, /^\[at 0:42(, (shot [\w-]+|the end card))?\] the label is too small/);
       assert.equal(await page.locator('.composer .about').count(), 0, 'cleared after sending');
     });
     it('the Draft button starts a draft build shown under Running for you', async () => {

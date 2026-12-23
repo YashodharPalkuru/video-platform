@@ -26,7 +26,7 @@ export const videoChatRoutes: Route<VideoRequest>[] = [
       const text = String(b.text ?? '').trim();
       if (!text) throw new HttpError(400, 'empty message');
       // While Claude answers, the message waits in the chat and goes next.
-      try { return send(res, 200, chat.queue(c, text, b.about ? String(b.about).slice(0, 20) : undefined, typeof b.tz === 'string' ? b.tz : undefined)); }
+      try { return send(res, 200, chat.queue(c, text, b.about ? String(b.about).slice(0, 60) : undefined, typeof b.tz === 'string' ? b.tz : undefined)); }
       catch (e) { throw new HttpError(409, (e as Error).message); }
     }
     return false;

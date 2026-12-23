@@ -15,6 +15,7 @@ import {InboxCards, useInbox} from '../parts/Inbox';
 import {Markdown} from '../parts/Markdown';
 import {Icon} from '../icons';
 import {clock, jobNote, pickNote} from '../format';
+import {shotAt} from '../../../src/explainer/moment';
 import {redoAfter} from '../../../src/explainer/progress';
 import {go, href, useRoute} from '../route';
 import {PanelSheet} from '../parts/Panel';
@@ -445,7 +446,7 @@ function StepTools({v, channel, slug, step, act, comment, openPanel, onVoice, fi
   const panel = (id: string) => v.panels?.find((p) => p.id === id);
   if (step === 'build') return (
     <div className="job"><div className="h"><b>Render</b></div>
-      <span className="muted" style={{fontSize: 13}}>A quick preview is free and takes about a minute: good for checking timing. The full render is the final video.</span>
+      <span className="muted" style={{fontSize: 13}}>A quick preview is free and takes about a minute: good for checking timing. The full render is the final video. Both draw only the shots that changed since the last one.</span>
       <div className="row">
         <button className="btn sm" disabled={v.busy} onClick={() => void act(() => api.tool(channel, slug, 'draft'))}>Quick preview</button>
         <button className="btn sm" disabled={v.busy} onClick={() => void act(() => api.tool(channel, slug, 'build'))}>Full render</button>
@@ -464,7 +465,7 @@ function StepTools({v, channel, slug, step, act, comment, openPanel, onVoice, fi
     {movie ? (
       <div className="job player"><div className="h"><b>{v.files.video ? 'The video' : 'Draft'}</b></div>
         <video ref={player} src={file(movie)} controls preload="metadata" playsInline>{v.files.captions ? <track kind="captions" src={file(v.files.captions)} default /> : null}</video>
-        <div className="bar"><button className="btn sm" onClick={() => { const t = player.current?.currentTime ?? 0; player.current?.pause(); comment(clock(t)); }}>Comment at this moment</button></div>
+        <div className="bar"><button className="btn sm" onClick={() => { const t = player.current?.currentTime ?? 0; player.current?.pause(); comment([clock(t), shotAt(v.shotStarts, t)].filter(Boolean).join(', ')); }}>Comment at this moment</button></div>
       </div>) : null}
     {panel('qa') ? <button className="btn sm" style={{alignSelf: 'flex-start'}} onClick={() => openPanel(panel('qa')!)}>Open the automatic checks (QA)</button> : null}
   </>);
@@ -528,7 +529,7 @@ function VideoActions({v, channel, slug, act, comment, zoom, openPanel, openStep
           <div className="row" style={{justifyContent: 'space-between'}}><span className="mono">{v.files.video ? 'The video' : 'Draft'}</span><button className="btn sm ghost" onClick={() => setOpen(null)} aria-label="Close">✕</button></div>
           <video ref={player} src={f(movie)} controls autoPlay preload="metadata" playsInline>{v.files.captions ? <track kind="captions" src={f(v.files.captions)} default /> : null}</video>
           <div className="row">
-            <button className="btn sm" onClick={() => { const t = player.current?.currentTime ?? 0; player.current?.pause(); setOpen(null); comment(clock(t)); }}>Comment at this moment</button>
+            <button className="btn sm" onClick={() => { const t = player.current?.currentTime ?? 0; player.current?.pause(); setOpen(null); comment([clock(t), shotAt(v.shotStarts, t)].filter(Boolean).join(', ')); }}>Comment at this moment</button>
             {v.files.sheet ? <button className="btn sm ghost" onClick={() => { setOpen(null); zoom(f(v.files.sheet!)); }}>Contact sheet</button> : null}
             <button className="btn sm ghost" onClick={() => { setOpen(null); openStep('build'); }}>Render again…</button>
           </div>

@@ -34,7 +34,7 @@ export const opening: Command = {
     if (render.length) await scenes.run(only(render));
     mkdirSync(dirname(f.opening), {recursive: true});
     const {music, whoosh} = sounds(c), cuts = beatCuts(c, s);
-    py(['build', '--dir', f.dir, '--out', f.opening, '--draft', '--until', o.last, ...(cuts ? ['--cuts', cuts] : []), ...(music ? ['--music', music] : []), ...(whoosh ? ['--whoosh', whoosh] : [])]);
+    py(['build', '--dir', f.dir, '--out', f.opening, '--draft', '--until', o.last, '--keep', f.drawn('draft'), ...(cuts ? ['--cuts', cuts] : []), ...(music ? ['--music', music] : []), ...(whoosh ? ['--whoosh', whoosh] : [])]);
     console.log(`the first ${mine.length} of ${s.shots.length} shots: ${f.opening}`);
   },
 };

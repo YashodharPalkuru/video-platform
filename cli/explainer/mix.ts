@@ -23,7 +23,7 @@ export const sounds = ({ch, f, slug}: VideoContext) => {
  * untouched). Writes voice/beat-cuts.json {shotId: start} for the engine and returns its path; else undefined.
  */
 export function beatCuts({f}: VideoContext, s: {beatSnap?: boolean; shots: {id: string | number}[]}): string | undefined {
-  const out = join(f.dir, 'voice', 'beat-cuts.json');
+  const out = f.beatCuts;
   rmSync(out, {force: true});
   if (s.beatSnap === false || !existsSync(f.music)) return undefined;
   const grid = readJson(f.music).beats as BeatGrid | null | undefined;
