@@ -9,6 +9,7 @@ import {existsSync, readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {adapter, parseModelRef, priceFor, tokensUsd, type AgentId, type StreamEvent} from '../agents';
 import {agentBin, agentRunModel} from '../agents/setup';
+import {markAgent} from '../agents/lineage';
 import {stopTree} from '../host/os';
 import {recordRun} from './run-trace';
 
@@ -50,6 +51,7 @@ export const agentOnce = (run: AgentRunner, prompt: string, cwd: string, addDirs
     const args = ag.args({prompt, addDirs, readOnly: true, promptsFlag: !!run.promptsFlag, ...(opts.research ? {research: true, web: true} : {}), ...(ref.model ? {model: ref.model} : {})});
     // stdin closed for every agent: Antigravity's -p can print nothing with an open stdin pipe (src/agents/google.ts).
     const child = spawn(bin, args, {cwd, env: ag.env({...process.env, ...AGENT_RUN_ENV}), stdio: ['ignore', 'pipe', 'pipe']});
+    const unmark = markAgent(child.pid);
     const read = ag.parser();
     let buf = '', result: string | undefined, failed = false, err = '', why = '', timedOut = false;
     const t = setTimeout(() => { timedOut = true; stopTree(child, 'SIGINT'); setTimeout(() => stopTree(child, 'SIGKILL'), 3000).unref(); }, timeoutMs);
@@ -69,7 +71,7 @@ export const agentOnce = (run: AgentRunner, prompt: string, cwd: string, addDirs
     child.stderr.on('data', (b: Buffer) => { err = b.toString().trim().split('\n').at(-1) ?? err; });
     child.on('error', (e) => { clearTimeout(t); reject(new Error(`could not start ${ag.label}: ${e.message}`)); });
     child.on('close', (code) => {
-      clearTimeout(t);
+      clearTimeout(t); unmark();
       if (buf.trim()) take(buf);
       if (timedOut) return reject(new Error(`${ag.label} stopped: no answer within ${Math.round(timeoutMs / 60_000) || 1} min`));
       if (result === undefined || failed || !result.trim()) {

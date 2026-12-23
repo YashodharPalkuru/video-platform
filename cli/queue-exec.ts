@@ -5,6 +5,7 @@
  *                                   the session, final message and API-price estimate returned as job meta
  * Output goes to the job's log file (<out>/queue/<id>/logs/<job>.log), which the CLI and the studio both read.
  */
+import {markAgent} from '../src/agents/lineage';
 import {spawn} from 'node:child_process';
 import {createWriteStream, existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -66,6 +67,7 @@ export const createExecutor = (o: ExecutorOptions = {}): Executor => (job, {root
     ...(claude ? {VP_AGENT_RUN: '1'} : {})};
   // stdin closed for every agent: Antigravity's -p can print nothing with an open stdin pipe (src/agents/google.ts).
   const child = spawn(cmd[0], cmd.slice(1), {cwd: root, env: claude ? ag.env(childEnv) : childEnv, stdio: ['ignore', 'pipe', 'pipe']});
+  const unmark = claude ? markAgent(child.pid) : () => {};
   const readLine = ag.parser();
   let tail = '';
   const keep = (s: string) => { out.write(s); tail = (tail + s).slice(-4000); };
@@ -92,6 +94,7 @@ export const createExecutor = (o: ExecutorOptions = {}): Executor => (job, {root
     // A spawn error (ENOENT) is followed by 'close': end the log once, or the second end throws and kills the process.
     child.on('error', (e) => { if (!out.writableEnded) out.end(`\n${e.message}\n`); res({code: -1, tail: e.message}); });
     child.on('close', (code) => {
+      unmark();
       // Tokens + API-equivalent cost into the channel's cost ledger; the run keeps its own share (not the session's total).
       if (claude && ag.id !== 'claude' && meta.tokens) {
         try {

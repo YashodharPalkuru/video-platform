@@ -68,13 +68,18 @@ export const safeRel = (p: unknown): string | undefined => {
   for (const x of parts) { if (x === '..') depth--; else if (x && x !== '.') depth++; if (depth < -2) return undefined; }
   return p;
 };
+const sampleOf = (x: any): PickOption['sample'] => {
+  const text = str(x?.text, 1000)?.trim();
+  const voices = (Array.isArray(x?.voices) ? x.voices : []).flatMap((v: any) => (typeof v?.id === 'string' && /^[A-Za-z0-9]{10,40}$/.test(v.id) ? [{id: v.id, name: str(v.name, 40) ?? v.id}] : [])).slice(0, 5);
+  return text && !text.startsWith('-') && text.length <= 300 && voices.length ? {text, voices} : undefined;
+};
 const option = (o: any, k: number): PickOption | null => {
   // Claude sometimes says label/detail (or name/description) for title/body: same card, not raw text.
   if (o && typeof o === 'object') o = {...o, title: o.title ?? o.label ?? o.name, body: o.body ?? o.detail ?? o.description};
   if (!o || typeof o !== 'object' || !str(o.title)) return null;
   return {id: String(o.id ?? String.fromCharCode(97 + k)).slice(0, 20), title: str(o.title, 120)!, ...(str(o.body) ? {body: str(o.body)} : {}), ...(str(o.note, 300) ? {note: str(o.note, 300)} : {}),
     ...(o.recommended === true ? {recommended: true} : {}), ...(safeRel(o.image) ? {image: safeRel(o.image)} : {}), ...(safeRel(o.audio) ? {audio: safeRel(o.audio)} : {}),
-    ...(safeRel(o.video) ? {video: safeRel(o.video)} : {}), ...(typeof o.voice === 'string' && /^[\w-]{6,40}$/.test(o.voice) ? {voice: o.voice} : {}), ...(str(o.music, 400)?.trim() ? {music: str(o.music, 400)!.trim()} : {}), ...(typeof o.format === 'string' && /^[a-z][a-z0-9-]{0,30}$/.test(o.format) ? {format: o.format} : {}), ...(o.approve === true ? {approve: true} : {}), ...(Number.isInteger(o.audit) && o.audit >= 0 && o.audit <= 5 ? {audit: o.audit} : {})};
+    ...(safeRel(o.video) ? {video: safeRel(o.video)} : {}), ...(typeof o.voice === 'string' && /^[\w-]{6,40}$/.test(o.voice) ? {voice: o.voice} : {}), ...(sampleOf(o.sample) ? {sample: sampleOf(o.sample)} : {}), ...(str(o.music, 400)?.trim() ? {music: str(o.music, 400)!.trim()} : {}), ...(typeof o.format === 'string' && /^[a-z][a-z0-9-]{0,30}$/.test(o.format) ? {format: o.format} : {}), ...(o.approve === true ? {approve: true} : {}), ...(Number.isInteger(o.audit) && o.audit >= 0 && o.audit <= 5 ? {audit: o.audit} : {})};
 };
 
 /** Claude's answer → the text the owner reads and the blocks the app draws. A malformed block stays as text, so nothing is lost. */

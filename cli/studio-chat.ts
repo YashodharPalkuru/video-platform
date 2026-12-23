@@ -14,6 +14,7 @@ import {existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync
 import {join, relative} from 'node:path';
 import type {Channel} from '../src/schema/channel';
 import {adapter, AGENT_CAPS, parseModelRef, priceFor, tokensUsd, type AgentId} from '../src/agents';
+import {markAgent} from '../src/agents/lineage';
 import {AGENT_RUN_ENV} from '../src/studio/onboard';
 import {agentRunModel} from '../src/agents/setup';
 import type {ChatMessage, ChatState, RunTool} from '../src/studio/api-types';
@@ -238,6 +239,7 @@ export class StudioChat {
       return this.get(c);
     }
     this.kids.set(key, child);
+    const unmark = markAgent(child.pid);
     // Messages go in on stdin: the first one now, the owner's additions while Claude works. Each addition is pending until
     // Claude echoes it (taken into this answer); stdin closes on a result with nothing pending, which ends the run.
     const pending = new Set<string>();
@@ -296,7 +298,7 @@ export class StudioChat {
     child.on('error', (e) => { lastErr = e.message; });
     child.on('close', (code) => {
       clearTimeout(timer); if (idle) clearTimeout(idle);
-      this.kids.delete(key);
+      this.kids.delete(key); unmark();
       this.live.delete(key);
       closing = true;
       try { this.d.onEnd?.(c); } catch { /* the store logs its own errors */ }

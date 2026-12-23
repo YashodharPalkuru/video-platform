@@ -7,6 +7,7 @@
 import {existsSync, readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {join} from 'node:path';
+import {markSelf} from '../src/agents/lineage';
 import {loadChannel} from './channel';
 import {harnessCmd, harnessVp} from './harness-attach';
 import {explainerFiles} from '../src/explainer/files';
@@ -34,6 +35,7 @@ if (!cmd) die('the harness is not part of this install of vp');
 let argv: string[] = [];
 try { argv = harnessArgv({cmd: cmd!, step, slug, lead, channel: ROOT, vp, note}); } catch (e) { die((e as Error).message); }
 console.log(`harness ${step} on ${lead}: ${argv.join(' ')}`);
+markSelf(); // everything under this process is the engine's work: nothing in it may spend or publish
 // The engine's raw event stream stays out of the job log (the lead reads its end); the harness's own lines and the
 // trace say what happened.
 const r = spawnSync(argv[0], argv.slice(1), {cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'], env: {...process.env, ...harnessEnv(ch.explainer.harness)}});

@@ -188,8 +188,8 @@ export const runLauncher = (o: {node: string; vp: string; port: number; lan: boo
     if (!ready) return down();
     // Through to the studio, with the visitor's address (its access rules use it) under the secret only the studio knows.
     const headers = {...req.headers};
-    delete headers['x-vp-proxy']; delete headers['x-vp-peer'];
-    const up = request({host: '127.0.0.1', port: inner, method: req.method, path: req.url, headers: {...headers, 'x-vp-proxy': secret, 'x-vp-peer': req.socket.remoteAddress ?? ''}}, (r) => {
+    delete headers['x-vp-proxy']; delete headers['x-vp-peer']; delete headers['x-vp-peer-port'];
+    const up = request({host: '127.0.0.1', port: inner, method: req.method, path: req.url, headers: {...headers, 'x-vp-proxy': secret, 'x-vp-peer': req.socket.remoteAddress ?? '', 'x-vp-peer-port': String(req.socket.remotePort ?? '')}}, (r) => {
       res.writeHead(r.statusCode ?? 502, r.headers);
       r.pipe(res);
     });

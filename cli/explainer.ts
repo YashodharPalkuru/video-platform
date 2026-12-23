@@ -4,7 +4,8 @@
  *   vp explainer style <slug> [--use <id>] [--update] [--suggest] the styles (templates/styles): list, or pick one for this video
  *   vp explainer format <slug> [--use <id>]     the formats (templates/formats): list, or pick one for this video
  *   vp explainer check <slug>                    shots.json against its schema and files
- *   vp explainer sample "<text>" --voice <id> --out <file.mp3> [--model eleven_v4 --voice-lang te]   a short voice sample (≤ 300 characters)
+ *   vp explainer sample "<text>" --voice <id> --out <file.mp3> [--voice <id2> --out <file2.mp3> ...] --confirm [--model eleven_v4 --voice-lang te]
+ *                                                a short voice sample (≤ 300 characters) per voice (paid)
  *   vp explainer voice <slug> --voice <id> --confirm             the whole story, with word timings (paid). Model and
  *       language: video.json {"voice": {"model", "lang"}} (default Multilingual v2); a shot's "cue" ("[curious]") is
  *       sent before its line as an emotion tag (Eleven v3/v4), never shown
@@ -53,6 +54,8 @@ import {shotCardProblems} from '../src/shots/check';
 import {auditorBrief, panelScores, sampleEvery, type AuditLoop} from '../src/explainer/audit';
 import {claudeEnv} from '../src/studio/claude';
 import {appendCostEntry} from '../src/ledger/store';
+import {musicCredits, paidProblems, voiceCredits} from '../src/ledger/paid';
+import {markSelf} from '../src/agents/lineage';
 import {pythonCmd, venvPython} from '../src/host/os';
 import {analyseBeats} from '../src/beats/run';
 import {snapCuts, onBeatShare, type BeatGrid} from '../src/beats/grid';
@@ -73,6 +76,7 @@ const flag = (k: string) => rest.includes(`--${k}`);
 const VALUED = new Set(['--since', '--voice', '--out', '--prompt', '--ref', '--only', '--lang', '--use', '--make', '--seconds', '--round', '--redo', '--note', '--model', '--voice-lang']);
 const pos = rest.filter((a, i) => !a.startsWith('--') && !VALUED.has(rest[i - 1]));
 const die = (m: string): never => { console.error(m); process.exit(1); };
+let painting = false;
 const VENV = process.env.VP_EXPLAINER_VENV ?? join(homedir(), '.cache', 'video-platform', 'explainer-py');
 const ENGINE = fileURLToPath(new URL('./explainer/build.py', import.meta.url));
 
@@ -85,7 +89,12 @@ const slug = pos[0] ?? die(`usage: vp explainer ${sub} <slug> (vp explainer --he
 if (sub !== 'sample' && !/^[a-z0-9][a-z0-9-]*$/.test(slug)) die(`bad slug ${slug}`);
 const lang = arg('lang') ?? ch.baseLanguage;
 const f = explainerFiles(ch.paths.videos, ch.paths.out, slug, lang);
-const ledger = resolve(ch.paths.ledger);
+const ledger = resolve(process.env.VOICE_LEDGER ?? ch.paths.ledger);
+/** Stop before a paid call that would pass a cap (credits or money). */
+const withinCaps = (credits: number, forSlug: string, chars?: number) => {
+  const why = paidProblems(ch, ledger, {provider: 'elevenlabs', credits, chars, slug: forSlug});
+  if (why.length) die(`not started, nothing was charged:\n${why.map((x) => `  ${x}`).join('\n')}`);
+};
 const readJson = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
 const shotList = () => {
   if (!existsSync(f.shots)) die(`${f.shots} does not exist yet (the Shots step writes it)`);
@@ -160,13 +169,16 @@ switch (sub) {
   case 'sample': {
     const text = slug;
     if (text.length > 300) die('a sample is at most 300 characters (the whole story is vp explainer voice --confirm)');
-    const out = arg('out') ?? die('--out <file.mp3>');
-    const voice = arg('voice') ?? die('--voice <ElevenLabs voice id>');
-    const r = await tts(text, voice);
-    mkdirSync(dirname(out), {recursive: true});
-    writeFileSync(out, Buffer.from(r.audio_base64, 'base64'));
-    cost('audition', text.length, voice);
-    console.log(`ok ${out} (${text.length} characters)`);
+    const voices = many('voice'), outs = many('out');
+    if (!voices.length || voices.length !== outs.length) die('--voice <ElevenLabs voice id> --out <file.mp3>, once per voice');
+    if (!flag('confirm')) die(`${voices.length} sample${voices.length > 1 ? 's' : ''} of ${text.length} characters of paid ElevenLabs voice: add --confirm (in the studio: a pick card with "sample", the owner's click makes them)`);
+    withinCaps(voiceCredits(text.length, voiceModel().model) * voices.length, 'audition', text.length * voices.length);
+    for (const [i, voice] of voices.entries()) {
+      const r = await tts(text, voice, 'audition');
+      mkdirSync(dirname(outs[i]), {recursive: true});
+      writeFileSync(outs[i], Buffer.from(r.audio_base64, 'base64'));
+      console.log(`ok ${outs[i]} (${text.length} characters)`);
+    }
     break;
   }
   case 'voice': {
@@ -219,14 +231,14 @@ switch (sub) {
     // models with audio tags (Eleven v3/v4); timing still finds the line itself, and the staleness key stays the lines.
     const spoken = s.shots.map((x) => (x.cue ? `${x.cue} ` : '') + x.line.trim()).join(' ');
     if (!flag('confirm')) die(`the whole story is ${spoken.length} characters of paid ElevenLabs voice: add --confirm (the studio does this when you pick the voice)`);
-    const r = await tts(spoken, voice);
+    withinCaps(voiceCredits(spoken.length, voiceModel().model), slug, spoken.length);
+    const r = await tts(spoken, voice, 'voice');
     mkdirSync(dirname(f.voice), {recursive: true});
     writeFileSync(f.voice, Buffer.from(r.audio_base64, 'base64'));
     writeFileSync(f.alignment, JSON.stringify(r.alignment));
     writeFileSync(f.voiceJson, JSON.stringify({voice, chars: text.length, script: narrationKey(text), at: new Date().toISOString()}, null, 1) + '\n');
     const times = (() => { try { return timesOf(r.alignment, s.shots); } catch (e) { return die(`${(e as Error).message} (the voice is saved; fix shots.json, then: vp explainer times ${slug})`); } })();
     writeFileSync(f.times, JSON.stringify(times, null, 1) + '\n');
-    cost('voice', spoken.length, voice);
     console.log(`ok ${times.length} shots, ${times.at(-1)![2].toFixed(1)} s of voice (${voiceModel().model})`);
     sayMisfits(s);
     break;
@@ -476,6 +488,7 @@ switch (sub) {
   }
   case 'audit': {
     // One round of the blind audit: sampled frames and sheets of the final video, then fresh auditors (no other context).
+    markSelf();
     if (!existsSync(f.video)) die(`no final video yet (${f.video}): build it first`);
     const s = shotList();
     const round = Number(arg('round') ?? 1);
@@ -563,17 +576,18 @@ switch (sub) {
       if (!brief) die('--make "<what the music should feel like>"');
       const secs = Math.min(600, Math.max(30, Number(arg('seconds') ?? 180)));
       if (!flag('confirm')) die(`a ${secs}-second track from ElevenLabs Music is paid: add --confirm (the studio does this on your click)`);
+      withinCaps(musicCredits(secs), slug);
       const key = process.env.ELEVENLABS_API_KEY || die('no ELEVENLABS_API_KEY: add it in the studio (Setup, Keys) or the channel .env');
       const r = await fetch(`${process.env.ELEVENLABS_API_BASE ?? 'https://api.elevenlabs.io'}/v1/music?output_format=mp3_44100_128`, {method: 'POST', headers: {'xi-api-key': key, 'content-type': 'application/json'},
         body: JSON.stringify({prompt: `${brief}. Instrumental background score for a narrated documentary explainer: steady, no vocals, no sudden drops, loops cleanly.`, music_length_ms: secs * 1000, force_instrumental: true})});
       if (r.status === 402) die('ElevenLabs says payment required: music needs a paid plan');
       if (!r.ok) die(`ElevenLabs ${r.status}: ${(await r.text()).slice(0, 300)}`);
+      appendCostEntry(ledger, {at: new Date().toISOString(), provider: 'elevenlabs', kind: 'music', slug, lang, seconds: secs, credits: musicCredits(secs), model: 'music_v1'});
       const file = `made/${slug}-${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}.mp3`;
       mkdirSync(join(lib, 'made'), {recursive: true});
       writeFileSync(join(lib, file), Buffer.from(await r.arrayBuffer()));
       const track: Track = {file, title: `Made for ${slug}: ${brief.slice(0, 60)}`, source: 'ElevenLabs Music', licence: 'ElevenLabs paid plan (generated for this channel)', mood: brief.slice(0, 200)};
       writeFileSync(libF, JSON.stringify({tracks: [...known, track]}, null, 1) + '\n');
-      appendCostEntry(ledger, {at: new Date().toISOString(), provider: 'elevenlabs', kind: 'music', slug, lang, seconds: secs, model: 'music_v1'});
       use(file);
       break;
     }
@@ -630,16 +644,17 @@ function voiceModel(): {model: string; lang?: string} {
   return {model: arg('model') ?? v.model ?? 'eleven_multilingual_v2', lang: arg('voice-lang') ?? v.lang};
 }
 function cost(kind: 'voice' | 'audition', chars: number, voice: string) {
-  appendCostEntry(ledger, {at: new Date().toISOString(), provider: 'elevenlabs', kind, slug: kind === 'voice' ? slug : 'audition', lang, voice, chars, credits: chars, model: voiceModel().model});
+  appendCostEntry(ledger, {at: new Date().toISOString(), provider: 'elevenlabs', kind, slug: kind === 'voice' ? slug : 'audition', lang, voice, chars, credits: voiceCredits(chars, voiceModel().model), model: voiceModel().model});
 }
-async function tts(text: string, voice: string): Promise<{audio_base64: string; alignment: Alignment}> {
+async function tts(text: string, voice: string, kind: 'voice' | 'audition'): Promise<{audio_base64: string; alignment: Alignment}> {
   const key = process.env.ELEVENLABS_API_KEY || die('no ELEVENLABS_API_KEY: add it in the studio (Setup, Keys) or the channel .env');
   const {model, lang: vlang} = voiceModel();
   const body = model.startsWith('eleven_multilingual_v2') || !vlang ? {text, model_id: model} : {text, model_id: model, language_code: vlang};
-  const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}/with-timestamps?output_format=mp3_44100_128`, {
+  const r = await fetch(`${process.env.ELEVENLABS_API_BASE ?? 'https://api.elevenlabs.io'}/v1/text-to-speech/${encodeURIComponent(voice)}/with-timestamps?output_format=mp3_44100_128`, {
     method: 'POST', headers: {'xi-api-key': key, 'content-type': 'application/json'}, body: JSON.stringify(body)});
   if (r.status === 402) die('ElevenLabs says payment required: library voices need a paid plan (premade voices work on the free plan)');
   if (!r.ok) die(`ElevenLabs ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  cost(kind, text.length, voice); // charged now: recorded before anything after it can fail
   return r.json() as never;
 }
 /**
@@ -647,6 +662,7 @@ async function tts(text: string, voice: string): Promise<{audio_base64: string; 
  * (Google plan) when channel.yaml explainer.images is agy. The prompt goes in on stdin (codex) or -p (agy).
  */
 function paint(rel: string, subject: string, refs: string[]) {
+  if (!painting) { painting = true; markSelf(); }
   // Absolute: the agent runs in the image's folder, so a relative "videos/<slug>/images/x.png" landed one folder tree too deep.
   const out = resolve(f.dir, rel);
   mkdirSync(dirname(out), {recursive: true});
