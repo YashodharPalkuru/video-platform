@@ -123,7 +123,7 @@ test('the studio: an agent cannot press its buttons, the owner can; a cap is sai
   mkdirSync(join(root, 'out/studio/chat'), {recursive: true});
   const card = (id: string, options: object[]) => ({id, at: new Date().toISOString(), role: 'claude', text: '', status: 'done', blocks: [{kind: 'pick', step: 'voice', options}]});
   writeFileSync(join(root, 'out/studio/chat/spoon.json'), JSON.stringify({version: 2, slug: 'spoon', messages: [card('m1', [{id: 'a', title: 'Dan', voice: VOICE}, {id: 'b', title: 'Hear it', sample: {text: LINES[0], voices: [{id: VOICE, name: 'Dan'}]}}])]}));
-  const port = 4900 + Math.floor(Math.random() * 500);
+  const port = 4900 + Math.floor(Math.random() * 100); // 4900-4999: clear of fetch's blocked ports (5060, 5061 are SIP)
   const srv = spawn(process.execPath, [VP, 'studio', '--workspace', ws, '--port', String(port)], {env: env({STUDIO_CLAUDE_BIN: '/nonexistent/claude'}), stdio: ['ignore', 'pipe', 'inherit']});
   try {
     await new Promise<void>((ok, no) => { srv.stdout.on('data', (b) => { if (String(b).includes('vp studio:')) ok(); }); srv.on('exit', () => no(new Error('the studio stopped'))); });
