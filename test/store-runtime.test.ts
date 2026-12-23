@@ -85,9 +85,10 @@ test('runtime: the template registry it writes is not pushed as the channel\'s, 
 });
 
 test('runtime: vp explainer loads Remotion\'s bundler only for a scene render', () => {
-  const src = readFileSync(join(repo, 'cli', 'explainer.ts'), 'utf8');
-  assert.doesNotMatch(src, /^import .*scene-runtime/m);
-  assert.match(src, /await import\('\.\/scene-runtime'\)/);
+  const dir = join(repo, 'cli', 'explainer'), read = (p: string) => readFileSync(p, 'utf8');
+  const sources = [join(repo, 'cli', 'explainer.ts'), ...readdirSync(dir, {recursive: true, encoding: 'utf8'}).filter((x) => x.endsWith('.ts')).map((x) => join(dir, x))];
+  for (const p of sources) assert.doesNotMatch(read(p), /^import .*scene-runtime/m, p);
+  assert.match(read(join(dir, 'commands', 'scenes.ts')), /await import\('\.\.\/\.\.\/scene-runtime'\)/);
 });
 
 test('runtime: the entry is the same text vp create-channel writes', () => {
