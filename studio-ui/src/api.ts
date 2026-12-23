@@ -115,6 +115,7 @@ export const api = {
   /** Mark a video done by hand, or undo it (on: false). */
   markDone: (ch: string, slug: string, on: boolean) => call<{ok: boolean}>('POST', `${v(ch, slug)}/done`, {on}),
   drop: (ch: string, slug: string, on: boolean, reason?: string) => call<{ok: boolean}>('POST', `${v(ch, slug)}/drop`, {on, ...(reason ? {reason} : {})}),
+  keepStep: (ch: string, slug: string, step: string) => call<{ok: boolean}>('POST', `${v(ch, slug)}/steps/${enc(step)}/keep`, {}),
   redoStep: (ch: string, slug: string, step: string) => call<ChatState>('POST', `${v(ch, slug)}/steps/${enc(step)}/redo`, {}),
   shotStyles: (ch: string, slug: string) => call<ShotStyles>('GET', `${v(ch, slug)}/shot-styles`),
   /** check: what the picks would do, nothing saved. */

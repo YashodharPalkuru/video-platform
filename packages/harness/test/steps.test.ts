@@ -60,3 +60,13 @@ test('a step hears of the template, the series and the owner\'s words, and can r
 test('a lead may re-time the shots', () => {
   assert.equal(classify(['explainer', 'times', 'demo']).risk, 'write');
 });
+
+test('a step follows the style and the format the video has; the owner\'s length wins', () => {
+  const dir = chan(), v = join(dir, 'videos', 'demo');
+  assert.doesNotMatch(stepPrompt('story', 'demo', 'owner', stepContext(dir, 'demo')), /style\.md|format\.md/, 'a video without them is not sent to look');
+  writeFileSync(join(v, 'style.md'), '# Comic'); writeFileSync(join(v, 'format.md'), '# Explainer');
+  const ctx = stepContext(dir, 'demo');
+  for (const s of ['story', 'shots', 'look', 'scenes', 'review', 'publish', 'shorts'] as StepId[]) assert.match(stepPrompt(s, 'demo', 'owner', ctx), /video_read style\.md and format\.md before the work[\s\S]*brief\.md wins over both/, s);
+  assert.doesNotMatch(stepPrompt('facts', 'demo', 'owner', ctx), /format\.md/);
+  assert.match(stepPrompt('shots', 'demo', 'owner', ctx), /video_check with drafts true/);
+});

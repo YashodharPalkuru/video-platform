@@ -47,8 +47,9 @@ const factGates = async () => {
     : list.map((i) => `fact check: ${code}${i.scene ? ` [${i.scene}]` : ''} ${i.message}`));
 };
 // An explainer (studio chat) has its own gate: sourced facts, a valid shot list and the owner's approved review.
+const vef = explainerFiles(ch.paths.videos, ch.paths.out, slug, arg('lang') ?? ch.baseLanguage);
 const explainer = isExplainer(join(ch.paths.videos, slug));
-const gates: string[] = flag('skip-facts') ? [] : explainer ? explainerGate(join(ch.paths.videos, slug)) : await factGates();
+const gates: string[] = flag('skip-facts') ? [] : explainer ? explainerGate(join(ch.paths.videos, slug), arg('short') ? {} : {video: arg('video') ?? vef.video, qa: vef.qa}) : await factGates();
 // --short <id>: a Short from shorts/cuts.json, with its own title and its own record (the long video's is untouched).
 const short = arg('short') ? (() => {
   const ef = explainerFiles(ch.paths.videos, ch.paths.out, slug, arg('lang') ?? ch.baseLanguage);
@@ -57,7 +58,6 @@ const short = arg('short') ? (() => {
   return {id: String(cut.id), title: String(cut.title ?? slug), video: ef.short(String(cut.id))};
 })() : undefined;
 // The voice is checked even with --skip-facts: a draft (Mac) voice or a build older than the voice never goes out.
-const vef = explainerFiles(ch.paths.videos, ch.paths.out, slug, arg('lang') ?? ch.baseLanguage);
 if (explainer) gates.push(...voiceGate(join(ch.paths.videos, slug), arg('video') ?? short?.video ?? vef.video));
 const plan = buildPublishPlan(ch, slug, {explainer, lang: arg('lang'), privacy: privacy as 'private' | 'unlisted' | undefined, publishAt: schedule, video: short?.video ?? arg('video'), thumbnail: arg('thumbnail'), newUpload: flag('new-upload'), gates,
   ...(short ? {short: {id: short.id, title: short.title}} : {})});

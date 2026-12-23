@@ -10,7 +10,7 @@
  * Which files sync comes from FILE_MAP: local, generated, never, Render and Job files stay out.
  */
 import {createHash, randomBytes} from 'node:crypto';
-import {closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync} from 'node:fs';
+import {closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync, writeSync} from 'node:fs';
 import {homedir, hostname, userInfo} from 'node:os';
 import {dirname, join, relative, sep} from 'node:path';
 import {currentVersion, keys, mapPath, newVersion, type FileRule, type HeadInit, type HeadKey} from './model';
@@ -247,6 +247,9 @@ const pullLocked = async (s: Stores, o: PullOpts, dir: string): Promise<PullResu
       const cur = await currentVersion(s, {pk: p.head.pk, sk: p.head.sk});
       if (!cur) throw new Error(`${p.head.pk} / ${p.head.sk} has no version ${p.head.current}: vp store verify`);
       atomicWrite(f, cur.content);
+      // The file is as old as its version, not as this pull: the studio tells what is out of date from file times.
+      const made = Date.parse(cur.version.created_at as string);
+      if (made > 0) utimesSync(f, new Date(made), new Date(made));
       r.written.push(p.rel);
       // record the version actually written (the head may have moved since the plan)
       m.files[p.rel] = {pk: p.head.pk, sk: p.head.sk, n: cur.version.n as number, sha256: cur.version.sha256 as string};
