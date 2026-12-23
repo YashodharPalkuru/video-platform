@@ -78,6 +78,7 @@ test('backup: summary parsing, prune day, the daily launchd job', () => {
   assert.match(p, /<string>store<\/string><string>backup<\/string>/);
   assert.match(p, /<key>Hour<\/key><integer>2<\/integer>/);
   assert.doesNotMatch(p, /PASSWORD/);
+  assert.match(p, /<key>MaterializeDatalessFiles<\/key><true\/>/, 'the nightly job may fetch what Drive keeps online only');
 });
 
 test('backup: a repository that is there but cannot be opened is retried and reported, never re-created', () => {
@@ -109,7 +110,7 @@ test('backup: a busy Google Drive is waited for, at every step; the last good ba
   let left = 0;
   const waits: number[] = [], says: string[] = [];
   const run: Run = (_c, args) => args[0] === 'backup'
-    ? left-- > 0 ? {status: 1, stdout: '', stderr: 'Fatal: Load(<key/1>): read /repo/keys/1: resource deadlock avoided'} : {status: 0, stdout: '{"message_type":"summary","snapshot_id":"s1"}\n', stderr: ''}
+    ? left-- > 0 ? {status: 1, stdout: '', stderr: 'Fatal: Load(<key/1>): read /repo/keys/1: operation timed out'} : {status: 0, stdout: '{"message_type":"summary","snapshot_id":"s1"}\n', stderr: ''}
     : {status: 0, stdout: '', stderr: ''};
   const go = (busy: number, now: Date) => { left = busy; waits.length = 0; return backupNow(d, {run, env, now, state, wait: (ms) => waits.push(ms), say: (l) => says.push(l)}); };
   try {
@@ -131,4 +132,14 @@ test('backup: the studio warns when it failed, or when the daily one stopped', (
   assert.deepEqual(backupProblem({at, ok: true}, true, now + 86400_000), {lastOk: at});
   assert.equal(backupProblem({at, ok: true}, false, now + 86400_000), undefined, 'backed up by hand only');
   assert.deepEqual(backupProblem({at, ok: false, error: 'x', lastOk: at}, false, now), {error: 'x', at, lastOk: at});
+});
+
+test('backup: a file Google Drive keeps online only is not waited for: the error says what to do', () => {
+  const d = store();
+  let waits = 0;
+  try {
+    const r = backupNow(d, {run: (_c, args) => (args[0] === 'cat' ? {status: 0, stdout: '', stderr: ''} : {status: 1, stdout: '', stderr: 'read /repo/keys/1: resource deadlock avoided'}),
+      env: {RESTIC_PASSWORD: 'x', VP_BACKUP_REPO: '/repo'}, now: new Date(2026, 11, 16), state: join(d, 's.json'), wait: () => { waits++; }});
+    assert.equal(waits, 0); assert.match(r.error!, /online only.*vp store backup schedule/);
+  } finally { rmSync(d, {recursive: true, force: true}); }
 });
