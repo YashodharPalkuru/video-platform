@@ -57,6 +57,10 @@ export const ownRenderTmp = (): string => {
   own = join(base, `vpr-${process.pid}`);
   mkdirSync(own, {recursive: true});
   for (const k of ['TMPDIR', 'TMP', 'TEMP']) process.env[k] = own;
-  process.once('exit', () => { try { rmSync(own!, {recursive: true, force: true, maxRetries: 3}); } catch { /* the next render's sweep takes it */ } });
+  process.once('exit', () => {
+    // One by one, the bundle included: after a failure the browser is still closing and writes its profile again, which
+    // stops a removal of the whole folder. What stays (about 1 MB) goes with the next render's sweep.
+    for (const p of [...readdirSync(own!).map((f) => join(own!, f)), own!]) try { rmSync(p, {recursive: true, force: true}); } catch { /* still written to */ }
+  });
   return own;
 };
