@@ -72,6 +72,7 @@ export const stepPrompt = (step: StepId, slug: string, picks: Picks = 'agent', c
   STEPS[step],
   ...(ctx.note ? [`The owner asked for this, and it comes before your own taste: "${ctx.note}". If an earlier draft of this step is in the folder, read it first, keep what the owner did not question, and change what they asked for.`] : []),
   ...(step === 'story' || step === 'shots' ? [PICK[step][picks]] : step === 'topic-to-shots' ? ['Where the skill says the owner picks, pick the option you would recommend and write why in notes.md.'] : []),
+  'The owner reads titles, reasons and notes: plain words only, never scene or shot ids, card names or file names.',
   'Never spend money, publish or edit picks.json. When the step is done, or a tool fails twice in a row, stop and say what you did and what is left.',
   ].join('\n');
 };

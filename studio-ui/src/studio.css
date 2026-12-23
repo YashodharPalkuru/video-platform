@@ -1036,3 +1036,5 @@ table.models-t tbody tr { cursor: default; }
 @media (min-width: 768px) and (max-width: 1149px) { .top:has(.top-actions) .chip-name { display: none; } .top:has(.top-actions) .nav { gap: 6px; } .top:has(.top-actions) .top-l { gap: 12px; } }
 @media (max-width: 900px) { .top-actions .pill-btn .lbl { max-width: 96px; } }
 @media (max-width: 479px) { .top-actions .pill-btn .lbl { max-width: 72px; } }
+/* A notice about the studio itself (updated, stopped, disk full) stays in view on a long chat. */
+.offline { position: sticky; top: var(--toph, 0px); z-index: 9; }
