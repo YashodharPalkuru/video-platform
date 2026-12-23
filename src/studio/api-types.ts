@@ -44,6 +44,19 @@ export type ChatBlock =
   /** Claude offers the video's cut Shorts for upload; the owner picks which and when, and the click uploads them. */
   | {kind: 'shorts'; ids?: string[]}
   | {kind: 'publish'; title: string; description: string; tags: string[]; thumbnails: string[]; playlist?: string; schedule?: string; sent?: {job: string; at: string; schedule?: string}};
+/** One way to turn talking into text, as Settings shows it (src/studio/dictation-engines.ts). */
+export type DictationEngine = {id: string; label: string; about: string; chosen: boolean; ready: boolean;
+  /** On this computer: the model's size, whether it can be fetched here, how far that is (0-1), why it failed. */
+  mb?: number; download?: boolean; downloading?: number; failed?: string;
+  /** A paid service: the sound goes there. USD per minute. */
+  online?: {company: string; perMinute: number}; fix?: string};
+
+/** A file the owner attached, in the video's uploads/ folder (src/studio/uploads.ts). */
+export type ChatFile = {name: string; /** Relative to the video folder. */ path: string; kind: 'video' | 'audio' | 'image' | 'document'; bytes: number;
+  seconds?: number; width?: number; height?: number; /** The recording has sound. */ sound?: boolean};
+/** The same file before its message is sent. */
+export type Upload = Omit<ChatFile, 'path'> & {id: string};
+
 export type ChatMessage = {
   id: string; role: 'you' | 'claude' | 'studio'; at: string; text: string;
   /** The studio job this message reports (a failed one gets a Retry button). */
@@ -53,12 +66,17 @@ export type ChatMessage = {
   status?: 'thinking' | 'done' | 'failed';
   /** While Claude works: what it is doing now, and the last few things it did. */
   progress?: string; trail?: string[];
+  /** When `progress` last changed, and when the answer ended. */
+  progressAt?: string; endedAt?: string;
   /** What Claude did while answering: the owner's words, and the command or file behind it (shown on request). */
   log?: {say: string; cmd?: string}[];
   /** The owner's message waits for Claude's current answer; it is sent when that answer ends. */
   queued?: boolean; tz?: string;
   /** Sent while Claude was working: it joined that answer. */
   added?: boolean;
+  /** An added message the lead has read: its answer covers it. */
+  taken?: boolean;
+  files?: ChatFile[];
   blocks?: ChatBlock[];
   /** The owner pointed at a moment of the video ("0:29"). */
   about?: string;

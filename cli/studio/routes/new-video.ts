@@ -1,5 +1,5 @@
 /** Making a video: a name first, then the video with its first message. */
-import {existsSync, mkdirSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {parseModelRef} from '../../../src/agents';
 import {markStarted} from '../../../src/ideas/ideas';
@@ -11,10 +11,12 @@ import {claudeOnce} from '../../../src/studio/onboard';
 import {choiceProblems, choicesFrom} from '../../../src/templates/choices';
 import {channelChoices, layered} from '../../../src/templates/defaults';
 import {readTemplate, startFrom} from '../../../src/templates/templates';
+import type {ChatFile} from '../../../src/studio/api-types';
 import type {Ctx} from '../../studio-chat';
 import {claudeRun, LEAD_RE} from '../agents';
 import {HttpError, readBody, send, SLUG} from '../http';
 import {chat} from '../lead';
+import {message, withAttached} from '../message';
 import {applyTemplate} from '../templates';
 import {suggestSetup} from '../video-setup';
 import {PLATFORM, WS_DIR} from '../workspace';
@@ -50,7 +52,7 @@ export const newVideoRoutes: Route<ChannelRequest>[] = [
 export const createVideo = async ({req, res, parts, channel, root, ch}: ChannelRequest) => {
   if (req.method !== 'POST') return false;
   const b = await readBody(req);
-  const text = String(b.text ?? '').trim().slice(0, 4000);
+  const text = message(b.text);
   if (!text) throw new HttpError(400, 'say what the video should explain');
   // What it is made with: the owner's changes, its template (theirs, else the channel's), the channel, the platform.
   // It never waits for these; the video's Set-up panel shows them and suggests better ones once the topic is read.
@@ -68,11 +70,13 @@ export const createVideo = async ({req, res, parts, channel, root, ch}: ChannelR
   if (!SLUG.test(slug)) throw new HttpError(400, 'bad slug');
   const vdir = join(root, ch.paths.videos, slug);
   mkdirSync(vdir, {recursive: true});
+  let files: ChatFile[];
+  try { files = withAttached({channel, root, ch, slug}, b.files, (f) => f); } catch (e) { rmSync(vdir, {recursive: true, force: true}); throw e; }
   const decided = startFrom(WS_DIR, vdir, start).choices;
   if (sr) setVideoSeries(vdir, sr.id, Number.isInteger(b.episode) && (b.episode as number) > 0 ? b.episode as number : nextEpisode(join(root, ch.paths.videos), sr.id));
   const notes = String(b.instructions ?? '').trim().slice(0, 4000);
   if (typeof b.idea === 'string' && b.idea) { try { writeIdeas(root, markStarted(readIdeas(root), b.idea, slug)); } catch { /* the video matters more */ } }
-  writeFileSync(join(vdir, 'brief.md'), `# ${title}\n\n${title !== text.replace(/\s+/g, ' ').trim() ? `The owner asked: ${text}\n\n` : ''}${notes ? `Owner's instructions for this video: ${notes}\n` : ''}`);
+  writeFileSync(join(vdir, 'brief.md'), `# ${title}\n\n${title !== text.replace(/\s+/g, ' ').trim() ? `The owner asked: ${text}\n\n` : ''}${notes ? `Owner's instructions for this video: ${notes}\n` : ''}${files.length ? `The owner attached: ${files.map((f) => f.path).join(', ')}\n` : ''}`);
   const c: Ctx = {channel, root, ch, slug};
   // The owner may lead this video with another model than the channel's (picked on the New video form); then it is kept.
   if (typeof b.lead === 'string' && b.lead.trim()) {
@@ -85,7 +89,7 @@ export const createVideo = async ({req, res, parts, channel, root, ch}: ChannelR
     try { applyTemplate(c); } catch (e) { first += `\n\nThe studio could not set up the format and style (${(e as Error).message}). Do it first: explainer template ${slug} --apply.`; }
   }
   try { suggestSetup(c); } catch { /* only a suggestion */ }
-  try { chat.ask(c, first, undefined, typeof b.tz === 'string' ? b.tz : undefined); }
+  try { chat.ask(c, first, undefined, typeof b.tz === 'string' ? b.tz : undefined, {files}); }
   catch (e) { chat.note(c, `The lead could not start: ${(e as Error).message}`); return send(res, 200, {ok: true, slug, warning: (e as Error).message}); }
   return send(res, 200, {ok: true, slug});
 };

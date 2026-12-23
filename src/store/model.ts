@@ -298,6 +298,7 @@ export const FILE_MAP: FileRule[] = [
   {pattern: 'videos/<slug>/photos/**', item: 'Artifact', kind: 'photo', note: 'bytes in a blob + Blob META licence'},
   {pattern: 'videos/<slug>/visuals/**', item: 'Artifact', kind: 'style-frame', note: 'bytes in a blob'},
   {pattern: 'videos/<slug>/host/**', item: 'local', note: 'the recording of the person on screen: large and personal, stays on the Mac'},
+  {pattern: 'videos/<slug>/uploads/**', item: 'local', note: 'files the owner attached in the chat: large and personal, stay on this computer'},
   {pattern: 'videos/<slug>/scenes/**', item: 'local', note: 'derived: Remotion frames that vp explainer scenes renders from the scene code + shots.json + voice timings'},
   {pattern: 'videos/<slug>/voice/voice.mp3', item: 'Artifact', kind: 'voice', note: 'per language: lang set; bytes in a blob'},
   {pattern: 'videos/<slug>/voice/voice.json', item: 'Artifact', kind: 'voice-meta', note: ''},
