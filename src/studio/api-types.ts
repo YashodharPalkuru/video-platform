@@ -221,7 +221,7 @@ export type ShotStyles = {base: {id: string; title: string}; shots: {id: string;
 /** What a video is made with and who decided each part, and what would suit it (GET/PUT …/videos/<slug>/setup). */
 export type VideoSetup = {template?: {id: string; title: string}; choices: Choices; from: Sources; fit?: Fit; /** A suggestion is being worked out. */ fitting?: boolean; /** The last change is being set up; the next one waits. */ settingUp?: boolean};
 /** POST /api/styles/suggest {topic}: base styles ranked, the top ones with a reason; guest styles that fit a part of it. */
-export type StyleSuggestions = {base: {id: string; score: number; why: string}[]; guests: {id: string; need: string; why: string}[]};
+export type StyleSuggestions = {base: {id: string; score: number; why: string; quality?: number; draft?: boolean}[]; guests: {id: string; need: string; why: string}[]};
 
 /** Settings › Accounts and keys: plan or API key for each AI company (never the key itself). */
 export type AiKeyInfo = {id: 'anthropic' | 'openai' | 'google'; label: string; plan: string; console: string; mode: 'plan' | 'key'; keySet: boolean};

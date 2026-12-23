@@ -75,6 +75,14 @@ export const auditInput = (e: Entry<Style>, git = gitDays(dirname(e.dir))): Audi
   return {spec: e.spec, md, files, code, ...(changed ? {changed} : {})};
 };
 /** Audit every style in the library against the others. */
+/** Each style's audit score and status by id, for ranking (StyleQuality in suggest.ts). */
+export const styleQuality = (audits: StyleAudit[]): Record<string, {score: number; status: 'draft' | 'ready'}> =>
+  Object.fromEntries(audits.map((a) => [a.id, {score: a.score, status: a.status}]));
+/** Ready styles first, then the higher audit score: the order styles are listed in (gallery shelves, vp styles). */
+export const rankStyles = <T extends {id: string}>(list: T[], quality: Record<string, {score: number; status: 'draft' | 'ready'}>) =>
+  [...list].sort((a, b) => Number(quality[a.id]?.status !== 'ready') - Number(quality[b.id]?.status !== 'ready') || (quality[b.id]?.score ?? 0) - (quality[a.id]?.score ?? 0) || a.id.localeCompare(b.id));
+/** The platform's lessons for picking and using styles, read before a style is picked (skills/video-explainer). */
+export const STYLE_LESSONS = join('lessons', 'styles.md');
 export const auditStyles = (entries: Entry<Style>[]): StyleAudit[] => {
   const git = new Map([...new Set(entries.map((e) => dirname(e.dir)))].map((root) => [root, gitDays(root)]));
   return auditAll(entries.map((e) => auditInput(e, git.get(dirname(e.dir)))));

@@ -89,3 +89,40 @@ test('renamed style ids still resolve (aliases)', () => {
   const runs = guestRuns([{id: 'a', style: 'data-story'}, {id: 'b'}], 'cutaway', new Map());
   assert.equal(runs[0].style, 'chart-story');
 });
+
+test('among equal fits, ready styles come first, then the higher score; drafts are marked', async () => {
+  const {suggestionLines} = await import('../src/styles/suggest');
+  const lib = [
+    style('map-a', {needs: ['place'], bestFor: ['a map']}),
+    style('map-b', {needs: ['place'], bestFor: ['a map']}),
+    style('map-c', {needs: ['place'], bestFor: ['a map']}),
+  ];
+  const quality = {'map-a': {score: 8.9, status: 'draft' as const}, 'map-b': {score: 8.1, status: 'ready' as const}, 'map-c': {score: 8.4, status: 'ready' as const}};
+  const r = suggestStyles(lib, {topic: 'where it stands on Earth', quality});
+  assert.deepEqual(r.base.map((b) => b.id), ['map-c', 'map-b', 'map-a']);
+  assert.equal(r.base[2].draft, true);
+  assert.equal(r.base[0].quality, 8.4);
+  const lines = suggestionLines(lib, r).join('\n');
+  assert.match(lines, /map-a .*scores 8\.9, draft/);
+  assert.match(lines, /prefer a ready style that fits as well/);
+  // fit still comes first: a better-fitting draft stays ahead of a ready style that fits less
+  const r2 = suggestStyles([...lib, style('chart', {needs: ['trend', 'number']})], {topic: 'prices rose every year since 1990', quality: {...quality, chart: {score: 7.5, status: 'draft'}}});
+  assert.equal(r2.base[0].id, 'chart');
+  // without audits, the spec's review and status stand in: no review means draft
+  assert.equal(suggestStyles(lib, {topic: 'where it stands on Earth'}).base[0].draft, true);
+});
+
+test('rankStyles lists ready styles first, best score first', async () => {
+  const {rankStyles} = await import('../src/styles/library');
+  const q = {a: {score: 9, status: 'draft' as const}, b: {score: 8.2, status: 'ready' as const}, c: {score: 8.6, status: 'ready' as const}};
+  assert.deepEqual(rankStyles([{id: 'a'}, {id: 'b'}, {id: 'c'}, {id: 'd'}], q).map((x) => x.id), ['c', 'b', 'a', 'd']);
+});
+
+test('the platform has lessons for styles, and the explainer reads them before the style pick', async () => {
+  const {readFileSync} = await import('node:fs');
+  const lessons = readFileSync(new URL('../lessons/styles.md', import.meta.url), 'utf8');
+  assert.match(lessons, /^# Lessons for styles/);
+  assert.match(lessons, /## Adding a lesson/);
+  const skill = readFileSync(new URL('../skills/video-explainer/SKILL.md', import.meta.url), 'utf8');
+  assert.match(skill, /lessons\/styles\.md/);
+});

@@ -43,7 +43,7 @@ Default: **Studio export** (the owner downloads CSVs into `videos/<slug>/inputs/
 6. **Compare**: one table vs own median and the reference early median.
 7. **Lessons**: max 3 per video: finding, evidence (metric + scene), proposed rule, target area (topic/script/thumbnail/visuals), confidence. Append to `lessons/<area>.md` as `candidate`; promote to `confirmed` per the confidence table.
 8. **Write** `videos/<slug>/report-d<N>.md` (with the video's cost from `vp ledger --by slug`) and append to `performance/history.csv`.
-9. **Gate**: show the owner. Confirmed lessons change the channel's playbook only after the owner approves; never edit these platform skills for one channel's lesson.
+9. **Gate**: show the owner. Confirmed lessons change the channel's playbook only after the owner approves; never edit these platform skills for one channel's lesson. A confirmed `visuals` lesson about a style that would hold on any channel (not this audience's taste) may also be proposed for the platform's `lessons/styles.md`, as a change the owner approves.
 
 ## history.csv columns
 `slug,publish_date,format,length_s,topic_type(evergreen|news),views_7d,views_28d,impressions_7d,ctr_7d,ret_30s,avd_s,avg_pct,rel_retention,subs_7d,top_traffic_source,thumbnail_variant,notes,lang`

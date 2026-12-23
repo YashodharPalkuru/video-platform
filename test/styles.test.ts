@@ -67,7 +67,8 @@ test('vp explainer style/format: pick a style, get the default format; the old f
   const vp = (...a: string[]) => spawnSync(process.execPath, [join(repo, 'cli', 'vp.mjs'), 'explainer', ...a], {cwd: ch, encoding: 'utf8'});
   let r = vp('style', 'a');
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /comic\s+Comic book/);
+  // best first, each with its audit score and draft/ready
+  assert.match(r.stdout, /comic\s+\d+\.\d (draft|      ) Comic book/);
   r = vp('style', 'a', '--use', 'painted');
   assert.equal(r.status, 0, r.stderr);
   assert.equal(JSON.parse(readFileSync(join(ch, 'videos/a/style.json'), 'utf8')).id, 'painted');

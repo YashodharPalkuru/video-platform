@@ -5,7 +5,7 @@ import {platformRoot} from '../../../src/scaffold/channel';
 import {ensureScenes, scenesDir} from '../../../src/scaffold/scenes';
 import {styleIdOf} from '../../../src/styles/aliases';
 import type {Intent} from '../../../src/styles/intents';
-import {loadFormats, loadStyles} from '../../../src/styles/library';
+import {auditStyles, loadFormats, loadStyles, rankStyles, STYLE_LESSONS, styleQuality} from '../../../src/styles/library';
 import {Format, type Style} from '../../../src/styles/spec';
 import {suggestStyles, suggestionLines} from '../../../src/styles/suggest';
 import {type Command, die, readJson} from '../command';
@@ -30,13 +30,18 @@ const pick: Command['run'] = (c) => {
     const specs = styles.map((x) => x.spec);
     console.log(`${slug}: ${shots ? `topic and ${shots.length} shots` : 'topic only (no shots.json yet)'}${curOf(f.style) ? `; base style now ${curOf(f.style)}` : ''}\n`);
     if (channelStyle?.main || channelStyle?.guests.length) console.log(`This channel: main style ${channelStyle.main ?? 'not set'}; guests ${channelStyle.guests.join(', ') || 'any'} (channel settings, Style)\n`);
-    console.log(suggestionLines(specs, suggestStyles(specs, {topic, shots, format: fmt, current: curOf(f.style) ?? channelStyle?.main, guests: channelStyle?.guests})).join('\n'));
+    console.log(suggestionLines(specs, suggestStyles(specs, {topic, shots, format: fmt, current: curOf(f.style) ?? channelStyle?.main, guests: channelStyle?.guests, quality: styleQuality(auditStyles(styles))})).join('\n'));
+    if (existsSync(join(platformRoot(), STYLE_LESSONS))) console.log(`\nLessons from earlier videos: ${join(platformRoot(), STYLE_LESSONS)} (read it before the owner picks).`);
     console.log(`\nPick one: vp explainer style ${slug} --use <id>; a guest is "style": "<id>" on that shot in shots.json.`);
     return;
   }
   if (!use) {
-    const list = kind === 'style' ? styles : formats, cur = curOf(kind === 'style' ? f.style : f.format);
-    for (const x of list) console.log(`${x.id === cur ? '*' : ' '} ${x.id.padEnd(10)} ${x.spec.title}: ${x.spec.summary}`);
+    const cur = curOf(kind === 'style' ? f.style : f.format);
+    if (kind === 'style') {
+      // best first: ready styles by score, then drafts, each with its score
+      const quality = styleQuality(auditStyles(styles));
+      for (const x of rankStyles(styles, quality)) console.log(`${x.id === cur ? '*' : ' '} ${x.id.padEnd(18)} ${(quality[x.id]?.score ?? 0).toFixed(1)}${quality[x.id]?.status === 'ready' ? '       ' : ' draft '}${x.spec.title}: ${x.spec.summary}`);
+    } else for (const x of formats) console.log(`${x.id === cur ? '*' : ' '} ${x.id.padEnd(10)} ${x.spec.title}: ${x.spec.summary}`);
     if (!cur) console.log(`\n(no ${kind} picked for this video: vp explainer ${kind} <slug> --use <id>)`);
     return;
   }
