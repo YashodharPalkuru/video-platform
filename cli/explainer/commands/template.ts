@@ -8,14 +8,10 @@ import {channelChoices} from '../../../src/templates/defaults';
 import {changeForVideo, switchTemplate, TEMPLATE_FILE, videoChoices} from '../../../src/templates/templates';
 import {type Command, die, readJson} from '../command';
 import type {VideoContext} from '../video';
-import {idOf} from '../video';
+import {as, idOf} from '../video';
 import {host} from './host';
 import {music} from './music';
 import {format, style} from './style';
-
-/** Another command, run with these options only: the pieces are set up by the commands that own them. */
-const as = (c: VideoContext, sub: string, o: {use?: string; plan?: string; flags?: string[]}): VideoContext =>
-  ({...c, sub, arg: (k) => (k === 'use' || k === 'plan' ? o[k] : undefined), many: () => [], flag: (k) => !!o.flags?.includes(k)});
 
 /** The host the video has now; no host.json = voice only. */
 const hostNow = (c: VideoContext): {name?: string; plan?: string} => (existsSync(c.f.host) ? readJson(c.f.host) : {name: VOICE_ONLY});

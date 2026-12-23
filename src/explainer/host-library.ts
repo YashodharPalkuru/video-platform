@@ -65,7 +65,7 @@ export function useHost(f: ExplainerFiles, h: LibraryHost): {host?: Host; needs:
     if (lost.length) throw new Error(`host ${h.name} needs pictures/${lost.join('.png, ')}.png (docs/explainer.md, The host)`);
     const dir = hostFolder(f);
     for (const p of PICTURES) copyFileSync(join(h.pictures, `${p}.png`), join(dir, `${p}.png`));
-  } else if (was?.take) { host.take = was.take; host.offset = was.offset; }
+  } else if (was?.take) Object.assign(host, {take: was.take, offset: was.offset, ...(was.matte ? {matte: was.matte, person: was.person, face: was.face, zoom: was.zoom} : {}), ...(was.ease ? {ease: true} : {})});
   writeHost(f, host);
   return {host, needs: kind === 'recording' && !host.take ? h.entry.needs : []};
 }

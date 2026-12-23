@@ -8,7 +8,10 @@ import {sceneNamed} from '../../../src/explainer/scene-code';
 import type {Alignment} from '../../../src/explainer/timing';
 import {browserReady, libraryEntry, linkSceneMedia, scenesDir} from '../../../src/scaffold/scenes';
 import {RUNTIME_MARK} from '../../../src/store/runtime';
-import {paceFor} from '../../../src/styles/scene-contract';
+import {layoutOf, ON_THE_RIGHT} from '../../../src/explainer/host';
+import {readHost} from '../../../src/explainer/host-take';
+import type {SongFile} from '../../../src/notes/lesson';
+import {paceFor, sceneContract} from '../../../src/styles/scene-contract';
 import {ownRenderTmp} from '../../render-tmp';
 import {type Command, die, readJson} from '../command';
 import {idOf} from '../video';
@@ -55,6 +58,10 @@ export const scenes: Command = {
       });
       if (cur) words.push([cur, t0]);
     }
+    // A song scene draws the notes of the video's own voice, from the song's clock: neighbouring shots join without a jump.
+    const sings = (x: (typeof todo)[number]) => !!x.library && !!sceneContract(x.library.scene)?.song, singer = readHost(f);
+    const song = todo.some(sings) ? (existsSync(f.notes) ? readJson(f.notes) as SongFile : die(`${todo.find(sings)!.library!.scene} draws the notes of a sung voice, and this video has none: vp explainer sing ${slug} <recording>`)) : undefined;
+    const songProps = (x: (typeof todo)[number], from: number, length: number) => ({song: {...song, from, length, beside: !!singer && ON_THE_RIGHT.includes(layoutOf(singer, x, s.shots))}});
     // A scene nobody has written stops here, all of them named at once, not one by one after the others have rendered.
     const named = sceneNamed(proj), unsure = todo.filter((x) => !x.library && !named(x.scene!));
     if (unsure.length) {
@@ -70,7 +77,8 @@ export const scenes: Command = {
       const duration = Math.round((span[1] - span[0]) * 1000) / 1000;
       const props = {shot: sh.id, duration, words: words.filter(([, t]) => t >= span[0] && t < span[1]).map(([w, t]) => [w, Math.round((t - span[0]) * 1000) / 1000]),
         // A library scene plays at the pace that fills its line (its own length over the shot's) unless the shot sets one.
-        ...(sh.library ? {scene: sh.library.scene, props: {...(paceFor(sh.library.scene, duration) ? {pace: paceFor(sh.library.scene, duration)} : {}), ...(sh.library.props ?? {})}} : {})};
+        ...(sings(sh) ? {scene: sh.library!.scene, props: {...sh.library!.props, ...songProps(sh, span[0], duration)}}
+          : sh.library ? {scene: sh.library.scene, props: {...(paceFor(sh.library.scene, duration) ? {pace: paceFor(sh.library.scene, duration)} : {}), ...(sh.library.props ?? {})}} : {})};
       // A library scene renders through the kit's one composition (vp scenes setup --kit); its frames go to scenes/<scene>.
       const comp = sh.library ? 'StyleScene' : sh.scene!, from = sh.library ? kitEntry : entry;
       // Remotion refuses a sequence folder whose name looks like it has an extension (x.rendering): a plain suffix.

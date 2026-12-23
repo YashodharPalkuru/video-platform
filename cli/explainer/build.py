@@ -321,7 +321,7 @@ def frame_at(T, cap=True, card=True, host=True):
     if cap: caption(d, sh.get('caption'))
     im.alpha_composite(lay)
     im = im.convert('RGB')
-    return (HOST.over(im, sh, T) if HOST and host else im), sh
+    return (HOST.over(im, sh, T, shots[k - 1] if k else None, t) if HOST and host else im), sh
 
 # ---------- output ----------
 def cleanup(path):
@@ -378,7 +378,8 @@ def shot_marks(runs):
         # a join shows the first moment of the next shot
         nxt = [drawn.behind(shots[k + 1]), backdrop(shots[k + 1])] if k + 1 < len(shots) and JOIN_S.get(sh.get('join', 'cut')) else None
         # the host moves with the voice, so its frames also depend on when the shot comes
-        person = [host, HOST.layout(sh), round(s, 4)] if HOST and HOST.layout(sh) != 'hidden' else None
+        was = HOST.came_from(sh, shots[k - 1] if k else None) if HOST else None
+        person = [host, HOST.layout(sh), was, round(s, 4)] if HOST and (was or HOST.layout(sh) != 'hidden') else None
         out.append(drawn.fingerprint(base, mine, nxt, person))
     if END: out.append(drawn.fingerprint(out[-1], 'end card', END, SPEC.get('next'), script_of(' '.join(sh['line'] for sh in shots))))
     return out

@@ -99,6 +99,25 @@ test('a take becomes the narration and is laid over the shots in step with it; -
   assert.match(hostVoiceProblem(f)!, /lips/);
 });
 
+test('a cut-out host stands in front of the picture, never twice in one frame; without the cut-out the build stops', {skip: !engine && 'no python/ffmpeg'}, () => {
+  const {root, f, list} = video(), take = join(root, 'me.mp4');
+  // a red person in a blue room; the matte (made by --cut-out) is white where the person is
+  ff('-f', 'lavfi', '-i', 'color=blue:s=640x360:r=20:d=5', '-f', 'lavfi', '-i', 'sine=d=5', '-vf', 'drawbox=220:100:200:260:red:fill', take);
+  useTake(f, list, take, 'en', () => say('one two three four five six', 0));
+  writeFileSync(f.host, JSON.stringify({...readHost(f)!, ease: true, layout: 'front', shots: {s1: 'panel', s2: 'close'}}));
+  const out = join(root, 'v.mp4'), stops = spawnSync(python, [join(DIR, 'build.py'), 'build', '--dir', f.dir, '--out', out], {encoding: 'utf8'});
+  assert.notEqual(stops.status, 0); assert.match(stops.stderr, /--cut-out/);
+  ff('-f', 'lavfi', '-i', 'color=black:s=320x180:r=20:d=5', '-vf', 'drawbox=110:50:100:130:white:fill', join(f.dir, 'host', 'matte.mp4'));
+  writeFileSync(f.host, JSON.stringify({...readHost(f)!, matte: 'host/matte.mp4', person: [220 / 640, 100 / 360, 420 / 640, 1]}));
+  build(f.dir, out);
+  const times = JSON.parse(readFileSync(f.times, 'utf8')) as [string, number, number][], mid = (i: number) => (times[i][1] + times[i][2]) / 2 + 0.3;
+  assert.ok(red(colour(out, mid(0), '20:40:250:120')), 'front: the person, on the right');
+  assert.ok(!blue(colour(out, mid(0), '20:20:290:5')), 'front: none of their room');
+  assert.ok(!blue(colour(out, mid(0), '40:40:20:20')) && !red(colour(out, mid(0), '40:40:20:20')), 'and the picture beside them');
+  assert.ok(blue(colour(out, mid(1), '6:20:312:2')), 'panel: their own room, over the right of the picture');
+  assert.ok(red(colour(out, mid(2), '20:60:245:60')), 'close: nearer');
+});
+
 test('without a host.json the frames are the ones drawn before hosts existed', {skip: !engine && 'no python/ffmpeg'}, () => {
   const {root, f} = video();
   writeFileSync(f.times, '[["s0",0,1],["s1",1,2],["s2",2,3]]');

@@ -2,6 +2,7 @@
 import {existsSync, rmSync} from 'node:fs';
 import {CORNERS, hostProblems, KINDS, LAYOUTS, layoutOf, type Layout} from '../../../src/explainer/host';
 import {loadHosts, loadPlans, useHost, usePlan} from '../../../src/explainer/host-library';
+import {cutOut, cutOutIfNeeded} from '../../../src/explainer/host-cut-out';
 import {readHost, useTake, writeHost} from '../../../src/explainer/host-take';
 import {platformRoot} from '../../../src/scaffold/channel';
 import {INTENT_IDS, type Intent} from '../../../src/styles/intents';
@@ -14,9 +15,10 @@ export const host: Command = {
     'vp explainer host <slug> [--use <name>]      who talks and where they sit (docs/explainer.md, The host): lists the hosts, or picks one.',
     '    [--plan <id>] where the host sits through the video, from the plans any host can use.',
     '    [--take <recording>] a person\'s recording becomes the narration and is laid over the shots.',
-    '    [--layout corner|side|full|hidden [--only <id,id> | --intent <intent,intent>]] [--corner bottom-left] [--off]',
+    '    [--layout corner|side|panel|full|front|close|hidden [--only <id,id> | --intent <intent,intent>]] [--corner bottom-left] [--off]',
+    '    [--cut-out] cut the person out of their background again (done by itself when a shot is front or close).',
   ],
-  run: (c) => {
+  run: async (c) => {
     const {arg, flag, slug, lang, f, shotList} = c;
     try {
       const list = (k: string) => arg(k)?.split(',').filter(Boolean), only = list('only'), intents = list('intent');
@@ -69,6 +71,8 @@ export const host: Command = {
       else if (layout) h!.layout = layout as Layout;
       if (corner) h!.corner = corner as typeof CORNERS[number];
       if (layout || corner) writeHost(f, h!);
+      const cut = flag('cut-out') ? await cutOut(f) : await cutOutIfNeeded(f);
+      if (cut) console.log(`ok cut out of the background: a person was found in ${Math.round(cut.seen * 100)}% of the recording`);
       if (!s) return;
       console.log(s.shots.map((x) => `  ${x.id.padEnd(8)} ${layoutOf(h!, x, s.shots)}`).join('\n'));
       for (const x of hostProblems(h!, s)) console.log(`  ${x}`);

@@ -40,7 +40,7 @@ export const hostVoiceProblem = (f: ExplainerFiles): string | undefined => {
   return voice === HOST_VOICE ? undefined : 'the narration is not the host\'s recording any more, so lips and words would not match: take the recording in again (vp explainer host <slug> --take), or take the host out (--off)';
 };
 
-const must = (bin: string, args: string[], what: string) => {
+export const must = (bin: string, args: string[], what: string) => {
   const r = spawnSync(bin, args, {encoding: 'utf8', maxBuffer: 1 << 26});
   if (r.status !== 0) throw new Error(`${what}: ${r.error?.message ?? r.stderr.trim().split('\n').at(-1)}`);
   return r.stdout;
@@ -59,15 +59,25 @@ export const hearWords = (sound: string, lang: string): Heard[] => {
   } finally { rmSync(dir, {recursive: true, force: true}); }
 };
 
+/** Copies a recording into the video's host/ folder, whole or not at all. */
+export const keepTake = (src: string, dest: string) => { copyFileSync(src, `${dest}.new`, constants.COPYFILE_FICLONE); renameSync(`${dest}.new`, dest); };
+/** Makes a recording the video's host. A cut-out belongs to the recording it was made from, so an older one goes. */
+export const seatTake = (f: ExplainerFiles, take: string, offset: number, more: Partial<Host> = {}) => {
+  const h = Host.parse({...(readHost(f) ?? {}), kind: 'recording', take, offset, matte: undefined, person: undefined, ...more});
+  writeHost(f, h);
+  return h;
+};
+/** What kinds of sound and picture a recording has. */
+export const streamsOf = (src: string) => (JSON.parse(must('ffprobe', ['-v', 'error', '-show_streams', '-of', 'json', src], 'could not read the recording')) as {streams: {codec_type: string; color_transfer?: string; disposition?: {attached_pic?: number}}[]}).streams;
+
 export type TakeResult = {shots: number; seconds: number; offset: number; missing: Match['missing']; extra: Match['extra']; notes: string[]};
 /** Take a recording as this video's narration and host. Throws, leaving the video as it was, when it cannot be used. */
 export function useTake(f: ExplainerFiles, s: ShotList, file: string, lang: string, hear: (sound: string, lang: string) => Heard[] = hearWords): TakeResult {
   const src = resolve(file);
   if (!existsSync(src)) throw new Error(`no recording ${file}`);
-  const probe = JSON.parse(must('ffprobe', ['-v', 'error', '-show_streams', '-of', 'json', src], 'could not read the recording')) as {streams: {codec_type: string; color_transfer?: string}[]};
-  const video = probe.streams.find((x) => x.codec_type === 'video');
+  const streams = streamsOf(src), video = streams.find((x) => x.codec_type === 'video');
   if (!video) throw new Error(`${file} has no picture`);
-  if (!probe.streams.some((x) => x.codec_type === 'audio')) throw new Error(`${file} has no sound`);
+  if (!streams.some((x) => x.codec_type === 'audio')) throw new Error(`${file} has no sound`);
   const heard = hear(src, lang);
   if (!heard.length) throw new Error(`no words heard in ${file}`);
   hostFolder(f);
@@ -81,13 +91,13 @@ export function useTake(f: ExplainerFiles, s: ShotList, file: string, lang: stri
   mkdirSync(join(f.dir, 'voice'), {recursive: true});
   const mp3 = `${f.voice}.new.mp3`;
   must('ffmpeg', ['-v', 'error', '-y', '-ss', String(offset), '-t', stop.toFixed(3), '-i', src, '-vn', '-ar', '44100', '-ac', '1', '-b:a', '192k', mp3], 'could not take the sound');
-  if (dest !== src) { copyFileSync(src, `${dest}.new`, constants.COPYFILE_FICLONE); renameSync(`${dest}.new`, dest); }
+  if (dest !== src) keepTake(src, dest);
   const text = s.shots.map((x) => x.line.trim()).join(' ');
   renameSync(mp3, f.voice);
   writeFileSync(f.alignment, JSON.stringify(al));
   writeFileSync(f.times, JSON.stringify(times, null, 1) + '\n');
   writeFileSync(f.voiceJson, JSON.stringify({voice: HOST_VOICE, chars: text.length, script: narrationKey(text), at: new Date().toISOString()}, null, 1) + '\n');
-  writeHost(f, Host.parse({...(readHost(f) ?? {}), kind: 'recording', take, offset}));
+  seatTake(f, take, offset);
   const hdr = /arib-std-b67|smpte2084/.test(video.color_transfer ?? '');
   return {shots: times.length, seconds: times.at(-1)![2], offset, missing: m.missing, extra: m.extra.map((x) => ({...x, from: x.from - offset, to: x.to - offset})),
     notes: hdr ? ['the recording is HDR: colours may look pale. Turn HDR video off on the phone for the next one'] : []};

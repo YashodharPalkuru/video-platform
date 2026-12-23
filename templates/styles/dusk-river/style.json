@@ -1,0 +1,69 @@
+{
+  "id": "dusk-river",
+  "title": "Dusk River",
+  "summary": "For a singing lesson or a song with the singer in the picture: the voice draws a line of light over a temple tank at dusk, and each note's letter stands on it as it is sung.",
+  "render": "scenes",
+  "skip": ["look", "images"],
+  "scenes": true,
+  "essence": "A sung voice drawn as one line of warm light over a temple tank at dusk, rising and falling with the pitch, with each note's letter standing on the line and the water shaking when the voice is loud.",
+  "fonts": {
+    "display": {"latin": "Tiro Telugu", "devanagari": "Noto Sans Devanagari", "telugu": "Ramabhadra"},
+    "text": {"latin": "Tiro Telugu", "devanagari": "Noto Sans Devanagari", "telugu": "Ramabhadra"}
+  },
+  "palette": {"ground": "#171038", "ground2": "#b23f5c", "ink": "#fffaf0", "mute": "#3a1846", "fill": "#ffc078", "accent": "#ffb040"},
+  "fps": 30,
+  "camera": {
+    "establish": {"move": "locked", "how": "The tank, the temple and the sun hold still for the whole phrase, so the first note of the line, about 1 s in, is the only thing that starts"},
+    "focus": {"move": "pan", "how": "The line of notes runs right to left at 250-430 px a second past a fixed point, so a climb is seen before it is sung"},
+    "reveal": {"move": "push", "how": "A 4 s push of 2% towards the water as one note lands on it, so the held note becomes the whole picture"},
+    "context": {"move": "pan", "how": "The same run of the line, up to 2 s of the coming notes shown as dots, so each note is heard inside its phrase"},
+    "cause": {"move": "pan", "how": "The line runs on without a cut from one shot to the next, at most 430 px a second, so one note leads to the next"},
+    "compare": {"move": "locked", "how": "Sung notes stay on screen for about 2 s left of the singer, at their own heights, so two notes can be compared by eye"},
+    "count": {"move": "locked", "how": "The place holds still and the letters light up one at a time, so 4 to 8 notes can be counted as they are sung"},
+    "punchline": {"move": "push", "how": "The highest note of the song gets the held scene: its letter lands in 0.35 s, 470 px high, so the peak is the one big moment"},
+    "breath": {"move": "drift", "how": "One letter over the water for as long as the note is held, with a new ring every 0.55 s, so the viewer can hold it too"},
+    "section": {"move": "locked", "how": "The line rests in the silence between two parts for at least 1 s, only the lamps move, so a new part starts from quiet"}
+  },
+  "feel": {
+    "ease": "in-out",
+    "maxSpeed": 0.24,
+    "hold": 1.5,
+    "zoom": "eased",
+    "minLine": 6,
+    "notes": "The voice sets the speed: the line runs at one even rate for the whole song, slower for slow songs. A letter pops up in 0.3 s when its note starts and stays readable for about 2 s. The temple, the sky and the palms never move; only the water, the lamps and the line do."
+  },
+  "transitions": [
+    {"id": "line-runs-on", "how": "Both shots draw from the song's clock, so the line crosses the cut without a jump while the singer glides to a new place in 0.6 s"},
+    {"id": "note-lands", "how": "The line gives way to the held note at the moment the note starts: the letter falls onto the water and rings spread"}
+  ],
+  "sound": {
+    "sfx": "None: the voice is the only sound, and every picture lands on a note of it",
+    "instruments": "None added; a tanpura in the recording stays as it is, at the level it was recorded",
+    "ambience": "Real silence between phrases, as sung; the voice is levelled to about -14 LUFS"
+  },
+  "variation": [
+    "where the singer stands: in front, round corner, side panel, close",
+    "the letters: Telugu with English, only Telugu, only English",
+    "the speed of the line, which follows the song",
+    "how many held notes a song has, and so how often the big letter comes",
+    "the range of the voice, which sets how steep the line is"
+  ],
+  "pitfalls": [
+    "Notes that were not sung: the line is the measured pitch, so fix the reading (Sa, the recording), never the picture",
+    "The singer over the letters: they stand on the right and the line is lit left of them; keep them in the places the lesson gives",
+    "Fast songs with crowded letters: letters shrink to 75% and the line runs faster, up to 430 px a second; slow the song rather than hide notes",
+    "Extra music under it: a violin or drums make wrong notes; record the voice alone or with a tanpura"
+  ],
+  "uses": ["video"],
+  "bridges": [],
+  "signatures": [
+    {"id": "river-line", "fits": "a phrase of several notes, climbing or falling", "intents": ["establish", "focus", "context", "cause", "compare", "count", "section"], "how": "From 0 s the line runs right to left past x = 930; each letter pops to 176 px in 0.3 s as its note starts and stays about 2 s; the coming 2 s show as dots; the water shakes with the loudness"},
+    {"id": "held-note", "fits": "one note held for two seconds or more", "intents": ["breath", "reveal", "punchline"], "how": "The letter lands over the water in 0.35 s when the note starts, 470 px high; a new ring spreads every 0.55 s for as long as it is held; the line under it grows and shakes with the voice"}
+  ],
+  "family": "where",
+  "bestFor": ["a singing lesson with the teacher in the picture", "a swara exercise or geetham, note by note", "a devotional or folk song sung by one voice"],
+  "needs": ["mood", "signal"],
+  "library": {"style": "dusk-river", "scenes": ["river-line", "held-note"]},
+  "preview": {"video": "previews/river-line.mp4", "poster": "previews/river-line.jpg"},
+  "status": "draft"
+}

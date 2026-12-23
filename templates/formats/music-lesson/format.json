@@ -1,0 +1,19 @@
+{
+  "id": "music-lesson",
+  "title": "Music lesson",
+  "summary": "A person sings, and every note they sing is shown behind them as it is sung.",
+  "purpose": "Let the viewer see which note they hear, and sing along.",
+  "skip": ["facts", "hook", "story", "look", "images"],
+  "aspect": "16:9",
+  "length": [15, 600],
+  "sections": [
+    {"id": "sing", "name": "The song, phrase by phrase", "share": 0.9, "intents": ["establish", "focus", "context", "breath"]},
+    {"id": "last", "name": "The last note", "share": 0.1, "intents": ["breath"]}
+  ],
+  "pace": {"wpm": [20, 300], "maxStill": 10, "breaths": 0},
+  "camera": {"minMoves": 1, "maxHits": 0, "signature": true, "maxRepeat": 60},
+  "text": {"cps": 15, "hold": 0, "minimum": 0.5, "title": 1},
+  "required": [],
+  "guests": {"max": 0, "share": 0, "minRun": 4},
+  "audit": {"clarity": 8, "visuals": 8}
+}

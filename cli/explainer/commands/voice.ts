@@ -126,6 +126,7 @@ export const times: Command = {
       console.log(`${est.length} shots timed from word counts (${ESTIMATE_WPS} words/s, at least ${ESTIMATE_MIN} s): ${est.at(-1)![2].toFixed(1)} s. Estimates: vp explainer voice replaces them.`);
       return;
     }
+    if (existsSync(f.notes)) die(`this video is cut to its singing: vp explainer sing ${c.slug} --again cuts it again`);
     if (!existsSync(f.alignment)) die('no voice yet: vp explainer voice first (or vp explainer times --estimate for timings from word counts)');
     const s = shotList();
     const times = (() => { try { return timesOf(JSON.parse(readFileSync(f.alignment, 'utf8')), s.shots); } catch (e) { return die((e as Error).message); } })();
