@@ -142,6 +142,15 @@ test('a video starts from the channel\'s defaults, then the platform\'s; the Set
   await p.close();
 });
 
+test('an older video, with choices but no record of who made them, does not say they are missing', async () => {
+  const p = await open('/chan/spoon'), panel = p.getByRole('complementary', {name: 'Set-up of this video'});
+  await p.locator('.step', {hasText: 'Set-up'}).click();
+  const row = (name) => panel.locator('.decides-row').filter({has: p.getByText(name, {exact: true})});
+  await row('Host').getByText('Already set for this video', {exact: true}).waitFor();
+  await row('Format').getByText('Not chosen yet: I ask you', {exact: true}).waitFor();
+  await p.close();
+});
+
 for (const [name, path] of [['Home', '/'], ['Ideas', '/_ideas/chan'], ['New video', '/_new-video/chan'], ['Video', '/chan/spoon'], ['Styles', '/_styles'], ['Formats', '/_library/formats'], ['Hosts', '/_library/hosts'], ['Voices', '/_library/voices'], ['Templates', '/_templates'], ['A template', '/_templates/case-file'], ['YouTube', '/_youtube/chan'],
   ...['profile', 'defaults', 'instructions', 'models', 'limits', 'memory', 'accounts', 'computer', 'devices'].map((x) => [`Settings, ${x}`, `/_settings/${x}/chan`]), ['The old Setup address', '/_setup'], ['The old channel address', '/_channel/chan']]) {
   test(`${name} fits a phone and throws nothing`, async () => {

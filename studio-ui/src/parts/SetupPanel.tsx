@@ -26,6 +26,13 @@ export const useSetup = (channel: string, slug: string, updated?: number): Setup
 };
 
 const WHO: Record<Source, string> = {template: 'Set by the template', channel: "This channel's default", platform: "The studio's default", you: 'You chose this'};
+/** A video from before the studio recorded who chose what: it has the choice, not the source. */
+const SET = 'Already set for this video';
+/** The line under a choice. No guest style and no host plan are fine as they are: nothing is asked for them. */
+const who = (k: ChoiceKey, by: Source | undefined, set: boolean) => {
+  const text = by ? WHO[by] : set ? SET : k === 'guests' || k === 'plan' ? undefined : k === 'voice' ? 'Not chosen yet: you pick it at the Voice step' : 'Not chosen yet: I ask you';
+  return text ? <span className="su-who">{text}</span> : null;
+};
 const titleOf = (lib: LibraryView, k: ChoiceKey, id: string) => (k === 'format' ? lib.formats : k === 'host' ? lib.hosts : lib.styles).find((x) => x.id === id)?.title ?? id;
 /** The template the suggestion names, when the video does not follow it already. */
 const otherTemplate = (s: VideoSetup) => (s.fit?.template && s.fit.template.id !== s.template?.id ? s.fit.template : undefined);
@@ -53,7 +60,7 @@ export function SetupPanel({channel, slug, setup, shotsMade, onClose, onSaved}: 
     const extra = (k: ChoiceKey) => {
       const b = better.find((x) => x.key === k), by = s.from[k];
       return (<>
-        {k in mine ? <span className="su-who new">Not saved yet</span> : <span className="su-who">{by ? WHO[by] : k === 'voice' ? 'Not chosen yet: you pick it at the Voice step' : 'Not chosen yet: I ask you'}</span>}
+        {k in mine ? <span className="su-who new">Not saved yet</span> : who(k, by, now[k] !== undefined)}
         {b ? <span className="su-fit"><span><b>{titleOf(lib, k, b.id)}</b> may fit better. {b.why}</span><button className="btn sm" disabled={off} aria-label={`Use ${titleOf(lib, k, b.id)} as the ${CHOICES[k].name.toLowerCase()}`} onClick={() => set(k, b.id)}>Use</button></span> : null}
         {k === 'guests' && guests.length ? <span className="su-fit"><span>{guests.map((g) => <span key={g.id}><b>{titleOf(lib, k, g.id)}</b> could suit a shot. {g.why} </span>)}</span>
           {now.guests?.length ? <button className="btn sm" disabled={off} onClick={() => set('guests', [...now.guests!, ...guests.map((g) => g.id)].join(', '))}>Allow</button> : null}</span> : null}
