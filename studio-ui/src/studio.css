@@ -223,10 +223,7 @@ table.t tbody tr { cursor: pointer; }
 .lightbox img { max-width: 100%; max-height: 100%; border-radius: 8px; }
 
 @media (max-width: 900px) {
-  .rail, .lane { position: static; max-height: none; align-self: stretch; }
-  .rail { max-width: none; flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--line); padding: 8px; }
-  .rail .head { display: none; }
-  .step { flex: none; width: auto; }
+  .lane { position: static; max-height: none; align-self: stretch; }
   .lane { max-width: none; border-left: none; border-top: 1px solid var(--line); }
   .work { padding: 20px 16px; }
   .top { padding: 12px 16px; }
@@ -236,7 +233,6 @@ table.t tbody tr { cursor: pointer; }
   .hero h1 { font-size: 36px; line-height: 40px; }
   .start { padding-top: 40px; }
   .nav { gap: 8px; }
-  .step .t .d { display: none; }
   .page { padding: 24px 16px 48px; }
 }
 
@@ -334,8 +330,6 @@ button.pic:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .sheet-scrim { display: none; }
 @media (max-width: 900px) {
   .video { flex-wrap: wrap; }
-  .rail { flex: 1 1 100%; position: sticky; top: var(--toph, 0px); z-index: 8; background: var(--bg); align-self: flex-start; }
-  .rail .progress { display: none; }
   .lane[hidden] { display: flex; }
   .lane.steppanel { position: fixed; left: 0; right: 0; bottom: 0; top: auto; max-height: 84vh; max-width: none; z-index: 41; background: var(--sf);
     border: none; border-top: 1px solid var(--ls); border-radius: 20px 20px 0 0; box-shadow: var(--shadow); overflow-y: auto; overscroll-behavior: contain;
@@ -481,7 +475,6 @@ button.pic:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
     border: none; border-top: 1px solid var(--ls); border-radius: 20px 20px 0 0; box-shadow: var(--shadow); overflow-y: auto; overscroll-behavior: contain; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); }
   .video.tools-open .lane .job { background: var(--bg); }
   .lane-x { display: flex; width: 44px; height: 44px; }
-  .rail .progress { display: block; }
 }
 /* Tablet: the library sits beside the Videos page from 768 px */
 /* Phone: the pages move into the menu drawer, so the header never overlaps. */
@@ -701,8 +694,6 @@ details.panel:not([open]) { gap: 0; }
   .pop-head { display: flex; justify-content: space-between; align-items: center; }
   .menu-pop > a, .menu-pop > button { min-height: 48px; }
 }
-/* Phone step strip: padded, so the first step is not against the edge. */
-@media (max-width: 900px) { .rail { padding: 8px 16px; scroll-padding-inline: 16px; } }
 /* Templates: the same filled cards as everywhere else. */
 .tpl-card { background: var(--sf); border-color: transparent; }
 .tpl-card p { font-size: 14px; line-height: 1.5; }
@@ -748,9 +739,7 @@ select.input, .setup-body select { appearance: none; -webkit-appearance: none; p
 .src i.hot { background: var(--ink2); }
 .dash-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 861px) { .dash-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-/* Scrolling pill rows and the step strip show that they scroll. */
 @media (max-width: 900px) {
-  .rail { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
   .lane.steppanel::before { content: ''; align-self: center; width: 36px; height: 4px; border-radius: 2px; background: var(--ls); margin: 0 0 4px; flex: none; }
 }
 /* The chat fades out under the composer instead of running behind it. */
@@ -774,8 +763,6 @@ select.input, .setup-body select { appearance: none; -webkit-appearance: none; p
 }
 @media (min-width: 901px) and (max-width: 1199px) { .v-title { position: absolute; left: -9999px; } }
 @media (max-width: 900px) {
-  .rail { scroll-snap-type: x proximity; -webkit-mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 28px), transparent); }
-  .rail .step { scroll-snap-align: center; }
   .lane.steppanel { padding-bottom: max(28px, env(safe-area-inset-bottom)); }
 }
 /* Popovers and sheets: the card surface in both themes, one shadow. */
@@ -829,7 +816,7 @@ input[type="datetime-local"].input { color-scheme: light dark; background: var(-
   .v-title .t { font: 600 15px/1.3 'Space Grotesk', Inter, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 @media (min-width: 901px) { .v-title { display: none !important; } }
-@media (max-width: 900px) { .v-title { position: sticky; top: var(--toph, 0px); z-index: 9; background: var(--bg); } .rail { top: calc(var(--toph, 0px) + 56px); } }
+@media (max-width: 900px) { .v-title { position: sticky; top: var(--toph, 0px); z-index: 9; background: var(--bg); } }
 .step.earlier .n { border-style: solid; font-size: 13px; }
 /* Disabled is clearly off. */
 .btn:disabled, .btn.inv:disabled, .btn.red:disabled { opacity: .45; border-color: transparent; background: var(--sf2); color: var(--ink2); }
@@ -862,10 +849,7 @@ input[type="datetime-local"].input { color-scheme: light dark; background: var(-
 .steppanel .mono.sm, .steppanel .field > .mono { font-family: 'Space Mono', ui-monospace, monospace !important; text-transform: uppercase; letter-spacing: .08em; font-size: 11px; color: var(--ink2); }
 /* The opened step: an accent bar on its left, distinct from the filled current step. */
 .step.sel { box-shadow: inset 3px 0 0 var(--ink) !important; background: var(--sf) !important; border-radius: 0 16px 16px 0; }
-/* Phone: the step strip is a solid bar; names only. */
 @media (max-width: 900px) {
-  .rail { background: var(--bg); border-bottom: 1px solid var(--line); -webkit-mask-image: none; mask-image: none; }
-  .rail .step .t .mono.sm { display: none; }
   .lane.steppanel { padding-bottom: max(32px, calc(env(safe-area-inset-bottom) + 20px)) !important; }
   .pop { padding-bottom: max(24px, calc(env(safe-area-inset-bottom) + 16px)); }
   .brand .dot { display: inline-block; }
@@ -899,10 +883,9 @@ input[type="datetime-local"].input { color-scheme: light dark; background: var(-
 /* Templates: a full-width grid; the new tile is a compact row. */
 .tpl-grid { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)) !important; }
 /* Setup: the selected section is solid. */
-/* Phone: a lighter video header; Turn off stays on the section's row; the step strip shows it scrolls. */
+/* Phone: a lighter video header; Turn off stays on the section's row. */
 @media (max-width: 900px) {
   body:has(.video) .top .brand b { display: none; }
-  .rail { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%); scroll-padding-inline: 40px; }
   .tabs-nav { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
   .sec-h, .todo-sec > .row:first-child { flex-wrap: nowrap !important; }
 }
@@ -1122,7 +1105,6 @@ table.models-t tbody tr { cursor: default; }
 .step-more[open] { display: flex; flex-direction: column; gap: 8px; }
 .step.set-up { border-bottom: 1px solid var(--line); border-radius: 0; padding-bottom: 14px; margin-bottom: 8px; flex: none; }
 @media (max-width: 900px) {
-  .step.set-up { border-bottom: 0; padding-bottom: 10px; margin-bottom: 0; }
   .su-save { background: var(--sf); }
   .fit-strip { flex-direction: column; align-items: stretch; padding: 12px 14px; }
   .fit-strip .row { justify-content: space-between; }
@@ -1147,3 +1129,21 @@ table.models-t tbody tr { cursor: default; }
 .panel code { font-family: 'Space Mono', ui-monospace, monospace; font-size: 13px; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .decides-row, .setup-panel .decides-row { grid-template-columns: 1fr; gap: 6px; } .decides select { width: 100%; } .decides-row > div { align-items: stretch; } .setup-panel .decides-row > .mono, .setup-panel .decides-row > label { padding-top: 0; } .tabs-nav { gap: 18px; padding-right: 28px; } }
 .panel .md :is(h4, h5, h6) { font-size: 16px; line-height: 1.4; font-weight: 600; margin: 24px 0 6px; }
+/* Phone and tablet: the steps are one button under the title; it opens the list as a sheet. */
+.rail-sheet, .steps-scrim { display: none; }
+@media (max-width: 900px) {
+  .video { flex-direction: column; flex-wrap: nowrap; }
+  .video > .v-title { flex: none; align-self: stretch; padding: 10px 16px; gap: 8px; border-bottom: 1px solid var(--line); }
+  .video > .work { flex: 1 1 auto; width: 100%; box-sizing: border-box; }
+  .steps-btn { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--sf); font: 400 14px/1.3 Inter, sans-serif; text-align: left; cursor: pointer; }
+  .steps-btn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .steps-btn b { font-weight: 600; }
+  .rail { display: none; }
+  .rail.open { display: flex; position: fixed; inset: auto 0 0; z-index: 41; max-width: none; max-height: 84vh; align-self: auto; overflow-y: auto; overscroll-behavior: contain; background: var(--sf); border: 0; border-top: 1px solid var(--ls); border-radius: 20px 20px 0 0; box-shadow: var(--shadow); padding: 0 12px max(32px, calc(env(safe-area-inset-bottom) + 20px)); }
+  .rail.open :is(.rail-title, .head) { display: none; }
+  .rail.open .step { flex: none; min-height: 44px; }
+  .rail.open .step.now { background: var(--sf2); }
+  .rail-sheet { display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 1; background: var(--sf); padding: 14px 4px 8px 12px; flex: none; }
+  .rail-sheet h2 { margin: 0; }
+  .steps-scrim { display: block; position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.55); }
+}
