@@ -4,16 +4,19 @@
  * another template), or draft one from a finished video. New video lets you pick one.
  */
 import {useEffect, useState} from 'react';
-import type {Template, TemplateSummary, ToolJob} from '../../../src/studio/api-types';
+import type {LibraryView, Template, TemplateSummary, ToolJob} from '../../../src/studio/api-types';
 import {api} from '../api';
 import {errText, useStudio} from '../App';
 import {go, href} from '../route';
+import {choiceTitles, choicesFrom, decides, writeChoices} from '../../../src/templates/choices';
+import {Decides, useLibrary} from '../parts/Decides';
 import {Markdown} from '../parts/Markdown';
 import {Icon} from '../icons';
 
 export function Templates({id, from, example, defaultChannel}: {id?: string; from?: {channel: string; slug: string}; example?: {channel: string; style: string}; defaultChannel?: string}) {
   const {toast, title, ws} = useStudio();
   const [list, setList] = useState<TemplateSummary[] | null>(null);
+  const lib = useLibrary(defaultChannel);
   const load = () => api.templates().then((r) => setList(r.templates), (e) => toast(errText(e), true));
   useEffect(() => { title('Templates'); void load(); }, [title]);
   const remote = !!ws?.client?.remote;
@@ -22,37 +25,40 @@ export function Templates({id, from, example, defaultChannel}: {id?: string; fro
       <div className="row" style={{justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12}}>
         <div style={{display: 'flex', flexDirection: 'column', gap: 8}}>
           <h1>Templates</h1>
-          <p className="muted" style={{margin: 0, maxWidth: 640}}>A template is the recipe for a kind of video: format, look, voice, music, pacing, structure and rules. Every channel here can use it, and New video lets you pick one.</p>
+          <p className="muted" style={{margin: 0, maxWidth: 640}}>A template decides a video's format, style, guests, host, voice and music at the start, so nobody asks you again. Pick one on New video; you can change any line for that one video.</p>
         </div>
         {!remote && !id?.startsWith('_') && !list?.length ? <a className="btn sm inv" href={href({page: 'templates', template: '_new'})}><Icon name="plus" size={14} /> New template</a> : null}
       </div>
       {id === '_new' || id === '_from' || id === '_example' ? <NewTemplate from={id === '_from' ? from : undefined} example={id === '_example' ? example : undefined} channel={defaultChannel} onSaved={(t) => { void load(); go({page: 'templates', template: t.id}); }} />
-        : id ? <TemplateView id={id} remote={remote} onSaved={() => void load()} />
+        : id ? <TemplateView id={id} channel={defaultChannel} remote={remote} onSaved={() => void load()} />
         : !list ? <div className="empty">Loading…</div>
         : !list.length ? <div className="panel"><b>No templates yet.</b><span className="muted">Make one three ways: talk it through with Claude, give it an example video, or open a finished video you like and press <b>Make a template from this video</b>.</span></div>
-        : <div className="tpl-grid">{list.map((t) => <Card key={t.id} t={t} />)}
+        : <div className="tpl-grid">{list.map((t) => <Card key={t.id} t={t} lib={lib} />)}
           {remote ? null : <a className="tpl-card tpl-new" href={href({page: 'templates', template: '_new'})}><Icon name="plus" size={20} /><b>New template</b>
             <span className="muted" style={{fontSize: 14}}>Talk it through with Claude, give it an example video, or open a finished video and use ⋯ › Make a template.</span></a>}</div>}
     </main>
   );
 }
 
-const Card = ({t}: {t: TemplateSummary}) => (
+const Card = ({t, lib}: {t: TemplateSummary; lib: LibraryView | null}) => (
   <a className="tpl-card" href={href({page: 'templates', template: t.id})}>
-    <div className="tpl-pics">{t.previews.length ? t.previews.slice(0, 4).map((p) => <img key={p} src={api.templateFile(t.id, p)} alt="" loading="lazy" />) : <span className="muted">No previews</span>}</div>
+    <div className="tpl-pics">{t.previews.length ? t.previews.slice(0, 4).map((p) => <img key={p} src={api.templateFile(t.id, p)} alt="" loading="lazy" />) : t.poster ? <img className="one" src={api.styleFile(t.poster.style, t.poster.file)} alt="" loading="lazy" /> : <span className="muted">No previews</span>}</div>
     <b>{t.title}</b>
     <span className="muted" style={{fontSize: 14}}>{t.summary}</span>
+    {lib && decides(t.choices) ? <dl className="tpl-has">{choiceTitles(t.choices, lib).filter((x) => x.key !== 'music').map((x) => <div key={x.key}><dt className="mono sm">{x.name}</dt><dd>{x.title}</dd></div>)}</dl> : null}
     {t.from ? <span className="mono sm">{t.from.charAt(0).toUpperCase() + t.from.slice(1)}</span> : null}
   </a>
 );
 
-function TemplateView({id, remote, onSaved}: {id: string; remote: boolean; onSaved: () => void}) {
+function TemplateView({id, channel, remote, onSaved}: {id: string; channel?: string; remote: boolean; onSaved: () => void}) {
   const {toast} = useStudio();
   const [t, setT] = useState<Template | null>(null);
   const [edit, setEdit] = useState<string | null>(null);
+  const lib = useLibrary(channel);
   useEffect(() => { setT(null); setEdit(null); api.template(id).then(setT, (e) => toast(errText(e), true)); }, [id, toast]);
   if (!t) return <div className="empty">Loading…</div>;
   const save = async () => { try { setT(await api.saveTemplate(id, edit!)); setEdit(null); toast('Saved'); onSaved(); } catch (e) { toast(errText(e), true); } };
+  const change = async (k: string, v: string | null) => { try { setT(await api.saveTemplate(id, writeChoices(t.text, choicesFrom({[k]: v})))); toast(t.shipped ? 'Saved as your own copy' : 'Saved'); onSaved(); } catch (e) { toast(errText(e), true); } };
   return (
     <div className="panel">
       <div className="row" style={{justifyContent: 'space-between', flexWrap: 'wrap', gap: 8}}>
@@ -60,11 +66,16 @@ function TemplateView({id, remote, onSaved}: {id: string; remote: boolean; onSav
         {!remote && edit === null ? <button className="btn sm" onClick={() => setEdit(t.text)}>Edit</button> : null}
       </div>
       {t.previews.length ? <div className="tpl-pics big">{t.previews.map((p) => <img key={p} src={api.templateFile(t.id, p)} alt="" />)}</div> : null}
+      {edit === null && lib ? (<>
+        <h2 style={{margin: 0}}>What it decides</h2>
+        {decides(t.choices) ? null : <p className="muted" style={{margin: 0}}>This template is prose only, so every pick is still asked. Set a line and it is taken from then on.</p>}
+        <Decides choices={t.choices} lib={lib} wide disabled={remote} onChange={(k, v) => void change(k, v)} />
+      </>) : null}
       {edit === null ? <div className="md"><Markdown text={t.text.replace(/^---\n[\s\S]*?\n---\n?/, '')} /></div> : (<>
         <textarea className="notes" style={{minHeight: 480, fontFamily: "'Space Mono', ui-monospace, monospace", fontSize: 13}} value={edit} onChange={(e) => setEdit(e.target.value)} />
         <div className="row"><button className="btn sm inv" onClick={() => void save()}>Save</button><button className="btn sm ghost" onClick={() => setEdit(null)}>Cancel</button></div>
       </>)}
-      <span className="mono sm">templates/{t.id}/template.md</span>
+      <span className="mono sm">{t.shipped ? 'The platform\'s template: a change makes your own copy' : `templates/${t.id}/template.md`}</span>
     </div>
   );
 }
