@@ -193,4 +193,20 @@ test('a proposed lesson: the owner picks where it counts, on a phone too', async
   await p.close();
 });
 
+test('on a phone the steps are one button: it opens the list, and a step opens from there', async () => {
+  const p = await open('/chan/spoon', {width: 390, height: 844});
+  const button = p.getByRole('button', {name: /^Step \d+ of \d+/}), list = p.getByRole('complementary', {name: 'Steps of this video'});
+  await button.waitFor();
+  assert.equal(await list.isVisible(), false, 'closed until asked for');
+  await button.click();
+  await list.getByRole('button', {name: /Story/}).waitFor();
+  await p.keyboard.press('Escape');
+  await list.waitFor({state: 'hidden'});
+  await button.click();
+  await list.getByRole('button', {name: /Story/}).click();
+  await list.waitFor({state: 'hidden'});
+  await p.locator('.steppanel').getByRole('heading', {name: 'Story'}).waitFor();
+  await p.close();
+});
+
 test('no screen threw an error', () => assert.deepEqual(errors, []));

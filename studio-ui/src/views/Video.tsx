@@ -52,13 +52,18 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
   useEffect(() => { localStorage.setItem(LANE_KEY, String(laneW)); }, [laneW]);
   const [railW, setRailW] = useState(() => clampRail(Number(localStorage.getItem(RAIL_KEY)) || RAIL_DEFAULT));
   useEffect(() => { localStorage.setItem(RAIL_KEY, String(railW)); }, [railW]);
-  // On a phone or tablet the steps are a strip: keep the step that is going on in view.
-  const railRef = useRef<HTMLElement>(null);
-  const nowStep = v?.steps.find((x) => x.state === 'now')?.id;
+  // On a phone or tablet the steps are one button; it opens the list as a sheet, on the step that is going on.
+  const [steps, setSteps] = useState(false);
+  const railRef = useRef<HTMLElement>(null), stepsBtn = useRef<HTMLButtonElement>(null);
+  const closeSteps = () => { setSteps(false); stepsBtn.current?.focus(); };
   useEffect(() => {
-    const r = railRef.current, b = r?.querySelector<HTMLElement>('.step[aria-current]');
-    if (r && b && r.scrollWidth > r.clientWidth) r.scrollLeft = b.offsetLeft - (r.clientWidth - b.offsetWidth) / 2;
-  }, [nowStep]);
+    if (!steps) return;
+    const r = railRef.current;
+    (r?.querySelector<HTMLElement>('.step[aria-current]') ?? r?.querySelector<HTMLElement>('.step'))?.focus();
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') closeSteps(); };
+    addEventListener('keydown', k);
+    return () => removeEventListener('keydown', k);
+  }, [steps]);
   const setup = useSetup(channel, slug, v?.updated);
   // A video that just started opens on its set-up, where there is room for it beside the chat (studio.css: 1600 px).
   const opened = useRef(false);
@@ -107,12 +112,13 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
   const done = (() => { const k = v.steps.findIndex((x) => x.state !== 'done' || x.stale); return k < 0 ? v.steps.length : k; })();
   const shotsMade = v.steps.find((x) => x.id === 'shots')?.state === 'done';
   // Work done outside this chat: say where it stands, not how to begin.
-  const next = done && done < v.steps.length ? v.steps[done].name : undefined;
+  const nowAt = v.steps[done], next = done ? nowAt?.name : undefined;
   const comment = (t: string) => { setAbout(t); setTimeout(() => document.getElementById('msg')?.focus(), 50); };
 
   return (
     <div className={`video${sel ? ' pane-open' : ' pane-closed'}`} style={{'--lane-w': `${laneW}px`, '--rail-w': `${railW}px`} as React.CSSProperties}>
-      <aside className="rail" aria-label="Steps of this video" ref={railRef}>
+      <aside className={`rail${steps ? ' open' : ''}`} id="steps" aria-label="Steps of this video" ref={railRef} onClick={(e) => { if ((e.target as HTMLElement).closest('.step:not([aria-disabled])')) setSteps(false); }}>
+        <div className="rail-sheet"><h2>Steps</h2><button className="round" aria-label="Close the steps" onClick={closeSteps}>✕</button></div>
         <div className="rail-title">{v.title}</div>
         <div className="head"><span className="mono">Progress</span>{round > 1 ? <span className="mono sm round-n">Round {round}</span> : null}</div>
         <div className="progress" role="progressbar" aria-label="Steps done" aria-valuemin={0} aria-valuemax={v.steps.length} aria-valuenow={done}><span style={{width: `${Math.round(done / v.steps.length * 100)}%`}} /></div>
@@ -142,7 +148,11 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
       </aside>
       <Grip label="Resize the steps" value={railW} min={RAIL_MIN} max={RAIL_MAX} reset={RAIL_DEFAULT} set={(w) => setRailW(clampRail(w))} dir={1} className="rail-grip" />
 
-      <div className="v-title"><span className="t">{v.title}</span><span className="mono sm">Step {(() => { const k = v.steps.findIndex((x) => x.state !== 'done' || x.stale); return k < 0 ? v.steps.length : k + 1; })()} of {v.steps.length}{round > 1 ? ` · Round ${round}` : ''}</span></div>
+      {steps ? <div className="steps-scrim" onClick={closeSteps} aria-hidden="true" /> : null}
+      <div className="v-title"><span className="t">{v.title}</span>
+        <button className="steps-btn" ref={stepsBtn} aria-expanded={steps} aria-controls="steps" onClick={() => setSteps(true)}>
+          {nowAt ? <span><b>Step {done + 1} of {v.steps.length}</b> · {nowAt.name}{waitingStep ? ' · Your turn' : ''}{round > 1 ? ` · Round ${round}` : ''}</span> : <span><b>All {v.steps.length} steps done</b>{round > 1 ? ` · Round ${round}` : ''}</span>}
+          <Icon name="down" size={16} /></button></div>
       <main className="work">
         {v.dropped ? (
           <div className="dropped-bar"><span>Dropped {new Date(v.dropped.at).toLocaleDateString()}{v.dropped.reason ? `: ${v.dropped.reason}` : ''}. It is hidden from Home and the library.</span>
