@@ -11,6 +11,18 @@ Every video is a **style** times a **format**, plus the channel and the story.
 
 A style never holds a story, sections or pacing. A format never holds a colour, font or character.
 
+## Formats
+| Format | The story |
+|---|---|
+| `explainer` | One question, answered step by step |
+| `what-went-wrong` | A real failure, worked as a case: event, clues, wrong suspect, cause |
+| `build-it-up` | The simplest version fails, one part is added, repeat until it is the real thing |
+
+A new format is one folder: `templates/formats/<id>/` with `format.json` and `format.md`. Nothing else lists it. It has to
+differ from the others in its story, not its look: `test/styles.test.ts` fails when two formats run the same way
+(`formatLikeness` in `src/styles/spec.ts`, 0.6 at most). Test for a new idea: when the script would not change, it is a
+style, not a format.
+
 ## Shot intents
 A format says what each shot is for; a style says how its medium shows that. The shared words are in
 `src/styles/intents.ts`:

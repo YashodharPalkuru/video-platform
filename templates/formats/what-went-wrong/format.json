@@ -1,0 +1,22 @@
+{
+  "id": "what-went-wrong",
+  "title": "What went wrong",
+  "summary": "An investigation of a real failure: the event, the clues, the wrong suspect, the cause, and what changed after.",
+  "purpose": "Teach how a system works by finding out why it failed, with the viewer working the case.",
+  "skip": [],
+  "aspect": "16:9",
+  "length": [420, 900],
+  "sections": [
+    {"id": "event", "name": "The moment it failed", "share": 0.1, "intents": ["establish", "punchline"]},
+    {"id": "before", "name": "How it was meant to work", "share": 0.18, "intents": ["context", "focus"]},
+    {"id": "clues", "name": "The clues", "share": 0.27, "intents": ["focus", "count", "compare"]},
+    {"id": "suspect", "name": "The wrong suspect", "share": 0.15, "intents": ["cause", "breath"]},
+    {"id": "cause", "name": "The real cause", "share": 0.2, "intents": ["cause", "reveal", "punchline"]},
+    {"id": "after", "name": "What changed after", "share": 0.1, "intents": ["compare", "breath"]}
+  ],
+  "pace": {"wpm": [130, 152], "maxStill": 5, "breaths": 3},
+  "camera": {"minMoves": 4, "maxHits": 1, "signature": true, "maxRepeat": 3},
+  "text": {"cps": 15, "hold": 1.5, "minimum": 1.8, "title": 4},
+  "required": ["sources card", "end screen"],
+  "audit": {"clarity": 7, "tension": 7, "visuals": 7}
+}

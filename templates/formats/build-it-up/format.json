@@ -1,0 +1,22 @@
+{
+  "id": "build-it-up",
+  "title": "Build it up",
+  "summary": "Starts with the simplest version that could work, watches it fail, adds one part, and repeats until it is the real thing.",
+  "purpose": "Show why every part of a design is there, by letting the viewer need each part before it appears.",
+  "skip": [],
+  "aspect": "16:9",
+  "length": [300, 720],
+  "sections": [
+    {"id": "goal", "name": "The goal", "share": 0.07, "intents": ["establish", "count"]},
+    {"id": "first", "name": "Version 1: the simplest thing", "share": 0.18, "intents": ["count", "cause", "punchline"]},
+    {"id": "second", "name": "Version 2: fix the first failure", "share": 0.2, "intents": ["cause", "count", "compare"]},
+    {"id": "third", "name": "Version 3: fix the next one", "share": 0.2, "intents": ["cause", "count", "compare"]},
+    {"id": "fourth", "name": "Version 4: the last missing part", "share": 0.2, "intents": ["cause", "count", "compare"]},
+    {"id": "real", "name": "The real thing", "share": 0.15, "intents": ["reveal", "context", "breath"]}
+  ],
+  "pace": {"wpm": [145, 168], "maxStill": 3.5, "breaths": 1},
+  "camera": {"minMoves": 3, "maxHits": 1, "signature": true, "maxRepeat": 4},
+  "text": {"cps": 15, "hold": 1.5, "minimum": 1.8, "title": 4},
+  "required": ["sources card", "end screen"],
+  "audit": {"clarity": 8, "curiosity": 7, "visuals": 7}
+}

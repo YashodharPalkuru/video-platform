@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {loadFormats, loadStyles, skippedSteps} from '../src/styles/library';
-import {Format, formatProblems, Style, styleProblems} from '../src/styles/spec';
+import {Format, formatLikeness, formatProblems, Style, styleProblems} from '../src/styles/spec';
 import {INTENT_IDS} from '../src/styles/intents';
 import {stepViews} from '../src/explainer/progress';
 import {explainerFiles} from '../src/explainer/files';
@@ -32,6 +32,16 @@ test('a style missing an intent, or a format whose shares do not add up, is repo
   assert.match(formatProblems(Format.parse({...ex, sections: ex.sections.slice(0, 2)}))[0], /shares add up/);
   assert.throws(() => Style.parse({...comic, extra: 1}));
   assert.throws(() => Style.parse({...comic, variation: ['a']}));
+});
+
+test('no two formats tell the story the same way', () => {
+  const formats = loadFormats(repo).map((f) => f.spec);
+  assert.ok(formats.length >= 3);
+  for (const [i, a] of formats.entries()) for (const b of formats.slice(i + 1)) {
+    const same = formatLikeness(a, b);
+    assert.ok(same <= 0.6, `${a.id} and ${b.id} run ${Math.round(same * 100)}% alike`);
+  }
+  assert.ok(Math.abs(formatLikeness(formats[0], formats[0]) - 1) < 1e-9);
 });
 
 test('the rail skips what the style skips; old videos with the style in format.json still skip', () => {
@@ -63,6 +73,12 @@ test('vp explainer style/format: pick a style, get the default format; the old f
   assert.equal(JSON.parse(readFileSync(join(ch, 'videos/a/style.json'), 'utf8')).id, 'painted');
   assert.equal(JSON.parse(readFileSync(join(ch, 'videos/a/format.json'), 'utf8')).id, 'explainer');
   assert.ok(existsSync(join(ch, 'videos/a/style.md')) && existsSync(join(ch, 'videos/a/format.md')));
+  // A format picked first stays when the style is picked after it.
+  mkdirSync(join(ch, 'videos', 'c'), {recursive: true});
+  assert.equal(vp('format', 'c', '--use', 'what-went-wrong').status, 0);
+  assert.equal(vp('style', 'c', '--use', 'painted').status, 0);
+  assert.equal(JSON.parse(readFileSync(join(ch, 'videos/c/format.json'), 'utf8')).id, 'what-went-wrong');
+  assert.match(readFileSync(join(ch, 'videos/c/format.md'), 'utf8'), /what went wrong/);
   // Before styles existed the studio sent the style as a "format": it lands as the style.
   mkdirSync(join(ch, 'videos', 'b'), {recursive: true});
   r = vp('format', 'b', '--use', 'painted');
