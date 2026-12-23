@@ -129,3 +129,18 @@ export const formatProblems = (f: Format): string[] => {
   if (f.length[0] > f.length[1]) out.push(`format ${f.id}: length min is above max`);
   return out;
 };
+/**
+ * How alike two formats run, 0 to 1: at 20 points through the video, the share of shot intents both use there. Two
+ * formats that score high tell the story the same way, whatever their names.
+ */
+export const formatLikeness = (a: Format, b: Format): number => {
+  const at = (f: Format, t: number) => {
+    let end = 0;
+    return (f.sections.find((s) => (end += s.share) > t) ?? f.sections.at(-1)!).intents;
+  };
+  const points = Array.from({length: 20}, (_, i) => (i + 0.5) / 20);
+  return points.reduce((sum, t) => {
+    const x = new Set(at(a, t)), y = new Set(at(b, t));
+    return sum + [...x].filter((i) => y.has(i)).length / new Set([...x, ...y]).size;
+  }, 0) / points.length;
+};

@@ -8,6 +8,7 @@ import type {StyleDetail, StyleSuggestions, StyleSummary} from '../../../src/stu
 import {api} from '../api';
 import {errText, useStudio} from '../App';
 import {href} from '../route';
+import {LibraryTabs} from './Library';
 import {Markdown} from '../parts/Markdown';
 
 /** Shelf headings, in gallery order (STYLE_FAMILIES in src/styles/intents.ts). */
@@ -41,6 +42,7 @@ export function Styles({id}: {id?: string}) {
   return (
     <main className="page wide">
       {id ? <StyleView id={id} /> : (<>
+        <LibraryTabs on="styles" />
         <div style={{display: 'flex', flexDirection: 'column', gap: 8}}>
           <h1>Styles</h1>
           <p className="muted" style={{margin: 0, maxWidth: 680}}>A style is how a video looks, moves and sounds. One style carries the whole video; a few shots can borrow another style as a guest scene, and title styles make openers and chapter cards.</p>

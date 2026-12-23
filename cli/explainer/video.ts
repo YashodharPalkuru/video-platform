@@ -1,6 +1,6 @@
 /** The video a command works on: its channel, its files, and the few things most commands need from them. */
 import {spawnSync} from 'node:child_process';
-import {existsSync, mkdirSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
 import {hostVoiceProblem} from '../../src/explainer/host-take';
 import {endCardSeconds} from '../../src/explainer/config';
@@ -8,6 +8,8 @@ import {explainerFiles} from '../../src/explainer/files';
 import {ShotList} from '../../src/explainer/shots';
 import {paidProblems} from '../../src/ledger/paid';
 import {platformRoot} from '../../src/scaffold/channel';
+import {stylesFor} from '../../src/templates/choices';
+import {TEMPLATE_FILE} from '../../src/templates/templates';
 import {loadChannel} from '../channel';
 import {die, readJson, type Args} from './command';
 
@@ -22,8 +24,8 @@ export const openVideo = (args: Args, slug: string) => {
   const explainer = (ch as {explainer?: {endCard?: number; style?: {main?: string; guests: string[]}}}).explainer;
   return {
     ...args, ch, slug, lang, f, ledger,
-    /** The channel's main and guest styles (channel.yaml explainer.style). */
-    channelStyle: explainer?.style,
+    /** The styles this video starts in and may borrow: its template's, else the channel's (channel.yaml explainer.style). */
+    channelStyle: stylesFor(explainer?.style, existsSync(join(f.dir, TEMPLATE_FILE)) ? readFileSync(join(f.dir, TEMPLATE_FILE), 'utf8') : undefined),
     /** Stop before a paid call that would pass a cap (credits or money). */
     withinCaps: (credits: number, forSlug: string, chars?: number) => {
       const why = paidProblems(ch, ledger, {provider: 'elevenlabs', credits, chars, slug: forSlug});

@@ -1,6 +1,8 @@
 /**
- * Templates: a reusable recipe for a kind of video (format, look, voice, music, pacing, structure, rules), kept at the
- * workspace level so every channel can use it: <workspace>/templates/<id>/template.md (+ previews/*.png|jpg).
+ * Templates: a reusable recipe for a kind of video, kept at the workspace level so every channel can use it:
+ * <workspace>/templates/<id>/template.md (+ previews/*.png|jpg). Its header names what it decides (format, style, guests,
+ * host, voice, music: choices.ts) and the text under it is the rest (pacing, structure, rules). The platform ships some
+ * in templates/videos/<id>/, read-only: a workspace template with the same id wins.
  * A video made from one gets a copy as videos/<slug>/template.md (so its Claude reads it, and git keeps it with the
  * video) and {"template": id} in video.json. A template can be written with Claude from the owner's words or a style
  * guide, or drafted from a finished video: its chat, picks (and what was turned down), story, shots, look, voice, music.
@@ -9,11 +11,14 @@ import {copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync
 import {extname, join} from 'node:path';
 
 export const TEMPLATES_DIR = 'templates';
+/** The platform's own templates, inside the package. */
+export const SHIPPED_DIR = join('templates', 'videos');
 export const TEMPLATE_FILE = 'template.md';
 const ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const PIC = /\.(png|jpe?g|webp)$/i;
 
 import type {Template, TemplateSummary} from '../studio/api-types';
+import {choiceProblems, choiceTitles, decides, readChoices, writeChoices, type ChoiceKey, type Choices, type Library} from './choices';
 export type {Template, TemplateSummary};
 
 const front = (text: string) => {
@@ -24,32 +29,42 @@ const front = (text: string) => {
 export const templatesRoot = (ws: string) => join(ws, TEMPLATES_DIR);
 const dirOf = (ws: string, id: string) => { if (!ID.test(id)) throw new Error('bad template id'); return join(templatesRoot(ws), id); };
 
-export function listTemplates(ws: string): TemplateSummary[] {
-  const r = templatesRoot(ws);
-  if (!existsSync(r)) return [];
-  return readdirSync(r).filter((id) => ID.test(id) && existsSync(join(r, id, TEMPLATE_FILE))).map((id) => summarize(ws, id)).sort((a, b) => b.updated - a.updated);
+const shippedRoot = (platform: string) => join(platform, SHIPPED_DIR);
+/** The template's folder: the workspace's, else the platform's (when `platform` is given). */
+const find = (ws: string, id: string, platform?: string): {dir: string; shipped: boolean} | null => {
+  const own = dirOf(ws, id);
+  if (existsSync(join(own, TEMPLATE_FILE))) return {dir: own, shipped: false};
+  const d = platform && join(shippedRoot(platform), id);
+  return d && existsSync(join(d, TEMPLATE_FILE)) ? {dir: d, shipped: true} : null;
+};
+const idsIn = (root: string) => (existsSync(root) ? readdirSync(root).filter((id) => ID.test(id) && existsSync(join(root, id, TEMPLATE_FILE))) : []);
+
+/** The workspace's templates, newest first, then the platform's. */
+export function listTemplates(ws: string, platform?: string): TemplateSummary[] {
+  const own = idsIn(templatesRoot(ws)), rest = platform ? idsIn(shippedRoot(platform)).filter((id) => !own.includes(id)) : [];
+  return [...own.map((id) => summarize(id, join(templatesRoot(ws), id))).sort((a, b) => b.updated - a.updated), ...rest.map((id) => summarize(id, join(shippedRoot(platform!), id), true))];
 }
-const summarize = (ws: string, id: string): TemplateSummary => {
-  const d = dirOf(ws, id), f = join(d, TEMPLATE_FILE), text = readFileSync(f, 'utf8'), fm = front(text);
+const summarize = (id: string, d: string, shipped = false): TemplateSummary => {
+  const f = join(d, TEMPLATE_FILE), text = readFileSync(f, 'utf8'), fm = front(text);
   const pd = join(d, 'previews');
   const previews = existsSync(pd) ? readdirSync(pd).filter((x) => PIC.test(x)).sort().map((x) => `previews/${x}`) : [];
   const body = text.replace(/^---\n[\s\S]*?\n---\n?/, '');
   const summary = fm.summary ?? body.split('\n').find((l) => l.trim() && !l.startsWith('#'))?.trim() ?? '';
-  return {id, title: fm.title ?? body.match(/^#\s+(.+)$/m)?.[1] ?? id, summary: summary.slice(0, 300), updated: statSync(f).mtimeMs, previews, ...(fm.from ? {from: fm.from} : {})};
+  return {id, title: fm.title ?? body.match(/^#\s+(.+)$/m)?.[1] ?? id, summary: summary.slice(0, 300), updated: statSync(f).mtimeMs, previews, choices: readChoices(text), ...(shipped ? {shipped} : {}), ...(fm.from ? {from: fm.from} : {})};
 };
-export const readTemplate = (ws: string, id: string): Template | null => {
-  const f = join(dirOf(ws, id), TEMPLATE_FILE);
-  return existsSync(f) ? {...summarize(ws, id), text: readFileSync(f, 'utf8')} : null;
+export const readTemplate = (ws: string, id: string, platform?: string): Template | null => {
+  const at = find(ws, id, platform);
+  return at ? {...summarize(id, at.dir, at.shipped), text: readFileSync(join(at.dir, TEMPLATE_FILE), 'utf8')} : null;
 };
-export const templateFile = (ws: string, id: string, rel: string) => {
+export const templateFile = (ws: string, id: string, rel: string, platform?: string) => {
   if (!/^previews\/[\w.-]+$/.test(rel) || !PIC.test(rel)) throw new Error('not a preview');
-  return join(dirOf(ws, id), rel);
+  return join(find(ws, id, platform)?.dir ?? dirOf(ws, id), rel);
 };
 export const saveTemplate = (ws: string, id: string, text: string) => {
   const d = dirOf(ws, id);
   mkdirSync(d, {recursive: true});
   writeFileSync(join(d, TEMPLATE_FILE), text.endsWith('\n') ? text : `${text}\n`);
-  return summarize(ws, id);
+  return summarize(id, d);
 };
 export const templateId = (ws: string, title: string) => {
   const base = title.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().split(/[\s_-]+/).filter(Boolean).slice(0, 6).join('-').slice(0, 50) || 'template';
@@ -80,25 +95,77 @@ export const copyPreviews = (ws: string, id: string, vdir: string, n = 4) => {
   pick.forEach((p, i) => copyFileSync(p, join(pd, `${String(i + 1).padStart(2, '0')}${extname(p).toLowerCase()}`)));
   return pick.length;
 };
-/** A new video made from a template: its own copy (videos/<slug>/template.md) and video.json {template}. */
-export const useTemplate = (ws: string, id: string, vdir: string) => {
-  const t = readTemplate(ws, id);
+const readObj = (f: string): Record<string, unknown> => { try { return JSON.parse(readFileSync(f, 'utf8')) ?? {}; } catch { return {}; } };
+/** Who made a choice, as picks.json keeps it. No `by` = the owner's own pick; a template's or the channel's is no sign of taste. */
+type Mark = {title: string; option: string; at: string; voice?: string; by?: string};
+export type UseOptions = {platform?: string; lib?: Library;
+  /** Taken where the template says nothing (the channel's main style, its narrator). */
+  defaults?: Choices;
+  /** The owner's changes for this one video; a key set to undefined = ask me. */
+  changes?: Partial<Record<ChoiceKey, unknown>>};
+/**
+ * A new video made from a template: its own copy (videos/<slug>/template.md, with the owner's changes for this video in
+ * its header), video.json {template}, and picks.json saying who decided what. A template that decides nothing (prose
+ * only) is copied as it is, and the lead asks as before.
+ */
+export const useTemplate = (ws: string, id: string, vdir: string, o: UseOptions = {}) => {
+  const t = readTemplate(ws, id, o.platform);
   if (!t) throw new Error(`no template ${id}`);
+  const own = readChoices(t.text), changes = o.changes ?? {};
+  const all = decides(own) || Object.values(changes).some((x) => x !== undefined);
+  const text = all ? writeChoices(t.text, {...(decides(own) ? {guests: [], ...o.defaults} : {}), ...own, ...changes}) : t.text;
+  const choices = readChoices(text);
+  const bad = o.lib ? choiceProblems(choices, o.lib) : [];
+  if (bad.length) throw new Error(`the template "${t.title}" cannot be used: ${bad.join('; ')}`);
   mkdirSync(vdir, {recursive: true});
-  writeFileSync(join(vdir, TEMPLATE_FILE), t.text);
+  writeFileSync(join(vdir, TEMPLATE_FILE), text);
   const f = join(vdir, 'video.json');
-  const cur = existsSync(f) ? (() => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return {}; } })() : {};
-  writeFileSync(f, `${JSON.stringify({...cur, template: id}, null, 2)}\n`);
-  return t;
+  writeFileSync(f, `${JSON.stringify({...readObj(f), template: id}, null, 2)}\n`);
+  if (all) {
+    const pf = join(vdir, 'picks.json'), marks: Record<string, Mark> = {};
+    for (const c of choiceTitles(choices, o.lib ?? NO_LIBRARY)) {
+      const by = c.key in changes ? undefined : c.key in own || c.key === 'guests' ? `template:${id}` : 'channel';
+      marks[c.key] = markOf(choices, c, by);
+    }
+    writeFileSync(pf, `${JSON.stringify({...readObj(pf), ...marks}, null, 2)}\n`);
+  }
+  return {...t, text, choices};
+};
+export const NO_LIBRARY: Library = {formats: [], styles: [], hosts: []};
+const optionOf = (c: Choices, k: ChoiceKey) => (k === 'voice' ? c.voice!.id : k === 'guests' ? c.guests!.join(', ') || 'all' : String(c[k]));
+const markOf = (c: Choices, x: {key: ChoiceKey; title: string}, by?: string): Mark =>
+  ({title: x.title, option: optionOf(c, x.key), at: new Date().toISOString(), ...(x.key === 'voice' ? {voice: c.voice!.id} : {}), ...(by ? {by} : {})});
+/**
+ * One video's copy of its template, changed; the template itself stays. picks.json stops saying the template decided it:
+ * `owner` (a click in the studio) records it as their own pick, a tool only takes the old mark away.
+ */
+export const changeForVideo = (vdir: string, change: Partial<Record<ChoiceKey, unknown>>, lib: Library, owner = false): Choices => {
+  const f = join(vdir, TEMPLATE_FILE), pf = join(vdir, 'picks.json');
+  if (!existsSync(f)) throw new Error('this video was not made from a template');
+  const text = writeChoices(readFileSync(f, 'utf8'), change), choices = readChoices(text), bad = choiceProblems(choices, lib);
+  if (bad.length) throw new Error(bad.join('; '));
+  writeFileSync(f, text);
+  const picks = readObj(pf) as Record<string, Mark | undefined>;
+  for (const k of Object.keys(change) as ChoiceKey[]) if (owner || picks[k]?.by) delete picks[k];
+  if (owner) for (const c of choiceTitles(choices, lib)) if (c.key in change) picks[c.key] = markOf(choices, c);
+  if (owner || existsSync(pf)) writeFileSync(pf, `${JSON.stringify(picks, null, 2)}\n`);
+  return choices;
 };
 export const videoTemplate = (vdir: string): string | undefined => {
   try { const j = JSON.parse(readFileSync(join(vdir, 'video.json'), 'utf8')); return typeof j.template === 'string' ? j.template : undefined; } catch { return undefined; }
 };
 
+/** The header's choices are taken without asking, so a line with nothing sure to say is left out. */
+const HEADER_RULE = 'In the header, format, style, guests, voice and music are taken as they are for every video made from this template, and nobody is asked again: name only what was really chosen, with ids that exist, and leave out a line you are not sure of.';
 const SECTIONS = `---
 title: <a short name for this kind of video>
 summary: <one sentence: what a video made from this template is like>
 from: <where it came from, e.g. "made from the video <slug>" or "written with Claude">
+format: <id from templates/formats/>
+style: <id from templates/styles/ that can hold a whole video>
+guests: <style ids single shots may borrow, comma separated; "all" for any>
+voice: <the voice's id, then its name>
+music: <mood, instruments, tempo in one line; "none" for no music>
 ---
 # <title>
 
@@ -131,12 +198,14 @@ The conversation so far:
 ${o.messages.map((m) => `${m.role === 'you' ? 'OWNER' : 'YOU'}: ${m.text.slice(0, 4000)}`).join('\n\n').slice(-30000)}
 </conversation>
 
-Reply to the owner. Either ask the next two or three questions (plain words, short, each with a default they can accept), or, when you have enough or they asked you to write it, write the whole template inside a fence that starts with \`\`\`template and ends with \`\`\`, after one short line saying it is ready to review. Never both.`;
+Reply to the owner. Either ask the next two or three questions (plain words, short, each with a default they can accept), or, when you have enough or they asked you to write it, write the whole template inside a fence that starts with \`\`\`template and ends with \`\`\`, after one short line saying it is ready to review. Never both. ${HEADER_RULE}`;
 
 export const templateFrom = (reply: string) => reply.match(/```template\n([\s\S]*?)```/)?.[1]?.trim();
 
 /** From an example video the studio studied (vp style add): its contact sheets, transcript and style notes. */
 export const draftFromExamplePrompt = (o: {skill: string; dir: string; title: string}) => `Read the skill ${o.skill} (the method; follow "2. From an example video" and "The template"). The studio studied an example video, "${o.title}", into ${o.dir}/: look at EVERY contact sheet image there (sheet-*.jpg), read transcript.txt, style.md and source.json. Work out how the video was made and write the template for making videos of that kind, borrowing techniques and never the creator's identity.
+
+${HEADER_RULE}
 
 Answer with the template Markdown only, starting with ---.`;
 
@@ -171,6 +240,8 @@ Distil the KIND of video this is, so the next one on a different topic comes out
 Write it as Markdown in exactly this shape:
 
 ${SECTIONS.replace('<where it came from, e.g. "made from the video <slug>" or "written with Claude">', `made from the video "${o.title}"`)}
+
+${HEADER_RULE}
 
 Answer with the Markdown only, starting with ---.`;
 

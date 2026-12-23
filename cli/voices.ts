@@ -10,9 +10,8 @@
  * `vp explainer sample` (a few paid characters), only when the owner asks for it.
  */
 import {copyFileSync, existsSync, mkdirSync, statSync, writeFileSync} from 'node:fs';
-import {homedir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
-import {loadCatalogue, loadLibrary, type LibraryVoice} from '../src/engine/voice-library';
+import {loadCatalogue, loadLibrary, previewFile, VOICE_ID, type LibraryVoice} from '../src/engine/voice-library';
 import {loadChannel} from './channel';
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -20,20 +19,17 @@ const arg = (k: string) => { const i = rest.indexOf(`--${k}`); return i >= 0 ? r
 const flag = (k: string) => rest.includes(`--${k}`);
 const die = (m: string): never => { console.error(`vp voices: ${m}`); process.exit(1); };
 const API = process.env.ELEVENLABS_API_BASE ?? 'https://api.elevenlabs.io';
-const CACHE = process.env.VP_VOICE_PREVIEWS ?? join(homedir(), '.cache', 'video-platform', 'voice-previews');
 const key = () => process.env.ELEVENLABS_API_KEY || die('no ELEVENLABS_API_KEY: add it in the studio (Setup, Keys) or the channel .env');
 const get = async (path: string) => {
   const r = await fetch(`${API}${path}`, {headers: {'xi-api-key': key()}});
   if (!r.ok) die(`ElevenLabs ${r.status}: ${(await r.text()).slice(0, 200)}`);
   return r.json() as Promise<any>;
 };
-const ID = /^[A-Za-z0-9]{10,40}$/;
-const cached = (id: string) => join(CACHE, `${id}.mp3`);
 
 /** The voice's own preview mp3 (free), downloaded once. */
 async function preview(id: string, url?: string): Promise<string> {
-  if (!ID.test(id)) throw new Error(`not a voice id: ${id}`);
-  const file = cached(id);
+  if (!VOICE_ID.test(id)) throw new Error(`not a voice id: ${id}`);
+  const file = previewFile(id);
   if (existsSync(file) && statSync(file).size > 1000) return file;
   if (!url) {
     const v = await fetch(`${API}/v1/voices/${id}`, {headers: {'xi-api-key': key()}});
@@ -43,7 +39,7 @@ async function preview(id: string, url?: string): Promise<string> {
   if (!url) throw new Error(`no preview for ${id}`);
   const a = await fetch(url);
   if (!a.ok) throw new Error(`preview download ${a.status}`);
-  mkdirSync(CACHE, {recursive: true});
+  mkdirSync(dirname(file), {recursive: true});
   writeFileSync(file, Buffer.from(await a.arrayBuffer()));
   return file;
 }
@@ -88,7 +84,7 @@ switch (cmd) {
     break;
   }
   case 'preview': {
-    const id = rest.find((x) => ID.test(x)) ?? die('vp voices preview <voice_id> [--out file.mp3]');
+    const id = rest.find((x) => VOICE_ID.test(x)) ?? die('vp voices preview <voice_id> [--out file.mp3]');
     const file = await preview(id).catch((e) => die(e.message));
     const out = arg('out');
     if (out) { mkdirSync(dirname(resolve(out)), {recursive: true}); copyFileSync(file, resolve(out)); }

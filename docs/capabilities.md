@@ -12,6 +12,7 @@ Adding a tool: add its row here and a line in the skill step that uses it. Chann
 | Capability | Command or file | Skill step that uses it | Channel rule that may narrow it |
 |---|---|---|---|
 | Pick a style and format for a video | `vp explainer style <slug> --use` · `vp explainer format` · templates/styles, templates/formats | video-explainer 1 (Topic) | playbook/visuals.md `## Style` (the base style) |
+| Decide everything at the start from a template | `vp explainer template <slug>` · templates/videos | video-explainer (Steps) | template.md in the video, `by` in picks.json |
 | Style suggester for a video | `vp explainer style <slug> --suggest` | video-explainer 1, video-visuals (Style and format) | playbook/visuals.md `## Style` |
 | Style suggester for a topic, style gallery | `vp styles suggest` · `vp styles` | video-topics (brief: Style fit), video-template, video-style (MAKE 1), video-visuals | playbook/visuals.md `## Style` |
 | Style maker and auditor | `vp styles audit` · `vp styles new` | video-style (MAKE, AUDIT), video-performance 5 | none (styles are platform-wide) |

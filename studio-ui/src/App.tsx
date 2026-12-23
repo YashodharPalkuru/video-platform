@@ -12,6 +12,7 @@ import {YouTubePage} from './views/YouTube';
 import {NewChannel} from './views/NewChannel';
 import {Library} from './parts/Library';
 import {Templates} from './views/Templates';
+import {LibraryPage} from './views/Library';
 import {Styles} from './views/Styles';
 import type {StudioInfo} from '../../src/studio/api-types';
 
@@ -154,7 +155,7 @@ export function App() {
             <nav className="nav" aria-label="Studio">
               <a className="mono" href={href({channel: chId})} aria-current={page === 'videos' || page === 'idea' ? 'page' : undefined}>Videos</a>
               <a className="mono" href={href({page: 'templates'})} aria-current={page === 'templates' ? 'page' : undefined}>Templates</a>
-              <a className="mono" href={href({page: 'styles'})} aria-current={page === 'styles' ? 'page' : undefined}>Styles</a>
+              <a className="mono" href={href({page: 'styles'})} aria-current={page === 'styles' || page === 'library' ? 'page' : undefined}>Library</a>
               <a className="mono" href={href({page: 'youtube', channel: chId})} aria-current={page === 'youtube' || page === 'analytics' ? 'page' : undefined}>YouTube</a>
               <a className="mono" href={href({page: 'setup', channel: chId})} aria-current={page === 'setup' ? 'page' : undefined}>Setup</a>
             </nav>
@@ -194,6 +195,7 @@ export function App() {
           : page === 'channel' ? <ChannelPage channel={chId} />
           : page === 'new-channel' ? <NewChannel />
           : page === 'templates' ? <Templates id={r.template} from={r.template === '_from' && r.channel && r.slug ? {channel: r.channel, slug: r.slug} : undefined} example={r.template === '_example' && r.channel && r.slug ? {channel: r.channel, style: r.slug} : undefined} defaultChannel={chId} />
+          : page === 'library' ? <LibraryPage tab={r.slug} channel={chId} />
           : page === 'styles' ? <Styles id={r.style} />
           : page === 'analytics' ? (chId ? <YouTubePage channel={chId} tab="dashboard" /> : <NoChannel />)
           : page === 'youtube' ? (chId ? <YouTubePage channel={chId} tab={r.slug} /> : <NoChannel />)
@@ -205,7 +207,7 @@ export function App() {
             <nav className="drawer-nav" aria-label="Studio">
               <a href={href({channel: chId})} aria-current={page === 'videos' || page === 'idea' ? 'page' : undefined} onClick={() => setLib(false)}>Videos</a>
               <a href={href({page: 'templates'})} aria-current={page === 'templates' ? 'page' : undefined} onClick={() => setLib(false)}>Templates</a>
-              <a href={href({page: 'styles'})} aria-current={page === 'styles' ? 'page' : undefined} onClick={() => setLib(false)}>Styles</a>
+              <a href={href({page: 'styles'})} aria-current={page === 'styles' || page === 'library' ? 'page' : undefined} onClick={() => setLib(false)}>Library</a>
               <a href={href({page: 'youtube', channel: chId})} aria-current={page === 'youtube' || page === 'analytics' ? 'page' : undefined} onClick={() => setLib(false)}>YouTube</a>
               <a href={href({page: 'setup', channel: chId})} aria-current={page === 'setup' ? 'page' : undefined} onClick={() => setLib(false)}>Setup</a>
             </nav>

@@ -35,11 +35,19 @@ Stop asking when you have enough for every section (usually two or three rounds)
 
 ## The template
 
+The header decides. Every video made from the template takes `format`, `style`, `guests`, `host`, `voice` and `music` as they are, and the owner is not asked again, so name only what was really chosen, with ids that exist (`vp styles`, `templates/formats/`, `vp voices list`). Leave out a line nobody decided: that one is asked for each video. No `guests` line means any style. The studio refuses a name it does not know.
+
 ```
 ---
 title: <a short name for this kind of video>
 summary: <one sentence: what a video made from this template is like>
 from: <made from the video "<title>" | learned from an example video "<title>" | written with the owner>
+format: <id from templates/formats/>
+style: <id from templates/styles/ that can hold a whole video>
+guests: <style ids single shots may borrow, comma separated; all = any style>
+host: voice-only
+voice: <the voice's id, then its name>
+music: <mood, instruments and tempo in one line; none = no music>
 ---
 # <title>
 
@@ -66,7 +74,7 @@ from: <made from the video "<title>" | learned from an example video "<title>" |
 
 ## Checklist
 - [ ] Every section filled; numbers, names and lengths, not adjectives.
-- [ ] Style and format named by id; nothing the style already holds is repeated; a look not in the library went to video-style.
+- [ ] The header names the style and format by id, and only what was really chosen; nothing the style already holds is repeated; a look not in the library went to video-style.
 - [ ] Nothing about one topic: no facts, numbers or story from the source video.
 - [ ] From an example video: techniques only; the creator's identity stays theirs (named in Rules).
 - [ ] From a chat: the final direction, with turned-down options and reasons.
