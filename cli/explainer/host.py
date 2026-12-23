@@ -1,9 +1,10 @@
 """The host's picture over a video: videos/<slug>/host.json (src/explainer/host.ts is its schema).
 
-Used by build.py. The take is read straight from its file as frames are needed (no frames on disk): in order while a
-video is built, by a jump for stills. LAYOUTS has one function per layout: (picture, host frame, spec) -> picture.
+Used by build.py. SOURCES has one class per kind of host, each giving the host's own frame at a time; LAYOUTS has one
+function per layout: (picture, host frame, spec) -> picture. A recording is read straight from its file as frames are
+needed (no frames on disk): in order while a video is built, by a jump for stills.
 """
-import json, os, subprocess, sys
+import array, json, math, os, subprocess, sys
 from PIL import Image, ImageDraw
 
 MARGIN = 0.025  # src/explainer/host.ts cornerBox uses the same
@@ -13,8 +14,10 @@ RING = (255, 255, 255, 255)
 
 class Take:
     """Frames of a video file at the build's size and rate, by time."""
-    def __init__(self, path, offset, w, h, fps):
-        self.path, self.offset, self.w, self.h, self.fps = path, offset, w, h, fps
+    def __init__(self, folder, spec, w, h, fps):
+        if not spec.get('take'): sys.exit('the host is a person, and there is no recording of them yet (vp explainer host <slug> --take <recording>)')
+        self.path, self.offset, self.w, self.h, self.fps = folder + spec['take'], spec.get('offset', 0), w, h, fps
+        if not os.path.exists(self.path): sys.exit(f'the host\'s recording {self.path} is missing: put it back, or take the host out (vp explainer host <slug> --off)')
         self.p, self.next, self.im = None, 0, None
 
     def _open(self, n):
@@ -41,6 +44,49 @@ class Take:
     def close(self):
         if self.p: self.p.stdout.close(); self.p.terminate(); self.p.wait(); self.p = None
 
+
+class Character:
+    """A drawn host: four pictures of one drawing (mouth closed, half, open; eyes shut), the mouth following the narration."""
+    STEP = 0.08   # seconds a mouth shape holds: faster reads as a flicker
+    BLINK = (3.7, 0.13)
+
+    def __init__(self, folder, spec, w, h, fps):
+        self.w, self.h = w, h
+        ground = Image.new('RGB', (w, h), spec.get('ground', '#f2efe6'))
+        self.pics = {}
+        for name in ('closed', 'half', 'open', 'blink'):
+            path = f'{folder}host/{name}.png'
+            if not os.path.exists(path): sys.exit(f'the host\'s picture {path} is missing: pick the host again (vp explainer host <slug> --use <name>)')
+            im = Image.open(path).convert('RGBA'); k = h / im.height
+            im = im.resize((round(im.width * k), h), Image.LANCZOS)
+            # up and down by a few pixels while talking: two heights are enough
+            for up in (0, 1):
+                f = ground.copy(); f.paste(im, ((w - im.width) // 2, round(h * (0.02 - 0.008 * up))), im); self.pics[name, up] = f
+        self.levels = self._levels(folder + 'voice/voice.mp3')
+
+    def _levels(self, path):
+        """How loud the voice is in each step, 0-1 against its own loud parts."""
+        if not os.path.exists(path): return []
+        rate = 8000; n = int(rate * self.STEP)
+        pcm = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-i', path, '-ac', '1', '-ar', str(rate), '-f', 's16le', '-'], capture_output=True).stdout
+        a = array.array('h'); a.frombytes(pcm[:len(pcm) // 2 * 2])
+        if sys.byteorder == 'big': a.byteswap()
+        rms = [math.sqrt(sum(x * x for x in a[i:i + n]) / n) for i in range(0, len(a) - n + 1, n)]
+        loud = sorted(rms)[int(len(rms) * 0.9)] if rms else 0
+        return [min(1, x / loud) if loud > 50 else 0 for x in rms]
+
+    def mouth(self, t):
+        i = int(t / self.STEP + 1e-6); v = self.levels[i] if 0 <= i < len(self.levels) else 0
+        return 'open' if v > 0.62 else 'half' if v > 0.18 else 'closed'
+
+    def frame(self, t):
+        m = self.mouth(t); every, shut = self.BLINK
+        up = 1 if m == 'open' else 0
+        if m == 'closed' and t % every < shut: m = 'blink'
+        return self.pics[m, up]
+
+
+SOURCES = {'recording': Take, 'character': Character}
 
 _masks = {}
 def _disc(px):
@@ -92,23 +138,24 @@ LAYOUTS = {'corner': corner, 'side': side, 'full': full, 'hidden': lambda im, ho
 class Host:
     def __init__(self, folder, w, h, fps):
         self.spec = json.load(open(folder + 'host.json'))
-        path = folder + self.spec['take']
-        if not os.path.exists(path): sys.exit(f'the host\'s recording {path} is missing: put it back, or take the host out (vp explainer host <slug> --off)')
-        self.take = Take(path, self.spec.get('offset', 0), w, h, fps)
+        self.source = SOURCES[self.spec.get('kind', 'recording')](folder, self.spec, w, h, fps)
 
-    def layout(self, shot): return self.spec.get('shots', {}).get(str(shot), self.spec.get('layout', 'corner'))
+    def layout(self, shot):
+        """The shot's own layout, else its intent's, else the video's (host.ts layoutOf)."""
+        s = self.spec
+        return s.get('shots', {}).get(str(shot['id'])) or s.get('intents', {}).get(shot.get('intent')) or s.get('layout', 'corner')
 
     def over(self, im, shot, t):
-        """The finished picture with the host in it. After the recording ends, the picture alone."""
+        """The finished picture with the host in it. After a recording ends, the picture alone."""
         name = self.layout(shot)
         if name == 'hidden': return im
-        fr = self.take.frame(t)
+        fr = self.source.frame(t)
         return LAYOUTS[name](im, fr, self.spec) if fr else im
 
     def over_short(self, im, shot, t, captions_y):
         """A vertical cut: the host fills the frame in a full shot, else sits in a window above the captions."""
         name = self.layout(shot)
-        fr = self.take.frame(t) if name != 'hidden' else None
+        fr = self.source.frame(t) if name != 'hidden' else None
         if not fr: return im
         W, H = im.size
         if name == 'full': return _around(fr, self.spec, W, H, 1)

@@ -1,12 +1,14 @@
 /**
  * The host: who talks, and where they sit in the picture. A third choice beside FORMAT (what happens, in what order) and
- * STYLE (how it looks). No videos/<slug>/host.json means voice only: nothing about the video changes. With one, a
- * recording of a person (the take) is the narration, and its picture is laid over the shots by cli/explainer/host.py.
- * Browser-safe and pure: `vp explainer host` (host-take.ts) does the files.
+ * STYLE (how it looks). No videos/<slug>/host.json means voice only: nothing about the video changes. With one, the
+ * host's picture is laid over the shots by cli/explainer/host.py.
+ * Browser-safe and pure: `vp explainer host` (host-take.ts, host-library.ts) does the files.
  *
- * A new layout is one entry in LAYOUTS here and one function of the same name in host.py (a test holds them together).
+ * A new layout is one entry in LAYOUTS here and one function of the same name in host.py; a new kind of host is one entry
+ * in KINDS and one class in host.py SOURCES (a test holds them together).
  */
 import {z} from 'zod';
+import {INTENT_IDS, type Intent} from '../styles/intents';
 import type {Alignment} from './timing';
 import type {ShotList} from './shots';
 
@@ -20,25 +22,74 @@ export type Layout = keyof typeof LAYOUTS;
 export const LAYOUT_IDS = Object.keys(LAYOUTS) as [Layout, ...Layout[]];
 export const CORNERS = ['bottom-right', 'bottom-left', 'top-right', 'top-left'] as const;
 
+/** Kinds of host. `drawn`: the engine has a picture for it. */
+export const KINDS = {
+  voice: {drawn: false, says: 'only the voice, nobody on screen'},
+  recording: {drawn: true, says: 'a person\'s own recording: their voice and their picture'},
+  character: {drawn: true, says: 'a drawn person or caricature whose mouth follows the voice'},
+  avatar: {drawn: false, says: 'an AI copy of a person'},
+} as const;
+export type Kind = keyof typeof KINDS;
+export const KIND_IDS = Object.keys(KINDS) as [Kind, ...Kind[]];
+/** A character's pictures: transparent PNGs of one drawing, the same size and place, changing only the mouth and the eyes. */
+export const PICTURES = ['closed', 'half', 'open', 'blink'] as const;
+
+const Id = z.string().regex(/^[a-z][a-z0-9-]{0,40}$/);
+const IntentId = z.enum(INTENT_IDS as [Intent, ...Intent[]]);
+/** Where the host sits by what a shot is for (its `intent`), so one host works with every format. */
+const Layouts = z.object({default: z.enum(LAYOUT_IDS).default('corner'), intents: z.partialRecord(IntentId, z.enum(LAYOUT_IDS)).default({})}).strict();
+/** How the host's picture is framed; the video may change any of it. */
+const Frame = z.object({
+  corner: z.enum(CORNERS), size: z.number().min(0.1).max(0.35), zoom: z.number().min(1).max(4),
+  face: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]), ground: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+}).partial().strict();
+/** A platform entry, templates/hosts/<id>/host.json. Public: never a real person's face, recording, voice id or consent. */
+export const HostEntry = z.object({
+  id: Id, title: z.string().min(1), summary: z.string().min(1), kind: z.enum(KIND_IDS),
+  layouts: Layouts.default({default: 'corner', intents: {}}), frame: Frame.default({}),
+  /** What the owner has to give, in plain words. */
+  needs: z.array(z.string()).default([]),
+}).strict();
+export type HostEntry = z.infer<typeof HostEntry>;
+/** A channel's own host, <channel>/hosts/<name>/host.json: a platform entry with this channel's voice (and pictures/). */
+export const ChannelHost = z.object({
+  title: z.string().min(1), from: Id, voice: z.string().min(1).optional(),
+  layouts: Layouts.partial().optional(), frame: Frame.default({}),
+}).strict();
+export type ChannelHost = z.infer<typeof ChannelHost>;
+
 export const Host = z.object({
   version: z.literal(1).default(1),
-  /** The recording, in the video's folder (host/ is never committed). */
-  take: z.string().regex(/^host\/[\w.-]+$/, 'a file in the video\'s host/ folder'),
-  /** Seconds into the take where the narration (voice/voice.mp3) starts. */
+  /** The library host it came from, and the voice that belongs to it. */
+  name: Id.optional(), voice: z.string().optional(),
+  kind: z.enum(['recording', 'character']).default('recording'),
+  /** recording: the file, in the video's folder (host/ is never committed). Missing until one is taken in. */
+  take: z.string().regex(/^host\/[\w.-]+$/, 'a file in the video\'s host/ folder').optional(),
+  /** recording: seconds into the take where the narration (voice/voice.mp3) starts. */
   offset: z.number().min(0).default(0),
   layout: z.enum(LAYOUT_IDS).default('corner'),
   corner: z.enum(CORNERS).default('bottom-right'),
   /** The round window's width, as a share of the frame's width. */
   size: z.number().min(0.1).max(0.35).default(0.17),
-  /** Where the face is in the take (0-1) and how tight the round window crops it (1 = the take's full height). */
+  /** Where the face is in the host's frame (0-1) and how tight the round window crops it (1 = the full height). */
   face: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]).default([0.5, 0.4]),
   zoom: z.number().min(1).max(4).default(1.6),
-  /** Shots with their own layout, by shot id. */
+  /** character: the colour behind it. */
+  ground: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#f2efe6'),
+  /** Layouts by what a shot is for; a shot's own (`shots`, by id) wins. */
+  intents: z.partialRecord(IntentId, z.enum(LAYOUT_IDS)).default({}),
   shots: z.record(z.string(), z.enum(LAYOUT_IDS)).default({}),
 }).strict();
 export type Host = z.infer<typeof Host>;
 
-export const layoutOf = (h: Host, shot: string): Layout => h.shots[shot] ?? h.layout;
+/** The shot's own layout, else its intent's, else the video's. host.py Host.layout does the same. */
+export const layoutOf = (h: Host, shot: {id: string; intent?: string}): Layout => h.shots[shot.id] ?? h.intents[shot.intent as Intent] ?? h.layout;
+
+/** A library host for one video. Who wins: the channel's host over the platform entry it comes from. */
+export const hostFrom = (name: string, entry: HostEntry, own?: ChannelHost): Host => Host.parse({
+  name, kind: entry.kind, ...(own?.voice ? {voice: own.voice} : {}), ...entry.frame, ...own?.frame,
+  layout: own?.layouts?.default ?? entry.layouts.default, intents: {...entry.layouts.intents, ...own?.layouts?.intents},
+});
 
 /** The round window as a box in 0-1 of the frame [x0, y0, x1, y1]. host.py places it the same way (MARGIN). */
 export const MARGIN = 0.025;
@@ -55,7 +106,7 @@ export const hostProblems = (h: Host, s: ShotList): string[] => {
   const [x0, y0, x1, y1] = cornerBox(h, W / H);
   const hits = (a0: number, b0: number, a1: number, b1: number) => a0 < x1 && a1 > x0 && b0 < y1 && b1 > y0;
   for (const sh of s.shots) {
-    if (layoutOf(h, sh.id) !== 'corner') continue;
+    if (layoutOf(h, sh) !== 'corner') continue;
     // Widths are estimates (about 0.58 of the letter height each): close calls are the contact sheet's job.
     for (const t of sh.tags ?? []) {
       const w = (t.text.length * t.size * 0.58 * k) / 2 / W, tall = (t.size * k) / 2 / H;

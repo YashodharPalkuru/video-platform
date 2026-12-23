@@ -314,7 +314,7 @@ def frame_at(T, cap=True, card=True, host=True):
     if cap: caption(d, sh.get('caption'))
     im.alpha_composite(lay)
     im = im.convert('RGB')
-    return (HOST.over(im, sh['id'], T) if HOST and host else im), sh
+    return (HOST.over(im, sh, T) if HOST and host else im), sh
 
 # ---------- output ----------
 def cleanup(path):
@@ -480,7 +480,7 @@ def short():
         else:
             cw = H * 9 / 16; x0 = min(max(fx_at(T - a) * W - cw / 2, 0), W - cw)
             v = im.resize((VW, VH), Image.BILINEAR, box=(x0, 0, x0 + cw, H)).convert('RGBA')
-        if HOST: v = HOST.over_short(v.convert('RGB'), sh['id'], T, cap_y).convert('RGBA')
+        if HOST: v = HOST.over_short(v.convert('RGB'), sh, T, cap_y).convert('RGBA')
         lay = Image.new('RGBA', (VW, VH), (0, 0, 0, 0)); d = ImageDraw.Draw(lay, 'RGBA')
         if cut.get('hook') and (fit or T - a < 2.5):
             f = font_px(72, cut['hook'])

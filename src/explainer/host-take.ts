@@ -23,9 +23,19 @@ export const readHost = (f: ExplainerFiles): Host | undefined => {
 };
 export const writeHost = (f: ExplainerFiles, h: Host) => writeFileSync(f.host, JSON.stringify(Host.parse(h), null, 2) + '\n');
 
-/** Why the host's picture and the narration would not match: another voice was made after the recording. */
+/** The video's host/ folder. A person's face and voice: never part of a repo. */
+export const hostFolder = (f: ExplainerFiles) => {
+  const dir = join(f.dir, 'host');
+  mkdirSync(dir, {recursive: true});
+  writeFileSync(join(dir, '.gitignore'), '*\n');
+  return dir;
+};
+
+/** Why the host's picture and the narration would not match: another voice was made after the recording. A character follows any voice. */
 export const hostVoiceProblem = (f: ExplainerFiles): string | undefined => {
-  if (!existsSync(f.host)) return undefined;
+  const h = readHost(f);
+  if (h?.kind !== 'recording') return undefined;
+  if (!h.take) return 'the host is a person, and there is no recording of them yet: vp explainer host <slug> --take <recording>';
   const voice = existsSync(f.voiceJson) ? (JSON.parse(readFileSync(f.voiceJson, 'utf8')) as {voice?: string}).voice : undefined;
   return voice === HOST_VOICE ? undefined : 'the narration is not the host\'s recording any more, so lips and words would not match: take the recording in again (vp explainer host <slug> --take), or take the host out (--off)';
 };
@@ -60,9 +70,7 @@ export function useTake(f: ExplainerFiles, s: ShotList, file: string, lang: stri
   if (!probe.streams.some((x) => x.codec_type === 'audio')) throw new Error(`${file} has no sound`);
   const heard = hear(src, lang);
   if (!heard.length) throw new Error(`no words heard in ${file}`);
-  mkdirSync(join(f.dir, 'host'), {recursive: true});
-  // A person's face and voice: never part of a repo.
-  writeFileSync(join(f.dir, 'host', '.gitignore'), '*\n');
+  hostFolder(f);
   writeFileSync(join(f.dir, 'host', 'heard.json'), JSON.stringify(heard) + '\n');
   const m = matchTake(s.shots, heard);
   if (m.missing.length > s.shots.length / 3) throw new Error(`the recording does not follow the script: ${m.missing.length} of ${s.shots.length} lines were not heard. What was said is in ${f.dir}/host/heard.json: write the shot lines from it, or record again`);
@@ -79,7 +87,7 @@ export function useTake(f: ExplainerFiles, s: ShotList, file: string, lang: stri
   writeFileSync(f.alignment, JSON.stringify(al));
   writeFileSync(f.times, JSON.stringify(times, null, 1) + '\n');
   writeFileSync(f.voiceJson, JSON.stringify({voice: HOST_VOICE, chars: text.length, script: narrationKey(text), at: new Date().toISOString()}, null, 1) + '\n');
-  writeHost(f, Host.parse({...(readHost(f) ?? {}), take, offset}));
+  writeHost(f, Host.parse({...(readHost(f) ?? {}), kind: 'recording', take, offset}));
   const hdr = /arib-std-b67|smpte2084/.test(video.color_transfer ?? '');
   return {shots: times.length, seconds: times.at(-1)![2], offset, missing: m.missing, extra: m.extra.map((x) => ({...x, from: x.from - offset, to: x.to - offset})),
     notes: hdr ? ['the recording is HDR: colours may look pale. Turn HDR video off on the phone for the next one'] : []};

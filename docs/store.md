@@ -158,6 +158,7 @@ every rule.
 | `public/voice/**` | local |  | voice copies for Remotion, rebuilt from voice artifacts |
 | `public/**` | Doc | sound | sounds and fonts; bytes in blobs |
 | `ideas/ideas.json` | Idea |  | one Idea item per idea; runs as a Doc |
+| `hosts/**` | Doc | host | the channel's own hosts: which voice and pictures; bytes in blobs |
 | `series/<id>/series.yaml` | Series |  |  |
 | `series/<id>/bible.md` | Doc | series-bible | key = series id |
 | `ledger/**` | CostEntry |  | one item per jsonl line |

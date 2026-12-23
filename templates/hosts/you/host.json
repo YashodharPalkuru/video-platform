@@ -1,0 +1,19 @@
+{
+  "id": "you",
+  "title": "You",
+  "summary": "Your own recording: your voice, and you on screen",
+  "kind": "recording",
+  "layouts": {
+    "default": "corner",
+    "intents": {
+      "establish": "full",
+      "punchline": "full",
+      "section": "full",
+      "compare": "hidden",
+      "count": "hidden"
+    }
+  },
+  "needs": [
+    "one recording of you reading the script: phone sideways, face in the upper middle, HDR video off, a quiet room"
+  ]
+}

@@ -7,8 +7,9 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {test} from 'node:test';
 import {explainerFiles} from '../src/explainer/files';
-import {cornerBox, heardWords, Host, hostProblems, LAYOUT_IDS, matchTake, type Heard} from '../src/explainer/host';
+import {cornerBox, heardWords, Host, hostFrom, hostProblems, KIND_IDS, KINDS, LAYOUT_IDS, layoutOf, matchTake, type Heard} from '../src/explainer/host';
 import {hostVoiceProblem, readHost, useTake} from '../src/explainer/host-take';
+import {loadHosts, useHost} from '../src/explainer/host-library';
 import {ShotList} from '../src/explainer/shots';
 import {shotTimes} from '../src/explainer/timing';
 
@@ -57,6 +58,8 @@ test('labels and captions under the round window are named, only where the windo
 test('every layout is drawn by the engine', {skip: !engine && 'no python/ffmpeg'}, () => {
   const r = spawnSync(python, ['-c', 'import host; print(",".join(host.LAYOUTS), host.MARGIN)'], {cwd: DIR, encoding: 'utf8'});
   assert.equal(r.stdout.trim(), `${LAYOUT_IDS.join(',')} 0.025`, r.stderr);
+  const k = spawnSync(python, ['-c', 'import host; print(",".join(host.SOURCES))'], {cwd: DIR, encoding: 'utf8'});
+  assert.equal(k.stdout.trim(), KIND_IDS.filter((x) => KINDS[x].drawn).join(','), k.stderr);
 });
 
 /** A small video: 3 grid shots, 1 s each, over a tone. */
@@ -116,4 +119,47 @@ test('a recording that is not this script is refused, and the video keeps its vo
   writeFileSync(f.voice, 'the bought voice');
   assert.throws(() => useTake(f, list, take, 'en', () => say('something else entirely')), /does not follow the script/);
   assert.equal(readFileSync(f.voice, 'utf8'), 'the bought voice'); assert.ok(!existsSync(f.host));
+});
+
+const PLATFORM = fileURLToPath(new URL('..', import.meta.url));
+test('the platform\'s hosts are complete, and hold no voice or recording', () => {
+  const all = loadHosts(PLATFORM);
+  assert.ok(all.some((h) => h.entry.kind === 'voice') && all.some((h) => h.entry.kind === 'character'));
+  assert.deepEqual(all.flatMap((h) => h.problems.map((p) => `${h.name}: ${p}`)), []);
+});
+
+test('a layout: the shot\'s own, else its intent\'s, else the video\'s', () => {
+  const h = Host.parse({kind: 'character', layout: 'side', intents: {punchline: 'full'}, shots: {a: 'hidden'}});
+  assert.deepEqual([{id: 'a', intent: 'punchline'}, {id: 'b', intent: 'punchline'}, {id: 'c', intent: 'cause'}, {id: 'd'}].map((s) => layoutOf(h, s)), ['hidden', 'full', 'side', 'side']);
+});
+
+test('a channel host brings its voice and its own layouts over the platform entry', () => {
+  const {f, root} = video(), ch = join(root, 'channel');
+  mkdirSync(join(ch, 'hosts', 'asha'), {recursive: true});
+  writeFileSync(join(ch, 'hosts', 'asha', 'host.json'), JSON.stringify({title: 'Asha', from: 'drawn-presenter', voice: 'voice-123', layouts: {intents: {punchline: 'side'}}}));
+  const hosts = loadHosts(PLATFORM, ch), asha = hosts.find((h) => h.name === 'asha')!;
+  const r = useHost(f, asha);
+  assert.equal(r.host!.voice, 'voice-123'); assert.equal(r.host!.intents.punchline, 'side'); assert.equal(r.host!.intents.section, 'full');
+  assert.equal(hostVoiceProblem(f), undefined, 'a character speaks with any voice');
+  assert.deepEqual(hostFrom('asha', asha.entry, asha.own), readHost(f));
+  // You, before recording: says what it needs, and nothing is built with it yet.
+  assert.equal(useHost(f, hosts.find((h) => h.name === 'you')!).needs.length, 1);
+  assert.match(hostVoiceProblem(f)!, /no recording/);
+  assert.equal(useHost(f, hosts.find((h) => h.name === 'voice-only')!).host, undefined); assert.ok(!existsSync(f.host));
+});
+
+test('a character\'s mouth follows the voice, and it is drawn over the shots by their intent', {skip: !engine && 'no python/ffmpeg'}, () => {
+  const {root, f, list} = video();
+  writeFileSync(f.shots, JSON.stringify({...list, shots: list.shots.map((s, i) => ({...s, ...(i === 1 ? {intent: 'punchline'} : {})}))}));
+  writeFileSync(f.times, '[["s0",0,1],["s1",1,2],["s2",2,3]]');
+  // Loud for the first 1.5 s, then silence.
+  ff('-f', 'lavfi', '-i', 'sine=300:d=1.5', '-af', 'apad=whole_dur=3', f.voice);
+  useHost(f, loadHosts(PLATFORM).find((h) => h.name === 'drawn-presenter')!);
+  const r = spawnSync(python, ['-c', `import json, sys, host
+h = host.load(sys.argv[1], 320, 180, 20)
+print(h.source.mouth(0.8), h.source.mouth(2.5), [h.layout(s) for s in json.load(open(sys.argv[1] + 'shots.json'))['shots']])`, `${f.dir}/`], {cwd: DIR, encoding: 'utf8'});
+  assert.equal(r.stdout.trim(), "open closed ['corner', 'full', 'corner']", r.stderr);
+  const out = join(root, 'v.mp4'); build(f.dir, out);
+  const ground = (t: number) => colour(out, t, '40:40:10:10').every((c) => c > 200);
+  assert.ok(ground(1.5), 'full: the host\'s own ground'); assert.ok(!ground(0.5), 'corner: the picture');
 });

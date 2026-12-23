@@ -333,6 +333,7 @@ export const FILE_MAP: FileRule[] = [
   {pattern: 'public/voice/**', item: 'local', note: 'voice copies for Remotion, rebuilt from voice artifacts'},
   {pattern: 'public/**', item: 'Doc', kind: 'sound', note: 'sounds and fonts; bytes in blobs'},
   {pattern: 'ideas/ideas.json', item: 'Idea', note: 'one Idea item per idea; runs as a Doc'},
+  {pattern: 'hosts/**', item: 'Doc', kind: 'host', note: 'the channel\'s own hosts: which voice and pictures; bytes in blobs'},
   {pattern: 'series/<id>/series.yaml', item: 'Series', note: ''},
   {pattern: 'series/<id>/bible.md', item: 'Doc', kind: 'series-bible', note: 'key = series id'},
   {pattern: 'ledger/**', item: 'CostEntry', note: 'one item per jsonl line'},
