@@ -119,6 +119,7 @@ test('vp explainer template: sets up what is decided, and changes one thing for 
   assert.deepEqual([json(join(v, 'format.json')).id, json(join(v, 'style.json')).id, json(join(v, 'music.json')).file], ['build-it-up', 'painted', null]);
   assert.equal(vp('--set', 'format=what-went-wrong', '--set', 'music=calm strings').code, 0);
   assert.deepEqual([json(join(v, 'format.json')).id, existsSync(join(v, 'music.json'))], ['what-went-wrong', false]);
+  assert.deepEqual(JSON.parse(vp('--json').out).styles, {main: 'painted', guests: []}, 'the template\'s style, not the channel\'s');
   assert.equal(vp('--set', 'host=drawn-presenter', '--set', 'plan=bookends').code, 0);
   const h = json(join(v, 'host.json')); assert.deepEqual([h.name, h.plan, h.layout, h.first], ['drawn-presenter', 'bookends', 'hidden', 'full']);
   assert.equal(vp('--set', 'plan=swap').code, 0); assert.equal(json(join(v, 'host.json')).plan, 'swap');

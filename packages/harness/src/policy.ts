@@ -22,7 +22,7 @@ export const POLICY: Rule[] = [
   // the explainer, step by step
   {cmd: 'explainer', sub: ['status', 'check'], risk: 'read', what: 'steps done, shot list checks'},
   {cmd: 'explainer', sub: ['style', 'format', 'template', 'music', 'times', 'keep', 'host'], risk: 'write', what: 'list or pick the style, format, template, soundtrack (--use, --set and --none write), the host and its layouts; re-time the shots; keep a step as it is'},
-  {cmd: 'explainer', sub: ['image', 'images', 'sheet', 'draft', 'build', 'shorts', 'end-card', 'audit'], risk: 'long', what: 'paint, draw sheets, build'},
+  {cmd: 'explainer', sub: ['image', 'images', 'sheet', 'draft', 'build', 'opening', 'shorts', 'end-card', 'audit'], risk: 'long', what: 'paint, draw sheets, build'},
   {cmd: 'explainer', sub: ['sample', 'voice'], risk: 'paid', what: 'voice credits'},
   {cmd: 'explainer', sub: ['setup'], risk: 'owner', what: 'install tools'},
   {cmd: 'contest', risk: 'read', what: 'blind contest between hooks or titles (asks the critic\'s agent)'},

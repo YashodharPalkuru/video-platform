@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {classify} from '../src/policy';
-import {runStep, stepContext} from '../src/runner';
+import {runStep, stepContext, templateStyles} from '../src/runner';
 import {callTool} from '../src/server';
 import {stepOutputs, stepPrompt, STEPS, type StepId} from '../src/steps';
 import {TOOLS, WRITABLE} from '../src/tools';
@@ -55,6 +55,17 @@ test('a step hears of the template, the series and the owner\'s words, and can r
   writeFileSync(join(v, 'video.json'), JSON.stringify({series: '../../etc'}));
   assert.notEqual((await callTool(o, read, {slug: 'demo', file: 'series-bible'})).code, 0);
   assert.ok(readFileSync(join(v, 'template.md'), 'utf8'));
+});
+
+test('a template\'s styles win over the channel\'s', async () => {
+  const dir = chan(), v = join(dir, 'videos', 'demo'), fake = join(dir, 'vp.mjs');
+  writeFileSync(join(v, 'template.md'), '---\nstyle: dark-report\n---\n');
+  writeFileSync(fake, `if (process.argv.slice(2).join(' ') === 'explainer template demo --json') console.log(JSON.stringify({styles: {main: 'dark-report', guests: ['comic']}}));`);
+  const style = await templateStyles([process.execPath, fake], dir, 'demo');
+  assert.deepEqual(style, {main: 'dark-report', guests: ['comic']});
+  const p = stepPrompt('shots', 'demo', 'owner', {template: true, style});
+  assert.match(p, /This video's main style is dark-report/); assert.match(p, /come from: comic/); assert.match(p, /is decided: offer no other/);
+  assert.equal(await templateStyles([process.execPath, '-e', ''], dir, 'demo'), undefined, 'an answer it cannot read names no style');
 });
 
 test('a lead may re-time the shots', () => {

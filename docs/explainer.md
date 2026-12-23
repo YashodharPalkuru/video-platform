@@ -13,6 +13,7 @@ in a channel repo.
 | `vp contest <slug> hook` · `vp contest <slug> title --option ... --option ...` | options judged blind by the critic's model, two at a time in both orders; hooks that break a rule are left out first. Best first, and `hook-contest.json`. It orders, the owner picks: on 30 real pairs it found the stronger opening 22 to 24.5 times, and titles alone did as well | your plan, a minute or two |
 | `vp explainer keep <slug> <step>` | a step marked "look at this" is still fine | free |
 | `vp explainer sample "<text>" --voice <id> --out voice/samples/x.mp3 --confirm` | a voice sample, at most 300 characters (repeat `--voice --out` for more voices) | ElevenLabs credits (refused without `--confirm`) |
+| `vp explainer opening <slug>` | the first 30 seconds as a small draft, with only its own pictures and scenes made, so the look and pace are judged before the rest | the plan's images |
 | `vp explainer voice <slug> --voice <id> --confirm` | the whole story read aloud, with each shot's start and end | ElevenLabs credits (refused without `--confirm`) |
 | `vp explainer voice <slug> --draft` | the same files with this Mac's own voice (`say`), one line at a time so shot times are exact; for testing a video end to end. The publish gate refuses it | free (macOS only) |
 | `vp explainer host <slug> --use <name>` | who is on screen, from the host library ([The host](#the-host)) | free |

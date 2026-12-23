@@ -163,6 +163,15 @@ export const stepContext = (channel: string, slug: string, note?: string): StepC
   };
 };
 
+/** The styles of a video made from a template, asked of vp (a template's own styles win over the channel's). Unknown = say no styles; the step reads template.md anyway. */
+export const templateStyles = async (vp: string[], channel: string, slug: string): Promise<StepContext['style']> => {
+  const r = await runVp(['explainer', 'template', slug, '--json'], {vp, cwd: channel, agentRun: true, timeoutMs: 30_000});
+  try {
+    const s = (JSON.parse(r.out.slice(r.out.indexOf('{'))) as {styles?: {main?: string; guests?: string[]}}).styles;
+    return s && {...(s.main ? {main: s.main} : {}), guests: s.guests ?? []};
+  } catch { return undefined; }
+};
+
 /** Why a step's files do not count as made: not there, empty, untouched by this run, or JSON that cannot be read. */
 const stamp = (p: string) => { try { const s = statSync(p); return `${s.mtimeMs}:${s.size}`; } catch { return ''; } };
 export const outputProblem = (dir: string, files: string[], before: Map<string, string>): string | undefined => {
@@ -183,7 +192,10 @@ const runOnce = async (o: StepOptions, again?: string): Promise<StepRun> => {
   mkdirSync(dir, {recursive: true});
   const traceFile = join(dir, 'trace.jsonl'), trace = new Trace(traceFile, run);
   const mcp = serveCommand({engine: o.engine, channel: o.channel, vp: o.vp, env: o.env, storeSpec: o.storeSpec, traceFile, run});
-  const call = engineCall(o.engine, mcp, stepPrompt(o.step, o.slug, o.picks, {...stepContext(o.channel, o.slug, o.note), ...(again ? {again} : {})}), dir, o.model);
+  const vp = (o.vp ?? process.env.HARNESS_VP ?? 'vp').split(/\s+/).filter(Boolean);
+  const ctx = stepContext(o.channel, o.slug, o.note);
+  if (ctx.template) ctx.style = await templateStyles(vp, o.channel, o.slug);
+  const call = engineCall(o.engine, mcp, stepPrompt(o.step, o.slug, o.picks, {...ctx, ...(again ? {again} : {})}), dir, o.model);
   writeFiles(call);
   // agy reads MCP servers only from <workspace>/.agents/mcp_config.json: one agy run per channel at a time holds it
   const release = call.workspaceFiles ? await holdWorkspaceFiles(o.channel, call.workspaceFiles) : undefined;
@@ -203,7 +215,6 @@ const runOnce = async (o: StepOptions, again?: string): Promise<StepRun> => {
   if (timedOut) parser.u.error = `timed out after ${Math.round((o.timeoutMs ?? 3600_000) / 60_000)} min`;
   const ms = Date.now() - t0; // the engine's time, before any price lookup
   const u = parser.end(), model = u.model ?? o.model ?? (o.engine === 'codex' ? (u.session && codexSessionModel(u.session)) || codexDefaultModel() : undefined);
-  const vp = (o.vp ?? process.env.HARNESS_VP ?? 'vp').split(/\s+/).filter(Boolean);
   const prices = [loadPrices(o.pricesFrom ?? o.channel), u.usd === undefined && model ? await vpPrices(vp, o.channel) : {}];
   const usd = priceUsage(u, prices, model);
   if (code === 0 && !u.error) { const why = outputProblem(vdir, outputs, before); if (why) u.error = why; }
