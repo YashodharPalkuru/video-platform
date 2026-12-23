@@ -96,6 +96,8 @@ are done over the whole video each time.
 - A new voice changes the lengths, so most shots are drawn again.
 - An overlay that reads a file of its own is not watched: `--fresh` draws every shot.
 - The folder takes about as much disk as the video. It is safe to delete.
+- A render's temporary files (a copy of the scenes and media) sit in `vpr-<process id>` in the system's temp folder and
+  go when it ends. What a stopped render left goes when a later one starts; a folder still in use stays.
 
 In the studio, "Comment at this moment" names the shot on screen, and the lead changes that shot only.
 
