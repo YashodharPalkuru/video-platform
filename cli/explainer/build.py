@@ -25,8 +25,9 @@ flag = lambda k: '--' + k in A
 D = arg('dir').rstrip('/') + '/'
 SPEC = json.load(open(D + 'shots.json'))
 DRAFT = flag('draft')
-W, H = (960, 540) if DRAFT else tuple(SPEC.get('size', [1920, 1080]))
-S = W / 1920  # every size in the spec is for 1920 wide
+W, H = (n // 2 if DRAFT else n for n in SPEC.get('size', [1920, 1080]))
+TALL = H > W  # a Short: the words being said are drawn on the picture
+S = max(W, H) / 1920  # every size in the spec is for a 1920 x 1080 frame, or 1080 x 1920 for a Short
 FPS = 15 if DRAFT else SPEC.get('fps', 30)
 
 COLORS = {'blue': (120, 220, 255), 'orange': (255, 140, 50), 'white': (240, 240, 242), 'grey': (150, 160, 175), 'gray': (150, 160, 175),
@@ -61,7 +62,7 @@ def font_px(px, text=''):
             _fonts[(px, k)] = ImageFont.truetype(_FONT, px) if _FONT else ImageFont.load_default(px)
     return _fonts[(px, k)]
 def F(px, text=''):
-    """A font for a size at 1920 wide; overlays.py passes the text too when it may be Telugu or Hindi."""
+    """A font for a size at full HD; overlays.py passes the text too when it may be Telugu or Hindi."""
     return font_px(max(8, int(px * S)), text)
 
 ease = lambda u: 0 if u <= 0 else 1 if u >= 1 else 1 - (1 - u) ** 3
@@ -297,6 +298,30 @@ def join(out_im, in_im, kind, u, focus):
         return small.resize((W, H), Image.BILINEAR) if blur > 1 else canvas
     return out_im
 
+def spoken(ws):
+    """Words in the groups they are shown in: 3 at a time, and a sentence never shares a group with the next one."""
+    out = []
+    for w in ws:
+        if not out or len(out[-1]) == 3 or out[-1][-1][0].rstrip('"\'\u201d\u2019)')[-1:] in ('.', '?', '!', '\u0964'): out.append([])
+        out[-1].append(w)
+    return out
+
+def say(d, T, groups, x, y, px, room):
+    """The words being said, big, centred on (x, y) and no wider than `room` px."""
+    now = next((g for g in reversed(groups) if g[0][1] <= T), None)
+    if not now or T > now[-1][2] + 0.6: return
+    txt = ' '.join(w[0] for w in now); f = font_px(px, txt)
+    if (_FONT or script_of(txt)) and d.textlength(txt, font=f) > room:  # long words: shrink so the line stays on screen
+        f = font_px(max(px * 5 // 9, int(px * room / d.textlength(txt, font=f))), txt)
+    b = d.textbbox((x, y), txt, font=f, anchor='mm'); q = px / 72
+    d.rounded_rectangle([b[0] - 28 * q, b[1] - 20 * q, b[2] + 28 * q, b[3] + 24 * q], 22 * q, fill=(0, 0, 0, 190))
+    d.text((x, y), txt, font=f, fill=(255, 255, 255), anchor='mm')
+SAID = None  # the spoken words of a tall video, grouped, read once
+def said():
+    global SAID
+    if SAID is None: SAID = spoken(words()) if TALL and SPEC.get('captions', True) else []
+    return SAID
+
 # The host (host.json): a person laid over the shots. None = voice only, every frame as drawn.
 HOST = host_layer.load(D, W, H, FPS)
 
@@ -318,7 +343,7 @@ def frame_at(T, cap=True, card=True, host=True):
         for f in sh.get('flows', []): flow(d, t, f)
         for name in ([sh['overlay']] if isinstance(sh.get('overlay'), str) else sh.get('overlay', [])): custom(name)(d, t, CTX)
         for g in sh.get('tags', []): tag(d, t, g)
-    if cap: caption(d, sh.get('caption'))
+    if cap: caption(d, sh.get('caption')); say(d, T, said(), W / 2, H * 0.78, int(72 * S), W - 120 * S)
     im.alpha_composite(lay)
     im = im.convert('RGB')
     return (HOST.over(im, sh, T) if HOST and host else im), sh
@@ -379,7 +404,9 @@ def shot_marks(runs):
         nxt = [drawn.behind(shots[k + 1]), backdrop(shots[k + 1])] if k + 1 < len(shots) and JOIN_S.get(sh.get('join', 'cut')) else None
         # the host moves with the voice, so its frames also depend on when the shot comes
         person = [host, HOST.layout(sh), round(s, 4)] if HOST and HOST.layout(sh) != 'hidden' else None
-        out.append(drawn.fingerprint(base, mine, nxt, person))
+        # a tall video shows the words being said, so it also depends on which come and when
+        voiced = [round(s, 4), [g for g in said() if g[-1][2] + 0.6 >= s - 2 and g[0][1] < e + 2]] if said() else None
+        out.append(drawn.fingerprint(base, mine, nxt, person, *([voiced] if voiced else [])))
     if END: out.append(drawn.fingerprint(out[-1], 'end card', END, SPEC.get('next'), script_of(' '.join(sh['line'] for sh in shots))))
     return out
 
@@ -474,7 +501,7 @@ def mix(silent, out):
     print(f'done {out} {TOTAL:.1f} s', flush=True)
 
 def sheet():
-    cols, rows = 4, 4; tw = 480; th = int(tw * H / W)
+    cols, rows = 4, 4; tw = 270 if TALL else 480; th = int(tw * H / W)
     out = Image.new('RGB', (cols * tw, rows * th), (0, 0, 0)); d = ImageDraw.Draw(out)
     for i in range(cols * rows):
         T = TOTAL * (i + 0.5) / (cols * rows)
@@ -498,7 +525,7 @@ def short():
     cut = next((c for c in cuts if str(c['id']) == arg('cut')), None)
     if not cut: sys.exit(f"no cut {arg('cut')} in shorts/cuts.json")
     a, b = cut['from'], cut['to']; VW, VH = 1080, 1920
-    ws = [w for w in words() if a <= w[1] < b]
+    groups = spoken([w for w in words() if a <= w[1] < b])
     # focus: one x (0-1) for the whole cut, or keyframes [[seconds into the cut, x], ...]: the crop pans smoothly between them
     fk = cut.get('focus', 0.5)
     keys = sorted([(float(k[0]), float(k[1])) for k in fk]) if isinstance(fk, list) else [(0.0, float(fk))]
@@ -538,17 +565,7 @@ def short():
             d.rounded_rectangle([hb[0] - 30, hb[1] - 24, hb[2] + 30, hb[3] + 24], 24, fill=(0, 0, 0, 200))
             d.multiline_text((VW / 2, hook_y), wrap(cut['hook'], 18), font=f, fill=(255, 255, 255), anchor='mm', align='center')
         # captions: the words being said, 3 at a time, big, in the lower third (fit: below the picture)
-        cur = [w for w in ws if w[1] <= T]
-        if cur:
-            k = (len(cur) - 1) // 3 * 3; grp = ws[k:k + 3]
-            if T <= grp[-1][2] + 0.6:
-                txt = ' '.join(w[0] for w in grp)
-                fc = f = font_px(72, txt)
-                if (_FONT or script_of(txt)) and d.textlength(txt, font=f) > VW - 120:  # long words: shrink so the line stays on screen
-                    fc = font_px(max(40, int(72 * (VW - 120) / d.textlength(txt, font=f))), txt)
-                cb = d.textbbox((VW / 2, cap_y), txt, font=fc, anchor='mm')
-                d.rounded_rectangle([cb[0] - 28, cb[1] - 20, cb[2] + 28, cb[3] + 24], 22, fill=(0, 0, 0, 190))
-                d.text((VW / 2, cap_y), txt, font=fc, fill=(255, 255, 255), anchor='mm')
+        say(d, T, groups, VW / 2, cap_y, 72, VW - 120)
         v.alpha_composite(lay); p.stdin.write(v.convert('RGB').tobytes())
     p.stdin.close(); p.wait()
     r = subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', silent, '-ss', f'{a:.2f}', '-t', f'{b - a:.2f}', '-i', arg('long'), '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-shortest', out])

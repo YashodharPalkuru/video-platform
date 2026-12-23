@@ -143,3 +143,10 @@ test('vp explainer check --drafts holds every option to the build\'s rules befor
 test('the audit says which scores are under the format\'s target', () => {
   assert.deepEqual(belowTarget({clarity: 6, curiosity: 8}, {clarity: 7, curiosity: 7, visuals: 7}), ['clarity 6 (target 7)']);
 });
+
+test('a tall format wants a tall frame, and the check says what to write', () => {
+  const tall = {...format, title: 'Short', aspect: '9:16' as const}, line = [{id: '1', line: 'a'}];
+  const said = (size?: [number, number], f: typeof format = tall) => checkShots({list: {...list(line), ...(size ? {size} : {})}, exists: () => true, times: new Map(), cards: () => [], styles: () => styles, format: f, kitMissing: () => false, endCard: 0}).block.filter((x) => /size/.test(x));
+  assert.match(said()[0], /set "size": \[1080, 1920\]/);
+  assert.deepEqual([said([1080, 1920]), said([1920, 1080], format), said([3840, 2160], format)], [[], [], []]);
+});

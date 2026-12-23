@@ -1968,5 +1968,124 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "sub": "who keeps the wells sweet",
    "images": 0
   }
+ },
+ "night-glow/wheels-write": {
+  "title": "Wheels that write",
+  "fits": "an opener that looks impossible: turning circles draw a letter or a sign",
+  "intents": [
+   "establish",
+   "reveal"
+  ],
+  "seconds": 6,
+  "reads": {
+   "title": "Only circles are writing",
+   "sub": 0,
+   "label": 0,
+   "values": 1
+  }
+ },
+ "night-glow/circle-wave": {
+  "title": "Circle to wave",
+  "fits": "sine, cosine, rhythm: anything that goes round and comes back",
+  "intents": [
+   "cause",
+   "focus"
+  ],
+  "seconds": 6,
+  "reads": {
+   "title": "sine is a height",
+   "sub": 0,
+   "items": 2,
+   "values": 1
+  }
+ },
+ "night-glow/slices-unroll": {
+  "title": "Slices unroll",
+  "fits": "an area found by cutting a round shape up and laying it flat",
+  "intents": [
+   "cause",
+   "reveal"
+  ],
+  "seconds": 6.5,
+  "reads": {
+   "title": "Area of a circle = π r × r",
+   "sub": 0,
+   "items": 2,
+   "values": 1
+  }
+ },
+ "night-glow/square-split": {
+  "title": "Square split",
+  "fits": "a product of two sums, shown as pieces of one square",
+  "intents": [
+   "cause",
+   "count"
+  ],
+  "seconds": 6,
+  "reads": {
+   "title": "(a + b)² = a² + 2ab + b²",
+   "sub": "Two pieces are the same size. That is the 2ab.",
+   "items": 3,
+   "values": 2
+  }
+ },
+ "night-glow/formula-turns": {
+  "title": "Formula turns",
+  "fits": "the line learnt by heart, struck out and turned into what it means",
+  "intents": [
+   "punchline",
+   "compare"
+  ],
+  "seconds": 5.5,
+  "reads": {
+   "title": "sin θ = opp / hyp",
+   "sub": "sin θ = height",
+   "items": 2
+  }
+ },
+ "night-glow/waves-paint": {
+  "title": "Waves paint",
+  "fits": "a photo or a picture built up from simple waves: where the maths is used",
+  "intents": [
+   "reveal",
+   "count"
+  ],
+  "seconds": 5,
+  "reads": {
+   "title": "A photo is waves, added up",
+   "sub": 0,
+   "items": 1,
+   "hero": 0
+  }
+ },
+ "night-glow/number-turn": {
+  "title": "Number turn",
+  "fits": "minus times minus, or the square root of minus one, as turns on the number line",
+  "intents": [
+   "cause",
+   "focus"
+  ],
+  "seconds": 5.5,
+  "reads": {
+   "title": "(−1) × (−1) = 1",
+   "sub": "Every minus is half a turn",
+   "items": 3,
+   "values": 2
+  }
+ },
+ "night-glow/slope-zoom": {
+  "title": "Slope zoom",
+  "fits": "slope at a point: a curve that turns straight when you zoom in",
+  "intents": [
+   "focus",
+   "reveal"
+  ],
+  "seconds": 6,
+  "reads": {
+   "title": "Zoom in. The curve is a line.",
+   "sub": 0,
+   "items": 0,
+   "values": 1
+  }
  }
 };

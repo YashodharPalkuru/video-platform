@@ -1,0 +1,223 @@
+{
+  "id": "night-glow",
+  "title": "Night Glow",
+  "summary": "For what a school idea really means: formulas, curves and shapes drawn as glowing light over a town at night, in tall Shorts or wide videos.",
+  "family": "numbers",
+  "status": "ready",
+  "bestFor": [
+    "what a maths formula really means",
+    "school maths everybody learnt by heart: sine, circles, area, algebra, slope",
+    "short vertical maths animations",
+    "equations, waves and shapes in motion"
+  ],
+  "needs": [
+    "signal",
+    "number",
+    "flow",
+    "opener"
+  ],
+  "render": "scenes",
+  "skip": [
+    "look",
+    "images"
+  ],
+  "scenes": true,
+  "essence": "A school idea drawn as one glowing amber line over an out-of-focus town at night, where every curve, slice and number is computed from the maths it shows and one bright point leads the eye.",
+  "fonts": {
+    "display": {
+      "latin": "Inter",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    },
+    "text": {
+      "latin": "Space Grotesk",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Noto Sans Telugu"
+    }
+  },
+  "palette": {
+    "night": "#0B0620",
+    "dusk": "#1A0B33",
+    "accent": "#FFB03A",
+    "blue": "#5FD8FF",
+    "pink": "#FF5F8F",
+    "violet": "#8E7CF0",
+    "cream": "#FFF4DF"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {
+      "move": "pull",
+      "how": "Open 2x too close on the bright point already drawing, then pull back over 2.3 s until the whole picture fills two thirds of the frame: first 'what is that', then 'that is impossible'"
+    },
+    "focus": {
+      "move": "push",
+      "how": "Push in on one part (one circle, one slice, one point) over 1.5-2 s while the rest fades to nothing, so one simple thing is left on screen"
+    },
+    "reveal": {
+      "move": "push",
+      "how": "A log-even dive of up to 40x in 2.3 s into the point that matters, the grid refining in steps of ten, so the viewer sees the shape turn into something simpler"
+    },
+    "context": {
+      "move": "drift",
+      "how": "The whole picture held while the camera creeps under 1% a second and the far lamps drift slower than the drawing, so the idea sits in a real evening"
+    },
+    "cause": {
+      "move": "pan",
+      "how": "Follow the bright point as it carries a value across (a height leaving the circle to become the wave) at 0.1 of the frame a second, never faster than the eye can hold it"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "Locked frame for at least 2 s: the pieces part by 46 px and keep their true sizes, so equal pieces are seen to be equal before a word is said"
+    },
+    "count": {
+      "move": "locked",
+      "how": "Locked frame; the count under the picture runs (4, 123, 2304 waves) as the picture changes in the same place, so the eye compares like with like; the last number holds 1.5 s, because only that number is the point"
+    },
+    "punchline": {
+      "move": "crash",
+      "how": "The struck line bursts into its own points of light at 2.15 s and lands 1.2 s later as what it means, twice as bright; once a video, only for the click"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "One finished shape, 3 s, nothing new: the glow breathes by 6 px and the lamps drift, so the idea can settle"
+    },
+    "section": {
+      "move": "tilt",
+      "how": "Tilt from the drawing down to the town lamps and up into the next drawing in 0.7 s: so the viewer feels one idea close and the next begin on the same night"
+    }
+  },
+  "feel": {
+    "ease": "in-out",
+    "maxSpeed": 0.2,
+    "hold": 1.5,
+    "zoom": "log-even",
+    "minLine": 6,
+    "notes": "The bright point sets the tempo: it moves at an even speed and never stops for more than 0.3 s while a line is being drawn. Pieces start 0.05-0.1 s apart, rise by up to 130 px and settle in 0.5 s with no bounce. A formula or a landed label holds at least 1.5 s. Something moves in every frame (the lamps drift 4-18 px a second), but words never drift. Circles turn at whole multiples of one speed, because the maths says so."
+  },
+  "transitions": [
+    {
+      "id": "point-carries-on",
+      "how": "The bright point leaves the finished drawing and starts the next one from where it stands, the old lines fading behind it in 0.4 s"
+    },
+    {
+      "id": "light-scatters",
+      "how": "The drawing breaks into its own points of light, which swirl for 0.6 s and land as the next picture"
+    },
+    {
+      "id": "lamp-comes-near",
+      "how": "One far lamp drifts into focus and grows until it is the circle of the next shot"
+    }
+  ],
+  "sound": {
+    "sfx": "A soft glass tone for as long as the bright point draws, its pitch following the height of the point; a low thud when a piece lands (each slice, each tile); a short paper tear on the strike through the learnt formula; a warm chime exactly when the meaning lands",
+    "instruments": "Tabla and soft hand percussion at 90-100 beats a minute under a plucked string and a warm pad, no melody while a formula is read. Narration 12 dB over the music; the chime on the meaning is the loudest effect",
+    "ambience": "A quiet street at night: crickets and far traffic at -40 dB; music and street both cut for 0.4 s of silence between the strike and the meaning"
+  },
+  "variation": [
+    "which part is amber: the height, the area, the slope, the turn",
+    "the opening picture: a letter, a name, a lamp, a kite, a kolam, any one-stroke shape the circles can write",
+    "how busy the town is: 20 to 60 lamps, high on a hill or down in the street",
+    "the way it opens: too close on the point, on a finished shape that comes apart, or on the formula alone",
+    "the second colour's job: the width, the other side, the time before",
+    "the last picture: a photo, a song, a voice, a bridge, a phone screen built from the same idea"
+  ],
+  "pitfalls": [
+    "A curve that is only drawn to look right: compute it from the maths and read every number off the same values",
+    "Amber on two things at once: only the thing being explained is amber; move the rest to blue, pink or violet",
+    "The glow eats the shape when lines cross: lower the halo first, and keep the white core at a third of the line",
+    "Words on top of a bright line: put them in their own place above or below, or give a label its dark edge",
+    "A full formula typed small so it fits a tall frame: break it at the equals sign and keep it at 90 px or more",
+    "Nothing new for 2 s in a Short: start the next piece while the last one settles",
+    "Telugu words translated from an English script: write the line in Telugu first, and keep the words students know in English (sine, slope) as they are"
+  ],
+  "uses": [
+    "video",
+    "scene",
+    "title"
+  ],
+  "bridges": [
+    {
+      "id": "lights-go-down",
+      "how": "In: the host frame darkens to the night ground in 0.6 s, one bright point stays lit where the eye was and starts to draw. Out: the drawing fades to that one point, and the host frame comes up around it."
+    },
+    {
+      "id": "line-lifts-off",
+      "how": "In: a line, edge or curve in the host frame turns amber, lifts off and goes on drawing in this style. Out: the finished shape settles back onto the object in the host's next shot."
+    }
+  ],
+  "signatures": [
+    {
+      "id": "wheels-write",
+      "fits": "an opener that looks impossible: turning circles that write a letter, a name or a sign",
+      "intents": [
+        "establish",
+        "reveal"
+      ],
+      "how": "0-2.6 s: open 2x too close on the bright point as a chain of circles draws; pull back until the whole chain shows; 5 s the last stroke closes and the circles fade in 0.6 s; the letter stays lit and holds 1.5 s"
+    },
+    {
+      "id": "circle-wave",
+      "fits": "anything that goes round and comes back: sine and cosine, sound, seasons, current",
+      "intents": [
+        "cause",
+        "focus"
+      ],
+      "how": "0-0.8 s one circle draws itself; 0.7 s its height is carried across and unrolls as a wave; 1.5 s the word lands on the wave; 3.1 s the width drops down and unrolls the same way in blue; both run on for 2 s"
+    },
+    {
+      "id": "slices-unroll",
+      "fits": "an area or a length found by cutting a round thing up and laying it flat",
+      "intents": [
+        "cause",
+        "reveal"
+      ],
+      "how": "0-1.1 s the circle in 8 slices; 1.1-2.6 s the slices lift 130 px and lie down head to tail; 3 s 16 slices, 3.75 s 48, the top edge flatter each time; 4.6 s the two sides are measured and named; hold 1.5 s"
+    },
+    {
+      "id": "formula-turns",
+      "fits": "the line everybody learnt by heart, turned into what it means",
+      "intents": [
+        "punchline",
+        "compare"
+      ],
+      "how": "0.15 s the learnt formula in cream; 1.5 s a pink line strikes it as the voice says so; 2.15 s it bursts into about 1500 points of light; 3.35 s they land as the meaning in amber; 3.6 s an amber line draws under it; hold 1.5 s"
+    }
+  ],
+  "library": {
+    "style": "night-glow",
+    "scenes": [
+      "wheels-write",
+      "circle-wave",
+      "slices-unroll",
+      "square-split",
+      "formula-turns",
+      "waves-paint",
+      "number-turn",
+      "slope-zoom"
+    ]
+  },
+  "preview": {
+    "video": "previews/wheels-write.mp4",
+    "poster": "previews/wheels-write.jpg"
+  },
+  "review": {
+    "score": 8.1,
+    "areas": {
+      "finish": 8.5,
+      "hero": 8,
+      "composition": 8,
+      "type": 8,
+      "colour": 8.5,
+      "motion": 8
+    },
+    "against": "essence",
+    "reference": "the style's own essence, demo film 46 s and the 30 s tall Telugu short",
+    "at": "2026-12-23",
+    "notes": [
+      "slope-zoom 38-40 s: the triangle stands still for 2 s; let the slope number run with the point",
+      "waves-paint 40.7-41.7 s: nearly empty for the first second; start from 9 waves",
+      "circle-wave wide: the title is low and small beside the wheel; line it up with the circle's centre"
+    ]
+  }
+}
