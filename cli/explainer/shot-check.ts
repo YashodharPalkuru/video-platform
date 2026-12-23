@@ -1,6 +1,7 @@
 /** A video's shot list against SHOT_CHECKS (src/explainer/check.ts), and how the result is said. */
 import {existsSync} from 'node:fs';
 import {join} from 'node:path';
+import {hostVoiceProblem, readHost} from '../../src/explainer/host-take';
 import {checkShots, notMadeYet, type CheckResult} from '../../src/explainer/check';
 import type {ShotList} from '../../src/explainer/shots';
 import {platformRoot} from '../../src/scaffold/channel';
@@ -17,6 +18,7 @@ export const check = ({f, ch, channelStyle, endCard}: VideoContext, s: ShotList,
   cards: () => loadCards(platformRoot()).cards, styles: () => new Map(loadStyles(platformRoot()).map((x) => [x.id, x.spec])),
   base: idOf(f.style), format: loadFormats(platformRoot()).find((x) => x.id === idOf(f.format))?.spec, guests: channelStyle?.guests,
   kitMissing: () => kitMissing(scenesDir(process.cwd(), ch)), endCard: endCard(),
+  ...(o.timed !== false ? {host: readHost(f), hostVoice: existsSync(f.voice) ? hostVoiceProblem(f) : undefined} : {}),
 });
 export const sayAdvice = (advice: string[]) => { for (const x of advice) console.log(`  advice (not a problem; fine when the owner asked for it): ${x}`); };
 /** The voice just set the real shot times: a card's length was chosen from an estimate, so say now which no longer fit, not after the build. */

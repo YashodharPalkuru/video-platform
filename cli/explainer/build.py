@@ -13,6 +13,7 @@ Frames are drawn in Python and piped to ffmpeg as raw video, so nothing large is
 """
 import json, math, os, re, subprocess, sys, importlib.util
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, features
+import host as host_layer
 
 A = sys.argv
 mode = A[1]
@@ -294,7 +295,10 @@ def join(out_im, in_im, kind, u, focus):
         return small.resize((W, H), Image.BILINEAR) if blur > 1 else canvas
     return out_im
 
-def frame_at(T, cap=True, card=True):
+# The host (host.json): a person laid over the shots. None = voice only, every frame as drawn.
+HOST = host_layer.load(D, W, H, FPS)
+
+def frame_at(T, cap=True, card=True, host=True):
     if card and END and T >= BODY: return end_card(T - BODY), shots[-1]
     k = next((i for i, (s, e) in enumerate(spans) if s <= T < e), len(spans) - 1)
     sh = shots[k]; s, e = spans[k]; t = T - s
@@ -314,7 +318,8 @@ def frame_at(T, cap=True, card=True):
         for g in sh.get('tags', []): tag(d, t, g)
     if cap: caption(d, sh.get('caption'))
     im.alpha_composite(lay)
-    return im.convert('RGB'), sh
+    im = im.convert('RGB')
+    return (HOST.over(im, sh, T) if HOST and host else im), sh
 
 # ---------- output ----------
 def cleanup(path):
@@ -473,13 +478,14 @@ def short():
     p = ffmpeg_pipe(silent, VW, VH, fps)
     for i in range(int((b - a) * fps)):
         T = a + i / fps
-        im, _ = frame_at(T, cap=False)
+        im, sh = frame_at(T, cap=False, host=False)
         if fit:
             v = Image.new('RGBA', (VW, VH), bg)
             v.paste(im.resize((VW, ph), Image.LANCZOS, box=(bx, by, bx + bw, by + bh)).convert('RGBA'), (0, py))
         else:
             cw = H * 9 / 16; x0 = min(max(fx_at(T - a) * W - cw / 2, 0), W - cw)
             v = im.resize((VW, VH), Image.BILINEAR, box=(x0, 0, x0 + cw, H)).convert('RGBA')
+        if HOST: v = HOST.over_short(v.convert('RGB'), sh, T, cap_y).convert('RGBA')
         lay = Image.new('RGBA', (VW, VH), (0, 0, 0, 0)); d = ImageDraw.Draw(lay, 'RGBA')
         if cut.get('hook') and (fit or T - a < 2.5):
             f = font_px(72, cut['hook'])

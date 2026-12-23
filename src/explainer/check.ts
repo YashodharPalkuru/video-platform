@@ -11,6 +11,7 @@ import {lengthProblems} from '../styles/scene-contract';
 import {shotCardProblems} from '../shots/check';
 import type {ShotCard} from '../shots/card';
 import {formatAdvice} from './format-check';
+import {hostProblems, type Host} from './host';
 import {shotProblems, type ShotList} from './shots';
 
 export type CheckContext = {
@@ -26,6 +27,8 @@ export type CheckContext = {
   guests?: string[];
   /** The scenes project is there but the video kit is not. */
   kitMissing: () => boolean;
+  /** The person on screen (host.json), and why their picture no longer matches the narration. */
+  host?: Host; hostVoice?: string;
   endCard: number;
 };
 export type CheckLevel = 'block' | 'fix' | 'advice';
@@ -49,6 +52,7 @@ export const SHOT_CHECKS: ShotCheck[] = [
     const g = guestProblems({shots: c.list.shots, base: c.base ?? '', styles: c.styles(), format: c.format, times: c.times, allowed: c.guests});
     return {fix: g.problems, advice: g.advice};
   }},
+  {id: 'host', run: (c) => (c.host ? {block: c.hostVoice ? [c.hostVoice] : [], fix: hostProblems(c.host, c.list)} : {})},
   {id: 'format', run: (c) => (c.format ? {advice: formatAdvice({format: c.format, shots: c.list.shots, times: c.times, base: c.base, styles: c.styles(), endCard: c.endCard})} : {})},
 ];
 export const checkShots = (c: CheckContext, checks: ShotCheck[] = SHOT_CHECKS): CheckResult => {

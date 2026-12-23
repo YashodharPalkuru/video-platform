@@ -3,6 +3,7 @@ import {spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
 import {bestDraftVoice} from '../../voice/draft';
+import {HOST_VOICE, readHost} from '../../../src/explainer/host-take';
 import {narrationKey} from '../../../src/explainer/progress';
 import {ESTIMATE_MIN, ESTIMATE_WPS, estimateTimes, scriptLanguage, shotTimes as timesOf, spanAlignment} from '../../../src/explainer/timing';
 import {voiceCredits} from '../../../src/ledger/paid';
@@ -87,7 +88,8 @@ export const voice: Command = {
       sayMisfits(c, s);
       return;
     }
-    const voice = arg('voice') ?? (existsSync(f.voiceJson) ? readJson(f.voiceJson).voice : undefined) ?? die('--voice <ElevenLabs voice id> (or voice/voice.json from the Voice pick)');
+    const voice = arg('voice') ?? (existsSync(f.voiceJson) ? readJson(f.voiceJson).voice : undefined) ?? readHost(f)?.voice ?? die('--voice <ElevenLabs voice id> (or voice/voice.json from the Voice pick)');
+    if (voice === HOST_VOICE) die(`this video is spoken by its host's recording: vp explainer host ${slug} --take <recording> for a new one, or --off and then pick a voice`);
     const s = shotList();
     const text = s.shots.map((x) => x.line.trim()).join(' ');
     // What is sent: each line with its optional emotion cue ("[curious]") in front. The cue steers the delivery on
