@@ -1,0 +1,11 @@
+{
+  "id": "bookends",
+  "title": "Bookends",
+  "summary": "The host opens and closes; the pictures teach.",
+  "layouts": {
+    "default": "hidden",
+    "first": "full",
+    "last": "full",
+    "intents": {}
+  }
+}

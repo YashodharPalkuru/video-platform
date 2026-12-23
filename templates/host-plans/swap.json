@@ -1,0 +1,16 @@
+{
+  "id": "swap",
+  "title": "Swap",
+  "summary": "Full screen, then full pictures, back and forth.",
+  "layouts": {
+    "default": "hidden",
+    "first": "full",
+    "last": "full",
+    "intents": {
+      "context": "full",
+      "punchline": "full",
+      "breath": "full",
+      "section": "full"
+    }
+  }
+}
