@@ -2,6 +2,8 @@
 >
 > **Outcome (11 Dec 2026):** all 5 phases done. 3 repos: design-studio (`video-core`, `video-math`, `video-geo`; maps stayed inside core), video-platform (this repo), and one repo for the first channel. The pipeline storyboard engine became the standard. Published to GitHub Packages: video-core/math/geo 0.1.0, video-platform 0.1.1. The "target layout" diagram was an embedded widget and is not in this copy.
 
+> **Today (23 Dec 2026):** this page is the plan the repos were split by, kept as history. Videos are now made by the explainer pipeline: 14 steps from topic to Shorts, driven in the studio's chat through the agent harness. See [explainer.md](explainer.md), [studio.md](studio.md) and [the harness](../packages/harness/README.md). The storyboard pipeline described below still runs older videos.
+
 # Generic video platform: repo and package structure
 
 Dec 11, 2026 · owner

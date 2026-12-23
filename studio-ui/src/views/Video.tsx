@@ -110,8 +110,8 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
             aria-current={s.state === 'now' ? 'step' : undefined} aria-expanded={locked ? undefined : sel === s.id}>
             <span className="n">{s.stale || earlier ? '↺' : s.skip ? '–' : s.state === 'done' ? <Icon name="check" size={13} /> : i + 1}</span>
             <span className="t">
-              <div><span className="name">{s.name}</span><span className="mono sm">{s.stale ? 'Out of date' : s.kind === 'you' ? 'You pick' : 'Auto'}</span></div>
-              {s.running ? <span className="d run"><span className="dot live" /> {s.running}</span> : s.skip && !s.stale ? <span className="d">{s.detail}</span> : locked && after ? <span className="d">Opens after {after.name}</span> : earlier ? <span className="d">Redo after {earlier.name}</span> : s.detail ? <span className="d">{s.detail}</span> : null}
+              <div><span className="name">{s.name}</span><span className="mono sm">{s.stale ? 'Out of date' : s.check ? 'Look at this' : s.kind === 'you' ? 'You pick' : 'Auto'}</span></div>
+              {s.running ? <span className="d run"><span className="dot live" /> {s.running}</span> : s.skip && !s.stale ? <span className="d">{s.detail}</span> : locked && after ? <span className="d">Opens after {after.name}</span> : earlier ? <span className="d">Redo after {earlier.name}</span> : s.check ? <span className="d">{s.check}</span> : s.detail ? <span className="d">{s.detail}</span> : null}
             </span>
             {s.state === 'now' && waitingStep?.kind === 'pick' && (waitingStep.step ?? s.id) === s.id ? <span className="dot red wait" aria-label="waiting for you" /> : null}
           </button>
@@ -146,6 +146,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
       <Grip label="Resize the details" value={laneW} min={LANE_MIN} max={LANE_MAX} reset={LANE_DEFAULT} set={(w) => setLaneW(clampLane(w))} dir={wide ? 1 : -1} className="lane-grip" />
       {sel ? <div className="sheet-scrim" onClick={() => setSel(null)} aria-hidden="true" /> : null}
       {sel ? <StepPanel key={sel} v={v} channel={channel} slug={slug} step={sel} file={(p) => api.file(channel, p, v.updated)} zoom={setZoom} onClose={() => setSel(null)}
+        onKeep={() => act(async () => { await api.keepStep(channel, slug, sel); })}
         onRedo={() => act(async () => { await api.redoStep(channel, slug, sel); setSel(null); })}
         onVoice={() => act(async () => { await api.tool(channel, slug, 'voice'); })} onBoard={() => setBoard(true)}
         act={act} comment={comment} openPanel={setSheet} /> : null}
@@ -569,8 +570,8 @@ function logTail(j: ToolJob) {
   return [...first, ...(first.length ? ['…'] : []), ...last].join('\n');
 }
 
-function StepPanel({v, channel, slug, step, file, zoom, onClose, onRedo, onVoice, onBoard, act, comment, openPanel}: {v: VideoView; channel: string; slug: string; step: string; file: (p: string) => string;
-  zoom: (u: string) => void; onClose: () => void; onRedo: () => Promise<void>; onVoice: () => Promise<void>; onBoard: () => void;
+function StepPanel({v, channel, slug, step, file, zoom, onClose, onKeep, onRedo, onVoice, onBoard, act, comment, openPanel}: {v: VideoView; channel: string; slug: string; step: string; file: (p: string) => string;
+  zoom: (u: string) => void; onClose: () => void; onKeep: () => Promise<void>; onRedo: () => Promise<void>; onVoice: () => Promise<void>; onBoard: () => void;
   act: (f: () => Promise<unknown>) => Promise<void>; comment: (t: string) => void; openPanel: (p: PanelRef) => void}) {
   const [d, setD] = useState<StepDetail | null>(null);
   const [ask, setAsk] = useState(false);
@@ -591,6 +592,8 @@ function StepPanel({v, channel, slug, step, file, zoom, onClose, onRedo, onVoice
       <StepTools v={v} channel={channel} slug={slug} step={step} act={act} comment={comment} openPanel={openPanel} onVoice={onVoice} file={file} />
       {!d ? <span className="muted">Loading…</span> : (<>
         <div className="job"><span className="mono sm">Where it stands</span>
+          {s.check ? <><span style={{fontSize: 13, lineHeight: 1.5}}>{s.check}. It may still be fine. If not, redo this step below.</span>
+            <div className="row"><button className="btn" onClick={() => void onKeep()}>Still fine, keep it</button></div></> : null}
           {d.picked ? <div className="picked"><span className="mono sm">Picked</span><b>{d.picked}</b></div> : null}
           {d.text ? <div className="md"><Markdown text={d.text} /></div> : null}
           {d.audio ? <audio src={file(d.audio)} controls preload="metadata" /> : null}

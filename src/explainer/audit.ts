@@ -9,7 +9,7 @@ export type AuditRound = {round: number; overall?: number; scores: Record<string
 /** loops = rounds of fixes the owner asked for; the auditors see the video loops + 1 times (the last only scores it). */
 export type AuditLoop = {loops: number; round: number; phase: 'auditing' | 'fixing' | 'done' | 'stopped'; rounds: AuditRound[]; at: string};
 
-export const auditorBrief = (o: {seconds: number; every: number; frames: string; count: number; sheets: string[]; video: string; scratch: string; narration: string; round: number; earlier?: string; noShell?: boolean}) =>
+export const auditorBrief = (o: {seconds: number; every: number; frames: string; count: number; sheets: string[]; video: string; scratch: string; narration: string; round: number; earlier?: string; noShell?: boolean; /** Extra things to score: the format's audit targets. */ also?: string[]}) =>
   `You are a senior motion and editorial designer auditing a ${Math.round(o.seconds / 60)}-minute narrated explainer video for YouTube (1920×1080). Be blunt and truthful. Do not be generous, and do not be harsh just to seem rigorous: score what you see.
 
 Frames: ${o.frames}/t001.png … t${String(o.count).padStart(3, '0')}.png, one every ${o.every} s (1280×720; frame n is at ${o.every}·(n−1) s). Overview sheets (6×6 tiles each, in order): ${o.sheets.join(', ')}. The video is ${o.video}${o.noShell ? '. Judge from these files: run no commands' : `; ffmpeg is available to sample more frames (write them under ${o.scratch}/)`}.
@@ -22,7 +22,7 @@ Look at every sheet and open the frames you need. Report:
 3. The 5 changes that would most improve it, most important first.
 4. Last, a fenced block of scores out of 10, exactly this shape:
 \`\`\`scores
-{${AUDIT_KEYS.map((k) => `"${k}": 0`).join(', ')}, "overall": 0}
+{${[...new Set([...AUDIT_KEYS, ...(o.also ?? [])])].map((k) => `"${k}": 0`).join(', ')}, "overall": 0}
 \`\`\`
 Keep it under 1000 words. Output only the report.
 `;
@@ -51,6 +51,10 @@ export const panelScores = (reports: string[]) => {
   const keys = [...new Set(all.flatMap((s) => Object.keys(s)))];
   return Object.fromEntries(keys.map((k) => [k, median(all.flatMap((s) => (k in s ? [s[k]] : [])))]));
 };
+
+/** Scores under the target the video's format sets (format.json audit). */
+export const belowTarget = (scores: Record<string, number>, targets: Record<string, number> = {}) =>
+  Object.entries(targets).filter(([k, t]) => typeof scores[k] === 'number' && scores[k] < t).map(([k, t]) => `${k} ${scores[k]} (target ${t})`);
 
 /** Frames to sample: one a second up to two minutes, then spaced so an auditor gets about 120. */
 export const sampleEvery = (seconds: number) => Math.max(1, Math.ceil(seconds / 120));

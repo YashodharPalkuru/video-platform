@@ -35,6 +35,9 @@ import {listVideos, loadChannelAt, safePath, videoTitle} from '../src/studio/cha
 import {namePrompt, readName, slugify, SLUG_RE, uniqueSlug} from '../src/studio/naming';
 import {createSeries, episodesOf, listSeries, nextEpisode, readSeries, readDone, readDropped, readVideoSeries, setDone, setDropped, setVideoSeries} from '../src/series/series';
 import {explainerFiles} from '../src/explainer/files';
+import type {RailFile} from '../src/explainer/freshness';
+import {explainerGate} from '../src/explainer/gate';
+import {keepStep} from '../src/explainer/keep';
 import {type StepView, withRunning, CHAT_STEPS, chatStepOf, downstreamOf, holdAt, railLine, STEP_FROM, stepViews} from '../src/explainer/progress';
 import {auditLine, type AuditLoop} from '../src/explainer/audit';
 import {pickMessage} from '../src/studio/director';
@@ -314,7 +317,7 @@ const auditStep = (c: Ctx, j: {id: string; label: string; status: string; log: s
       picks.audit = {title: `${l.loops} audit loop${l.loops > 1 ? 's' : ''}: ${trend}`, at: new Date().toISOString()};
       writeJson(picksF, picks);
       writeJson(lf, {...cur, phase: 'done'});
-      chat.queue(c, `The studio finished: ${j.label}, the last one (it only scores the final video).\n${tail}\nThe audit loop is done. Overall scores by round (median of the panel): ${trend}. Reports: videos/${c.slug}/audit/round-N/. Show the owner the final video (a show block), the scores per round in a short table, what changed in each loop, and anything the auditors still name that you did not fix and why. Then go on to Publish.`);
+      chat.queue(c, `The studio finished: ${j.label}, the last one (it only scores the final video).\n${tail}\nThe audit loop is done. Overall scores by round (median of the panel): ${trend}. Reports: videos/${c.slug}/audit/round-N/. Show the owner the final video (a show block), the scores per round in a short table, what changed in each loop, and anything the auditors still name that you did not fix and why. The fixes made a new build, so end with a review pick ("approve as is" with "approve": true, and any fix you would still make); Publish comes after it.`);
       return true;
     }
     writeJson(lf, {...cur, phase: 'fixing'});
@@ -601,14 +604,14 @@ const keepRenders = (root: string, ch: Channel, slug: string, live: StepView[]):
 };
 const railOf = (root: string, ch: Channel, slug: string) => {
   const f = files(root, ch, slug);
-  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop' | 'format' | 'style') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
+  const read = (k: RailFile) => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
   return keepRenders(root, ch, slug, stepViews(f, (p) => existsSync(at(root, p)), read, (p) => mtime(at(root, p)), {scenes: hasScenes(root, ch)}));
 };
 const videoView = (channel: string, root: string, ch: Channel, slug: string): VideoView => {
   const f = files(root, ch, slug);
   if (!existsSync(at(root, f.dir))) throw new HttpError(404, `no video ${slug}`);
   const c: Ctx = {channel, root, ch, slug};
-  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop' | 'format' | 'style') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
+  const read = (k: RailFile) => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
   const rec = existsSync(at(root, f.record)) ? readRecord(at(root, f.record)).uploads[ch.baseLanguage] : undefined;
   const cuts: {id: string; title?: string; from: number; to: number; uploaded?: string}[] = readJson(at(root, f.cuts))?.cuts ?? [];
   const chatState = chat.view(c);
@@ -676,7 +679,7 @@ const videoSummary = (channel: string, root: string, ch: Channel, slug: string):
   const s = chat.get(c);
   const last = [...s.messages].reverse().find((m) => m.role === 'claude');
   const waiting = !!last && last.status === 'done' && !!last.blocks?.some((b) => b.kind === 'pick' && !b.picked);
-  const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop' | 'format' | 'style') => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
+  const read = (k: RailFile) => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
   const now = railOf(root, ch, slug).find((x) => x.state === 'now');
   const rec = existsSync(at(root, f.record)) ? readRecord(at(root, f.record)).uploads[ch.baseLanguage] : undefined;
   const vs = readVideoSeries(at(root, f.dir));
@@ -782,6 +785,9 @@ const publish = async (c: Ctx, msgId: string, blockIndex: number, body: {title: 
   if (!existsSync(at(c.root, f.video))) throw new HttpError(409, 'build the final video first');
   const draftVoice = uploadBlocked(c.root, f);
   if (draftVoice) throw new HttpError(409, draftVoice);
+  // The same gates vp publish holds to, said at the click instead of in a failed job.
+  const gates = explainerGate(at(c.root, f.dir), {video: at(c.root, f.video), qa: at(c.root, f.qa)});
+  if (gates.length) throw new HttpError(409, `Not ready to upload: ${gates.map((x) => x.replace(/^explainer: /, '').replace(/: vp qa <slug>$/, ' (ask the lead to run the render check)')).join('; ')}`);
   const title = String(body.title ?? '').trim(), description = String(body.description ?? '').trim();
   if (!title || title.length > 100) throw new HttpError(400, 'a title of 1-100 characters');
   needYoutube(c.ch);
@@ -1391,6 +1397,11 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
       }
       // The step panel: what a step holds now, its earlier versions, and what redoing it would touch.
       if (parts[5] === 'steps' && parts[6] && !parts[7] && req.method === 'GET') return send(res, 200, stepDetail(root, ch, slug, parts[6]));
+      // "Still fine": the owner looked at a step whose source changed after it, and keeps it.
+      if (parts[5] === 'steps' && parts[6] && parts[7] === 'keep' && req.method === 'POST') {
+        try { keepStep(at(root, files(root, ch, slug).checked), parts[6]); } catch (e) { throw new HttpError(400, (e as Error).message); }
+        return send(res, 200, {ok: true});
+      }
       // Redo a step: a new round starts there; Claude redoes it and then, in order, what depends on it.
       if (parts[5] === 'steps' && parts[6] && parts[7] === 'redo' && req.method === 'POST') {
         const st = CHAT_STEPS.find((x) => x.id === parts[6]);

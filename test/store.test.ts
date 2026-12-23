@@ -242,6 +242,8 @@ test('store map: every explainer file maps to an item, and out/ renders to local
     assert.ok(m, `no rule for ${k}: ${p}`);
     const got = m.rule.kind ? `${m.rule.item}:${m.rule.kind}` : m.rule.item;
     if (expect[k]) assert.equal(got, expect[k], `${k}: ${p}`);
+    // The record of what each scene was rendered from lives and dies with its frames, on the computer that made them.
+    if (k === 'scenesMade') { assert.equal(m.rule.item, 'local'); continue; }
     if (p.startsWith('videos/')) assert.match(m.rule.item, /^(Artifact|Pick|Publication|Video)$/, `${k} must be stored: ${p}`);
   }
   assert.deepEqual(mapPath('videos/my-video/story.md')?.params, {slug: 'my-video'});

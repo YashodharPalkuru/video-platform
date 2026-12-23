@@ -3,7 +3,8 @@
  *   vp explainer status <slug> [--json]          which steps are done (the studio's left rail)
  *   vp explainer style <slug> [--use <id>] [--update] [--suggest] the styles (templates/styles): list, or pick one for this video
  *   vp explainer format <slug> [--use <id>]     the formats (templates/formats): list, or pick one for this video
- *   vp explainer check <slug>                    shots.json against its schema and files
+ *   vp explainer check <slug> [--drafts]         shots.json (or the options in shots-drafts.json) against its files, cards, styles and format
+ *   vp explainer keep <slug> <step>              a step marked "look at this" is still fine: keep it
  *   vp explainer sample "<text>" --voice <id> --out <file.mp3> [--voice <id2> --out <file2.mp3> ...] --confirm [--model eleven_v4 --voice-lang te]
  *                                                a short voice sample (≤ 300 characters) per voice (paid)
  *   vp explainer voice <slug> --voice <id> --confirm             the whole story, with word timings (paid). Model and
@@ -40,18 +41,19 @@ import {fileURLToPath} from 'node:url';
 import {loadChannel, PUBLIC} from './channel';
 import {loadEnv} from './env';
 import {explainerFiles} from '../src/explainer/files';
-import {ShotList, shotProblems} from '../src/explainer/shots';
+import {ShotList} from '../src/explainer/shots';
+import {checkShots, notMadeYet, type CheckResult} from '../src/explainer/check';
+import {imageKey, sceneKey, type RailFile} from '../src/explainer/freshness';
+import {keepStep} from '../src/explainer/keep';
 import {narrationKey, stepViews} from '../src/explainer/progress';
 import {loadFormats, loadStyles} from '../src/styles/library';
 import {styleIdOf} from '../src/styles/aliases';
 import {Format, type Style} from '../src/styles/spec';
 import type {Intent} from '../src/styles/intents';
 import {suggestionLines, suggestStyles} from '../src/styles/suggest';
-import {guestProblems} from '../src/styles/guests';
 import {loadCards} from '../src/shots/library';
-import {lengthProblems, paceFor} from '../src/styles/scene-contract';
-import {shotCardProblems} from '../src/shots/check';
-import {auditorBrief, panelScores, sampleEvery, type AuditLoop} from '../src/explainer/audit';
+import {paceFor} from '../src/styles/scene-contract';
+import {auditorBrief, belowTarget, panelScores, sampleEvery, type AuditLoop} from '../src/explainer/audit';
 import {claudeEnv} from '../src/studio/claude';
 import {appendCostEntry} from '../src/ledger/store';
 import {musicCredits, paidProblems, voiceCredits} from '../src/ledger/paid';
@@ -120,52 +122,74 @@ const endCard = () => endCardSeconds((ch as {explainer?: {endCard?: number}}).ex
 
 /** The channel's main and guest styles (channel.yaml explainer.style). */
 const channelStyle = (ch as {explainer?: {style?: {main?: string; guests: string[]}}}).explainer?.style;
-/** Everything `vp explainer check` holds the shot list to; card and scene lengths only once the shots have times. */
-const checkProblems = (s: ReturnType<typeof shotList>, advice?: string[]): string[] => {
-  const p = shotProblems(s, (rel) => existsSync(join(f.dir, rel)));
-  const times = new Map(existsSync(f.times) ? (readJson(f.times) as [string, number, number][]).map(([id, a, b]) => [id, [a, b] as const]) : []);
-  // Shot cards (shot.card): the card exists, fits the intent, length and use limits.
-  if (s.shots.some((x) => x.card)) p.push(...shotCardProblems(s.shots, loadCards(platformRoot()).cards, times));
-  // Say it at the shot list, not when the render stops.
-  const lib = s.shots.filter((x) => x.library).map((x) => x.id);
-  if (lib.length && kitMissing(scenesDir(process.cwd(), ch))) p.push(`shot ${lib.join(', ')}: style library scenes can't render here, the video kit is not installed (the owner runs vp scenes setup --kit). Without it keep the style and give the shot its own scene`);
-  // A library scene has a set length: the line it plays under must be one it can fill at a readable pace.
-  for (const sh of s.shots) { const span = sh.library && times.get(sh.id); if (span) for (const q of lengthProblems(sh.library!.scene, span[1] - span[0], sh.library!.props?.pace)) p.push(`shot ${sh.id}: ${q}`); }
-  // Guest scenes (shot.style, or a library scene of another style) against the base style and the format's guest rules.
-  if (s.shots.some((x) => x.style) || (existsSync(f.style) && s.shots.some((x) => x.library))) {
-    const styles = new Map(loadStyles(platformRoot()).map((x) => [x.id, x.spec]));
-    const base = existsSync(f.style) ? readJson(f.style).id as string : '';
-    const fmt = existsSync(f.format) ? loadFormats(platformRoot()).find((x) => x.id === readJson(f.format).id)?.spec : undefined;
-    const g = guestProblems({shots: s.shots, base, styles, format: fmt, times, allowed: channelStyle?.guests});
-    p.push(...g.problems);
-    advice?.push(...g.advice);
-  }
-  return p;
-};
+const idOf = (p: string) => { try { return readJson(p).id as string; } catch { return undefined; } };
+/** Holds a shot list to everything in SHOT_CHECKS; card and scene lengths count once the shots have times. */
+const check = (s: ShotList, o: {timed?: boolean} = {}): CheckResult => checkShots({
+  list: s, exists: (rel) => existsSync(join(f.dir, rel)),
+  times: new Map(o.timed !== false && existsSync(f.times) ? (readJson(f.times) as [string, number, number][]).map(([id, a, b]) => [id, [a, b] as const]) : []),
+  cards: () => loadCards(platformRoot()).cards, styles: () => new Map(loadStyles(platformRoot()).map((x) => [x.id, x.spec])),
+  base: idOf(f.style), format: loadFormats(platformRoot()).find((x) => x.id === idOf(f.format))?.spec, guests: channelStyle?.guests,
+  kitMissing: () => kitMissing(scenesDir(process.cwd(), ch)), endCard: endCard(),
+});
+const sayAdvice = (advice: string[]) => { for (const x of advice) console.log(`  advice (not a problem; fine when the owner asked for it): ${x}`); };
 /** The voice just set the real shot times: a card's length was chosen from an estimate, so say now which no longer fit, not after the build. */
-const sayMisfits = (s: ReturnType<typeof shotList>) => {
-  const p = checkProblems(s).filter((x) => !/does not exist yet|is not rendered yet/.test(x));
+const sayMisfits = (s: ShotList) => {
+  const r = check(s), p = [...r.block, ...r.fix].filter((x) => !notMadeYet(x));
   if (p.length) console.log(`with this voice ${p.length} shot problem(s), fix in shots.json before the look (another card or scene, or join shots; keep the words, they are voiced): ${p.join('; ')}`);
+  sayAdvice(r.advice);
+};
+/** What an image or a scene was made from (images/made.json, scenes/made.json), so a later change shows. */
+const noteMade = (file: string, name: string, key?: string) => {
+  const was = (() => { try { return readJson(file); } catch { return {}; } })();
+  if (key) was[name] = key; else delete was[name];
+  mkdirSync(dirname(file), {recursive: true});
+  writeFileSync(file, JSON.stringify(was, null, 1) + '\n');
+};
+/** The render check every final build ends with: the upload gate reads its report. */
+const renderCheck = () => {
+  const r = spawnSync(process.execPath, [join(platformRoot(), 'cli', 'vp.mjs'), 'qa', slug, '--lang', lang], {stdio: 'inherit'});
+  if (r.status !== 0) console.log(`the render check found something (vp qa ${slug}): fix it, or tell the owner why it is fine`);
 };
 
 switch (sub) {
   case 'status': {
     if (!existsSync(f.dir)) die(`no video ${slug} (${f.dir} does not exist)`);
-    const read = (k: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop' | 'format' | 'style') => { const p = f[k]; return existsSync(p) ? readFileSync(p, 'utf8') : undefined; };
+    const read = (k: RailFile) => { const p = f[k]; return existsSync(p) ? readFileSync(p, 'utf8') : undefined; };
     const hasScenes = (() => { try { return /"remotion"\s*:/.test(readFileSync(join((ch as {explainer?: {scenes?: string}}).explainer?.scenes ?? 'scenes', 'package.json'), 'utf8')); } catch { return false; } })();
     const steps = stepViews(f, existsSync, read, (p) => (existsSync(p) ? statSync(p).mtimeMs : 0), {scenes: hasScenes});
     if (flag('json')) console.log(JSON.stringify(steps, null, 1));
-    else for (const s of steps) console.log(`${s.state === 'done' ? '✓' : s.state === 'now' ? '→' : ' '} ${s.name.padEnd(8)} ${s.kind === 'you' ? 'you pick' : 'auto    '} ${s.detail ?? ''}`);
+    else for (const s of steps) console.log(`${s.state === 'done' ? '✓' : s.state === 'now' ? '→' : ' '} ${s.name.padEnd(8)} ${s.kind === 'you' ? 'you pick' : 'auto    '} ${s.detail ?? ''}${s.check ? `  look at this: ${s.check}` : ''}`);
     break;
   }
   case 'check': {
-    const s = shotList(), advice: string[] = [], p = checkProblems(s, advice);
+    // --drafts: the options of the Shots step before the owner picks one, so every option can be built.
+    if (flag('drafts')) {
+      const file = join(f.dir, 'shots-drafts.json');
+      if (!existsSync(file)) die(`${file} does not exist (the Shots step writes it)`);
+      let bad = 0;
+      for (const [i, o] of ((readJson(file).options ?? []) as {title?: string; shots?: unknown}[]).entries()) {
+        const r = ShotList.safeParse({shots: o.shots});
+        const c = r.success ? check(r.data, {timed: false}) : {block: r.error.issues.map((x) => `${x.path.join('.')}: ${x.message}`), fix: [], advice: []};
+        const p = [...c.block, ...c.fix].filter((x) => !notMadeYet(x));
+        bad += p.length;
+        console.log(`option ${i + 1}${o.title ? ` (${o.title})` : ''}: ${p.length ? `${p.length} problem(s)` : 'ok'}`);
+        for (const x of p) console.log(`  ${x}`);
+        sayAdvice(c.advice);
+      }
+      process.exit(bad ? 1 : 0);
+    }
+    const s = shotList(), r = check(s), p = [...r.block, ...r.fix];
     for (const x of p) console.log(`  ${x}`);
-    for (const x of advice) console.log(`  advice (not a problem; fine when the owner asked for it): ${x}`);
+    sayAdvice(r.advice);
     console.log(p.length ? `${p.length} problem(s)` : `ok: ${s.shots.length} shots`);
     process.exit(p.some((x) => !/does not exist yet/.test(x)) ? 1 : 0);
   }
   // eslint-disable-next-line no-fallthrough
+  case 'keep': {
+    try { keepStep(f.checked, pos[1] ?? ''); } catch (e) { die((e as Error).message); }
+    console.log(`ok ${pos[1]} stays as it is`);
+    break;
+  }
   case 'sample': {
     const text = slug;
     if (text.length > 300) die('a sample is at most 300 characters (the whole story is vp explainer voice --confirm)');
@@ -265,13 +289,14 @@ switch (sub) {
     const out = arg('out') ?? die('--out <path in the video folder, e.g. look/blueprint.png>');
     const prompt = arg('prompt') ?? die('--prompt "<what the picture shows>"');
     paint(out, prompt, many('ref'));
+    if (/^images\//.test(out)) noteMade(f.imagesMade, out); // painted from its own words: nothing to compare it with
     break;
   }
   case 'images': {
     const s = shotList();
     const look = existsSync(f.look) ? readJson(f.look) : {};
     const only = arg('only')?.split(',');
-    const todo = new Map<string, {prompt: string; refs: string[]}>();
+    const todo = new Map<string, {prompt: string; refs: string[]; key: string}>();
     const redo = arg('redo');
     if (redo) {
       // One image again, with the owner's note: the old one is kept in images/.old/ (the board shows it as earlier).
@@ -288,6 +313,7 @@ switch (sub) {
       const style = redo === sh.reveal?.image ? look.reveal ?? look.style : look.style;
       try { paint(redo, `${look.prompt ? `${look.prompt} ` : ''}${sh.picture}${note ? ` The owner's note on the last version, follow it: ${note}` : ''}`, [style, ...(sh.refs ?? [])].filter(Boolean)); }
       catch (e) { if (keep && !existsSync(old)) renameSync(keep, old); die(`✗ ${redo}: ${(e as Error).message} (the old image is back in place)`); }
+      noteMade(f.imagesMade, redo, imageKey(sh, redo, look));
       console.log(`ok repainted ${redo}`);
       break;
     }
@@ -298,13 +324,13 @@ switch (sub) {
         if (!img || img === 'grid' || img.startsWith('#') || existsSync(join(f.dir, img)) || todo.has(img)) continue;
         if (!sh.picture) { console.log(`skip ${img}: shot ${sh.id} has no "picture" to paint from`); continue; }
         const style = img === sh.reveal?.image ? look.reveal ?? look.style : look.style;
-        todo.set(img, {prompt: `${look.prompt ? `${look.prompt} ` : ''}${sh.picture}`, refs: [style, ...(sh.refs ?? [])].filter(Boolean)});
+        todo.set(img, {prompt: `${look.prompt ? `${look.prompt} ` : ''}${sh.picture}`, refs: [style, ...(sh.refs ?? [])].filter(Boolean), key: imageKey(sh, img, look)});
       }
     }
     if (!todo.size) { console.log('every shot image exists'); break; }
     console.log(`${todo.size} image(s) to paint, about 2-3 minutes each`);
     let failed = 0;
-    for (const [img, t] of todo) { try { paint(img, t.prompt, t.refs); } catch (e) { failed++; console.log(`✗ ${img}: ${(e as Error).message}`); } }
+    for (const [img, t] of todo) { try { paint(img, t.prompt, t.refs); noteMade(f.imagesMade, img, t.key); } catch (e) { failed++; console.log(`✗ ${img}: ${(e as Error).message}`); } }
     if (failed) die(`${failed} image(s) failed: run again to retry only those`);
     break;
   }
@@ -322,8 +348,10 @@ switch (sub) {
   }
   case 'build': {
     const s = shotList(); needVoice();
-    const p = shotProblems(s, (rel) => existsSync(join(f.dir, rel)));
-    if (p.length) die(`fix the shot list first:\n${p.map((x) => `  ${x}`).join('\n')}`);
+    const r = check(s);
+    if (r.block.length) die(`fix the shot list first:\n${r.block.map((x) => `  ${x}`).join('\n')}`);
+    for (const x of r.fix) console.log(`  worth fixing: ${x}`);
+    sayAdvice(r.advice);
     const out = flag('draft') ? f.draft : f.video;
     mkdirSync(dirname(out), {recursive: true});
     const {music, whoosh} = sounds();
@@ -333,6 +361,7 @@ switch (sub) {
     if (!flag('draft')) console.log(masterInPlace(out, join(platformRoot(), 'cli', 'vp.mjs')));
     appendCostEntry(ledger, {at: new Date().toISOString(), provider: 'render', kind: 'render', slug, lang, scene: flag('draft') ? 'draft' : 'final', seconds: Math.round((Date.now() - t0) / 1000)});
     if (!flag('draft')) py(['sheet', '--dir', f.dir, '--out', f.sheet, '--end-card', String(flag('no-end-card') ? 0 : endCard())]);
+    if (!flag('draft')) renderCheck();
     break;
   }
   case 'end-card': {
@@ -345,6 +374,7 @@ switch (sub) {
     renameSync(tmp, f.video);
     console.log(masterInPlace(f.video, join(platformRoot(), 'cli', 'vp.mjs')));
     py(['sheet', '--dir', f.dir, '--out', f.sheet, '--end-card', String(endCard())]);
+    renderCheck();
     break;
   }
   case 'shorts': {
@@ -481,6 +511,7 @@ switch (sub) {
       // Swap in only when the whole render worked: a stopped render keeps the old frames.
       rmSync(out, {recursive: true, force: true});
       renameSync(tmp, out);
+      noteMade(f.scenesMade, sh.scene!, sceneKey(sh, idOf(f.style)));
       console.log(`  ${readdirSync(out).filter((x) => x.endsWith('.png')).length} frames -> ${relative(process.cwd(), out)}`);
     }
     console.log(`ok ${todo.length} scene${todo.length > 1 ? 's' : ''} rendered`);
@@ -517,10 +548,11 @@ switch (sub) {
     // The auditors run on Setup's critic agent. On Claude: the model Setup names, with ffmpeg for extra frames.
     const critic = (ch as {explainer?: {critic?: string}}).explainer?.critic, {agent: on, model: criticModel} = parseModelRef(critic);
     const bin = agentBin('claude', resolve('..'));
+    const targets = loadFormats(platformRoot()).find((x) => x.id === idOf(f.format))?.spec.audit ?? {};
     const t0 = Date.now();
     const runs = await Promise.all(Array.from({length: panel}, (_, i) => {
       const id = String.fromCharCode(97 + i), scratch = join(dir, `extra-${id}`);
-      const brief = auditorBrief({seconds, every, frames, count, sheets, video: on === 'claude' ? f.video : resolve(f.auditVideo(round)), scratch, narration, round, noShell: on !== 'claude', earlier: round > 1 ? 'yes' : undefined});
+      const brief = auditorBrief({seconds, every, frames, count, sheets, video: on === 'claude' ? f.video : resolve(f.auditVideo(round)), scratch, narration, round, noShell: on !== 'claude', also: Object.keys(targets), earlier: round > 1 ? 'yes' : undefined});
       writeFileSync(join(dir, `brief-${id}.md`), brief);
       console.log(`  auditor ${id}: looking…`);
       if (on !== 'claude') return agentOnce({bin, model: critic, binFor: (x: AgentId) => agentBin(x, resolve('..')), step: `auditor ${id}`, slug, root: process.cwd()}, brief, dir, [dir, resolve(dirname(f.auditVideo(round)))], 20 * 60_000)
@@ -550,6 +582,7 @@ switch (sub) {
     writeFileSync(loopF, JSON.stringify(loop, null, 1) + '\n');
     appendCostEntry(ledger, {at: new Date().toISOString(), provider: `${on}-plan`, kind: 'audit', slug, lang, scene: `audit round ${round}`, seconds: Math.round((Date.now() - t0) / 1000), usd: 0});
     console.log(`ok round ${round}: ${good.length} reports, overall ${summary.overall ?? '?'} (median)${Object.entries(scores).filter(([k]) => k !== 'overall').map(([k, v]) => `, ${k} ${v}`).join('')}`);
+    if (belowTarget(scores, targets).length) console.log(`below the format's target: ${belowTarget(scores, targets).join(', ')}`);
     break;
   }
   case 'music': {
