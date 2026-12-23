@@ -47,7 +47,7 @@ test('scenes setup --kit adds the kit, its exact peers and the registry line, on
   writeFileSync(join(dir, 'package.json'), JSON.stringify({dependencies: {remotion: '4.0.549', three: '^0.169.0'}}));
   assert.equal(addKit(dir, 'acme'), true);
   const p = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
-  assert.equal(p.dependencies['@studio/video-geo'], 'npm:@acme/video-geo@^0.22.49');
+  assert.equal(p.dependencies['@studio/video-geo'], 'npm:@acme/video-geo@^0.22.50');
   assert.equal(p.dependencies.three, '0.187.0');
   assert.equal(p.dependencies['@remotion/three'], '4.0.549');
   assert.match(readFileSync(join(dir, '.npmrc'), 'utf8'), /@acme:registry=https:\/\/npm\.pkg\.github\.com/);
