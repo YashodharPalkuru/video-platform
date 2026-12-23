@@ -32,7 +32,7 @@ export type CostEntry = {
   /** Exact amount billed, when the provider says it (API responses with a cost). Wins over the price table. */
   usd?: number;
   note?: string;
-  /** Queue job that caused it (set automatically from VP_QUEUE_JOB when a queue runs the command). */
+  /** Job that caused it, on lines that name one (written by the old batch queue). */
   job?: string;
   /** Claude runs (kind claude): tokens of this run, and Claude Code's estimate at API prices. NOT money on a plan:
    *  reported apart from spend and never counted against budget caps (src/ledger/claude.ts). */

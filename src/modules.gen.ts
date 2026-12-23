@@ -10,7 +10,6 @@ import ideas from './ideas/module';
 import ledger from './ledger/module';
 import media from './media/module';
 import qa from './qa/module';
-import run from './run/module';
 import scaffold from './scaffold/module';
 import series from './series/module';
 import shots from './shots/module';
@@ -22,4 +21,4 @@ import taste from './taste/module';
 import youtube from './youtube/module';
 
 /** All platform modules, in help/table order. */
-export const MODULES: VpModule[] = [agents, archive, beats, engine, explainer, factcheck, ideas, ledger, media, qa, run, scaffold, series, shots, standard, store, studio, styles, taste, youtube].sort((a, b) => (a.order ?? 50) - (b.order ?? 50) || a.id.localeCompare(b.id));
+export const MODULES: VpModule[] = [agents, archive, beats, engine, explainer, factcheck, ideas, ledger, media, qa, scaffold, series, shots, standard, store, studio, styles, taste, youtube].sort((a, b) => (a.order ?? 50) - (b.order ?? 50) || a.id.localeCompare(b.id));

@@ -37,10 +37,6 @@
       "types": "./dist/src/ledger/index.d.ts",
       "default": "./dist/src/ledger/index.js"
     },
-    "./queue": {
-      "types": "./dist/src/queue/index.d.ts",
-      "default": "./dist/src/queue/index.js"
-    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -56,8 +52,7 @@
     "lessons",
     ".claude-plugin",
     "README.md",
-    "studio-ui/dist",
-    "worker"
+    "studio-ui/dist"
   ],
   "scripts": {
     "build": "node scripts/build.mjs",

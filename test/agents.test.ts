@@ -143,31 +143,3 @@ test('ledger: agent runs are API-equivalent like Claude, grouped by provider, ne
   assert.equal(r.total.usd, 0);
   assert.equal(spendSoFar([e, claude], 'v', pricing, new Date('2026-12-13')).monthUsd, 0);
 });
-
-test('executor: a Codex run uses its binary, logs readable lines, writes a priced agent line', {skip: process.platform === 'win32' ? 'the fake codex is a POSIX shell script' : false}, async () => {
-  const {mkdtempSync, writeFileSync, chmodSync} = await import('node:fs');
-  const {tmpdir} = await import('node:os');
-  const {join} = await import('node:path');
-  const {createExecutor} = await import('../cli/queue-exec');
-  const dir = mkdtempSync(join(tmpdir(), 'cx-'));
-  const out = join(dir, 'out.jsonl');
-  writeFileSync(out, fx('codex-run.jsonl').join('\n') + '\n');
-  const bin = join(dir, 'codex');
-  writeFileSync(bin, `#!/bin/sh\necho "$@" > '${join(dir, 'argv')}'\ncat '${out}'\n`);
-  chmodSync(bin, 0o755);
-  const ledger = join(dir, 'ledger.jsonl');
-  const exec = createExecutor({claudeBin: '/nonexistent', agentBin: () => bin, ledgerFile: () => ledger});
-  const job = {id: 'v.research', slug: 'v', step: 'research', kind: 'claude' as const, agent: 'codex' as const, args: codexArgs({prompt: 'P', addDirs: [], model: 'gpt-6.2-sol'}), after: [], slot: 'claude'};
-  const r = await exec(job, {root: dir, log: join(dir, 'log'), env: {}, confirmPaid: false} as never).done;
-  assert.equal(r.code, 0);
-  assert.equal(r.meta?.session, '0199a213-81c0-7800-8aa1-bbab2a035a53');
-  assert.equal(r.meta?.result, 'Wrote research.md with 12 sourced claims.');
-  assert.equal((r.meta as {agent?: string}).agent, 'codex');
-  // 20k input x $2 + 100k cached x $0.10 + 4k output x $10, per 1M
-  assert.ok(Math.abs((r.meta?.costUsd ?? 0) - 0.09) < 1e-9);
-  const line = JSON.parse(readFileSync(ledger, 'utf8').trim());
-  assert.deepEqual([line.provider, line.kind, line.model, line.scene], ['codex', 'agent', 'gpt-6.2-sol', 'research']);
-  await new Promise((res) => setTimeout(res, 100)); // the log stream flushes after exit
-  assert.match(readFileSync(join(dir, 'log'), 'utf8'), /→ Edit videos\/demo\/research\.md/);
-});
-

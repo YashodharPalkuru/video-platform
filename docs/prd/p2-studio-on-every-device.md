@@ -60,7 +60,7 @@ from anywhere.
 - A notification on the phone when Claude is waiting for a pick or a job finishes (Web Push; on iPhone that needs the
   installed web app).
 - A **cloud computer** option: the engine runs in a container (Claude Code on the owner's plan, renders in the cloud;
-  see `docs/where-work-runs.md`), so no computer has to stay on.
+  see `packages/harness/docs/cloud.md`), so no computer has to stay on.
 
 ### Won't do (this PRD)
 
