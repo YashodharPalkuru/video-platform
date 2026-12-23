@@ -2,7 +2,7 @@
 import {existsSync, readFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {isInside} from '../../../src/host/os';
-import {auditStyles, loadStylesLenient} from '../../../src/styles/library';
+import {auditStyles, loadStylesLenient, styleQuality} from '../../../src/styles/library';
 import {suggestStyles, topicGuests} from '../../../src/styles/suggest';
 import {HttpError, readBody, send, serveFile} from '../http';
 import {styleSummary} from '../styles';
@@ -22,7 +22,7 @@ export const stylesRoutes: Route<Request>[] = [
       const topic = typeof b.topic === 'string' ? b.topic.slice(0, 2000) : '';
       if (!topic.trim()) throw new HttpError(400, 'say what the video is about');
       const specs = styles.map((x) => x.spec);
-      const r = suggestStyles(specs, {topic});
+      const r = suggestStyles(specs, {topic, quality: styleQuality(auditStyles(styles))});
       const top = r.base.filter((x) => x.score > 0);
       return send(res, 200, {base: top.slice(0, 3), guests: topicGuests(specs, topic, top[0]?.id)});
     }

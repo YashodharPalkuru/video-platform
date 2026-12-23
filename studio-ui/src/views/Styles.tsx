@@ -1,6 +1,7 @@
 /**
  * Styles: the platform's style library (templates/styles/<id>/), how each one looks, moves and sounds. Cards on shelves
- * by what the picture looks like, each with a 5 s loop; "What's your video about?" asks the suggester which styles fit.
+ * by what the picture looks like, best first (ready styles by audit score, then drafts), each with a 5 s loop; "What's
+ * your video about?" asks the suggester which styles fit.
  * Read-only: styles are made in the platform repo (docs/styles.md).
  */
 import {useEffect, useRef, useState} from 'react';
@@ -18,6 +19,9 @@ const SHELVES: [string, string][] = [
   ['characters', 'People and characters'], ['painted', 'Painted pictures'], ['comic', 'Comics'], ['other', 'More styles'],
 ];
 const USE: Record<string, string> = {video: 'Whole video', scene: 'Guest scene', title: 'Titles'};
+/** Best first: ready styles before drafts, then the higher audit score (rankStyles in src/styles/library.ts). */
+const ranked = (l: StyleSummary[]) => [...l].sort((a, b) => Number(a.audit?.status !== 'ready') - Number(b.audit?.status !== 'ready') || (b.audit?.score ?? 0) - (a.audit?.score ?? 0) || a.id.localeCompare(b.id));
+const isDraft = (s: StyleSummary) => !!s.audit && s.audit.status !== 'ready';
 
 export function Styles({id}: {id?: string}) {
   const {toast, title} = useStudio();
@@ -37,7 +41,7 @@ export function Styles({id}: {id?: string}) {
     const g = sug?.guests.find((x) => x.id === s.id);
     return g ? {kind: 'guest' as const, label: 'Good guest', why: g.why} : undefined;
   };
-  const byShelf = SHELVES.map(([f, name]) => [name, (list ?? []).filter((s) => (s.family && SHELVES.some(([k]) => k === s.family) ? s.family : 'other') === f)] as const).filter(([, l]) => l.length);
+  const byShelf = SHELVES.map(([f, name]) => [name, ranked((list ?? []).filter((s) => (s.family && SHELVES.some(([k]) => k === s.family) ? s.family : 'other') === f))] as const).filter(([, l]) => l.length);
   const picked = sug ? [...sug.base.map((b) => b.id), ...sug.guests.map((g) => g.id)].map((x) => list?.find((s) => s.id === x)).filter((s): s is StyleSummary => !!s) : [];
   return (
     <main className="page wide">
@@ -52,7 +56,7 @@ export function Styles({id}: {id?: string}) {
           </div>
           {sug && !picked.length ? <span className="muted">Nothing in that points at one style yet: any of these can carry it. Try naming what the video shows (a place, a machine, a number, a story).</span> : null}
           {picked.length ? <div className="sty-picks">{picked.map((s) => { const m = mark(s)!; return (
-            <a key={s.id} className={`sty-pick ${m.kind}`} href={href({page: 'styles', style: s.id})}><span className="mono sm">{m.label}</span><b>{s.title}</b><span className="muted">{m.why}</span></a>
+            <a key={s.id} className={`sty-pick ${m.kind}`} href={href({page: 'styles', style: s.id})}><span className="mono sm">{m.label}{isDraft(s) ? ' · draft' : ''}</span><b>{s.title}</b><span className="muted">{m.why}</span></a>
           ); })}</div> : null}
         </form>
         {!list ? <div className="empty">Loading…</div>
@@ -103,6 +107,7 @@ const Score = ({s}: {s: StyleSummary}) => s.audit ? (
 const Chips = ({s}: {s: StyleSummary}) => (
   <div className="sty-chips">
     <Score s={s} />
+    {isDraft(s) ? <span className="sty-chip sty-draft" title="Still being raised: it ships as ready once its look review is 8 or more and its demo film is built">Draft</span> : null}
     {s.uses.map((u) => <span key={u} className="sty-chip">{USE[u] ?? u}</span>)}
     {s.render !== 'scenes' ? <span className="sty-chip warm" title="Pictures are generated images, so each video needs an image budget">Needs images</span> : null}
   </div>

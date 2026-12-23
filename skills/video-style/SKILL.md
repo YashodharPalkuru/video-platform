@@ -229,6 +229,9 @@ scores 6 at most; a style with TODO left scores 6 at most.
    Render new preview clips from design-studio's merged main, never from a branch or an older checkout, or the gallery
    shows code that is not live. A re-review never lowers the recorded score while the frames only gained: raise the
    areas that improved, keep the rest, and say in the note which fault from the table was fixed.
+8. When a round teaches something the next video's planner should know (which scenes take a photo, a title limit, what
+   kind of motion raised a score), add it to the platform's `lessons/styles.md` in the same change, as that file's
+   "Adding a lesson" says. The planner reads it before every style pick.
 
 ## Never
 Write drawing code in video-platform (scenes come from design-studio). Copy a creator's words, characters, logos or

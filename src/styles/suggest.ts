@@ -71,7 +71,18 @@ const bestForHits = (st: Style, text: string) => {
 const quote = (ws: string[]) => ws.slice(0, 3).map((w) => `"${w}"`).join(', ');
 
 export type SuggestShot = {id: string; line: string; intent?: Intent};
-export type BaseSuggestion = {id: string; score: number; why: string};
+export type BaseSuggestion = {id: string; score: number; why: string; /** the style's audit score (overall, 0-10) */ quality?: number; draft?: boolean};
+/** How good each style is, by id: the auditor's overall score and status (`vp styles audit`). Callers that can read the
+ *  style folders pass it; without it, the spec's own review score and declared status stand in. */
+export type StyleQuality = Record<string, {score: number; status: 'draft' | 'ready'}>;
+/** A style's quality for ranking: the audit when given, else its look review; a style marked draft, or with no review, is a draft. */
+export const qualityOf = (st: Style, quality?: StyleQuality) => {
+  const q = quality?.[st.id];
+  if (q) return {score: q.score, draft: q.status === 'draft'};
+  return {score: st.review?.score ?? 0, draft: st.status === 'draft' || !st.review};
+};
+/** Among styles that fit equally well, ready styles first, then the higher score: drafts are offered, never ahead of a ready style. */
+const byQuality = (a: {draft: boolean; score: number}, b: {draft: boolean; score: number}) => Number(a.draft) - Number(b.draft) || b.score - a.score;
 export type GuestSuggestion = {shot: string; style: string; need: Need; why: string};
 export type Suggestions = {base: BaseSuggestion[]; guests: GuestSuggestion[]};
 
@@ -84,7 +95,7 @@ export type Suggestions = {base: BaseSuggestion[]; guests: GuestSuggestion[]};
  *   while guestProblems stays clean (at most `max` guest styles, `share` of the runtime, runs of `minRun` s), with
  *   shot lengths estimated from the words and the format's pace.
  */
-export const suggestStyles = (styles: Style[], input: {topic: string; shots?: SuggestShot[]; format?: Pick<Format, 'guests'> & Partial<Pick<Format, 'pace'>>; current?: string; /** The channel's guest styles; empty or absent = any. */ guests?: string[]}): Suggestions => {
+export const suggestStyles = (styles: Style[], input: {topic: string; shots?: SuggestShot[]; format?: Pick<Format, 'guests'> & Partial<Pick<Format, 'pace'>>; current?: string; quality?: StyleQuality; /** The channel's guest styles; empty or absent = any. */ guests?: string[]}): Suggestions => {
   const shots = input.shots ?? [];
   const weight = new Map<Need, {score: number; words: Set<string>}>();
   const add = (hits: NeedHit[], k: number) => { for (const h of hits) { const w = weight.get(h.need) ?? {score: 0, words: new Set()}; w.score += h.score * k; h.words.forEach((x) => w.words.add(x)); weight.set(h.need, w); } };
@@ -99,8 +110,9 @@ export const suggestStyles = (styles: Style[], input: {topic: string; shots?: Su
     const why = served.length
       ? served.slice(0, 2).map((n) => `${quote([...weight.get(n)!.words])} → ${n}`).join('; ')
       : bf.length ? `"${bf.slice(0, 2).join('", "')}" match what it is best for` : 'nothing in the topic points at it';
-    return {id: st.id, score, why: served.length ? `${shots.length ? 'the topic and lines mention' : 'the topic mentions'} ${why}` : why};
-  }).sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+    const q = qualityOf(st, input.quality);
+    return {id: st.id, score, why: served.length ? `${shots.length ? 'the topic and lines mention' : 'the topic mentions'} ${why}` : why, quality: q.score, draft: q.draft};
+  }).sort((a, b) => b.score - a.score || byQuality({draft: a.draft, score: a.quality}, {draft: b.draft, score: b.quality}) || a.id.localeCompare(b.id));
 
   const baseId = input.current && styles.some((s) => s.id === input.current) ? input.current : base[0]?.score ? base[0].id : undefined;
   const baseStyle = styles.find((s) => s.id === baseId);
@@ -126,7 +138,8 @@ export const suggestStyles = (styles: Style[], input: {topic: string; shots?: Su
         options.push({shot: sh.id, style: st.id, need: h.need, strength: h.score + 1 / (rank + 1) + bf * 0.5, title: false, why: `the line mentions ${quote(h.words)} → ${h.need}`});
       }
     }
-    const best = options.sort((a, b) => b.strength - a.strength || a.style.localeCompare(b.style))[0];
+    const q = (id: string) => qualityOf(byId.get(id)!, input.quality);
+    const best = options.sort((a, b) => b.strength - a.strength || byQuality(q(a.style), q(b.style)) || a.style.localeCompare(b.style))[0];
     // a single weak word is not enough to leave the base style
     return best && (best.title || best.strength >= 2) ? best : undefined;
   });
@@ -163,7 +176,9 @@ export const suggestionLines = (styles: Style[], s: Suggestions, top = 5): strin
   const out = ['Base style (the whole video):'];
   const shown = s.base.filter((b) => b.score > 0).slice(0, top);
   if (!shown.length) out.push('  nothing in the topic points at one style: any base style fits; look at them in the studio, Styles');
-  shown.forEach((b, i) => out.push(`  ${i + 1}. ${b.id.padEnd(16)} ${title(b.id)} (${b.score}): ${b.why}`));
+  const tag = (b: BaseSuggestion) => b.quality ? `; scores ${b.quality.toFixed(1)}${b.draft ? ', draft' : ''}` : b.draft ? '; draft' : '';
+  shown.forEach((b, i) => out.push(`  ${i + 1}. ${b.id.padEnd(16)} ${title(b.id)} (fit ${b.score}${tag(b)}): ${b.why}`));
+  if (shown.some((b) => b.draft)) out.push('  A draft has not passed the ready bar yet (look review 8 or more, current, and a demo film that spends its signatures): prefer a ready style that fits as well, and say when an option is a draft.');
   out.push('', 'Guest scenes (one shot in another style):');
   if (!s.guests.length) out.push('  none: the base style covers every shot, or the format\'s guest caps leave no room');
   for (const g of s.guests) out.push(`  shot ${g.shot.padEnd(6)} → ${g.style.padEnd(16)} ${g.why}`);

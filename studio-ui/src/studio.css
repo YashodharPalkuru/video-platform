@@ -934,6 +934,7 @@ input[type="datetime-local"].input { color-scheme: light dark; background: var(-
 .sty-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
 .sty-chip { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--sf2); color: var(--ink2); }
 .sty-chip.warm { color: var(--acct); }
+.sty-draft { border-style: dashed; color: var(--ink2); }
 .sty-score { font-variant-numeric: tabular-nums; font-weight: 600; }
 .sty-score.good { background: color-mix(in srgb, #2f9e5b 18%, var(--sf2)); color: color-mix(in srgb, #2f9e5b 70%, var(--ink)); }
 .sty-score.fair { background: color-mix(in srgb, #d39b20 20%, var(--sf2)); color: color-mix(in srgb, #b07d10 75%, var(--ink)); }

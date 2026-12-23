@@ -1,6 +1,6 @@
 /**
  * vp styles: the platform's style library (templates/styles/<id>) without a video.
- *   vp styles                     list the styles by gallery shelf, with what each is best for
+ *   vp styles                     list the styles by gallery shelf, ready ones first and best score first, drafts marked
  *   vp styles suggest "<topic>"   which base style fits a topic (for a video: vp explainer style <slug> --suggest)
  *   vp styles new <id> [--from-study <channel>/style/<study>] [--like <id>]
  *                                 scaffold templates/styles/<id>/ (src/styles/scaffold.ts: style.json with status draft,
@@ -23,7 +23,7 @@ import {spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {auditInput, loadFormats, loadStyles, stylesDir} from '../src/styles/library';
+import {auditInput, auditStyles, loadFormats, loadStyles, rankStyles, STYLE_LESSONS, styleQuality, stylesDir} from '../src/styles/library';
 import {suggestionLines, suggestStyles} from '../src/styles/suggest';
 import {auditLines, auditStyle, gateFailures, READY_SCORE, readiness, topFixes} from '../src/styles/audit';
 import {scaffoldStyle, type StudyMeasures} from '../src/styles/scaffold';
@@ -93,16 +93,18 @@ if (sub === '--help' || sub === '-h') console.log(USAGE);
 else if (!sub || sub === 'list') {
   const shelves = new Map<string, typeof styles>();
   for (const s of styles) { const k = s.spec.family ?? 'other'; shelves.set(k, [...(shelves.get(k) ?? []), s]); }
+  const quality = styleQuality(auditStyles(styles));
   for (const [family, list] of shelves) {
     console.log(`\n${family}`);
-    for (const s of list) console.log(`  ${s.id.padEnd(16)} ${s.spec.title} [${s.spec.uses.join(', ')}]${s.spec.bestFor.length ? `: ${s.spec.bestFor.slice(0, 3).join('; ')}` : ''}${s.problems.length ? `  (${s.problems.length} problem${s.problems.length > 1 ? 's' : ''})` : ''}`);
+    for (const s of rankStyles(list, quality)) console.log(`  ${s.id.padEnd(16)} ${(quality[s.id]?.score ?? 0).toFixed(1)}${quality[s.id]?.status === 'ready' ? '       ' : ' draft '}${s.spec.title} [${s.spec.uses.join(', ')}]${s.spec.bestFor.length ? `: ${s.spec.bestFor.slice(0, 3).join('; ')}` : ''}${s.problems.length ? `  (${s.problems.length} problem${s.problems.length > 1 ? 's' : ''})` : ''}`);
   }
 } else if (sub === 'suggest') {
   const topic = rest.filter((a) => !a.startsWith('--')).join(' ').trim();
   if (!topic) { console.error(USAGE); process.exit(1); }
   const format = loadFormats(platform).find((f) => f.id === 'explainer')?.spec;
   const specs = styles.map((s) => s.spec);
-  console.log(suggestionLines(specs, suggestStyles(specs, {topic, format})).join('\n'));
+  console.log(suggestionLines(specs, suggestStyles(specs, {topic, format, quality: styleQuality(auditStyles(styles))})).join('\n'));
+  if (existsSync(join(platform, STYLE_LESSONS))) console.log(`\nBefore picking, read ${STYLE_LESSONS}: what earlier videos taught about these styles.`);
 } else if (sub === 'new') {
   const [id] = positional();
   if (!id) die(USAGE);

@@ -53,6 +53,7 @@
     "docs/capabilities.md",
     "voices",
     "skills",
+    "lessons",
     ".claude-plugin",
     "README.md",
     "studio-ui/dist",
