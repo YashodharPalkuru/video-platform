@@ -10,7 +10,7 @@ import {fileURLToPath} from 'node:url';
 import {engineCall, writeFiles, type EngineId, type McpCommand} from './engines';
 import {seriesBible, channelInfo} from './channel';
 import {stepOutputs, stepPrompt, type StepContext, type Picks, type StepId} from './steps';
-import {absoluteStoreSpec} from './store';
+import {absoluteStoreSpec, platformStoreSpec} from './store';
 import {Trace} from './trace';
 import {runVp} from './vprun';
 import {vpRoot} from './skills';
@@ -137,24 +137,38 @@ export const serveCommand = (o: {engine: EngineId; channel: string; vp?: string;
   const store = o.storeSpec ? absoluteStoreSpec(o.storeSpec) : absoluteStoreSpec();
   const vpRootDir = vpRoot((o.vp ?? process.env.HARNESS_VP ?? 'vp').split(/\s+/).filter(Boolean), o.channel);
   return {command: process.execPath, args: [HARNESS_CLI, 'serve'],
-    env: {...engineEnv(o.env ?? {}), ...(vpRootDir ? {HARNESS_VP_ROOT: vpRootDir} : {}), HARNESS_CHANNEL: o.channel, HARNESS_TRACE: o.traceFile, HARNESS_RUN: o.run, HARNESS_ENGINE: o.engine, ...(o.vp ? {HARNESS_VP: o.vp} : {}), ...(store ? {HARNESS_STORE: store} : {})}};
+    env: {...engineEnv(o.env ?? {}), ...(vpRootDir ? {HARNESS_VP_ROOT: vpRootDir} : {}), HARNESS_CHANNEL: o.channel, HARNESS_TRACE: o.traceFile, HARNESS_RUN: o.run, HARNESS_ENGINE: o.engine, ...(o.vp ? {HARNESS_VP: o.vp} : {}), ...(store ? {HARNESS_STORE: store} : {}), HARNESS_PLATFORM_STORE: o.env?.HARNESS_PLATFORM_STORE ?? absoluteStoreSpec(platformStoreSpec())!}};
+};
+
+/** The titles of the channel's other videos (the first heading of each brief.md, else its folder's name), newest first. */
+export const madeTitles = (channel: string, slug: string, max = 60): string[] => {
+  const dir = channelInfo(channel).videos;
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).filter((v) => v !== slug && !v.startsWith('bench-')).flatMap((v) => {
+    const f = join(dir, v, 'brief.md');
+    return existsSync(f) ? [{at: statSync(f).mtimeMs, title: (/^#\s+(.+)$/m.exec(readFileSync(f, 'utf8'))?.[1] ?? v).trim().slice(0, 120)}] : [];
+  }).sort((a, b) => b.at - a.at).slice(0, max).map((v) => v.title);
 };
 
 /** The style, format, template and series bible this video has, for the step's prompt. */
-export const stepContext = (channel: string, slug: string, note?: string): StepContext => ({
-  ...(channelInfo(channel).style ? {style: channelInfo(channel).style} : {}),
-  ...(existsSync(join(channelInfo(channel).videos, slug, 'template.md')) ? {template: true} : {}),
-  ...(seriesBible(channel, slug) ? {series: true} : {}),
-  ...(['style.md', 'format.md'].some((x) => existsSync(join(channelInfo(channel).videos, slug, x))) ? {rules: ['style.md', 'format.md'].filter((x) => existsSync(join(channelInfo(channel).videos, slug, x)))} : {}),
-  ...(note?.trim() ? {note: note.trim()} : {}),
-});
+export const stepContext = (channel: string, slug: string, note?: string): StepContext => {
+  const made = madeTitles(channel, slug);
+  return {
+    ...(channelInfo(channel).style ? {style: channelInfo(channel).style} : {}),
+    ...(existsSync(join(channelInfo(channel).videos, slug, 'template.md')) ? {template: true} : {}),
+    ...(seriesBible(channel, slug) ? {series: true} : {}),
+    ...(['style.md', 'format.md'].some((x) => existsSync(join(channelInfo(channel).videos, slug, x))) ? {rules: ['style.md', 'format.md'].filter((x) => existsSync(join(channelInfo(channel).videos, slug, x)))} : {}),
+    ...(made.length ? {made} : {}),
+    ...(note?.trim() ? {note: note.trim()} : {}),
+  };
+};
 
 /** Why a step's files do not count as made: not there, empty, untouched by this run, or JSON that cannot be read. */
 const stamp = (p: string) => { try { const s = statSync(p); return `${s.mtimeMs}:${s.size}`; } catch { return ''; } };
 export const outputProblem = (dir: string, files: string[], before: Map<string, string>): string | undefined => {
   for (const f of files) {
     const p = join(dir, f), now = stamp(p);
-    if (!now) return `the engine stopped without writing ${f}`;
+    if (!now) return `${NOT_WRITTEN} ${f}`;
     if (now === before.get(f)) return `the engine stopped without changing ${f} (it is from an earlier run)`;
     const text = readFileSync(p, 'utf8');
     if (!text.trim()) return `${f} is empty`;
@@ -163,12 +177,13 @@ export const outputProblem = (dir: string, files: string[], before: Map<string, 
   return undefined;
 };
 
-export const runStep = async (o: StepOptions): Promise<StepRun> => {
+const NOT_WRITTEN = 'the engine stopped without writing';
+const runOnce = async (o: StepOptions, again?: string): Promise<StepRun> => {
   const run = newRunId(), dir = join(o.runsDir ?? join(o.channel, '.harness', 'runs'), run);
   mkdirSync(dir, {recursive: true});
   const traceFile = join(dir, 'trace.jsonl'), trace = new Trace(traceFile, run);
   const mcp = serveCommand({engine: o.engine, channel: o.channel, vp: o.vp, env: o.env, storeSpec: o.storeSpec, traceFile, run});
-  const call = engineCall(o.engine, mcp, stepPrompt(o.step, o.slug, o.picks, stepContext(o.channel, o.slug, o.note)), dir, o.model);
+  const call = engineCall(o.engine, mcp, stepPrompt(o.step, o.slug, o.picks, {...stepContext(o.channel, o.slug, o.note), ...(again ? {again} : {})}), dir, o.model);
   writeFiles(call);
   // agy reads MCP servers only from <workspace>/.agents/mcp_config.json: one agy run per channel at a time holds it
   const release = call.workspaceFiles ? await holdWorkspaceFiles(o.channel, call.workspaceFiles) : undefined;
@@ -196,4 +211,17 @@ export const runStep = async (o: StepOptions): Promise<StepRun> => {
   trace.write({t: 'run-end', ok, ms, note: u.error ?? `exit ${code}`,
     usage: {...(u.session ? {session: u.session} : {}), ...(model ? {model} : {}), input: u.input, output: u.output, cached: u.cached, turns: u.turns, ...(usd !== undefined ? {usd} : {})}});
   return {run, ok, code, ms, usage: u, ...(usd !== undefined ? {usd} : {}), ...(model ? {model} : {}), trace: traceFile, dir};
+};
+
+/**
+ * One step. An engine that ends its turn before it wrote the step's file gets one more try, told what happened, so a
+ * half-done step is finished here and not by the owner. Time, tokens and cost are both tries'; the run id is the last one's.
+ */
+export const runStep = async (o: StepOptions): Promise<StepRun> => {
+  const a = await runOnce(o);
+  if (a.ok || a.code !== 0 || !a.usage.error?.startsWith(NOT_WRITTEN)) return a;
+  const b = await runOnce(o, a.usage.error);
+  const usd = a.usd !== undefined && b.usd !== undefined ? a.usd + b.usd : undefined, {usd: _one, ...rest} = b;
+  return {...rest, ms: a.ms + b.ms, ...(usd !== undefined ? {usd} : {}),
+    usage: {...b.usage, input: a.usage.input + b.usage.input, output: a.usage.output + b.usage.output, cached: a.usage.cached + b.usage.cached, turns: a.usage.turns + b.usage.turns}};
 };

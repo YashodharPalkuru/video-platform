@@ -13,7 +13,7 @@ harness jobs [add|work|cancel|fetch]              durable jobs for long vp comma
 harness memory [add|retire]                       the channel's lessons in the shared store
 harness policy <vp args...>                       what an agent may do with a vp command
 harness runs                                      every run: engine, step, result, time, tokens, cost
-harness bench suites/shots-basic.json             one step on every engine, critic-scored; exit 1 on a score drop
+harness bench due --engine claude                 Story and Shots on 3 fixed topics, critic-scored, when the instructions, model or judge changed; exit 1 on a drop
 harness scoreboard                                scores by suite, engine, model and platform version
 ```
 

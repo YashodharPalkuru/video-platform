@@ -4,7 +4,7 @@ import {cpSync, existsSync, mkdtempSync, readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {acceptBatch, gate, listScores, parseScore, runBench, saveVerdict, scoreboard, Suite, type BatchVerdict} from '../src/bench';
+import {acceptBatch, gate, listScores, listVerdicts, loadSuite, parseScore, runBench, saveVerdict, scoreboard, Suite, suiteNames, suiteStatus, type BatchVerdict} from '../src/bench';
 import {channelInfo} from '../src/channel';
 import {runStep} from '../src/runner';
 import {MemoryDocStore} from '../src/store';
@@ -159,4 +159,41 @@ test('runStep: engines never see API keys or cloud billing switches unless that 
     const {engineEnv} = await import('../src/runner');
     assert.equal(engineEnv({STUDIO_CLAUDE_API_KEY: '1', ANTHROPIC_API_KEY: 'a', OPENAI_API_KEY: 'o'}).OPENAI_API_KEY, undefined, 'other companies stay on their plan');
   } finally { for (const k of ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_USE_BEDROCK', 'OPENAI_API_KEY', 'STUDIO_CLAUDE_API_KEY']) if (prev[k] === undefined) delete process.env[k]; else process.env[k] = prev[k]; }
+});
+
+test('the suites that come with the harness: 3 fixed topics with every input the step needs, on any channel', async () => {
+  assert.deepEqual(suiteNames(), ['shots', 'story']);
+  assert.throws(() => loadSuite('nope'), /no suite "nope": shots, story/);
+  const dir = chan(), store = new MemoryDocStore();
+  process.env.FAKE_VP_SCORES = JSON.stringify({claude: 7});
+  try {
+    for (const n of suiteNames()) {
+      const suite = loadSuite(n), seen: string[] = [];
+      await runBench({store, channel: dir, vp: VP, suite, run: async (o) => {
+        for (const k of suite.keep) assert.ok(existsSync(join(channelInfo(o.channel).videos, o.slug, k)), `${o.slug} ${k}`);
+        seen.push(o.slug); return {run: 'r', ok: true, code: 0, ms: 1, usage: {input: 0, output: 0, cached: 0, turns: 0}, trace: '', dir: ''};
+      }});
+      assert.equal(seen.length, 3);
+    }
+  } finally { delete process.env.FAKE_VP_SCORES; }
+});
+
+test('suite status: run again only when the instructions, the model or the judge changed, or a run did not finish', async () => {
+  const dir = chan(), store = new MemoryDocStore(), ch = channelInfo(dir).id, suite = loadSuite('story');
+  const batch = async (score: number) => { process.env.FAKE_VP_SCORES = JSON.stringify({claude: score}); try { return await runBench({store, channel: dir, vp: VP, suite, run: async () => ({run: 'r', ok: true, code: 0, ms: 1, usage: {input: 0, output: 0, cached: 0, turns: 0}, trace: '', dir: ''})}); } finally { delete process.env.FAKE_VP_SCORES; } };
+  const first = await batch(8), {judge, asked} = first[0] as {judge: string; asked: string};
+  const now = {engine: 'claude' as const, asked, judge, platform: first[0].platform};
+  const status = async (o = {}) => suiteStatus([suite], await listScores(store, ch), await listVerdicts(store, ch, 'story'), {...now, ...o})[0];
+  assert.deepEqual((await status({engine: 'codex'})).due, ['never run']);
+  assert.deepEqual((await status()).due, ['the last run did not finish'], 'stopped before its verdict');
+  await saveVerdict(store, ch, {batch: first[0].batch, suite: 'story', at: new Date().toISOString(), accepted: ['claude'], dropped: [], by: 'gate'});
+  assert.deepEqual([(await status()).due, (await status()).mean], [[], 8]);
+  assert.deepEqual((await status({platform: 'new', asked: 'opus', judge: 'codex'})).due, ['the instructions changed', 'the model changed', 'the judge changed']);
+  await new Promise((r) => setTimeout(r, 5));
+  const second = await batch(5);
+  await saveVerdict(store, ch, {batch: second[0].batch, suite: 'story', at: new Date().toISOString(), accepted: [], dropped: ['claude'], by: 'gate'});
+  const s = await status();
+  assert.deepEqual([s.mean, s.before, s.dropped, s.due], [5, 8, true, []]);
+  const other = second.map((x) => ({...x, judge: 'codex'}));
+  assert.equal(gate(other, await listScores(store, ch), await listVerdicts(store, ch, 'story'), 1)[0].before, undefined, 'another judge is not compared');
 });

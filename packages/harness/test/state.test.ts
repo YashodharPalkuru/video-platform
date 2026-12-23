@@ -9,7 +9,7 @@ import {cancelJob, claim, enqueue, finish, getJob, LEASE_MS, listJobs, renew, wo
 import {spawnSync} from 'node:child_process';
 import {channelInfo} from '../src/channel';
 import {openStore} from '../src/store';
-import {addLesson, listLessons, recall, setLessonStatus} from '../src/memory';
+import {acceptLesson, addLesson, allLessons, formatLessons, lessonsFor, listLessons, remember, saidBefore, setLesson, setLessonStatus} from '../src/memory';
 import {MemoryDocStore} from '../src/store';
 
 const FIX = fileURLToPath(new URL('./fixtures/', import.meta.url));
@@ -98,14 +98,14 @@ test('memory: proposed lessons do not count until active; recall ranks, filters 
   const s = new MemoryDocStore();
   const p = await addLesson(s, 'c', {text: 'Open on the contradiction with its numbers within 10 seconds', source: 'jet-blades', by: 'codex', tags: ['story']});
   assert.equal(p.status, 'proposed');
-  assert.equal((await recall(s, 'c')).length, 0);
+  assert.equal((await lessonsFor({store: s, channel: 'c'})).length, 0);
   await setLessonStatus(s, 'c', p.id, 'active');
   await addLesson(s, 'c', {text: 'Labels at least 80 px so they read on a phone', source: 'owner', by: 'owner', tags: ['look'], active: true});
   await addLesson(s, 'c', {text: 'Old rule about numbers that expired', source: 'owner', by: 'owner', active: true, expiresDays: 1});
   assert.equal((await addLesson(s, 'c', {text: 'labels at least 80px, so they read on a phone!', source: 'x', by: 'claude'})).status, 'active', 'duplicates return the existing lesson');
-  assert.equal((await recall(s, 'c', {query: 'numbers in the opening'}))[0].id, p.id);
-  assert.equal((await recall(s, 'c', {tags: ['look']})).length, 1);
-  assert.equal((await recall(s, 'c', {query: 'numbers'}, Date.now() + 2 * 864e5)).length, 1, 'expired lessons drop out');
+  assert.equal((await lessonsFor({store: s, channel: 'c'}, {query: 'numbers in the opening'}))[0].id, p.id);
+  assert.equal((await lessonsFor({store: s, channel: 'c'}, {tags: ['look']})).length, 1);
+  assert.equal((await lessonsFor({store: s, channel: 'c'}, {query: 'numbers'}, Date.now() + 2 * 864e5)).length, 1, 'expired lessons drop out');
   assert.equal((await listLessons(s, 'c')).length, 3);
 });
 
@@ -174,4 +174,32 @@ test('jobs work --slug: runs one video\'s jobs, leaves the others, and fails whe
   const bad = go({FAKE_VP_FAIL: 'stills'});
   assert.equal(bad.status, 1); assert.match(bad.stdout, /✗ vp stills demo failed \(exit 1\): .*failed on purpose/);
   assert.match(go().stdout, /nothing was waiting/);
+});
+
+test('three levels: the video wins, then the channel, then every channel; a video lesson counts at once and only there', async () => {
+  const shared = new MemoryDocStore(), a = {store: new MemoryDocStore(), channel: 'a', platform: shared}, b = {store: new MemoryDocStore(), channel: 'b', platform: shared};
+  const who = {source: 'tea', by: 'claude'};
+  const v = await remember(a, {...who, text: 'Open calm this time, no shouting numbers', level: 'video', video: 'tea'});
+  assert.equal(v.status, 'active');
+  const c = await remember(a, {...who, text: 'Say numbers in lakh and crore'}), p = await remember(a, {...who, text: 'Never open with a greeting', level: 'platform'});
+  assert.deepEqual([c.status, p.status], ['proposed', 'proposed']);
+  await setLesson(a, p.id, 'active'); await setLesson(a, c.id, 'active');
+  assert.deepEqual((await lessonsFor(a, {video: 'tea'})).map((l) => l.id), [v.id, c.id, p.id]);
+  assert.deepEqual((await lessonsFor(a, {video: 'other'})).map((l) => l.id), [c.id, p.id]);
+  assert.deepEqual((await lessonsFor(b)).map((l) => l.id), [p.id]);
+  assert.match(formatLessons(await lessonsFor(a, {video: 'tea'})), /This video only[\s\S]*this channel[\s\S]*Every channel/);
+  // the same remark on another video: a sign it is the owner's taste
+  const again = await remember(a, {...who, text: 'open calm, no shouting numbers', level: 'video', video: 'salt'});
+  assert.deepEqual((await saidBefore(a, again)).map((l) => l.video), ['tea']);
+  await assert.rejects(remember(a, {...who, text: 'For one video only', level: 'video'}), /slug/);
+  // known for every channel already: not proposed again for one of them
+  assert.equal((await remember(b, {...who, text: 'never open with a greeting!'})).id, p.id);
+});
+
+test('the owner takes a lesson at another level than proposed', async () => {
+  const m = {store: new MemoryDocStore(), channel: 'a', platform: new MemoryDocStore()};
+  const l = await remember(m, {text: 'Say numbers in lakh and crore', source: 'tea', by: 'codex'});
+  await assert.rejects(acceptLesson(m, l.id, 'video'), /did not come from a video/);
+  assert.equal((await acceptLesson(m, l.id, 'platform')).status, 'active');
+  assert.deepEqual((await allLessons(m)).map((x) => [x.level, x.status]), [['channel', 'retired'], ['platform', 'active']]);
 });

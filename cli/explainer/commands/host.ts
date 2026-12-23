@@ -52,8 +52,9 @@ export const host: Command = {
         if (arg('layout') || arg('corner')) die(`${slug} is voice only: pick a host first (--use <name>)`);
         console.log(`${slug} is voice only. Hosts:`);
         for (const x of loadHosts(platformRoot(), process.cwd())) console.log(`  ${x.name.padEnd(20)} ${x.title}: ${x.entry.summary}${KINDS[x.entry.kind].drawn || x.entry.kind === 'voice' ? '' : ' (not built yet)'}`);
-        console.log('Plans, where a host sits (--plan <id>):');
-        for (const p of loadPlans(platformRoot())) console.log(`  ${p.id.padEnd(20)} ${p.title}: ${p.summary}`);
+        const plans = loadPlans(platformRoot());
+        if (plans.length) console.log('Plans, where a host sits (--plan <id>):');
+        for (const p of plans) console.log(`  ${p.id.padEnd(20)} ${p.title}: ${p.summary}`);
         return;
       }
       const layout = arg('layout'), corner = arg('corner');

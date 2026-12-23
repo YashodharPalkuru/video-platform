@@ -56,7 +56,7 @@ export const setLead = (root: string, lead: string) => {
   d.setIn(['ideas', 'enabled'], false);
   writeFileSync(f, d.toString({flowCollectionPadding: false}));
   const bad = writeModels(root, {...readModels(root), chat: lead, research: lead, story: lead, quick: lead,
-    harness: {store: 'local'}});
+    harness: {store: 'local', checks: 'ask'}});
   if (bad.length) throw new Error(bad.join('; '));
 };
 

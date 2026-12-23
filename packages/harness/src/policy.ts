@@ -21,10 +21,11 @@ export type Rule = {cmd: string; sub?: string[]; bare?: boolean; risk: Risk; wha
 export const POLICY: Rule[] = [
   // the explainer, step by step
   {cmd: 'explainer', sub: ['status', 'check'], risk: 'read', what: 'steps done, shot list checks'},
-  {cmd: 'explainer', sub: ['style', 'format', 'music', 'times', 'host'], risk: 'write', what: 'list or pick the style, format, soundtrack (--use and --none write), the host and its layouts; re-time the shots'},
+  {cmd: 'explainer', sub: ['style', 'format', 'template', 'music', 'times', 'keep', 'host'], risk: 'write', what: 'list or pick the style, format, template, soundtrack (--use, --set and --none write), the host and its layouts; re-time the shots; keep a step as it is'},
   {cmd: 'explainer', sub: ['image', 'images', 'sheet', 'draft', 'build', 'shorts', 'end-card', 'audit'], risk: 'long', what: 'paint, draw sheets, build'},
   {cmd: 'explainer', sub: ['sample', 'voice'], risk: 'paid', what: 'voice credits'},
   {cmd: 'explainer', sub: ['setup'], risk: 'owner', what: 'install tools'},
+  {cmd: 'contest', risk: 'read', what: 'blind contest between hooks or titles (asks the critic\'s agent)'},
   {cmd: 'helper', risk: 'read', what: 'research, story or critic helper (runs another agent; may save a draft)'},
   // storyboard pipeline
   {cmd: 'validate', risk: 'read', what: 'storyboard schema'},
@@ -70,6 +71,8 @@ export const POLICY: Rule[] = [
   {cmd: 'series', sub: ['list'], bare: true, risk: 'read', what: 'series'},
   {cmd: 'series', sub: ['new', 'add', 'remove'], risk: 'write', what: 'edit series'},
   {cmd: 'series', sub: ['playlist'], risk: 'outward', what: 'YouTube playlists'},
+  {cmd: 'taste', sub: ['show', 'notes'], bare: true, risk: 'read', what: 'what the owner chose, by step'},
+  {cmd: 'taste', risk: 'owner', what: 'whose picks count is the owner\'s call'},
   {cmd: 'ideas', sub: ['list'], risk: 'read', what: 'video ideas'},
   {cmd: 'ideas', sub: ['scout'], risk: 'long', what: 'idea scout'},
   // money, places, machines
@@ -109,6 +112,7 @@ export type Decision = {risk: Risk; rule?: Rule; why: string};
 /** The risk of one vp command line (without the leading "vp"). */
 export const classify = (argv: string[]): Decision => {
   const [cmd, sub] = argv;
+  if (argv.length <= 1 && (cmd === undefined || /^(--help|-h|help)$/.test(cmd))) return {risk: 'read', why: 'the list of vp commands'};
   const bare = sub === undefined || sub.startsWith('-');
   const rule = POLICY.find((r) => r.cmd === cmd && r.sub && (bare ? r.bare : r.sub.includes(sub)))
     ?? POLICY.find((r) => r.cmd === cmd && !r.sub);

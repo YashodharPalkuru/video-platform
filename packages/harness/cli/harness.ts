@@ -3,8 +3,9 @@
  * harness attach --engine claude|codex|agy --slug <video> --channel <dir> [--vp ...]          JSON: the flags that add the harness tools to a lead the studio starts
  * harness run <step> <slug> --engine claude|codex|agy --channel <dir> [--model m] [--picks owner|agent] [--note "<the owner's words>"] [--vp ...] [--dry]   one step on one engine
  * harness eval <set.json> [--json]                                                     does the scorer agree with the owner?
- * harness bench <suite.json> --channel <dir> [--vp ...]                                 the suite on every engine; exit 1 on a score drop
- * harness bench <suite.json> accept <batch> --channel <dir>                             accept a batch's drop as the new baseline
+ * harness bench <suite>|all|due --channel <dir> [--engine <e>] [--model <m>] [--vp ...]   fixed topics, scored by the critic; exit 1 on a score drop
+ * harness bench status --channel <dir> [--engine <e>] [--model <m>] [--json]              last scores, and what changed since (due = run again)
+ * harness bench <suite> accept <batch>      --channel <dir>                             accept a batch's drop as the new baseline
  * harness scoreboard [suite] --channel <dir> [--json]                                   scores by suite, engine, model, platform version
  * harness trace <file.jsonl> [--json]                                                   what a run did
  * harness runs --channel <dir> [--json]                                                 every run: engine, step, result, time, tokens, cost
@@ -14,7 +15,8 @@
  * harness jobs [--all]                   durable jobs                 harness jobs work [--once] [--machine mac|cloud] [--slug <video>]
  * harness jobs add <vp args...> [--where mac|cloud]   queue a long command   harness jobs cancel <id>
  * harness jobs fetch <id>                a cloud job's outputs into the channel (HARNESS_BLOBS=s3://bucket/prefix)
- * harness memory [--all]                 lessons                      harness memory add "<text>" --source <s> [--tags a,b]
+ * harness memory [--all]                 lessons                      harness memory add "<text>" --source <s> [--tags a,b] [--level video|channel|platform] [--video <slug>]
+ * harness inbox --json                   approvals and lessons as data (the studio's page)
  * harness memory retire <id>             stop using a lesson          harness policy <vp args...>   what an agent may do with it
  * harness store init                     create the DynamoDB table (HARNESS_STORE=dynamo:<table>[@region])
  */
@@ -23,17 +25,17 @@ import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js';
 import {attachSpec, engineCall, isEngine, ENGINES, type EngineId} from '../src/engines';
-import {acceptBatch, gate, listScores, listVerdicts, runBench, saveVerdict, scoreboard, Suite} from '../src/bench';
+import {acceptBatch, gate, helperRef, judgeOf, listScores, listVerdicts, loadSuite, platformVersion, runBench, saveVerdict, scoreboard, suiteNames, suiteStatus, type Suite} from '../src/bench';
 import {DEFAULT_THRESHOLDS, evaluate, type EvalItem} from '../src/eval';
 import {HARNESS_CLI, runStep, serveCommand, stepContext} from '../src/runner';
 import {approve, denyApproval, listApprovals} from '../src/approvals';
 import {channelInfo} from '../src/channel';
 import {cancelJob, enqueue, getJob, isFor, listJobs, work, type Job} from '../src/jobs';
 import {collectOutputs, fileState, openSink, restore} from '../src/blobs';
-import {addLesson, listLessons, setLessonStatus} from '../src/memory';
+import {acceptLesson, allLessons, levelOf, LEVELS, remember, setLesson} from '../src/memory';
 import {classify} from '../src/policy';
 import {cloudOptions, createServer} from '../src/server';
-import {openStore} from '../src/store';
+import {openPlatformStore, openStore} from '../src/store';
 import {isStep, ownerPickable, stepPrompt, STEPS} from '../src/steps';
 import {readTrace, summarize, Trace} from '../src/trace';
 
@@ -53,7 +55,7 @@ if (cmd === 'serve') {
   const channel = resolve(flag('channel') ?? process.env.HARNESS_CHANNEL ?? die('--channel <dir>'));
   const run = flag('run') ?? process.env.HARNESS_RUN ?? newRun();
   const trace = new Trace(flag('trace') ?? process.env.HARNESS_TRACE, run);
-  const server = createServer({channel, vp: vpArgv(flag('vp')), trace, store: await openStore(channel), run, engine: process.env.HARNESS_ENGINE});
+  const server = createServer({channel, vp: vpArgv(flag('vp')), trace, store: await openStore(channel), platform: await openPlatformStore(channel), run, engine: process.env.HARNESS_ENGINE});
   await server.connect(new StdioServerTransport());
 } else if (cmd === 'run') {
   const engine = flag('engine') ?? 'claude', model = flag('model'), vp = flag('vp'), dry = bool('dry'), picks = flag('picks') ?? 'agent', note = flag('note');
@@ -72,22 +74,42 @@ if (cmd === 'serve') {
   console.error(`harness: run ${r.run} ${r.ok ? 'done' : `failed (${r.usage.error ?? `exit ${r.code}`})`}; trace ${r.trace}`);
   process.exit(r.ok ? 0 : r.code || 1);
 } else if (cmd === 'bench') {
-  const channel = resolve(flag('channel') ?? die('--channel <dir>')), vp = vpArgv(flag('vp')), json = bool('json');
-  const file = argv[1] ?? die('bench <suite.json>');
-  const suite = Suite.parse(JSON.parse(readFileSync(file, 'utf8')));
+  const channel = resolve(flag('channel') ?? process.env.HARNESS_CHANNEL ?? '.'), vp = vpArgv(flag('vp')), json = bool('json');
+  // --engine and --model: one engine instead of the suite's own list (the studio passes the channel's lead)
+  const engine = flag('engine'), model = flag('model'), [, name = 'status', sub, batchId] = argv;
+  if (engine && !isEngine(engine)) die(`--engine: one of ${ENGINES.join(', ')}`);
   const store = await openStore(channel), ch = channelInfo(channel).id;
-  if (argv[2] === 'accept') { // harness bench <suite.json> accept <batch>
-    const v = await acceptBatch(store, ch, suite.name, argv[3] ?? die('bench <suite.json> accept <batch>'));
-    console.log(`batch ${argv[3]} accepted as the baseline (${v.accepted})`); process.exit(0);
+  const on = (s: Suite): Suite => (engine ? {...s, engines: [engine as EngineId], models: model ? {[engine]: model} : {}} : s);
+  const status = async () => {
+    const suites = suiteNames().map((n) => on(loadSuite(n))), eng = (engine ?? 'claude') as EngineId;
+    const verdicts = (await Promise.all(suites.map((s) => listVerdicts(store, ch, s.name)))).flat();
+    return suiteStatus(suites, await listScores(store, ch), verdicts, {engine: eng, asked: helperRef(eng, model), judge: judgeOf(channel), platform: platformVersion(vp)});
+  };
+  if (name === 'status') { // harness bench status --engine <e>
+    const st = await status();
+    if (json) console.log(JSON.stringify(st, null, 2));
+    else for (const s of st) console.log(`${s.suite.padEnd(10)} ${s.mean !== undefined ? s.mean.toFixed(1) : '—'}${s.dropped ? `  DROP from ${s.before?.toFixed(1)}` : ''}  ${s.due.length ? `run again: ${s.due.join(', ')}` : 'up to date'}`);
+    process.exit(0);
   }
-  if (suite.topics.length < 3) console.error(`note: ${suite.topics.length} topic(s): one bad run (a failed web search, say) can look like a drop; use 3 or more topics before trusting the gate`);
-  const batch = await runBench({store, channel, vp, suite, log: (m) => console.error(m)});
-  const g = gate(batch, await listScores(store, ch, suite.name), await listVerdicts(store, ch, suite.name), suite.dropLimit);
-  await saveVerdict(store, ch, {batch: batch[0].batch, suite: suite.name, at: new Date().toISOString(), accepted: g.filter((x) => x.pass).map((x) => x.engine), dropped: g.filter((x) => !x.pass).map((x) => x.engine), by: 'gate'});
-  if (json) console.log(JSON.stringify({batch, gate: g}, null, 2));
-  else for (const x of g) console.log(`${x.pass ? 'PASS' : 'DROP'}  ${x.engine}: ${x.now.toFixed(2)}${x.before !== undefined ? ` (before ${x.before.toFixed(2)})` : ' (first batch)'}`);
-  if (!g.every((x) => x.pass)) console.error(`a drop is not the new baseline; if it is intended: harness bench ${file} accept ${batch[0].batch}`);
-  process.exit(g.every((x) => x.pass) ? 0 : 1);
+  if (sub === 'accept') { // harness bench <suite> accept <batch>
+    const v = await acceptBatch(store, ch, loadSuite(name).name, batchId ?? die('bench <suite> accept <batch>'));
+    console.log(`batch ${batchId} accepted as the baseline (${v.accepted})`); process.exit(0);
+  }
+  const names = name === 'all' ? suiteNames() : name === 'due' ? (await status()).filter((s) => s.due.length).map((s) => s.suite) : [name];
+  if (!names.length) { console.log('nothing to run: the instructions, the model and the judge are the ones last measured'); process.exit(0); }
+  let ok = true;
+  const all = [];
+  for (const suite of names.map((n) => on(loadSuite(n)))) {
+    if (suite.topics.length < 3) console.error(`note: ${suite.topics.length} topic(s): one bad run (a failed web search, say) can look like a drop; use 3 or more topics before trusting the gate`);
+    const batch = await runBench({store, channel, vp, suite, log: (m) => console.error(m)});
+    const g = gate(batch, await listScores(store, ch, suite.name), await listVerdicts(store, ch, suite.name), suite.dropLimit);
+    await saveVerdict(store, ch, {batch: batch[0].batch, suite: suite.name, at: new Date().toISOString(), accepted: g.filter((x) => x.pass).map((x) => x.engine), dropped: g.filter((x) => !x.pass).map((x) => x.engine), by: 'gate'});
+    all.push({suite: suite.name, batch, gate: g});
+    if (!json) for (const x of g) console.log(`${x.pass ? 'PASS' : 'DROP'}  ${suite.name} on ${x.engine}: ${x.now.toFixed(1)}${x.before !== undefined ? ` (before ${x.before.toFixed(1)})` : ' (first run)'}`);
+    if (!g.every((x) => x.pass)) { ok = false; console.error(`a drop is not the new baseline; if it is intended: harness bench ${suite.name} accept ${batch[0].batch}`); }
+  }
+  if (json) console.log(JSON.stringify(all, null, 2));
+  process.exit(ok ? 0 : 1);
 } else if (cmd === 'scoreboard') {
   const channel = resolve(flag('channel') ?? process.env.HARNESS_CHANNEL ?? '.'), json = bool('json'), suite = argv[1];
   const rows = scoreboard(await listScores(await openStore(channel), channelInfo(channel).id, suite));
@@ -137,7 +159,7 @@ if (cmd === 'serve') {
     if (!rows.length) console.log('no runs yet');
     for (const r of rows) console.log(`${r.run}  ${(r.engine ?? '').padEnd(6)} ${(r.step ?? '').padEnd(14)} ${(r.slug ?? '').padEnd(16)} ${r.step === 'lead' ? 'lead   ' : r.ok === undefined ? 'running' : r.ok ? 'ok     ' : 'failed '} ${(r.step === 'lead' ? '—' : String(Math.round(r.runMs / 1000))).padStart(5)} s  ${String(r.calls).padStart(3)} calls  ${r.engine === 'studio' ? '        no AI' : r.unmeasured ? '        — tok  not recorded' : `${String(r.tokens.input + r.tokens.output).padStart(9)} tok  ${r.unpriced ? 'unpriced' : `$${r.usd.toFixed(3)}`}`}${r.model ? `  ${r.model}` : ''}${r.note ? `  (${r.note})` : ''}`);
   }
-} else if (['approvals', 'approve', 'deny', 'jobs', 'memory', 'policy', 'store'].includes(cmd)) {
+} else if (['inbox', 'approvals', 'approve', 'deny', 'jobs', 'memory', 'policy', 'store'].includes(cmd)) {
   await owner(cmd);
 } else die(`unknown command "${cmd}"\n${USAGE}`);
 
@@ -145,17 +167,23 @@ async function owner(cmd: string) {
   const all = bool('all'), once = bool('once'), again = bool('again'), whereFlag = flag('where'), source = flag('source'), tagsFlag = flag('tags'), machineFlag = flag('machine'), channel = resolve(flag('channel') ?? process.env.HARNESS_CHANNEL ?? '.'), vp = vpArgv(flag('vp'));
   // only for jobs work: in jobs add, --slug is the queued command's own
   const slug = cmd === 'jobs' && argv[1] === 'work' ? flag('slug') : undefined;
+  // a request names a vp command line that may have these flags too: only approve and memory read them
+  const levelFlag = cmd === 'approve' || cmd === 'memory' ? flag('level') : undefined, videoFlag = cmd === 'memory' ? flag('video') : undefined;
+  const level = levelFlag === undefined ? undefined : LEVELS.find((x) => x === levelFlag) ?? die(`--level: one of ${LEVELS.join(', ')}`);
   const [, sub, ...args] = argv;
   if (cmd === 'policy') {
     const d = classify(argv.slice(1));
     console.log(`${d.risk}: ${d.why}`); return;
   }
-  const s = await openStore(channel), ch = channelInfo(channel).id;
+  const s = await openStore(channel), ch = channelInfo(channel).id, m = {store: s, channel: ch, platform: await openPlatformStore(channel)};
   const day = (iso?: string) => (iso ? iso.slice(0, 16).replace('T', ' ') : '');
   if (cmd === 'store') {
     if (sub !== 'init') die('store init');
     if (!('ensureTable' in s)) { console.log(`local store at ${(s as {dir?: string}).dir}: nothing to create`); return; }
     console.log(`table ${await (s as unknown as {ensureTable(): Promise<string>}).ensureTable()}`); return;
+  }
+  if (cmd === 'inbox') { // for the studio's page: what waits and what is in use, as data
+    console.log(JSON.stringify({approvals: await listApprovals(s, ch), lessons: await allLessons(m)})); return;
   }
   if (cmd === 'approvals') {
     const xs = await listApprovals(s, ch, all ? undefined : 'pending');
@@ -165,9 +193,9 @@ async function owner(cmd: string) {
   }
   if (cmd === 'approve' || cmd === 'deny') {
     const id = sub ?? die(`${cmd} <id>`);
-    const a = cmd === 'deny' ? await denyApproval(s, ch, id, args.join(' ') || undefined, async (lid) => { await setLessonStatus(s, ch, lid, 'retired'); })
-      : await approve(s, ch, id, {vp, cwd: channel, again, onLesson: async (lid) => { await setLessonStatus(s, ch, lid, 'active'); }});
-    console.log(`${a.id} ${a.status}${a.result ? ` (exit ${a.result.code})\n${a.result.tail.slice(-1500)}` : ''}`);
+    const a = cmd === 'deny' ? await denyApproval(s, ch, id, args.join(' ') || undefined, async (lid) => { await setLesson(m, lid, 'retired'); })
+      : await approve(s, ch, id, {vp, cwd: channel, again, onLesson: async (lid, run) => { await acceptLesson(m, lid, level, /^lead-(.+)$/.exec(run ?? '')?.[1]); }});
+    console.log(`${a.id} ${a.status}${a.status === 'failed' && a.note ? `: ${a.note}` : ''}${a.result ? ` (exit ${a.result.code})\n${a.result.tail.slice(-1500)}` : ''}`);
     process.exit(a.status === 'failed' ? 1 : 0);
   }
   if (cmd === 'jobs') {
@@ -212,12 +240,12 @@ async function owner(cmd: string) {
   if (cmd === 'memory') {
     if (sub === 'add') {
       const src = source ?? 'owner', tags = tagsFlag?.split(',').filter(Boolean);
-      const l = await addLesson(s, ch, {text: args.join(' '), source: src, by: 'owner', tags, active: true});
+      const l = await remember(m, {text: args.join(' '), source: src, by: 'owner', tags, active: true, level, video: videoFlag});
       console.log(`lesson ${l.id} ${l.status}`); return;
     }
-    if (sub === 'retire') { const l = await setLessonStatus(s, ch, args[0] ?? die('memory retire <id>'), 'retired'); console.log(`${l.id} ${l.status}`); return; }
-    const ls = (await listLessons(s, ch)).filter((l) => all || l.status !== 'retired');
+    if (sub === 'retire') { const l = await setLesson(m, args[0] ?? die('memory retire <id>'), 'retired'); console.log(`${l.id} ${l.status}`); return; }
+    const ls = (await allLessons(m)).filter((l) => all || l.status !== 'retired');
     if (!ls.length) console.log('no lessons yet');
-    for (const l of ls) console.log(`${l.id}  ${l.status.padEnd(8)} ${l.text}  (${l.source}, ${day(l.at)}${l.expires ? `, until ${l.expires.slice(0, 10)}` : ''})`);
+    for (const l of ls) console.log(`${l.id}  ${l.status.padEnd(8)} ${(l.video ?? levelOf(l)).padEnd(8)} ${l.text}  (${l.source}, ${day(l.at)}${l.expires ? `, until ${l.expires.slice(0, 10)}` : ''})`);
   }
 }

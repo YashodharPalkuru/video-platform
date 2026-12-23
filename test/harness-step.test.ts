@@ -25,9 +25,9 @@ const VP = join(repo, 'cli', 'vp.mjs');
 const POSIX = {skip: process.platform === 'win32' ? 'the fake harness is a shell script' : false};
 
 test('the harness is always on: a channel sets only its store, and an older block still loads', () => {
-  assert.deepEqual(Explainer.parse({}).harness, {store: 'local'});
-  assert.deepEqual(Explainer.parse({harness: {cmd: 'node h.mjs', steps: ['facts'], lead: false, store: 'dynamo:studio@ap-south-1'}}).harness, {store: 'dynamo:studio@ap-south-1'});
-  assert.ok(!Explainer.safeParse({harness: {store: 'redis'}}).success);
+  assert.deepEqual(Explainer.parse({}).harness, {store: 'local', checks: 'ask'});
+  assert.deepEqual(Explainer.parse({harness: {cmd: 'node h.mjs', steps: ['facts'], lead: false, store: 'dynamo:studio@ap-south-1'}}).harness, {store: 'dynamo:studio@ap-south-1', checks: 'ask'});
+  assert.ok(!Explainer.safeParse({harness: {store: 'redis', checks: 'ask'}}).success);
   assert.deepEqual(harnessCmd({VP_HARNESS: ' node  /h/cli/harness.mjs '}), ['node', '/h/cli/harness.mjs']);
   assert.deepEqual(harnessCmd({}), builtinHarness());
 });
@@ -118,10 +118,10 @@ test('Setup saves the store only when it changes; any other save leaves an older
   writeFileSync(join(root, 'channel.yaml'), yaml().replace(/^explainer:\n/m, 'explainer:\n  harness:\n    lead: true\n    steps: [facts]\n'));
   assert.deepEqual(writeModels(root, {...readModels(root), chat: 'opus'}), []);
   assert.match(yaml(), /steps: \[ ?facts ?\]/);
-  assert.deepEqual(writeModels(root, {...readModels(root), harness: {store: 'dynamo:studio'}}), []);
-  assert.deepEqual(readModels(root).harness, {store: 'dynamo:studio'});
+  assert.deepEqual(writeModels(root, {...readModels(root), harness: {store: 'dynamo:studio', checks: 'night'}}), []);
+  assert.deepEqual(readModels(root).harness, {store: 'dynamo:studio', checks: 'night'});
   assert.doesNotMatch(yaml(), /steps:/);
-  assert.match(writeModels(root, {...readModels(root), harness: {store: 'redis'}}).join(), /store/);
+  assert.match(writeModels(root, {...readModels(root), harness: {store: 'redis', checks: 'ask'}}).join(), /store/);
 });
 
 test('every adapter adds the harness tools to its own, before the prompt', () => {

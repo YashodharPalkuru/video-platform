@@ -102,6 +102,10 @@ every rule.
 | `videos/<slug>/research.md` | Artifact | research |  |
 | `videos/<slug>/claims.json` | Artifact | claims |  |
 | `videos/<slug>/facts.md` | Artifact | facts |  |
+| `videos/<slug>/hook.md` | Artifact | hook | the opening words the owner picked |
+| `videos/<slug>/hook-contest.json` | Artifact | hook-contest | how the hooks did in the blind contest |
+| `videos/<slug>/title-contest.json` | Artifact | title-contest | how the titles did in the blind contest |
+| `videos/<slug>/story-judge.json` | Artifact | story-judge | which story rules each script keeps, and where viewers may leave |
 | `videos/<slug>/story.md` | Artifact | story | the script |
 | `videos/<slug>/script.md` | Artifact | story | older name of the script |
 | `videos/<slug>/drafts/*` | Artifact | draft | key = file name |
@@ -129,6 +133,7 @@ every rule.
 | `videos/<slug>/voice/samples/**` | Artifact | voice-sample | bytes in a blob |
 | `videos/<slug>/picks.json` | Pick |  | one Pick item per step |
 | `videos/<slug>/picks-history.json` | Pick |  | older picks: more Pick items (sk has the time) |
+| `videos/<slug>/choices.json` | Artifact | choices | every pick card with all its options: what a taste is learned from |
 | `videos/<slug>/publish/pack.md` | Artifact | publish-pack |  |
 | `videos/<slug>/publish/thumbnail.png` | Artifact | thumbnail | the chosen one; bytes in a blob |
 | `videos/<slug>/publish/thumb-*` | Artifact | thumbnail-variant | key = n |
@@ -304,7 +309,7 @@ uploads. restic encrypts on this computer, so Drive only ever holds encrypted pa
 |---|---|
 | Repository | `~/Library/CloudStorage/GoogleDrive-<account>/My Drive/StudioData-backup` (found automatically); `VP_BACKUP_REPO` points it anywhere restic can write (a disk, `rclone:…`, `s3:…`) |
 | Password | macOS Keychain item `vp-studio-backup`, read by `security` when restic needs it. Never in the store, a file, git or a log. **Keep a copy in a password manager**: without it the backup can't be read |
-| What | `db/`, `blobs/`, `store.json`, `ROLLBACK.md`, `settings/workspace.yaml`, `settings/templates` |
+| What | `db/`, `blobs/`, `store.json`, `ROLLBACK.md`, `settings/workspace.yaml`, `settings/templates`, `settings/memory` |
 | Not | `settings/.studio` (tools and API keys: reinstall from Setup), `settings/.vp-studio` (remote sign-in token), logs, `~/StudioCache` (made again from the store) |
 | When | Daily at 02:00 (launchd `com.video-platform.backup`; a run missed while asleep starts on wake) |
 | Keep | 7 daily, 4 weekly, 12 monthly; pruned on Sundays |

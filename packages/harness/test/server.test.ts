@@ -116,6 +116,11 @@ test('vp_run follows the policy; jobs, approvals and memory go through the store
   assert.match((await call('request_approval', {argv: ['voice', 'demo', '--final', '--confirm'], reason: 'final voice'})).text, /approval/);
   assert.match((await call('memory_propose', {text: 'Every shot shows the object being named', source: 'demo'})).text, /waits for the owner/);
   assert.match((await call('memory_recall', {query: 'object'})).text, /no matching/);
+  // about one video: it counts at once, there only, and nothing waits for the owner
+  assert.match((await call('memory_propose', {text: 'No drums in this one', source: 'demo', level: 'video', slug: 'demo'})).text, /In use for demo/);
+  assert.match((await call('channel_lessons', {slug: 'demo'})).text, /This video only[^]*No drums/);
+  assert.doesNotMatch((await call('channel_lessons')).text, /No drums/);
+  assert.equal((await call('memory_propose', {text: 'Slow every caption down', source: 'demo', level: 'platform'})).isError, true, 'no shared memory in this run');
   const {listApprovals} = await import('../src/approvals');
   const {channelInfo} = await import('../src/channel');
   const aps = await listApprovals(store, channelInfo(dir).id, 'pending');

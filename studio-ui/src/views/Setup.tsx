@@ -8,6 +8,8 @@ import {api} from '../api';
 import {errText, useStudio} from '../App';
 import {go, href} from '../route';
 import {Icon} from '../icons';
+import {InboxPanel} from '../parts/Inbox';
+import {QualityCheck} from '../parts/QualityCheck';
 import {Storage} from '../parts/Storage';
 import {ChannelStyles} from '../parts/StylePicks';
 import {leadNote} from '../parts/models';
@@ -145,7 +147,8 @@ export function Setup({channel}: {channel?: string}) {
           </div>
         </section>
 
-        <HarnessPanel value={s.models.harness} onSave={(harness) => saveModels({harness})} />
+        {s.models.harness && channel ? <QualityCheck key={channel} channel={channel} lead={s.models.chat} critic={s.models.critic} value={s.models.harness} onSave={(harness) => saveModels({harness})} /> : null}
+        {s.models.harness ? <HarnessPanel value={s.models.harness} onSave={(harness) => saveModels({harness})} /> : null}
 
         <section className="panel">
           <h2>Accounts</h2>
@@ -410,7 +413,7 @@ function StyleRow({channel, s, onChange}: {channel: string; s: ChannelSettings; 
 }
 
 /** One channel's own settings: instructions, YouTube, audience, and the example videos it learned from. */
-const CH_SECTIONS = [['profile', 'Profile and YouTube'], ['instructions', 'Instructions'], ['style', 'Style'], ['limits', 'Spending limits'], ['examples', 'Example videos'], ['folder', 'Folder']] as const;
+const CH_SECTIONS = [['profile', 'Profile and YouTube'], ['instructions', 'Instructions'], ['style', 'Style'], ['limits', 'Spending limits'], ['examples', 'Example videos'], ['lessons', 'Lessons and requests'], ['folder', 'Folder']] as const;
 type ChSec = typeof CH_SECTIONS[number][0];
 
 /** The caps every paid voice, sample and track is checked against before it starts (channel.yaml budget). */
@@ -492,6 +495,8 @@ export function ChannelPage({channel}: {channel?: string}) {
             </section>
           ) : sec === 'style' ? (
             <section className="panel"><ChannelStyles key={channel} value={s.models.style} onSave={async (style) => { const r = await api.saveModels(channel!, {...s.models, style}); setS({...s, models: r.models}); toast('Saved'); }} /></section>
+          ) : sec === 'lessons' ? (
+            <InboxPanel key={channel} channel={channel!} />
           ) : sec === 'limits' ? (
             <section className="panel"><Limits key={channel} s={s} onSave={async (budget) => { const r = await api.saveProfile(channel!, {...s.profile, budget}); setS({...s, profile: r.profile}); toast('Saved'); }} /></section>
           ) : sec === 'examples' ? (
@@ -591,8 +596,8 @@ function ClaudeSignIn({setup, onChange, bare}: {setup: SetupInfo | null; onChang
 }
 
 /** Where the harness keeps the channel's lessons, requests and jobs. The harness itself is always on: nothing to switch. */
-function HarnessPanel({value, onSave}: {value?: HarnessSettings; onSave: (h: HarnessSettings) => void}) {
-  const store = value?.store ?? 'local';
+function HarnessPanel({value, onSave}: {value: HarnessSettings; onSave: (h: HarnessSettings) => void}) {
+  const store = value.store;
   const [table, setTable] = useState(store.startsWith('dynamo:') ? store.slice(7) : '');
   return (
     <section className="panel">
@@ -601,11 +606,11 @@ function HarnessPanel({value, onSave}: {value?: HarnessSettings; onSave: (h: Har
         <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>Storage<span className="muted" style={{fontSize: 12}}>Lessons, approvals and jobs. Cloud = a DynamoDB table (table or table@region); needs AWS sign-in on this computer</span></span>
         <span className="row" style={{gap: 8}}>
           <select className="pill" aria-label="Harness storage" value={store === 'local' && !table ? 'local' : 'cloud'}
-            onChange={(e) => { if (e.target.value === 'local') { setTable(''); if (store !== 'local') onSave({store: 'local'}); } else if (table.trim()) onSave({store: `dynamo:${table.trim()}`}); else setTable(' '); }}>
+            onChange={(e) => { if (e.target.value === 'local') { setTable(''); if (store !== 'local') onSave({...value, store: 'local'}); } else if (table.trim()) onSave({...value, store: `dynamo:${table.trim()}`}); else setTable(' '); }}>
             <option value="local">This computer (files)</option><option value="cloud">Cloud (DynamoDB)</option>
           </select>
           {store !== 'local' || table ? <input className="input" style={{width: 200}} aria-label="DynamoDB table" placeholder="studio-harness@ap-south-1" value={table.trim()}
-            onChange={(e) => setTable(e.target.value)} onBlur={() => { if (table.trim() && `dynamo:${table.trim()}` !== store) onSave({store: `dynamo:${table.trim()}`}); }} /> : null}
+            onChange={(e) => setTable(e.target.value)} onBlur={() => { if (table.trim() && `dynamo:${table.trim()}` !== store) onSave({...value, store: `dynamo:${table.trim()}`}); }} /> : null}
         </span>
       </div>
     </section>
