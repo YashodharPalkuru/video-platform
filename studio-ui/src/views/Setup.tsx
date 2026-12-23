@@ -145,7 +145,7 @@ export function Setup({channel}: {channel?: string}) {
           </div>
         </section>
 
-        <HarnessPanel value={s.models.harness ?? undefined} onSave={(harness) => saveModels({harness})} />
+        <HarnessPanel value={s.models.harness} onSave={(harness) => saveModels({harness})} />
 
         <section className="panel">
           <h2>Accounts</h2>
@@ -551,53 +551,22 @@ function ClaudeSignIn({setup, onChange, bare}: {setup: SetupInfo | null; onChang
   );
 }
 
-/**
- * The harness: the ticked steps run through it on the video's lead, which writes the options; you still pick in
- * the chat. It comes with the platform (packages/harness); a channel.yaml `cmd` for another copy is shown so it can go.
- */
-const HARNESS_STEPS = [['topic', 'Topic ideas'], ['facts', 'Facts'], ['story', 'Story'], ['shots', 'Shots'], ['look', 'Look'], ['scenes', 'Scenes'], ['review', 'Review'], ['publish', 'Publish text'], ['shorts', 'Shorts picks']] as const;
-function HarnessPanel({value, onSave}: {value?: HarnessSettings; onSave: (h: HarnessSettings | null) => void}) {
-  const cmd = value?.cmd;
-  const steps = value?.steps ?? [];
-  const lead = !!value?.lead;
+/** Where the harness keeps the channel's lessons, requests and jobs. The harness itself is always on: nothing to switch. */
+function HarnessPanel({value, onSave}: {value?: HarnessSettings; onSave: (h: HarnessSettings) => void}) {
   const store = value?.store ?? 'local';
   const [table, setTable] = useState(store.startsWith('dynamo:') ? store.slice(7) : '');
-  const save = (next: HarnessSettings['steps'], nextLead = lead, nextStore = store) => onSave(next.length || nextLead ? {...(cmd ? {cmd} : {}), steps: next, lead: nextLead, store: nextStore} : null);
   return (
     <section className="panel">
-      <h2>Harness</h2>
-      <p className="muted" style={{margin: 0}}>Lead tools: every video's lead also gets the harness tools (each vp call traced and checked, the channel's memory, approvals), added to its own. Ticked steps run through the harness on the video's lead; it writes the options and you still pick in the chat. Untick all to turn the harness off.</p>
-      {cmd ? <div className="kv">
-        <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>Uses a separate copy<span className="muted" style={{fontSize: 12, overflowWrap: 'anywhere'}}>{Array.isArray(cmd) ? cmd.join(' ') : cmd}</span></span>
-        <button type="button" className="btn" onClick={() => onSave({steps, lead, store})}>Use the built-in one</button>
-      </div> : null}
-      <div className="kv">
-        <span>Lead</span>
-        <label style={{display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer'}}>
-          <input type="checkbox" checked={lead} onChange={(e) => save(steps, e.target.checked)} />
-          Harness tools for the lead
-        </label>
-      </div>
+      <h2>Memory and jobs</h2>
       <div className="kv">
         <span style={{display: 'flex', flexDirection: 'column', gap: 2}}>Storage<span className="muted" style={{fontSize: 12}}>Lessons, approvals and jobs. Cloud = a DynamoDB table (table or table@region); needs AWS sign-in on this computer</span></span>
         <span className="row" style={{gap: 8}}>
-          <select className="pill" aria-label="Harness storage" disabled={!(steps.length || lead)} value={store === 'local' ? 'local' : 'cloud'}
-            onChange={(e) => { if (e.target.value === 'local') save(steps, lead, 'local'); else if (table.trim()) save(steps, lead, `dynamo:${table.trim()}`); else setTable(' '); }}>
+          <select className="pill" aria-label="Harness storage" value={store === 'local' && !table ? 'local' : 'cloud'}
+            onChange={(e) => { if (e.target.value === 'local') { setTable(''); if (store !== 'local') onSave({store: 'local'}); } else if (table.trim()) onSave({store: `dynamo:${table.trim()}`}); else setTable(' '); }}>
             <option value="local">This computer (files)</option><option value="cloud">Cloud (DynamoDB)</option>
           </select>
           {store !== 'local' || table ? <input className="input" style={{width: 200}} aria-label="DynamoDB table" placeholder="studio-harness@ap-south-1" value={table.trim()}
-            onChange={(e) => setTable(e.target.value)} onBlur={() => { if (table.trim() && `dynamo:${table.trim()}` !== store) save(steps, lead, `dynamo:${table.trim()}`); }} /> : null}
-        </span>
-      </div>
-      <div className="kv">
-        <span>Steps</span>
-        <span className="row" style={{gap: 12, flexWrap: 'wrap', justifyContent: 'flex-end'}}>
-          {HARNESS_STEPS.map(([k, label]) => (
-            <label key={k} style={{display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer'}}>
-              <input type="checkbox" checked={steps.includes(k)} onChange={(e) => save(e.target.checked ? HARNESS_STEPS.map(([x]) => x).filter((x) => x === k || steps.includes(x)) : steps.filter((x) => x !== k))} />
-              {label}
-            </label>
-          ))}
+            onChange={(e) => setTable(e.target.value)} onBlur={() => { if (table.trim() && `dynamo:${table.trim()}` !== store) onSave({store: `dynamo:${table.trim()}`}); }} /> : null}
         </span>
       </div>
     </section>

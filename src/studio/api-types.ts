@@ -3,7 +3,6 @@
  * The app is chat-first: one Claude session per video does the work; the owner picks at taste steps.
  */
 import type {StepView} from '../explainer/progress';
-import type {HarnessStep} from '../explainer/harness-step';
 import type {Style} from '../styles/spec';
 import type {StyleAudit} from '../styles/audit';
 export type {StepView} from '../explainer/progress';
@@ -140,9 +139,9 @@ export type ChannelProfile = {
 };
 export type KeyStatus = {name: string; label: string; provider: string; set: boolean; from?: 'channel' | 'shell'; needed: boolean};
 /** Setup's model per job. Any value may name any agent: "opus" (Claude), "codex:gpt-6.2", "agy". `quick` unset = the chat's. */
-/** The harness (channel.yaml explainer.harness): these steps run through it. cmd: another copy than vp's own. null on save = off. */
-export type HarnessSettings = {cmd?: string | string[]; steps: HarnessStep[]; lead?: boolean; store?: string};
-export type Models = {chat: string; research: string; story: string; critic: string; quick?: string; images: 'codex' | 'agy'; voice?: {id: string; name?: string}; harness?: HarnessSettings | null;
+/** Where the harness keeps lessons, approvals and jobs (channel.yaml explainer.harness): local or dynamo:<table>[@region]. */
+export type HarnessSettings = {store: string};
+export type Models = {chat: string; research: string; story: string; critic: string; quick?: string; images: 'codex' | 'agy'; voice?: {id: string; name?: string}; harness?: HarnessSettings;
   /** The channel's main and guest styles (channel.yaml explainer.style); null on save = none. */
   style?: {main?: string; guests: string[]} | null};
 export type ChannelSettings = {id: string; root: string; profile: ChannelProfile; keys: KeyStatus[]; instructions: string; models: Models;
