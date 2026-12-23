@@ -2,7 +2,7 @@
 import type {PanelView} from '../../src/studio/extension';
 import type {Idea, ScoutRun} from '../../src/ideas/ideas';
 import type {AiKeyInfo, ImagesBoard, SeriesSummary, StorageInfo, StyleDetail, StyleSuggestions, ShotStyles, StyleSummary, Template, TemplateSummary, VideoName} from '../../src/studio/api-types';
-import type {ChannelDraft, PanelRef, Analytics, ChannelProfile, ChannelSettings, InboxView, QualityCheck, ChatState, KeyStatus, Models, NewChannel, RemoteInfo, SetupInfo, StepDetail, ToolJob, VideoView, WorkspaceInfo, StudioInfo} from '../../src/studio/api-types';
+import type {ChannelDraft, PanelRef, Analytics, ChannelProfile, ChannelSettings, InboxView, LessonLevel, QualityCheck, ChatState, KeyStatus, Models, NewChannel, RemoteInfo, SetupInfo, StepDetail, ToolJob, VideoView, WorkspaceInfo, StudioInfo} from '../../src/studio/api-types';
 
 import type {LiveVideo, ReleaseRow, Thread, TodoItem, Chapter, VideoEdits, Reach, ToDo, ToDoSection, Suggestions, Suggestion} from '../../src/youtube/manage';
 export type {ToDo, ToDoSection, Suggestions, Suggestion};
@@ -90,7 +90,7 @@ export const api = {
   runBench: (ch: string) => call<{job: ToolJob}>('POST', `${c(ch)}/bench`, {}),
   acceptBench: (ch: string, suite: string, batch: string) => call<{suites: QualityCheck[]}>('POST', `${c(ch)}/bench/${enc(suite)}/accept`, {batch}),
   inbox: (ch: string) => call<InboxView>('GET', `${c(ch)}/inbox`),
-  inboxRequest: (ch: string, id: string, action: 'approve' | 'decline' | 'again') => call<InboxView | {job: ToolJob}>('POST', `${c(ch)}/inbox/requests/${enc(id)}`, {action}),
+  inboxRequest: (ch: string, id: string, action: 'approve' | 'decline' | 'again', level?: LessonLevel) => call<InboxView | {job: ToolJob}>('POST', `${c(ch)}/inbox/requests/${enc(id)}`, {action, ...(level ? {level} : {})}),
   retireLesson: (ch: string, id: string) => call<InboxView>('POST', `${c(ch)}/inbox/lessons/${enc(id)}`, {action: 'retire'}),
   ideas: (ch: string) => call<IdeasView>('GET', `${c(ch)}/ideas`),
   scoutIdeas: (ch: string) => call<IdeasView>('POST', `${c(ch)}/ideas/scout`, {}),

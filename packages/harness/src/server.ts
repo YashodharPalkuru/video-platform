@@ -11,7 +11,7 @@ import {SERIES_BIBLE} from './steps';
 import {quoteWith, requestApproval} from './approvals';
 import {openSink, snapshotInputs} from './blobs';
 import {enqueue, getJob, listJobs} from './jobs';
-import {addLesson, formatLessons, recall} from './memory';
+import {formatLessons, lessonsFor, remember, saidBefore, type Memory} from './memory';
 import {agentMay, classify} from './policy';
 import type {DocStore} from './store';
 import {TOOLS, type ToolDef} from './tools';
@@ -28,6 +28,8 @@ export type ServerOptions = {
   timeoutMs?: number;
   /** Shared state: approvals, jobs, memory. Without it those tools say the store is off. */
   store?: DocStore;
+  /** The memory every channel shares; without it only the video's and the channel's lessons are there. */
+  platform?: DocStore;
   /** Which engine and run are calling, for the records. */
   engine?: string;
   run?: string;
@@ -81,6 +83,10 @@ const imageOf = (o: ServerOptions, vdir: string, slug: string, file: string): Re
   return {text: `${file} of ${slug}`, code: 0, image: {data: data.toString('base64'), mimeType: jpeg ? 'image/jpeg' : type}};
 };
 
+/** The video a lead works on: its run is lead-<slug>. */
+const leadSlug = (o: ServerOptions) => /^lead-([a-z0-9][a-z0-9-]*)$/.exec(o.run ?? '')?.[1];
+const memoryOf = (o: ServerOptions): Memory | undefined => o.store && {store: o.store, channel: channelInfo(o.channel).id, ...(o.platform ? {platform: o.platform} : {})};
+
 const fileTool = async (o: ServerOptions, t: ToolDef, a: Record<string, any>): Promise<Result> => {
   if (t.file === 'skill') {
     const root = vpRoot(o.vp, o.channel);
@@ -89,9 +95,11 @@ const fileTool = async (o: ServerOptions, t: ToolDef, a: Record<string, any>): P
   }
   if (t.file === 'lessons') {
     let store = '';
-    try { store = o.store ? formatLessons(await recall(o.store, channelInfo(o.channel).id, {limit: 50})) : ''; }
+    try { store = o.store ? formatLessons(await lessonsFor(memoryOf(o)!, {video: a.slug ?? leadSlug(o), limit: 50})) : ''; }
     catch (e) { store = `(the shared store could not be read: ${(e as Error).message}; only the channel's files are above)`; }
-    return {text: `${lessons(o.channel)}${store ? `\n\n## Approved lessons (shared store)\n${store}` : ''}`, code: 0};
+    // what the owner picked and turned down: evidence of their taste, best effort (an older vp has no such command)
+    const taste = await runVp(o, ['taste', 'notes']).then((r) => (r.code === 0 ? r.text : ''), () => '');
+    return {text: `${lessons(o.channel)}${store ? `\n\n## Lessons in use (the higher one wins)\n${store}` : ''}${taste ? `\n\n## What the owner chose before (evidence, not rules)\n${taste}` : ''}`, code: 0};
   }
   const vdir = join(videosDir(o.channel), a.slug);
   if (!existsSync(vdir)) throw new Error(`no video "${a.slug}" in ${relative(o.channel, videosDir(o.channel)) || '.'}`);
@@ -152,12 +160,17 @@ const custom = async (o: ServerOptions, t: ToolDef, a: Record<string, any>): Pro
     return ok(`Filed for the owner as approval ${ap.id} (${ap.risk}).${ap.quote ? `\nThe command's own estimate:\n${ap.quote}` : ''}\nStop here and tell the owner what is waiting and why.`);
   }
   if (t.custom === 'memory_recall') {
-    const ls = await recall(s, ch, {query: a.query, tags: a.tags});
+    const ls = await lessonsFor(memoryOf(o)!, {video: a.slug ?? leadSlug(o), query: a.query, tags: a.tags});
     return ok(ls.length ? formatLessons(ls) : 'no matching approved lessons');
   }
   if (t.custom === 'memory_propose') {
-    const l = await addLesson(s, ch, {text: a.text, source: a.source, by: o.engine ?? 'agent', tags: a.tags, why: a.why, expiresDays: a.expiresDays});
+    const m = memoryOf(o)!;
+    const l = await remember(m, {text: a.text, source: a.source, by: o.engine ?? 'agent', tags: a.tags, why: a.why, expiresDays: a.expiresDays, level: a.level, video: a.slug ?? leadSlug(o)});
     if (l.status === 'retired') return ok(`The owner already retired or declined this lesson (${l.id}); don't propose it again.`);
+    if (a.level === 'video') {
+      const before = await saidBefore(m, l);
+      return ok(`In use for ${l.video} from now on (${l.id}).${before.length ? ` The owner said much the same about ${[...new Set(before.map((x) => x.video))].join(', ')}: propose it for the channel too (level channel).` : ''}`);
+    }
     if (l.status === 'active') return ok(`Already in memory as lesson ${l.id}.`);
     const ap = await requestApproval(s, ch, {kind: 'lesson', lessonId: l.id, reason: `New lesson: ${l.text}`, run: o.run, engine: o.engine});
     return ok(`Proposed lesson ${l.id}; it waits for the owner as approval ${ap.id}.`);

@@ -71,7 +71,7 @@ export const stepPrompt = (step: StepId, slug: string, picks: Picks = 'agent', c
   if (picks === 'owner' && !ownerPickable(step)) throw new Error(`${step} makes every pick itself: run facts, story and shots one at a time for the owner to pick`);
   return [
   `You are working on the video "${slug}" in a YouTube channel. Use ONLY the tools of the "vp" MCP server; do not run shell commands.`,
-  'First call channel_lessons and video_status, and video_read brief.md. The channel\'s rules win over your defaults.',
+  `First call channel_lessons with slug "${slug}" and video_status, and video_read brief.md. The channel\'s rules win over your defaults.`,
   ...(SKILL_STEP[step] ? [`Then call skill with name "video-explainer" and step "${SKILL_STEP[step]}", and follow it.`] : []),
   ...(ctx.rules?.length && RULED.has(step) ? [`This video has ${ctx.rules.map((x) => RULES[x]).join(' and ')}: video_read ${ctx.rules.join(' and ')} before the work and follow ${ctx.rules.length > 1 ? 'them' : 'it'}. Where the skill differs, ${ctx.rules.length > 1 ? 'they win' : 'it wins'}; a length or anything else the owner asked for in brief.md wins over both.`] : []),
   ...(ctx.template ? ['This video follows a template: video_read template.md before the work and keep its format, look, voice, pacing, structure and rules.'] : []),

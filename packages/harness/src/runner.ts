@@ -10,7 +10,7 @@ import {fileURLToPath} from 'node:url';
 import {engineCall, writeFiles, type EngineId, type McpCommand} from './engines';
 import {seriesBible, channelInfo} from './channel';
 import {stepOutputs, stepPrompt, type StepContext, type Picks, type StepId} from './steps';
-import {absoluteStoreSpec} from './store';
+import {absoluteStoreSpec, platformStoreSpec} from './store';
 import {Trace} from './trace';
 import {runVp} from './vprun';
 import {vpRoot} from './skills';
@@ -137,7 +137,7 @@ export const serveCommand = (o: {engine: EngineId; channel: string; vp?: string;
   const store = o.storeSpec ? absoluteStoreSpec(o.storeSpec) : absoluteStoreSpec();
   const vpRootDir = vpRoot((o.vp ?? process.env.HARNESS_VP ?? 'vp').split(/\s+/).filter(Boolean), o.channel);
   return {command: process.execPath, args: [HARNESS_CLI, 'serve'],
-    env: {...engineEnv(o.env ?? {}), ...(vpRootDir ? {HARNESS_VP_ROOT: vpRootDir} : {}), HARNESS_CHANNEL: o.channel, HARNESS_TRACE: o.traceFile, HARNESS_RUN: o.run, HARNESS_ENGINE: o.engine, ...(o.vp ? {HARNESS_VP: o.vp} : {}), ...(store ? {HARNESS_STORE: store} : {})}};
+    env: {...engineEnv(o.env ?? {}), ...(vpRootDir ? {HARNESS_VP_ROOT: vpRootDir} : {}), HARNESS_CHANNEL: o.channel, HARNESS_TRACE: o.traceFile, HARNESS_RUN: o.run, HARNESS_ENGINE: o.engine, ...(o.vp ? {HARNESS_VP: o.vp} : {}), ...(store ? {HARNESS_STORE: store} : {}), HARNESS_PLATFORM_STORE: o.env?.HARNESS_PLATFORM_STORE ?? absoluteStoreSpec(platformStoreSpec())!}};
 };
 
 /** The style, format, template and series bible this video has, for the step's prompt. */

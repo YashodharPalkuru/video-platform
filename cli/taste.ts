@@ -1,12 +1,13 @@
 /**
  * vp taste [show] [--step <step>] [--json]   what the owner picked and turned down, and how often the recommended option was taken
+ * vp taste notes [--step <step>]             the picks that taught something, as the agents read them before each step
  * vp taste fill                              earlier picks, from the videos' chats, into videos/<slug>/choices.json
  * vp taste ignore <slug> "<why>"             these picks are not the owner's taste (a test video)
  */
 import {existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {loadChannel} from './channel';
-import {backfill, channelChoices, ignoreChoices, tasteByStep} from '../src/taste/choices';
+import {backfill, channelChoices, ignoreChoices, tasteByStep, tasteNotes} from '../src/taste/choices';
 
 const args = process.argv.slice(2), root = process.cwd(), ch = loadChannel();
 const die = (m: string): never => { console.error(`vp taste: ${m}`); process.exit(1); };
@@ -20,7 +21,8 @@ else if (cmd === 'ignore') {
   if (!existsSync(vdir)) die(`no video ${slug}`);
   ignoreChoices(vdir, why.join(' '));
   console.log(`${slug}: its picks no longer count`);
-} else if (cmd === 'show') {
+} else if (cmd === 'notes') console.log(tasteNotes(channelChoices(root, ch).filter((c) => !step || c.step === step)));
+else if (cmd === 'show') {
   const cs = channelChoices(root, ch).filter((c) => !step || c.step === step), by = tasteByStep(cs);
   if (args.includes('--json')) console.log(JSON.stringify({steps: by, choices: cs}, null, 2));
   else {

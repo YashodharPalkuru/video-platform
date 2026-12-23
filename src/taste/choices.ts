@@ -74,3 +74,17 @@ export const tasteByStep = (cs: Choice[]): StepTaste[] => [...new Set(cs.map((c)
   return {step, picks: mine.length, typed: all.length - mine.length, recommended: rec.length, taken: rec.filter((c) => c.options.find((o) => o.id === c.picked)?.recommended).length,
     luck: rec.length ? rec.reduce((a, c) => a + 1 / c.options.length, 0) / rec.length : 0};
 });
+
+/**
+ * What the choices say, for the model that writes the next options: the answers that taught something (typed words, or
+ * another option than the recommended one), newest first. A pick of the recommended option only confirms the model's own guess.
+ */
+export const tasteNotes = (cs: (Choice & {slug: string})[], limit = 12): string => {
+  const short = (t: string, n = 160) => { const x = t.replace(/\s+/g, ' ').trim(); return x.length > n ? `${x.slice(0, n - 1)}…` : x; };
+  return [...cs].reverse().flatMap((c) => {
+    const picked = c.options.find((o) => o.id === c.picked), rec = c.options.find((o) => o.recommended);
+    if (c.said) return [`- ${c.step} (${c.slug}): took none of the options and said "${short(c.said, 240)}"`];
+    if (!picked || !rec || picked === rec) return [];
+    return [`- ${c.step} (${c.slug}): picked "${short(picked.title)}" over the recommended "${short(rec.title)}"`];
+  }).slice(0, limit).join('\n');
+};

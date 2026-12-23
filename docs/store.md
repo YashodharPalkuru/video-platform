@@ -305,7 +305,7 @@ uploads. restic encrypts on this computer, so Drive only ever holds encrypted pa
 |---|---|
 | Repository | `~/Library/CloudStorage/GoogleDrive-<account>/My Drive/StudioData-backup` (found automatically); `VP_BACKUP_REPO` points it anywhere restic can write (a disk, `rclone:…`, `s3:…`) |
 | Password | macOS Keychain item `vp-studio-backup`, read by `security` when restic needs it. Never in the store, a file, git or a log. **Keep a copy in a password manager**: without it the backup can't be read |
-| What | `db/`, `blobs/`, `store.json`, `ROLLBACK.md`, `settings/workspace.yaml`, `settings/templates` |
+| What | `db/`, `blobs/`, `store.json`, `ROLLBACK.md`, `settings/workspace.yaml`, `settings/templates`, `settings/memory` |
 | Not | `settings/.studio` (tools and API keys: reinstall from Setup), `settings/.vp-studio` (remote sign-in token), logs, `~/StudioCache` (made again from the store) |
 | When | Daily at 02:00 (launchd `com.video-platform.backup`; a run missed while asleep starts on wake) |
 | Keep | 7 daily, 4 weekly, 12 monthly; pruned on Sundays |

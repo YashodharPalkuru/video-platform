@@ -4,6 +4,7 @@
  * video-platform's store, so the two can share one table after a merge. Two adapters: local files (one machine,
  * tests) and DynamoDB (store-dynamo.ts, any machine).
  */
+import {homedir} from 'node:os';
 import {closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {channelInfo} from './channel';
@@ -42,7 +43,8 @@ const enc = (s: string) => encodeURIComponent(s).replace(/\./g, '%2E');
 
 /** One JSON file per item: <dir>/<pk>/<sk>.json. A lock file per item makes the version check atomic on one machine. */
 export class LocalDocStore implements DocStore {
-  constructor(readonly dir: string) { mkdirSync(dir, {recursive: true}); }
+  /** The folder is made on the first write, so looking leaves nothing behind. */
+  constructor(readonly dir: string) {}
   private path(pk: string, sk: string) { return join(this.dir, enc(pk), `${enc(sk)}.json`); }
   private read(p: string): Item | undefined { try { return JSON.parse(readFileSync(p, 'utf8')) as Item; } catch { return undefined; } }
   private locked<T>(p: string, f: () => T): T {
@@ -107,6 +109,13 @@ export const openStore = async (channel: string, spec = process.env.HARNESS_STOR
   }
   return new LocalDocStore(resolve(spec || join(channel, '.harness', 'store')));
 };
+/**
+ * The store every channel shares (lessons for all of them): HARNESS_PLATFORM_STORE, else the shared table when the
+ * channel uses one, else settings/memory next to the studio's data, which its backup includes.
+ */
+export const platformStoreSpec = (env: NodeJS.ProcessEnv = process.env) =>
+  env.HARNESS_PLATFORM_STORE || (isShared(env.HARNESS_STORE) ? env.HARNESS_STORE! : join(env.VP_STORE_DIR || join(homedir(), 'StudioData'), 'settings', 'memory'));
+export const openPlatformStore = (channel: string) => openStore(channel, platformStoreSpec());
 export const isShared = (spec = process.env.HARNESS_STORE) => !!spec?.startsWith('dynamo:');
 /** HARNESS_STORE made safe to hand to a process that runs in another folder. */
 export const absoluteStoreSpec = (spec = process.env.HARNESS_STORE) => (!spec || isShared(spec) ? spec : resolve(spec));
