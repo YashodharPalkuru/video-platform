@@ -35,6 +35,7 @@ import {listVideos, loadChannelAt, safePath, videoTitle} from '../src/studio/cha
 import {namePrompt, readName, slugify, SLUG_RE, uniqueSlug} from '../src/studio/naming';
 import {createSeries, episodesOf, listSeries, nextEpisode, readSeries, readDone, readDropped, readVideoSeries, setDone, setDropped, setVideoSeries} from '../src/series/series';
 import {explainerFiles} from '../src/explainer/files';
+import {FileMemo} from '../src/studio/file-memo';
 import type {RailFile} from '../src/explainer/freshness';
 import {explainerGate} from '../src/explainer/gate';
 import {keepStep} from '../src/explainer/keep';
@@ -674,20 +675,31 @@ setInterval(() => {
     } catch { /* a broken channel */ }
   }
 }, 15 * 60e3).unref();
+/** A video's line on Home. What its files say is remembered until they change; what runs now is asked each time. */
+const summaries = new FileMemo<Omit<VideoSummary, 'busy' | 'job'>>();
 const videoSummary = (channel: string, root: string, ch: Channel, slug: string): VideoSummary => {
-  const f = files(root, ch, slug);
-  const c: Ctx = {channel, root, ch, slug};
-  const s = chat.get(c);
-  const last = [...s.messages].reverse().find((m) => m.role === 'claude');
+  const f = files(root, ch, slug), c: Ctx = {channel, root, ch, slug};
+  const looksAt = [f.dir, `${f.dir}/video.json`, `${f.dir}/archived.json`, `${f.dir}/images`, `${f.dir}/scenes`, `${f.dir}/publish`, dirname(f.video), 'channel.yaml',
+    `${ch.paths.out}/studio/chat/${slug}.json`, ...Object.values(f).filter((x): x is string => typeof x === 'string')].map((p) => at(root, p));
+  const job = tools.liveJob(root, slug), busy = chat.busy(c);
+  return {...summaries.get(`${root}|${slug}`, looksAt, () => fileSummary(c)), busy: busy || !!job, ...(job ? {job} : busy ? {job: 'The lead is working'} : {})};
+};
+const fileSummary = (c: Ctx): Omit<VideoSummary, 'busy' | 'job'> => {
+  const {root, ch, slug} = c, f = files(root, ch, slug), dir = at(root, f.dir);
+  const last = [...chat.get(c).messages].reverse().find((m) => m.role === 'claude');
   const waiting = !!last && last.status === 'done' && !!last.blocks?.some((b) => b.kind === 'pick' && !b.picked);
-  const read = (k: RailFile) => { try { return readFileSync(at(root, f[k]), 'utf8'); } catch { return undefined; } };
   const now = railOf(root, ch, slug).find((x) => x.state === 'now');
   const rec = existsSync(at(root, f.record)) ? readRecord(at(root, f.record)).uploads[ch.baseLanguage] : undefined;
-  const vs = readVideoSeries(at(root, f.dir));
+  const vs = readVideoSeries(dir);
   const sr = vs.series ? (() => { try { return readSeries(root, vs.series!); } catch { return null; } })() : null;
-  const dropped = readDropped(at(root, f.dir)), owner = readDone(at(root, f.dir));
+  const dropped = readDropped(dir), owner = readDone(dir), template = videoTemplate(dir);
   const done = rec?.videoId ? {by: 'published' as const, ...(rec.uploadedAt ? {at: rec.uploadedAt} : {})} : owner ? {by: 'owner' as const, at: owner.at} : undefined;
-  return {...(dropped ? {dropped} : {}), ...(done ? {done} : {}), slug, title: videoTitle(at(root, f.dir), slug), ...(sr ? {series: {id: sr.id, title: sr.title, ...(vs.episode ? {episode: vs.episode} : {})}} : {}), updated: Math.max(mtime(at(root, f.dir)), last ? Date.parse(last.at) : 0), ...(now ? {now: now.name} : {}), waiting, ...(() => { const j = tools.list(root, ch, slug).find((x) => x.status === 'running' || x.status === 'queued'); const b = chat.busy(c); return {busy: b || !!j, ...(j ? {job: j.label} : b ? {job: 'The lead is working'} : {})}; })(), ...(rec?.videoId ? {published: true} : {}), ...(archiveNote(root, ch.paths.videos, slug) ? {archived: true} : {}), ...((() => { const t = videoTemplate(at(root, f.dir)); return t ? {template: t} : {}; })())};
+  return {
+    slug, title: videoTitle(dir, slug), waiting, updated: Math.max(mtime(dir), last ? Date.parse(last.at) : 0),
+    ...(dropped ? {dropped} : {}), ...(done ? {done} : {}), ...(now ? {now: now.name} : {}), ...(rec?.videoId ? {published: true} : {}),
+    ...(sr ? {series: {id: sr.id, title: sr.title, ...(vs.episode ? {episode: vs.episode} : {})}} : {}),
+    ...(archiveNote(root, ch.paths.videos, slug) ? {archived: true} : {}), ...(template ? {template} : {}),
+  };
 };
 
 /** Say a cap at the click, before the pick is recorded or a job starts (the command checks again). */
