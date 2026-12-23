@@ -22,7 +22,7 @@ const slug = z.string().regex(/^[a-z0-9][a-z0-9-]*$/, 'a video slug: lowercase l
 const opt = (flag: string, v: unknown) => (v === undefined || v === '' ? [] : [flag, String(v)]);
 
 /** Files an agent may write in a video folder. picks.json is the owner's: never. */
-export const WRITABLE = ['brief.md', 'facts.md', 'facts-draft.md', 'story.md', 'story-drafts.md', 'shots.json', 'shots-drafts.json', 'look.json', 'topic-drafts.md', 'look-drafts.json', 'scenes-drafts.md', 'review-drafts.md', 'publish-drafts.md', 'shorts-drafts.json', 'notes.md'] as const;
+export const WRITABLE = ['brief.md', 'facts.md', 'facts-draft.md', 'hook.md', 'hook-drafts.md', 'story.md', 'story-drafts.md', 'shots.json', 'shots-drafts.json', 'look.json', 'topic-drafts.md', 'look-drafts.json', 'scenes-drafts.md', 'review-drafts.md', 'publish-drafts.md', 'shorts-drafts.json', 'notes.md'] as const;
 
 export const TOOLS: ToolDef[] = [
   {name: 'video_status', risk: 'read', description: 'Which explainer steps of a video are done and which is next.',
@@ -31,6 +31,8 @@ export const TOOLS: ToolDef[] = [
     input: {slug, drafts: z.boolean().optional()}, vp: (a) => ['explainer', 'check', a.slug, ...(a.drafts ? ['--drafts'] : [])]},
   {name: 'story_check', risk: 'read', description: 'Check story.md, or with drafts true every script in story-drafts.md: each number against facts.md, the opening, the ending, turns, length, words copied from example videos. No model, takes a second.',
     input: {slug, drafts: z.boolean().optional()}, vp: (a) => ['explainer', 'check', a.slug, '--story', ...(a.drafts ? ['--drafts'] : [])]},
+  {name: 'contest', risk: 'read', description: 'Blind contest: kind hook judges every "## <title>" in hook-drafts.md, kind title the options you give. Two at a time, both orders, by the critic\'s model. Best first; takes a minute or two. It orders, the owner picks.',
+    input: {slug, kind: z.enum(['hook', 'title']), options: z.array(z.string().min(3)).min(2).max(12).optional().describe('titles only')}, vp: (a) => ['contest', a.slug, a.kind, ...((a.options ?? []) as string[]).flatMap((o) => ['--option', o])]},
   {name: 'step_keep', risk: 'write', description: 'A step video_status asks to look at (something it was made from changed after it) is still fine: keep it. Only after reading both files.',
     input: {slug, step: z.string().regex(/^[a-z]+$/)}, vp: (a) => ['explainer', 'keep', a.slug, a.step]},
   {name: 'style_list', risk: 'read', description: 'List the styles a video can use, with the current one marked.',

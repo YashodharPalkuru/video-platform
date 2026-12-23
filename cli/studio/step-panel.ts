@@ -28,6 +28,7 @@ export const stepDetail = (root: string, ch: Channel, slug: string, id: string):
   if (s.detail && s.stale) say(s.detail);
   if (id === 'topic') say(firstChars(at(root, f.brief), FULL));
   if (id === 'facts') say(firstChars(at(root, f.facts), FULL));
+  if (id === 'hook') say(firstChars(at(root, f.hook), FULL));
   if (id === 'story') say(firstChars(at(root, f.story), FULL));
   if (id === 'shots' && shots.length) say(`**${shots.length} shots**\n\n${shots.map((x, k) => `${k + 1}. ${(x.line ?? '').replace(/\s+/g, ' ')}${x.image ? ` _(${x.image.replace(/^images\//, '')})_` : ''}`).join('\n')}`);
   if (id === 'voice' && ex(f.voice)) { d.audio = f.voice; if (made?.chars) say(`Made for ${made.chars.toLocaleString('en')} characters of script.`); }

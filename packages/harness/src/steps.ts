@@ -4,14 +4,15 @@
  */
 /** video_read's name for the bible of the video's series (it lives outside the video folder). */
 export const SERIES_BIBLE = 'series-bible';
-export type StepId = 'smoke' | 'topic' | 'facts' | 'story' | 'shots' | 'look' | 'scenes' | 'review' | 'publish' | 'shorts' | 'topic-to-shots';
+export type StepId = 'smoke' | 'topic' | 'facts' | 'hook' | 'story' | 'shots' | 'look' | 'scenes' | 'review' | 'publish' | 'shorts' | 'topic-to-shots';
 /** The video-explainer step each harness step follows (skill tool), so engines get the studio's own instructions. */
-export const SKILL_STEP: Partial<Record<StepId, string>> = {topic: 'Topic', look: 'Look', scenes: '3D', review: 'Review', facts: 'Facts', story: 'Story', shots: 'Shots', publish: 'Publish', shorts: 'Shorts'};
+export const SKILL_STEP: Partial<Record<StepId, string>> = {topic: 'Topic', look: 'Look', scenes: '3D', review: 'Review', facts: 'Facts', hook: 'Hook', story: 'Story', shots: 'Shots', publish: 'Publish', shorts: 'Shorts'};
 export const STEPS: Record<StepId, string> = {
   smoke: 'Engine check, no creative work: call shot_cards with intent reveal and shot_card for its first card, then video_write notes.md with two lines: the next step video_status names, and the first reveal card\'s id.',
   topic: 'Propose topics for the Topic step as the skill says: use the channel\'s rules and past videos, and the research helper (helper tool, job research) for what is true and new. Write topic-drafts.md: 3 topics, each its puzzle in one line, why this channel\'s viewer would click, and the one number or fact it turns on with its source. Your recommendation goes in notes.md. Do NOT write brief.md.',
   facts: 'Do the Facts step as the skill says: the research helper (helper tool, job research, out facts-draft.md), check each fact\'s source, then video_write facts.md with numbered facts and their links. Unverified claims go in a separate list.',
-  story: 'Do the Story step as the skill says: 3 scripts (the helper tool, job story, may draft them), every number checked against facts.md, the critic helper for a second look, fix what it names.',
+  hook: 'Do the Hook step as the skill says. Read brief.md and facts.md. Write 8 openings for this video to hook-drafts.md, each as "## <title>", one line "Why: <why it works>", then only the spoken words: at most 30 seconds, each built on a different idea (a contradiction with its numbers, a wrong guess everyone makes, an object doing something impossible, a cost, a question the viewer has had, a person at a moment...). Every number comes from facts.md. Then call contest with kind hook: it checks them and judges them blind. Fix or replace what it leaves out and run it once more only if fewer than 3 are left. If it cannot run, go on without it and say so in notes.md. In notes.md say which one you recommend: the winner, unless you can say in one line why the judge is wrong. Do NOT write hook.md: the owner picks.',
+  story: 'Do the Story step as the skill says: 3 scripts (the helper tool, job story, may draft them), opening with hook.md word for word when it exists (the owner picked it), every number checked against facts.md, the critic helper for a second look, fix what it names.',
   shots: 'Do the Shots step as the skill says: shot lists for story.md from the shot cards (shot_cards, shot_card) and the style (style_list, library_scenes). Hold every shot that names a card to the rules video_check uses: a card made as a scene needs a "scene" name, unique per shot; the shot\'s words fit the card\'s length (about 2.5 words a second); at most maxPerVideo uses, never the same card twice in a row; the intent is one the card serves. A shot no card fits leaves card out.',
   look: 'Propose the looks for the Look step as the skill says; paint nothing. Read shots.json. Write look-drafts.json: {"looks": [{"name" (lowercase words with hyphens), "title", "prompt", "reveal" (optional prompt for the inside view), "why"}]} with 3 looks for the opening shot that differ in more than colour and stay inside the style. Each prompt names the subject, medium, light, ground and framing. Your recommendation goes in notes.md. Do NOT write look.json.',
   scenes: 'Plan the scenes for the 3D step as the skill says; write no code. Read shots.json and voice/shot-times.json, and look for a ready scene first (library_scenes). Write scenes-drafts.md: for every shot that needs a scene its id, seconds, library scene or new, what is on screen, and what moves on which spoken word, so nothing stands still for more than 2 seconds. Say what the shots share (objects, colours, label style) so they read as one film. Name any shot that is better without a scene.',
@@ -44,6 +45,7 @@ export const stepOutputs = (step: StepId, picks: Picks = 'agent'): string[] => {
     case 'smoke': return ['notes.md'];
     case 'topic': return ['topic-drafts.md'];
     case 'facts': return ['facts.md'];
+    case 'hook': return ['hook-drafts.md'];
     case 'story': return [owner ? 'story-drafts.md' : 'story.md'];
     case 'shots': return [owner ? 'shots-drafts.json' : 'shots.json'];
     case 'look': return ['look-drafts.json'];
@@ -60,7 +62,7 @@ export type StepContext = {/** The rule files the video has: style.md, format.md
 
 const RULES: Record<string, string> = {'style.md': 'a style (how it looks, moves and sounds)', 'format.md': 'a format (its sections, length, pace and what it must have)'};
 /** The steps whose work the style and the format shape. */
-const RULED = new Set<StepId>(['story', 'shots', 'look', 'scenes', 'review', 'publish', 'shorts', 'topic-to-shots']);
+const RULED = new Set<StepId>(['hook', 'story', 'shots', 'look', 'scenes', 'review', 'publish', 'shorts', 'topic-to-shots']);
 
 /** Steps that can stop for the owner's pick; topic-to-shots runs through every pick, so it is agent-only. */
 export const ownerPickable = (step: StepId) => step !== 'topic-to-shots';

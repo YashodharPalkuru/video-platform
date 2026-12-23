@@ -4,13 +4,14 @@
 import {parseModelRef} from '../agents/types';
 import type {ExplainerFiles} from './files';
 
-export const HARNESS_STEPS = ['topic', 'facts', 'story', 'shots', 'look', 'scenes', 'review', 'publish', 'shorts'] as const;
+export const HARNESS_STEPS = ['topic', 'facts', 'hook', 'story', 'shots', 'look', 'scenes', 'review', 'publish', 'shorts'] as const;
 export type HarnessStep = (typeof HARNESS_STEPS)[number];
 export const isHarnessStep = (x: unknown): x is HarnessStep => HARNESS_STEPS.includes(x as HarnessStep);
 /** What each step leaves for the lead, and what the lead does with it: the harness writes options, never the picked file. */
 export const HARNESS_OUTPUT: Record<HarnessStep, {files: string; then: string; when?: string}> = {
   topic: {files: 'topic-drafts.md and notes.md', then: 'offer the 3 topics; write brief.md only from the pick', when: 'only when the owner wants topic ideas, not when they gave the topic'},
   facts: {files: 'facts.md', then: 'check it'},
+  hook: {files: 'hook-drafts.md, notes.md and (when the contest ran) hook-contest.json', then: 'offer the top 3 as a pick (step "hook", the winner recommended, its words in the body); write the picked words to hook.md'},
   story: {files: 'story-drafts.md and notes.md', then: 'offer the scripts; write story.md only from the pick'},
   shots: {files: 'shots-drafts.json and notes.md', then: 'offer the shot lists; write shots.json only from the pick, then run the shot check'},
   look: {files: 'look-drafts.json and notes.md', then: 'paint each look\'s prompt and offer the pictures', when: 'only when the rail has the Look step for this video'},
@@ -23,6 +24,7 @@ export const HARNESS_OUTPUT: Record<HarnessStep, {files: string; then: string; w
 const HARNESS_NEEDS: Record<HarnessStep, [step: string, files: (keyof ExplainerFiles)[]][]> = {
   topic: [],
   facts: [['topic', ['brief']]],
+  hook: [['topic', ['brief']], ['facts', ['facts']]],
   story: [['topic', ['brief']], ['facts', ['facts']]],
   shots: [['story', ['story']]],
   look: [['shots', ['shots']]],
