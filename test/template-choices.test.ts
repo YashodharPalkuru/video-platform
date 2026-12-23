@@ -104,6 +104,7 @@ test('vp explainer template: sets up what is decided, and changes one thing for 
   assert.deepEqual([json(join(v, 'format.json')).id, json(join(v, 'style.json')).id, json(join(v, 'music.json')).file], ['build-it-up', 'painted', null]);
   assert.equal(vp('--set', 'format=what-went-wrong', '--set', 'music=calm strings').code, 0);
   assert.deepEqual([json(join(v, 'format.json')).id, existsSync(join(v, 'music.json'))], ['what-went-wrong', false]);
+  assert.deepEqual(JSON.parse(vp('--json').out).styles, {main: 'painted', guests: []}, 'the template\'s style, not the channel\'s');
   assert.match(vp('--set', 'style=nope').out, /no style "nope"/);
   assert.match(vp('--set', 'colour=red').out, /does not decide "colour"/);
 });

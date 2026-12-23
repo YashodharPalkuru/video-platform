@@ -3,7 +3,7 @@ import {existsSync, readFileSync, rmSync} from 'node:fs';
 import {join} from 'node:path';
 import {platformLibrary} from '../../../src/library/library';
 import {platformRoot} from '../../../src/scaffold/channel';
-import {CHOICE_KEYS, choicesFrom, choiceTitles, NO_MUSIC, readChoices, type Choices} from '../../../src/templates/choices';
+import {CHOICE_KEYS, choicesFrom, choiceTitles, NO_MUSIC, readChoices, stylesFor, type Choices} from '../../../src/templates/choices';
 import {changeForVideo, TEMPLATE_FILE} from '../../../src/templates/templates';
 import {type Command, die, readJson} from '../command';
 import type {VideoContext} from '../video';
@@ -28,7 +28,7 @@ export const template: Command = {
   name: 'template',
   valued: ['set'],
   usage: [
-    'vp explainer template <slug>                what the video\'s template decides (nobody is asked about these)',
+    'vp explainer template <slug> [--json]       what the video\'s template decides (nobody is asked about these)',
     'vp explainer template <slug> --apply        set those up: format, style, no music',
     `vp explainer template <slug> --set <what>=<value>   change it for this video only (${CHOICE_KEYS.join(', ')}; empty = ask the owner)`,
   ],
@@ -41,6 +41,7 @@ export const template: Command = {
     let choices = readChoices(readFileSync(file, 'utf8'));
     if (sets.length) try { choices = changeForVideo(c.f.dir, choicesFrom(Object.fromEntries(sets)), lib); } catch (e) { die((e as Error).message); }
     if (sets.length || c.flag('apply')) for (const s of SET_UP) if (s.due(c, choices)) await s.run(c, choices);
+    if (c.flag('json')) return void console.log(JSON.stringify({choices, styles: stylesFor(c.channelStyle, readFileSync(file, 'utf8'))}));
     const rows = choiceTitles(choices, lib);
     console.log(rows.length ? rows.map((r) => `${r.name.padEnd(13)} ${r.title}`).join('\n') : 'this template is prose only: it decides nothing by itself');
   },

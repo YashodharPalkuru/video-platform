@@ -58,7 +58,7 @@ export const stepOutputs = (step: StepId, picks: Picks = 'agent'): string[] => {
 };
 
 /** What else shapes this video, read before the work: its template, its series' bible, and what the owner asked for. */
-export type StepContext = {/** The rule files the video has: style.md, format.md. */ rules?: string[]; template?: boolean; series?: boolean; note?: string; /** Why an earlier try at this step did not count. */ again?: string; /** The channel's other videos, by title: a new topic must not repeat one. */ made?: string[]; /** The channel's main and guest styles. */ style?: {main?: string; guests: string[]}};
+export type StepContext = {/** The rule files the video has: style.md, format.md. */ rules?: string[]; template?: boolean; series?: boolean; note?: string; /** Why an earlier try at this step did not count. */ again?: string; /** The channel's other videos, by title: a new topic must not repeat one. */ made?: string[]; /** The main and guest styles: the template's when the video has one, else the channel's. */ style?: {main?: string; guests: string[]}};
 
 const RULES: Record<string, string> = {'style.md': 'a style (how it looks, moves and sounds)', 'format.md': 'a format (its sections, length, pace and what it must have)'};
 /** The steps whose work the style and the format shape. */
@@ -74,9 +74,9 @@ export const stepPrompt = (step: StepId, slug: string, picks: Picks = 'agent', c
   `First call channel_lessons with slug "${slug}" and video_status, and video_read brief.md. The channel\'s rules win over your defaults.`,
   ...(SKILL_STEP[step] ? [`Then call skill with name "video-explainer" and step "${SKILL_STEP[step]}", and follow it.`] : []),
   ...(ctx.rules?.length && RULED.has(step) ? [`This video has ${ctx.rules.map((x) => RULES[x]).join(' and ')}: video_read ${ctx.rules.join(' and ')} before the work and follow ${ctx.rules.length > 1 ? 'them' : 'it'}. Where the skill differs, ${ctx.rules.length > 1 ? 'they win' : 'it wins'}; a length or anything else the owner asked for in brief.md wins over both.`] : []),
-  ...(ctx.template ? ['This video follows a template: video_read template.md before the work and keep its format, look, voice, pacing, structure and rules.'] : []),
+  ...(ctx.template ? ['This video follows a template: video_read template.md before the work and keep its format, look, voice, pacing, structure and rules. What its header names (format, style, guests, host, voice, music) is decided: offer no other.'] : []),
   ...(ctx.series ? [`This video is part of a series: video_read ${SERIES_BIBLE} before the work and keep it true (hero, format, recurring elements, rules, the story so far). Where it differs from the template, the series wins.`] : []),
-  ...(ctx.style ? [`${ctx.style.main ? `The channel's main style is ${ctx.style.main}; the video's own style.json wins when there is one. ` : ''}${ctx.style.guests.length ? `Guest styles for single shots come from: ${ctx.style.guests.join(', ')}. ` : ''}A style the owner already put on a shot stays.`] : []),
+  ...(ctx.style ? [`${ctx.style.main ? `${ctx.template ? 'This video\'s' : 'The channel\'s'} main style is ${ctx.style.main}; the video's own style.json wins when there is one. ` : ''}${ctx.style.guests.length ? `Guest styles for single shots come from: ${ctx.style.guests.join(', ')}. ` : ''}A style the owner already put on a shot stays.`] : []),
   STEPS[step],
   ...(step === 'topic' && ctx.made?.length ? [`The channel already has these videos; do not propose one of them again, or the same puzzle under another name: ${ctx.made.map((t) => `"${t}"`).join(', ')}.`] : []),
   ...(ctx.note ? [`The owner asked for this, and it comes before your own taste: "${ctx.note}". If an earlier draft of this step is in the folder, read it first, keep what the owner did not question, and change what they asked for.`] : []),
