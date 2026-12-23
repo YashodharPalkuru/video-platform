@@ -60,7 +60,7 @@ export const scenes: Command = {
       const duration = Math.round((span[1] - span[0]) * 1000) / 1000;
       const props = {shot: sh.id, duration, size: s.size, words: said.filter(([, t]) => t >= span[0] && t < span[1]).map(([w, t]) => [w, Math.round((t - span[0]) * 1000) / 1000]),
         // A library scene plays at the pace that fills its line (its own length over the shot's) unless the shot sets one.
-        ...(sh.library ? {scene: sh.library.scene, props: {...(paceFor(sh.library.scene, duration) ? {pace: paceFor(sh.library.scene, duration)} : {}), ...(sh.library.props ?? {})}} : {})};
+        ...(sh.library ? {scene: sh.library.scene, props: {...((pace) => (pace ? {pace} : {}))(paceFor(sh.library.scene, duration, sh.library.props?.beats)), ...(sh.library.props ?? {})}} : {})};
       // A library scene renders through the kit's one composition (vp scenes setup --kit); its frames go to scenes/<scene>.
       const comp = sh.library ? 'StyleScene' : sh.scene!, from = sh.library ? kitEntry : entry;
       // Remotion refuses a sequence folder whose name looks like it has an extension (x.rendering): a plain suffix.

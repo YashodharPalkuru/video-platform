@@ -54,7 +54,7 @@ export const SHOT_CHECKS: ShotCheck[] = [
   // A library scene has a set length: the line it plays under must be one it can fill at a readable pace.
   {id: 'scene-length', run: (c) => ({fix: c.list.shots.flatMap((sh) => {
     const span = sh.library && c.times.get(sh.id);
-    return span ? lengthProblems(sh.library!.scene, span[1] - span[0], sh.library!.props?.pace).map((q) => `shot ${sh.id}: ${q}`) : [];
+    return span ? lengthProblems(sh.library!.scene, span[1] - span[0], sh.library!.props?.pace, sh.library!.props?.beats).map((q) => `shot ${sh.id}: ${q}`) : [];
   })})},
   {id: 'guests', run: (c) => {
     if (!c.list.shots.some((x) => x.style || (c.base && x.library))) return {};
