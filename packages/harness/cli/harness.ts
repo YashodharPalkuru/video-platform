@@ -1,7 +1,7 @@
 /**
  * harness serve --channel <dir> [--vp "<vp command>"] [--trace <file>] [--run <id>]   the MCP server on stdio
  * harness attach --engine claude|codex|agy --slug <video> --channel <dir> [--vp ...]          JSON: the flags that add the harness tools to a lead the studio starts
- * harness run <step> <slug> --engine claude|codex|agy --channel <dir> [--model m] [--picks owner|agent] [--vp ...] [--dry]   one step on one engine
+ * harness run <step> <slug> --engine claude|codex|agy --channel <dir> [--model m] [--picks owner|agent] [--note "<the owner's words>"] [--vp ...] [--dry]   one step on one engine
  * harness eval <set.json> [--json]                                                     does the scorer agree with the owner?
  * harness bench <suite.json> --channel <dir> [--vp ...]                                 the suite on every engine; exit 1 on a score drop
  * harness bench <suite.json> accept <batch> --channel <dir>                             accept a batch's drop as the new baseline
@@ -25,7 +25,7 @@ import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js';
 import {attachSpec, engineCall, isEngine, ENGINES, type EngineId} from '../src/engines';
 import {acceptBatch, gate, listScores, listVerdicts, runBench, saveVerdict, scoreboard, Suite} from '../src/bench';
 import {DEFAULT_THRESHOLDS, evaluate, type EvalItem} from '../src/eval';
-import {HARNESS_CLI, runStep, serveCommand} from '../src/runner';
+import {HARNESS_CLI, runStep, serveCommand, stepContext} from '../src/runner';
 import {approve, denyApproval, listApprovals} from '../src/approvals';
 import {channelInfo} from '../src/channel';
 import {cancelJob, enqueue, getJob, isFor, listJobs, work, type Job} from '../src/jobs';
@@ -56,7 +56,7 @@ if (cmd === 'serve') {
   const server = createServer({channel, vp: vpArgv(flag('vp')), trace, store: await openStore(channel), run, engine: process.env.HARNESS_ENGINE});
   await server.connect(new StdioServerTransport());
 } else if (cmd === 'run') {
-  const engine = flag('engine') ?? 'claude', model = flag('model'), vp = flag('vp'), dry = bool('dry'), picks = flag('picks') ?? 'agent';
+  const engine = flag('engine') ?? 'claude', model = flag('model'), vp = flag('vp'), dry = bool('dry'), picks = flag('picks') ?? 'agent', note = flag('note');
   if (picks !== 'owner' && picks !== 'agent') die('--picks: owner (write the options; the owner picks in the studio) or agent');
   const channel = resolve(flag('channel') ?? die('--channel <dir>'));
   const [step, slug] = argv.slice(1);
@@ -65,10 +65,10 @@ if (cmd === 'serve') {
   if (!slug) die('a video slug');
   if (picks === 'owner' && !ownerPickable(step as keyof typeof STEPS)) die(`--picks owner: ${step} makes every pick itself; run facts, story and shots one at a time`);
   if (dry) {
-    const call = engineCall(engine as 'claude', {command: process.execPath, args: [HARNESS_CLI, 'serve'], env: {HARNESS_CHANNEL: channel}}, stepPrompt(step as keyof typeof STEPS, slug, picks as 'owner'), '<run dir>', model);
+    const call = engineCall(engine as 'claude', {command: process.execPath, args: [HARNESS_CLI, 'serve'], env: {HARNESS_CHANNEL: channel}}, stepPrompt(step as keyof typeof STEPS, slug, picks as 'owner', stepContext(channel, slug, note)), '<run dir>', model);
     console.log(JSON.stringify({bin: call.bin, args: call.args, files: Object.keys(call.files), env: call.env}, null, 2)); process.exit(0);
   }
-  const r = await runStep({engine: engine as 'claude', step: step as keyof typeof STEPS, slug, channel, model, picks: picks as 'owner', vp: vpArgv(vp).join(' '), onOut: (x) => process.stdout.write(x)});
+  const r = await runStep({engine: engine as 'claude', step: step as keyof typeof STEPS, slug, channel, model, picks: picks as 'owner', note, vp: vpArgv(vp).join(' '), onOut: (x) => process.stdout.write(x)});
   console.error(`harness: run ${r.run} ${r.ok ? 'done' : `failed (${r.usage.error ?? `exit ${r.code}`})`}; trace ${r.trace}`);
   process.exit(r.ok ? 0 : r.code || 1);
 } else if (cmd === 'bench') {

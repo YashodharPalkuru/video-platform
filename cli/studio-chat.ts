@@ -39,7 +39,7 @@ type Deps = {
   /** The rail's steps, to notice when an answer took the video back to an earlier step. */
   steps?: (c: Ctx) => {id: string; name: string; state: string}[] | undefined;
   /** Start a long step as a studio job (Claude's run block): the job's id. Throws when it cannot start. */
-  run?: (c: Ctx, tool: RunTool, only?: string) => string;
+  run?: (c: Ctx, tool: RunTool, only?: string, note?: string) => string;
   /** The answer ended without a run block: start what the lead queued with job_start, if anything (the job's id). */
   queued?: (c: Ctx) => string | undefined;
   /** Claude starts an answer on this video (the store takes its lease). */
@@ -365,7 +365,7 @@ export class StudioChat {
       const run = blocks.find((b) => b.kind === 'run');
       if (run?.kind === 'run' && this.d.run) {
         let job: string | undefined, error: string | undefined;
-        try { job = this.d.run(c, run.tool, run.only); } catch (e) { error = (e as Error).message; }
+        try { job = this.d.run(c, run.tool, run.only, run.note); } catch (e) { error = (e as Error).message; }
         this.update(c, reply.id, (m) => { const b = m.blocks?.find((x) => x.kind === 'run'); if (b?.kind === 'run') { if (job) b.job = job; if (error) b.error = error; } });
         if (error) this.note(c, `The studio could not start that: ${error}`);
       } else {

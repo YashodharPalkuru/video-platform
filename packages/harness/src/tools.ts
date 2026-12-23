@@ -46,7 +46,7 @@ export const TOOLS: ToolDef[] = [
     vp: (a) => ['helper', a.job, a.slug, a.ask, ...opt('--out', a.out)]},
   {name: 'qa', risk: 'read', description: 'Automatic checks of a render: spec, blank or frozen frames, sound, captions, text.',
     input: {slug, draft: z.boolean().optional()}, vp: (a) => ['qa', a.slug, ...(a.draft ? ['--draft'] : [])]},
-  {name: 'video_read', risk: 'read', description: 'Read a text file in the video folder (brief.md, facts.md, story.md, shots.json, picks.json...).',
+  {name: 'video_read', risk: 'read', description: 'Read a text file in the video folder (brief.md, facts.md, story.md, shots.json, picks.json...), or file "series-bible" for the bible of the series it belongs to.',
     input: {slug, file: z.string().min(1)}, file: 'read'},
   {name: 'image_view', risk: 'read', description: 'Look at a picture of the video: an image in the video folder (e.g. images/spoon.png), or file "sheet" for the contact sheet of the last build (16 frames in order).',
     input: {slug, file: z.string().min(1)}, file: 'image'},
