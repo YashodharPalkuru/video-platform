@@ -162,6 +162,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
           {v.chat.messages.length === 0 ? <div className="claude muted">{next ? `Next: ${next}. Say "go on" and I start there, or say what to change.` : done ? 'All steps are done. Say what to change.' : "Say what this video should explain and I'll start."}</div> : null}
           {v.chat.messages.map((m, k) => <Message key={m.id} m={m} v={v} file={file} zoom={setZoom} busy={v.busy} replaced={k < lastRound}
             onPick={(i, o) => act(() => api.pick(channel, slug, m.id, i, o.id))}
+            onTakeOver={(lead) => act(() => api.takeOver(channel, slug, m.id, lead))}
             onRetry={(id) => act(() => api.retryJob(channel, id))}
             onQueued={(id, how) => { if (how === 'send' && v.busy && !confirm('Stop the current answer and send this message now?')) return; void act(() => how === 'send' ? api.sendQueued(channel, slug, id) : api.dropQueued(channel, slug, id)); }}
             onPublish={(i, body) => act(async () => { await api.publish(channel, slug, {message: m.id, block: i, ...body}); toast('Uploading privately to YouTube'); })} />)}
@@ -199,7 +200,14 @@ function JobNote({title, detail}: {title: string; detail: string}) {
   return detail ? <details className="job-note"><summary>{title} <span className="more">Details</span></summary><pre>{detail}</pre></details> : <span>{title}</span>;
 }
 
-function Message({m, v, file, zoom, busy, onPick, onPublish, onRetry, onQueued, replaced}: {m: ChatMessage; v: VideoView; file: (p: string) => string; zoom: (u: string) => void; busy: boolean; onRetry: (job: string) => void; onQueued: (id: string, how: 'send' | 'drop') => void; replaced?: boolean;
+/** The lead's plan ran out here: one button for each AI that can carry on, until one does or the talk goes on. */
+function TakeOver({m, v, busy, onTakeOver}: {m: ChatMessage; v: VideoView; busy: boolean; onTakeOver: (lead: string) => void}) {
+  const later = v.chat.messages.slice(v.chat.messages.indexOf(m) + 1).some((x) => x.role === 'claude' || x.limit);
+  if (!m.limit || m.limit.taken || later) return null;
+  return <div className="take-over">{m.limit.others.map((o) => <button key={o.lead} className="btn sm" disabled={busy} onClick={() => onTakeOver(o.lead)}>Carry on with {o.label}</button>)}</div>;
+}
+
+function Message({m, v, file, zoom, busy, onPick, onPublish, onRetry, onTakeOver, onQueued, replaced}: {m: ChatMessage; onTakeOver: (lead: string) => void; v: VideoView; file: (p: string) => string; zoom: (u: string) => void; busy: boolean; onRetry: (job: string) => void; onQueued: (id: string, how: 'send' | 'drop') => void; replaced?: boolean;
   onPick: (block: number, o: PickOption) => void; onPublish: (block: number, b: {title: string; description: string; tags: string[]; thumbnail?: string; schedule?: string; playlist?: string}) => void}) {
   const retry = m.job && v.jobs.some((j) => j.id === m.job && j.retry)
     ? <button className="btn sm" style={{marginLeft: 8}} onClick={() => onRetry(m.job!)}>Retry</button> : null;
@@ -217,12 +225,13 @@ function Message({m, v, file, zoom, busy, onPick, onPublish, onRetry, onQueued, 
   const pick = pickNote(m.text);
   if (m.role === 'you' && pick) return <div className={`you${replaced ? ' replaced' : ''}`}><JobNote {...pick} /></div>;
   if (m.role === 'you') return <div className={`you${replaced ? ' replaced' : ''}`}>{m.about ? <span className="at">{m.about}</span> : null}{m.text}{m.added ? <span className="mono sm added">Added while the lead worked</span> : null}{retry ? <div style={{marginTop: 8}}>{retry}</div> : null}</div>;
-  if (m.role === 'studio') return <div className="studio-note"><span className="dot" />{m.text}{retry}</div>;
+  const offer = <TakeOver m={m} v={v} busy={busy} onTakeOver={onTakeOver} />;
+  if (m.role === 'studio') return <div className="studio-note"><span className="dot" />{m.text}{retry}{m.limit ? offer : null}</div>;
   return (
     <div className={`claude${replaced ? ' replaced' : ''}`}>
       {m.text ? <div className="md"><Markdown text={m.text} /></div> : null}
       {m.status === 'thinking' ? <Working m={m} /> : null}
-      {m.status === 'failed' ? <div className="failed">This answer stopped. Send a message to carry on.</div> : null}
+      {m.limit ? offer : m.status === 'failed' ? <div className="failed">This answer stopped. Send a message to carry on.</div> : null}
       {m.billed && m.costUsd !== undefined ? <div className={`mono sm billed${m.costUsd >= 1 ? ' high' : ''}`}>${m.costUsd.toFixed(2)} on your Claude API key{m.costUsd >= 1 ? ' · a costly answer: long chats reread the whole video each time' : ''}</div> : null}
       {m.blocks?.map((b, i) => <Block key={i} b={b} i={i} v={v} file={file} zoom={zoom} busy={busy} onPick={onPick} onPublish={onPublish}
         replaced={replaced} stale={b.kind === 'pick' && !!b.step && v.chat.messages.slice(v.chat.messages.indexOf(m) + 1).some((x) => x.blocks?.some((y) => y.kind === 'pick' && y.step === b.step))} />)}

@@ -31,8 +31,9 @@ before(async () => {
   put('brief.md', '# Why a metal spoon gets hot\n', 1); put('story.md', 'A spoon.\n', 3);
   put('facts.md', '1. Copper conducts. https://example.org/a\n', 9); // after the story: "look at this"
   put('shots.json', JSON.stringify({shots: [{id: '1', line: 'Why does a spoon get hot?', image: 'grid'}]}), 10);
+  mkdirSync(join(ws, 'config')); writeFileSync(join(ws, 'config/backup.json'), JSON.stringify({at: '2026-12-23T02:00:00Z', ok: false, error: 'resource deadlock avoided', lastOk: '2026-12-22T02:00:00Z'}));
   server = spawn(process.execPath, [join(repo, 'cli/vp.mjs'), 'studio', '--workspace', ws, '--port', '0', '--no-open'], {
-    env: {...process.env, STUDIO_CLAUDE_BIN: join(repo, 'test/e2e/fake-claude.mjs'), ELEVENLABS_API_KEY: '', HARNESS_PLATFORM_STORE: join(ws, 'every')}, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32'});
+    env: {...process.env, VP_CONFIG_DIR: join(ws, 'config'), STUDIO_CLAUDE_BIN: join(repo, 'test/e2e/fake-claude.mjs'), ELEVENLABS_API_KEY: '', HARNESS_PLATFORM_STORE: join(ws, 'every')}, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32'});
   let out = '';
   base = await new Promise((ok, no) => {
     const see = (b) => { out += b; const m = out.match(/http:\/\/(?:localhost|127\.0\.0\.1):\d+/); if (m) ok(m[0]); };
@@ -79,6 +80,13 @@ test('Home lists the videos and opens one; Ideas is a page of its own', async ()
   await p.getByRole('link', {name: /Why a metal spoon gets hot/}).click();
   await p.locator('.step', {hasText: 'Topic'}).waitFor();
   assert.equal(await p.locator('.step').count() >= 13, true);
+  await p.close();
+});
+
+test('a failed backup shows on every page, with the last good copy and a way to back up now', async () => {
+  const p = await open('/_settings/defaults/chan'), alert = p.getByRole('alert').filter({hasText: 'The last backup failed'});
+  await alert.getByText(/Your last good copy is from .*22/).waitFor();
+  assert.ok(await alert.getByRole('button', {name: 'Back up now'}).isEnabled());
   await p.close();
 });
 
@@ -130,6 +138,7 @@ test('a video starts from the channel\'s defaults, then the platform\'s; the Set
   await panel.getByRole('button', {name: 'Use Line Art as the style'}).click({timeout: 20_000});
   await panel.getByRole('button', {name: 'Save 1 change'}).click();
   await until(() => /^style: line-art$/m.test(readFileSync(join(d, 'template.md'), 'utf8')));
+  await until(() => read('picks.json').style?.at && !read('picks.json').style.by); // the studio writes it right after template.md
   assert.equal(read('picks.json').style.by, undefined, 'the owner\'s own pick');
   await until(() => read('style.json').id === 'line-art');
   assert.equal(read('style.json').id, 'line-art');

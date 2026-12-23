@@ -79,3 +79,6 @@ test('codex session model: read from Codex\'s own session file for the run', asy
   assert.equal(codexSessionModel('nope', home), undefined);
   assert.equal(codexSessionModel('../x', home), undefined);
 });
+test('agy: why it stopped is kept, so the studio can see a used-up plan', () => {
+  assert.equal(parseUsage(JSON.stringify({event: 'result', result: {status: 'ERROR', error: {message: 'Individual quota reached.'}, usage: {}}}), 'agy').error, 'agy ended with ERROR: Individual quota reached.');
+});

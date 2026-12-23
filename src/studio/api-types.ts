@@ -63,12 +63,14 @@ export type ChatMessage = {
   session?: string; costUsd?: number; model?: string;
   /** Ran on an API key (paid per use), not the owner's plan: the answer shows its cost. */
   billed?: boolean;
+  /** The lead's plan ran out here: who can carry on when the owner clicks (`taken`: who did). With `job`, the step that stopped. */
+  limit?: {agent: string; others: {lead: string; label: string}[]; taken?: string};
 };
 /** sessionRoot: the channel folder the session belongs to; a chat copied to another folder starts a new session there. */
 /**
  * `lead`: the model value that leads this video ("opus", "codex:gpt-6.2", "agy"). Taken from the channel's Settings when
  * the video's first message goes and kept for the whole video (one session, one agent); before that the owner may pick
- * another. `leadLocked`: the first message went, so it can no longer change.
+ * another. `leadLocked`: the first message went, so it can no longer change, except by the owner's click when its plan ran out.
  */
 export type ChatState = {version: 2; slug: string; messages: ChatMessage[]; session?: string; sessionRoot?: string; lead?: string; leadLocked?: boolean};
 
@@ -123,6 +125,8 @@ export type WorkspaceInfo = {
   build?: string;
   /** This computer's disk, where the workspace is. */
   disk?: {free: number; size: number};
+  /** The off-site backup failed (error, at), or has not run for two days. Absent when it is fine or not set up. */
+  backup?: {error?: string; at?: string; lastOk?: string; running?: boolean};
 };
 /** The studio server itself (GET /api/studio): Restart and Stop in the header. `launcher` is the always-on page that starts it. */
 export type StudioInfo = {pid: number; startedAt: string; port: number; asService: boolean; service: {supported: boolean; installed: boolean}; launcher?: string; canRestart: boolean; working?: string};

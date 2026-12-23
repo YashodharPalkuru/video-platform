@@ -148,7 +148,7 @@ switch (sub) {
     const root = storeRoot();
     const what = rest[0] ?? 'run';
     if (what === 'run') {
-      const r = backupNow(root, {prune: flag('prune')});
+      const r = backupNow(root, {prune: flag('prune'), say: (l) => console.log(l)});
       if (!r.ok) { console.error(`backup failed (${r.at}): ${r.error}`); process.exit(1); }
       console.log(`backed up ${root}: snapshot ${r.snapshot}, ${r.files} files, ${mb(r.added ?? 0)} uploaded, ${r.seconds}s${r.pruned ? ', old snapshots pruned' : ''}`);
       break;

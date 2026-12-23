@@ -19,7 +19,9 @@ export type DirectorInput = {slug: string; videosDir: string; outDir: string; pl
   /** The channel's styles (channel.yaml explainer.style): what a video starts in and which guests its shots may borrow. */
   style?: {main?: string; guests: string[]};
   /** The lead has the harness tools (false when they could not start). */
-  harnessTools?: boolean};
+  harnessTools?: boolean;
+  /** A new session on a video that was already under way (another agent took over): the talk so far. */
+  handover?: string};
 
 /** The first message of a video's session carries the rules; later ones only the owner's words (the session remembers). */
 export const directorPrompt = (i: DirectorInput) => {
@@ -43,6 +45,7 @@ export const directorPrompt = (i: DirectorInput) => {
     SHORTS_RULE,
     'Never spend money, upload, commit or push, and never edit picks.json: the owner\'s clicks in the studio do those.',
     `Now ${i.now}${i.timeZone ? `, owner's time zone ${i.timeZone}` : ''}.`,
+    ...(i.handover ? [`You take over this video from another AI, whose session you cannot see. What it made is in the folder and stays: go on from the first step that is not done, and never redo or overwrite drafts or the owner's picks. The talk so far, oldest first:\n${i.handover}`] : []),
     `The owner says: ${msg}`,
   ].join('\n\n');
 };

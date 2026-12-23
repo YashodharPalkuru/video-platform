@@ -1,7 +1,8 @@
-/** Home: the workspace with its channels and videos, phones, and stopping a job. */
+/** Home: the workspace with its channels and videos, its backup, phones, and stopping a job. */
 import {freeSpace} from '../../../src/archive/archive';
 import {listVideos, loadChannelAt} from '../../../src/studio/channels';
 import {claudeNow} from '../agents';
+import {backUpNow, backupView} from '../backup';
 import {uiBuild} from '../env';
 import {send} from '../http';
 import {tools} from '../jobs';
@@ -16,7 +17,7 @@ export const workspaceRoutes: Route<Request>[] = [
       const st = claudeNow();
       const disk = freeSpace(WS_DIR);
       return send(res, 200, {
-        dir: WS_DIR, ...(disk ? {disk} : {}),
+        dir: WS_DIR, ...(disk ? {disk} : {}), ...backupView(),
         channels: channels().map((c) => {
           try { const ch = loadChannelAt(c.root); return {id: c.id, name: ch.name, handle: ch.handle, videos: listVideos(c.root, ch).map((v) => videoSummary(c.id, c.root, ch, v)).sort((a, b) => b.updated - a.updated)}; }
           catch (e) { return {id: c.id, name: c.id, error: (e as Error).message, videos: []}; }
@@ -25,6 +26,10 @@ export const workspaceRoutes: Route<Request>[] = [
         client: {remote: client.remote, who: client.who, os: process.platform}, build: uiBuild(),
       });
     }
+    return false;
+  }},
+  {path: 'backup', handle: async ({req, res}) => {
+    if (req.method === 'POST') { backUpNow(); return send(res, 200, {ok: true}); }
     return false;
   }},
   {path: 'remote', handle: async ({req, res, client}) => {

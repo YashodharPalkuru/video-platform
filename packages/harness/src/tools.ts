@@ -61,7 +61,7 @@ export const TOOLS: ToolDef[] = [
     input: {slug, file: z.enum(WRITABLE), text: z.string()}, file: 'write'},
   {name: 'skill', risk: 'read', description: 'The platform\'s instructions for a kind of work (the same skill the studio\'s lead reads), e.g. name video-explainer with step Facts, Story or Shots for just that step. Follow it; where it says to run `vp ...`, use the matching tool or vp_run.',
     input: {name: z.string().regex(/^[a-z0-9][a-z0-9-]*$/).describe('skill name, e.g. video-explainer'), step: z.string().max(40).optional().describe('only this step of the skill, e.g. Facts')}, file: 'skill'},
-  {name: 'channel_lessons', risk: 'read', description: 'The channel\'s memory: CLAUDE.md, playbook/, lessons/, the lessons in use (this video\'s, the channel\'s, every channel\'s: the higher one wins) and what the owner picked before, as one text. Read it first.',
+  {name: 'channel_lessons', risk: 'read', description: 'The channel\'s memory: CLAUDE.md, playbook/, lessons/, the lessons in use (this video\'s, the channel\'s, every channel\'s: the higher one wins) what the owner picked before and where viewers left earlier videos, as one text. Read it first.',
     input: {slug: slug.optional().describe('the video you work on, so its own lessons are included')}, file: 'lessons'},
   {name: 'vp_run', risk: 'write', description: 'Run any other vp command the policy lets an agent run (read or local write). Long commands must go through job_start, paid or outward ones through request_approval; the answer says which.',
     input: {argv: z.array(z.string()).min(1).describe('the vp arguments without "vp", e.g. ["pace", "my-video"]')}, custom: 'vp_run'},

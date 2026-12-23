@@ -68,7 +68,8 @@ export class UsageParser {
       if (typeof r.conversation_id === 'string') u.session = r.conversation_id;
       if (typeof r.model === 'string') u.model = r.model;
       const denied = Array.isArray(r.denied_actions) ? r.denied_actions as Record<string, unknown>[] : [];
-      if (r.status && r.status !== 'SUCCESS') u.error = `agy ended with ${String(r.status)}`;
+      const why = typeof r.error === 'string' ? r.error : obj(r.error)?.message;
+      if (r.status && r.status !== 'SUCCESS') u.error = `agy ended with ${String(r.status)}${why ? `: ${why}` : ''}`;
       else if (denied.length) u.error = `agy denied ${denied.map((d) => String(d.display_name ?? d.action)).join(', ')}`;
     }
   }

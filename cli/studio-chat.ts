@@ -13,7 +13,7 @@ import {spawn} from 'node:child_process';
 import {existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync} from 'node:fs';
 import {join, relative} from 'node:path';
 import type {Channel} from '../src/schema/channel';
-import {adapter, AGENT_CAPS, parseModelRef, priceFor, tokensUsd, type AgentId} from '../src/agents';
+import {adapter, AGENT_CAPS, parseModelRef, planLimit, priceFor, tokensUsd, type AgentId} from '../src/agents';
 import {markAgent} from '../src/agents/lineage';
 import {AGENT_RUN_ENV} from '../src/studio/onboard';
 import {agentRunModel} from '../src/agents/setup';
@@ -46,6 +46,8 @@ type Deps = {
   run?: (c: Ctx, tool: RunTool, only?: string, note?: string) => string;
   /** The answer ended without a run block: start what the lead queued with job_start, if anything (the job's id). */
   queued?: (c: Ctx) => string | undefined;
+  /** The other agents that could lead now, on a plan the owner is signed in to: offered when the lead's plan runs out. */
+  others?: (id: AgentId) => {lead: string; label: string}[];
   /** Claude starts an answer on this video (the store takes its lease). */
   onStart?: (c: Ctx) => void;
   /** Claude's answer ended, however it ended (the store pushes what it changed). */
@@ -206,8 +208,42 @@ export class StudioChat {
     return s;
   }
 
+  /** The lead's plan ran out: what the message says, and who else the owner may let carry on. */
+  private limitOf(id: AgentId, said: string): {text: string; limit: NonNullable<ChatMessage['limit']>} {
+    const others = this.d.others?.(id) ?? [];
+    return {limit: {agent: id, others}, text: `${adapter(id).label} has used up its plan for now: "${said}"\n\n${others.length ? 'Another AI can carry on from here, or wait until it resets and send a message.' : 'Send a message once it resets. To have another AI carry on next time, sign in to one in Settings.'}`};
+  }
+  /** A step stopped because the lead's plan ran out: the lead cannot report it either, so the studio offers the others here. False: another reason. */
+  jobLimit(c: Ctx, label: string, tail: string, job: string): boolean {
+    const id = parseModelRef(this.leadOf(c)).agent, said = planLimit(id, tail);
+    if (!said) return false;
+    const {text, limit} = this.limitOf(id, said), s = this.get(c);
+    s.messages.push({id: `s-${Date.now().toString(36)}`, role: 'studio', at: new Date().toISOString(), text: `${label} stopped. ${text.replace('\n\n', ' ')}`, job, limit});
+    this.save(c, s);
+    return true;
+  }
+  /**
+   * The owner lets another agent carry on where the lead's plan ran out (message `id`). It starts a session of its own
+   * and hears the talk so far. Returns the job to run again when a step had stopped; else the owner's message goes again.
+   */
+  takeOver(c: Ctx, id: string, lead: string): {job?: string; chat: ChatState} {
+    const s = this.get(c), i = s.messages.findIndex((x) => x.id === id), m = s.messages[i];
+    if (!m?.limit?.others.some((o) => o.lead === lead)) throw new Error('that was not offered here');
+    if (this.busy(c)) throw new Error('the lead is working: stop it or wait');
+    if (m.limit.taken || parseModelRef(this.leadOf(c)).agent !== m.limit.agent) throw new Error('another AI already carries on');
+    const ag = adapter(parseModelRef(lead).agent);
+    if (!this.d.agent(ag.id)) throw new Error(`${ag.label} is not ready on this computer: see Settings`);
+    s.lead = lead; s.leadLocked = true; delete s.session; delete s.sessionRoot;
+    m.limit.taken = lead;
+    this.save(c, s);
+    this.note(c, `${ag.label} carries on from here. Everything made so far is kept.`);
+    if (m.job) return {job: m.job, chat: this.get(c)};
+    const said = s.messages.slice(0, i).filter((x) => x.role === 'you' && !x.queued && !x.added).at(-1);
+    return {chat: said ? this.ask(c, said.text, said.about, said.tz, said.id) : this.get(c)};
+  }
+
   /** The owner's message: stored at once; the lead's answer arrives in the same file. */
-  ask(c: Ctx, text: string, about?: string, timeZone?: string): ChatState {
+  ask(c: Ctx, text: string, about?: string, timeZone?: string, /** Already in the chat under this id: it goes again. */ again?: string): ChatState {
     const key = this.key(c);
     const lead = this.leadOf(c);
     const ref = parseModelRef(lead);
@@ -221,7 +257,8 @@ export class StudioChat {
     if (!s.leadLocked) { s.lead = lead; s.leadLocked = true; }
     const now = new Date().toISOString();
     const stamp = Date.now().toString(36);
-    s.messages.push({id: `y-${stamp}`, role: 'you', at: now, text: text.slice(0, 8000), ...(about ? {about} : {})});
+    const handover = s.session ? '' : talkSoFar(s.messages.filter((m) => m.id !== again));
+    if (!again) s.messages.push({id: `y-${stamp}`, role: 'you', at: now, text: text.slice(0, 8000), ...(about ? {about} : {})});
     const reply: ChatMessage = {id: `c-${stamp}`, role: 'claude', at: now, text: '', status: 'thinking', progress: 'Reading the video folder', trail: []};
     s.messages.push(reply);
     this.save(c, s);
@@ -234,7 +271,7 @@ export class StudioChat {
     if (!tools.ok) this.update(c, reply.id, (m) => { m.trail = [...(m.trail ?? []), `Harness tools not added: ${tools.why}`]; });
     const tplF = join(vdir, TEMPLATE_FILE), tpl = existsSync(tplF) ? readFileSync(tplF, 'utf8') : undefined;
     const prompt = directorPrompt({slug: c.slug, videosDir: c.ch.paths.videos, outDir: c.ch.paths.out, platform: this.d.platform, vp: this.d.vp, text, about,
-      first: !s.session, now, timeZone, files, rail: this.d.rail?.(c), series: s.session ? undefined : seriesOf(c), harnessTools: tools.ok, style: stylesFor(c.ch.explainer.style, tpl),
+      first: !s.session, now, timeZone, files, rail: this.d.rail?.(c), series: s.session ? undefined : seriesOf(c), harnessTools: tools.ok, ...(handover ? {handover} : {}), style: stylesFor(c.ch.explainer.style, tpl),
       ...(!s.session && tpl !== undefined ? {template: `${c.ch.paths.videos}/${c.slug}/${TEMPLATE_FILE}`, bareTemplate: !tpl.replace(/^---[\s\S]*?\n---\s*/, '').trim(), decided: templateDecisions(readChoices(tpl), platformLibrary(this.d.platform, c.root))} : {})});
     const model = ag.id === 'claude' ? process.env.STUDIO_CLAUDE_MODEL || ref.model : ref.model;
     const live = caps.liveMessages;
@@ -348,8 +385,10 @@ export class StudioChat {
           return;
         }
         this.blocked.delete(key);
+        const said = stoppedByOwner || limit ? undefined : planLimit(ag.id, `${result}\n${lastErr}`);
         this.update(c, reply.id, (m) => {
           m.status = 'failed'; m.session = sid; delete m.progress;
+          if (said) { const l = this.limitOf(ag.id, said); m.text = l.text; m.limit = l.limit; return; }
           m.text = stoppedByOwner ? 'Stopped.' : limit || (failed ? [result.trim(), lastErr].filter(Boolean).join('\n\n') : result.trim()) || lastErr || `${ag.label} stopped without an answer (exit ${code}).`;
         });
         // After Stop or a failure, queued messages wait for the owner (Send now), unless Send now is what stopped it.
@@ -403,6 +442,16 @@ export class StudioChat {
   }
 }
 
+/** The owner's and the lead's last words, for a lead that takes over: short, with what the owner picked. */
+const talkSoFar = (all: ChatMessage[], keep = 16): string => {
+  const said = all.filter((m) => !m.queued && !m.limit && m.role !== 'studio' && (m.text.trim() || m.blocks?.length));
+  if (!said.some((m) => m.role === 'claude')) return '';
+  const short = (t: string, n = 500) => { const x = t.replace(/\s+/g, ' ').trim(); return x.length > n ? `${x.slice(0, n - 1)}…` : x; };
+  return said.slice(-keep).map((m) => {
+    const cards = (m.blocks ?? []).flatMap((b) => (b.kind === 'pick' ? [`[offered${b.step ? ` for ${b.step}` : ''}: ${b.options.map((o) => short(o.title, 80)).join(' | ')}${b.picked ? `; picked: ${short(b.options.find((o) => o.id === b.picked)?.title ?? b.picked, 80)}` : '; no pick yet'}]`] : []));
+    return `${m.role === 'you' ? 'Owner' : 'Lead'}: ${[short(m.text), ...cards].filter(Boolean).join(' ')}`;
+  }).join('\n');
+};
 /** The video folder's files (relative), skipping bulky folders' contents: what Claude reads first. */
 /** The video's series, for the first prompt: its bible path (relative to the channel) and the episodes before it. */
 const seriesOf = (c: {root: string; ch: Channel; slug: string}) => {
