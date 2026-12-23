@@ -1,5 +1,5 @@
 /**
- * End-to-end tests for `vp studio` (cli/studio.ts + studio-ui): the HTTP contract (src/studio/api-types.ts) and the
+ * End-to-end tests for `vp studio` (cli/studio/ + studio-ui): the HTTP contract (src/studio/api-types.ts) and the
  * app in a real browser (Playwright + Chromium), against a fresh copy of a finished test channel.
  *
  *   node --test test/e2e/studio.e2e.mjs
