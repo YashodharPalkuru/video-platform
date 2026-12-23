@@ -28,8 +28,8 @@ export const isStep = (x: string): x is StepId => x in STEPS;
  */
 export type Picks = 'owner' | 'agent';
 const PICK: Record<'story' | 'shots', Record<Picks, string>> = {
-  story: {owner: 'Write the 3 scripts to story-drafts.md (each with a title and why it works) and your recommendation in notes.md. Do NOT write story.md: the owner picks.',
-    agent: 'Write story.md with the best one and say why in notes.md.'},
+  story: {owner: 'Write the 3 scripts to story-drafts.md, each as "## <title>", one line "Why: <why it works>", then only the spoken words. Run story_check with drafts true and fix every problem it names (advice is yours to weigh), so any option can be picked. Write your recommendation in notes.md. Do NOT write story.md: the owner picks.',
+    agent: 'Write story.md with the best one, run story_check and fix every problem it names, and say why you chose it in notes.md.'},
   shots: {owner: 'Write the 3 shot lists to shots-drafts.json as {"options": [{"title", "why", "shots": [...]}]} and your recommendation in notes.md. Run video_check with drafts true and fix every problem it names, so any option the owner picks can be built. Do NOT write shots.json: the owner picks.',
     agent: 'Write the best one to shots.json, run video_check and fix every failure it names, and say why in notes.md.'},
 };
@@ -56,7 +56,7 @@ export const stepOutputs = (step: StepId, picks: Picks = 'agent'): string[] => {
 };
 
 /** What else shapes this video, read before the work: its template, its series' bible, and what the owner asked for. */
-export type StepContext = {/** The rule files the video has: style.md, format.md. */ rules?: string[]; template?: boolean; series?: boolean; note?: string; /** The channel's main and guest styles. */ style?: {main?: string; guests: string[]}};
+export type StepContext = {/** The rule files the video has: style.md, format.md. */ rules?: string[]; template?: boolean; series?: boolean; note?: string; /** Why an earlier try at this step did not count. */ again?: string; /** The channel's main and guest styles. */ style?: {main?: string; guests: string[]}};
 
 const RULES: Record<string, string> = {'style.md': 'a style (how it looks, moves and sounds)', 'format.md': 'a format (its sections, length, pace and what it must have)'};
 /** The steps whose work the style and the format shape. */
@@ -77,6 +77,7 @@ export const stepPrompt = (step: StepId, slug: string, picks: Picks = 'agent', c
   ...(ctx.style ? [`${ctx.style.main ? `The channel's main style is ${ctx.style.main}; the video's own style.json wins when there is one. ` : ''}${ctx.style.guests.length ? `Guest styles for single shots come from: ${ctx.style.guests.join(', ')}. ` : ''}A style the owner already put on a shot stays.`] : []),
   STEPS[step],
   ...(ctx.note ? [`The owner asked for this, and it comes before your own taste: "${ctx.note}". If an earlier draft of this step is in the folder, read it first, keep what the owner did not question, and change what they asked for.`] : []),
+  ...(ctx.again ? [`An earlier try at this step ended too soon: ${ctx.again}. Read what it left in the video folder (drafts, notes.md), go on from there, and write the file before you stop.`] : []),
   ...(step === 'story' || step === 'shots' ? [PICK[step][picks]] : step === 'topic-to-shots' ? ['Where the skill says the owner picks, pick the option you would recommend and write why in notes.md.'] : []),
   'The owner reads titles, reasons and notes: plain words only, never scene or shot ids, card names or file names.',
   'Never spend money, publish or edit picks.json. When the step is done, or a tool fails twice in a row, stop and say what you did and what is left.',

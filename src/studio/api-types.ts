@@ -141,8 +141,17 @@ export type ChannelProfile = {
 };
 export type KeyStatus = {name: string; label: string; provider: string; set: boolean; from?: 'channel' | 'shell'; needed: boolean};
 /** Setup's model per job. Any value may name any agent: "opus" (Claude), "codex:gpt-6.2", "agy". `quick` unset = the chat's. */
+/** One thing that waits for the owner: a command a lead may not run itself, or a lesson for the channel's memory. */
+export type InboxItem = {id: string; kind: 'command' | 'lesson'; at: string; text: string; paid: boolean; outward: boolean; why?: string; command?: string; quote?: string;
+  /** The video whose lead asked. */
+  slug?: string;
+  /** Approved, and it failed: the last thing it said. */
+  failed?: string};
+export type InboxView = {waiting: InboxItem[]; lessons: {id: string; text: string; source: string; at: string}[]};
 /** Where the harness keeps lessons, approvals and jobs (channel.yaml explainer.harness): local or dynamo:<table>[@region]. */
-export type HarnessSettings = {store: string};
+export type HarnessSettings = {store: string; /** The quality check: started by the owner, or by itself at night when something changed. */ checks: 'ask' | 'night'};
+/** One suite of the quality check (`vp harness bench status --json`): its last score, and why it should run again. */
+export type QualityCheck = {suite: string; topics: number; due: string[]; at?: string; batch?: string; mean?: number; before?: number; dropped?: boolean; failed?: number};
 export type Models = {chat: string; research: string; story: string; critic: string; quick?: string; images: 'codex' | 'agy'; voice?: {id: string; name?: string}; harness?: HarnessSettings;
   /** The channel's main and guest styles (channel.yaml explainer.style); null on save = none. */
   style?: {main?: string; guests: string[]} | null};

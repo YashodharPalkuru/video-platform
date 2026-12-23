@@ -11,6 +11,7 @@ import {api} from '../api';
 import {errText, useStudio} from '../App';
 import {Composer, modelName} from '../parts/Composer';
 import {agentOf} from '../parts/models';
+import {InboxCards, useInbox} from '../parts/Inbox';
 import {Markdown} from '../parts/Markdown';
 import {Icon} from '../icons';
 import {clock, jobNote, pickNote} from '../format';
@@ -74,6 +75,9 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
     return () => { ts.forEach(clearTimeout); on.forEach((e) => removeEventListener(e, stop)); };
   }, [loaded, slug]);
   useEffect(() => () => title(undefined), [title]);
+  // What this video's lead is asking for (and what no single video asked for), read again when its work starts or ends.
+  const inbox = useInbox(channel, live);
+  const asks = (inbox.box?.waiting ?? []).filter((i) => !i.slug || i.slug === slug);
 
   if (err && !v) return <div className="page"><h1>Video not found</h1><p className="muted">{err}</p></div>;
   if (!v) return <div className="empty">Loading…</div>;
@@ -135,6 +139,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
           <div ref={end} />
         </div>
         <div className="bottom">
+          {asks.length ? <div className="asks"><InboxCards channel={channel} items={asks} onChange={(b) => { if (b) inbox.setBox(b); else inbox.load(); void load(); }} /></div> : null}
           {(() => { const im = v.steps.find((x) => x.id === 'images'); return im?.state === 'now' && /review them/.test(im.detail ?? '') ? (
             <div className="board-cta"><span>The images are ready. Look through them shot by shot before the build.</span>
               <button className="btn inv sm" onClick={() => setBoard(true)}>Review the images</button></div>) : null; })()}

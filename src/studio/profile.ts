@@ -132,8 +132,8 @@ export const writeModels = (root: string, m: Models): string[] => {
   if (r.data.voice) { put(d, ['explainer', 'voice', 'id'], r.data.voice.id); put(d, ['explainer', 'voice', 'name'], r.data.voice.name); } else if (d.hasIn(['explainer', 'voice'])) { d.deleteIn(['explainer', 'voice']); changed = true; }
   // The channel's styles, like the harness below: an object saves them, null clears them, absent keeps them.
   if (m.style) { d.deleteIn(['explainer', 'style']); d.setIn(['explainer', 'style'], r.data.style); changed = true; } else if (m.style === null && d.hasIn(['explainer', 'style'])) { d.deleteIn(['explainer', 'style']); changed = true; }
-  // The harness's store is written only when it changes, so a save leaves an older block as it is.
-  if (m.harness && r.data.harness.store !== Explainer.parse(get(d, ['explainer']) ?? {}).harness.store) { d.deleteIn(['explainer', 'harness']); d.setIn(['explainer', 'harness'], r.data.harness); changed = true; }
+  // The harness's settings are written only when they change, so a save leaves an older block as it is.
+  if (m.harness && JSON.stringify(r.data.harness) !== JSON.stringify(Explainer.parse(get(d, ['explainer']) ?? {}).harness)) { d.deleteIn(['explainer', 'harness']); d.setIn(['explainer', 'harness'], r.data.harness); changed = true; }
   const ok = Channel.safeParse(d.toJS());
   if (!ok.success) return ok.error.issues.map((i) => `${i.path.join('.') || 'channel'}: ${i.message}`);
   if (changed) writeFileSync(channelFile(root), d.toString({flowCollectionPadding: false}));

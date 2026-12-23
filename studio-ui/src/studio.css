@@ -1063,3 +1063,9 @@ table.models-t tbody tr { cursor: default; }
 @media (max-width: 767px) { .start .picks { flex-direction: column; align-items: stretch; } .start .pair { display: grid; grid-template-columns: 84px minmax(0, 1fr); } }
 /* A notice about the studio itself (updated, stopped, disk full) stays in view on a long chat. */
 .offline { position: sticky; top: var(--toph, 0px); z-index: 9; }
+
+/* A request or lesson waiting for the owner (parts/Inbox.tsx) */
+.ask { display: flex; flex-direction: column; gap: 8px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; font-size: 14px; overflow-wrap: anywhere; }
+.ask code, .ask pre { font-size: 12px; white-space: pre-wrap; }
+.ask pre { margin: 8px 0 0; max-height: 200px; overflow: auto; }
+.asks { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; max-height: 45vh; overflow: auto; }
