@@ -4,14 +4,16 @@ import {chmodSync, mkdtempSync, writeFileSync} from 'node:fs';
 import {createServer, type Server} from 'node:http';
 import type {AddressInfo} from 'node:net';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
-import {spawnSync} from 'node:child_process';
+import {delimiter, join} from 'node:path';
 
-// Set before the modules read them: a config, models and a whisper of our own, and stand-ins for the two services.
+// Set before the modules read them: a config, models, a whisper and an ffmpeg of our own (CI has neither), and stand-ins
+// for the two services.
 const dir = mkdtempSync(join(tmpdir(), 'vp-ears-')), bin = join(dir, 'whisper.sh');
 Object.assign(process.env, {VP_STUDIO_CONFIG: join(dir, 'studio.json'), VP_WHISPER_DIR: dir, STUDIO_WHISPER_BIN: bin});
 delete process.env.STUDIO_WHISPER_MODEL;
 writeFileSync(bin, '#!/bin/sh\necho "here: $2"\n'); chmodSync(bin, 0o755);
+writeFileSync(join(dir, 'ffmpeg'), '#!/bin/sh\nfor f; do :; done\necho sound > "$f"\n'); chmodSync(join(dir, 'ffmpeg'), 0o755);
+process.env.PATH = `${dir}${delimiter}${process.env.PATH}`;
 for (const f of ['ggml-large-v3-turbo-q5_0.bin', 'ggml-base-q5_1.bin']) writeFileSync(join(dir, f), 'x');
 const {choose, DEFAULT_ENGINE, engineViews, hear} = await import('../src/studio/dictation-engines');
 const POSIX = {skip: process.platform === 'win32' ? 'the fake whisper is a shell script' : false};
@@ -31,7 +33,7 @@ before(async () => {
   process.env.ELEVENLABS_API_BASE = process.env.OPENAI_API_BASE = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 after(() => { server.close(); });
-const wav = () => { const f = join(dir, 'a.wav'); spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=d=0.3', f]); return import('node:fs').then((fs) => fs.readFileSync(f)); };
+const a = Buffer.from('a recording');
 
 test('Whisper here is the default; a model that is not here or a missing key cannot be chosen', () => {
   const v = engineViews({});
@@ -45,7 +47,6 @@ test('Whisper here is the default; a model that is not here or a missing key can
 });
 
 test('a chosen service gets the recording and the language; the live words stay here', POSIX, async () => {
-  const a = await wav();
   choose('elevenlabs', {ELEVENLABS_API_KEY: 'good'});
   const h = await hear(a, {type: 'audio/webm;codecs=opus', lang: 'te-IN', keys: {ELEVENLABS_API_KEY: 'good'}});
   assert.deepEqual([h.text, h.online?.company, asked.length, asked[0].url, asked[0].key], ['online words', 'ElevenLabs', 1, '/v1/speech-to-text', 'good']);
@@ -57,7 +58,7 @@ test('a chosen service gets the recording and the language; the live words stay 
 });
 
 test('a refused key or a spending cap: Whisper here writes the words, says why, and nothing is billed', POSIX, async () => {
-  const a = await wav(), bad = await hear(a, {keys: {ELEVENLABS_API_KEY: 'bad'}});
+  const bad = await hear(a, {keys: {ELEVENLABS_API_KEY: 'bad'}});
   assert.match(bad.text, /^here: .*turbo/); assert.match(bad.instead!, /Invalid API key/); assert.equal(bad.online, undefined);
   const n = asked.length, capped = await hear(a, {keys: {ELEVENLABS_API_KEY: 'good'}, barred: () => 'over the cap'});
   assert.match(capped.instead!, /over the cap/); assert.equal(asked.length, n);
