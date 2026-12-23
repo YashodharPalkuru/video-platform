@@ -140,11 +140,12 @@ export const serveCommand = (o: {engine: EngineId; channel: string; vp?: string;
     env: {...engineEnv(o.env ?? {}), ...(vpRootDir ? {HARNESS_VP_ROOT: vpRootDir} : {}), HARNESS_CHANNEL: o.channel, HARNESS_TRACE: o.traceFile, HARNESS_RUN: o.run, HARNESS_ENGINE: o.engine, ...(o.vp ? {HARNESS_VP: o.vp} : {}), ...(store ? {HARNESS_STORE: store} : {})}};
 };
 
-/** The template and series bible this video has, for the step's prompt. */
+/** The style, format, template and series bible this video has, for the step's prompt. */
 export const stepContext = (channel: string, slug: string, note?: string): StepContext => ({
   ...(channelInfo(channel).style ? {style: channelInfo(channel).style} : {}),
   ...(existsSync(join(channelInfo(channel).videos, slug, 'template.md')) ? {template: true} : {}),
   ...(seriesBible(channel, slug) ? {series: true} : {}),
+  ...(['style.md', 'format.md'].some((x) => existsSync(join(channelInfo(channel).videos, slug, x))) ? {rules: ['style.md', 'format.md'].filter((x) => existsSync(join(channelInfo(channel).videos, slug, x)))} : {}),
   ...(note?.trim() ? {note: note.trim()} : {}),
 });
 

@@ -13,7 +13,7 @@
  */
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {copyFileSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, statSync, unlinkSync, writeFileSync} from 'node:fs';
+import {copyFileSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, statSync, unlinkSync, utimesSync, writeFileSync} from 'node:fs';
 import {dirname, join, relative, sep} from 'node:path';
 
 export type ArchiveFile = {path: string; bytes: number; move: boolean};
@@ -93,7 +93,7 @@ export async function archiveVideo(o: {root: string; paths: {videos: string; out
     mkdirSync(dirname(dst), {recursive: true});
     const h = await sha(src);
     if (!(existsSync(dst) && statSync(dst).size === f.bytes && (await sha(dst)) === h)) {
-      copyFileSync(src, dst);
+      copyKeepingTime(src, dst);
       if (statSync(dst).size !== f.bytes || (await sha(dst)) !== h) throw new Error(`the copy of ${f.path} does not match: nothing of it was removed. Check the drive and try again.`);
     }
     manifest.files.push({...f, sha256: h});
@@ -109,6 +109,8 @@ export async function archiveVideo(o: {root: string; paths: {videos: string; out
   return note;
 }
 
+/** A copy as old as the original: the studio tells what is out of date from file times. */
+function copyKeepingTime(src: string, dst: string) { copyFileSync(src, dst); const t = statSync(src); utimesSync(dst, t.atime, t.mtime); }
 /** Copies the moved files back (checked), keeps the drive copy, and removes the note. */
 export async function restoreVideo(o: {root: string; paths: {videos: string; out: string}; slug: string; log?: (m: string) => void}) {
   const log = o.log ?? (() => {});
@@ -122,7 +124,7 @@ export async function restoreVideo(o: {root: string; paths: {videos: string; out
     const src = join(note.dir, f.path), dst = join(o.root, f.path);
     if (existsSync(dst) && statSync(dst).size === f.bytes) { done++; continue; }
     mkdirSync(dirname(dst), {recursive: true});
-    copyFileSync(src, dst);
+    copyKeepingTime(src, dst);
     if ((await sha(dst)) !== f.sha256) throw new Error(`${f.path} came back different from when it was archived: stopped`);
     if (++done % 500 === 0 || done === moved.length) log(`${done}/${moved.length} files back`);
   }

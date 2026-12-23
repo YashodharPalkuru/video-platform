@@ -8,7 +8,8 @@ in a channel repo.
 | Command | Does | Costs |
 |---|---|---|
 | `vp explainer status <slug> [--json]` | which steps are done (the studio's rail) | free |
-| `vp explainer check <slug>` | `shots.json` against its schema; missing images | free |
+| `vp explainer check <slug> [--drafts]` | `shots.json` (or every option in `shots-drafts.json`, before the pick) against its files, cards, library scenes, guest styles, and the format's length, pace, camera and must-haves (advice) | free |
+| `vp explainer keep <slug> <step>` | a step marked "look at this" is still fine | free |
 | `vp explainer sample "<text>" --voice <id> --out voice/samples/x.mp3 --confirm` | a voice sample, at most 300 characters (repeat `--voice --out` for more voices) | ElevenLabs credits (refused without `--confirm`) |
 | `vp explainer voice <slug> --voice <id> --confirm` | the whole story read aloud, with each shot's start and end | ElevenLabs credits (refused without `--confirm`) |
 | `vp explainer voice <slug> --draft` | the same files with this Mac's own voice (`say`), one line at a time so shot times are exact; for testing a video end to end. The publish gate refuses it | free (macOS only) |
@@ -104,3 +105,25 @@ as today and its reply notes why.
 
 Google's image quota on a Pro plan is about a dozen images, then a few hours' wait; ChatGPT is the default for that
 reason.
+
+## When something changes late
+The studio compares every step with what it was made from (`src/explainer/freshness.ts`, one rule per line of
+`FRESH_RULES`):
+
+| Mark | Meaning | Example |
+|---|---|---|
+| Out of date | It no longer matches: do it again | the story after the shots, new words after the voice, a new style after a scene was rendered |
+| Look at this | It may still be fine: fix it, or keep it | the facts after the story, the style after the look, a new build after the Shorts were cut |
+
+An approval counts for the build it was given on: after another build the Review step opens again.
+
+## Where to add a rule
+| To add | Table | Used by |
+|---|---|---|
+| what a late change does | `FRESH_RULES` in `src/explainer/freshness.ts` | the steps on the left, `vp explainer status`, the lead |
+| a check on the shot list | `SHOT_CHECKS` in `src/explainer/check.ts` | `vp explainer check`, `--drafts`, the build |
+| an upload gate | `UPLOAD_GATES` in `src/explainer/gate.ts` | `vp publish`, the studio's upload button |
+
+An upload is blocked only by: no sources, an invalid shot list, no approval of this build, a failed render check (file,
+sound, blank picture), or the draft voice. Still pictures, pace and length are shown, never a block. Every final build
+ends with the render check.

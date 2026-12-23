@@ -6,14 +6,10 @@
 import type {ExplainerFiles} from './files';
 import {auditLine} from './audit';
 import {styleIdOf} from '../styles/aliases';
+import {factsOf, fingerprint, freshness, type Age, type Has, type Read} from './freshness';
 
 export type StepKind = 'you' | 'auto';
 export type ChatStep = {id: string; name: string; kind: StepKind; done: (f: ExplainerFiles, has: Has) => boolean; detail: (f: ExplainerFiles, read: Read) => string | undefined};
-type Has = (path: string) => boolean;
-/** Reads one of the video's files by its key in ExplainerFiles (picks, facts, shots, cuts). */
-type Read = (key: 'picks' | 'facts' | 'shots' | 'cuts' | 'voiceJson' | 'music' | 'auditLoop' | 'format' | 'style') => string | undefined;
-/** When a file last changed (ms), 0 when missing: a later step made before an earlier one changed is out of date. */
-type Age = (path: string) => number;
 const picked = (read: Read, step: string) => { try { return JSON.parse(read('picks') ?? '{}')[step]; } catch { return undefined; } };
 const count = (s: string | undefined, re: RegExp) => (s ? (s.match(re) ?? []).length : 0);
 
@@ -37,12 +33,15 @@ export const CHAT_STEPS: ChatStep[] = [
 /** The rail in one line, for Claude: where the video is and what has to be done again. */
 export const railLine = (steps: StepView[]) => {
   const now = steps.find((s) => s.state === 'now');
-  const stale = steps.filter((s) => s.stale);
+  const stale = steps.filter((s) => s.stale), check = steps.filter((s) => s.check && !s.stale);
   return [now ? `Step now: ${now.name}${now.detail ? ` (${now.detail})` : ''}.` : 'Every step is done.',
-    stale.length ? `Out of date, do again in order: ${stale.map((s) => s.name).join(', ')}.` : ''].filter(Boolean).join(' ');
+    stale.length ? `Out of date, do again in order: ${stale.map((s) => s.name).join(', ')}.` : '',
+    check.length ? `Look at these before going on, then fix them or keep them (vp explainer keep <slug> <step>): ${check.map((s) => `${s.name} (${s.check})`).join(', ')}.` : ''].filter(Boolean).join(' ');
 };
 
 export type StepView = {id: string; name: string; kind: StepKind; state: 'done' | 'now' | 'later'; detail?: string; stale?: boolean; from: string[];
+  /** Something it was made from changed after it: it may still be fine, someone has to look (why). */
+  check?: string;
   /** A studio job for this step is running or queued now (its label). */
   running?: string;
   /** This video does not need the step (its style or format skips it): no tick, nothing to redo. */
@@ -102,33 +101,8 @@ export const downstreamOf = (id: string, opts?: RailOpts): string[] => {
   return CHAT_STEPS.map((s) => s.id).filter((k) => out.has(k) && (k !== 'scenes' || opts?.scenes));
 };
 
-/** A short fingerprint of the narration (FNV-1a), stored with the voice so a changed script shows it is out of date. */
-export const narrationKey = (text: string) => {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-  return `${text.length}-${h.toString(16)}`;
-};
-const narration = (shotsJson: string | undefined) => { try { return (JSON.parse(shotsJson ?? '').shots as {line: string}[]).map((x) => x.line.trim()).join(' '); } catch { return undefined; } };
-
-/**
- * Steps whose result no longer matches what came before: the shot list is older than the story, or the voice was made
- * from other words than the shot list now has. They show as the step to do again.
- */
-const staleSteps = (f: ExplainerFiles, has: Has, read: Read, age?: Age) => {
-  const out = new Set<string>();
-  if (age && has(f.story) && has(f.shots) && age(f.story) > age(f.shots) + 1000) out.add('shots');
-  if (has(f.voice)) {
-    const text = narration(read('shots'));
-    let made: {script?: string; chars?: number} = {};
-    try { made = JSON.parse(read('voiceJson') ?? '{}'); } catch { /* none */ }
-    if (text !== undefined && (made.script ? made.script !== narrationKey(text) : made.chars !== undefined && made.chars !== text.length)) out.add('voice');
-    if (out.has('shots')) out.add('voice');
-  }
-  // A video built before the voice, the shots or the look last changed is out of date too.
-  const built = Math.max(has(f.video) && age ? age(f.video) : 0, has(f.draft) && age ? age(f.draft) : 0);
-  if (age && built && (out.has('voice') || [f.voice, f.shots, f.look, f.music].some((p) => has(p) && age(p) > built + 1000))) out.add('build');
-  return out;
-};
+/** The narration's fingerprint, stored with the voice so a changed script shows it is out of date. */
+export const narrationKey = fingerprint;
 
 /**
  * The rail: done steps, then the first not-done one is "now". Images is done when every shot's image exists; Review
@@ -137,7 +111,7 @@ const staleSteps = (f: ExplainerFiles, has: Has, read: Read, age?: Age) => {
 /** scenes: the channel has a Remotion project (scenes/ with remotion in package.json); without it the 3D step is hidden. */
 export type RailOpts = {scenes?: boolean};
 export const stepViews = (f: ExplainerFiles, has: Has, read: Read, age?: Age, opts?: RailOpts): StepView[] => {
-  const stale = staleSteps(f, has, read, age);
+  const fresh = freshness(factsOf(f, has, read, age)), stale = {has: (id: string) => fresh.get(id)?.level === 'redo'};
   let shots: {image?: string; reveal?: {image: string}; scene?: string; style?: string}[] = [];
   try { shots = JSON.parse(read('shots') ?? '').shots ?? []; } catch { /* none yet */ }
   const allScenes = shots.length > 0 && shots.every((s) => s.scene);
@@ -156,22 +130,19 @@ export const stepViews = (f: ExplainerFiles, has: Has, read: Read, age?: Age, op
   // 3D: the shots with a scene each have frames (rendered after the voice last changed), and the owner said yes or none.
   const scenes = [...new Set(shots.map((s) => s.scene).filter((x): x is string => !!x))];
   const rendered = scenes.filter((x) => has(`${f.dir}/scenes/${x}`));
-  if (age && has(f.times) && rendered.some((x) => age(`${f.dir}/scenes/${x}`) + 1000 < age(f.times))) stale.add('scenes');
-  const built = age ? Math.max(has(f.video) ? age(f.video) : 0, has(f.draft) ? age(f.draft) : 0) : 0;
-  if (age && built && rendered.some((x) => age(`${f.dir}/scenes/${x}`) > built + 1000)) stale.add('build');
   let now = false;
   return CHAT_STEPS.filter((s) => s.id !== 'scenes' || opts?.scenes || !!sty.scenes || !!fmt.scenes).map((s) => {
     const allImgs = imgs.length > 0 && imgs.every((i) => has(`${f.dir}/${i}`));
     // Images: every one painted, then the owner looked through them on the board and said they are good.
     const done = skipped(s.id) ? true
       : s.id === 'images' ? allScenes || (allImgs && !!picks.images)
-      : s.id === 'review' ? !!picks.review
+      : s.id === 'review' ? !!picks.review && !stale.has('review')
       : s.id === 'audit' ? !!picks.audit || has(f.record)
       : s.id === 'scenes' ? !!picks.scenes && rendered.length === scenes.length && !stale.has('scenes')
       : s.done(f, has) && !stale.has(s.id);
     const uniq = [...new Set(imgs)];
     const detail = skipped(s.id) ? `Not needed: ${skipper}`
-      : stale.has(s.id) ? (s.id === 'voice' ? 'The script changed: make the voice again' : s.id === 'build' ? 'Changed since the last build: build again' : s.id === 'scenes' ? 'The voice changed: render the scenes again' : 'The story changed: redo the shots')
+      : stale.has(s.id) ? fresh.get(s.id)!.why
       : s.id === 'scenes' ? (scenes.length ? `${rendered.length} of ${scenes.length} scene${scenes.length === 1 ? '' : 's'} rendered` : picks.scenes ? picks.scenes.title : 'Optional: shots in 3D')
       : s.id === 'images' ? (allScenes ? 'Not needed: every shot is a scene' : allImgs ? `${uniq.length} image${uniq.length === 1 ? '' : 's'}${picks.images ? ', approved' : ': review them'}` : uniq.length ? `${uniq.filter((i) => has(`${f.dir}/${i}`)).length} of ${uniq.length} images` : undefined) : s.detail(f, read);
     // A step this video skips waits for its turn like the others: a tick on it before the story exists reads as a mistake.
@@ -180,7 +151,7 @@ export const stepViews = (f: ExplainerFiles, has: Has, read: Read, age?: Age, op
     const skip = skipped(s.id) || (s.id === 'images' && allScenes);
     // A code-drawn style (comic) draws its scenes flat: only a channel's own 3D shots are "3D".
     const name = s.id === 'scenes' && (sty.scenes || fmt.scenes) ? 'Scenes' : s.name;
-    return {id: s.id, name, kind: s.kind, state, from: STEP_FROM[s.id] ?? [], ...(detail ? {detail} : {}), ...(stale.has(s.id) ? {stale: true} : {}), ...(skip ? {skip} : {})};
+    return {id: s.id, name, kind: s.kind, state, from: STEP_FROM[s.id] ?? [], ...(detail ? {detail} : {}), ...(stale.has(s.id) ? {stale: true} : !skip && fresh.has(s.id) ? {check: fresh.get(s.id)!.why} : {}), ...(skip ? {skip} : {})};
   });
 };
 
