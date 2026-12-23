@@ -1026,13 +1026,13 @@ describe('vp studio e2e', {skip}, () => {
         await dlg.waitFor({state: 'detached'});
       } finally { writeFileSync(pf, before); await page.reload(); }
     });
-    it('rail: 13 steps with states from the files; the waiting step has the red dot; "You pick"/"Auto" labels', async () => {
+    it('rail: 14 steps with states from the files; the waiting step has the red dot; "You pick"/"Auto" labels', async () => {
       await page.goto(`${A.url}/#/${CH}/${SLUG}`);
       await page.locator('.rail .step').first().waitFor();
       const steps = page.locator('.rail .step');
-      assert.equal(await steps.count(), 13);
+      assert.equal(await steps.count(), 14);
       const api_ = await video();
-      for (let i = 0; i < 13; i++) assert.match(await steps.nth(i).getAttribute('class'), new RegExp(`\\b${api_.steps[i].state}\\b`));
+      for (let i = 0; i < 14; i++) assert.match(await steps.nth(i).getAttribute('class'), new RegExp(`\\b${api_.steps[i].state}\\b`));
       const pub = steps.filter({hasText: 'Publish'});
       assert.equal(await pub.getAttribute('aria-current'), 'step');
       await pub.getByLabel('waiting for you').waitFor();

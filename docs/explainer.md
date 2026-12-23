@@ -10,6 +10,7 @@ in a channel repo.
 | `vp explainer status <slug> [--json]` | which steps are done (the studio's rail) | free |
 | `vp explainer check <slug> [--drafts]` | `shots.json` (or every option in `shots-drafts.json`, before the pick) against its files, cards, library scenes, guest styles, and the format's length, pace, camera and must-haves (advice) | free |
 | `vp explainer check <slug> --story [--drafts]` | `story.md` (or every script in `story-drafts.md`, before the pick): each number against `facts.md`, the opening, the ending, turns, length, words copied from an example video. No model, about a second | free |
+| `vp contest <slug> hook` · `vp contest <slug> title --option ... --option ...` | options judged blind by the critic's model, two at a time in both orders; hooks that break a rule are left out first. Best first, and `hook-contest.json`. It orders, the owner picks: on 30 real pairs it found the stronger opening 22 to 24.5 times, and titles alone did as well | your plan, a minute or two |
 | `vp explainer keep <slug> <step>` | a step marked "look at this" is still fine | free |
 | `vp explainer sample "<text>" --voice <id> --out voice/samples/x.mp3 --confirm` | a voice sample, at most 300 characters (repeat `--voice --out` for more voices) | ElevenLabs credits (refused without `--confirm`) |
 | `vp explainer voice <slug> --voice <id> --confirm` | the whole story read aloud, with each shot's start and end | ElevenLabs credits (refused without `--confirm`) |
@@ -133,6 +134,7 @@ An approval counts for the build it was given on: after another build the Review
 | a `vp explainer` command | `COMMANDS` in `cli/explainer/index.ts` (one file in `cli/explainer/commands/`) | the command line, `--help` |
 | what a late change does | `FRESH_RULES` in `src/explainer/freshness.ts` | the steps on the left, `vp explainer status`, the lead |
 | a check on the story | `STORY_CHECKS` in `src/explainer/story-check.ts` | `vp explainer check --story`, the harness's Story step |
+| a check on a hook | `HOOK_CHECKS` in `src/explainer/story-check.ts` | `vp contest <slug> hook` |
 | a check on the shot list | `SHOT_CHECKS` in `src/explainer/check.ts` | `vp explainer check`, `--drafts`, the build |
 | an upload gate | `UPLOAD_GATES` in `src/explainer/gate.ts` | `vp publish`, the studio's upload button |
 

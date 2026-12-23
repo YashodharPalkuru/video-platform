@@ -6,7 +6,7 @@ export const explainerFiles = (videos: string, out: string, slug: string, lang =
   const v = `${videos}/${slug}`;
   return {
     dir: v,
-    brief: `${v}/brief.md`, facts: `${v}/facts.md`, story: `${v}/story.md`, shots: `${v}/shots.json`,
+    brief: `${v}/brief.md`, facts: `${v}/facts.md`, hook: `${v}/hook.md`, story: `${v}/story.md`, shots: `${v}/shots.json`,
     look: `${v}/look.json`, overlays: `${v}/overlays.py`, images: `${v}/images`, prompts: `${v}/images/prompts.tsv`,
     voice: `${v}/voice/voice.mp3`, alignment: `${v}/voice/alignment.json`, times: `${v}/voice/shot-times.json`, voiceJson: `${v}/voice/voice.json`,
     picks: `${v}/picks.json`, checked: `${v}/checked.json`, scenesMade: `${v}/scenes/made.json`, imagesMade: `${v}/images/made.json`, pack: `${v}/publish/pack.md`, thumbnail: `${v}/publish/thumbnail.png`, record: `${v}/publish/youtube.json`,

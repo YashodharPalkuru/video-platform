@@ -63,6 +63,8 @@ export type FreshRule = {step: string; level: Level; why: string; /** `redo`: th
 /** In rail order: a later rule sees which earlier steps are to be redone. */
 export const FRESH_RULES: FreshRule[] = [
   {step: 'facts', level: 'check', why: 'The topic changed after the facts', when: (v) => v.after(v.f.brief, v.f.facts, 'facts')},
+  {step: 'hook', level: 'check', why: 'The facts changed after the hook', when: (v) => !v.has(v.f.story) && v.after(v.f.facts, v.f.hook, 'hook')},
+  {step: 'story', level: 'check', why: 'The hook changed after the story', when: (v) => v.after(v.f.hook, v.f.story, 'story')},
   {step: 'story', level: 'check', why: 'The facts changed after the story', when: (v) => v.after(v.f.facts, v.f.story, 'story')},
   {step: 'story', level: 'check', why: 'The format changed after the story', when: (v) => v.after(v.f.format, v.f.story, 'story')},
   {step: 'shots', level: 'redo', why: 'The story changed: redo the shots', when: (v) => v.after(v.f.story, v.f.shots)},
