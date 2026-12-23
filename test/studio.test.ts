@@ -12,6 +12,7 @@ import {directorPrompt, parseDirector, pickMessage, safeRel} from '../src/studio
 import {explainerFiles} from '../src/explainer/files';
 import {auditLine, auditorBrief, median, panelScores, sampleEvery, scoresOf} from '../src/explainer/audit';
 import {chatStepOf, downstreamOf, holdAt, jobStep, narrationKey, railLine, STEP_FROM, stepViews, withRunning} from '../src/explainer/progress';
+import {notMadeYet} from '../src/explainer/check';
 import {ShotList, shotProblems} from '../src/explainer/shots';
 import {shotTimes} from '../src/explainer/timing';
 import {safePath, videoTitle} from '../src/studio/channels';
@@ -289,6 +290,9 @@ test('a shot can be a Remotion scene: the id is checked, and an unrendered scene
   assert.equal(ShotList.safeParse({...base, shots: [{id: '1', line: 'a', scene: '../x'}]}).success, false);
   assert.deepEqual(shotProblems(ok.data!, () => false), ['shot 1: scene xor-cases is not rendered yet (vp explainer scenes)']);
   assert.deepEqual(shotProblems(ok.data!, (p) => p === 'scenes/xor-cases'), []);
+  const unwritten = shotProblems(ok.data!, () => false, () => false);
+  assert.match(unwritten[0], /no code in the scenes project names it: write it first/);
+  assert.ok(notMadeYet(unwritten[0]), 'normal before the Scenes step: a pick or the opening does not stop for it');
 });
 
 test('3D step: hidden unless the channel has a Remotion project; done when every scene is rendered and the owner picked; a new voice makes it out of date', () => {

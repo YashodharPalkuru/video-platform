@@ -6,7 +6,7 @@
 import {rmSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {bundle} from '@remotion/bundler';
-import {renderFrames, selectComposition} from '@remotion/renderer';
+import {getCompositions, renderFrames, selectComposition} from '@remotion/renderer';
 import {browserExecutable, chromiumOptions} from './remotion';
 import {makeWebpackOverride} from './webpack-override';
 
@@ -26,6 +26,10 @@ const bundleOf = (proj: string, entry: string) => {
   }
   return bundles.get(k)!;
 };
+
+/** The ids of every scene the project has. */
+export const sceneIds = async (proj: string, entry: string, props: Record<string, unknown>) =>
+  (await getCompositions(await bundleOf(proj, entry), {inputProps: props, browserExecutable, chromiumOptions})).map((c) => c.id);
 
 export const renderSceneSequence = async (o: SceneRender) => {
   const serveUrl = await bundleOf(o.proj, o.entry);
