@@ -1,6 +1,6 @@
 # vp studio end-to-end tests
 
-`studio.e2e.mjs` drives the real `vp studio` server (cli/studio.ts) and the built app (studio-ui/dist) in Chromium.
+`studio.e2e.mjs` drives the real `vp studio` server (cli/studio/) and the built app (studio-ui/dist) in Chromium.
 
 ```sh
 node --test test/e2e/studio.e2e.mjs                 # about 4 minutes

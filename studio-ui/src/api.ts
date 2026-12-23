@@ -1,4 +1,4 @@
-/** Typed client for the vp studio server (cli/studio.ts). Every write sends x-vp-studio, which the server requires. */
+/** Typed client for the vp studio server (cli/studio/). Every write sends x-vp-studio, which the server requires. */
 import type {PanelView} from '../../src/studio/extension';
 import type {Idea, ScoutRun} from '../../src/ideas/ideas';
 import type {AiKeyInfo, ImagesBoard, SeriesSummary, StorageInfo, StyleDetail, StyleSuggestions, ShotStyles, StyleSummary, Template, FormatCard, LibraryView, VideoTemplate, TemplateSummary, VideoName} from '../../src/studio/api-types';

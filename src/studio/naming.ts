@@ -2,7 +2,7 @@
  * A new video's name. Claude reads the owner's first message and proposes a short title; the folder name (slug) comes
  * from that title, not from the raw message ("okay-i-want-to-create-a-series" was the old result). The owner can edit
  * both before the video starts. In a series the slug starts with the series code and episode: ai-e02-what-a-neuron-is.
- * Pure helpers (tested); the Claude call is in cli/studio.ts.
+ * Pure helpers (tested); the Claude call is in cli/studio/routes/new-video.ts.
  */
 export const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,79}$/;
 

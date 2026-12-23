@@ -1,5 +1,5 @@
 /**
- * Shapes the studio server (cli/studio.ts) sends to the app (studio-ui). Browser-safe: types only.
+ * Shapes the studio server (cli/studio/) sends to the app (studio-ui). Browser-safe: types only.
  * The app is chat-first: one Claude session per video does the work; the owner picks at taste steps.
  */
 import type {StepView} from '../explainer/progress';
