@@ -214,13 +214,14 @@
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-21",
+    "at": "2026-12-23",
     "notes": [
       "Kit 0.18.0: real 3D hex island, low sun, soft shadows, fog: growth-on-the-beat, light-as-clock (6 AM to 6 PM), one-among-many, lights-in-the-dark.",
       "Titles drop in letter by letter and read garbled for the first half second; the closing caption in one-among-many is small.",
       "design-studio #147: titles rise word by word and read from the first frames; the closing line is 58 px; one-among-many ends with a ring around our village. Type 7 to 8, composition 8 to 8.5.",
-      "design-studio #165: island-orbit pin labels lift clear of each other as the island turns (Hill was hidden under Forest). Type 8 to 8.5."
+      "design-studio #165: island-orbit pin labels lift clear of each other as the island turns (Hill was hidden under Forest). Type 8 to 8.5.",
+      "Re-review 2026-12-23 on the demo film (built 22 Dec): the island, the temple at noon, the six-lakh field and the village at night hold the 21 Dec areas. Weakest frames: the growth-on-the-beat plane reads flat next to the hex island."
     ]
   },
-  "status": "draft"
+  "status": "ready"
 }
