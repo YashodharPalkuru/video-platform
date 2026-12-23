@@ -50,7 +50,7 @@ const tailOf = (file: string) => {
   } finally { closeSync(fd); }
 };
 /** Steps that keep the processor busy for minutes: at most HEAVY_AT_ONCE run together, the rest wait their turn. */
-const HEAVY = new Set(['build', 'end-card', 'scenes', 'previews', 'shorts', 'sheet']);
+const HEAVY = new Set(['build', 'end-card', 'scenes', 'previews', 'opening', 'shorts', 'sheet']);
 export const isHeavy = (args: string[]) => args[0] === 'explainer' && HEAVY.has(args[1]);
 export const HEAVY_AT_ONCE = Math.max(1, Number(process.env.VP_STUDIO_HEAVY_JOBS) || 2);
 type Start = {channel: string; root: string; ch: Channel; slug: string; label: string; args: string[]};

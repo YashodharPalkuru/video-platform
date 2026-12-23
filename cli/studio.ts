@@ -368,6 +368,8 @@ const tools = new Tools({platform: PLATFORM, onDone: (j, root, ch) => {
       ? 'Let the owner hear it: a show block with the new track (music.json file, as ../../<file>, kind audio), then a pick: keep it, or another track. Wait for their pick.'
       : j.status === 'done' && /^Set up the .* (format|style)$/.test(j.label)
       ? 'Read the video\'s style.md and format.md now and follow them from here on (they win over the general steps where they differ). Then carry on with the next step on the rail.'
+      : j.status === 'done' && j.label === 'Preview the opening'
+      ? 'Look at it yourself first (a few frames: do they match the words, can a phone read them, does something move) and fix what is clearly wrong. Then let the owner see it: a show block with the draft (../../out/<slug>/<lang>/<slug>-<lang>-opening.mp4, kind video), then a pick (step "opening"): go on with the rest (recommended when it is good), or what to change (the look, the pace, the first words). Wait for their pick.'
       : j.status === 'done' && /^Paint (the images|images )/.test(j.label)
       ? 'Look at the new images yourself first; repaint any that is clearly wrong (move it into images/.old/, then a run block images with only that shot). Then say in one or two lines that the images are ready on the Images board (the Images step in the rail: every shot in order with its layers) and wait: the owner approves them there, or asks for changes. Do not build before they approve.'
       : j.status === 'done' && /^Render (3D )?scenes/.test(j.label)
@@ -489,6 +491,7 @@ const runsOf = (slug: string, only?: string, note?: string): Record<RunTool, {la
   shorts: {label: 'Cut the Shorts', args: ['explainer', 'shorts', slug, ...(only ? ['--only', only] : [])]},
   sheet: {label: 'Contact sheet', args: ['explainer', 'sheet', slug]},
   scenes: {label: only ? `Render scenes ${only}` : 'Render scenes', args: ['explainer', 'scenes', slug, ...(only ? ['--only', only] : [])]},
+  opening: {label: 'Preview the opening', args: ['explainer', 'opening', slug]},
   'end-card': {label: 'Add the end card', args: ['explainer', 'end-card', slug]},
   harness: {label: `${only ? only[0].toUpperCase() + only.slice(1) : 'A step'} via the harness`, args: ['harness-step', only ?? '', slug, ...(note ? ['--note', note] : [])]},
 });

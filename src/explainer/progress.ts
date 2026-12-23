@@ -52,7 +52,7 @@ export const jobStep = (label: string): string | undefined =>
   label.match(/^(\w+) via the harness$/)?.[1].toLowerCase()
   ?? (/^Build (the video|a draft)|^Contact sheet/.test(label) ? 'build'
   : /^Render (3D )?scenes/.test(label) ? 'scenes'
-  : /^(Paint (the )?images|Repaint |Shot previews)/.test(label) ? 'images'
+  : /^(Paint (the )?images|Repaint |Shot previews|Preview the opening)/.test(label) ? 'images'
   : /^Full voice/.test(label) ? 'voice'
   : /^Make music/.test(label) ? 'music'
   : /^Audit round/.test(label) ? 'audit'

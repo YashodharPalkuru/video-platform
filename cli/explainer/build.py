@@ -2,7 +2,7 @@
 
 Called by `vp explainer build|sheet|shorts` (cli/explainer.ts), never by hand. Needs Pillow and ffmpeg.
 
-  build.py build  --dir VIDEO_DIR --out OUT.mp4 [--draft] [--music F] [--whoosh F] [--srt OUT.srt] [--end-card S]
+  build.py build  --dir VIDEO_DIR --out OUT.mp4 [--draft] [--music F] [--whoosh F] [--srt OUT.srt] [--end-card S] [--until SHOT]
   build.py endcard --dir VIDEO_DIR --in BUILT.mp4 --out OUT.mp4 [--music F] [--whoosh F] [--end-card S]
                                                          add the end card to a built video (its frames are reused)
   build.py sheet  --dir VIDEO_DIR --out SHEET.png          16 frames in a 4x4 grid, shot ids on them (a self-check)
@@ -77,6 +77,11 @@ for k, sh in enumerate(shots):
     nxt = str(shots[k + 1]['id']) if k + 1 < len(shots) else None
     end = CUTS.get(nxt, times[nxt][0]) if nxt else times[sid][1] + TAIL
     spans.append((start, end))
+# --until ID: only up to the end of that shot (vp explainer opening); nothing after it has to exist.
+if arg('until'):
+    k = next((i for i, sh in enumerate(shots) if str(sh['id']) == arg('until')), None)
+    if k is None: sys.exit(f"--until {arg('until')}: no such shot")
+    shots, spans = shots[:k + 1], spans[:k + 1]
 BODY = spans[-1][1]
 # The end card: seconds after the last shot for YouTube's end screen (Subscribe and a next video sit on it; YouTube
 # allows 5-20 s). The channel sets the length (explainer.endCard, 0 = none); shots.json `next` is its "Next" line.

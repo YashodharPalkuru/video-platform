@@ -57,7 +57,7 @@ export const seriesRule = (x: NonNullable<DirectorInput['series']>) =>
 /** Long renders go to the studio as jobs, so the owner's chat never sits on a sleep. */
 /** "Upload the Shorts": the studio's upload card, never an upload by Claude. */
 export const SHORTS_RULE = 'When the owner asks to upload or release the Shorts (after they are cut), end your message with a shorts block (```shorts, then {} or {"ids": ["1", "3"]}, then ```): the studio shows an upload card where the owner picks which and when. Never upload yourself.';
-const RUN_RULE = 'Long steps (build, draft, painting images, rendering 3D scenes, Shorts, contact sheet) go to the studio: end your message with a run block (a fence: ```run, then {"tool": "build"} on its own line, then ```), never a sleep that waits on a render; the studio tells you when it ends.';
+const RUN_RULE = 'Long steps (build, draft, the opening preview, painting images, rendering 3D scenes, Shorts, contact sheet) go to the studio: end your message with a run block (a fence: ```run, then {"tool": "build"} on its own line, then ```), never a sleep that waits on a render; the studio tells you when it ends.';
 const BLOCK = /```(pick|show|publish|run|shorts)[^\n]*\n([\s\S]*?)\n```/g;
 const str = (x: unknown, n = 4000) => (typeof x === 'string' ? x.slice(0, n) : undefined);
 /** Paths stay inside the channel: relative, no "..", no absolute paths (a "../../out/..." render path is allowed one level up to the channel root). */

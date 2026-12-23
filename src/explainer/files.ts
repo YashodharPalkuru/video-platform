@@ -12,6 +12,8 @@ export const explainerFiles = (videos: string, out: string, slug: string, lang =
     picks: `${v}/picks.json`, checked: `${v}/checked.json`, scenesMade: `${v}/scenes/made.json`, imagesMade: `${v}/images/made.json`, pack: `${v}/publish/pack.md`, thumbnail: `${v}/publish/thumbnail.png`, record: `${v}/publish/youtube.json`,
     cuts: `${v}/shorts/cuts.json`, music: `${v}/music.json`, auditLoop: `${v}/audit/loop.json`, format: `${v}/format.json`, formatRules: `${v}/format.md`, style: `${v}/style.json`, styleRules: `${v}/style.md`,
     video: `${out}/${slug}/${lang}/${slug}-${lang}.mp4`, draft: `${out}/${slug}/${lang}/${slug}-${lang}-draft.mp4`,
+    /** The first half minute, before the rest is made. */
+    opening: `${out}/${slug}/${lang}/${slug}-${lang}-opening.mp4`,
     qa: `${out}/${slug}/${lang}/qa.json`,
     captions: `${out}/${slug}/${lang}/${slug}-${lang}.srt`, sheet: `${out}/${slug}/${lang}/sheet.png`, previews: `${out}/${slug}/${lang}/previews`,
     /** The video each audit round looked at (kept so the loops can be compared). */
