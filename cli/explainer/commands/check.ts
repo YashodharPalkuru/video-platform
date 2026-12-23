@@ -6,7 +6,7 @@ import {notMadeYet} from '../../../src/explainer/check';
 import {keepStep} from '../../../src/explainer/keep';
 import {ShotList} from '../../../src/explainer/shots';
 import {checkStory, spoken, spokenSeconds, storyOptions} from '../../../src/explainer/story-check';
-import {judgePrompt, rulesFor, storyVerdict} from '../../../src/explainer/story-judge';
+import {agreed, judgePrompt, rulesFor, storyVerdict} from '../../../src/explainer/story-judge';
 import type {Format} from '../../../src/styles/spec';
 import {askerFor} from '../../ask';
 import {storyContext, viewerOf} from '../../story-context';
@@ -14,7 +14,7 @@ import {type Command, die, readJson} from '../command';
 import {check as checkList, sayAdvice} from '../shot-check';
 import type {VideoContext} from '../video';
 
-/** `--judge`: Setup's critic reads each script against the format's story rules. Advice, and it never fails the check. */
+/** `--judge`: Setup's critic reads each script twice against the format's story rules. Advice, and it never fails the check. */
 const judgeStories = async ({f, ch, slug}: VideoContext, all: {title: string; text: string}[], format?: Format) => {
   const md = join(f.dir, 'format.md'), rulesMd = existsSync(md) ? readFileSync(md, 'utf8') : undefined;
   let judge: ReturnType<typeof askerFor>;
@@ -23,7 +23,9 @@ const judgeStories = async ({f, ch, slug}: VideoContext, all: {title: string; te
   const out = await Promise.all(all.map(async (o) => {
     const text = spoken(o.text), rules = rulesFor(rulesMd, spokenSeconds({text, format}));
     const ask = async () => storyVerdict(await judge.ask(judgePrompt(text, rules, viewer), {cwd: empty, timeoutMs: 3 * 60_000}), text, rules);
-    return {title: o.title, verdict: await ask().then((v) => v ?? ask()).catch(() => undefined)};
+    const read = () => ask().then((v) => v ?? ask()).catch(() => undefined);
+    const [a, b] = await Promise.all([read(), read()]);
+    return {title: o.title, verdict: a && b ? agreed(a, b) : undefined};
   }));
   for (const [i, {title, verdict: v}] of out.entries()) {
     const name = `${all.length > 1 ? `option ${i + 1}` : 'story'}${title ? ` (${title})` : ''}`;

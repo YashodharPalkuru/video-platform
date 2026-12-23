@@ -6,7 +6,7 @@ import {chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync} from 'no
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {formatRules, judgePrompt, rulesFor, STORY_RULES, storyVerdict} from '../src/explainer/story-judge';
+import {agreed, formatRules, judgePrompt, rulesFor, STORY_RULES, storyVerdict} from '../src/explainer/story-judge';
 import {renderChannel, writeChannel} from '../src/scaffold/channel';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
@@ -29,6 +29,13 @@ test('a kept rule needs words that are in the script; an answer that skips a rul
   assert.equal(v.leave?.why, 'slow');
   assert.equal(storyVerdict('{"rules": [{"n": 1, "kept": true, "quote": "x"}]}', text, rules), undefined);
   assert.equal(storyVerdict('no idea', text, rules), undefined);
+});
+
+test('a rule is missing only when both readings miss it', () => {
+  const v = (...k: (boolean | undefined)[]) => ({rules: k.map((kept, i) => ({rule: String(i), ...(kept === undefined ? {} : {kept}), ...(kept === false ? {fix: 'do it'} : {})}))});
+  const r = agreed(v(false, false, true, undefined, undefined), v(false, true, false, false, undefined));
+  assert.deepEqual(r.rules.map((x) => x.kept), [false, true, true, false, undefined]);
+  assert.equal(r.rules[3].fix, 'do it');
 });
 
 test('vp explainer check --story --judge: only after the script is clean, blind, and never a failure', {skip: process.platform === 'win32'}, () => {
@@ -58,6 +65,6 @@ else {
   const r = run();
   assert.equal(r.status, 0, r.stderr + r.stdout);
   assert.match(r.stdout, /1 of 2 story rules kept[^\n]*\n {2}missing: Name a person\.\n {4}name who found it/);
-  assert.equal(readFileSync(log, 'utf8'), 'false,false\n');
+  assert.equal(readFileSync(log, 'utf8'), 'false,false\n'.repeat(2), 'read twice');
   assert.equal(JSON.parse(readFileSync(join(dir, 'story-judge.json'), 'utf8')).stories[0].title, 'Sharp');
 });
