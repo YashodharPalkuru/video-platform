@@ -2,7 +2,7 @@
  * vp archive                       this channel's videos: size on this computer, archived or not
  * vp archive <slug> [--to <dir>] [--dry-run]
  *                                  move the video's renders (what git ignores; out/<slug>) to the drive, checked;
- *                                  music and voice stay here and get a copy there. --to defaults to Setup › Storage.
+ *                                  music and voice stay here and get a copy there. --to defaults to Settings › This computer.
  * vp archive restore <slug>        copy the moved files back from the drive (it keeps its copy)
  * See src/archive/archive.ts.
  */
@@ -38,7 +38,7 @@ if (!a || a === 'list') {
   if (argv.includes('--dry-run')) {
     console.log(`${a}: ${p.files.filter((f) => f.move).length} files to move (${gb(p.moveBytes)}), ${p.files.filter((f) => !f.move).length} to copy (${gb(p.copyBytes)})${to ? ` to ${join(to, basename(root), a)}` : ''}`);
   } else {
-    if (!to) die('no archive place yet: pick one in the studio (Setup › Storage) or pass --to <dir>');
+    if (!to) die('no archive place yet: pick one in the studio (Settings › This computer) or pass --to <dir>');
     await archiveVideo({root, paths, channel: basename(root), slug: a, to: to!, log});
   }
 }

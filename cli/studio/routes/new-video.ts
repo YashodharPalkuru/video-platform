@@ -8,16 +8,15 @@ import {platformLibrary} from '../../../src/library/library';
 import {nextEpisode, readSeries, setVideoSeries} from '../../../src/series/series';
 import {namePrompt, readName, SLUG_RE, slugify, uniqueSlug} from '../../../src/studio/naming';
 import {claudeOnce} from '../../../src/studio/onboard';
-import {styleIdOf} from '../../../src/styles/aliases';
-import {choiceProblems, type Choices, choicesFrom, decides} from '../../../src/templates/choices';
-import {readTemplate, useTemplate} from '../../../src/templates/templates';
+import {choiceProblems, choicesFrom} from '../../../src/templates/choices';
+import {channelChoices, layered} from '../../../src/templates/defaults';
+import {readTemplate, startFrom} from '../../../src/templates/templates';
 import type {Ctx} from '../../studio-chat';
 import {claudeRun, LEAD_RE} from '../agents';
 import {HttpError, readBody, send, SLUG} from '../http';
-import {tools} from '../jobs';
 import {chat} from '../lead';
-import {styleSpecs} from '../styles';
 import {applyTemplate} from '../templates';
+import {suggestSetup} from '../video-setup';
 import {PLATFORM, WS_DIR} from '../workspace';
 import type {ChannelRequest, Route} from './table';
 
@@ -53,15 +52,12 @@ export const createVideo = async ({req, res, parts, channel, root, ch}: ChannelR
   const b = await readBody(req);
   const text = String(b.text ?? '').trim().slice(0, 4000);
   if (!text) throw new HttpError(400, 'say what the video should explain');
-  // The style: the owner's pick, else the channel's main one. "suggest" leaves it to the lead, and so does a template (it has its own look).
-  const wanted = typeof b.style === 'string' && b.style ? (b.style === 'suggest' ? undefined : styleIdOf(b.style)) : b.template ? undefined : ch.explainer.style?.main && styleIdOf(ch.explainer.style.main);
-  const styleSpec = wanted ? styleSpecs().get(wanted) : undefined;
-  if (b.style && wanted && !styleSpec?.uses.includes('video')) throw new HttpError(400, styleSpec ? `${styleSpec.title} is made for single shots, not a whole video` : `no style ${wanted}`);
-  const tpl = typeof b.template === 'string' && b.template ? readTemplate(WS_DIR, b.template, PLATFORM) : null;
-  if (b.template && !tpl) throw new HttpError(404, `no template ${b.template}`);
-  // What the owner changed for this one video. The Style pick is one of them when the template decides things.
-  const changed = {...(tpl && decides(tpl.choices) && b.style ? {style: wanted} : {}), ...choicesFrom(b.choices)};
-  const lib = platformLibrary(PLATFORM, root), bad = tpl ? choiceProblems({...tpl.choices, ...changed} as Choices, lib) : [];
+  // What it is made with: the owner's changes, its template (theirs, else the channel's), the channel, the platform.
+  // It never waits for these; the video's Set-up panel shows them and suggests better ones once the topic is read.
+  const lib = platformLibrary(PLATFORM, root), template = typeof b.template === 'string' ? b.template : ch.explainer.defaults?.template ?? '';
+  const start = {...(template ? {template} : {}), platform: PLATFORM, lib, channel: channelChoices(ch.explainer), changes: choicesFrom(b.choices)};
+  if (template && !readTemplate(WS_DIR, template, PLATFORM)) throw new HttpError(b.template ? 404 : 409, `no template ${template}${b.template ? '' : ': pick another in Settings, Video defaults'}`);
+  const bad = choiceProblems(layered({...start, template: template ? readTemplate(WS_DIR, template, PLATFORM)!.choices : undefined}).choices, lib);
   if (bad.length) throw new HttpError(400, bad.join('; '));
   const title = (typeof b.title === 'string' && b.title.trim() ? b.title : text).replace(/\s+/g, ' ').trim().slice(0, 120);
   const sr = typeof b.series === 'string' && b.series ? readSeries(root, b.series) : null;
@@ -72,14 +68,7 @@ export const createVideo = async ({req, res, parts, channel, root, ch}: ChannelR
   if (!SLUG.test(slug)) throw new HttpError(400, 'bad slug');
   const vdir = join(root, ch.paths.videos, slug);
   mkdirSync(vdir, {recursive: true});
-  let decided: Choices = {};
-  if (tpl) {
-    const main = ch.explainer.style?.main && styleIdOf(ch.explainer.style.main);
-    // A host of the channel's own brings its voice; else the channel's narrator.
-    const who = lib.hosts.find((h) => h.id === ('host' in changed ? changed.host : tpl.choices.host)), v = who?.voice ? {id: who.voice, name: who.title} : ch.explainer.voice;
-    const defaults: Choices = {...(main ? {style: main} : {}), ...(v ? {voice: {id: v.id, ...(v.name ? {name: v.name} : {})}} : {})};
-    decided = useTemplate(WS_DIR, tpl.id, vdir, {platform: PLATFORM, lib, defaults, changes: changed}).choices;
-  }
+  const decided = startFrom(WS_DIR, vdir, start).choices;
   if (sr) setVideoSeries(vdir, sr.id, Number.isInteger(b.episode) && (b.episode as number) > 0 ? b.episode as number : nextEpisode(join(root, ch.paths.videos), sr.id));
   const notes = String(b.instructions ?? '').trim().slice(0, 4000);
   if (typeof b.idea === 'string' && b.idea) { try { writeIdeas(root, markStarted(readIdeas(root), b.idea, slug)); } catch { /* the video matters more */ } }
@@ -93,12 +82,9 @@ export const createVideo = async ({req, res, parts, channel, root, ch}: ChannelR
   }
   let first = notes ? `${text}\n\nInstructions for this video: ${notes}` : text;
   if (decided.format || decided.style) {
-    try { applyTemplate(c); } catch (e) { first += `\n\nThe studio could not set up the template (${(e as Error).message}). Do it first: explainer template ${slug} --apply.`; }
-  } else if (styleSpec) {
-    try { tools.start({...c, label: `Set up the ${styleSpec.title} style`, args: ['explainer', 'style', slug, '--use', styleSpec.id]}); first += `\n\nStyle: ${styleSpec.title} (${styleSpec.id}). The studio is setting it up now; do not ask which style.`; }
-    catch { first += `\n\nStyle: ${styleSpec.title} (${styleSpec.id}). Set it up first: explainer style ${slug} --use ${styleSpec.id}.`; }
+    try { applyTemplate(c); } catch (e) { first += `\n\nThe studio could not set up the format and style (${(e as Error).message}). Do it first: explainer template ${slug} --apply.`; }
   }
-  if (b.style === 'suggest' && !decided.style) first += '\n\nStyle: suggest the ones that fit this topic and let me pick.';
+  try { suggestSetup(c); } catch { /* only a suggestion */ }
   try { chat.ask(c, first, undefined, typeof b.tz === 'string' ? b.tz : undefined); }
   catch (e) { chat.note(c, `The lead could not start: ${(e as Error).message}`); return send(res, 200, {ok: true, slug, warning: (e as Error).message}); }
   return send(res, 200, {ok: true, slug});

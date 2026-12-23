@@ -21,7 +21,7 @@ export const workspaceRoutes: Route<Request>[] = [
           try { const ch = loadChannelAt(c.root); return {id: c.id, name: ch.name, handle: ch.handle, videos: listVideos(c.root, ch).map((v) => videoSummary(c.id, c.root, ch, v)).sort((a, b) => b.updated - a.updated)}; }
           catch (e) { return {id: c.id, name: c.id, error: (e as Error).message, videos: []}; }
         }),
-        claude: st.available ? {available: true, version: st.version, auth: st.signedIn ? st.auth : 'not signed in: see Setup', note: st.note} : {available: false, note: 'Claude Code not found: see Setup'},
+        claude: st.available ? {available: true, version: st.version, auth: st.signedIn ? st.auth : 'not signed in: see Settings', note: st.note} : {available: false, note: 'Claude Code not found: see Settings'},
         client: {remote: client.remote, who: client.who, os: process.platform}, build: uiBuild(),
       });
     }

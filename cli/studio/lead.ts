@@ -10,6 +10,7 @@ import {StudioChat} from '../studio-chat';
 import {agentReady, claudeNow} from './agents';
 import {runsOf, tools} from './jobs';
 import {railOf} from './rail';
+import {suggestAfterStory} from './video-setup';
 import {PLATFORM, SYNC, WS_DIR} from './workspace';
 
 const VP = `node "${join(PLATFORM, 'cli', 'vp.mjs')}" --channel .`;
@@ -31,5 +32,5 @@ export const chat = new StudioChat({
   },
   steps: (c) => { try { return railOf(c.root, c.ch, c.slug).map((s) => ({id: s.id, name: s.name, state: s.stale ? 'stale' : s.state})); } catch { return undefined; } },
   onStart: (c) => { void SYNC?.open(c.channel, c.slug); },
-  onEnd: (c) => { void SYNC?.save(c.channel, c.slug, 'claude'); },
+  onEnd: (c) => { void SYNC?.save(c.channel, c.slug, 'claude'); try { suggestAfterStory(c); } catch { /* only a suggestion */ } },
 });

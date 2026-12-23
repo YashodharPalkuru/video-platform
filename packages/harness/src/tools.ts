@@ -48,7 +48,7 @@ export const TOOLS: ToolDef[] = [
     input: {style: z.string().optional(), intent: z.string().optional()}, vp: (a) => ['scenes', 'list', ...(a.style ? [a.style] : []), ...opt('--intent', a.intent)]},
   {name: 'voices_list', risk: 'read', description: 'Narrator voices for a language: the platform catalogue and the channel\'s own. Free.',
     input: {lang: z.string().default('en')}, vp: (a) => ['voices', 'list', '--lang', a.lang]},
-  {name: 'helper', risk: 'read', description: 'Ask the research, story or critic helper (the model Setup names for that job). Prints its answer; with out, also saves it in the video folder.',
+  {name: 'helper', risk: 'read', description: 'Ask the research, story or critic helper (the model Settings names for that job). Prints its answer; with out, also saves it in the video folder.',
     input: {job: z.enum(['research', 'story', 'critic']), slug, ask: z.string().min(3), out: z.enum(['facts-draft.md', 'story-drafts.md']).optional()},
     vp: (a) => ['helper', a.job, a.slug, a.ask, ...opt('--out', a.out)]},
   {name: 'qa', risk: 'read', description: 'Automatic checks of a render: spec, blank or frozen frames, sound, captions, text.',

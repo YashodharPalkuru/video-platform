@@ -15,10 +15,15 @@ In an empty folder, `vp studio` opens on a **New channel** page; the first chann
 
 ## The screens
 
-- **Videos** (start page): "What should the next video explain?", a message box (type or talk), optional
-  instructions for this one video, a few starters (or "Suggest topics for my channel"), and recent videos with
-  "Waiting for you" on the ones that need a pick.
+- **Videos** (home): every video of the channel, in groups: Your turn, In progress, Finished, Dropped. With many videos,
+  a search box and a series filter.
+- **Ideas**: what the daily scout proposes. Start a video from one, talk it through, save it or drop it.
+- **New video**: say what it should explain (type or talk), check the name, start. Nothing about the look is asked here.
 - **A video**: the step rail on the left, the chat in the middle, **Running for you** on the right.
+  - **Set-up**, on top of the rail: what this video is made with (template, format, styles, host, voice, music) and who
+    decided each part: its template, the channel (Settings › Video defaults), the platform, or you. A change stays in
+    this video. The studio also reads the topic, and the story once it is written, and suggests the template, format,
+    style and host that fit it, each with a reason (`vp explainer fit <slug>`, `fit.json`). It never changes one by itself.
   - The rail is read from the files (a step is done when its file exists), so it is true after a restart and for a
     video Claude made outside the app. "You pick" steps stop for you; "Auto" steps Claude does alone. A red dot marks
     the step waiting for you; clicking a step scrolls to its cards.
@@ -27,10 +32,10 @@ In an empty folder, `vp studio` opens on a **New channel** page; the first chann
   - Running for you: what Claude is doing now, the tools the studio runs for you (full voice, builds, uploads) with
     their last log lines and a Stop button, the video with **Comment at this moment** (your next message starts
     with that time, e.g. `[at 0:42] slower here`), the contact sheet, and Draft / Build / Cut Shorts buttons.
-- **Setup**: channels (YouTube account, audience, the channel instructions = its `CLAUDE.md`), models for each
-  role, keys and accounts, what this computer needs, phones and tablets.
-- **Analytics**: views and average watched (from `vp analytics`) beside what each video cost to make (the ledger),
-  and where one video's money went.
+- **Library**: templates, formats, styles, hosts and voices.
+- **YouTube**: what to do now, the numbers, schedule, uploads, playlists and comments.
+- **Settings**: first the channel's (profile, video defaults, instructions, models, spending limits, lessons and
+  requests), then the whole studio's (accounts and keys, this computer, phones and talking).
 
 Light and dark (Monodot, one red signal) with the sun button; the layout folds for tablets (900 px) and phones (600 px).
 
@@ -103,7 +108,7 @@ It installs Homebrew (macOS; it asks for your password), Node.js 22, git and the
 2. **Channels**: clone a channel repo from your GitHub (`gh auth login` once), which also runs its npm install and lists it in `workspace.yaml`.
 3. **Programs**: what the studio needs, with Install for ffmpeg, Python and Claude Code.
 
-Then Start studio, and in the studio's Setup: sign in to Claude, add the ElevenLabs key, connect YouTube.
+Then Start studio, and in the studio's Settings: sign in to Claude, add the ElevenLabs key, connect YouTube.
 
 ## Claude and billing
 
@@ -113,7 +118,7 @@ environment, because in `-p` mode a key in the environment wins over the login. 
 usage limits; the ledger keeps their API-price value, shown in Analytics as "on your Claude plan", never as a bill.
 To bill an API key instead, start the studio with `STUDIO_CLAUDE_API_KEY=1`.
 
-The chat's model is channel.yaml `explainer.chat` (default `opus`, Setup › Models); `STUDIO_CLAUDE_MODEL` forces one.
+The chat's model is channel.yaml `explainer.chat` (default `opus`, Settings › Models); `STUDIO_CLAUDE_MODEL` forces one.
 Helpers Claude starts for research, story and critique use `explainer.research`, `.story`, `.critic` (a Claude model,
 or `codex` / `agy` to run that helper on ChatGPT or Gemini). Images use `explainer.images` (`codex` on your ChatGPT
 plan, or `agy`). The studio finds `claude` on PATH, then `~/.local/bin/claude` (the native installer), or
@@ -124,7 +129,7 @@ search the web and start helpers. It may not commit, push, run anything with `--
 
 ## Phones and tablets
 
-`vp studio --remote` (Tailscale, https, your tailnet login) or `--lan` (same Wi-Fi, paired once by QR code). Setup ›
+`vp studio --remote` (Tailscale, https, your tailnet login) or `--lan` (same Wi-Fi, paired once by QR code). Settings ›
 Phones and tablets shows the address and code. See [devices.md](devices.md).
 
 ## Choosing the voice
@@ -142,7 +147,7 @@ Claude offers five more. Only the full voice, made when you pick, uses credits. 
 want it to do for them. Claude drafts the name, handle, audience and first instructions in about 10 seconds; you change
 anything, optionally add links to example videos, and make the channel. Your words are kept as `brief.md`.
 
-**Setup › Learn from example videos:** paste a link to a video whose style you like, or upload a video file from this computer or your phone. For a link the studio downloads it (`yt-dlp`, 720p at
+**Settings › Instructions › Learn from example videos:** paste a link to a video whose style you like, or upload a video file from this computer or your phone. For a link the studio downloads it (`yt-dlp`, 720p at
 most), makes contact sheets, takes the transcript from its captions or Whisper, and Claude writes
 `style/<id>/style.md`: structure and hook, script and voice, look, sound, what to borrow and what never to copy. The
 downloaded video is deleted afterwards. **Read my YouTube channel** (once YouTube is connected) saves your channel's
@@ -159,7 +164,7 @@ edit first.
 
 The speech-to-text is our own, not the browser's: the browser only records the mic, and the studio computer turns the
 recording into text with OpenAI's Whisper model (large-v3-turbo) running in whisper.cpp. No audio goes to Google or
-Apple. One-time setup on the studio computer (Setup lists it as "Dictation"):
+Apple. One-time setup on the studio computer (Settings › This computer lists it as "Dictation"):
 
 ```
 brew install whisper-cpp      # Windows: whisper.cpp release zip, whisper-cli.exe on PATH
@@ -169,7 +174,7 @@ vp dictation test clip.m4a    # optional: transcribe a file the way the studio d
 
 Recording needs a secure page (https, or the studio computer itself). Over the plain-http Wi-Fi link the mic explains
 how to use the phone keyboard's mic instead; through Tailscale (`--remote`, https) it works. The language (English,
-Hindi, Telugu, or detect) is set in Setup › Talk instead of type.
+Hindi, Telugu, or detect) is set in Settings › Phones and talking.
 
 ## Module panels
 

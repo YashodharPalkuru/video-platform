@@ -31,7 +31,7 @@ Channel files: `playbook/performance/benchmarks.md` (reference channels' public 
 | Retention curve | no | yes | Analytics API `audienceWatchRatio`, `relativeRetentionPerformance` |
 | Traffic sources | no | yes | Analytics API `insightTrafficSourceType` |
 
-Default: **Studio export** (the owner downloads CSVs into `videos/<slug>/inputs/`). API path: if the owner has signed in (`vp youtube status` shows analytics yes), run `vp analytics <slug>`: it writes `videos/<slug>/performance/d<N>-<lang>.{json,md}` (metrics, retention, drops mapped to scenes, traffic) and updates `performance/history.csv`. Impressions and CTR still come from the Studio export. Setup is the owner's (docs/youtube.md in the platform): **never sign in or create a Google Cloud project yourself**. Tokens never go in the repo.
+Default: **Studio export** (the owner downloads CSVs into `videos/<slug>/inputs/`). API path: if the owner has signed in (`vp youtube status` shows analytics yes), run `vp analytics <slug>`: it writes `videos/<slug>/performance/d<N>-<lang>.{json,md}` (metrics, retention, drops mapped to scenes, traffic) and updates `performance/history.csv`. Impressions and CTR still come from the Studio export. Settings is the owner's (docs/youtube.md in the platform): **never sign in or create a Google Cloud project yourself**. Tokens never go in the repo.
 
 ## Steps (modes B-D)
 

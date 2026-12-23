@@ -95,12 +95,23 @@ test('server: a new video takes the channel\'s style or the one picked; shot sty
       return existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')).id : undefined;
     };
     assert.equal((await call('POST', `${ch}/videos`, {text: 'one', slug: 'one'})).status, 200);
-    assert.equal((await call('POST', `${ch}/videos`, {text: 'two', slug: 'two', style: 'line-art'})).status, 200);
-    assert.equal((await call('POST', `${ch}/videos`, {text: 'three', slug: 'three', style: 'suggest'})).status, 200);
-    assert.equal((await call('POST', `${ch}/videos`, {text: 'four', slug: 'four', style: 'nope'})).status, 400);
+    assert.equal((await call('POST', `${ch}/videos`, {text: 'two', slug: 'two', choices: {style: 'line-art'}})).status, 200);
+    assert.equal((await call('POST', `${ch}/videos`, {text: 'three', slug: 'three', choices: {style: null}})).status, 200);
+    assert.equal((await call('POST', `${ch}/videos`, {text: 'four', slug: 'four', choices: {style: 'nope'}})).status, 400);
     assert.ok(!existsSync(join(ws, 'stylelab/videos/four')), 'a refused style leaves no folder');
     assert.deepEqual(await Promise.all([styleOf('one'), styleOf('two')]), ['painted', 'line-art']);
     assert.ok(!existsSync(join(ws, 'stylelab/videos/three/style.json')), 'the lead suggests');
+
+    assert.equal((await call('PUT', `${ch}/models`, {...models, defaults: {host: 'nope'}})).status, 400);
+    assert.deepEqual((await call('PUT', `${ch}/models`, {...models, defaults: {template: 'falling-giant'}})).body.models.defaults, {template: 'falling-giant'});
+    assert.equal((await call('POST', `${ch}/videos`, {text: 'five', slug: 'five'})).status, 200);
+    const five = (await call('GET', `${ch}/videos/five/setup`)).body;
+    assert.deepEqual([five.template.id, five.choices.style, five.from.style], ['falling-giant', 'chart-story', 'template']);
+    const change = async (body: unknown) => { let r = await call('PUT', `${ch}/videos/five/setup`, body); for (let i = 0; i < 80 && r.status === 409; i++) { await new Promise((x) => setTimeout(x, 250)); r = await call('PUT', `${ch}/videos/five/setup`, body); } return r; };
+    const back = (await change({template: null})).body;
+    assert.deepEqual([back.template, back.choices.style, back.from.style, back.from.format], [undefined, 'painted', 'channel', 'platform']);
+    assert.equal((await change({choices: {style: 'line-art'}})).body.from.style, 'you');
+    assert.equal((await call('PUT', `${ch}/videos/five/setup`, {})).status, 400);
 
     const v = `${ch}/videos/one/shot-styles`, file = join(ws, 'stylelab/videos/one/shots.json');
     assert.equal((await call('GET', v)).status, 409, 'no shots yet');

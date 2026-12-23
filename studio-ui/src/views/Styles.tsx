@@ -8,7 +8,7 @@ import type {StyleDetail, StyleSuggestions, StyleSummary} from '../../../src/stu
 import {api} from '../api';
 import {errText, useStudio} from '../App';
 import {href} from '../route';
-import {LibraryTabs} from './Library';
+import {LibraryHead} from './Library';
 import {Markdown} from '../parts/Markdown';
 
 /** Shelf headings, in gallery order (STYLE_FAMILIES in src/styles/intents.ts). */
@@ -42,11 +42,7 @@ export function Styles({id}: {id?: string}) {
   return (
     <main className="page wide">
       {id ? <StyleView id={id} /> : (<>
-        <LibraryTabs on="styles" />
-        <div style={{display: 'flex', flexDirection: 'column', gap: 8}}>
-          <h1>Styles</h1>
-          <p className="muted" style={{margin: 0, maxWidth: 680}}>A style is how a video looks, moves and sounds. One style carries the whole video; a few shots can borrow another style as a guest scene, and title styles make openers and chapter cards.</p>
-        </div>
+        <LibraryHead on="styles" about="A style is how a video looks, moves and sounds. One carries the whole video; a few shots can borrow another." />
         <form className="sty-ask" onSubmit={(e) => { e.preventDefault(); void ask(); }}>
           <label htmlFor="sty-topic"><b>What's your video about?</b></label>
           <div className="row" style={{gap: 8, flexWrap: 'wrap'}}>
@@ -101,7 +97,7 @@ function Preview({s, big}: {s: StyleSummary; big?: boolean}) {
 /** The auditor's score (vp styles audit): green from 9, amber from 7, red below. */
 const band = (n: number) => (n >= 9 ? 'good' : n >= 7 ? 'fair' : 'low');
 const Score = ({s}: {s: StyleSummary}) => s.audit ? (
-  <span className={`sty-chip sty-score ${band(s.audit.score)}`} title={`Audit ${s.audit.score}/10 (look ${s.audit.look ?? 'not reviewed'}${s.audit.files !== undefined ? `, files ${s.audit.files}` : ''})${s.audit.top ? `. First fix: ${s.audit.top}` : ': nothing to fix'}`}>Audit {s.audit.score.toFixed(1)}</span>
+  <span className={`sty-chip sty-score ${band(s.audit.score)}`} title={`Audit ${s.audit.score}/10 (look ${s.audit.look ?? 'not reviewed'}${s.audit.files !== undefined ? `, files ${s.audit.files}` : ''})${s.audit.top ? `. First fix: ${s.audit.top}` : ': nothing to fix'}`}>Quality {s.audit.score.toFixed(1)}</span>
 ) : null;
 
 const Chips = ({s}: {s: StyleSummary}) => (

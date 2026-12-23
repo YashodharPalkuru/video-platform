@@ -1,4 +1,4 @@
-/** Setup › Storage: where finished videos' renders go (a drive), and each video's share of this computer's disk.
+/** Settings › This computer: where finished videos' renders go (a drive), and each video's share of this computer's disk.
  *  Archive moves what can be made again (checked copies); music and voice stay here and get a copy there. */
 import {useCallback, useEffect, useState} from 'react';
 import type {StorageInfo} from '../../../src/studio/api-types';
@@ -23,6 +23,7 @@ export function Storage() {
     if (!restore && !confirm(`Move the renders of "${title}" to the drive? Music and voice stay here. Every file is checked before it is removed from this computer.`)) return;
     try { await api.archive(channel, slug, restore); toast(restore ? 'Bringing it back: see the video\'s Running for you' : 'Archiving: see the video\'s Running for you'); void load(); } catch (e) { toast(errText(e), true); }
   };
+  const big = (st?.videos ?? []).filter((v) => v.job || v.archived || v.here > 50e6);
   const a = st?.archive;
   const total = st?.videos.reduce((n, v) => n + v.here, 0) ?? 0;
   return (
@@ -49,7 +50,7 @@ export function Storage() {
           </label>
         ) : null}
         <div className="recent" style={{paddingTop: 4}}>
-          {st.videos.map((v) => (
+          {big.map((v) => (
             <div key={`${v.channel}/${v.slug}`} className="kv" style={{padding: '10px 0', borderBottom: '1px solid var(--line)'}}>
               <span style={{display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0}}>
                 <a href={href({channel: v.channel, slug: v.slug})}>{v.title}</a>
@@ -58,9 +59,10 @@ export function Storage() {
               {v.job ? <span className="muted"><span className="dot live" /> {v.job}…</span>
                 : v.archived && !v.here ? <button className="btn sm" disabled={remote} onClick={() => void act(v.channel, v.slug, true, v.title)}>Bring back</button>
                 : v.here > 50e6 ? <button className="btn sm" disabled={remote || !a?.present || v.busy} title={v.busy ? 'Claude is working on it' : !a ? 'Pick where archives go first' : undefined} onClick={() => void act(v.channel, v.slug, false, v.title)}>Archive {size(v.here)}</button>
-                : <span className="muted" style={{fontSize: 13}}>Nothing big</span>}
+                : null}
             </div>
           ))}
+          {big.length < st.videos.length ? <p className="muted" style={{margin: '10px 0 0', fontSize: 13}}>{big.length ? `The other ${st.videos.length - big.length} videos have` : 'No video has'} {big.length ? 'nothing' : 'anything'} big here.</p> : null}
         </div>
       </>)}
     </section>

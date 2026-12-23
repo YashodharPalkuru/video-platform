@@ -1,4 +1,4 @@
-/** Setup › Storage: how much each video takes, and moving finished ones to a drive. */
+/** Settings › This computer: how much each video takes, and moving finished ones to a drive. */
 import {existsSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {archiveNote, drives, freeSpace, planArchive} from '../../src/archive/archive';
@@ -13,7 +13,7 @@ import {RAIL_SNAP, railOf} from './rail';
 import {videoSummary} from './video';
 import {channels, WS_DIR} from './workspace';
 
-/** Setup › Storage. Sizes walk each video folder (a few hundred ms for 40k frames), so only on this request. */
+/** Settings › This computer. Sizes walk each video folder (a few hundred ms for 40k frames), so only on this request. */
 export const storageView = () => {
   const a = readStudioConfig().archive;
   const videos = channels().flatMap((c) => { try { const ch = loadChannelAt(c.root); return listVideos(c.root, ch).map((slug) => {
@@ -30,7 +30,7 @@ export const archiveJob = (channel: string, root: string, ch: Channel, slug: str
   if (chat.busy(c)) throw new HttpError(409, 'The lead is working on this video: archive it when that is done');
   const other = tools.list(root, ch, slug).find((j) => j.status === 'running' || j.status === 'queued');
   if (other) throw new HttpError(409, `wait until "${other.label}" finishes`);
-  if (!restore && !readStudioConfig().archive) throw new HttpError(400, 'pick where archives go first: Setup › Storage');
+  if (!restore && !readStudioConfig().archive) throw new HttpError(400, 'pick where archives go first: Settings › This computer');
   if (!restore) writeFileSync(join(root, ch.paths.videos, slug, RAIL_SNAP), `${JSON.stringify({at: new Date().toISOString(), steps: railOf(root, ch, slug)}, null, 1)}\n`);
   return tools.start({channel, root, ch, slug, label: restore ? 'Bring back from the drive' : 'Archive to the drive', args: restore ? ['archive', 'restore', slug] : ['archive', slug]});
 };

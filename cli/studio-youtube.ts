@@ -89,8 +89,8 @@ export const youtubeRoutes = (d: YtDeps) => {
   const {HttpError, send, readBody} = d;
   const api = (ch: Channel, p: 'publish' | 'analytics' = 'publish') => (d.api ?? apiFor)(ch, p);
   const need = (ch: Channel) => {
-    try { loadClient(); } catch { throw new HttpError(409, 'YouTube is not connected yet: open Setup › YouTube account.'); }
-    if (!loadToken(accountFor(ch))) throw new HttpError(409, 'YouTube is not connected yet: open Setup › YouTube account and sign in.');
+    try { loadClient(); } catch { throw new HttpError(409, 'YouTube is not connected yet: open Settings › Profile.'); }
+    if (!loadToken(accountFor(ch))) throw new HttpError(409, 'YouTube is not connected yet: open Settings › Profile and sign in.');
   };
   const budget = (ch: Channel, units: number) => { const p = quotaProblem(readQuota(accountFor(ch)), units); if (p) throw new HttpError(429, p); };
   const fail = (e: unknown): never => { throw e instanceof HttpError ? e : new HttpError(502, (e as Error).message); };

@@ -44,7 +44,7 @@ export function InboxCards({channel, items, onChange}: {channel: string; items: 
   ))}</>);
 }
 
-/** Channel settings: everything that waits, and the lessons every video reads. */
+/** Settings › Lessons and requests: everything that waits, and the lessons every video reads. */
 export function InboxPanel({channel}: {channel: string}) {
   const {toast} = useStudio();
   const {box, setBox, load} = useInbox(channel, undefined, true);

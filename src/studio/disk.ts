@@ -69,7 +69,7 @@ export const checkSpace = (root: string, vdir: string, args: string[]) => {
   const s = freeSpace(root);
   if (!s) return;
   if (s.free - need.bytes < RESERVE) {
-    throw new Error(`Not enough space on this computer: ${need.what} needs about ${gb(need.bytes)}, and only ${gb(s.free)} is free (the studio keeps ${gb(RESERVE)} spare). Move a finished video to the drive in Setup › Storage, or free some space, then try again.`);
+    throw new Error(`Not enough space on this computer: ${need.what} needs about ${gb(need.bytes)}, and only ${gb(s.free)} is free (the studio keeps ${gb(RESERVE)} spare). Move a finished video to the drive in Settings › This computer, or free some space, then try again.`);
   }
 };
 

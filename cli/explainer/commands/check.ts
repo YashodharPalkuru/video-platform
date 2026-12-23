@@ -14,7 +14,7 @@ import {type Command, die, readJson} from '../command';
 import {check as checkList, sayAdvice} from '../shot-check';
 import type {VideoContext} from '../video';
 
-/** `--judge`: Setup's critic reads each script twice against the format's story rules. Advice, and it never fails the check. */
+/** `--judge`: Settings' critic reads each script twice against the format's story rules. Advice, and it never fails the check. */
 const judgeStories = async ({f, ch, slug}: VideoContext, all: {title: string; text: string}[], format?: Format) => {
   const md = join(f.dir, 'format.md'), rulesMd = existsSync(md) ? readFileSync(md, 'utf8') : undefined;
   let judge: ReturnType<typeof askerFor>;

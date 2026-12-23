@@ -49,7 +49,7 @@ export const audit: Command = {
     }
     console.log(`${count} frames (one every ${every} s), ${sheets.length} sheets -> ${dir}`);
     const narration = s.shots.map((x) => x.line.trim()).join(' ');
-    // The auditors run on Setup's critic agent. On Claude: the model Setup names, with ffmpeg for extra frames.
+    // The auditors run on Settings' critic agent. On Claude: the model Settings names, with ffmpeg for extra frames.
     const critic = (ch as {explainer?: {critic?: string}}).explainer?.critic, {agent: on, model: criticModel} = parseModelRef(critic);
     const bin = agentBin('claude', resolve('..'));
     const targets = loadFormats(platformRoot()).find((x) => x.id === idOf(f.format))?.spec.audit ?? {};

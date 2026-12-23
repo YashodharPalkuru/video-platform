@@ -8,7 +8,7 @@ import {WS_DIR} from './workspace';
 export let MODE: RemoteMode = {kind: 'local'};
 let TS: TailscaleInfo | null = null;
 
-/** What Setup > Phones and tablets shows. `remote`: asked from a phone, so no pairing secret in the answer. */
+/** What Settings > Phones and talking shows. `remote`: asked from a phone, so no pairing secret in the answer. */
 export const remoteView = (remote: boolean) => {
   const qr = (u: string) => renderSVG(u, {border: 2, pixelSize: 6});
   if (MODE.kind === 'tailscale') {
@@ -43,7 +43,7 @@ export const setupRemote = (port: number) => {
     const ips = lanAddresses();
     if (!ips.length) { console.log('  --lan: no Wi-Fi/Ethernet address found'); return; }
     console.log(`  Wi-Fi     http://${ips[0]}:${port}  (plain http: use on a network you trust; Tailscale (--remote) is safer)`);
-    console.log('            pair a phone: scan this code (or open Setup > Phones and tablets on this computer)');
+    console.log('            pair a phone: scan this code (or open Settings > Phones and talking on this computer)');
     showQr(`http://${ips[0]}:${port}/pair?code=${MODE.token}`);
   }
 };

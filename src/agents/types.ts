@@ -69,7 +69,7 @@ export type Adapter = {
   reportsCost: boolean;
   /** How the step's skill reaches the agent: by name (plugin loaded) or by path (the prompt names SKILL.md). */
   skills: 'plugin' | 'path';
-  /** Sign-in command shown by Setup. */
+  /** Sign-in command shown by Settings. */
   login: string;
   /** Command that prints sign-in state, and how to read it. Undefined: version check only. */
   authStatus?: {args: string[]; signedOut: RegExp};

@@ -1,4 +1,4 @@
-/** Setup: do Story and Shots still come out as good as last time? Fixed topics, the channel's lead, scored by its critic. */
+/** Settings › Models: do Story and Shots still come out as good as last time? Fixed topics, the channel's lead, scored by its critic. */
 import {useCallback, useEffect, useState} from 'react';
 import type {HarnessSettings, QualityCheck as Suite} from '../../../src/studio/api-types';
 import {api} from '../api';

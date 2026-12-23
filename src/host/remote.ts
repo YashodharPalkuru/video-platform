@@ -56,7 +56,7 @@ export const checkAccess = (r: AccessRequest, mode: RemoteMode): Access => {
   if (mode.kind === 'lan') {
     const c = readCookie(r.cookie);
     if (c && sameSecret(c, mode.token)) return {ok: true, remote: true};
-    return {ok: false, code: 401, error: 'This device is not paired: scan the QR code on the studio computer (Setup > Phones and tablets)'};
+    return {ok: false, code: 401, error: 'This device is not paired: scan the QR code on the studio computer (Settings > Phones and talking)'};
   }
   return {ok: false, code: 403, error: 'bad host'};
 };

@@ -1,7 +1,7 @@
 /**
  * vp contest <slug> hook [--from hook-drafts.md]             every "## <title>" in the file, its words judged
  * vp contest <slug> title --option "..." --option "..."      titles, 2 to 12
- * Blind: the judge (Setup's critic) sees two texts at a time in both orders, no names, outside the channel folder.
+ * Blind: the judge (Settings' critic) sees two texts at a time in both orders, no names, outside the channel folder.
  * Hooks are checked first (src/explainer/story-check.ts HOOK_CHECKS): one that breaks a rule does not play.
  * Prints the options best first and writes videos/<slug>/<kind>-contest.json. It orders; the owner picks.
  */

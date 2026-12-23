@@ -87,8 +87,8 @@ export const choicesFrom = (x: unknown): Partial<Record<ChoiceKey, unknown>> => 
   return out;
 };
 
-/** The channel's styles as this video uses them: a template that decides things names its own guests, none = all. */
+/** The styles this video uses, from its own header (no style there = ask, no guests = all); without one, the channel's. */
 export const stylesFor = (channel: {main?: string; guests: string[]} | undefined, template: string | undefined) => {
   const c = template === undefined ? {} : readChoices(template);
-  return decides(c) ? {main: c.style ?? channel?.main, guests: c.guests ?? []} : channel;
+  return decides(c) ? {main: c.style, guests: c.guests ?? []} : channel;
 };

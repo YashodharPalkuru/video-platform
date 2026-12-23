@@ -25,14 +25,14 @@ channel a name, what it explains and for whom. The studio makes the folder, and 
 
 ## 3. Setup page: fill in what is missing
 
-Setup › This computer lists every check with the command that fixes it:
+Settings › This computer lists every check with the command that fixes it:
 
 - **ffmpeg** (audio, checks, Shorts): `brew install ffmpeg` / `winget install ffmpeg`
 - **Python 3 + render engine**: `node cli/vp.mjs explainer setup`
 - **Dictation** (the mic, Whisper on this computer): `brew install whisper-cpp`, then `node cli/vp.mjs dictation setup`
 - **Images** (optional): Codex signed in with ChatGPT, or Antigravity signed in with Google
-- **Voice** (optional): an ElevenLabs key in Setup › Keys; without it, drafts use the Mac's free voice
-- **YouTube** (to publish): Setup › YouTube, a one-time Google Cloud client (free, about 10 minutes)
+- **Voice** (optional): an ElevenLabs key in Settings › Accounts and keys; without it, drafts use the Mac's free voice
+- **YouTube** (to publish): Settings › Profile, a one-time Google Cloud client (free, about 10 minutes)
 
 ## 4. Make the first video
 
@@ -41,4 +41,4 @@ story, shots, voice, look, review, publish and Shorts. Paid voice and uploads on
 
 ## 5. Phones (optional)
 
-`node cli/vp.mjs studio --lan` (same Wi-Fi, scan the QR in Setup) or `--remote` (Tailscale, https, the mic works).
+`node cli/vp.mjs studio --lan` (same Wi-Fi, scan the QR in Settings) or `--remote` (Tailscale, https, the mic works).

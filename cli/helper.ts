@@ -1,6 +1,6 @@
 /**
  * vp helper research|story|critic <slug> "<ask>" [--out <file in the video folder>]
- * Runs the job's helper on the agent Setup names for it and prints the answer (src/explainer/helpers.ts).
+ * Runs the job's helper on the agent Settings names for it and prints the answer (src/explainer/helpers.ts).
  */
 import {existsSync, writeFileSync} from 'node:fs';
 import {join, relative, resolve} from 'node:path';

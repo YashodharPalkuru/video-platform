@@ -13,7 +13,7 @@ export const channelYoutubeRoutes: Route<ChannelRequest>[] = [
   {path: 'youtube-login', handle: async ({req, res, channel}) => {
     // YouTube sign-in: Google's page opens in the browser of the studio computer (loopback redirect), so it starts from there.
     if (req.method === 'POST') {
-      try { loadClient(); } catch { throw new HttpError(409, `no Google OAuth client yet: upload it in Setup, or save it as ${clientFile()}`); }
+      try { loadClient(); } catch { throw new HttpError(409, `no Google OAuth client yet: upload it in Settings, or save it as ${clientFile()}`); }
       return send(res, 200, {url: startYoutubeLogin(channel)});
     }
     return false;
@@ -23,7 +23,7 @@ export const channelYoutubeRoutes: Route<ChannelRequest>[] = [
     return false;
   }},
   {path: 'youtube-client', handle: async ({req, res}) => {
-    // The Google OAuth client (Desktop app JSON from the Cloud console), uploaded from Setup on any device.
+    // The Google OAuth client (Desktop app JSON from the Cloud console), uploaded from Settings on any device.
     if (req.method === 'PUT') {
       const raw = String((await readBody(req)).json ?? '');
       if (raw.length > 20_000) throw new HttpError(413, 'that file is too big for an OAuth client');

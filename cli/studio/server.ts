@@ -19,7 +19,7 @@ export const server = createServer(async (req, res) => {
     const access = checkAccess({host: req.headers.host, remoteAddress: peer, tsLogin: typeof tsLogin === 'string' ? tsLogin : undefined, cookie: req.headers.cookie}, MODE);
     if (!access.ok && MODE.kind === 'lan' && req.method === 'GET' && (req.url ?? '').startsWith('/pair?')) {
       const code = new URL(req.url ?? '/', 'http://x').searchParams.get('code');
-      if (!pairOk(code, MODE)) return send(res, 403, '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Not paired</title><p>This pairing code is not valid any more. Scan the QR code again on the studio computer (Setup, Phones and tablets).</p>', 'text/html; charset=utf-8');
+      if (!pairOk(code, MODE)) return send(res, 403, '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Not paired</title><p>This pairing code is not valid any more. Scan the QR code again on the studio computer (Settings, Phones and talking).</p>', 'text/html; charset=utf-8');
       // A page, not a redirect: a phone opens this link from the camera or a chat app (another site), and a SameSite=Strict
       // cookie set on a cross-site redirect is not sent with the redirected request, so the first load read "not paired".
       // Moving on from this page is a same-site navigation, so the cookie goes with it.

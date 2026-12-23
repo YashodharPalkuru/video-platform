@@ -22,6 +22,8 @@ export const runsOf = (slug: string, only?: string, note?: string): Record<RunTo
   harness: {label: `${only ? only[0].toUpperCase() + only.slice(1) : 'A step'} via the harness`, args: ['harness-step', only ?? '', slug, ...(note ? ['--note', note] : [])]},
 });
 
+/** Works out which template and style fit a video (video-setup.ts). Its panel shows the answer, so the chat hears nothing. */
+export const FIT_LABEL = 'Suggest a set-up';
 /** Jobs started from a module panel: when they end Claude gets a note, not a turn (a dry run should not spend plan quota). */
 export const QUIET = new Set<string>();
 export const previewsFor = (c: Ctx, only?: string[]) => { const j = tools.start({...c, label: 'Shot previews', args: ['explainer', 'previews', c.slug, ...(only?.length ? ['--only', only.join(',')] : [])]}); QUIET.add(j.id); return j; };
@@ -44,7 +46,7 @@ export const jobTail = (j: {status: string; log: string[]}) => {
 export const tools = new Tools({platform: PLATFORM, onDone: (j, root, ch) => {
   const id = channels().find((c) => c.root === root)?.id;
   if (id && SYNC) void SYNC.save(id, j.slug === CHANNEL_JOBS ? undefined : j.slug, 'tool');
-  if (!id || j.slug === CHANNEL_JOBS) return;
+  if (!id || j.slug === CHANNEL_JOBS || j.label === FIT_LABEL) return;
   const c: Ctx = {channel: id, root, ch, slug: j.slug};
   if (auditStep(c, j)) return;
   // A repainted image: the stills of the shots that use it are made again for the board.

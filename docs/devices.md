@@ -21,7 +21,7 @@ winget install --id Python.Python.3.12 -e    # optional: framing and pace checks
 irm https://claude.ai/install.ps1 | iex      # Claude Code (native, not WSL), then: claude auth login
 ```
 
-Open a **new** terminal after installing (PATH), then `npx vp studio` in the workspace. Setup in the studio lists
+Open a **new** terminal after installing (PATH), then `npx vp studio` in the workspace. Settings in the studio lists
 anything missing with the exact command.
 
 | Mac thing | Windows equivalent (automatic) |
@@ -52,7 +52,7 @@ Who gets in: Tailscale tells the studio who each visitor is. Only the computer's
 ## Phone or tablet: same Wi-Fi (quick)
 
 `vp studio --lan` listens on your home network. Scan the pairing QR code (printed in the terminal and shown in
-Setup > Phones and tablets on the computer) with the phone camera: the phone is paired for a year.
+Settings > Phones and talking on the computer) with the phone camera: the phone is paired for a year.
 `--new-pairing` unpairs every device. Plain http: anyone on that Wi-Fi can see the traffic, so use it only at home.
 
 ## Install as an app

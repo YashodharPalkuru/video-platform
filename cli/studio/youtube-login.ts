@@ -11,13 +11,13 @@ import {channelById} from './workspace';
 export const needYoutube = (ch: Parameters<typeof accountFor>[0]) => {
   const client = (() => { try { loadClient(); return true; } catch { return false; } })();
   const tok = (() => { try { return loadToken(accountFor(ch)); } catch { return null; } })();
-  if (!client || !tok) throw new HttpError(409, 'YouTube is not connected yet. Open Setup › YouTube, connect your channel once, then press Upload again.');
+  if (!client || !tok) throw new HttpError(409, 'YouTube is not connected yet. Open Settings › Profile, connect your channel once, then press Upload again.');
 };
 
 /**
  * YouTube sign-in that works from a phone too. The redirect is the studio's own loopback address (a Desktop OAuth client
  * allows any 127.0.0.1 port): on the studio computer Google lands on /youtube/callback; on a phone that address fails to
- * load, and the owner pastes it into Setup. Either way the code is exchanged here, with the PKCE verifier kept in memory.
+ * load, and the owner pastes it into Settings. Either way the code is exchanged here, with the PKCE verifier kept in memory.
  */
 const ytLogins = new Map<string, {verifier: string; redirectUri: string; channel: string; at: number}>();
 

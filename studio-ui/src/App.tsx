@@ -1,16 +1,18 @@
-/** The studio shell: header (Videos, Templates, Styles, YouTube, Setup, channel switcher, theme) and the page for the route. */
+/** The studio shell: header (the pages in NAV, channel switcher, theme and power) and the page for the route. */
 import {createContext, useCallback, useContext, useEffect, useState} from 'react';
 import type {WorkspaceInfo} from '../../src/studio/api-types';
 import {api} from './api';
-import {go, href, useRoute} from './route';
+import {go, href, useRoute, type Page} from './route';
 import {Icon} from './icons';
-import {Start} from './views/Start';
+import {Home} from './views/Home';
+import {Ideas} from './views/Ideas';
+import {NewVideo} from './views/NewVideo';
 import {IdeaTalk} from './views/IdeaTalk';
 import {Video} from './views/Video';
-import {ChannelPage, Setup} from './views/Setup';
+import {Settings} from './views/settings/Settings';
 import {YouTubePage} from './views/YouTube';
 import {NewChannel} from './views/NewChannel';
-import {Library} from './parts/Library';
+import {VideoList} from './parts/VideoList';
 import {Templates} from './views/Templates';
 import {LibraryPage} from './views/Library';
 import {Styles} from './views/Styles';
@@ -27,6 +29,15 @@ const MINE = document.querySelector<HTMLScriptElement>('script[src*="assets/inde
 const CH = 'vp-studio-channel';
 const LAUNCHER = 'vp-studio-launcher-path';
 const store = {get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } }};
+
+/** The studio's pages, in the header and in the menu drawer. `on` = the routes that belong to it (no page = videos). */
+const NAV: {name: string; to: (channel?: string) => string; on: (Page | undefined)[]}[] = [
+  {name: 'Videos', to: (channel) => href({channel}), on: [undefined, 'new']},
+  {name: 'Ideas', to: (channel) => href({page: 'ideas', channel}), on: ['ideas', 'idea']},
+  {name: 'Library', to: () => href({page: 'templates'}), on: ['templates', 'styles', 'library']},
+  {name: 'YouTube', to: (channel) => href({page: 'youtube', channel}), on: ['youtube']},
+  {name: 'Settings', to: (channel) => href({page: 'settings', section: 'profile', channel}), on: ['settings']},
+];
 
 /** Below this, the studio warns on every page: a full 1080p render is about 8 GB. */
 const LOW_DISK = 10e9;
@@ -56,7 +67,7 @@ export function App() {
     document.addEventListener('mousedown', off); return () => document.removeEventListener('mousedown', off);
   }, [open]);
   const [title, setTitle] = useState<string | undefined>();
-  // the library drawer (on a video's page and on narrow screens; beside the Videos page on wide ones)
+  // the library drawer (on a video's page, and the whole menu on narrow screens)
   const [lib, setLib] = useState(false);
   // Sticky things (library, steps, side menus, drawers) sit under the header: they read its real height.
   useEffect(() => {
@@ -112,7 +123,10 @@ export function App() {
   const chId = r.channel && chans.some((c) => c.id === r.channel) ? r.channel : chans.find((c) => c.id === store.get(CH))?.id ?? chans[0]?.id;
   useEffect(() => { if (chId) store.set(CH, chId); }, [chId]);
   const ch = chans.find((c) => c.id === chId);
-  const page = r.page ?? 'videos';
+  const page = r.page, inVideo = !page && !!r.slug;
+  const links = (cls?: string, done?: () => void) => NAV.map((n) => <a key={n.name} className={cls} href={n.to(chId)} aria-current={n.on.includes(page) ? 'page' : undefined} onClick={done}>{n.name}</a>);
+  /** Another channel, on the same page: its ideas, its YouTube, its settings; from a video, its videos. */
+  const toChannel = (id: string) => go(page === 'settings' ? {page, section: r.section, channel: id} : page === 'ideas' || page === 'youtube' || page === 'new' ? {page, channel: id, ...(page === 'youtube' ? {slug: r.slug} : {})} : {channel: id});
   const toastFn = useCallback((text: string, e?: boolean) => setToast({text, err: e}), []);
 
   return (
@@ -120,12 +134,12 @@ export function App() {
       <div className="app">
         <header className="top">
           <div className="top-l">
-            {chId ? <button className={`round lib-btn${page === 'videos' ? '' : ' nav-only'}${page === 'videos' && !r.slug ? ' home' : ''}`} onClick={() => setLib(!lib)} aria-expanded={lib} aria-label="Menu and all videos" title="All videos"><Icon name="library" /></button> : null}
+            {chId ? <button className={`round lib-btn${inVideo ? '' : ' nav-only'}`} onClick={() => setLib(!lib)} aria-expanded={lib} aria-label="Menu and videos" title="Menu and videos"><Icon name="library" /></button> : null}
             <a className="brand" href={href({channel: chId})} aria-label="Studio home"><span className="dot" /><b>Studio</b></a>
             {chans.length ? (
               <div className="chip-wrap">
-                <button className="chip" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu" aria-label={`Channel: ${ch?.name ?? 'none'}`}>
-                  <span className="avatar">{(ch?.name ?? '?').charAt(0).toUpperCase()}</span><span className="chip-name">{ch?.name ?? 'Channel'}</span> <Icon name="down" size={14} />
+                <button className="chip" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu">
+                  <span className="sr">Channel</span><span className="avatar" aria-hidden>{(ch?.name ?? '?').charAt(0).toUpperCase()}</span><span className="chip-name">{ch?.name ?? 'Channel'}</span> <Icon name="down" size={14} />
                 </button>
                 {open ? (
                   <div className="menu ch-menu" role="menu" onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
@@ -133,12 +147,12 @@ export function App() {
                     {chans.map((c) => {
                       const waiting = c.videos.filter((x) => x.waiting && !x.dropped).length;
                       return (
-                        <button key={c.id} role="menuitem" className={c.id === chId ? 'on' : ''} onClick={() => { setOpen(false); go({channel: c.id}); }}>
+                        <button key={c.id} role="menuitem" className={c.id === chId ? 'on' : ''} onClick={() => { setOpen(false); toChannel(c.id); }}>
                           {c.name} {c.id === chId ? <Icon name="check" size={14} /> : waiting ? <span className="muted" style={{fontSize: 12}}>{waiting} waiting</span> : null}
                         </button>
                       );
                     })}
-                    <a className="sep" role="menuitem" href={href({page: 'channel', channel: chId})} onClick={() => setOpen(false)}>{ch?.name ?? 'Channel'} settings</a>
+                    <a className="sep" role="menuitem" href={href({page: 'settings', section: 'profile', channel: chId})} onClick={() => setOpen(false)}>{ch?.name ?? 'Channel'} settings</a>
                     <a role="menuitem" href={href({page: 'new-channel'})} onClick={() => setOpen(false)}><Icon name="plus" size={14} /> New channel</a>
                     {spaces && spaces.workspaces.length > 1 && !ws?.client?.remote ? (<>
                       <div className="mono sm sep" style={{cursor: 'default'}}>Workspace</div>
@@ -152,24 +166,18 @@ export function App() {
                 ) : null}
               </div>
             ) : null}
-            <nav className="nav" aria-label="Studio">
-              <a className="mono" href={href({channel: chId})} aria-current={page === 'videos' || page === 'idea' ? 'page' : undefined}>Videos</a>
-              <a className="mono" href={href({page: 'templates'})} aria-current={page === 'templates' ? 'page' : undefined}>Templates</a>
-              <a className="mono" href={href({page: 'styles'})} aria-current={page === 'styles' || page === 'library' ? 'page' : undefined}>Library</a>
-              <a className="mono" href={href({page: 'youtube', channel: chId})} aria-current={page === 'youtube' || page === 'analytics' ? 'page' : undefined}>YouTube</a>
-              <a className="mono" href={href({page: 'setup', channel: chId})} aria-current={page === 'setup' ? 'page' : undefined}>Setup</a>
-            </nav>
+            <nav className="nav" aria-label="Studio">{links('mono')}</nav>
           </div>
-          {r.slug && !r.page && title ? <span className="top-title">{title}</span> : null}
+          {inVideo && title ? <span className="top-title">{title}</span> : null}
           <div className="top-r">
-            {r.slug && !r.page ? <div id="top-actions" className="top-actions" /> : null}
-            {r.slug && !r.page ? null : (() => {
+            {inVideo ? <div id="top-actions" className="top-actions" /> : null}
+            {inVideo ? null : (() => {
               // Background work on any video (an archive, a render, Claude): shown on every page, not only on that video's.
               const busy = chans.flatMap((c) => c.videos.filter((v) => v.busy && !v.dropped).map((v) => ({c: c.id, v})));
               return busy.length ? <a className="pill-btn busy" href={href({channel: busy[0].c, slug: busy[0].v.slug})} title={busy.map((b) => `${b.v.job ?? 'Working'}: ${b.v.title}`).join('\n')}>
                 <span className="dot live" /><span className="lbl">{busy[0].v.job ?? 'Working'}{busy.length > 1 ? ` +${busy.length - 1}` : ''}</span></a> : null;
             })()}
-            <button className="round more" onClick={openPower} aria-expanded={!!power} aria-haspopup="menu" aria-label="Studio: theme, restart or stop" title="Theme, restart or stop the studio"><Icon name="gear" /></button>
+            <button className="round more" onClick={openPower} aria-expanded={!!power} aria-haspopup="menu" aria-label="Studio: theme, restart or stop" title="Theme, restart or stop the studio"><Icon name="power" size={18} /></button>
             {power ? (
               <div className="menu power-menu" role="menu" onKeyDown={(e) => e.key === 'Escape' && setPower(null)}>
                 <div className="mono sm" style={{cursor: 'default', flexDirection: 'column', alignItems: 'flex-start', gap: 4}}>
@@ -185,33 +193,27 @@ export function App() {
             ) : null}
           </div>
         </header>
-        {ws?.disk && ws.disk.free < LOW_DISK && !err ? <div className="offline" role="alert"><span className="dot" />Only {(ws.disk.free / 1e9).toFixed(1)} GB left on this computer. Renders stop when it fills. <a href={href({page: 'setup', channel: chId})}>Free space in Setup › Storage</a></div> : null}
+        {ws?.disk && ws.disk.free < LOW_DISK && !err ? <div className="offline" role="alert"><span className="dot" />Only {(ws.disk.free / 1e9).toFixed(1)} GB left on this computer. Renders stop when it fills. <a href={href({page: 'settings', section: 'computer', channel: chId})}>Free some space</a></div> : null}
         {ws?.build && !err && MINE && ws.build !== MINE ? <div className="offline" role="status"><span className="dot" />The studio was updated. This page is the old version. <button className="btn sm" onClick={() => location.reload()}>Reload</button></div> : null}
         {err && ws ? <div className="offline" role="alert"><span className="dot" />{downText} {startBtn ?? (going && going !== 'stop' ? null : <>Start it again with <code>vp studio</code>.</>)}</div> : null}
         {err && !ws ? <div className="page"><h1>{going === 'stop' ? 'The studio is stopped' : 'The studio server is not answering'}</h1>{startBtn ? <p>{startBtn}</p> : <p className="muted">{err === 'stopped' ? '' : `${err}. `}Start it again with <code>vp studio</code>.</p>}</div>
           : !ws ? <div className="empty">Loading…</div>
-          : page === 'idea' ? (chId && r.slug ? <IdeaTalk channel={chId} id={r.slug} /> : <NoChannel />)
-          : page === 'setup' ? <Setup channel={chId} />
-          : page === 'channel' ? <ChannelPage channel={chId} />
           : page === 'new-channel' ? <NewChannel />
           : page === 'templates' ? <Templates id={r.template} from={r.template === '_from' && r.channel && r.slug ? {channel: r.channel, slug: r.slug} : undefined} example={r.template === '_example' && r.channel && r.slug ? {channel: r.channel, style: r.slug} : undefined} defaultChannel={chId} />
           : page === 'library' ? <LibraryPage tab={r.slug} channel={chId} />
           : page === 'styles' ? <Styles id={r.style} />
-          : page === 'analytics' ? (chId ? <YouTubePage channel={chId} tab="dashboard" /> : <NoChannel />)
-          : page === 'youtube' ? (chId ? <YouTubePage channel={chId} tab={r.slug} /> : <NoChannel />)
+          : page === 'settings' ? <Settings section={r.section} channel={chId} />
           : !chId ? <NoChannel />
+          : page === 'ideas' ? <Ideas channel={chId} />
+          : page === 'idea' && r.slug ? <IdeaTalk channel={chId} id={r.slug} />
+          : page === 'new' ? <NewVideo key={`${chId}/${r.slug ?? ''}`} channel={chId} idea={r.slug} />
+          : page === 'youtube' ? <YouTubePage channel={chId} tab={r.slug} />
           : r.slug ? <Video key={`${chId}/${r.slug}`} channel={chId} slug={r.slug} />
-          : <div className="with-lib"><Library channel={chId} /><Start channel={chId} /></div>}
+          : <Home channel={chId} />}
         {lib && chId && ws ? <div className="lib-drawer" onKeyDown={(e) => e.key === 'Escape' && setLib(false)}>
           <div className="drawer-body">
-            <nav className="drawer-nav" aria-label="Studio">
-              <a href={href({channel: chId})} aria-current={page === 'videos' || page === 'idea' ? 'page' : undefined} onClick={() => setLib(false)}>Videos</a>
-              <a href={href({page: 'templates'})} aria-current={page === 'templates' ? 'page' : undefined} onClick={() => setLib(false)}>Templates</a>
-              <a href={href({page: 'styles'})} aria-current={page === 'styles' || page === 'library' ? 'page' : undefined} onClick={() => setLib(false)}>Library</a>
-              <a href={href({page: 'youtube', channel: chId})} aria-current={page === 'youtube' || page === 'analytics' ? 'page' : undefined} onClick={() => setLib(false)}>YouTube</a>
-              <a href={href({page: 'setup', channel: chId})} aria-current={page === 'setup' ? 'page' : undefined} onClick={() => setLib(false)}>Setup</a>
-            </nav>
-            <Library channel={chId} slug={r.slug} onPick={() => setLib(false)} />
+            <nav className="drawer-nav" aria-label="Studio menu">{links(undefined, () => setLib(false))}</nav>
+            <VideoList channel={chId} slug={r.slug} onPick={() => setLib(false)} />
           </div>
           <div className="scrim" onClick={() => setLib(false)} /></div> : null}
         {toast ? <div className={`toast${toast.err ? ' err' : ''}`} role="status">{toast.text}</div> : null}

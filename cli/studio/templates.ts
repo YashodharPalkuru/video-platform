@@ -1,4 +1,4 @@
-/** What a template decides for a video. */
+/** Templates in the studio: checked on save, shown with a picture, set up in a video. */
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {platformLibrary} from '../../src/library/library';
@@ -23,5 +23,8 @@ export const withPoster = <T extends TemplateSummary>(t: T): T => {
 
 /** A video's copy of its template, if it has one. */
 export const templateText = (vdir: string) => { try { return readFileSync(join(vdir, TEMPLATE_FILE), 'utf8'); } catch { return undefined; } };
-/** Sets up what a video's template decides (format, style, no music), in one job so they never race. */
-export const applyTemplate = (c: Ctx) => tools.start({...c, label: "Set up the template's format and style", args: ['explainer', 'template', c.slug, '--apply']});
+const SETUP_LABEL = 'Set up the format and style';
+/** That job is on it now: a change waits, so none is half taken. */
+export const settingUp = (c: Ctx) => tools.list(c.root, c.ch, c.slug).some((j) => j.label === SETUP_LABEL && (j.status === 'running' || j.status === 'queued'));
+/** Sets up what a video is made with (format, style, host, no music), in one job so they never race. */
+export const applyTemplate = (c: Ctx) => tools.start({...c, label: SETUP_LABEL, args: ['explainer', 'template', c.slug, '--apply']});
