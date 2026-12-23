@@ -204,14 +204,15 @@
       "composition": 8,
       "type": 7.5,
       "colour": 8,
-      "motion": 7
+      "motion": 7.5
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-21",
+    "at": "2026-12-23",
     "notes": [
       "Kit 0.17.0: real archive scans on a backlit table with a 2.5x magnifier: negative-develops, line-lights-up, two-records, table-index.",
-      "Fixed (design-studio #142): two-records shows both prints whole below the date cards; table-index settles the table left of the index so every listed print is visible; ticks and IDs readable at 40 px. Composition 7 to 8, type 7 to 7.5. Still: motion 7."
+      "Fixed (design-studio #142): two-records shows both prints whole below the date cards; table-index settles the table left of the index so every listed print is visible; ticks and IDs readable at 40 px. Composition 7 to 8, type 7 to 7.5. Still: motion 7.",
+      "design-studio #265 (kit 0.22.48): two-records gets a slow handheld push that leans to the surviving print; table-index lifts each print off the light box as its tag flies, and a long archive name now fits the index panel. Clips re-rendered. Motion 7 to 7.5. Still: the negative-develops and photo-slide holds."
     ]
   },
   "status": "draft"
