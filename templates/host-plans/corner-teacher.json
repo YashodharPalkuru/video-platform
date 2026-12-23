@@ -1,0 +1,15 @@
+{
+  "id": "corner-teacher",
+  "title": "Corner teacher",
+  "summary": "Full screen, a corner window through the steps, full again. For screen lessons.",
+  "layouts": {
+    "default": "corner",
+    "first": "full",
+    "last": "full",
+    "intents": {
+      "section": "full",
+      "punchline": "full",
+      "count": "hidden"
+    }
+  }
+}

@@ -8,6 +8,7 @@ import {join} from 'node:path';
 import {CHOICE_KEYS, choiceProblems, choicesFrom, decides, readChoices, stylesFor, writeChoices} from '../src/templates/choices';
 import {changeForVideo, listTemplates, readTemplate, saveTemplate, useTemplate} from '../src/templates/templates';
 import {libraryVoices, platformLibrary} from '../src/library/library';
+import {matters} from '../src/templates/choices';
 import {directorPrompt, templateDecisions} from '../src/studio/director';
 
 const platform = join(import.meta.dirname, '..'), lib = platformLibrary(platform);
@@ -35,7 +36,7 @@ test('a name no library has is refused, and so is a shot-only style for a whole 
   assert.match(choiceProblems({voice: {id: 'George'}}, lib)[0], /voice's id first/);
 });
 
-test('every platform template names only what the libraries have, and decides format, style, guests, host and music', () => {
+test('every platform template names only what the libraries have, and decides format, style, guests, host, plan and music', () => {
   const all = listTemplates(tmp(), platform);
   assert.ok(all.length >= 3);
   for (const t of all) {
@@ -87,6 +88,20 @@ test('the lead is told what not to ask, and that paid work still needs a click',
   assert.doesNotMatch(p, /offer its choices first/i);
 });
 
+test('hosts: a plan counts only with someone on screen, and a person\'s recording needs no bought voice', () => {
+  assert.ok(lib.hosts.some((h) => h.id === 'you') && lib.plans.length >= 4);
+  assert.equal(matters({host: 'voice-only', plan: 'swap'}, 'plan'), false); assert.equal(matters({plan: 'swap'}, 'plan'), true);
+  assert.match(choiceProblems({plan: 'nope'}, lib)[0], /no host plan "nope"/);
+  assert.equal(templateDecisions({host: 'voice-only', plan: 'swap'}, lib).length, 1);
+  const you = templateDecisions({host: 'you', plan: 'swap', voice: {id: VOICE}}, lib).join('\n');
+  assert.match(you, /needs one recording of you/); assert.match(you, /Host plan: Swap/); assert.doesNotMatch(you, /costs money/);
+  const ch = tmp(); mkdirSync(join(ch, 'hosts', 'asha'), {recursive: true});
+  writeFileSync(join(ch, 'hosts', 'asha', 'host.json'), JSON.stringify({title: 'Asha', from: 'voice-only', voice: VOICE}));
+  assert.equal(platformLibrary(platform, ch).hosts.find((h) => h.id === 'asha')!.voice, VOICE);
+  writeFileSync(join(ch, 'hosts', 'asha', 'host.json'), '{');
+  assert.equal(platformLibrary(platform, ch).hosts.length, lib.hosts.length);
+});
+
 test('voices: the narrator first, each voice once', () => {
   const v = libraryVoices(tmp(), {explainer: {voice: {id: 'g14YnDYCsy3k7XLlcKlO'}}});
   assert.equal(v[0].from, 'narrator'); assert.ok(v[0].about, 'what the catalogue knows about it is kept');
@@ -105,6 +120,10 @@ test('vp explainer template: sets up what is decided, and changes one thing for 
   assert.equal(vp('--set', 'format=what-went-wrong', '--set', 'music=calm strings').code, 0);
   assert.deepEqual([json(join(v, 'format.json')).id, existsSync(join(v, 'music.json'))], ['what-went-wrong', false]);
   assert.deepEqual(JSON.parse(vp('--json').out).styles, {main: 'painted', guests: []}, 'the template\'s style, not the channel\'s');
+  assert.equal(vp('--set', 'host=drawn-presenter', '--set', 'plan=bookends').code, 0);
+  const h = json(join(v, 'host.json')); assert.deepEqual([h.name, h.plan, h.layout, h.first], ['drawn-presenter', 'bookends', 'hidden', 'full']);
+  assert.equal(vp('--set', 'plan=swap').code, 0); assert.equal(json(join(v, 'host.json')).plan, 'swap');
+  assert.equal(vp('--set', 'host=voice-only').code, 0); assert.equal(existsSync(join(v, 'host.json')), false);
   assert.match(vp('--set', 'style=nope').out, /no style "nope"/);
   assert.match(vp('--set', 'colour=red').out, /does not decide "colour"/);
 });

@@ -1,0 +1,15 @@
+{
+  "id": "beside",
+  "title": "Beside a picture",
+  "summary": "The host shares the frame with one picture to compare or explain it.",
+  "layouts": {
+    "default": "hidden",
+    "first": "full",
+    "last": "full",
+    "intents": {
+      "compare": "side",
+      "context": "side",
+      "punchline": "full"
+    }
+  }
+}

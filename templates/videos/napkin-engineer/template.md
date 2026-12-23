@@ -6,6 +6,7 @@ format: build-it-up
 style: sketch-note
 guests: all
 host: voice-only
+plan: beside
 music: light plucked strings, curious, medium tempo; a small lift each time a part is added
 ---
 # Napkin engineer

@@ -22,7 +22,7 @@ export const templatesRoutes: Route<Request>[] = [
     if (!parts[2] && req.method === 'GET') {
       const c = url.searchParams.get('channel');
       const {root, ch} = c ? channelById(c) : {root: WS_DIR, ch: {}};
-      return send(res, 200, {...platformLibrary(PLATFORM), voices: libraryVoices(root, ch)});
+      return send(res, 200, {...platformLibrary(PLATFORM, c ? root : undefined), voices: libraryVoices(root, ch)});
     }
     return false;
   }},

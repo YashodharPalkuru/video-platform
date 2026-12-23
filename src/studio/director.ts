@@ -4,7 +4,7 @@
  * publish card). Pure functions (tested); the process is cli/studio-chat.ts.
  */
 import {RUN_TOOLS, type ChatBlock, type PickOption} from './api-types';
-import {choiceTitles, NO_MUSIC, type Choices, type Library} from '../templates/choices';
+import {choiceTitles, NO_MUSIC, VOICE_ONLY, type Choices, type Library} from '../templates/choices';
 import {HARNESS_RULE, HARNESS_TOOLS_RULE, isHarnessStep} from '../explainer/harness-step';
 
 export type DirectorInput = {slug: string; videosDir: string; outDir: string; platform: string; vp: string; text: string; first: boolean; about?: string; now: string; timeZone?: string; files: string[]; rail?: string;
@@ -48,18 +48,24 @@ export const directorPrompt = (i: DirectorInput) => {
 /** A video made from a template follows it: what its header decides is taken without a card, the rest guides the work. */
 export const templateRule = (file: string, decided: string[] = []) =>
   `This video follows the template in ${file}: read it before the topic step. Use its format, look, voice, music, pacing, structure and rules unless the owner asks otherwise. ${decided.length
-    ? `The owner started from it so that you do not stop for these; they are decided, never offer a card or ask about them:\n${decided.map((x) => `- ${x}`).join('\n')}\nEverything else that is a taste choice (topic, story, shots, review) stays the owner's pick. When the owner wants one of the decided things different in this video, run \`explainer template <slug> --set style=<id>\` (format, style, guests, host, voice, music): it changes this video only.`
+    ? `The owner started from it so that you do not stop for these; they are decided, never offer a card or ask about them:\n${decided.map((x) => `- ${x}`).join('\n')}\nEverything else that is a taste choice (topic, story, shots, review) stays the owner's pick. When the owner wants one of the decided things different in this video, run \`explainer template <slug> --set style=<id>\` (format, style, guests, host, plan, voice, music): it changes this video only.`
     : 'Offer its choices first in each pick.'} A series bible, when there is one, wins where the two differ.`;
 
 /** What each decision means for the lead's work: one line per choice, for templateRule. */
-export const templateDecisions = (c: Choices, lib: Library): string[] => choiceTitles(c, lib).map(({key, name, title}) => {
-  const say = `${name}: ${title}`;
-  if (key === 'format' || key === 'style') return `${say} (${c[key]}). The studio is setting it up; its rules land in ${key}.md.`;
-  if (key === 'guests') return `${say}. A single shot may borrow ${c.guests!.length ? 'one of these' : 'any style that fits it'}: choose yourself.`;
-  if (key === 'voice') return `${say} (${c.voice!.id}). Making it costs money, so when the shots are picked offer one voice card with this voice ("voice": "${c.voice!.id}") and the free draft voice, and no other voices.`;
-  if (key === 'music') return c.music === NO_MUSIC ? `${say}. The studio has turned the soundtrack off.` : `${say}. Choose the track in the channel's library that fits this best, set it (explainer music <slug> --use <file>) and say which in one line. Only when nothing there fits, offer a card.`;
-  return `${say}.`;
-});
+export const templateDecisions = (c: Choices, lib: Library): string[] => {
+  const who = lib.hosts.find((h) => h.id === c.host);
+  // A person's recording is the narration: no voice is made for it.
+  return choiceTitles(c, lib).filter((x) => x.key !== 'voice' || who?.kind !== 'recording').map(({key, name, title}) => {
+    const say = `${name}: ${title}`;
+    if (key === 'format' || key === 'style') return `${say} (${c[key]}). The studio is setting it up; its rules land in ${key}.md.`;
+    if (key === 'guests') return `${say}. A single shot may borrow ${c.guests!.length ? 'one of these' : 'any style that fits it'}: choose yourself.`;
+    if (key === 'voice') return `${say} (${c.voice!.id}). Making it costs money, so when the shots are picked offer one voice card with this voice ("voice": "${c.voice!.id}") and the free draft voice, and no other voices.`;
+    if (key === 'host' && c.host !== VOICE_ONLY) return `${say} (${c.host}). The studio is setting it up (host.json).${who?.needs ? ` At the voice step it needs ${who.needs.join('; ')}: ask the owner for that once, and make no other voice.` : ''}`;
+    if (key === 'plan') return `${say} (${c.plan}): it says where the host sits by each shot's intent, so give every shot its intent; change single shots only when the picture needs the whole frame.`;
+    if (key === 'music') return c.music === NO_MUSIC ? `${say}. The studio has turned the soundtrack off.` : `${say}. Choose the track in the channel's library that fits this best, set it (explainer music <slug> --use <file>) and say which in one line. Only when nothing there fits, offer a card.`;
+    return `${say}.`;
+  });
+};
 
 /** The channel's own styles win over the suggester; the owner, the video's own style, a template or a series win over them. */
 export const styleRule = (s: {main?: string; guests: string[]}, cmd: string) =>

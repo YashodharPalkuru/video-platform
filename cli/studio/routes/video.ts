@@ -33,7 +33,7 @@ export const videoRoutes: Route<VideoRequest>[] = [
   }},
   {path: 'template', handle: async ({req, res, root, ch, slug, c}) => {
     // What this video's template decided, and a change for this video only.
-    const vdir = at(root, files(root, ch, slug).dir), id = videoTemplate(vdir), lib = platformLibrary(PLATFORM);
+    const vdir = at(root, files(root, ch, slug).dir), id = videoTemplate(vdir), lib = platformLibrary(PLATFORM, root);
     const view = () => { const text = templateText(vdir); return id && text !== undefined ? {id, title: readTemplate(WS_DIR, id, PLATFORM)?.title ?? id, choices: readChoices(text)} : null; };
     if (req.method === 'GET') return send(res, 200, {template: view()});
     if (req.method === 'PUT') {

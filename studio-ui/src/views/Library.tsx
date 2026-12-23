@@ -49,8 +49,9 @@ const useLib = (channel?: string) => {
 function Hosts() {
   const lib = useLib();
   return (<>
-    <Head title="Hosts">A host is who the viewer meets. A template names one. Only the voice is ready today: you on camera, an AI avatar and a drawn character are being built.</Head>
-    {!lib ? <div className="empty">Loading…</div> : <div className="tpl-grid">{lib.hosts.map((h) => <article key={h.id} className="tpl-card"><b>{h.title}</b><span className="muted" style={{fontSize: 14}}>{h.summary}</span></article>)}</div>}
+    <Head title="Hosts">A host is who the viewer meets. A template names one, and a plan for where they sit. An AI avatar cannot be made yet.</Head>
+    {!lib ? <div className="empty">Loading…</div> : <div className="tpl-grid">{lib.hosts.map((h) => <article key={h.id} className="tpl-card"><b>{h.title}</b><span className="muted" style={{fontSize: 14}}>{h.summary}</span>{h.needs ? <span className="muted" style={{fontSize: 13}}>Needs {h.needs.join('; ')}</span> : null}</article>)}</div>}
+    {lib?.plans.length ? <><h2>Where the host sits</h2><div className="tpl-grid">{lib.plans.map((p) => <article key={p.id} className="tpl-card"><b>{p.title}</b><span className="muted" style={{fontSize: 14}}>{p.summary}</span></article>)}</div></> : null}
   </>);
 }
 

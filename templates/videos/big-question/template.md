@@ -6,6 +6,7 @@ format: explainer
 style: comic
 guests: all
 host: voice-only
+plan: swap
 music: warm and steady, light percussion, no vocals; it steps back under explanations
 ---
 # The big question
