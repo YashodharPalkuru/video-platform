@@ -1,0 +1,24 @@
+{
+  "id": "sacred-place",
+  "title": "The place and its story",
+  "summary": "A temple, hill or river: what people see there today, the story behind it, and the question it leaves.",
+  "purpose": "Carry an old story through a place the viewer can still visit.",
+  "skip": [],
+  "aspect": "16:9",
+  "length": [
+    360,
+    900
+  ],
+  "sections": [
+    {"id": "today", "name": "The place today", "share": 0.12, "intents": ["establish", "context"]},
+    {"id": "question", "name": "The question people ask", "share": 0.08, "intents": ["focus", "punchline"]},
+    {"id": "story", "name": "The story behind it", "share": 0.45, "intents": ["reveal", "cause", "establish"]},
+    {"id": "signs", "name": "What you can still see", "share": 0.2, "intents": ["focus", "count"]},
+    {"id": "leave", "name": "What it asks of you", "share": 0.15, "intents": ["breath", "context"]}
+  ],
+  "pace": {"wpm": [105, 130], "maxStill": 6, "breaths": 4},
+  "camera": {"minMoves": 3, "maxHits": 1, "signature": true, "maxRepeat": 3},
+  "text": {"cps": 15, "hold": 1.5, "minimum": 1.8, "title": 4},
+  "required": ["sources card", "end screen"],
+  "audit": {"clarity": 7, "wonder": 8, "visuals": 8}
+}
