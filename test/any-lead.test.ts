@@ -8,6 +8,7 @@ import {renderChannel, writeChannel} from '../src/scaffold/channel';
 import {loadChannelAt} from '../src/studio/channels';
 import {StudioChat, type Ctx} from '../cli/studio-chat';
 import {agentOnce} from '../src/studio/onboard';
+import {planLimit} from '../src/agents';
 import {agentRunRefusal} from '../src/agents/guard';
 import {codexArgs, codexParser, unwrap} from '../src/agents/codex';
 import {agentDefaultModel, agentRunModel} from '../src/agents/setup';
@@ -183,4 +184,40 @@ test('a queued message the agent is not ready for stays in the queue, with a not
   const s = chat.sendNow(c, 'q-1');
   assert.deepEqual(s.messages.filter((m) => m.queued).map((m) => m.text), ['make it shorter', 'second']);
   assert.ok(s.messages.some((m) => m.role === 'studio' && /waiting, it was not sent/.test(m.text)));
+});
+
+test('each agent\'s words for a used-up plan are known; a busy server or a failed command is not one', () => {
+  assert.equal(planLimit('claude', "You've hit your session limit · resets 3:45pm"), "You've hit your session limit · resets 3:45pm");
+  assert.equal(planLimit('claude', "harness: run r1 failed (You've hit your weekly limit · resets Mon); trace /x/trace.jsonl"), "You've hit your weekly limit · resets Mon");
+  assert.ok(planLimit('codex', 'You’ve hit your usage limit. Try again at 7 PM.'));
+  assert.ok(planLimit('agy', 'Individual quota reached. Please upgrade your subscription to increase your limits.'));
+  for (const t of ['API Error: Repeated 529 Overloaded errors', 'Server is temporarily limiting requests', 'exit 1: no such file']) assert.equal(planLimit('claude', t), undefined, t);
+});
+
+test('the lead\'s plan runs out: the owner is offered another AI, and only their click hands the video over', POSIX, async () => {
+  const c = channel(), f = log();
+  process.env.FAKE_AGENT_LOG = f; process.env.FAKE_AGENT = 'codex';
+  const chat = new StudioChat({agent: () => ({bin: FAKE}), lead: () => 'codex', platform: repo, vp: 'vp', others: (id) => (id === 'codex' ? [{lead: 'agy', label: 'Antigravity'}] : [])});
+  const idle = () => until(() => !chat.busy(c));
+  chat.ask(c, 'How does a microwave heat food?'); await idle();
+  process.env.FAKE_AGENT = 'plan-out';
+  chat.ask(c, 'Make the second one funnier'); await idle();
+  const m = chat.get(c).messages.at(-1)!;
+  assert.match(m.text, /has used up its plan for now: "You’ve hit your usage limit\. Try again at 7:00 PM\."/);
+  assert.deepEqual([m.status, m.limit], ['failed', {agent: 'codex', others: [{lead: 'agy', label: 'Antigravity'}]}]);
+  assert.equal(chat.get(c).lead, 'codex', 'nothing changes by itself');
+  assert.throws(() => chat.takeOver(c, m.id, 'opus'), /not offered/);
+  chat.takeOver(c, m.id, 'agy'); await idle();
+  const s = chat.get(c), run = runs(f).at(-1), prompt = run.args.join(' ');
+  assert.deepEqual([s.lead, s.session, s.messages.at(-1)!.text], ['agy', 'A-1', 'Going on.']);
+  assert.equal(s.messages.filter((x) => x.text === 'Make the second one funnier').length, 1, 'the owner\'s message goes again, it is not said twice');
+  assert.match(prompt, /You take over this video from another AI/); assert.match(prompt, /Owner: How does a microwave heat food\?/); assert.match(prompt, /offered for topic: A \| B; no pick yet/);
+  assert.match(prompt, /The owner says: Make the second one funnier/);
+  assert.throws(() => chat.takeOver(c, m.id, 'agy'), /already carries on/);
+  // a step that stopped for the same reason: the offer comes with its job, to run again on the new lead
+  const d = channel(), chat2 = new StudioChat({agent: () => ({bin: FAKE}), lead: () => 'codex', platform: repo, vp: 'vp', others: () => [{lead: 'agy', label: 'Antigravity'}]});
+  assert.equal(chat2.jobLimit(d, 'Story via the harness', 'story-drafts.md was not written', 'j1'), false);
+  assert.equal(chat2.jobLimit(d, 'Story via the harness', 'harness: run r failed (You’ve hit your usage limit.); trace x', 'j1'), true);
+  assert.equal(chat2.takeOver(d, chat2.get(d).messages.at(-1)!.id, 'agy').job, 'j1');
+  delete process.env.FAKE_AGENT; delete process.env.FAKE_AGENT_LOG;
 });

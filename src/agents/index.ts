@@ -5,6 +5,7 @@ import {agy, gemini} from './google';
 import type {Adapter, AgentId} from './types';
 
 export * from './types';
+export {planLimit} from './limit';
 export {priceFor, tokensUsd, AGENT_PRICES, AGENT_PRICES_AS_OF} from './prices';
 export {AGY_ALLOW} from './google';
 

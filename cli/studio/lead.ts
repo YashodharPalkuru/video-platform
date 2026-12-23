@@ -1,9 +1,11 @@
 /** The chat with the lead: one conversation per video. */
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {adapter} from '../../src/agents';
 import {agentBin} from '../../src/agents/setup';
-import {hasQueued, QUEUED_LABEL, queuedArgs} from '../../src/explainer/harness-step';
+import {hasQueued, LEADS, QUEUED_LABEL, queuedArgs} from '../../src/explainer/harness-step';
 import {railLine} from '../../src/explainer/progress';
+import {onKey} from '../../src/studio/aikeys';
 import {readModels} from '../../src/studio/profile';
 import {claudeBin} from '../../src/studio/setup';
 import {StudioChat} from '../studio-chat';
@@ -21,6 +23,8 @@ export const chat = new StudioChat({
     return agentReady(id).ok ? {bin: agentBin(id, WS_DIR)} : null;
   },
   lead: (c) => readModels(c.root).chat,
+  // Only an agent on the owner's plan: one that bills an API key is never offered in its place.
+  others: (id) => LEADS.filter((x) => x.agent !== id && !onKey(x.company) && agentReady(x.agent).ok).map((x) => ({lead: x.lead, label: adapter(x.agent).label})),
   platform: PLATFORM, vp: VP,
   rail: (c) => { try { return railLine(railOf(c.root, c.ch, c.slug)); } catch { return undefined; } },
   run: (c, tool, only, note) => tools.start({...c, label: runsOf(c.slug, only, note)[tool].label, args: runsOf(c.slug, only, note)[tool].args}).id,

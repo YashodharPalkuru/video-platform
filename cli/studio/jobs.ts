@@ -22,6 +22,9 @@ export const runsOf = (slug: string, only?: string, note?: string): Record<RunTo
   harness: {label: `${only ? only[0].toUpperCase() + only.slice(1) : 'A step'} via the harness`, args: ['harness-step', only ?? '', slug, ...(note ? ['--note', note] : [])]},
 });
 
+/** A step of the video that the lead's agent ran. */
+const isHarnessLabel = (label: string) => label.endsWith(' via the harness');
+
 /** Works out which template and style fit a video (video-setup.ts). Its panel shows the answer, so the chat hears nothing. */
 export const FIT_LABEL = 'Suggest a set-up';
 /** Jobs started from a module panel: when they end Claude gets a note, not a turn (a dry run should not spend plan quota). */
@@ -58,6 +61,8 @@ export const tools = new Tools({platform: PLATFORM, onDone: (j, root, ch) => {
   // Painted: stills for the board, then the owner reviews before anything is built.
   if (j.status === 'done' && /^(Paint (the images|images )|Render (3D )?scenes)/.test(j.label)) { try { previewsFor(c); } catch { /* none */ } }
   const tail = jobTail(j);
+  // The lead's plan ran out in the middle of a step: it could not even report it, so the owner is offered another AI.
+  if (j.status === 'failed' && isHarnessLabel(j.label) && chat.jobLimit(c, j.label, tail, j.id)) return;
   const msg = j.status === 'done' ? `The studio finished: ${j.label}.\n${tail}` : j.status === 'stopped' ? `You stopped: ${j.label}.` : `The studio's job failed: ${j.label} (exit ${j.code}).\n${tail}`;
   // Only steps of the video's own flow wake Claude; a panel's check or dry run, or a job you stopped, just leaves a note.
   const quiet = QUIET.delete(j.id) || j.status === 'stopped';

@@ -4,6 +4,7 @@ import {CHAT_STEPS, downstreamOf} from '../../../src/explainer/progress';
 import {LEAD_RE} from '../agents';
 import {at, files, hasScenes} from '../files';
 import {HttpError, readBody, send} from '../http';
+import {tools} from '../jobs';
 import {chat} from '../lead';
 import {stepDetail} from '../step-panel';
 import type {Route, VideoRequest} from './table';
@@ -16,6 +17,12 @@ export const videoChatRoutes: Route<VideoRequest>[] = [
       const lead = String((await readBody(req)).lead ?? '').trim();
       if (!LEAD_RE.test(lead)) throw new HttpError(400, 'lead: a model such as opus, codex:gpt-6.2 or agy');
       try { return send(res, 200, chat.setLead(c, lead)); } catch (e) { throw new HttpError(409, (e as Error).message); }
+    }
+    // The lead's plan ran out and the owner lets another AI carry on: the stopped step runs again, or their message goes again.
+    if (parts[6] === 'take-over' && req.method === 'POST') {
+      const b = await readBody(req);
+      try { const r = chat.takeOver(c, String(b.message ?? ''), String(b.lead ?? '')); if (r.job) tools.retry({...c, id: r.job}); return send(res, 200, chat.view(c)); }
+      catch (e) { throw new HttpError(409, (e as Error).message); }
     }
     if (parts[6] === 'queued' && parts[7] && (parts[8] === 'send' && req.method === 'POST' || !parts[8] && req.method === 'DELETE')) {
       try { return send(res, 200, parts[8] === 'send' ? chat.sendNow(c, parts[7]) : chat.unqueue(c, parts[7])); }

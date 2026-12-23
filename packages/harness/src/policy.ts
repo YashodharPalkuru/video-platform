@@ -61,6 +61,7 @@ export const POLICY: Rule[] = [
   {cmd: 'agents', risk: 'read', what: 'installed agents and prices'},
   {cmd: 'audition', risk: 'paid', what: 'paid voice comparison'},
   {cmd: 'publish', risk: 'outward', what: 'YouTube upload (dry run without --upload)'},
+  {cmd: 'analytics', sub: ['notes'], risk: 'read', what: 'where viewers left earlier videos'},
   {cmd: 'analytics', risk: 'outward', what: 'YouTube numbers'},
   {cmd: 'youtube', sub: ['status'], risk: 'read', what: 'YouTube sign-in state'},
   {cmd: 'youtube', risk: 'owner', what: 'YouTube sign-in, dubs'},

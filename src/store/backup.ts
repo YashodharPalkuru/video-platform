@@ -71,9 +71,20 @@ export const parseSummary = (out: string): Summary | null => {
 };
 
 export const stateFile = (env: NodeJS.ProcessEnv = process.env) => join(env.VP_CONFIG_DIR || join(homedir(), '.config', 'video-platform'), 'backup.json');
-export type BackupState = {at: string; ok: boolean; snapshot?: string; added?: number; files?: number; seconds?: number; pruned?: boolean; error?: string};
+/** lastOk: when a backup last succeeded, kept through the failures after it. */
+export type BackupState = {at: string; ok: boolean; lastOk?: string; snapshot?: string; added?: number; files?: number; seconds?: number; pruned?: boolean; error?: string};
 export const readState = (f = stateFile()): BackupState | null => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 const writeState = (s: BackupState, f = stateFile()) => { mkdirSync(join(f, '..'), {recursive: true}); writeFileSync(f, `${JSON.stringify(s, null, 2)}\n`); };
+
+/** A daily backup this old has been missed (a Mac asleep at 02:00 backs up when it wakes). */
+const LATE_MS = 50 * 3600_000;
+/** What the studio warns about: the last backup failed, or the daily one has not run for two days. Undefined: all is well, or no backup is set up here. */
+export const backupProblem = (s: BackupState | null, daily: boolean, now = Date.now()): {error?: string; at?: string; lastOk?: string} | undefined => {
+  if (!s) return undefined;
+  const lastOk = s.ok ? s.at : s.lastOk;
+  if (!s.ok) return {error: s.error ?? 'unknown reason', at: s.at, ...(lastOk ? {lastOk} : {})};
+  return daily && now - Date.parse(s.at) > LATE_MS ? {lastOk} : undefined;
+};
 
 /** restic's error output without anything that could be a secret (it never prints the password; keep it short). */
 const errOf = (r: {stderr: string; stdout: string}) => (r.stderr || r.stdout).trim().split('\n').slice(-3).join(' ').slice(0, 400);
@@ -82,32 +93,47 @@ const errOf = (r: {stderr: string; stdout: string}) => (r.stderr || r.stdout).tr
 /** restic says the repository is not there (exit 10 since restic 0.17; older ones only say it). */
 export const repoMissing = (r: {status: number | null; stderr: string; stdout: string}) =>
   r.status === 10 || /repository does not exist|Is there a repository at the following location/i.test(r.stderr || r.stdout);
-const OPEN_TRIES = 4, OPEN_WAIT_MS = 30_000;
+/** Google Drive for Desktop is still fetching or uploading the file restic asked for: it passes by itself, but can take a while. */
+export const driveBusy = (r: {stderr: string; stdout: string}) => /resource deadlock avoided|resource temporarily unavailable|resource busy|operation timed out|interrupted system call/i.test(r.stderr || r.stdout);
+/** The waits before each next try: any trouble opening the repository, and (longer, about 40 minutes) a busy Drive at any step. */
+const OPEN_WAITS_MS = [30_000, 30_000, 30_000], BUSY_WAITS_MS = [30_000, 60_000, 180_000, 300_000, 600_000, 1_200_000];
 const sleep = (ms: number) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
 
-export const backupNow = (root: string, o: {run?: Run; env?: NodeJS.ProcessEnv; now?: Date; prune?: boolean; state?: string; wait?: (ms: number) => void} = {}): BackupState => {
+export const backupNow = (root: string, o: {run?: Run; env?: NodeJS.ProcessEnv; now?: Date; prune?: boolean; state?: string; wait?: (ms: number) => void; say?: (line: string) => void} = {}): BackupState => {
   const r = o.run ?? run, now = o.now ?? new Date(), at = now.toISOString();
-  const done = (s: BackupState) => { writeState(s, o.state); return s; };
+  const before = readState(o.state), lastOk = before?.ok ? before.at : before?.lastOk;
+  const done = (s: BackupState) => { const good = s.snapshot ? at : lastOk, x = s.ok || !good ? s : {...s, lastOk: good}; writeState(x, o.state); return x; };
+  /** One restic command, tried again while Google Drive is busy; `waits` is for any other failure `again` accepts. */
+  const patient = (args: string[], where: {cwd?: string}, waits: number[] = [], again: (x: ReturnType<Run>) => boolean = () => false) => {
+    let x = r('restic', args, {...where, env});
+    for (let i = 0; x.status !== 0; i++) {
+      const ms = driveBusy(x) ? BUSY_WAITS_MS[i] : again(x) ? waits[i] : undefined;
+      if (ms === undefined) break;
+      o.say?.(`${driveBusy(x) ? 'Google Drive is busy' : 'the backup folder did not open'}: trying again in ${ms < 60_000 ? `${ms / 1000} seconds` : `${ms / 60_000} min`}`);
+      (o.wait ?? sleep)(ms);
+      x = r('restic', args, {...where, env});
+    }
+    return x;
+  };
   let env: NodeJS.ProcessEnv;
   try { env = resticEnv(o.env); } catch (e) { return done({at, ok: false, error: (e as Error).message}); }
   if (!backupPaths(root).includes('db')) return done({at, ok: false, error: `no store at ${root}`});
   // Open the repository. Only a repository that is not there yet is created: any other failure (Google Drive still
   // waking after sleep, the Keychain locked, no permission to the folder) is tried again, then reported as itself.
   // `restic init` over a repository that is there only fails with "config file already exists", which hid the cause.
-  let open = r('restic', ['cat', 'config'], {env});
-  for (let i = 1; open.status !== 0 && !repoMissing(open) && i < OPEN_TRIES; i++) { (o.wait ?? sleep)(OPEN_WAIT_MS); open = r('restic', ['cat', 'config'], {env}); }
+  const open = patient(['cat', 'config'], {}, OPEN_WAITS_MS, (x) => !repoMissing(x));
   if (open.status !== 0) {
     if (!repoMissing(open)) return done({at, ok: false, error: `could not open the backup repository: ${errOf(open)}`});
     const init = r('restic', ['init'], {env});
     if (init.status !== 0) return done({at, ok: false, error: `could not create the backup repository: ${errOf(init)}`});
   }
   const t0 = Date.now();
-  const b = r('restic', backupArgs(root), {cwd: root, env});
+  const b = patient(backupArgs(root), {cwd: root});
   const sum = parseSummary(b.stdout);
   if (b.status !== 0 || !sum) return done({at, ok: false, error: `backup failed: ${errOf(b)}`});
   let pruned = false;
   if (pruneDue(now, o.prune)) {
-    const f = r('restic', forgetArgs(), {env});
+    const f = patient(forgetArgs(), {});
     if (f.status !== 0) return done({at, ok: false, snapshot: sum.snapshot_id, error: `backed up, but pruning failed: ${errOf(f)}`});
     pruned = true;
   }

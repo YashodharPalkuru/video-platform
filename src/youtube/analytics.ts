@@ -65,6 +65,12 @@ export type SceneSpan = {id: string; from: number; to: number; words: string};
 export const scenesFromPlan = (plan: {fps: number; scenes: {id: string; from: number; durationInFrames: number; words?: {text: string}[]}[]}): SceneSpan[] =>
   plan.scenes.map((s) => ({id: s.id, from: s.from / plan.fps, to: (s.from + s.durationInFrames) / plan.fps, words: (s.words ?? []).map((w) => w.text).join(' ')}));
 
+/** Scene timing from a video's voice (voice/shot-times.json) and shot list: what was said when. */
+export const scenesFromShots = (starts: [id: string, start: number][], shots: {id: string | number; line?: string}[]): SceneSpan[] => {
+  const line = new Map(shots.map((s) => [String(s.id), s.line ?? '']));
+  return starts.flatMap(([id, from], i) => (id && starts[i + 1] ? [{id, from, to: starts[i + 1][1], words: line.get(id) ?? ''}] : []));
+};
+
 /** Audience still watching at `t` seconds (linear between points), as a fraction. */
 export const watchAt = (r: RetentionPoint[], t: number) => {
   if (!r.length) return null;
@@ -104,6 +110,8 @@ export const signals = (a: VideoAnalytics, scenes: SceneSpan[] = []) => {
     ret30: ret30 == null ? null : Math.round(ret30 * 1000) / 10,
     relRetention: rel.length ? Math.round((rel.reduce((x, y) => x + y, 0) / rel.length) * 100) / 100 : null,
     dips: findDips(a.retention, scenes),
+    /** The steepest losses in the first 30 seconds, where a hook wins or loses. */
+    opening: findDips(a.retention.filter((p) => p.t <= 30), scenes, {minDrop: 5, windowS: 10, afterS: 0}),
     topSource: a.traffic[0]?.source ?? null,
     subsPer1k: views ? Math.round((((a.metrics.subscribersGained ?? 0) - (a.metrics.subscribersLost ?? 0)) / views) * 10000) / 10 : null,
     confidence: views < 500 ? 'low' : views <= 5000 ? 'medium' : 'high',

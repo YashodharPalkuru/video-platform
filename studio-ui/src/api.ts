@@ -38,6 +38,7 @@ const v = (ch: string, slug: string) => `${c(ch)}/videos/${enc(slug)}`;
 
 export const api = {
   workspace: () => call<WorkspaceInfo>('GET', '/api/workspace'),
+  backUpNow: () => call<{ok: boolean}>('POST', '/api/backup', {}),
   studio: () => call<StudioInfo>('GET', '/api/studio'),
   library: (ch?: string) => call<LibraryView>('GET', `/api/library${ch ? `?channel=${encodeURIComponent(ch)}` : ''}`),
   formats: () => call<{formats: FormatCard[]}>('GET', '/api/library/formats'),
@@ -89,6 +90,7 @@ export const api = {
   youtubeClient: (ch: string, json: string) => call<{ok: true}>('PUT', `${c(ch)}/youtube-client`, {json}),
   saveModels: (ch: string, m: Models) => call<{models: Models}>('PUT', `${c(ch)}/models`, m),
   testModel: (ch: string, value: string) => call<{ok: boolean; seconds: number; answer?: string; error?: string}>('POST', `${c(ch)}/models/test`, {value}),
+  takeOver: (ch: string, slug: string, message: string, lead: string) => call<ChatState>('POST', `${v(ch, slug)}/chat/take-over`, {message, lead}),
   setLead: (ch: string, slug: string, lead: string) => call<ChatState>('POST', `${v(ch, slug)}/chat/lead`, {lead}),
   saveInstructions: (ch: string, text: string) => call<{ok: boolean}>('PUT', `${c(ch)}/instructions`, {text}),
   setKey: (ch: string, name: string, value: string) => call<{keys: KeyStatus[]}>('PUT', `${c(ch)}/keys/${enc(name)}`, {value}),

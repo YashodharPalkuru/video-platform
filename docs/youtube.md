@@ -10,6 +10,8 @@ channel repo for the video-performance skill. Both use **your own** Google OAuth
 | `vp publish <slug> --upload` | upload + thumbnail + captions + playlist, private | YouTube Data API |
 | `vp publish <slug> --short <id> [--upload]` | a Short from `shorts/cuts.json`: title `<cut title> #Shorts`, the pack's first paragraph, captions burned in (no track, no thumbnail); recorded in `publish/youtube-short-<id>.json` | YouTube Data API |
 | `vp analytics <slug>` / `--all` | metrics, retention, traffic → `videos/<slug>/performance/`, `performance/history.csv` | Analytics + Data API (read-only) |
+| `vp analytics --all --due` | the same, only for videos 3, 7, 28 or 90 days old; the studio runs it twice a day | Analytics + Data API (read-only) |
+| `vp analytics notes` | where viewers left earlier videos, with the words spoken there; the Hook and Story steps read it as advice | none (files on disk) |
 | `vp youtube login [--for publish\|analytics\|all]` | sign in (browser) | Google OAuth |
 | `vp youtube status` / `logout [--revoke]` | what is saved / remove it | |
 | `vp create-channel [folder]` | new channel repo from the template | none |

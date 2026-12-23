@@ -79,6 +79,7 @@ export const stepPrompt = (step: StepId, slug: string, picks: Picks = 'agent', c
   ...(ctx.style ? [`${ctx.style.main ? `${ctx.template ? 'This video\'s' : 'The channel\'s'} main style is ${ctx.style.main}; the video's own style.json wins when there is one. ` : ''}${ctx.style.guests.length ? `Guest styles for single shots come from: ${ctx.style.guests.join(', ')}. ` : ''}A style the owner already put on a shot stays.`] : []),
   STEPS[step],
   ...(step === 'topic' && ctx.made?.length ? [`The channel already has these videos; do not propose one of them again, or the same puzzle under another name: ${ctx.made.map((t) => `"${t}"`).join(', ')}.`] : []),
+  ...(step === 'hook' || step === 'story' ? ['When channel_lessons shows where viewers left earlier videos, use it: say in notes.md, in one line, what you did differently because of it. Few views are a hint, not a rule, and the owner\'s own words win over it.'] : []),
   ...(ctx.note ? [`The owner asked for this, and it comes before your own taste: "${ctx.note}". If an earlier draft of this step is in the folder, read it first, keep what the owner did not question, and change what they asked for.`] : []),
   ...(ctx.again ? [`An earlier try at this step ended too soon: ${ctx.again}. Read what it left in the video folder (drafts, notes.md), go on from there, and write the file before you stop.`] : []),
   ...(step === 'story' || step === 'shots' ? [PICK[step][picks]] : step === 'topic-to-shots' ? ['Where the skill says the owner picks, pick the option you would recommend and write why in notes.md.'] : []),

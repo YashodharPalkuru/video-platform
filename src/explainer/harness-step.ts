@@ -39,6 +39,10 @@ export const missingBefore = (step: HarnessStep, f: ExplainerFiles, has: (p: str
     .map(([id, files]) => ({step: id, file: f[files[0]] as string}));
 
 const ENGINES = ['claude', 'codex', 'agy'] as const;
+/** Who can lead a video and run its steps: the lead's value on the agent's own default model, and whose plan it uses. */
+export const LEADS: {agent: (typeof ENGINES)[number]; lead: string; company: 'anthropic' | 'openai' | 'google'}[] = [
+  {agent: 'claude', lead: 'account', company: 'anthropic'}, {agent: 'codex', lead: 'codex', company: 'openai'}, {agent: 'agy', lead: 'agy', company: 'google'},
+];
 
 /** The video's lead (a model ref such as opus, codex:gpt-6.2, agy) → the harness engine and model. */
 export const leadEngine = (lead: string): {engine: (typeof ENGINES)[number]; model?: string} => {
