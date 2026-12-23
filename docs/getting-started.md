@@ -21,8 +21,7 @@ node cli/vp.mjs studio --workspace ~/Videos/studio
 ```
 
 Open http://localhost:4318 (the address it prints). An empty workspace shows **Set up your first channel**: give the
-channel a name, what it explains and for whom. The studio makes the folder, its instructions (CLAUDE.md) and a small
-sample video.
+channel a name, what it explains and for whom. The studio makes the folder, and its instructions (CLAUDE.md).
 
 ## 3. Setup page: fill in what is missing
 
@@ -32,7 +31,7 @@ Setup › This computer lists every check with the command that fixes it:
 - **Python 3 + render engine**: `node cli/vp.mjs explainer setup`
 - **Dictation** (the mic, Whisper on this computer): `brew install whisper-cpp`, then `node cli/vp.mjs dictation setup`
 - **Images** (optional): Codex signed in with ChatGPT, or Antigravity signed in with Google
-- **Voice** (optional): an ElevenLabs key in Setup › Keys; without it, drafts use the computer's free voice
+- **Voice** (optional): an ElevenLabs key in Setup › Keys; without it, drafts use the Mac's free voice
 - **YouTube** (to publish): Setup › YouTube, a one-time Google Cloud client (free, about 10 minutes)
 
 ## 4. Make the first video

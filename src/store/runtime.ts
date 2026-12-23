@@ -35,7 +35,7 @@ export const platformModules = (root = platformRoot()) =>
 
 /** The platform's entry points, as a package the channel's code can import (`@studio/video-platform/render` …). */
 const SHIM: Record<string, string> = {
-  '.': 'src/index.ts', './schema': 'src/schema/storyboard.ts', './render': 'src/render/createVideo.tsx', './assets': 'src/assets/index.ts',
+  '.': 'src/index.ts', './schema': 'src/schema/storyboard.ts', './render': 'src/render/createVideo.tsx',
   './ledger': 'src/ledger/index.ts', './queue': 'src/queue/index.ts', './webpack': 'cli/webpack-override.ts',
 };
 
@@ -105,7 +105,7 @@ export const linkModules = (nm: string, root = platformRoot(), src = platformMod
 export const entrySource = (languages: string[], sample: string, root = platformRoot()) =>
   readFileSync(join(root, 'templates', 'channel', 'remotion', 'index.tsx.tmpl'), 'utf8')
     .replace('{{languages_json}}', JSON.stringify(languages))
-    .replace("'../videos/hello/storyboard.json'", `'${sample}'`);
+    .replace("'./sample.json'", `'${sample}'`);
 
 export type RuntimeResult = {mode: 'platform' | 'repo'; wrote: string[]};
 
@@ -153,12 +153,13 @@ export const ensureRuntime = (dir: string, root = platformRoot()): RuntimeResult
   const ownRegistry = existsSync(regFile) && (generated[registry] === undefined || sha(readFileSync(regFile)) !== generated[registry]);
   if (ownRegistry) delete generated[registry]; // edited (or pulled from the store): the channel's own, never replaced
   else put(registry, readFileSync(join(root, 'templates', 'channel', 'remotion', 'registry.tsx'), 'utf8'));
-  // The entry imports a sample storyboard for Remotion Studio: the channel's hello video, or the platform's own.
+  // The entry imports a sample storyboard for Remotion Studio: the hello video of a channel made before
+  // the sample moved here, or the platform's own.
   const entryFile = entry.endsWith('.ts') ? entry.replace(/\.ts$/, '.tsx') : entry;
   let sample = relative(dirname(join(dir, entryFile)), join(dir, 'videos', 'hello', 'storyboard.json')).split('\\').join('/');
   if (!existsSync(join(dir, 'videos', 'hello', 'storyboard.json'))) {
     const base = (ch.languages ?? ['en'])[0];
-    put(`${dirname(entry)}/sample.json`, readFileSync(join(root, 'templates', 'channel', 'videos', 'hello', 'storyboard.json.tmpl'), 'utf8')
+    put(`${dirname(entry)}/sample.json`, readFileSync(join(root, 'templates', 'channel', 'remotion', 'sample.json.tmpl'), 'utf8')
       .replaceAll('{{base}}', base).replaceAll('{{name_text}}', 'Sample'));
     sample = './sample.json';
   }

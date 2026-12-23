@@ -62,7 +62,7 @@ A video's publish pack can override any of these in a fenced yaml block under `#
 |---|---|---|
 | Publish pack | `videos/<slug>/publish/pack.md` (base language), `pack.<lang>.md` (others) | title ≤ 100, description ≤ 5,000 bytes, no `<` `>`, tags ≤ 500 (API count), chapters valid, no PENDING / [VERIFY] / TODO |
 | Video | `out/<slug>/<lang>/<slug>-<lang>.master.mp4`, else the render (warning) | not a draft; `render.json` passed the visual standard |
-| Facts | `videos/<slug>/claims.json` | `vp check <slug> --stage upload` has no errors |
+| Facts | `videos/<slug>/claims.json` | the fact check has no errors (`vp publish` runs it) |
 | Thumbnail | `videos/<slug>/publish/thumbnail[.<lang>].png\|jpg` | ≤ 50 MB (missing = warning) |
 | Captions | `out/<slug>/<lang>/<slug>-<lang>.srt` | missing = warning |
 | Decisions | pack Settings or channel defaults | made for kids and AI use must be set |

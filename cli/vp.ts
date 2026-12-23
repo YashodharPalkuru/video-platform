@@ -14,7 +14,7 @@ const COMMANDS = new Map<string, CommandDef>(MODULES.flatMap((m) => (m.commands 
 const HELP = [
   'vp: the video platform CLI. Run from a channel repo (it reads ./channel.yaml), or pass --channel <dir>.',
   ...MODULES.flatMap((m) => (m.commands ?? []).flatMap((c) => c.usage.map((u) => `  ${u}`))),
-  "<video> = a slug under the channel's videos folder, or a path to a storyboard .json.",
+  "<video> = a slug under the channel's videos folder.",
 ].join('\n');
 
 import {existsSync} from 'node:fs';

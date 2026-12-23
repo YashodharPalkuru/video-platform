@@ -176,9 +176,8 @@ Hindi, Telugu, or detect) is set in Setup › Talk instead of type.
 Platform modules show up in the studio through their panels (`src/*/panel.ts`, registered in the module's `studio`
 field; a workspace adds its own with `workspace.yaml` `extensions:`; contract in `src/studio/extension.ts`).
 
-- **Per video:** "More for this video" in the right-hand lane opens YouTube, QA and Costs as a sheet. A video made
-  with the old storyboard pipeline (it has `storyboard.json`) also gets that pipeline's panels: Queue, Icons and Shorts.
-- **Per channel:** the Channel tools tabs on Analytics (Queue, YouTube, Costs, Assets).
+- **Per video:** "More for this video" in the right-hand lane opens YouTube, QA and Costs as a sheet.
+- **Per channel:** the Channel tools tabs on Analytics (YouTube, Costs).
 
 A panel button runs only the `vp` command its own panel declares; the request names the button, never the command.
 When a panel job ends, Claude gets a note in the chat, not a turn, so a dry run or a check spends no plan quota.

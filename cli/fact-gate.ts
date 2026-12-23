@@ -1,4 +1,4 @@
-/** `vp check --stage upload` as a function, for gates in other commands (same rules as cli/facts.ts). */
+/** The fact check before an upload, as a function for the commands that need it (rules: src/factcheck/check.ts). */
 import {existsSync, readFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
 import {Storyboard} from '../src/schema/storyboard';
@@ -11,7 +11,7 @@ export const factIssues = async (video: string, stage: Stage): Promise<Issue[]> 
   const sbPath = resolve(storyboardPath(video));
   if (!existsSync(sbPath)) return [{level: 'error', code: 'NO_STORYBOARD', message: `no storyboard at ${sbPath}`}];
   const sb = Storyboard.safeParse(JSON.parse(readFileSync(sbPath, 'utf8')));
-  if (!sb.success) return [{level: 'error', code: 'STORYBOARD_INVALID', message: 'storyboard is not schema-valid (vp validate)'}];
+  if (!sb.success) return [{level: 'error', code: 'STORYBOARD_INVALID', message: 'storyboard is not schema-valid'}];
   const cp = join(dirname(sbPath), 'claims.json');
   const sheet = existsSync(cp) ? ClaimsSheet.safeParse(JSON.parse(readFileSync(cp, 'utf8'))) : null;
   if (sheet && !sheet.success) return [{level: 'error', code: 'CLAIMS_INVALID', message: 'claims.json is not schema-valid'}];

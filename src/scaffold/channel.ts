@@ -84,7 +84,7 @@ export const renderChannel = (input: ChannelAnswers, root = platformRoot()): Map
   const ch = Channel.safeParse(parse(String(files.get('channel.yaml'))));
   if (!ch.success) throw new Error(`template produced an invalid channel.yaml:\n${ch.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n')}`);
   JSON.parse(String(files.get('package.json')));
-  JSON.parse(String(files.get('videos/hello/storyboard.json')));
+  JSON.parse(String(files.get('remotion/sample.json')));
   return files;
 };
 

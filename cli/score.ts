@@ -1,4 +1,4 @@
-/** Runs cli/motion_bench.py (the standard's measurement) on a video. Shared by vp render (scores) and vp qa (runs). */
+/** Runs cli/motion_bench.py (the standard's measurement) on a video. Used by vp qa. */
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import type {StandardScores} from '../src/standard';

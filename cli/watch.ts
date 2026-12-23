@@ -90,9 +90,9 @@ if (isMain(import.meta.url)) {
   const sb = loadStoryboard(f); const lang = arg('lang') ?? 'en';
   const dir = resolve(OUT(), sb.meta.slug, lang);
   const video = join(dir, `${sb.meta.slug}-${lang}${process.argv.includes('--draft') ? '-draft' : ''}.mp4`);
-  if (!existsSync(video)) throw new Error(`no render at ${video}: run vp render first`);
+  if (!existsSync(video)) throw new Error(`no render at ${video}: build the video first`);
   const plan = JSON.parse(readFileSync(join(dir, 'plan.json'), 'utf8')) as Plan;
-  // plan.json is rewritten by vp stills too: refuse a plan that does not match this render.
+  // plan.json can be newer than the video: refuse a plan that does not match this render.
   if (Math.abs(plan.durationInFrames / plan.fps - probe(video)) > 0.5) throw new Error(`plan.json (${(plan.durationInFrames / plan.fps).toFixed(1)} s) is not this render (${probe(video).toFixed(1)} s): re-render, or use --clip with --from/--to`);
   const scenes = ids.map((id) => { const s = plan.scenes.find((x) => x.id === id); if (!s) throw new Error(`no scene ${id} in the render`); return s; });
   const from = Math.min(...scenes.map((s) => s.from)) / plan.fps, to = Math.max(...scenes.map((s) => s.from + s.durationInFrames)) / plan.fps;

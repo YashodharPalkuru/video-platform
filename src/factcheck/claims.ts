@@ -1,5 +1,5 @@
 // Claims sheet (zod 4): every fact a video states, with sources and a human verification flag.
-// One sheet per video: videos/<slug>/claims.json. JSON Schema: vp facts schema
+// One sheet per video: videos/<slug>/claims.json.
 import { z } from 'zod';
 
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD');

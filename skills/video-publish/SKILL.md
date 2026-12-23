@@ -19,7 +19,7 @@ Files here: `policy.md` (YouTube rules with source URLs; **re-check URLs older t
 | Input | Where | Used for |
 |---|---|---|
 | Final script | `videos/<slug>/script.md` | hook, summary, questions, chapter titles |
-| Research + claims | `research.md`, `claims.json` | every number; Sources (`vp facts description <slug>`); steelman + story finds → pinned comment |
+| Research + claims | `research.md`, `claims.json` | every number; Sources; steelman + story finds → pinned comment |
 | Render plan | `out/<slug>/<lang>/plan.json` | exact chapter times |
 | Storyboard | `storyboard.json` | estimated chapter times before render |
 | Thumbnail pick | `thumbnails/` + the owner's pick | title (exact); line 1 must not repeat thumbnail text |
@@ -29,7 +29,7 @@ Files here: `policy.md` (YouTube rules with source URLs; **re-check URLs older t
 | Series | `vp series` | the playlist (`vp series playlist <series>`) and the episode line |
 | Lessons | `lessons/*.md` | confirmed rules |
 
-Only VERIFIED or ESTIMATE numbers (keep the hedge). If a WRONG claim is still in the script, stop and say so. `vp check <slug> --stage upload` must pass, or its errors go in **Blockers**. List every open item (no title pick, estimated times, unfixed claims, missing gate edits) in a **Blockers** table at the top.
+Only VERIFIED or ESTIMATE numbers (keep the hedge). If a WRONG claim is still in the script, stop and say so. The fact check in `vp publish <slug>` (dry run) must pass, or its errors go in **Blockers**. List every open item (no title pick, estimated times, unfixed claims, missing gate edits) in a **Blockers** table at the top.
 
 ## Steps
 1. **Read** script, research, thumbnail pick. Note the hook, the one-line answer, the search term.
@@ -45,7 +45,7 @@ Only VERIFIED or ESTIMATE numbers (keep the hedge). If a WRONG claim is still in
    | Summary | 2-4 sentences: the mechanism step by step, ending on the twist. |
    | In this video | 3 numbered questions; the last is the twist. |
    | Chapters | From step 3. |
-   | Sources | Every source the script relies on, in order of use (`vp facts description <slug>`). |
+   | Sources | Every source the script relies on, in order of use (`claims.json` or `facts.md`). |
    | A note on sources | Simplifications, rounded estimates with the source figure, "as of Month YYYY". |
    | Credits | Asset attributions from `assets.json` (OSM, CC BY...). |
    | How this was made | One honest line from the playbook (AI's role, who researched and edited, narrator type). |
@@ -56,7 +56,7 @@ Only VERIFIED or ESTIMATE numbers (keep the hedge). If a WRONG claim is still in
 6. **Settings.** Category, language and audience from the playbook (default Science & Technology; `channel.yaml` main language; not made for kids). Captions: the render's `.srt` per language. Paid promotion No unless sponsored. AI use per the table below. Write the decisions also as a fenced `yaml` block under `## Settings` so `vp publish` uses them (keys: `category`, `madeForKids`, `containsSyntheticMedia`, `paidPromotion`, `privacy` private|unlisted, `playlist`, `language`; leave out what `channel.yaml youtube.defaults` already says).
 7. **Pinned comment.** ≤3 short paragraphs, no links: one extra fact from story finds, the steelman answered, one question that invites real answers. No "like and subscribe".
 8. **End screen and cards.** End screen in the last 20 s (min 5 s, ≤4 elements): Subscribe + one video. The render's end card (the last 12 s by default) already leaves marked places for them: in YouTube Studio, put the video element on the left frame and Subscribe on the right circle, from the card's first second to the end. End screens can't be set through the API, so this stays an owner step on the checklist. Cards (max 5): own videos only, at the chapter where the topic comes up.
-9. **Shorts** (if the playbook asks): explainer videos cut theirs with `vp explainer shorts <slug>`, storyboard videos with `vp shorts <slug>`; list each Short (title, hook, file) under Open questions for the owner.
+9. **Shorts** (if the playbook asks): cut them with `vp explainer shorts <slug>`; list each Short (title, hook, file) under Open questions for the owner.
 10. **Upload checklist** (below) and **self-check**, then `python3 <skill>/pack.py check videos/<slug>/publish/pack.md` until PASS.
 11. **Dry run.** `vp publish <slug>` (no upload; add `--lang <l>` for `pack.<l>.md`). Put any `BLOCK` line in **Blockers**. The owner runs `vp publish <slug> --upload` (private), then schedules or publishes from the studio (Manage on YouTube, YouTube › Releases); never run `--upload` yourself.
 
@@ -110,7 +110,7 @@ Inputs table
 | 1 | Title = picked variant; ≤100 chars |
 | 2 | Hook 2 lines < 150 chars; main keyword in them; no link |
 | 3 | Chapters: 0:00 first, ≥3, ascending, each ≥10 s; estimates marked |
-| 4 | Every number in the description is in `claims.json`; `vp check --stage upload` clean or listed |
+| 4 | Every number in the description is in `claims.json`; the `vp publish` dry run's fact check clean or listed |
 | 5 | Sources complete with URLs; attributions present |
 | 6 | Description ≤5,000; no `<` `>`; hashtags per policy |
 | 7 | Tags ≤500 by the API count |

@@ -51,7 +51,7 @@ export const DEFAULT_STANDARD = {
   /** Largest frame share a content-free tonal panel may cover (decoration that frames nothing). Median over sampled frames. */
   maxEmptyPanel: 0.12,
   /**
-   * Variety, checked on the storyboard before anything renders (`vp variety`, src/standard/variety.ts). Skipped for
+   * Variety, checked on the storyboard before anything renders (src/standard/variety.ts). Skipped for
    * storyboards with fewer than `minScenes` scenes (Shorts, demos). null = rule off.
    */
   variety: {
@@ -96,7 +96,7 @@ export const DEFAULT_STANDARD = {
     minMediaShare: 0.3,
     /** Most scenes in a row with no real media. */
     maxNoMediaRun: 6,
-    /** Share of scenes with at least one sound cue (sfx). Sound follows the picture: vp sfx <video> --write proposes the cues. */
+    /** Share of scenes with at least one sound cue (sfx). Sound follows the picture. */
     minSfxShare: 0.5 as number | null,
     /** Every sounded transition (not cut/fade) has a cue at the scene's end. */
     sfxAtTransitions: true as boolean | null,
@@ -173,7 +173,7 @@ export const Standard = z.object({
   }).prefault({}),
   /** Content-free tonal panels: largest share of the frame (median of sampled frames). null = not checked. */
   maxEmptyPanel: z.number().min(0).max(1).nullable().default(DEFAULT_STANDARD.maxEmptyPanel),
-  /** Variety rules checked on the storyboard (`vp variety`). Each null = off. */
+  /** Variety rules checked on the storyboard (src/standard/variety.ts). Each null = off. */
   variety: z.object({
     minScenes: z.number().int().min(0).default(DEFAULT_STANDARD.variety.minScenes),
     maxGroundRun: z.number().int().positive().nullable().default(DEFAULT_STANDARD.variety.maxGroundRun),
@@ -232,7 +232,7 @@ export const Standard = z.object({
       flatStd: z.number().positive().nullable().optional(),
     }).catchall(z.number().nullable()).optional(),
   }).prefault({}),
-  /** Blind design audit (`vp audit`): auditors per panel and the median scores a draft must reach (0-10). */
+  /** Blind design audit: auditors per panel and the median scores a draft must reach (0-10). */
   audit: z.object({
     panel: z.number().int().positive().default(3),
     /** Keys: hierarchy, legibility, scale, framing, collisions, pacing, style, polish. Empty = no target. */
@@ -335,23 +335,23 @@ export const Channel = z.object({
     out: z.string().default('out'),
     ledger: z.string().default('ledger/voice-credits.jsonl'),
     lessons: z.string().default('lessons').describe('performance lessons the skills read'),
-    /** Optional folder of review manifests (<slug>.json with a steps[] entry id "render"); vp render writes its scores there. */
+    /** Optional folder of review manifests (<slug>.json with a steps[] entry id "render"). */
     review: z.string().optional(),
     /** Channel-wide performance data: history.csv (one row per video and language), written by `vp analytics`. */
     performance: z.string().default('performance'),
   }).default({videos: 'videos', out: 'out', ledger: 'ledger/voice-credits.jsonl', lessons: 'lessons', performance: 'performance'}),
-  /** Visual standard overrides, merged over the platform default (docs/standard.md). A final render that breaks it fails (vp render --allow-below-standard to override). */
+  /** Visual standard overrides, merged over the platform default (docs/standard.md). `vp qa` measures a finished video against it. */
   standard: Standard.prefault({}),
   /** Sound ids used in storyboards (sfx, music bed) -> file under publicDir, optionally with a default gain in dB. */
   sounds: z.record(z.string().regex(/^[a-z0-9_-]+$/), z.union([z.string(), z.object({file: z.string(), gain: z.number().max(0).optional()})])).default({}),
-  /** Transition names the channel's renderer supports. When set, `vp validate` rejects others. */
+  /** Transition names the channel's renderer supports. When set, validation rejects others. */
   transitions: z.array(z.string()).optional(),
   /**
    * Grounds the channel's kit draws (scene `ground`, e.g. paper, ink, accent, blueprint, deep, photo from
-   * @studio/video-core grounds). vp validate rejects others. Unset = any name; light (and `dark`, the old name of ink) are always allowed.
+   * @studio/video-core grounds). Validation rejects others. Unset = any name; light (and `dark`, the old name of ink) are always allowed.
    */
   grounds: z.array(z.string()).optional(),
-  /** Rules for `vp check` (numbers need claims, pacing, banned words). Omitted keys use the platform defaults. */
+  /** Rules for the fact check (numbers need claims, pacing, banned words). Omitted keys use the platform defaults. */
   factcheck: FactCheck.prefault({}),
   /** Sections owned by platform modules (qa, shorts, youtube, assets...): src/<module>/config.ts, listed in the generated config.gen.ts. */
   ...MODULE_CONFIG,

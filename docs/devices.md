@@ -8,7 +8,6 @@ The studio has two halves:
 | Screen | the studio UI | any browser: that computer, **iPhone, iPad, Android**, another computer. Installable as an app. |
 
 Phones can't run Claude Code, Chrome renders or ffmpeg, so they never run the engine. They open it.
-Work that needs more CPU than the computer has can go to the cloud per step: [where-work-runs.md](where-work-runs.md).
 
 ## Windows computer
 
@@ -27,7 +26,7 @@ anything missing with the exact command.
 
 | Mac thing | Windows equivalent (automatic) |
 |---|---|
-| free draft voice `say` | Windows voices (`sapi` provider). Add Hindi/Telugu in Settings > Time & language > Speech. No voice for a language is an error, never English. `--provider espeak` still works. |
+| free draft voice `say` | none yet: pick a paid voice |
 | Open in Terminal | opens a PowerShell window (Windows Terminal if it is your default) |
 | `python3` | `python`, `py` or `python3`, whichever exists (`VP_PYTHON` overrides) |
 | stopping a run | stops the whole process tree (taskkill /T), so no orphan Chrome/ffmpeg |

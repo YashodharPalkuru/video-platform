@@ -128,13 +128,13 @@ if (a[0] === 'run' && a[1] === 'jobs' && a[2] === 'execute') {
 process.exit(9);
 `);
   chmodSync(join(bin, 'vp'), 0o755); chmodSync(join(bin, 'gcloud'), 0o755);
-  const run = Run.parse({where: {validate: 'cloud'}, targets: {cloud: {kind: 'cloudrun', project: 'p', region: 'asia-south1', bucket: 'gs://b/studio', gcloud: join(bin, 'gcloud')}}});
+  const run = Run.parse({where: {channel: 'cloud'}, targets: {cloud: {kind: 'cloudrun', project: 'p', region: 'asia-south1', bucket: 'gs://b/studio', gcloud: join(bin, 'gcloud')}}});
   const exec = routedExecutor(localNever, {config: () => run, channelId: () => 'mych'});
   const log = join(tmp, 'job.log');
   const PATH = `${bin}:${process.env.PATH}`;
   const old = process.env.PATH; process.env.PATH = PATH;
   try {
-    const r = await exec({id: 'hello.validate', slug: 'hello', step: 'validate', args: ['validate', 'hello'], after: [], slot: 'light'}, {root, log, env: {}, confirmPaid: false}).done;
+    const r = await exec({id: 'hello.channel', slug: 'hello', step: 'channel', args: ['channel'], after: [], slot: 'light'}, {root, log, env: {}, confirmPaid: false}).done;
     const text = readFileSync(log, 'utf8');
     assert.equal(r.code, 0, text);
     assert.match(text, /upload channel to gs:\/\/b\/studio\/mych/);
@@ -142,7 +142,7 @@ process.exit(9);
     assert.match(text, /=== worker log \(cloud\)/);
     assert.ok(existsSync(join(bucket, 'studio', 'mych', 'channel.yaml')), 'channel uploaded');
     assert.ok(!existsSync(join(bucket, 'studio', 'mych', '.env')), '.env never uploaded');
-    assert.ok(existsSync(join(root, 'out', 'remote-logs', 'hello.validate.log')), "worker's log came back");
+    assert.ok(existsSync(join(root, 'out', 'remote-logs', 'hello.channel.log')), "worker's log came back");
     assert.match(readFileSync(join(tmp, 'calls.log'), 'utf8'), /run jobs execute vp-worker --project=p --region=asia-south1 --wait/);
   } finally { process.env.PATH = old; rmSync(tmp, {recursive: true}); rmSync(work, {recursive: true, force: true}); }
 });

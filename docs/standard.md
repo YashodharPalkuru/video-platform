@@ -9,9 +9,9 @@ only what it must:
   repo, usually `playbook/visual-standard.md` (`standard.doc`). They add to this page; where they disagree, the channel
   wins.
 
-`vp render` scores every render with `motion_bench.py` (pace + `--framing`). A **final** render that breaks a measured
-limit fails (`--allow-below-standard` to override); a `--draft` render only warns. Scores go in
-`out/<slug>/<lang>/render[-draft].json` and, if the channel has `paths.review`, its review manifest.
+`vp qa`, `vp film` and `vp watch` measure a finished video. The rules marked `vp variety`, `vp pace`, `vp stills`,
+`vp sfx`, `vp check`, `vp validate` or `vp render` below were enforced by the storyboard pipeline, which was removed on
+23 Dec 2026 (its last commit is b692192): they stay here as design guidance, and no command checks them.
 
 How it was set: measured on well-paced explainer channels (a frame grab every 0.2 s), then tuned on a full pilot video
 until it read as "a video, not a PowerPoint". The reference measurements live in the first channel that set it.
@@ -167,18 +167,11 @@ reached it. Each rule fixed a defect that at least 2 of 3 auditors named. The ch
 | 14 | **Geometry is true** (signals only from things that can reach the receiver), and a glyph that reads as something else is replaced. | signals through the Earth; "no Wi-Fi" icon |
 | 15 | **Narration ≤ 160 words a minute** (`pace.maxWpm`). Faster, and pictures change before they are read; a draft voice's rate barely helps, so trim the script. | pacing stuck at 5–6/10 |
 
-## 9. Blind design audit (`vp audit`)
+## 9. Blind design audit
 
-`vp audit <video> [--lang en] [--draft]` writes `out/<slug>/<lang>/audit/`: one frame a second (1280×720), an overview
-sheet, and one filled-in brief per auditor (`brief-a.md` …, `audit.panel` of them). Give each brief to its own fresh
-agent with **no other context** (not the standard, not earlier audits, not the owner's notes).
-
-- Each auditor scores /10: hierarchy, legibility, object scale, framing, text-object collisions, pacing, style
-  consistency, polish; lists every defect with a fix; measures sizes; names its top 5 changes.
-- **Take the median of each score.** One auditor swings about ±1 between runs; a single audit cannot tell a gain from noise.
-- **Fix what at least 2 of 3 name.** Count a gain only when it holds across two panels.
-- **Gate:** a draft goes to the owner when every median reaches `audit.target` (set it by rating a reference video with
-  the same brief), or with the remaining gaps listed.
+An explainer's audit is a step of the studio (`vp explainer audit`, see [explainer.md](explainer.md)). What the first
+panels taught holds for any audit: take the median of each score (one auditor swings about ±1 between runs), and fix
+what at least 2 of 3 name.
 
 ## 10. Variety (v1.2)
 
@@ -303,34 +296,6 @@ and on which cue (`@marker`, `~word`, `~word#2`, `±s`; seconds only in silent s
 cast continuous across cuts. Consecutive scenes with acts form one run and receive `props.stage`. `checkActs`
 (`src/engine/stage.ts`) checks the cast, the cues against the voice and one focus at a time. How to write them: the
 video-visuals skill's `meaning.md`.
-
-### The Watch gate (studio step "Watch", Autopilot)
-
-The watched review runs on every video as a Produce step between Stills and Render (`vp watch-gate <video>`;
-Render needs it). What it does:
-
-1. **Quick render.** Every ~0.25 s of the base language at quarter size, no audio (the reviewers cannot hear;
-   the narration comes as cues with times). About a seventh of a draft render's frames.
-2. **Clips.** One per script section (`scene.section`); a section longer than `standard.watch.clipS[1]` (40 s) is cut
-   between scenes, a section shorter than `clipS[0]` (20 s) joins the next; without sections, ~20-40 s of whole
-   scenes. Each clip gets a pack as `vp watch` makes it: 4 fps timestamped contact sheets, cues, one brief per reviewer
-   (`out/<slug>/<lang>/watch/<first-scene>/`).
-3. **Panel.** `standard.watch.panel` (3) fresh agent runs per clip, blind (each sees only its brief), read-only tools,
-   through the same executor as Autopilot's review runs (same arguments, stream parsing, cost ledger, step `watch`).
-   Model: `models.steps.watch`, else opus (the blind tests' model; haiku is untested); `models.all` and `STUDIO_CLAUDE_MODEL` win. A
-   reviewer whose answer has no valid verdict is asked once more; a clip with no verdict at all fails the step.
-4. **Score.** Median per score (`panelScore`); a section passes at median `explains` ≥ `standard.watch.explains` and
-   overall ≥ `standard.watch.overall`. Result: `out/<slug>/<lang>/watch.json` (`{ok, target, sections: [{scenes,
-   from, to, scores, overall, spread, pass, faults}]}`); the studio shows it as a table on the Watch step.
-5. **Gate.** A failing section is a measured gate (`watchGate` in `src/standard/early.ts`): Autopilot sends Visuals
-   back with the section's scenes, scores and the faults the reviewers named (their worst moments and the lines they
-   saw not acted out), scoped to those scenes when they are at most half the video. Its own budget
-   (`visuals:watch`, `autopilot.maxFixes`, default 2); after that Autopilot stops for the owner.
-
-Other languages get a `watch.json` marked skipped (the motion is the same; timing differences are Stills' pace
-probe's job). `standard.watch.gate: false` turns the step into a pass without watching.
-Cost: panel × sections reviewer runs per watch, e.g. 3 × 15 = 45 for a 10-minute video in 40 s sections, each
-reading 3-10 small sheets; again after each Visuals fix that changes the picture.
 
 ## 14. Film measures against a reference (v1.5, `vp film`)
 

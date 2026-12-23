@@ -80,13 +80,12 @@ export const shellLine = (cwd: string, bin: string, args: string[], os: Os = hos
   os === 'win32' ? `cd /d "${cwd}" && "${bin}" ${args.join(' ')}` : `cd ${shQuote(cwd)} && ${[bin, ...args].map(shQuote).join(' ')}`;
 
 /** Install commands the Setup page shows, per computer. */
-export const INSTALL: Record<'ffmpeg' | 'git' | 'python' | 'claude' | 'node' | 'espeak' | 'tailscale', Record<Os, string>> = {
+export const INSTALL: Record<'ffmpeg' | 'git' | 'python' | 'claude' | 'node' | 'tailscale', Record<Os, string>> = {
   ffmpeg: {darwin: 'brew install ffmpeg', win32: 'winget install --id Gyan.FFmpeg -e', linux: 'sudo apt install ffmpeg'},
   git: {darwin: 'xcode-select --install', win32: 'winget install --id Git.Git -e', linux: 'sudo apt install git'},
   python: {darwin: 'brew install python', win32: 'winget install --id Python.Python.3.12 -e', linux: 'sudo apt install python3'},
   claude: {darwin: 'curl -fsSL https://claude.ai/install.sh | bash', win32: 'irm https://claude.ai/install.ps1 | iex', linux: 'curl -fsSL https://claude.ai/install.sh | bash'},
   node: {darwin: 'brew install node@22', win32: 'winget install --id OpenJS.NodeJS.LTS -e', linux: 'see nodejs.org (Node.js 22 LTS)'},
-  espeak: {darwin: 'brew install espeak-ng', win32: 'winget install --id eSpeak-NG.eSpeak-NG -e', linux: 'sudo apt install espeak-ng'},
   tailscale: {darwin: 'brew install --cask tailscale', win32: 'winget install --id Tailscale.Tailscale -e', linux: 'curl -fsSL https://tailscale.com/install.sh | sh'},
 };
 

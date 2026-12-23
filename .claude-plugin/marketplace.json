@@ -9,7 +9,7 @@
     {
       "name": "video-platform",
       "source": "./",
-      "description": "9 video-* skills: topics, research, script, visuals, assets, localize, thumbnail, publish, performance. Channel rules come from channel.yaml and playbook/ in the channel repo."
+      "description": "9 video-* skills: explainer (topic to Shorts), topics, research, media, style, template, thumbnail, publish, performance. Channel rules come from channel.yaml and playbook/ in the channel repo."
     }
   ]
 }

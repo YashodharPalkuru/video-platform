@@ -38,7 +38,7 @@ export type PlanOptions = {
   video?: string; thumbnail?: string;
   /** Start a second upload although youtube.json already has one for this language. */
   newUpload?: boolean;
-  /** Results of external gates (vp check --stage upload), as blocker lines. */
+  /** Results of external gates (the fact check), as blocker lines. */
   gates?: string[];
   /** An explainer from the studio chat: no visual-standard result (the owner's review approves it; see src/explainer/gate.ts). */
   explainer?: boolean;
@@ -137,13 +137,13 @@ export const buildPublishPlan = (ch: Channel, slug: string, o: PlanOptions = {})
 
   // Files.
   const videoFile = o.video ?? first(p.master, p.render);
-  if (!videoFile) blockers.push(`no render at ${p.render} (vp render ${slug} --lang ${lang}, then vp master)`);
+  if (!videoFile) blockers.push(`no render at ${p.render}`);
   else if (!existsSync(videoFile)) blockers.push(`video file not found: ${videoFile}`);
   else {
     if (/-draft\.mp4$/.test(videoFile)) blockers.push('that is a draft render; upload the final render');
     if (!o.video && videoFile === p.render && !o.explainer) warnings.push(`not mastered: run vp master ${p.render} (uploads ${p.master} when it exists)`);
     if (existsSync(p.renderJson)) { const r = JSON.parse(readFileSync(p.renderJson, 'utf8')); if (r.ok === false) blockers.push(`render broke the visual standard: ${(r.fails ?? []).join('; ')} (${p.renderJson})`); }
-    else if (!o.explainer) blockers.push(`no visual standard result at ${p.renderJson} (vp render writes it)`);
+    else if (!o.explainer) blockers.push(`no visual standard result at ${p.renderJson} (from the removed storyboard renderer)`);
   }
   // Shorts take a custom thumbnail too since 2026-11-03: --thumbnail, or publish/thumbnail-short-<id>.png when it exists.
   const thumb: string | null = o.short ? o.thumbnail ?? first(...['png', 'jpg', 'jpeg'].map((e) => join(ch.paths.videos, slug, 'publish', `thumbnail-short-${o.short!.id}.${e}`))) : o.thumbnail ?? p.thumbnail;

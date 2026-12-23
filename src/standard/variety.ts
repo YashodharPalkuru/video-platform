@@ -183,7 +183,7 @@ const checkAll = (sb: VarietyBoard, rules: VarietyRules, timing?: SceneTiming[])
   if (rules.minSfxShare != null || rules.sfxAtTransitions) {
     const snd = soundStats(sb);
     if (rules.minSfxShare != null && snd.scenesWithSfx / stats.scenes < rules.minSfxShare) fails.push(`sound cues in ${snd.scenesWithSfx} of ${stats.scenes} scenes (${Math.round((snd.scenesWithSfx / stats.scenes) * 100)}%, need ${Math.round(rules.minSfxShare * 100)}%+): run vp sfx <video> --write, then adjust`);
-    if (rules.sfxAtTransitions && snd.silentTransitions.length) fails.push(`transition with no sound after: ${snd.silentTransitions.join(', ')} (vp sfx <video> --write)`);
+    if (rules.sfxAtTransitions && snd.silentTransitions.length) fails.push(`transition with no sound after: ${snd.silentTransitions.join(', ')}`);
   }
   if (rules.maxMediaReuse != null) for (const [f, at] of Object.entries(stats.mediaUse)) if (at.length > rules.maxMediaReuse) fails.push(`${f} in ${at.length} scenes (${at.join(', ')}; max ${rules.maxMediaReuse}): find a different image for the others (vp media search)`);
   if (rules.characterPerSection) {

@@ -1,4 +1,4 @@
-/** Studio on other computers and devices: OS differences (src/host/os.ts), phone access (src/host/remote.ts), Windows voice. */
+/** Studio on other computers and devices: OS differences (src/host/os.ts), phone access (src/host/remote.ts). */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -8,7 +8,6 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {isInside, isMain, INSTALL, persistEnvLine, shellLine, terminalCommand, venvPython} from '../src/host/os';
 import {checkAccess, COOKIE, hostName, lanToken, pairCookie, pairOk, parseServe, parseStatus, readCookie, type RemoteMode} from '../src/host/remote';
-import {encodedPs, sapiScript} from '../cli/voice/sapi';
 import {machineChecks} from '../src/studio/setup';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
@@ -57,26 +56,6 @@ test('setup checks: Windows asks for Git Bash and shows winget commands', () => 
   const mac = machineChecks(claude, {PATH: '/nonexistent'}, 'darwin');
   assert.ok(!mac.some((c) => c.id === 'git-bash'));
   assert.ok(mac.some((c) => c.id === 'python') && mac.some((c) => c.id === 'voice'));
-});
-
-test('Windows draft voice: the script picks a voice of the language, never English instead', () => {
-  const s = sapiScript({textFile: "C:\\t\\it's.txt", outWav: 'C:\\t\\o.wav', lang: 'hi', rate: '-2'});
-  assert.match(s, /\$loc = 'hi-IN'; \$base = 'hi'/);
-  assert.match(s, /ReadAllText\('C:\\t\\it''s\.txt', \[Text\.Encoding\]::UTF8\)/);
-  assert.match(s, /\$s\.Rate = -2/);
-  assert.match(s, /no Windows voice for \$loc"\); exit 3/);
-  const args = encodedPs('Write-Output "ok"');
-  assert.equal(Buffer.from(args.at(-1)!, 'base64').toString('utf16le'), 'Write-Output "ok"');
-});
-
-test('Windows draft voice speaks a WAV (Windows only)', {skip: process.platform !== 'win32'}, async () => {
-  const {sapiSpeak} = await import('../cli/voice/sapi');
-  const dir = mkdtempSync(join(tmpdir(), 'sapi-'));
-  const out = join(dir, 'o.wav');
-  const name = sapiSpeak({text: 'Hello from the studio', lang: 'en', outWav: out, tmpDir: dir});
-  assert.ok(name.length > 0);
-  assert.equal(readFileSync(out).subarray(0, 4).toString(), 'RIFF');
-  rmSync(dir, {recursive: true});
 });
 
 test('access: this computer only by default; Host must be localhost (DNS rebinding)', () => {

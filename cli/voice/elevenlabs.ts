@@ -4,7 +4,7 @@ import {join} from 'node:path';
 import {Provider, env, fromCharTimes, toWav} from './common';
 
 /** Model per language: ELEVENLABS_MODEL_<LANG>, else ELEVENLABS_MODEL, else v3 for Telugu and Multilingual v2 for the rest. */
-/** Models chosen in channel.yaml voices.default.<lang>.model (filled by cli/voice.ts). Env vars still win. */
+/** Models chosen in channel.yaml voices.default.<lang>.model (filled by the voice step). Env vars still win. */
 export const channelModels: Record<string, string> = {};
 export const elevenModel = (lang: string) =>
   process.env[`ELEVENLABS_MODEL_${lang.toUpperCase()}`] ?? channelModels[lang] ?? process.env.ELEVENLABS_MODEL ?? (lang === 'te' ? 'eleven_v3' : 'eleven_multilingual_v2');

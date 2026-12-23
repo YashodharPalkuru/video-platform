@@ -190,35 +190,6 @@ test('summary: spend per job comes from ledger lines tagged with the job', () =>
   assert.equal(s.spentSeconds, 12);
 });
 
-/* ---------- through the CLI: a real queue in a throwaway channel (validate steps only: no browser, no voice) ---------- */
-const VP = fileURLToPath(new URL('../cli/vp.mjs', import.meta.url));
-const FIX = fileURLToPath(new URL('./fixtures/', import.meta.url));
-test('CLI: vp queue add --all --run, status --json, list; paid and missing videos stop before queueing', () => {
-  const dir = tmp();
-  try {
-    writeFileSync(join(dir, 'channel.yaml'), `version: 1\nname: Test\nlanguages: [en]\nremotion:\n  registry: ${join(FIX, 'registry.ts')}\n`);
-    for (const slug of ['one', 'two']) {
-      mkdirSync(join(dir, 'videos', slug), {recursive: true});
-      writeFileSync(join(dir, 'videos', slug, 'storyboard.json'), JSON.stringify({version: 1, meta: {slug, title: {en: 'T'}, ground: 'ink', langs: ['en']}, scenes: [{id: 's1', component: 'Title', narration: {en: 'Hello there.'}, props: {title: 'Hi'}}]}));
-    }
-    const vp = (...a: string[]) => spawnSync(process.execPath, [VP, ...a], {cwd: dir, encoding: 'utf8', env: {...process.env, VP_BIN: VP}});
-    const add = vp('queue', 'add', '--all', '--steps', 'validate', '--run');
-    assert.equal(add.status, 0, add.stdout + add.stderr);
-    assert.match(add.stdout, /2\/2 done/);
-    const st = JSON.parse(vp('queue', 'status', '--json').stdout);
-    assert.deepEqual(st.jobs.map((j: {id: string; status: string}) => `${j.id}:${j.status}`), ['one.validate:done', 'two.validate:done']);
-    assert.match(readFileSync(join(dir, 'out', 'queue', st.id, 'logs', 'one.validate.log'), 'utf8'), /OK/);
-    assert.match(vp('queue', 'list').stdout, /finished/);
-    // a paid queue for an unapproved storyboard stops before queueing
-    const paid = vp('queue', 'add', 'one', '--steps', 'voice', '--final-voice', '--provider', 'elevenlabs');
-    assert.equal(paid.status, 1);
-    assert.match(paid.stdout, /STOP|not queued/);
-    const bad = vp('queue', 'add', 'nope');
-    assert.equal(bad.status, 1);
-    assert.match(bad.stdout, /STOP  nope: no videos\/nope\/storyboard.json/);
-  } finally { rmSync(dir, {recursive: true, force: true}); }
-});
-
 test('slots hold across runners: two queues in one channel never render at once; job meta is kept', async () => {
   const root = tmp();
   const store = new QueueStore(root);

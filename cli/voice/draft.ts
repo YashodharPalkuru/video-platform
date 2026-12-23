@@ -55,7 +55,7 @@ export const draft: Provider = {
     return [{id: v, label: `macOS ${v} (${lang})`}];
   },
   async synth({text, lang, voice, tokens, outWav, tmpDir}) {
-    if (process.platform !== 'darwin') throw new Error('draft voice needs macOS `say`; on Linux use --provider espeak');
+    if (process.platform !== 'darwin') throw new Error('the free draft voice needs macOS `say`; pick a paid voice on other computers');
     const tf = join(tmpDir, 'text.txt'), aiff = join(tmpDir, 'draft.aiff');
     writeFileSync(tf, text);
     execFileSync('say', ['-v', voice || bestDraftVoice(lang), '-r', pick(lang, RATE, 'DRAFT_RATE'), '-f', tf, '-o', aiff]);
