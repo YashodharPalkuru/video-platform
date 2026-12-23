@@ -7,14 +7,14 @@ Nothing here is deployed yet: it needs the owner's AWS account.
 ## How a cloud job travels
 
 ```
-Mac: harness jobs add render demo --where cloud
+Mac: harness jobs add explainer build demo --where cloud
         │  snapshot videos/demo → s3://<bucket>/<channel>/<job>/in/...
         ▼
 DynamoDB job (queued, where=cloud)
         │
 Fargate task (harness worker image)
         │  clone channel repo → npm ci (pinned vp) → claim job → restore inputs
-        │  vp render demo (agent run: never spends or publishes)
+        │  vp explainer build demo (agent run: never spends or publishes)
         │  changed files → s3://<bucket>/<channel>/<job>/out/...
         ▼
 Mac: harness jobs fetch <job>      (outputs back into the channel folder)
@@ -113,6 +113,6 @@ aws ecs run-task --cluster harness --launch-type FARGATE --task-definition harne
 
 ## Open
 
-- Not run on real AWS yet. First real run: one `vp render` of examples/minimal, compare output with the Mac's.
+- Not run on real AWS yet. First real run: one `vp explainer build` of examples/minimal, compare output with the Mac's.
 - vp also has its own Cloud Run path for single commands (`run:` in channel.yaml, docs/where-work-runs.md in vp).
   The harness worker is the queue consumer; both can coexist. Pick one cloud before scaling.

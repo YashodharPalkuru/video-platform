@@ -19,9 +19,9 @@ const chan = () => { const d = mkdtempSync(join(tmpdir(), 'ch-')); cpSync(join(F
 
 test('approvals: file once, approve runs the command as the owner once, deny is final', async () => {
   const s = new MemoryDocStore(), dir = chan();
-  const a = await requestApproval(s, 'c', {kind: 'vp', argv: ['voice', 'demo', '--final', '--confirm'], reason: 'final voice, about $0.40'});
+  const a = await requestApproval(s, 'c', {kind: 'vp', argv: ['explainer', 'voice', 'demo', '--confirm'], reason: 'final voice, about $0.40'});
   assert.equal(a.risk, 'paid');
-  assert.equal((await requestApproval(s, 'c', {kind: 'vp', argv: ['voice', 'demo', '--final', '--confirm'], reason: 'again'})).id, a.id, 'same command waiting: same request');
+  assert.equal((await requestApproval(s, 'c', {kind: 'vp', argv: ['explainer', 'voice', 'demo', '--confirm'], reason: 'again'})).id, a.id, 'same command waiting: same request');
   await assert.rejects(requestApproval(s, 'c', {kind: 'vp', argv: ['studio'], reason: 'start it'}), /owner's own/);
   const done = await approve(s, 'c', a.id, {vp: VP, cwd: dir});
   assert.equal(done.status, 'done');
@@ -42,19 +42,19 @@ test('approvals: two clicks at once run a paid command only once', async () => {
 
 test('jobs: dedupe while live, refuse paid, run, retry with backoff, then fail', async () => {
   const s = new MemoryDocStore(), dir = chan();
-  const {job} = await enqueue(s, 'c', ['render', 'demo']);
-  assert.equal((await enqueue(s, 'c', ['render', 'demo'])).existing, true);
-  await assert.rejects(enqueue(s, 'c', ['voice', 'demo', '--final', '--confirm']), /paid/);
+  const {job} = await enqueue(s, 'c', ['explainer', 'build', 'demo']);
+  assert.equal((await enqueue(s, 'c', ['explainer', 'build', 'demo'])).existing, true);
+  await assert.rejects(enqueue(s, 'c', ['explainer', 'voice', 'demo', '--confirm']), /paid/);
   assert.equal(await work(s, 'c', {vp: VP, cwd: dir, once: true}), 1);
   const j = await getJob(s, 'c', job.id);
   assert.equal(j?.status, 'done'); assert.equal(JSON.parse(j!.tail!).agentRun, '1');
-  const again = await enqueue(s, 'c', ['render', 'demo']);
+  const again = await enqueue(s, 'c', ['explainer', 'build', 'demo']);
   assert.equal(again.existing, false, 'a finished job does not block a new one');
   assert.equal((await cancelJob(s, 'c', again.job.id))?.status, 'cancelled');
 
-  process.env.FAKE_VP_FAIL = 'stills';
+  process.env.FAKE_VP_FAIL = 'watch';
   try {
-    const f = (await enqueue(s, 'c', ['stills', 'demo'], {maxAttempts: 2})).job;
+    const f = (await enqueue(s, 'c', ['watch', 'demo'], {maxAttempts: 2})).job;
     const h = 'w1';
     assert.equal((await claim(s, 'c', h))?.id, f.id);
     await finish(s, 'c', f.id, h, {code: 1, tail: 'boom', ms: 1});
@@ -85,13 +85,13 @@ test('jobs: a dead worker\'s job is taken over after its lease; the old worker\'
 
 test('jobs: racing workers never claim the same job; machine filter holds', async () => {
   const s = new MemoryDocStore();
-  for (const v of ['a', 'b', 'c']) await enqueue(s, 'c', ['render', v]);
-  await enqueue(s, 'c', ['render', 'mac-only'], {where: 'mac'});
+  for (const v of ['a', 'b', 'c']) await enqueue(s, 'c', ['explainer', 'build', v]);
+  await enqueue(s, 'c', ['explainer', 'build', 'mac-only'], {where: 'mac'});
   const got = await Promise.all(['w1', 'w2', 'w3', 'w4', 'w5'].map((h) => claim(s, 'c', h, 'cloud')));
   const ids = got.filter(Boolean).map((j) => j!.id);
   assert.equal(ids.length, 3); assert.equal(new Set(ids).size, 3);
-  assert.equal((await listJobs(s, 'c', 'queued'))[0].argv[1], 'mac-only');
-  assert.equal((await claim(s, 'c', 'm1', 'mac'))?.argv[1], 'mac-only');
+  assert.equal((await listJobs(s, 'c', 'queued'))[0].argv.at(-1), 'mac-only');
+  assert.equal((await claim(s, 'c', 'm1', 'mac'))?.argv.at(-1), 'mac-only');
 });
 
 test('memory: proposed lessons do not count until active; recall ranks, filters and expires', async () => {
@@ -131,7 +131,7 @@ test('review fixes: a failed approval can be retried on purpose or closed; a hun
 
   process.env.FAKE_VP_SLEEP = '5000';
   try {
-    const {job} = await enqueue(s, 'c', ['render', 'slow'], {maxAttempts: 1, timeoutMs: 300});
+    const {job} = await enqueue(s, 'c', ['explainer', 'build', 'slow'], {maxAttempts: 1, timeoutMs: 300});
     await work(s, 'c', {vp: VP, cwd: dir, once: true});
     const j = await getJob(s, 'c', job.id);
     assert.equal(j?.status, 'failed'); assert.ok((j?.ms ?? 9999) < 3000);
@@ -140,13 +140,13 @@ test('review fixes: a failed approval can be retried on purpose or closed; a hun
 
 test('paid approvals carry the command\'s own estimate from a dry run without --confirm', async () => {
   const {quoteWith, dryRunArgv} = await import('../src/approvals');
-  assert.deepEqual(dryRunArgv(['voice', 'x', '--final', '--confirm']), ['voice', 'x', '--final']);
+  assert.deepEqual(dryRunArgv(['explainer', 'voice', 'x', '--confirm']), ['explainer', 'voice', 'x']);
   assert.equal(dryRunArgv(['publish', 'x', '--upload']), undefined, 'no --confirm, no dry run');
-  for (const bad of [['audition', 'x', '--confirm'], ['explainer', 'voice', 'x', '--confirm'], ['publish', 'x', '--upload', '--confirm'], ['voice', 'x', '--upload', '--confirm']])
+  for (const bad of [['audition', 'x', '--confirm'], ['explainer', 'voice', 'x', '--draft', '--confirm'], ['explainer', 'sample', 'x', '--confirm'], ['publish', 'x', '--upload', '--confirm'], ['explainer', 'voice', 'x', '--upload', '--confirm']])
     assert.equal(dryRunArgv(bad), undefined, `never runs ${bad.join(' ')} as the owner to quote it`);
   const s = new MemoryDocStore(), dir = chan();
-  const a = await requestApproval(s, 'c', {kind: 'vp', argv: ['voice', 'demo', '--final', '--confirm'], reason: 'final voice'}, {quote: quoteWith(VP, dir)});
-  assert.deepEqual(JSON.parse(a.quote!).args, ['voice', 'demo', '--final']);
+  const a = await requestApproval(s, 'c', {kind: 'vp', argv: ['explainer', 'voice', 'demo', '--confirm'], reason: 'final voice'}, {quote: quoteWith(VP, dir)});
+  assert.deepEqual(JSON.parse(a.quote!).args, ['explainer', 'voice', 'demo']);
   const b = await requestApproval(s, 'c', {kind: 'vp', argv: ['publish', 'demo', '--upload'], reason: 'upload'}, {quote: quoteWith(VP, dir)});
   assert.equal(b.quote, undefined);
 });
@@ -156,7 +156,7 @@ test('two racing requests for one paid command file one approval', async () => {
   const s = new MemoryDocStore(), dir = chan();
   process.env.FAKE_VP_SLEEP = '300';
   try {
-    const [a, b] = await Promise.all([1, 2].map(() => requestApproval(s, 'c', {kind: 'vp', argv: ['voice', 'demo', '--final', '--confirm'], reason: 'r'}, {quote: quoteWith(VP, dir)})));
+    const [a, b] = await Promise.all([1, 2].map(() => requestApproval(s, 'c', {kind: 'vp', argv: ['explainer', 'voice', 'demo', '--confirm'], reason: 'r'}, {quote: quoteWith(VP, dir)})));
     assert.equal(a.id, b.id);
   } finally { delete process.env.FAKE_VP_SLEEP; }
   assert.equal((await listApprovals(s, 'c', 'pending')).length, 1);
@@ -164,15 +164,15 @@ test('two racing requests for one paid command file one approval', async () => {
 
 test('jobs work --slug: runs one video\'s jobs, leaves the others, and fails when one failed', async () => {
   const dir = chan(), store = await openStore(dir), id = channelInfo(dir).id;
-  const mine = (await enqueue(store, id, ['render', 'demo'])).job, led = (await enqueue(store, id, ['watch', '--clip', 'x.mp4'], {run: 'lead-demo'})).job;
+  const mine = (await enqueue(store, id, ['explainer', 'build', 'demo'])).job, led = (await enqueue(store, id, ['watch', '--clip', 'x.mp4'], {run: 'lead-demo'})).job;
   const other = (await enqueue(store, id, ['master', 'older-video'])).job;
   const go = (env = {}) => spawnSync(process.execPath, [CLI, 'jobs', '--channel', dir, '--vp', VP.join(' '), 'work', '--once', '--machine', 'mac', '--slug', 'demo'], {encoding: 'utf8', env: {...process.env, HARNESS_STORE: '', HARNESS_RETRY_BASE_MS: '50', ...env}});
   const r = go();
-  assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /✓ vp render demo done[\s\S]*✓ vp watch --clip x\.mp4 done/);
+  assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /✓ vp explainer build demo done[\s\S]*✓ vp watch --clip x\.mp4 done/);
   assert.deepEqual([(await getJob(store, id, mine.id))?.status, (await getJob(store, id, led.id))?.status, (await getJob(store, id, other.id))?.status], ['done', 'done', 'queued']);
-  await enqueue(store, id, ['stills', 'demo']);
-  const bad = go({FAKE_VP_FAIL: 'stills'});
-  assert.equal(bad.status, 1); assert.match(bad.stdout, /✗ vp stills demo failed \(exit 1\): .*failed on purpose/);
+  await enqueue(store, id, ['watch', 'demo']);
+  const bad = go({FAKE_VP_FAIL: 'watch'});
+  assert.equal(bad.status, 1); assert.match(bad.stdout, /✗ vp watch demo failed \(exit 1\): .*failed on purpose/);
   assert.match(go().stdout, /nothing was waiting/);
 });
 

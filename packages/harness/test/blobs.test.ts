@@ -54,7 +54,7 @@ test('a cloud job: queued with its video folder, run on a worker with no copy of
   // a vp stand-in that "renders": copies shots.json into out/
   const render = join(mac, 'render.mjs');
   writeFileSync(render, `import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'; mkdirSync('out/demo', {recursive: true}); writeFileSync('out/demo/render.txt', 'rendered ' + readFileSync('videos/demo/shots.json', 'utf8'));`);
-  const {job} = await enqueue(store, 'ch', ['render', 'demo'], {where: 'cloud', prepare: async (id) => ({inputs: await snapshotInputs(sink, mac, 'ch', id, ['videos/demo'])})});
+  const {job} = await enqueue(store, 'ch', ['explainer', 'build', 'demo'], {where: 'cloud', prepare: async (id) => ({inputs: await snapshotInputs(sink, mac, 'ch', id, ['videos/demo'])})});
   assert.equal(await work(store, 'ch', {vp: [process.execPath, render], cwd: cloud, once: true, machine: 'mac'}), 0, 'a Mac worker leaves cloud jobs alone');
   assert.equal(await work(store, 'ch', {vp: [process.execPath, render], cwd: cloud, once: true}), 0, 'so does a default (local) worker');
   let base = new Map<string, string>();
@@ -70,7 +70,7 @@ test('a cloud job: queued with its video folder, run on a worker with no copy of
 
 test('a worker whose inputs fail to restore fails the attempt instead of rendering stale files', async () => {
   const store = new MemoryDocStore(), dir = chan();
-  const {job} = await enqueue(store, 'ch', ['render', 'demo'], {maxAttempts: 1});
+  const {job} = await enqueue(store, 'ch', ['explainer', 'build', 'demo'], {maxAttempts: 1});
   await work(store, 'ch', {vp: [process.execPath, join(FIX, 'fake-vp.mjs')], cwd: dir, once: true, before: async () => { throw new Error('bucket unreachable'); }});
   const j = await getJob(store, 'ch', job.id);
   assert.equal(j?.status, 'failed'); assert.match(j!.tail!, /bucket unreachable/);
@@ -78,9 +78,9 @@ test('a worker whose inputs fail to restore fails the attempt instead of renderi
 
 test('the same command queued for another machine is refused, not silently merged', async () => {
   const store = new MemoryDocStore();
-  await enqueue(store, 'ch', ['render', 'demo']);
-  await assert.rejects(enqueue(store, 'ch', ['render', 'demo'], {where: 'cloud'}), /already queued as job .* for any machine/);
-  assert.equal((await enqueue(store, 'ch', ['render', 'demo'])).existing, true);
+  await enqueue(store, 'ch', ['explainer', 'build', 'demo']);
+  await assert.rejects(enqueue(store, 'ch', ['explainer', 'build', 'demo'], {where: 'cloud'}), /already queued as job .* for any machine/);
+  assert.equal((await enqueue(store, 'ch', ['explainer', 'build', 'demo'])).existing, true);
 });
 
 test('a cloud job must name a video folder; any slug the channel has counts', async () => {
@@ -88,11 +88,11 @@ test('a cloud job must name a video folder; any slug the channel has counts', as
   process.env.HARNESS_BLOBS = mkdtempSync(join(tmpdir(), 'sink-'));
   try {
     mkdirSync(join(dir, 'videos/My_Video'), {recursive: true}); writeFileSync(join(dir, 'videos/My_Video/brief.md'), 'x');
-    assert.throws(() => cloudOptions(dir, ['render', 'nope'], 'cloud'), /names no video folder/);
-    const o = cloudOptions(dir, ['render', '--slug=My_Video'], 'cloud');
-    const store = new MemoryDocStore(), {job} = await enqueue(store, 'ch', ['render', '--slug=My_Video'], o);
+    assert.throws(() => cloudOptions(dir, ['explainer', 'build', 'nope'], 'cloud'), /names no video folder/);
+    const o = cloudOptions(dir, ['explainer', 'build', '--slug=My_Video'], 'cloud');
+    const store = new MemoryDocStore(), {job} = await enqueue(store, 'ch', ['explainer', 'build', '--slug=My_Video'], o);
     assert.equal(job.inputs?.files, 1);
-    assert.throws(() => cloudOptions(dir, ['render', '../demo'], 'cloud'), /names no video folder/);
+    assert.throws(() => cloudOptions(dir, ['explainer', 'build', '../demo'], 'cloud'), /names no video folder/);
   } finally { if (prev === undefined) delete process.env.HARNESS_BLOBS; else process.env.HARNESS_BLOBS = prev; }
 });
 
@@ -100,7 +100,7 @@ test('a draining worker waits out a retry delay instead of leaving the failed jo
   const store = new MemoryDocStore(), dir = chan(), flag = join(dir, 'failed-once');
   const flaky = join(dir, 'flaky.mjs');
   writeFileSync(flaky, `import {existsSync, writeFileSync} from 'node:fs'; if (!existsSync(${JSON.stringify(flag)})) { writeFileSync(${JSON.stringify(flag)}, '1'); process.exit(1); }`);
-  const {job} = await enqueue(store, 'ch', ['render', 'demo'], {maxAttempts: 2});
+  const {job} = await enqueue(store, 'ch', ['explainer', 'build', 'demo'], {maxAttempts: 2});
   process.env.HARNESS_RETRY_BASE_MS = '300';
   const t0 = Date.now();
   let ran: number;

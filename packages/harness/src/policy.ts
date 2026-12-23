@@ -27,11 +27,8 @@ export const POLICY: Rule[] = [
   {cmd: 'explainer', sub: ['setup'], risk: 'owner', what: 'install tools'},
   {cmd: 'contest', risk: 'read', what: 'blind contest between hooks or titles (asks the critic\'s agent)'},
   {cmd: 'helper', risk: 'read', what: 'research, story or critic helper (runs another agent; may save a draft)'},
-  // the channel, and the old pipeline's long commands (gone from vp; the job and approval tests still use their names)
+  // the channel, sound
   {cmd: 'channel', risk: 'read', what: 'check channel.yaml'},
-  {cmd: 'voice', risk: 'long', what: 'draft voice (paid with --final)'},
-  {cmd: 'stills', risk: 'long', what: 'review frames'},
-  {cmd: 'render', risk: 'long', what: 'MP4 render'},
   {cmd: 'master', risk: 'long', what: 'loudness master'},
   {cmd: 'beats', sub: ['setup'], risk: 'owner', what: 'install librosa'},
   {cmd: 'beats', risk: 'long', what: 'beat grid'},

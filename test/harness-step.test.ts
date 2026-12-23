@@ -283,7 +283,7 @@ test('the built-in harness answers attach for every engine', () => {
 test('vp harness: the owner\'s, never an agent\'s', () => {
   const run = (env: Record<string, string>, ...a: string[]) => spawnSync(process.execPath, [VP, 'harness', ...a], {encoding: 'utf8', env: {...process.env, VP_AGENT_RUN: '', ...env}});
   assert.match(run({}, 'help').stdout, /harness approvals/);
-  assert.match(run({}, 'policy', 'voice', 'x', '--final').stdout, /^paid/);
+  assert.match(run({}, 'policy', 'explainer', 'voice', 'x', '--confirm').stdout, /^paid/);
   assert.equal(run({VP_AGENT_RUN: '1'}, 'approve', 'a1').status, 3);
 });
 
@@ -312,7 +312,7 @@ test('jobs the lead queued run once: after its message, and again only for new o
   assert.equal(hasQueued(line('2026-12-22T19:14:00Z'), '2026-12-22T19:15:00Z'), false, 'its queue ran since');
   assert.equal(hasQueued(`${line('2026-12-22T19:14:00Z')}\n${line('2026-12-22T19:20:00Z')}`, '2026-12-22T19:15:00Z'), true);
   assert.equal(hasQueued(line('2026-12-22T19:14:00Z', {ok: false})), false, 'refused');
-  assert.equal(hasQueued(line('2026-12-22T19:14:00Z', {args: {argv: ['render', 'tea'], where: 'cloud'}})), false, 'a cloud worker takes it');
+  assert.equal(hasQueued(line('2026-12-22T19:14:00Z', {args: {argv: ['explainer', 'build', 'tea'], where: 'cloud'}})), false, 'a cloud worker takes it');
   assert.equal(hasQueued('{"at":"x","tool":"job_start'), false, 'a half-written line');
   assert.deepEqual(queuedArgs('tea'), ['harness', 'jobs', 'work', '--once', '--machine', 'mac', '--slug', 'tea']);
 });
