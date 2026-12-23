@@ -5,7 +5,7 @@
  * git or a log. VP_BACKUP_REPO points it at any other restic repository (a disk, rclone:…, s3:…).
  *
  *   What:      db/, blobs/, store.json, ROLLBACK.md and the workspace settings people make (settings/workspace.yaml,
- *              settings/templates). Not settings/.studio (tools and API keys, reinstalled from the Setup page), not
+ *              settings/templates, settings/memory). Not settings/.studio (tools and API keys, reinstalled from the Setup page), not
  *              settings/.vp-studio (the remote sign-in token), not logs, not ~/StudioCache (made again from the store).
  *   When:      daily at 02:00 (launchd; a run missed while the Mac slept runs when it wakes), or `vp store backup`.
  *   Keep:      7 daily, 4 weekly, 12 monthly; pruned on Sundays (prune rewrites packs: once a week is enough).
@@ -34,7 +34,7 @@ export const backupRepo = (env: NodeJS.ProcessEnv = process.env, home = homedir(
   if (!d) throw new Error('Google Drive for Desktop is not signed in (no ~/Library/CloudStorage/GoogleDrive-*/My Drive): sign in, or set VP_BACKUP_REPO');
   return join(d, REPO_FOLDER);
 };
-export const INCLUDE = ['db', 'blobs', 'store.json', 'ROLLBACK.md', 'settings/workspace.yaml', 'settings/templates'];
+export const INCLUDE = ['db', 'blobs', 'store.json', 'ROLLBACK.md', 'settings/workspace.yaml', 'settings/templates', 'settings/memory'];
 export const KEEP = {daily: 7, weekly: 4, monthly: 12};
 
 export type Run = (cmd: string, args: string[], o?: {cwd?: string; env?: NodeJS.ProcessEnv}) => {status: number | null; stdout: string; stderr: string};

@@ -3,7 +3,7 @@
  * proposed, plus the lessons in use. The harness keeps them (its store); this only calls `vp harness`. Routes under
  * /api/channels/<ch>/:
  *   GET  inbox                          what waits, and the lessons in use
- *   POST inbox/requests/<id>            {action: approve | decline | again}
+ *   POST inbox/requests/<id>            {action: approve | decline | again, level?: video | channel | platform (a lesson)}
  *   POST inbox/lessons/<id>             {action: retire}
  * An approved command runs as a studio job, so its log, its result and Stop are where every other job's are.
  */
@@ -11,7 +11,7 @@ import {execFile} from 'node:child_process';
 import type {IncomingMessage, ServerResponse} from 'node:http';
 import type {Channel} from '../src/schema/channel';
 import {inboxView, slugOf, type HarnessInbox} from '../src/studio/inbox';
-import type {ToolJob} from '../src/studio/api-types';
+import type {LessonLevel, ToolJob} from '../src/studio/api-types';
 
 type Ctx = {channel: string; root: string; ch: Channel};
 export type InboxDeps = {
@@ -25,6 +25,7 @@ export type InboxDeps = {
   isVideo: (c: Ctx, slug: string) => boolean;
   channelJobs: string;
 };
+const LEVELS: LessonLevel[] = ['video', 'channel', 'platform'];
 const ID = /^[A-Za-z0-9_-]{4,64}$/;
 
 export const inboxRoutes = (d: InboxDeps) => {
@@ -39,14 +40,15 @@ export const inboxRoutes = (d: InboxDeps) => {
     const [kind, id] = [parts[4], parts[5]];
     if (!kind && req.method === 'GET') { d.send(res, 200, inboxView(await read(c.root))); return true; }
     if (req.method !== 'POST' || !id || !ID.test(id)) return false;
-    const {action} = await d.readBody(req);
+    const {action, level} = await d.readBody(req);
+    if (level !== undefined && !LEVELS.includes(level)) throw new d.HttpError(400, `level: one of ${LEVELS.join(', ')}`);
     if (kind === 'lessons' && action === 'retire') await harness(c.root, 'memory', 'retire', id);
     else if (kind === 'requests' && action === 'decline') await harness(c.root, 'deny', id);
     else if (kind === 'requests' && (action === 'approve' || action === 'again')) {
       const a = (await read(c.root)).approvals.find((x) => x.id === id);
       if (!a) throw new d.HttpError(404, 'no such request');
       if (a.status !== (action === 'again' ? 'failed' : 'pending')) throw new d.HttpError(409, `this request is already ${a.status}`);
-      if (a.kind === 'lesson') await harness(c.root, 'approve', id, ...(action === 'again' ? ['--again'] : []));
+      if (a.kind === 'lesson') await harness(c.root, 'approve', id, ...(level ? ['--level', level] : []), ...(action === 'again' ? ['--again'] : []));
       else {
         const slug = slugOf(a);
         try { d.send(res, 200, {job: d.startJob({...c, slug: slug && d.isVideo(c, slug) ? slug : d.channelJobs, label: 'Approved request', args: ['harness', 'approve', id, ...(action === 'again' ? ['--again'] : [])]})}); }

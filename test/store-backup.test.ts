@@ -7,7 +7,7 @@ import {backupNow, backupPaths, backupPlist, backupRepo, driveFolder, forgetArgs
 
 const store = () => {
   const d = mkdtempSync(join(tmpdir(), 'vp-bk-'));
-  for (const p of ['db/x', 'blobs/ab', 'settings/templates/t', 'settings/.studio/bin', 'settings/.vp-studio']) mkdirSync(join(d, p), {recursive: true});
+  for (const p of ['db/x', 'blobs/ab', 'settings/templates/t', 'settings/memory/m', 'settings/.studio/bin', 'settings/.vp-studio']) mkdirSync(join(d, p), {recursive: true});
   writeFileSync(join(d, 'store.json'), '{}'); writeFileSync(join(d, 'settings/workspace.yaml'), 'version: 1\n');
   writeFileSync(join(d, 'settings/.studio/keys.env'), 'SECRET=1'); writeFileSync(join(d, 'settings/.vp-studio/remote.json'), '{}');
   return d;
@@ -16,7 +16,7 @@ const store = () => {
 test('backup: what goes in (store + settings people make) and what stays out (tools, keys, sign-in token)', () => {
   const d = store();
   try {
-    assert.deepEqual(backupPaths(d), ['db', 'blobs', 'store.json', 'settings/workspace.yaml', 'settings/templates']);
+    assert.deepEqual(backupPaths(d), ['db', 'blobs', 'store.json', 'settings/workspace.yaml', 'settings/templates', 'settings/memory']);
   } finally { rmSync(d, {recursive: true, force: true}); }
 });
 

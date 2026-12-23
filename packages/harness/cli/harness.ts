@@ -15,7 +15,7 @@
  * harness jobs [--all]                   durable jobs                 harness jobs work [--once] [--machine mac|cloud] [--slug <video>]
  * harness jobs add <vp args...> [--where mac|cloud]   queue a long command   harness jobs cancel <id>
  * harness jobs fetch <id>                a cloud job's outputs into the channel (HARNESS_BLOBS=s3://bucket/prefix)
- * harness memory [--all]                 lessons                      harness memory add "<text>" --source <s> [--tags a,b]
+ * harness memory [--all]                 lessons                      harness memory add "<text>" --source <s> [--tags a,b] [--level video|channel|platform] [--video <slug>]
  * harness inbox --json                   approvals and lessons as data (the studio's page)
  * harness memory retire <id>             stop using a lesson          harness policy <vp args...>   what an agent may do with it
  * harness store init                     create the DynamoDB table (HARNESS_STORE=dynamo:<table>[@region])
@@ -32,10 +32,10 @@ import {approve, denyApproval, listApprovals} from '../src/approvals';
 import {channelInfo} from '../src/channel';
 import {cancelJob, enqueue, getJob, isFor, listJobs, work, type Job} from '../src/jobs';
 import {collectOutputs, fileState, openSink, restore} from '../src/blobs';
-import {addLesson, listLessons, setLessonStatus} from '../src/memory';
+import {acceptLesson, allLessons, levelOf, LEVELS, remember, setLesson} from '../src/memory';
 import {classify} from '../src/policy';
 import {cloudOptions, createServer} from '../src/server';
-import {openStore} from '../src/store';
+import {openPlatformStore, openStore} from '../src/store';
 import {isStep, ownerPickable, stepPrompt, STEPS} from '../src/steps';
 import {readTrace, summarize, Trace} from '../src/trace';
 
@@ -55,7 +55,7 @@ if (cmd === 'serve') {
   const channel = resolve(flag('channel') ?? process.env.HARNESS_CHANNEL ?? die('--channel <dir>'));
   const run = flag('run') ?? process.env.HARNESS_RUN ?? newRun();
   const trace = new Trace(flag('trace') ?? process.env.HARNESS_TRACE, run);
-  const server = createServer({channel, vp: vpArgv(flag('vp')), trace, store: await openStore(channel), run, engine: process.env.HARNESS_ENGINE});
+  const server = createServer({channel, vp: vpArgv(flag('vp')), trace, store: await openStore(channel), platform: await openPlatformStore(channel), run, engine: process.env.HARNESS_ENGINE});
   await server.connect(new StdioServerTransport());
 } else if (cmd === 'run') {
   const engine = flag('engine') ?? 'claude', model = flag('model'), vp = flag('vp'), dry = bool('dry'), picks = flag('picks') ?? 'agent', note = flag('note');
@@ -167,12 +167,15 @@ async function owner(cmd: string) {
   const all = bool('all'), once = bool('once'), again = bool('again'), whereFlag = flag('where'), source = flag('source'), tagsFlag = flag('tags'), machineFlag = flag('machine'), channel = resolve(flag('channel') ?? process.env.HARNESS_CHANNEL ?? '.'), vp = vpArgv(flag('vp'));
   // only for jobs work: in jobs add, --slug is the queued command's own
   const slug = cmd === 'jobs' && argv[1] === 'work' ? flag('slug') : undefined;
+  // a request names a vp command line that may have these flags too: only approve and memory read them
+  const levelFlag = cmd === 'approve' || cmd === 'memory' ? flag('level') : undefined, videoFlag = cmd === 'memory' ? flag('video') : undefined;
+  const level = levelFlag === undefined ? undefined : LEVELS.find((x) => x === levelFlag) ?? die(`--level: one of ${LEVELS.join(', ')}`);
   const [, sub, ...args] = argv;
   if (cmd === 'policy') {
     const d = classify(argv.slice(1));
     console.log(`${d.risk}: ${d.why}`); return;
   }
-  const s = await openStore(channel), ch = channelInfo(channel).id;
+  const s = await openStore(channel), ch = channelInfo(channel).id, m = {store: s, channel: ch, platform: await openPlatformStore(channel)};
   const day = (iso?: string) => (iso ? iso.slice(0, 16).replace('T', ' ') : '');
   if (cmd === 'store') {
     if (sub !== 'init') die('store init');
@@ -180,7 +183,7 @@ async function owner(cmd: string) {
     console.log(`table ${await (s as unknown as {ensureTable(): Promise<string>}).ensureTable()}`); return;
   }
   if (cmd === 'inbox') { // for the studio's page: what waits and what is in use, as data
-    console.log(JSON.stringify({approvals: await listApprovals(s, ch), lessons: await listLessons(s, ch)})); return;
+    console.log(JSON.stringify({approvals: await listApprovals(s, ch), lessons: await allLessons(m)})); return;
   }
   if (cmd === 'approvals') {
     const xs = await listApprovals(s, ch, all ? undefined : 'pending');
@@ -190,9 +193,9 @@ async function owner(cmd: string) {
   }
   if (cmd === 'approve' || cmd === 'deny') {
     const id = sub ?? die(`${cmd} <id>`);
-    const a = cmd === 'deny' ? await denyApproval(s, ch, id, args.join(' ') || undefined, async (lid) => { await setLessonStatus(s, ch, lid, 'retired'); })
-      : await approve(s, ch, id, {vp, cwd: channel, again, onLesson: async (lid) => { await setLessonStatus(s, ch, lid, 'active'); }});
-    console.log(`${a.id} ${a.status}${a.result ? ` (exit ${a.result.code})\n${a.result.tail.slice(-1500)}` : ''}`);
+    const a = cmd === 'deny' ? await denyApproval(s, ch, id, args.join(' ') || undefined, async (lid) => { await setLesson(m, lid, 'retired'); })
+      : await approve(s, ch, id, {vp, cwd: channel, again, onLesson: async (lid, run) => { await acceptLesson(m, lid, level, /^lead-(.+)$/.exec(run ?? '')?.[1]); }});
+    console.log(`${a.id} ${a.status}${a.status === 'failed' && a.note ? `: ${a.note}` : ''}${a.result ? ` (exit ${a.result.code})\n${a.result.tail.slice(-1500)}` : ''}`);
     process.exit(a.status === 'failed' ? 1 : 0);
   }
   if (cmd === 'jobs') {
@@ -237,12 +240,12 @@ async function owner(cmd: string) {
   if (cmd === 'memory') {
     if (sub === 'add') {
       const src = source ?? 'owner', tags = tagsFlag?.split(',').filter(Boolean);
-      const l = await addLesson(s, ch, {text: args.join(' '), source: src, by: 'owner', tags, active: true});
+      const l = await remember(m, {text: args.join(' '), source: src, by: 'owner', tags, active: true, level, video: videoFlag});
       console.log(`lesson ${l.id} ${l.status}`); return;
     }
-    if (sub === 'retire') { const l = await setLessonStatus(s, ch, args[0] ?? die('memory retire <id>'), 'retired'); console.log(`${l.id} ${l.status}`); return; }
-    const ls = (await listLessons(s, ch)).filter((l) => all || l.status !== 'retired');
+    if (sub === 'retire') { const l = await setLesson(m, args[0] ?? die('memory retire <id>'), 'retired'); console.log(`${l.id} ${l.status}`); return; }
+    const ls = (await allLessons(m)).filter((l) => all || l.status !== 'retired');
     if (!ls.length) console.log('no lessons yet');
-    for (const l of ls) console.log(`${l.id}  ${l.status.padEnd(8)} ${l.text}  (${l.source}, ${day(l.at)}${l.expires ? `, until ${l.expires.slice(0, 10)}` : ''})`);
+    for (const l of ls) console.log(`${l.id}  ${l.status.padEnd(8)} ${(l.video ?? levelOf(l)).padEnd(8)} ${l.text}  (${l.source}, ${day(l.at)}${l.expires ? `, until ${l.expires.slice(0, 10)}` : ''})`);
   }
 }

@@ -71,7 +71,7 @@ export const POLICY: Rule[] = [
   {cmd: 'series', sub: ['list'], bare: true, risk: 'read', what: 'series'},
   {cmd: 'series', sub: ['new', 'add', 'remove'], risk: 'write', what: 'edit series'},
   {cmd: 'series', sub: ['playlist'], risk: 'outward', what: 'YouTube playlists'},
-  {cmd: 'taste', sub: ['show'], bare: true, risk: 'read', what: 'what the owner chose, by step'},
+  {cmd: 'taste', sub: ['show', 'notes'], bare: true, risk: 'read', what: 'what the owner chose, by step'},
   {cmd: 'taste', risk: 'owner', what: 'whose picks count is the owner\'s call'},
   {cmd: 'ideas', sub: ['list'], risk: 'read', what: 'video ideas'},
   {cmd: 'ideas', sub: ['scout'], risk: 'long', what: 'idea scout'},
