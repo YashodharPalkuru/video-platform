@@ -5,7 +5,7 @@
 export const explainerFiles = (videos: string, out: string, slug: string, lang = 'en') => {
   const v = `${videos}/${slug}`;
   return {
-    dir: v,
+    dir: v, host: `${v}/host.json`,
     brief: `${v}/brief.md`, facts: `${v}/facts.md`, story: `${v}/story.md`, shots: `${v}/shots.json`,
     look: `${v}/look.json`, overlays: `${v}/overlays.py`, images: `${v}/images`, prompts: `${v}/images/prompts.tsv`,
     voice: `${v}/voice/voice.mp3`, alignment: `${v}/voice/alignment.json`, times: `${v}/voice/shot-times.json`, voiceJson: `${v}/voice/voice.json`,

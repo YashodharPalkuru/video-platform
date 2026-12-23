@@ -13,6 +13,7 @@ in a channel repo.
 | `vp explainer sample "<text>" --voice <id> --out voice/samples/x.mp3 --confirm` | a voice sample, at most 300 characters (repeat `--voice --out` for more voices) | ElevenLabs credits (refused without `--confirm`) |
 | `vp explainer voice <slug> --voice <id> --confirm` | the whole story read aloud, with each shot's start and end | ElevenLabs credits (refused without `--confirm`) |
 | `vp explainer voice <slug> --draft` | the same files with this Mac's own voice (`say`), one line at a time so shot times are exact; for testing a video end to end. The publish gate refuses it | free (macOS only) |
+| `vp explainer host <slug> --take <recording>` | a person's recording as narration and picture ([The host](#the-host)) | free (whisper on this computer) |
 | `vp explainer times <slug>` | redo the shot timings from the saved voice (after fixing a line's punctuation) | free |
 | `vp explainer image <slug> --out <rel.png> --prompt "..." [--ref <rel.png>]` | one image | your ChatGPT or Google plan |
 | `vp explainer images <slug> [--only <id,id>]` | every missing shot image, styled by the picked look | your plan |
@@ -32,6 +33,25 @@ anything with `--confirm`.
 shot-times.json, voice.json) · `overlays.py` (optional drawing for this video only) · `picks.json` (your picks,
 written by the studio) · `publish/pack.md`, thumbnails, `publish/youtube.json` · `shorts/cuts.json`.
 Renders go to `out/<slug>/<lang>/`: `<slug>-<lang>.mp4`, `-draft.mp4`, `.srt`, `sheet.png`; Shorts to `out/<slug>/shorts/`.
+
+## The host
+
+A video picks a format (what happens), a style (how it looks) and a host (who talks, and where they sit). Without
+`host.json` it is voice only and every frame is drawn as before. `vp explainer host <slug> --take <recording>` reads the
+recording with whisper on this computer, finds each shot's line in it, and writes the same `voice/` files a bought voice
+does; it names lines that were not said and long parts that are not in the script. The recording is copied to
+`videos/<slug>/host/`, which git ignores.
+
+| Layout | Use it for |
+|---|---|
+| `corner` (default) | most of the video; `--corner bottom-left` moves it |
+| `side` | one idea explained slowly |
+| `full` | the hook, a joke, the ending; covers the shot's picture and labels |
+| `hidden` | a picture that needs the whole frame |
+
+`--layout side` sets the video's layout, `--layout full --only 1,9` those shots'. `vp explainer check` names labels and
+captions the round window covers. `face` and `zoom` in `host.json` say where the face is and how tight the window is.
+A new layout is one entry in `src/explainer/host.ts` and one function in `cli/explainer/host.py`.
 
 ## The shot list
 

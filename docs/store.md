@@ -120,6 +120,7 @@ every rule.
 | `videos/<slug>/images/**` | Artifact | image | bytes in a blob; key = file name |
 | `videos/<slug>/photos/**` | Artifact | photo | bytes in a blob + Blob META licence |
 | `videos/<slug>/visuals/**` | Artifact | style-frame | bytes in a blob |
+| `videos/<slug>/host/**` | local |  | the recording of the person on screen: large and personal, stays on the Mac |
 | `videos/<slug>/scenes/**` | local |  | derived: Remotion frames that vp explainer scenes renders from the scene code + shots.json + voice timings |
 | `videos/<slug>/voice/voice.mp3` | Artifact | voice | per language: lang set; bytes in a blob |
 | `videos/<slug>/voice/voice.json` | Artifact | voice-meta |  |

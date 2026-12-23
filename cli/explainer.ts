@@ -10,6 +10,8 @@
  *   vp explainer voice <slug> --voice <id> --confirm             the whole story, with word timings (paid). Model and
  *       language: video.json {"voice": {"model", "lang"}} (default Multilingual v2); a shot's "cue" ("[curious]") is
  *       sent before its line as an emotion tag (Eleven v3/v4), never shown
+ *   vp explainer host <slug> [--take <recording>] who talks and where they sit (docs/explainer.md, The host): a person's recording
+ *       becomes the narration and is laid over the shots. [--layout corner|side|full|hidden [--only <id,id>]] [--corner bottom-left] [--off]
  *   vp explainer times <slug>                    redo shot timings from the saved voice (free: after editing shot lines' punctuation)
  *   vp explainer times <slug> --estimate         timings from word counts (2.6 words/s, 4 s minimum) before any voice: dry runs, previews
  *   vp explainer image <slug> --out <rel.png> --prompt "..." [--ref <rel.png>]...   one image (owner's plan: Codex, or agy per explainer.images)
@@ -66,6 +68,8 @@ import {parseModelRef, type AgentId} from '../src/agents';
 import {agentOnce} from '../src/studio/onboard';
 import {endCardSeconds} from '../src/explainer/config';
 import {masterInPlace} from '../src/explainer/master';
+import {CORNERS, hostProblems, LAYOUTS, layoutOf, type Layout} from '../src/explainer/host';
+import {HOST_VOICE, hostVoiceProblem, readHost, useTake, writeHost} from '../src/explainer/host-take';
 import {platformRoot} from '../src/scaffold/channel';
 import {browserReady, ensureScenes, kitMissing, libraryEntry, linkSceneMedia, scenesDir} from '../src/scaffold/scenes';
 import {RUNTIME_MARK} from '../src/store/runtime';
@@ -75,7 +79,7 @@ const [sub, ...rest] = argv;
 const arg = (k: string) => { const i = rest.indexOf(`--${k}`); return i >= 0 ? rest[i + 1] : undefined; };
 const many = (k: string) => rest.flatMap((a, i) => (a === `--${k}` && rest[i + 1] ? [rest[i + 1]] : []));
 const flag = (k: string) => rest.includes(`--${k}`);
-const VALUED = new Set(['--since', '--voice', '--out', '--prompt', '--ref', '--only', '--lang', '--use', '--make', '--seconds', '--round', '--redo', '--note', '--model', '--voice-lang']);
+const VALUED = new Set(['--since', '--voice', '--out', '--prompt', '--ref', '--only', '--lang', '--use', '--make', '--seconds', '--round', '--redo', '--note', '--model', '--voice-lang', '--take', '--layout', '--corner']);
 const pos = rest.filter((a, i) => !a.startsWith('--') && !VALUED.has(rest[i - 1]));
 const die = (m: string): never => { console.error(m); process.exit(1); };
 let painting = false;
@@ -130,6 +134,7 @@ const check = (s: ShotList, o: {timed?: boolean} = {}): CheckResult => checkShot
   cards: () => loadCards(platformRoot()).cards, styles: () => new Map(loadStyles(platformRoot()).map((x) => [x.id, x.spec])),
   base: idOf(f.style), format: loadFormats(platformRoot()).find((x) => x.id === idOf(f.format))?.spec, guests: channelStyle?.guests,
   kitMissing: () => kitMissing(scenesDir(process.cwd(), ch)), endCard: endCard(),
+  ...(o.timed !== false ? {host: readHost(f), hostVoice: existsSync(f.voice) ? hostVoiceProblem(f) : undefined} : {}),
 });
 const sayAdvice = (advice: string[]) => { for (const x of advice) console.log(`  advice (not a problem; fine when the owner asked for it): ${x}`); };
 /** The voice just set the real shot times: a card's length was chosen from an estimate, so say now which no longer fit, not after the build. */
@@ -249,6 +254,7 @@ switch (sub) {
       break;
     }
     const voice = arg('voice') ?? (existsSync(f.voiceJson) ? readJson(f.voiceJson).voice : undefined) ?? die('--voice <ElevenLabs voice id> (or voice/voice.json from the Voice pick)');
+    if (voice === HOST_VOICE) die(`this video is spoken by its host's recording: vp explainer host ${slug} --take <recording> for a new one, or --off and then pick a voice`);
     const s = shotList();
     const text = s.shots.map((x) => x.line.trim()).join(' ');
     // What is sent: each line with its optional emotion cue ("[curious]") in front. The cue steers the delivery on
@@ -265,6 +271,38 @@ switch (sub) {
     writeFileSync(f.times, JSON.stringify(times, null, 1) + '\n');
     console.log(`ok ${times.length} shots, ${times.at(-1)![2].toFixed(1)} s of voice (${voiceModel().model})`);
     sayMisfits(s);
+    break;
+  }
+  case 'host': {
+    try {
+      const only = arg('only')?.split(',').filter(Boolean);
+      if (arg('take')) {
+        const r = useTake(f, shotList(), arg('take')!, lang);
+        console.log(`ok the recording is the narration: ${r.shots} shots, ${r.seconds.toFixed(1)} s`);
+        for (const n of r.notes) console.log(`note: ${n}`);
+        for (const m of r.missing) console.log(`  shot ${m.id}: only ${Math.round(m.share * 100)}% of its words were heard: "${m.line.slice(0, 60)}"`);
+        for (const x of r.extra) console.log(`  ${x.from.toFixed(1)}-${x.to.toFixed(1)} s was said but is not in the script: "${x.text.slice(0, 80)}"`);
+      }
+      const h = readHost(f);
+      if (flag('off')) {
+        if (!h) die('this video has no host');
+        rmSync(f.host);
+        console.log(`${slug}: voice only again. The recording is still in ${f.dir}/host/ and is still the narration until another voice is made`);
+        break;
+      }
+      if (!h) die(`${slug} is voice only. A host needs a recording: vp explainer host ${slug} --take <file>`);
+      const layout = arg('layout'), corner = arg('corner');
+      if (layout && !(layout in LAYOUTS)) die(`no layout ${layout} (${Object.keys(LAYOUTS).join(', ')})`);
+      if (corner && !(CORNERS as readonly string[]).includes(corner)) die(`no corner ${corner} (${CORNERS.join(', ')})`);
+      const s = shotList();
+      if (only) { const bad = only.filter((id) => !s.shots.some((x) => x.id === id)); if (bad.length) die(`no shot ${bad.join(', ')}`); if (!layout) die('--only goes with --layout'); }
+      if (layout && only) for (const id of only) h!.shots[id] = layout as Layout;
+      else if (layout) h!.layout = layout as Layout;
+      if (corner) h!.corner = corner as typeof CORNERS[number];
+      if (layout || corner) writeHost(f, h!);
+      console.log(s.shots.map((x) => `  ${x.id.padEnd(8)} ${layoutOf(h!, x.id)}`).join('\n'));
+      for (const x of hostProblems(h!, s)) console.log(`  ${x}`);
+    } catch (e) { die((e as Error).message); }
     break;
   }
   case 'times': {
@@ -666,7 +704,7 @@ function beatCuts(s: {beatSnap?: boolean; shots: {id: string | number}[]}): stri
   console.log(`cuts on the beat: ${Math.round(onBeatShare(after, grid) * 100)}% (${moved} of ${ids.length} moved, at most 150 ms; was ${Math.round(onBeatShare(before, grid) * 100)}%)`);
   return out;
 }
-function needVoice() { if (!existsSync(f.times)) die(`no voice timing yet (${f.times}): pick the voice first (vp explainer voice)`); }
+function needVoice() { if (!existsSync(f.times)) die(`no voice timing yet (${f.times}): pick the voice first (vp explainer voice)`); const h = hostVoiceProblem(f); if (h) die(h); }
 /**
  * The voice model and spoken language. Per video: video.json {"voice": {"model": "eleven_v4", "lang": "te"}} (a
  * Telugu video in an English channel); else --model / --voice-lang; else Multilingual v2, which detects the language
