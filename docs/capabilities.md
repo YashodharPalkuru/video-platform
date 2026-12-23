@@ -58,4 +58,4 @@ Commands the owner or the platform runs, not a skill step:
 speed) · `vp panel` (local keys page) · `vp queue` (batch renders) · `vp where` (where each step runs) ·
 `vp create-channel` (new channel repo) · `vp studio` (the studio app) · `vp workspace` (the studio's workspace) ·
 `vp make` (validate, voice, stills, render in one go) · `vp audition` (paid voice comparison, the owner's) ·
-`vp pull` / `vp push` (sync a channel folder with the store) · `vp import` (a channel repo into the store) · `vp store` (store folders, status, verify, import plan, leases). · `vp harness-step` (facts, story or shots through the harness, started by the studio; explainer.harness) · `vp harness` (the harness's runs, approvals, jobs, lessons and scores; packages/harness).
+`vp pull` / `vp push` (sync a channel folder with the store) · `vp import` (a channel repo into the store) · `vp store` (store folders, status, verify, import plan, leases). · `vp harness-step` (one AI step through the harness, started by the studio) · `vp harness` (the harness's runs, approvals, jobs, lessons and scores; packages/harness).

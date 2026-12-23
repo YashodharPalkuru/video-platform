@@ -226,21 +226,20 @@ export class StudioChat {
     const vdir = join(c.root, c.ch.paths.videos, c.slug);
     const files = existsSync(vdir) ? listFiles(vdir) : [];
     const railBefore = this.d.steps?.(c);
-    // The harness: the lead gets the harness tools too (traced vp calls, memory, approvals); without them it runs as today.
-    const h = c.ch.explainer.harness;
-    const tools = h?.lead ? harnessAttach({cmd: h.cmd, engine: ag.id, slug: c.slug, root: c.root, store: h.store}) : undefined;
-    if (tools && !tools.ok) this.update(c, reply.id, (m) => { m.trail = [...(m.trail ?? []), `Harness tools not added: ${tools.why}`]; });
+    // The lead gets the harness tools too (traced vp calls, memory, approvals); when they cannot start, the chat says why.
+    const tools = harnessAttach({engine: ag.id, slug: c.slug, root: c.root, store: c.ch.explainer.harness.store});
+    if (!tools.ok) this.update(c, reply.id, (m) => { m.trail = [...(m.trail ?? []), `Harness tools not added: ${tools.why}`]; });
     const prompt = directorPrompt({slug: c.slug, videosDir: c.ch.paths.videos, outDir: c.ch.paths.out, platform: this.d.platform, vp: this.d.vp, text, about,
-      first: !s.session, now, timeZone, files, rail: this.d.rail?.(c), series: s.session ? undefined : seriesOf(c), harness: c.ch.explainer.harness?.steps, harnessTools: !!tools?.ok, style: c.ch.explainer.style,
+      first: !s.session, now, timeZone, files, rail: this.d.rail?.(c), series: s.session ? undefined : seriesOf(c), harnessTools: tools.ok, style: c.ch.explainer.style,
       ...(!s.session && existsSync(join(vdir, 'template.md')) ? {template: `${c.ch.paths.videos}/${c.slug}/template.md`} : {})});
     const model = ag.id === 'claude' ? process.env.STUDIO_CLAUDE_MODEL || ref.model : ref.model;
     const live = caps.liveMessages;
-    const args = ag.args({prompt, addDirs: [this.d.platform], promptsFlag: !!cl.promptsFlag, resume: s.session, model, stdin: live, network: true, ...(tools?.ok ? {mcp: tools.mcp} : {})});
+    const args = ag.args({prompt, addDirs: [this.d.platform], promptsFlag: !!cl.promptsFlag, resume: s.session, model, stdin: live, network: true, ...(tools.ok ? {mcp: tools.mcp} : {})});
     let child: ReturnType<typeof spawn>;
     try { this.d.onStart?.(c); } catch { /* the store logs its own errors */ }
     try {
       // stdin closed for agents without live messages: Antigravity's -p can print nothing with an open stdin pipe.
-      child = spawn(cl.bin, args, {cwd: c.root, env: ag.env({...process.env, ...AGENT_RUN_ENV, ...(tools?.ok ? tools.env : {})}), stdio: [live ? 'pipe' : 'ignore', 'pipe', 'pipe']});
+      child = spawn(cl.bin, args, {cwd: c.root, env: ag.env({...process.env, ...AGENT_RUN_ENV, ...(tools.ok ? tools.env : {})}), stdio: [live ? 'pipe' : 'ignore', 'pipe', 'pipe']});
     } catch (e) {
       this.update(c, reply.id, (m) => { m.status = 'failed'; m.text = `Could not start ${ag.label}: ${(e as Error).message}`; delete m.progress; });
       return this.get(c);
