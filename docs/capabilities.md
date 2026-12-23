@@ -28,6 +28,7 @@ Adding a tool: add its row here and a line in the skill step that uses it. Chann
 | 3D, maths and maps in the kit | `@studio/video-geo` (Surface3D, Globe, MapZoom, PhysicsScene, Object3D) · `@studio/video-math` (WarpGrid, Equation) · three.js and @remotion/three | video-explainer 10 | channel `scenes/` project exists |
 | Beat grid of a track (librosa) | `vp beats` | video-explainer 8 | none |
 | Soundtrack (library or ElevenLabs Music, paid) | `vp explainer music` | video-explainer 8 | music/library.json licences |
+| A host on screen: a person's own recording, or a drawn character | `vp explainer host` | video-explainer 6 | owner asks for it; none by default |
 | Narrator voices | `vp voices` | video-explainer 6, video-localize | channel.yaml voices |
 | Image makers and quotas (ChatGPT via codex, Gemini via agy) | `explainer.images` · `vp explainer image` | video-explainer 7 and 9, video-media 4 | channel.yaml `explainer.images`; playbook/visuals.md |
 | Real media with licences | `vp media search` · `vp media get` · `vp media credits` | video-media 2, video-visuals 3 | playbook/visuals.md (allowed sources, real people) |

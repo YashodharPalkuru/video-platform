@@ -2,6 +2,7 @@
 import {spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
+import {hostVoiceProblem} from '../../src/explainer/host-take';
 import {endCardSeconds} from '../../src/explainer/config';
 import {explainerFiles} from '../../src/explainer/files';
 import {ShotList} from '../../src/explainer/shots';
@@ -36,7 +37,7 @@ export const openVideo = (args: Args, slug: string) => {
       if (!r.success) die(`${f.shots} is invalid:\n${r.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n')}`);
       return r.data!;
     },
-    needVoice: () => { if (!existsSync(f.times)) die(`no voice timing yet (${f.times}): pick the voice first (vp explainer voice)`); },
+    needVoice: () => { if (!existsSync(f.times)) die(`no voice timing yet (${f.times}): pick the voice first (vp explainer voice)`); const h = hostVoiceProblem(f); if (h) die(h); },
     /**
      * The voice model and spoken language. Per video: video.json {"voice": {"model": "eleven_v4", "lang": "te"}} (a
      * Telugu video in an English channel); else --model / --voice-lang; else Multilingual v2, which detects the language
