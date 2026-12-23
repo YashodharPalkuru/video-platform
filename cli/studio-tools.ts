@@ -6,7 +6,7 @@
  */
 import {checkSpace} from '../src/studio/disk';
 import {spawn} from 'node:child_process';
-import {appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync} from 'node:fs';
+import {appendFileSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync} from 'node:fs';
 import {join} from 'node:path';
 import type {Channel} from '../src/schema/channel';
 import type {ToolJob} from '../src/studio/api-types';
@@ -36,11 +36,35 @@ export const resumeArgs = (args: string[], firstStart: string) => {
 /** old: the job the restart stopped; job: its new run; late: left over from long ago (marked stopped, nobody told). */
 export type Resumed = {old: ToolJob; job?: ToolJob; error?: string; late?: boolean};
 const MAX_LOG = 60;
+/** The end of a log is all that is shown: a render writes megabytes, and the page asks every few seconds. */
+const TAIL_BYTES = 64 * 1024;
+const tailOf = (file: string) => {
+  let fd: number;
+  try { fd = openSync(file, 'r'); } catch { return []; }
+  try {
+    const size = fstatSync(fd).size, n = Math.min(size, TAIL_BYTES), b = Buffer.alloc(n);
+    readSync(fd, b, 0, n, size - n);
+    const lines = b.toString('utf8').split(/\r?\n/);
+    if (n < size) lines.shift(); // cut in the middle
+    return lines.filter((l) => l.trim()).slice(-MAX_LOG);
+  } finally { closeSync(fd); }
+};
+/** Steps that keep the processor busy for minutes: at most HEAVY_AT_ONCE run together, the rest wait their turn. */
+const HEAVY = new Set(['build', 'end-card', 'scenes', 'previews', 'shorts', 'sheet']);
+export const isHeavy = (args: string[]) => args[0] === 'explainer' && HEAVY.has(args[1]);
+export const HEAVY_AT_ONCE = Math.max(1, Number(process.env.VP_STUDIO_HEAVY_JOBS) || 2);
+type Start = {channel: string; root: string; ch: Channel; slug: string; label: string; args: string[]};
 
 export class Tools {
   private kids = new Map<string, ReturnType<typeof spawn>>();
+  /** Heavy jobs waiting for a place, first come first served. */
+  private waiting: {o: Start; rec: Rec}[] = [];
+  private heavy = new Set<string>();
+  /** What runs or waits now, by job id: Home asks this for every video without reading the job files. */
+  private live = new Map<string, {root: string; slug: string; label: string}>();
+  liveJob(root: string, slug: string): string | undefined { for (const j of this.live.values()) if (j.root === root && j.slug === slug) return j.label; return undefined; }
   /** Jobs running or queued now, in any channel: a restart would stop them. */
-  get active() { return this.kids.size; }
+  get active() { return this.kids.size + this.waiting.length; }
   constructor(private o: {platform: string; onDone?: (j: ToolJob, root: string, ch: Channel) => void}) {}
 
   private dir = (root: string, ch: Channel) => join(root, ch.paths.out, 'studio', 'jobs');
@@ -49,8 +73,8 @@ export class Tools {
     if (!existsSync(f)) return null;
     const r: Rec = JSON.parse(readFileSync(f, 'utf8'));
     const logF = join(this.dir(root, ch), `${id}.log`);
-    const log = existsSync(logF) ? readFileSync(logF, 'utf8').split(/\r?\n/).filter((l) => l.trim()).slice(-MAX_LOG) : [];
-    const alive = this.kids.has(id);
+    const log = tailOf(logF);
+    const alive = this.kids.has(id) || this.waiting.some((w) => w.rec.id === id);
     const status = (r.status === 'running' || r.status === 'queued') && !alive ? 'stopped' : r.status;
     return {id: r.id, slug: r.slug, label: r.label, command: r.command, status, queuedAt: r.queuedAt, startedAt: r.startedAt, endedAt: r.endedAt, code: r.code, log};
   }
@@ -65,7 +89,7 @@ export class Tools {
   }
   running(root: string, ch: Channel, slug: string, label: string) { return this.list(root, ch, slug).some((j) => j.label === label && (j.status === 'running' || j.status === 'queued')); }
 
-  start(o: {channel: string; root: string; ch: Channel; slug: string; label: string; args: string[]}, resumes?: number): ToolJob {
+  start(o: Start, resumes?: number): ToolJob {
     if (this.running(o.root, o.ch, o.slug, o.label)) throw new Error(`${o.label} is already running`);
     // A build reads the frames, images, voice and music those jobs write: starting it mid-way built from half the files.
     if (o.args[0] === 'explainer' && o.args[1] === 'build') {
@@ -78,9 +102,23 @@ export class Tools {
     mkdirSync(d, {recursive: true});
     const id = `${o.slug}.${new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14)}-${Math.random().toString(36).slice(2, 6)}`;
     const shown = `vp ${o.args.join(' ')}`;
-    const rec: Rec = {id, channel: o.channel, slug: o.slug, label: o.label, command: shown, args: o.args, status: 'running', queuedAt: new Date().toISOString(), startedAt: new Date().toISOString(), ...(resumes ? {resumes} : {})};
-    const f = join(d, `${id}.json`), logF = join(d, `${id}.log`);
+    const rec: Rec = {id, channel: o.channel, slug: o.slug, label: o.label, command: shown, args: o.args, status: 'queued', queuedAt: new Date().toISOString(), ...(resumes ? {resumes} : {})};
+    this.live.set(id, {root: o.root, slug: o.slug, label: o.label});
+    if (isHeavy(o.args) && this.heavy.size >= HEAVY_AT_ONCE) {
+      writeJson(join(d, `${id}.json`), rec);
+      this.waiting.push({o, rec});
+    } else this.launch(o, rec);
+    return this.read(o.root, o.ch, id)!;
+  }
+  /** The next waiting jobs, while there is a place. */
+  private advance() {
+    while (this.waiting.length && this.heavy.size < HEAVY_AT_ONCE) { const w = this.waiting.shift()!; this.launch(w.o, w.rec); }
+  }
+  private launch(o: Start, queued: Rec) {
+    const id = queued.id, d = this.dir(o.root, o.ch), f = join(d, `${id}.json`), logF = join(d, `${id}.log`);
+    const rec: Rec = {...queued, status: 'running', startedAt: new Date().toISOString()};
     writeJson(f, rec);
+    if (isHeavy(o.args)) this.heavy.add(id);
     const child = spawn(process.execPath, [join(this.o.platform, 'cli', 'vp.mjs'), '--channel', o.root, ...o.args], {cwd: o.root, env: {...process.env, FORCE_COLOR: '0'}, stdio: ['ignore', 'pipe', 'pipe'],
       // its own process group, so Stop reaches the python and ffmpeg it starts, not only the vp wrapper
       detached: process.platform !== 'win32'});
@@ -90,6 +128,8 @@ export class Tools {
     child.on('error', (e) => appendFileSync(logF, `could not start: ${e.message}\n`));
     child.on('close', (code) => {
       this.kids.delete(id);
+      this.heavy.delete(id);
+      this.live.delete(id);
       const stopped = this.stopping.delete(id);
       const done: Rec = {...rec, status: stopped ? 'stopped' : code === 0 ? 'done' : 'failed', code, endedAt: new Date().toISOString()};
       writeJson(f, done);
@@ -100,9 +140,8 @@ export class Tools {
           note: [stopped ? 'stopped by the owner' : code === 0 ? '' : `exit ${code}`, paid.length ? `charged: ${paid.join(', ')}` : ''].filter(Boolean).join('; ')});
       }
       const j = this.read(o.root, o.ch, id);
-      if (j) this.o.onDone?.(j, o.root, o.ch);
+      try { if (j) this.o.onDone?.(j, o.root, o.ch); } finally { this.advance(); }
     });
-    return this.read(o.root, o.ch, id)!;
   }
   /** After a restart: every job a channel left "running" or "queued" died with the old studio. Each is marked stopped
       (interrupted); the steps that are safe to run again (resumable) start again at once, the others wait for Retry.
@@ -141,6 +180,16 @@ export class Tools {
     return this.start({channel: o.channel, root: o.root, ch: o.ch, slug: r.slug, label: r.label, args: r.args});
   }
   stop(id: string) {
+    const w = this.waiting.findIndex((x) => x.rec.id === id);
+    if (w >= 0) {
+      // Not started yet: it leaves the queue.
+      const [{o, rec}] = this.waiting.splice(w, 1);
+      this.live.delete(id);
+      writeJson(join(this.dir(o.root, o.ch), `${id}.json`), {...rec, status: 'stopped', code: null, endedAt: new Date().toISOString()});
+      const j = this.read(o.root, o.ch, id);
+      if (j) this.o.onDone?.(j, o.root, o.ch);
+      return true;
+    }
     const k = this.kids.get(id);
     if (!k) return false;
     this.stopping.add(id);

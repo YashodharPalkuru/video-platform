@@ -111,5 +111,6 @@ export const isShared = (spec = process.env.HARNESS_STORE) => !!spec?.startsWith
 /** HARNESS_STORE made safe to hand to a process that runs in another folder. */
 export const absoluteStoreSpec = (spec = process.env.HARNESS_STORE) => (!spec || isShared(spec) ? spec : resolve(spec));
 
-/** Sortable, unique ids: time first, so sk order is creation order. */
-export const newId = () => `${Date.now().toString(36).padStart(9, '0')}${Math.random().toString(36).slice(2, 7)}`;
+/** Sortable, unique ids: time first, so sk order is creation order. Two made in one millisecond keep their order too. */
+let lastId = 0;
+export const newId = () => `${(lastId = Math.max(Date.now(), lastId + 1)).toString(36).padStart(9, '0')}${Math.random().toString(36).slice(2, 7)}`;

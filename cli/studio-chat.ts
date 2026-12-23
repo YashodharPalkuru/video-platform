@@ -173,7 +173,13 @@ export class StudioChat {
     const [m] = s.messages.splice(i, 1);
     this.save(c, s);
     try { this.ask(c, m.text, m.about, m.tz); }
-    catch (e) { this.note(c, `The queued message was not sent: ${(e as Error).message}`); s.messages.splice(i, 0, m); }
+    catch (e) {
+      // Back in the queue, in the chat as it is now, so it is there to send again once the agent is ready.
+      const now = this.get(c), q = now.messages.findIndex((x) => x.queued);
+      now.messages.splice(q < 0 ? now.messages.length : q, 0, m);
+      this.save(c, now);
+      this.note(c, `Your message is waiting, it was not sent: ${(e as Error).message}`);
+    }
   }
 
   /**
