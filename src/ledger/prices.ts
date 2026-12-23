@@ -12,13 +12,14 @@ export type Fx = {usdInr: number; asOf: string; source: string};
 /**
  * ElevenLabs API: Multilingual v2 $0.08 per 1K characters at 1 credit per character, Flash/Turbo $0.04 per 1K at
  * 0.5 credit per character, so one credit = $0.00008 on every model (elevenlabs.io/pricing/api, 11 Dec 2026).
+ * Eleven Music is $0.15 a minute (same page, 22 Dec 2026).
  * Subscription credits are prepaid: this is what the usage is worth at API rates, not an extra bill.
  * Local renders cost machine time only (priced 0; set `render: {minute: x}` for a cloud renderer).
  * Free providers (draft, espeak) need no entry. Google, Azure, Sarvam: not priced by default (prices change by
  * voice tier): add them in channel.yaml or their usage shows as "unpriced".
  */
 export const DEFAULT_PRICES: Prices = {
-  elevenlabs: {credit: 0.00008},
+  elevenlabs: {credit: 0.00008, minute: 0.15}, // minute: music (voice entries have credits, which win)
   render: {minute: 0},
   draft: {credit: 0, char: 0},
   espeak: {credit: 0, char: 0},

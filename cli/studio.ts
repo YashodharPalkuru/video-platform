@@ -13,6 +13,8 @@
  *   vp studio deploy [--wait <min>] [--restart]           update this copy and restart, after the studio's jobs finish (src/studio/deploy.ts)
  */
 import {spawnSync} from 'node:child_process';
+import {agentsRunning, fromAgent, processOnPort} from '../src/agents/lineage';
+import {musicCredits, paidProblems, voiceCredits} from '../src/ledger/paid';
 import {AI_PROVIDERS, aiKeyStatus, applyAiKeys, removeAiKey, setAiKey, type AiProvider} from '../src/studio/aikeys';
 import {chmodSync, createReadStream, createWriteStream, existsSync, readdirSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {createServer, IncomingMessage, ServerResponse} from 'node:http';
@@ -91,6 +93,7 @@ if (has('lan') && has('remote')) { console.error('vp studio: pick one of --remot
 // Behind the launcher (cli/studio-launcher.ts), which holds the public address: this computer only, and the visitor's
 // address comes in x-vp-peer, trusted only with the launcher's secret.
 const PROXY = process.env[PROXY_ENV];
+delete process.env[PROXY_ENV]; // the studio's own: never handed to the agents and jobs it starts
 const HOST = WANT === 'lan' && !PROXY ? '0.0.0.0' : '127.0.0.1';
 let MODE: RemoteMode = {kind: 'local'};
 let TS: TailscaleInfo | null = null;
@@ -684,6 +687,17 @@ const videoSummary = (channel: string, root: string, ch: Channel, slug: string):
   return {...(dropped ? {dropped} : {}), ...(done ? {done} : {}), slug, title: videoTitle(at(root, f.dir), slug), ...(sr ? {series: {id: sr.id, title: sr.title, ...(vs.episode ? {episode: vs.episode} : {})}} : {}), updated: Math.max(mtime(at(root, f.dir)), last ? Date.parse(last.at) : 0), ...(now ? {now: now.name} : {}), waiting, ...(() => { const j = tools.list(root, ch, slug).find((x) => x.status === 'running' || x.status === 'queued'); const b = chat.busy(c); return {busy: b || !!j, ...(j ? {job: j.label} : b ? {job: 'The lead is working'} : {})}; })(), ...(rec?.videoId ? {published: true} : {}), ...(archiveNote(root, ch.paths.videos, slug) ? {archived: true} : {}), ...((() => { const t = videoTemplate(at(root, f.dir)); return t ? {template: t} : {}; })())};
 };
 
+/** Say a cap at the click, before the pick is recorded or a job starts (the command checks again). */
+const withinCaps = (c: Ctx, what: string, credits: number, slug = c.slug) => {
+  const why = paidProblems(c.ch, at(c.root, c.ch.paths.ledger), {provider: 'elevenlabs', credits, slug});
+  if (why.length) throw new HttpError(409, `${what} was not started, nothing was charged: ${why.join('; ')}`);
+};
+/** Credits the full voice of this video needs: its lines with their cues, on its voice model. */
+const fullVoiceCredits = (c: Ctx) => {
+  const f = files(c.root, c.ch, c.slug), shots = (readJson(at(c.root, f.shots))?.shots ?? []) as {line?: string; cue?: string}[];
+  return voiceCredits(shots.map((x) => (x.cue ? `${x.cue} ` : '') + String(x.line ?? '').trim()).join(' ').length, readJson(at(c.root, `${f.dir}/video.json`))?.voice?.model ?? 'eleven_multilingual_v2');
+};
+
 /** The owner picked an option: record it, run the paid part the pick allows, and tell Claude. */
 const pick = (c: Ctx, msgId: string, blockIndex: number, optionId: string) => {
   const s = chat.get(c);
@@ -697,19 +711,23 @@ const pick = (c: Ctx, msgId: string, blockIndex: number, optionId: string) => {
   if (later.some((x) => x.round)) throw new HttpError(409, 'the video went back to an earlier step after this card: pick on the newer one');
   const o = b.options.find((x) => x.id === optionId);
   if (!o) throw new HttpError(404, 'no such option');
+  if (o.voice && o.voice !== DRAFT_VOICE) withinCaps(c, 'The full voice', fullVoiceCredits(c));
+  if (o.music) withinCaps(c, 'The track', musicCredits(180));
+  if (o.sample) withinCaps(c, 'The samples', voiceCredits(o.sample.text.length, 'eleven_multilingual_v2') * o.sample.voices.length, 'audition');
   // Several cards in one answer: each pick is recorded at once; while Claude answers an earlier one, it joins that answer.
   const f = files(c.root, c.ch, c.slug);
   const picksF = at(c.root, f.picks);
   const picks = readJson(picksF) ?? {};
   const step = b.step ?? 'pick';
-  if (picks[step]?.title) {
+  if (picks[step]?.title && !o.sample) {
     // The pick it replaces stays as an earlier version of the step (the step panel lists them).
     const hf = at(c.root, `${f.dir}/picks-history.json`);
     const h = readJson(hf) ?? {};
     h[step] = [...(h[step] ?? []), {title: picks[step].title, at: picks[step].at}].slice(-20);
     writeJson(hf, h);
   }
-  picks[step] = {title: o.title, option: o.id, at: new Date().toISOString(), ...(o.voice ? {voice: o.voice} : {})};
+  // Hearing samples chooses no voice yet: the step stays open.
+  if (!o.sample) picks[step] = {title: o.title, option: o.id, at: new Date().toISOString(), ...(o.voice ? {voice: o.voice} : {})};
   if (o.approve) picks.review = {title: o.title, at: new Date().toISOString()};
   if (o.audit === 0) picks.audit = {title: o.title, skipped: true, at: new Date().toISOString()};
   // The Audit step is recorded only when skipped or when its loop ends: "yes, audit" alone leads to the loops question.
@@ -737,7 +755,11 @@ const pick = (c: Ctx, msgId: string, blockIndex: number, optionId: string) => {
     const job = tools.start({...c, label: 'Make music', args: ['explainer', 'music', c.slug, '--make', o.music, '--confirm']});
     extra = `The studio is making this track with ElevenLabs Music now (job ${job.id}); it becomes the soundtrack when done. Meanwhile do what does not need it.`;
   }
-  if (o.voice === DRAFT_VOICE) {
+  if (o.sample) {
+    const dir = `${f.dir}/voice/samples`, name = (v: {id: string; name: string}) => `${slugify(v.name) || v.id}-script.mp3`;
+    const job = tools.start({...c, label: 'Voice samples', args: ['explainer', 'sample', o.sample.text, ...o.sample.voices.flatMap((v) => ['--voice', v.id, '--out', `${dir}/${name(v)}`]), '--confirm']});
+    extra = `The studio is making these samples now (job ${job.id}): ${o.sample.voices.map((v) => `voice/samples/${name(v)} (${v.name}, ${v.id})`).join(', ')}. No voice is chosen yet. When they are done, offer a new Voice card with these files as "audio". Wait for them.`;
+  } else if (o.voice === DRAFT_VOICE) {
     const job = tools.start({...c, label: 'Draft voice', args: ['explainer', 'voice', c.slug, '--draft']});
     extra = `The studio is making the free draft voice (this Mac's own voice, for testing only; it can never be published) now (job ${job.id}); you will hear when it is done. Meanwhile do what does not need it, and do not ask about the voice before then.`;
   } else if (o.voice) {
@@ -1402,6 +1424,7 @@ const route = async (req: IncomingMessage, res: ServerResponse, client: {remote:
           if (!v) throw new HttpError(409, 'pick a voice in the chat first');
           if (!existsSync(at(root, f.shots))) throw new HttpError(409, 'no shot list yet');
           const args = v.id === DRAFT_VOICE ? ['explainer', 'voice', slug, '--draft'] : ['explainer', 'voice', slug, '--voice', v.id, '--confirm'];
+          if (v.id !== DRAFT_VOICE) withinCaps(c, 'The full voice', fullVoiceCredits(c));
           try { return send(res, 200, {ok: true, job: tools.start({...c, label: v.id === DRAFT_VOICE ? 'Draft voice' : 'Full voice', args})}); } catch (e) { throw new HttpError(409, (e as Error).message); }
         }
         if (parts[6] === 'short-upload') {
@@ -1446,7 +1469,8 @@ const remoteView = (remote: boolean) => {
 const server = createServer(async (req, res) => {
   try {
     const tsLogin = req.headers['tailscale-user-login'];
-    const peer = PROXY && req.headers['x-vp-proxy'] === PROXY && typeof req.headers['x-vp-peer'] === 'string' ? req.headers['x-vp-peer'] : req.socket.remoteAddress;
+    const proxied = !!PROXY && req.headers['x-vp-proxy'] === PROXY && typeof req.headers['x-vp-peer'] === 'string';
+    const peer = proxied ? req.headers['x-vp-peer'] as string : req.socket.remoteAddress;
     const access = checkAccess({host: req.headers.host, remoteAddress: peer, tsLogin: typeof tsLogin === 'string' ? tsLogin : undefined, cookie: req.headers.cookie}, MODE);
     if (!access.ok && MODE.kind === 'lan' && req.method === 'GET' && (req.url ?? '').startsWith('/pair?')) {
       const code = new URL(req.url ?? '/', 'http://x').searchParams.get('code');
@@ -1460,6 +1484,13 @@ const server = createServer(async (req, res) => {
     if (!access.ok) {
       if (access.code === 401 && (req.headers.accept ?? '').includes('text/html')) return send(res, 401, `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Pair this device</title><p>${access.error}.</p>`, 'text/html; charset=utf-8');
       return send(res, access.code, {error: access.error});
+    }
+    // The owner's clicks only: an agent on this computer reaches this address too, and must not press the buttons.
+    // Asked for every visitor: a phone's headers can be copied, the process behind the connection cannot.
+    if (req.method !== 'GET' && req.method !== 'HEAD' && agentsRunning()) {
+      const port = proxied ? Number(req.headers['x-vp-peer-port']) : req.socket.remotePort;
+      const pid = await processOnPort(port ?? 0);
+      if (pid && fromAgent(pid)) return send(res, 403, {error: 'refused: an agent may not use the studio\'s buttons. Stop here and tell the owner it is ready.'});
     }
     await route(req, res, {remote: access.remote, who: access.remote ? access.who : undefined});
   } catch (e) {
