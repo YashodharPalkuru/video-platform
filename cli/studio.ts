@@ -229,7 +229,6 @@ const chat = new StudioChat({
   rail: (c) => { try { return railLine(railOf(c.root, c.ch, c.slug)); } catch { return undefined; } },
   run: (c, tool, only, note) => tools.start({...c, label: runsOf(c.slug, only, note)[tool].label, args: runsOf(c.slug, only, note)[tool].args}).id,
   queued: (c) => {
-    if (!c.ch.explainer.harness?.lead) return undefined;
     let trace: string;
     try { trace = readFileSync(join(c.root, '.harness', 'runs', `lead-${c.slug}`, 'trace.jsonl'), 'utf8'); } catch { return undefined; }
     const last = tools.list(c.root, c.ch, c.slug).find((j) => j.label === QUEUED_LABEL);

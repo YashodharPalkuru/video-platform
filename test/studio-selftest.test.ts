@@ -81,7 +81,7 @@ test('play: picks through to the video, approves the images board, and says why 
 test('judge: works only when every step ran through the harness, there is a real video, and nothing was charged', () => {
   const jobs = TEST_STEPS.map((s) => job(`${s[0].toUpperCase()}${s.slice(1)} via the harness`, 'done'));
   const ok = {video: {seconds: 27, audio: true}, check: [], qa: ['loudness: quiet'], charged: [], ownScenes: false};
-  const o = {minutes: 12, steps: TEST_STEPS, tools: true};
+  const o = {minutes: 12, steps: TEST_STEPS};
   const played = (j: ToolJob[], m: ChatMessage[] = []) => ({ended: 'finished' as const, picks: [], view: view(m, {jobs: j})});
   assert.deepEqual(judge('claude', played(jobs), ok, o), {name: 'claude', ok: true, problems: [], notes: ['qa: loudness: quiet'], minutes: 12, picks: [], harness: [...TEST_STEPS], seconds: 27});
   assert.match(judge('codex', played(jobs.filter((j) => j.label !== 'Facts via the harness')), ok, o).problems.join(), /facts did not run through the harness/);
@@ -111,12 +111,10 @@ test('the copy has no videos, keys or way back into the channel', () => {
   assert.ok(!existsSync(join(to, '.env')) && !existsSync(join(to, ch.paths.videos, 'old')) && existsSync(join(to, ch.paths.videos)));
   assert.ok(lstatSync(join(to, 'scenes', 'public', 'media')).isSymbolicLink());
   assert.equal(realpathSync(readlinkSync(join(to, 'scenes', 'public', 'media'))), join(to, 'media'));
-  setLead(to, 'codex', true);
+  setLead(to, 'codex');
   const m = readModels(to);
-  assert.deepEqual([m.chat, m.research, m.story, m.harness?.lead, m.harness?.cmd], ['codex', 'codex', 'codex', true, undefined]);
+  assert.deepEqual([m.chat, m.research, m.story, m.harness?.store], ['codex', 'codex', 'codex', 'local']);
   assert.equal(readModels(src).chat === 'codex', false, 'the real channel keeps its settings');
-  setLead(to, 'agy', false);
-  assert.equal(readModels(to).harness, undefined);
   const env = testEnv(dir, src, {PATH: 'x', ELEVENLABS_API_KEY: 'a', MY_OWN_SECRET: 'b', STUDIO_CLAUDE_API_KEY: '1', OPENAI_API_KEY: 'c', VP_STUDIO_PROXY: 'd'});
   assert.deepEqual(Object.keys(env).sort(), ['PATH', 'VOICE_LEDGER', 'VP_CONFIG_DIR']);
   writeFileSync(env.VOICE_LEDGER!, '{"provider":"anthropic","kind":"claude"}\n{"provider":"render","kind":"render"}\n{"provider":"elevenlabs","kind":"voice"}\n');
