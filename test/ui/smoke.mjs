@@ -162,7 +162,6 @@ test('the jobs show above the message box, with how far they are and Stop', asyn
   await bar.getByText('Build: 12 of 40').waitFor();
   await bar.getByText('Audit: waiting for another job to end').waitFor();
   await bar.getByRole('button', {name: 'Stop: Build'}).waitFor();
-  if (process.env.SHOT) await p.screenshot({path: process.env.SHOT});
   await p.close();
 });
 
