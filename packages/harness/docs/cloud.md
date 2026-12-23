@@ -7,7 +7,7 @@ Nothing here is deployed yet: it needs the owner's AWS account.
 ## How a cloud job travels
 
 ```
-Mac: harness jobs add render demo --where cloud
+Mac: harness jobs add explainer build demo --where cloud
         │  snapshot videos/demo → s3://<bucket>/<channel>/<job>/in/...
         ▼
 DynamoDB job (queued, where=cloud)
