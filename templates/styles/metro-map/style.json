@@ -206,7 +206,7 @@
     "score": 7.8,
     "areas": {
       "finish": 8,
-      "hero": 7,
+      "hero": 7.5,
       "composition": 8,
       "type": 7.5,
       "colour": 8,
@@ -221,7 +221,8 @@
       "design-studio #158: pen-tip ends with the first train running the new line, drawn on the paper. Hero 6 to 6.5. Still: other scenes have no subject beyond the map.",
       "design-studio #248 (kit 0.22.40): interchange-drop's camera rides with the line as it draws and the capsule's drop lands as a short push that settles, while the sheet eases flatter (37 to 30 degrees) under the callout; before, the camera barely moved. under-water's end framing eased (zoom 1.45 to 1.32, tilt 50 to 44) so its callout clears the frame edge and the Blue Line (CI lint caught it cut at 74%). Motion 7 to 7.5. Still: hero 6.5.",
       "design-studio #257 (kit 0.22.44): you-are-here takes an optional hero photo that drops onto the sheet as a taped print beside the marker, clear of every label, tied to the dot by a pencil line; scene-media asks for it (vp #336). Preview clip and poster re-rendered with a real photo. Hero 6.5 to 7. Still: the other map scenes have no picture.",
-      "design-studio #288 (kit 0.23.4): network-grow, the one locked-off scene, eases back from 5% in as the network grows and keeps a slow drift; labels stay clear of the title throughout. Clip re-rendered. Motion 7.5 to 8. Still: hero 7, type 7.5."
+      "design-studio #288 (kit 0.23.4): network-grow, the one locked-off scene, eases back from 5% in as the network grows and keeps a slow drift; labels stay clear of the title throughout. Clip re-rendered. Motion 7.5 to 8. Still: hero 7, type 7.5.",
+      "design-studio #298 (kit 0.23.8): line-journey runs a two-car train in the line colours (each car follows the bends, lit windows, headlight, nose stops at each station) in place of a black pill. With pen-tip first train and you-are-here photo, three scenes have a subject. Clip re-rendered. Hero 7 to 7.5. Still: type 7.5."
     ]
   },
   "status": "draft"
