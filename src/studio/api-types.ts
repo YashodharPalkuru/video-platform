@@ -131,7 +131,13 @@ export type VideoView = {
   panels?: PanelRef[];
 };
 export type PanelRef = {ext: string; id: string; title: string; order: number};
+/** A video that waits for its owner: `id` is the chat message that asks. answer = the lead said something and asks for nothing. */
+export type VideoNeed = {id: string; kind: 'pick' | 'publish' | 'stopped' | 'answer'; text: string};
+/** GET /api/notify: the key a browser signs up with, and the devices that get notifications. */
+export type NotifyView = {key: string; devices: {id: string; name: string; at: string}[]};
 export type VideoSummary = {slug: string; title: string; series?: {id: string; title: string; episode?: number}; updated: number; now?: string; waiting: boolean; published?: boolean; busy: boolean; job?: string; archived?: boolean; template?: string;
+  /** It waits for the owner. `unread`: they have not opened the video since. */
+  need?: VideoNeed & {unread?: true};
   /** The owner dropped this idea (hidden from home and the library's lists; files kept). `archived` above is renders on a drive. */
   dropped?: {at: string; reason?: string};
   /** Finished: uploaded here (published, at = upload time) or marked done by the owner. The library puts these last. */

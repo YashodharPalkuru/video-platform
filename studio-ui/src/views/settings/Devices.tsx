@@ -3,6 +3,7 @@ import {useEffect, useState} from 'react';
 import type {DictationEngine, RemoteInfo} from '../../../../src/studio/api-types';
 import {api, type Dictation} from '../../api';
 import {errText, useStudio} from '../../App';
+import {NotifyPanel} from '../../parts/Notify';
 import {useRoute} from '../../route';
 import {DICTATION_LANGS, dictationChanged, getDictationLang, NO_SPEECH_HINT, setDictationLang, speechUsable} from '../../parts/Dictation';
 
@@ -26,6 +27,7 @@ export function DevicesSection() {
             {remote.qr ? <div className="qr" dangerouslySetInnerHTML={{__html: remote.qr}} /> : null}</div>
         )}
       </section>
+      <NotifyPanel />
       <section className="panel">
         <h2>Talk instead of type</h2>
         <p className="muted" style={{margin: 0}}>Press the mic in the message box and talk. What you choose here turns it into text.</p>

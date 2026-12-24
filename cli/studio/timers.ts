@@ -11,9 +11,18 @@ import {claudeRun} from './agents';
 import {tools} from './jobs';
 import {chat} from './lead';
 import {bench} from './plugins';
+import {notifier, waitingNow} from './notify';
 import {archiveJob} from './storage';
 import {videoSummary} from './video';
 import {channels, PLATFORM} from './workspace';
+
+// A video that starts to wait for the owner is told to their devices (Settings > Phones and talking turns that on).
+let telling = false;
+setInterval(() => void (async () => {
+  if (telling) return;
+  telling = true;
+  try { await notifier.tick(waitingNow()); } catch (e) { console.log(`  notifications: ${(e as Error).message}`); } finally { telling = false; }
+})(), 6000).unref();
 
 // Published videos go to the drive by themselves when that is switched on (one at a time, every 15 minutes).
 setInterval(() => {

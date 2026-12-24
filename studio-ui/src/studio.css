@@ -1151,6 +1151,22 @@ table.models-t tbody tr { cursor: default; }
   .steps-scrim { display: block; position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.55); }
 }
 
+/* ---- The bell: what waits for the owner ---- */
+.top-r > .bell { position: relative; border-color: var(--line); }
+.bell-n { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: var(--sf2); border: 1px solid var(--ls); color: var(--ink); font-size: 11px; line-height: 16px; text-align: center; }
+.bell-n.new { background: var(--acc); border-color: var(--acc); color: var(--onacc); }
+.bell-menu { right: 0; top: 52px; width: 340px; max-width: calc(100vw - 28px); }
+.menu > .bell-list { display: block; padding: 0; cursor: default; max-height: min(60vh, 460px); overflow-y: auto; }
+.bell-list > a { display: flex; gap: 10px; align-items: baseline; padding: 10px; border-radius: 8px; text-decoration: none; }
+.bell-list > a:hover { background: var(--sf2); }
+.bell-list .two { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.bell-list b { font-weight: 600; }
+.bell-list .muted { font-size: 13px; }
+.bell-list p { margin: 0; padding: 10px; }
+/* A narrow phone: the channel's name matters more than the word Studio beside its dot. */
+@media (max-width: 430px) { .brand b { display: none; } .brand .dot { display: inline-block; } }
+@media (max-width: 767px) { .top-r { gap: 8px; } }
+
 /* The message box: files on the next message */
 .composer { position: relative; }
 .composer-l { display: flex; align-items: center; gap: 6px; min-width: 0; margin-left: -8px; }

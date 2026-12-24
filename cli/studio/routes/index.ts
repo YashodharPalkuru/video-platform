@@ -12,6 +12,7 @@ import {channelSettingsRoutes} from './channel-settings';
 import {channelYoutubeRoutes} from './channel-youtube';
 import {createChannel, newChannelRoutes} from './new-channel';
 import {createVideo, newVideoRoutes} from './new-video';
+import {notifyRoutes} from './notify';
 import {pluginChannelRoutes, pluginVideoRoutes} from './plugins';
 import {setupRoutes} from './setup';
 import {stylesRoutes} from './styles';
@@ -43,7 +44,7 @@ const channels: Route<Request> = {path: 'channels', handle: async (r) => {
   const {root, ch} = channelById(channel);
   return channelTable(r.parts[3], {...r, channel, root, ch});
 }};
-const apiTable = table<Request>([...workspaceRoutes, ...templatesRoutes, ...stylesRoutes, ...setupRoutes, ...newChannelRoutes, channels]);
+const apiTable = table<Request>([...workspaceRoutes, ...templatesRoutes, ...stylesRoutes, ...setupRoutes, ...newChannelRoutes, ...notifyRoutes, channels]);
 
 // Google's sign-in comes back here on the studio computer; on a phone the same address is pasted into Settings instead.
 const youtubeCallback = async ({res, url}: Request) => {

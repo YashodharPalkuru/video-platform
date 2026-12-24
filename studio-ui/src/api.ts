@@ -2,7 +2,7 @@
 import type {PanelView} from '../../src/studio/extension';
 import type {Idea, ScoutRun} from '../../src/ideas/ideas';
 import type {AiKeyInfo, DictationEngine, Upload, ImagesBoard, SeriesSummary, StorageInfo, StyleDetail, StyleSuggestions, ShotStyles, StyleSummary, Template, FormatCard, LibraryView, VideoSetup, TemplateSummary, VideoName} from '../../src/studio/api-types';
-import type {ChannelDraft, PanelRef, Analytics, ChannelProfile, ChannelSettings, InboxView, LessonLevel, QualityCheck, ChatState, KeyStatus, Models, NewChannel, RemoteInfo, SetupInfo, StepDetail, ToolJob, VideoView, WorkspaceInfo, StudioInfo} from '../../src/studio/api-types';
+import type {ChannelDraft, PanelRef, Analytics, ChannelProfile, ChannelSettings, InboxView, LessonLevel, QualityCheck, ChatState, KeyStatus, Models, NewChannel, RemoteInfo, SetupInfo, StepDetail, ToolJob, VideoView, WorkspaceInfo, StudioInfo, NotifyView} from '../../src/studio/api-types';
 
 import type {LiveVideo, ReleaseRow, Thread, TodoItem, Chapter, VideoEdits, Reach, ToDo, ToDoSection, Suggestions, Suggestion} from '../../src/youtube/manage';
 export type {ToDo, ToDoSection, Suggestions, Suggestion};
@@ -85,6 +85,11 @@ export const api = {
   claudeLogin: () => call<{ok: boolean; signedIn?: boolean; opened?: boolean}>('POST', '/api/claude-login'),
   setup: (fresh?: boolean) => call<SetupInfo>('GET', `/api/setup${fresh ? '?fresh=1' : ''}`),
   remote: () => call<RemoteInfo>('GET', '/api/remote'),
+  notify: () => call<NotifyView>('GET', '/api/notify'),
+  notifyDevice: (subscription: PushSubscriptionJSON, name: string) => call<{id: string}>('POST', '/api/notify/device', {subscription, name}),
+  notifyOff: (id: string) => call<{ok: boolean}>('POST', '/api/notify/off', {id}),
+  notifyTest: (id: string) => call<{ok: boolean}>('POST', '/api/notify/test', {id}),
+  notifyHere: (channel: string, slug: string) => call<{ok: boolean}>('POST', '/api/notify/here', {channel, slug}),
   createChannel: (body: NewChannel) => call<{id: string; dir: string; git: boolean}>('POST', '/api/channels', body),
   channelDraft: (brief: string) => call<{draft: ChannelDraft}>('POST', '/api/channel-draft', {brief}),
   instructionsDraft: (ch: string, ask?: string) => call<{text: string; sources: {brief: boolean; youtube: boolean; styles: string[]}}>('POST', `${c(ch)}/instructions-draft`, {ask}),
