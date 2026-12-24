@@ -6,6 +6,7 @@ import {backUpNow, backupView} from '../backup';
 import {uiBuild} from '../env';
 import {send} from '../http';
 import {tools} from '../jobs';
+import {notifier} from '../notify';
 import {remoteView} from '../remote';
 import {videoSummary} from '../video';
 import {channels, WS_DIR} from '../workspace';
@@ -19,7 +20,7 @@ export const workspaceRoutes: Route<Request>[] = [
       return send(res, 200, {
         dir: WS_DIR, ...(disk ? {disk} : {}), ...backupView(),
         channels: channels().map((c) => {
-          try { const ch = loadChannelAt(c.root); return {id: c.id, name: ch.name, handle: ch.handle, videos: listVideos(c.root, ch).map((v) => videoSummary(c.id, c.root, ch, v)).sort((a, b) => b.updated - a.updated)}; }
+          try { const ch = loadChannelAt(c.root); return {id: c.id, name: ch.name, handle: ch.handle, videos: listVideos(c.root, ch).map((slug) => { const v = videoSummary(c.id, c.root, ch, slug); return v.need && notifier.unread(c.id, slug, v.need) ? {...v, need: {...v.need, unread: true}} : v; }).sort((a, b) => b.updated - a.updated)}; }
           catch (e) { return {id: c.id, name: c.id, error: (e as Error).message, videos: []}; }
         }),
         claude: st.available ? {available: true, version: st.version, auth: st.signedIn ? st.auth : 'not signed in: see Settings', note: st.note} : {available: false, note: 'Claude Code not found: see Settings'},

@@ -44,6 +44,19 @@ export type ChatBlock =
   /** Claude offers the video's cut Shorts for upload; the owner picks which and when, and the click uploads them. */
   | {kind: 'shorts'; ids?: string[]}
   | {kind: 'publish'; title: string; description: string; tags: string[]; thumbnails: string[]; playlist?: string; schedule?: string; sent?: {job: string; at: string; schedule?: string}};
+/** One way to turn talking into text, as Settings shows it (src/studio/dictation-engines.ts). */
+export type DictationEngine = {id: string; label: string; about: string; chosen: boolean; ready: boolean;
+  /** On this computer: the model's size, whether it can be fetched here, how far that is (0-1), why it failed. */
+  mb?: number; download?: boolean; downloading?: number; failed?: string;
+  /** A paid service: the sound goes there. USD per minute. */
+  online?: {company: string; perMinute: number}; fix?: string};
+
+/** A file the owner attached, in the video's uploads/ folder (src/studio/uploads.ts). */
+export type ChatFile = {name: string; /** Relative to the video folder. */ path: string; kind: 'video' | 'audio' | 'image' | 'document'; bytes: number;
+  seconds?: number; width?: number; height?: number; /** The recording has sound. */ sound?: boolean};
+/** The same file before its message is sent. */
+export type Upload = Omit<ChatFile, 'path'> & {id: string};
+
 export type ChatMessage = {
   id: string; role: 'you' | 'claude' | 'studio'; at: string; text: string;
   /** The studio job this message reports (a failed one gets a Retry button). */
@@ -53,12 +66,17 @@ export type ChatMessage = {
   status?: 'thinking' | 'done' | 'failed';
   /** While Claude works: what it is doing now, and the last few things it did. */
   progress?: string; trail?: string[];
+  /** When `progress` last changed, and when the answer ended. */
+  progressAt?: string; endedAt?: string;
   /** What Claude did while answering: the owner's words, and the command or file behind it (shown on request). */
   log?: {say: string; cmd?: string}[];
   /** The owner's message waits for Claude's current answer; it is sent when that answer ends. */
   queued?: boolean; tz?: string;
   /** Sent while Claude was working: it joined that answer. */
   added?: boolean;
+  /** An added message the lead has read: its answer covers it. */
+  taken?: boolean;
+  files?: ChatFile[];
   blocks?: ChatBlock[];
   /** The owner pointed at a moment of the video ("0:29"). */
   about?: string;
@@ -113,7 +131,13 @@ export type VideoView = {
   panels?: PanelRef[];
 };
 export type PanelRef = {ext: string; id: string; title: string; order: number};
+/** A video that waits for its owner: `id` is the chat message that asks. answer = the lead said something and asks for nothing. */
+export type VideoNeed = {id: string; kind: 'pick' | 'publish' | 'stopped' | 'answer'; text: string};
+/** GET /api/notify: the key a browser signs up with, and the devices that get notifications. */
+export type NotifyView = {key: string; devices: {id: string; name: string; at: string}[]};
 export type VideoSummary = {slug: string; title: string; series?: {id: string; title: string; episode?: number}; updated: number; now?: string; waiting: boolean; published?: boolean; busy: boolean; job?: string; archived?: boolean; template?: string;
+  /** It waits for the owner. `unread`: they have not opened the video since. */
+  need?: VideoNeed & {unread?: true};
   /** The owner dropped this idea (hidden from home and the library's lists; files kept). `archived` above is renders on a drive. */
   dropped?: {at: string; reason?: string};
   /** Finished: uploaded here (published, at = upload time) or marked done by the owner. The library puts these last. */
@@ -174,9 +198,11 @@ export type Models = {chat: string; research: string; story: string; critic: str
   /** What else its new videos start with (channel.yaml explainer.defaults); null on save = the platform's. */
   defaults?: ChannelDefaults | null};
 export type ChannelSettings = {id: string; root: string; profile: ChannelProfile; keys: KeyStatus[]; instructions: string; models: Models;
-  youtube: {connected: boolean; channelTitle?: string; client?: boolean; clientFile?: string}; accounts: {claude: string; codex: string; agy: string};
+  youtube: {connected: boolean; client?: boolean; clientFile?: string; signedInAt?: string; account?: YouTubeAccount; /** channel.yaml youtube.channelId: the only channel accepted. */ lockedTo?: string}; accounts: {claude: string; codex: string; agy: string};
   /** Example videos studied (style/<id>/style.md), the owner's YouTube channel read, and the brief kept from New channel. */
   style?: {guides: StyleGuideRef[]; youtube: boolean; brief: boolean}};
+/** The YouTube channel a sign-in belongs to. */
+export type YouTubeAccount = {id: string; title: string; handle?: string; picture?: string};
 export type StyleGuideRef = {id: string; title: string; by?: string; url?: string; file: string};
 export type ChannelDraft = {name: string; handle?: string; niche: string; level: string; country?: string; instructions: string};
 export type NewChannel = {name: string; handle?: string; country?: string; niche?: string; level?: string; languages?: string[]; baseLanguage?: string;

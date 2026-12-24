@@ -44,12 +44,14 @@ export class YouTubeApi {
   private json = async (url: string, init?: RequestInit & {headers?: Record<string, string>}) => (await this.call(url, init)).json() as Promise<any>;
 
   /** The signed-in channel (channels.list mine=true, 1 unit). */
-  async myChannel(): Promise<{id: string; title: string}> {
+  async myChannel(): Promise<{id: string; title: string; handle?: string; picture?: string}> {
     this.spent('channels.list');
     const j = await this.json(`${DATA}/channels?part=snippet&mine=true`);
     const c = j.items?.[0];
     if (!c) throw new Error('this Google account has no YouTube channel');
-    return {id: c.id, title: c.snippet.title};
+    const {title, customUrl: handle, thumbnails} = c.snippet;
+    const picture = thumbnails?.default?.url;
+    return {id: c.id, title, ...(handle ? {handle} : {}), ...(picture ? {picture} : {})};
   }
 
   /** The signed-in channel's description, numbers and latest uploads (channels.list + playlistItems.list, 2 units). */

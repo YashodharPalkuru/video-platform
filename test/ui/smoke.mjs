@@ -33,7 +33,8 @@ before(async () => {
   put('shots.json', JSON.stringify({shots: [{id: '1', line: 'Why does a spoon get hot?', image: 'grid'}]}), 10);
   mkdirSync(join(ws, 'config')); writeFileSync(join(ws, 'config/backup.json'), JSON.stringify({at: '2026-12-23T02:00:00Z', ok: false, error: 'resource deadlock avoided', lastOk: '2026-12-22T02:00:00Z'}));
   server = spawn(process.execPath, [join(repo, 'cli/vp.mjs'), 'studio', '--workspace', ws, '--port', '0', '--no-open'], {
-    env: {...process.env, VP_CONFIG_DIR: join(ws, 'config'), STUDIO_CLAUDE_BIN: join(repo, 'test/e2e/fake-claude.mjs'), ELEVENLABS_API_KEY: '', HARNESS_PLATFORM_STORE: join(ws, 'every')}, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32'});
+    env: {...process.env, VP_CONFIG_DIR: join(ws, 'config'), STUDIO_CLAUDE_BIN: join(repo, 'test/e2e/fake-claude.mjs'), ELEVENLABS_API_KEY: '', HARNESS_PLATFORM_STORE: join(ws, 'every'),
+    FAKE_GOOGLE: join(ws, 'google.json'), NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --import ${new URL('./fake-google.mjs', import.meta.url)}`}, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32'});
   let out = '';
   base = await new Promise((ok, no) => {
     const see = (b) => { out += b; const m = out.match(/http:\/\/(?:localhost|127\.0\.0\.1):\d+/); if (m) ok(m[0]); };
@@ -120,6 +121,59 @@ const start = async (p, topic, slug) => {
   return {d, read, until};
 };
 
+test('files: a refused one says why, the others go with the message and stay in the video, out of git', async () => {
+  const p = await open('/chan/spoon'), box = p.getByRole('list', {name: 'Files on this message'});
+  await p.locator('input[type=file]').setInputFiles([{name: 'bad.exe', mimeType: 'x/y', buffer: Buffer.from('x')}, {name: 'words.txt', mimeType: 'text/plain', buffer: Buffer.from('la la')}]);
+  await box.getByRole('alert').filter({hasText: 'bad.exe cannot be used here'}).waitFor();
+  await p.getByRole('button', {name: 'Take off bad.exe'}).click();
+  await box.getByText('1 KB').waitFor();
+  await p.locator('#msg').fill('The words of the song');
+  await p.keyboard.press('Enter');
+  await p.locator('.you', {hasText: 'The words of the song'}).getByRole('link', {name: 'words.txt'}).waitFor();
+  assert.equal(await box.count(), 0);
+  assert.deepEqual([readFileSync(join(v, 'uploads/words.txt'), 'utf8'), readFileSync(join(v, 'uploads/.gitignore'), 'utf8')], ['la la', '*\n']);
+  await p.close();
+});
+
+test('while it works: what it does, a draft that survives a reload, Stop, and Go on', async () => {
+  const p = await open('/chan/spoon');
+  await p.locator('.working').waitFor({state: 'detached', timeout: 20_000});
+  await p.locator('#msg').fill('SLOW rewrite it');
+  await p.keyboard.press('Enter');
+  await p.locator('.working').getByText(/is working/).waitFor();
+  await p.locator('#msg').fill('not sent yet');
+  await p.waitForTimeout(600);
+  await p.reload();
+  await p.waitForFunction(() => document.querySelector('#msg')?.value === 'not sent yet');
+  await p.locator('#msg').fill('');
+  await p.getByRole('button', {name: /^Stop/}).first().click();
+  await p.getByRole('button', {name: 'Go on'}).waitFor();
+  await p.close();
+});
+
+test('the jobs show above the message box, with how far they are and Stop', async () => {
+  const p = await browser.newPage({viewport: {width: 390, height: 844}}), at = new Date().toISOString();
+  p.on('pageerror', (e) => errors.push(`jobs: ${e.message}`));
+  await p.route(/\/api\/channels\/chan\/videos\/spoon(\?|$)/, async (r) => {
+    const a = await r.fetch(), j = await a.json(), job = {slug: 'spoon', command: 'x', queuedAt: at};
+    await r.fulfill({response: a, json: {...j, jobs: [{...job, id: 'j1', label: 'Build', status: 'running', startedAt: at, log: ['Rendered 12/40']}, {...job, id: 'j2', label: 'Audit', status: 'queued', log: []}]}});
+  });
+  await p.goto(`${base}/#/chan/spoon`);
+  const bar = p.getByRole('region', {name: 'Running now'});
+  await bar.getByText('Build: 12 of 40').waitFor();
+  await bar.getByText('Audit: waiting for another job to end').waitFor();
+  await bar.getByRole('button', {name: 'Stop: Build'}).waitFor();
+  await p.close();
+});
+
+test('Settings lists what can write down talking: free Whisper is on, others say what they need', async () => {
+  const p = await open('/_settings/devices/chan'), list = p.getByRole('group', {name: 'Speech to text'});
+  assert.ok(await list.getByRole('radio', {name: /Whisper turbo/}).isChecked());
+  assert.ok(await list.getByRole('radio', {name: /ElevenLabs/}).isDisabled());
+  await list.getByText(/Your voice goes to ElevenLabs/).waitFor();
+  await p.close();
+});
+
 test('a video starts from the channel\'s defaults, then the platform\'s; the Set-up suggests what fits and changes only this video', async () => {
   const p = await open('/_settings/defaults/chan');
   await p.getByLabel('Music', {exact: true}).selectOption('none');
@@ -177,6 +231,59 @@ test('an older video, with choices but no record of who made them, does not say 
   await p.close();
 });
 
+test('YouTube: signs in from a phone, shows which channel it is, switches to another, signs out', async () => {
+  const mine = {id: `UC${'a'.repeat(22)}`, title: 'Old Tutorials', handle: '@old-tutorials'}, right = {id: `UC${'b'.repeat(22)}`, title: 'Spoon Science', handle: '@spoonscience'};
+  const picks = (c) => writeFileSync(join(ws, 'google.json'), JSON.stringify(c)), yaml = () => readFileSync(join(root, 'channel.yaml'), 'utf8');
+  const token = () => { try { return JSON.parse(readFileSync(join(ws, 'config/tokens/minimal-example.json'), 'utf8')); } catch { return null; } };
+  writeFileSync(join(ws, 'config/client_secret.json'), JSON.stringify({installed: {client_id: 'x.apps.googleusercontent.com', client_secret: 'y'}}));
+  const before = yaml();
+  const context = await browser.newContext({viewport: {width: 390, height: 844}});
+  await context.route('https://accounts.google.com/**', (r) => r.fulfill({contentType: 'text/html', body: 'Google'}));
+  const p = await context.newPage();
+  p.on('pageerror', (e) => errors.push(`youtube: ${e.message}`));
+  p.on('dialog', (d) => void d.accept());
+  await p.goto(`${base}/#/_settings/profile/chan`);
+  /** Google's page opens; the address it ends on is pasted, as on a phone. */
+  const signIn = async (button) => {
+    const [tab] = await Promise.all([context.waitForEvent('page'), p.getByRole('button', {name: button}).click()]);
+    await tab.waitForURL(/accounts\.google\.com/);
+    const q = new URL(tab.url()).searchParams;
+    assert.equal(q.get('prompt'), 'select_account consent');
+    await tab.close();
+    await p.getByLabel('Address of the page Google ended on').fill(`${q.get('redirect_uri')}?state=${q.get('state')}&code=c`);
+    await p.getByRole('button', {name: 'Finish sign-in'}).click();
+  };
+  picks(mine);
+  await signIn('Sign in to YouTube');
+  await p.locator(`[data-youtube-account="${mine.id}"]`).getByText('Old Tutorials').waitFor();
+  await p.getByRole('link', {name: /@old-tutorials/}).waitFor();
+  await p.getByText('Confirmed with YouTube just now').waitFor();
+  assert.equal(yaml(), before, 'no lock is made by signing in');
+  // locked to a channel: only Switch channel moves the lock, a plain sign-in with the wrong one changes nothing
+  writeFileSync(join(root, 'channel.yaml'), `${before.trimEnd()}\nyoutube:\n  channelId: ${mine.id}\n`);
+  picks(right);
+  const refused = await p.evaluate(async () => {
+    const post = (path, body) => fetch(`/api/channels/chan/${path}`, {method: 'POST', headers: {'x-vp-studio': '1'}, body: JSON.stringify(body)});
+    const {url} = await (await post('youtube-login', {})).json(), q = new URL(url).searchParams;
+    const r = await post('youtube-finish', {url: `${q.get('redirect_uri')}?state=${q.get('state')}&code=c`});
+    return [r.status, await r.text()];
+  });
+  assert.equal(refused[0], 409); assert.match(refused[1], /you picked \\?"Spoon Science/);
+  assert.equal(token().channelId, mine.id);
+  await signIn('Switch channel');
+  await p.locator(`[data-youtube-account="${right.id}"]`).getByText('Spoon Science').waitFor();
+  await p.getByLabel('Address of the page Google ended on').waitFor({state: 'detached'});
+  assert.equal(token().channelId, right.id);
+  assert.match(yaml(), new RegExp(`channelId: ${right.id}`));
+  if (process.env.SHOT_YOUTUBE) await p.screenshot({path: process.env.SHOT_YOUTUBE});
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing runs off the phone');
+  await p.getByRole('button', {name: 'Sign out'}).click();
+  await p.getByText('Not signed in').waitFor();
+  assert.equal(token(), null);
+  writeFileSync(join(root, 'channel.yaml'), before);
+  await context.close();
+});
+
 for (const [name, path] of [['Home', '/'], ['Ideas', '/_ideas/chan'], ['New video', '/_new-video/chan'], ['Video', '/chan/spoon'], ['Styles', '/_styles'], ['Formats', '/_library/formats'], ['Hosts', '/_library/hosts'], ['Voices', '/_library/voices'], ['Templates', '/_templates'], ['A template', '/_templates/case-file'], ['YouTube', '/_youtube/chan'],
   ...['profile', 'defaults', 'instructions', 'models', 'limits', 'memory', 'accounts', 'computer', 'devices'].map((x) => [`Settings, ${x}`, `/_settings/${x}/chan`]), ['The old Setup address', '/_setup'], ['The old channel address', '/_channel/chan']]) {
   test(`${name} fits a phone and throws nothing`, async () => {
@@ -216,6 +323,42 @@ test('on a phone the steps are one button: it opens the list, and a step opens f
   await list.waitFor({state: 'hidden'});
   await p.locator('.steppanel').getByRole('heading', {name: 'Story'}).waitFor();
   await p.close();
+});
+
+test('the bell lists what waits; a push shows a notification; on a phone too', async () => {
+  // A chat that waits for a pick: the bell counts it on every page.
+  mkdirSync(join(root, 'out/studio/chat'), {recursive: true}); mkdirSync(join(root, 'videos/bridge'), {recursive: true});
+  writeFileSync(join(root, 'videos/bridge/brief.md'), '# Why a bridge hums\n');
+  writeFileSync(join(root, 'out/studio/chat/bridge.json'), JSON.stringify({version: 2, slug: 'bridge', messages: [{id: 'c-1', role: 'claude', status: 'done', at: new Date().toISOString(), text: 'Two hooks.', blocks: [{kind: 'pick', question: 'Which hook?', options: [{id: 'a', title: 'A'}, {id: 'b', title: 'B'}]}]}]}));
+  const context = await browser.newContext({viewport: {width: 390, height: 844}, permissions: ['notifications']});
+  const p = await context.newPage();
+  p.on('pageerror', (e) => errors.push(`bell: ${e.message}`));
+  await p.goto(`${base}/#/_settings/devices/chan`);
+  await p.evaluate(() => navigator.serviceWorker.ready);
+  await p.getByRole('heading', {name: 'Notifications'}).waitFor();
+  const bell = p.getByRole('button', {name: /waiting for you/});
+  await bell.click();
+  const list = p.getByRole('dialog', {name: 'Waiting for you'});
+  await list.getByText('Your pick: Which hook?').waitFor({timeout: 15_000}); // the page asks every 8 s
+  if (process.env.SHOT_BELL) await p.screenshot({path: process.env.SHOT_BELL});
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing runs off the phone');
+  const opens = async () => { await list.getByText('Your pick: Which hook?').click(); await p.waitForURL(/chan\/bridge/); };
+  // Playwright's small headless build never shows a notification; Chrome (on GitHub) does.
+  if (await p.evaluate(() => Notification.permission) !== 'granted') { await opens(); await context.close(); return; }
+  // The browser's push service is not there in a test: the message is handed to the service worker as it would.
+  const cdp = await context.newCDPSession(p), regs = [];
+  cdp.on('ServiceWorker.workerRegistrationUpdated', (e) => regs.push(...e.registrations));
+  await cdp.send('ServiceWorker.enable');
+  for (let i = 0; i < 40 && !regs.length; i++) await p.waitForTimeout(100);
+  await cdp.send('ServiceWorker.deliverPushMessage', {origin: base, registrationId: regs[0].registrationId, data: JSON.stringify({title: 'Why a bridge hums', body: 'Your pick: Which hook?', tag: 'chan/bridge', url: '#/chan/bridge'})});
+  const shown = () => p.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => [n.title, n.body, n.data.url]));
+  for (let i = 0; i < 40 && !(await shown()).length; i++) await p.waitForTimeout(100);
+  assert.deepEqual(await shown(), [['Why a bridge hums', 'Your pick: Which hook?', '#/chan/bridge']]);
+  // Opening the video from the bell reads it: its notification goes.
+  await opens();
+  for (let i = 0; i < 40 && (await shown()).length; i++) await p.waitForTimeout(100);
+  assert.deepEqual(await shown(), []);
+  await context.close();
 });
 
 test('no screen threw an error', () => assert.deepEqual(errors, []));

@@ -12,6 +12,7 @@ import {channelSettingsRoutes} from './channel-settings';
 import {channelYoutubeRoutes} from './channel-youtube';
 import {createChannel, newChannelRoutes} from './new-channel';
 import {createVideo, newVideoRoutes} from './new-video';
+import {notifyRoutes} from './notify';
 import {pluginChannelRoutes, pluginVideoRoutes} from './plugins';
 import {setupRoutes} from './setup';
 import {stylesRoutes} from './styles';
@@ -43,12 +44,12 @@ const channels: Route<Request> = {path: 'channels', handle: async (r) => {
   const {root, ch} = channelById(channel);
   return channelTable(r.parts[3], {...r, channel, root, ch});
 }};
-const apiTable = table<Request>([...workspaceRoutes, ...templatesRoutes, ...stylesRoutes, ...setupRoutes, ...newChannelRoutes, channels]);
+const apiTable = table<Request>([...workspaceRoutes, ...templatesRoutes, ...stylesRoutes, ...setupRoutes, ...newChannelRoutes, ...notifyRoutes, channels]);
 
 // Google's sign-in comes back here on the studio computer; on a phone the same address is pasted into Settings instead.
 const youtubeCallback = async ({res, url}: Request) => {
-  const page = (ok: boolean, msg: string) => send(res, ok ? 200 : 400, `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>YouTube sign-in</title><p style="font:16px system-ui;padding:24px">${msg.replace(/</g, '&lt;')}</p>${ok ? '<p style="font:16px system-ui;padding:0 24px"><a href="/#/_setup">Back to Settings</a></p>' : ''}`, 'text/html; charset=utf-8');
-  try { const r = await finishYoutubeLogin(url.toString()); return page(true, `Signed in: ${r.channelTitle}. You can close this tab.`); }
+  const page = (ok: boolean, msg: string) => send(res, ok ? 200 : 400, `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>YouTube sign-in</title><p style="font:16px system-ui;padding:24px">${msg.replace(/</g, '&lt;')}</p>${ok ? '<p style="font:16px system-ui;padding:0 24px"><a href="/#/_setup">Back to the studio</a></p>' : ''}`, 'text/html; charset=utf-8');
+  try { const r = await finishYoutubeLogin(url.toString()); return page(true, `Signed in to the YouTube channel ${r.title}${r.handle ? ` (${r.handle})` : ''}. You can close this tab.`); }
   catch (e) { return page(false, `Sign-in failed: ${(e as Error).message}`); }
 };
 

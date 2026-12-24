@@ -1,11 +1,12 @@
 /**
  * Talk instead of type, with our own speech-to-text: the browser only records the mic; the studio computer turns the
- * recording into text with Whisper (whisper.cpp, POST /api/transcribe). No audio goes to Google or Apple.
+ * recording into text (POST /api/transcribe): with Whisper on that computer, or with the service chosen in Settings.
  *
  * Recording needs a secure page (https, or the studio computer itself): over the plain-http Wi-Fi link the mic
  * explains how to use the phone keyboard's mic instead. The language is kept in this browser (Settings).
  */
 import {useCallback, useEffect, useRef, useState} from 'react';
+import {readRoute} from '../route';
 
 const secure = () => (globalThis as {isSecureContext?: boolean}).isSecureContext !== false;
 /** This browser can record the mic for the studio. */
@@ -21,9 +22,12 @@ const KEY = 'vp-studio-dictation-lang';
 export const getDictationLang = () => { try { const v = localStorage.getItem(KEY) || 'en'; return DICTATION_LANGS.some((l) => l.value === v) ? v : v.split('-')[0]; } catch { return 'en'; } };
 export const setDictationLang = (l: string) => { try { localStorage.setItem(KEY, l); } catch { /* private mode */ } };
 
-/** Server side ready? (whisper.cpp and its model on the studio computer). Asked once per page. */
+/** Server side ready? Asked once per page, and again after a change in Settings. */
+const channelNow = () => { const r = readRoute(); return r.channel; };
+const here = () => { const c = channelNow(); return c ? `?channel=${encodeURIComponent(c)}` : ''; };
+export const dictationChanged = () => { readyP = null; };
 let readyP: Promise<{ready: boolean; fix?: string; command?: string}> | null = null;
-export const dictationReady = () => (readyP ??= fetch('/api/dictation').then((r) => r.json()).catch(() => ({ready: false, fix: 'The studio server is not answering.'})));
+export const dictationReady = () => (readyP ??= fetch(`/api/dictation${here()}`).then((r) => r.json()).catch(() => ({ready: false, fix: 'The studio server is not answering.'})));
 
 const micError = (e: unknown) => {
   const n = (e as {name?: string}).name;
@@ -32,10 +36,10 @@ const micError = (e: unknown) => {
   return `The mic did not start: ${(e as Error).message}`;
 };
 
-type Recording = {mr: MediaRecorder; stream: MediaStream; ctx?: AudioContext; chunks: Blob[]; timer?: number; live?: number; busy?: boolean; ctl?: AbortController};
+type Recording = {mr: MediaRecorder; stream: MediaStream; ctx?: AudioContext; chunks: Blob[]; timer?: number; live?: number; busy?: boolean; ctl?: AbortController; at: number};
 
-const post = (blob: Blob, signal?: AbortSignal, live = false) => fetch(`/api/transcribe?lang=${encodeURIComponent(getDictationLang())}${live ? '&live=1' : ''}`, {method: 'POST', headers: {'x-vp-studio': '1', 'content-type': blob.type}, body: blob, signal})
-  .then(async (res) => { const j = await res.json().catch(() => ({})); if (!res.ok) throw new Error(j.error ?? `HTTP ${res.status}`); return String(j.text ?? '').trim(); });
+const post = (blob: Blob, o: {signal?: AbortSignal; live?: boolean; seconds?: number}) => fetch(`/api/transcribe?${new URLSearchParams({lang: getDictationLang(), ...(o.live ? {live: '1'} : {}), ...(o.seconds ? {seconds: String(Math.round(o.seconds))} : {}), ...(channelNow() ? {channel: channelNow()!} : {})})}`, {method: 'POST', headers: {'x-vp-studio': '1', 'content-type': blob.type}, body: blob, signal: o.signal})
+  .then(async (res) => { const j = await res.json().catch(() => ({})); if (!res.ok) throw new Error(j.error ?? `HTTP ${res.status}`); return {text: String(j.text ?? '').trim(), note: j.note as string | undefined}; });
 
 /**
  * One recording, the way ChatGPT does it. start(); then one of:
@@ -73,7 +77,7 @@ export function useDictation(onText: (text: string) => void) {
     const mr = new MediaRecorder(stream, mime ? {mimeType: mime} : undefined);
     const chunks: Blob[] = [];
     mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-    const r: Recording = {mr, stream, chunks};
+    const r: Recording = {mr, stream, chunks, at: Date.now()};
     // The wave follows the real mic level.
     try {
       const ctx = new AudioContext(); const an = ctx.createAnalyser(); an.fftSize = 512;
@@ -92,7 +96,7 @@ export function useDictation(onText: (text: string) => void) {
     r.live = window.setInterval(async () => {
       if (r.busy || !r.chunks.length || rec.current !== r) return;
       r.busy = true; r.ctl = new AbortController();
-      try { const t = await post(new Blob(r.chunks, {type: mr.mimeType || 'audio/webm'}), r.ctl.signal, true); if (rec.current === r && t) setInterim(t); }
+      try { const {text: t} = await post(new Blob(r.chunks, {type: mr.mimeType || 'audio/webm'}), {signal: r.ctl.signal, live: true}); if (rec.current === r && t) setInterim(t); }
       catch { /* the final pass will tell */ } finally { r.busy = false; }
     }, 1200);
     setInterim(''); setSince(Date.now()); setListening(true);
@@ -109,7 +113,8 @@ export function useDictation(onText: (text: string) => void) {
       if (blob.size < 1200) { setInterim(''); resolve(''); return; }   // a tap, nothing said
       setTranscribing(true);
       try {
-        const text = await post(blob);
+        const {text, note} = await post(blob, {seconds: (Date.now() - r.at) / 1000});
+        if (note) setError(note);
         if (!text) setError('No words heard. Try again a little closer to the mic.');
         if (how === 'keep' && text) cb.current(text);
         resolve(text);
