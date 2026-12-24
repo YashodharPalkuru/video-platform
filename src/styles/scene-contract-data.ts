@@ -765,10 +765,7 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "cause",
    "context"
   ],
-  "seconds": 5,
-  "reads": {
-   "items": 3
-  }
+  "seconds": 5
  },
  "history-comic/comic-timeline": {
   "title": "Comic timeline",
