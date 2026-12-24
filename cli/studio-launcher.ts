@@ -213,6 +213,7 @@ export const runLauncher = (o: {node: string; vp: string; port: number; lan: boo
   };
   setTimeout(scoutTick, 90e3).unref();
   setInterval(scoutTick, 10 * 60e3).unref();
+  server.requestTimeout = 0; // a big upload from a phone (cli/studio/server.ts)
   server.listen(o.port, o.lan ? '0.0.0.0' : '127.0.0.1', () => { say(`launcher on http://localhost:${o.port} (the studio runs behind it on ${inner})`); applyAwake(); if (o.autostart) start(); });
   server.on('error', (e) => { say(`launcher could not listen on ${o.port}: ${(e as Error).message}`); process.exit(1); });
   for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, async () => { say(`launcher: ${sig}`); await stop(); process.exit(0); });

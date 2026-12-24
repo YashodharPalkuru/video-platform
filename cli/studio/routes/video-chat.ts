@@ -5,6 +5,7 @@ import {LEAD_RE} from '../agents';
 import {at, files, hasScenes} from '../files';
 import {HttpError, readBody, send} from '../http';
 import {tools} from '../jobs';
+import {message, withAttached} from '../message';
 import {chat} from '../lead';
 import {stepDetail} from '../step-panel';
 import type {Route, VideoRequest} from './table';
@@ -30,11 +31,11 @@ export const videoChatRoutes: Route<VideoRequest>[] = [
     }
     if (!parts[6] && req.method === 'POST') {
       const b = await readBody(req);
-      const text = String(b.text ?? '').trim();
-      if (!text) throw new HttpError(400, 'empty message');
+      const text = message(b.text);
+      if (!text && !(Array.isArray(b.files) && b.files.length)) throw new HttpError(400, 'empty message');
       // While Claude answers, the message waits in the chat and goes next.
-      try { return send(res, 200, chat.queue(c, text, b.about ? String(b.about).slice(0, 60) : undefined, typeof b.tz === 'string' ? b.tz : undefined)); }
-      catch (e) { throw new HttpError(409, (e as Error).message); }
+      try { return send(res, 200, withAttached(c, b.files, (files) => chat.queue(c, text, b.about ? String(b.about).slice(0, 60) : undefined, typeof b.tz === 'string' ? b.tz : undefined, files))); }
+      catch (e) { throw e instanceof HttpError ? e : new HttpError(409, (e as Error).message); }
     }
     return false;
   }},

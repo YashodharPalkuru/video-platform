@@ -75,6 +75,25 @@ test('one-off jobs run on the agent the model names; a blank answer and a hang a
   delete process.env.FAKE_AGENT; delete process.env.FAKE_AGENT_LOG;
 });
 
+test('files go with a message, wait with a queued one, and leave with it when it is taken back', POSIX, async () => {
+  const c = channel(), f = log(), up = join(c.root, c.ch.paths.videos, c.slug, 'uploads');
+  mkdirSync(up, {recursive: true});
+  const file = (name: string) => { writeFileSync(join(up, name), 'x'); return {name, path: `uploads/${name}`, kind: 'document' as const, bytes: 1}; };
+  process.env.FAKE_AGENT_LOG = f; process.env.FAKE_AGENT = 'codex';
+  const chat = chatWith('codex');
+  chat.ask(c, '', undefined, undefined, {files: [file('a.txt')]});
+  const s = chat.queue(c, 'and this one', undefined, undefined, [file('b.txt')]), q = s.messages.find((m) => m.queued)!;
+  assert.equal(q.files?.[0].name, 'b.txt');
+  chat.unqueue(c, q.id);
+  assert.deepEqual([existsSync(join(up, 'a.txt')), existsSync(join(up, 'b.txt'))], [true, false]);
+  await until(() => !chat.busy(c));
+  assert.match(runs(f)[0].args.at(-1), /The owner attached:\n- \S+uploads\/a\.txt/);
+  const end = chat.get(c).messages;
+  assert.equal(end.find((m) => m.role === 'you')!.files?.length, 1);
+  assert.ok(Date.parse(end.at(-1)!.endedAt!) >= Date.parse(end.at(-1)!.at));
+  delete process.env.FAKE_AGENT; delete process.env.FAKE_AGENT_LOG;
+});
+
 test('the lead: the channel\'s model when the video starts, then kept; Codex answers, resumes its own session, is priced', POSIX, async () => {
   const c = channel();
   const f = log();

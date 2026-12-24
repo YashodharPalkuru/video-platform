@@ -11,7 +11,9 @@ import {discover, isChannel, loadWorkspace, WORKSPACE_FILE, workspaceYaml, abs} 
 /** archive: where finished videos' renders go (a drive), and whether a published video goes there by itself. */
 export type ArchiveConfig = {dir: string; auto?: boolean};
 /** allowUsers: other Tailscale logins that may open the studio in --remote mode (this computer's owner always may). */
-export type StudioConfig = {current?: string; workspaces: string[]; keepAwake?: boolean; archive?: ArchiveConfig; allowUsers?: string[]};
+export type StudioConfig = {current?: string; workspaces: string[]; keepAwake?: boolean; archive?: ArchiveConfig; allowUsers?: string[];
+  /** What turns the owner's talking into text: an id from src/studio/dictation-engines.ts. Unset = Whisper on this computer. */
+  dictation?: string};
 export const configFile = (home = homedir()) => process.env.VP_STUDIO_CONFIG ?? join(home, '.config', 'video-platform', 'studio.json');
 
 export const readConfig = (file = configFile()): StudioConfig => {
@@ -20,12 +22,12 @@ export const readConfig = (file = configFile()): StudioConfig => {
     const ws = Array.isArray(c.workspaces) ? c.workspaces.filter((d: unknown): d is string => typeof d === 'string') : [];
     return {current: typeof c.current === 'string' ? c.current : undefined, workspaces: ws, ...(typeof c.keepAwake === 'boolean' ? {keepAwake: c.keepAwake} : {}),
       ...(c.archive && typeof c.archive.dir === 'string' ? {archive: {dir: c.archive.dir, auto: !!c.archive.auto}} : {}),
-      ...(Array.isArray(c.allowUsers) ? {allowUsers: c.allowUsers.filter((u: unknown): u is string => typeof u === 'string' && u.includes('@'))} : {})};
+      ...(Array.isArray(c.allowUsers) ? {allowUsers: c.allowUsers.filter((u: unknown): u is string => typeof u === 'string' && u.includes('@'))} : {}), ...(typeof c.dictation === 'string' ? {dictation: c.dictation} : {})};
   } catch { return {workspaces: []}; }
 };
 export const writeConfig = (c: StudioConfig, file = configFile()) => {
   mkdirSync(dirname(file), {recursive: true});
-  writeFileSync(file, `${JSON.stringify({current: c.current, workspaces: [...new Set(c.workspaces)], ...(c.keepAwake !== undefined ? {keepAwake: c.keepAwake} : {}), ...(c.archive ? {archive: c.archive} : {}), ...(c.allowUsers?.length ? {allowUsers: c.allowUsers} : {})}, null, 2)}\n`);
+  writeFileSync(file, `${JSON.stringify({current: c.current, workspaces: [...new Set(c.workspaces)], ...(c.keepAwake !== undefined ? {keepAwake: c.keepAwake} : {}), ...(c.archive ? {archive: c.archive} : {}), ...(c.allowUsers?.length ? {allowUsers: c.allowUsers} : {}), ...(c.dictation ? {dictation: c.dictation} : {})}, null, 2)}\n`);
 };
 
 /** `~/x` and relative paths, from the start page's text box. */
@@ -69,4 +71,5 @@ export const summarize = (dir: string): WorkspaceSummary => {
   const w = loadWorkspace(dir);
   return {dir, name: basename(dir), exists: true, channels: (w?.channels ?? []).map((c) => ({id: basename(c), name: channelName(abs(dir, c))}))};
 };
+export const setDictation = (id: string | undefined, file = configFile()) => writeConfig({...readConfig(file), dictation: id}, file);
 export const setArchive = (a: ArchiveConfig | undefined, file = configFile()) => { const c = readConfig(file); writeConfig({...c, archive: a}, file); };

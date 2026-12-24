@@ -17,13 +17,14 @@ import {adapter, AGENT_CAPS, parseModelRef, planLimit, priceFor, tokensUsd, type
 import {markAgent} from '../src/agents/lineage';
 import {AGENT_RUN_ENV} from '../src/studio/onboard';
 import {agentRunModel} from '../src/agents/setup';
-import type {ChatMessage, ChatState, RunTool} from '../src/studio/api-types';
-import {directorPrompt, parseDirector, templateDecisions} from '../src/studio/director';
+import type {ChatFile, ChatMessage, ChatState, RunTool} from '../src/studio/api-types';
+import {directorPrompt, parseDirector, templateDecisions, withFiles} from '../src/studio/director';
 import {platformLibrary} from '../src/library/library';
 import {readChoices, stylesFor} from '../src/templates/choices';
 import {TEMPLATE_FILE} from '../src/templates/templates';
 import {harnessAttach} from './harness-attach';
 import {writeJson} from '../src/studio/json';
+import {detach} from '../src/studio/uploads';
 import {episodesOf, readSeries, readVideoSeries, SERIES_DIR} from '../src/series/series';
 import {stopTree} from '../src/host/os';
 import {appendCostEntry, readCostLedger} from '../src/ledger/store';
@@ -54,6 +55,8 @@ type Deps = {
   onEnd?: (c: Ctx) => void;
 };
 const MAX_MESSAGES = 300;
+/** The longest message. The owner is told when theirs is longer (routes); a job's report is cut. */
+export const MAX_TEXT = 20_000;
 /** One answer may take a while: images are 2-3 minutes each. The owner can stop it any time. */
 const TIMEOUT_MS = 60 * 60_000;
 /** An agent that prints nothing this long is stuck (Antigravity hung twice in the 21 Dec check). Claude is exempt: a long vp command prints nothing until it ends. */
@@ -73,7 +76,7 @@ export class StudioChat {
   /** Videos whose queued message goes as soon as the answer being stopped has ended (Send now). */
   private sendAfterStop = new Set<string>();
   /** The running answer's stdin: a message the owner sends while Claude works joins that answer. */
-  private live = new Map<string, {add: (text: string) => boolean; reply: string}>();
+  private live = new Map<string, {add: (text: string, message: string) => boolean; reply: string}>();
   constructor(private d: Deps) {}
 
   private key = (c: Ctx) => `${c.root}|${c.slug}`;
@@ -129,21 +132,22 @@ export class StudioChat {
   patch(c: Ctx, msgId: string, f: (m: ChatMessage) => void) { this.update(c, msgId, f); return this.get(c); }
 
   /** A message while Claude answers: it waits at the end of the chat and goes when the answer ends. */
-  queue(c: Ctx, text: string, about?: string, timeZone?: string): ChatState {
-    if (!this.busy(c)) return this.ask(c, text, about, timeZone);
+  queue(c: Ctx, text: string, about?: string, timeZone?: string, files?: ChatFile[]): ChatState {
+    if (!this.busy(c)) return this.ask(c, text, about, timeZone, {files});
     // Claude takes it in at its next step and answers it in the same reply; it waits in the queue only if that is not possible.
     const live = this.live.get(this.key(c));
-    const said = `${about ? `[at ${about}] ` : ''}${text.slice(0, 8000)}`;
-    if (live?.add(`The owner adds, while you work: ${said}`)) {
+    const said = `${about ? `[at ${about}] ` : ''}${withFiles(text.slice(0, MAX_TEXT), files, `${c.ch.paths.videos}/${c.slug}`)}`;
+    const id = `y-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+    if (live?.add(`The owner adds, while you work: ${said}`, id)) {
       const s = this.get(c);
       const i = s.messages.findIndex((m) => m.id === live.reply);
-      s.messages.splice(i < 0 ? s.messages.length : i, 0, {id: `y-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, role: 'you', at: new Date().toISOString(), text: text.slice(0, 8000), added: true, ...(about ? {about} : {})});
+      s.messages.splice(i < 0 ? s.messages.length : i, 0, {id, role: 'you', at: new Date().toISOString(), text: text.slice(0, MAX_TEXT), added: true, ...(files?.length ? {files} : {}), ...(about ? {about} : {})});
       this.save(c, s);
       return s;
     }
     const s = this.get(c);
-    s.messages.push({id: `q-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, role: 'you', at: new Date().toISOString(), text: text.slice(0, 8000),
-      queued: true, ...(about ? {about} : {}), ...(timeZone ? {tz: timeZone} : {})});
+    s.messages.push({id: `q-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, role: 'you', at: new Date().toISOString(), text: text.slice(0, MAX_TEXT),
+      queued: true, ...(files?.length ? {files} : {}), ...(about ? {about} : {}), ...(timeZone ? {tz: timeZone} : {})});
     this.save(c, s);
     return s;
   }
@@ -152,8 +156,9 @@ export class StudioChat {
     const s = this.get(c);
     const i = s.messages.findIndex((m) => m.id === id && m.queued);
     if (i < 0) throw new Error('that message was already sent');
-    s.messages.splice(i, 1);
+    const [m] = s.messages.splice(i, 1);
     this.save(c, s);
+    if (m.files) detach(join(c.root, c.ch.paths.videos, c.slug), m.files);
     return s;
   }
   /** Send a queued message now: it goes first; if Claude is answering, that answer is stopped. */
@@ -177,7 +182,7 @@ export class StudioChat {
     if (i < 0) return;
     const [m] = s.messages.splice(i, 1);
     this.save(c, s);
-    try { this.ask(c, m.text, m.about, m.tz); }
+    try { this.ask(c, m.text, m.about, m.tz, {files: m.files}); }
     catch (e) {
       // Back in the queue, in the chat as it is now, so it is there to send again once the agent is ready.
       const now = this.get(c), q = now.messages.findIndex((x) => x.queued);
@@ -239,11 +244,11 @@ export class StudioChat {
     this.note(c, `${ag.label} carries on from here. Everything made so far is kept.`);
     if (m.job) return {job: m.job, chat: this.get(c)};
     const said = s.messages.slice(0, i).filter((x) => x.role === 'you' && !x.queued && !x.added).at(-1);
-    return {chat: said ? this.ask(c, said.text, said.about, said.tz, said.id) : this.get(c)};
+    return {chat: said ? this.ask(c, said.text, said.about, said.tz, {again: said.id, files: said.files}) : this.get(c)};
   }
 
   /** The owner's message: stored at once; the lead's answer arrives in the same file. */
-  ask(c: Ctx, text: string, about?: string, timeZone?: string, /** Already in the chat under this id: it goes again. */ again?: string): ChatState {
+  ask(c: Ctx, text: string, about?: string, timeZone?: string, /** again: already in the chat under this id, it goes again. */ {again, files: sent}: {again?: string; files?: ChatFile[]} = {}): ChatState {
     const key = this.key(c);
     const lead = this.leadOf(c);
     const ref = parseModelRef(lead);
@@ -258,8 +263,8 @@ export class StudioChat {
     const now = new Date().toISOString();
     const stamp = Date.now().toString(36);
     const handover = s.session ? '' : talkSoFar(s.messages.filter((m) => m.id !== again));
-    if (!again) s.messages.push({id: `y-${stamp}`, role: 'you', at: now, text: text.slice(0, 8000), ...(about ? {about} : {})});
-    const reply: ChatMessage = {id: `c-${stamp}`, role: 'claude', at: now, text: '', status: 'thinking', progress: 'Reading the video folder', trail: []};
+    if (!again) s.messages.push({id: `y-${stamp}`, role: 'you', at: now, text: text.slice(0, MAX_TEXT), ...(about ? {about} : {}), ...(sent?.length ? {files: sent} : {})});
+    const reply: ChatMessage = {id: `c-${stamp}`, role: 'claude', at: now, text: '', status: 'thinking', progress: 'Reading the video folder', progressAt: now, trail: []};
     s.messages.push(reply);
     this.save(c, s);
 
@@ -270,7 +275,7 @@ export class StudioChat {
     const tools = harnessAttach({engine: ag.id, slug: c.slug, root: c.root, store: c.ch.explainer.harness.store});
     if (!tools.ok) this.update(c, reply.id, (m) => { m.trail = [...(m.trail ?? []), `Harness tools not added: ${tools.why}`]; });
     const tplF = join(vdir, TEMPLATE_FILE), tpl = existsSync(tplF) ? readFileSync(tplF, 'utf8') : undefined;
-    const prompt = directorPrompt({slug: c.slug, videosDir: c.ch.paths.videos, outDir: c.ch.paths.out, platform: this.d.platform, vp: this.d.vp, text, about,
+    const prompt = directorPrompt({slug: c.slug, videosDir: c.ch.paths.videos, outDir: c.ch.paths.out, platform: this.d.platform, vp: this.d.vp, text: withFiles(text, sent, `${c.ch.paths.videos}/${c.slug}`), about,
       first: !s.session, now, timeZone, files, rail: this.d.rail?.(c), series: s.session ? undefined : seriesOf(c), harnessTools: tools.ok, ...(handover ? {handover} : {}), style: stylesFor(c.ch.explainer.style, tpl),
       ...(!s.session && tpl !== undefined ? {template: `${c.ch.paths.videos}/${c.slug}/${TEMPLATE_FILE}`, bareTemplate: !tpl.replace(/^---[\s\S]*?\n---\s*/, '').trim(), decided: templateDecisions(readChoices(tpl), platformLibrary(this.d.platform, c.root))} : {})});
     const model = ag.id === 'claude' ? process.env.STUDIO_CLAUDE_MODEL || ref.model : ref.model;
@@ -289,7 +294,7 @@ export class StudioChat {
     const unmark = markAgent(child.pid);
     // Messages go in on stdin: the first one now, the owner's additions while Claude works. Each addition is pending until
     // Claude echoes it (taken into this answer); stdin closes on a result with nothing pending, which ends the run.
-    const pending = new Set<string>();
+    const pending = new Map<string, string>();
     let closing = false, earlier = '';
     const write = (t: string, uuid = randomUUID()) => {
       if (closing || !child.stdin?.writable) return false;
@@ -299,7 +304,7 @@ export class StudioChat {
     if (live) {
       child.stdin?.on('error', () => { closing = true; });
       write(prompt);
-      this.live.set(key, {reply: reply.id, add: (t) => { const u = randomUUID(); if (!write(t, u)) return false; pending.add(u); return true; }});
+      this.live.set(key, {reply: reply.id, add: (t, id) => { const u = randomUUID(); if (!write(t, u)) return false; pending.set(u, id); return true; }});
     }
     const read = ag.parser();
     let limit = '';
@@ -322,7 +327,10 @@ export class StudioChat {
         const e = read(line);
         if (e.session) sid = e.session;
         if (e.model) seenModel = e.model;
-        if (e.replayed) pending.delete(e.replayed);
+        if (e.replayed) {
+          const id = pending.get(e.replayed);
+          if (id) { pending.delete(e.replayed); this.update(c, id, (m) => { m.taken = true; }); }
+        }
         const bad = e.log?.split('\n').filter((l) => l.startsWith('✗ ')).at(-1);
         if (bad) lastErr = bad.slice(2);
         if (e.denied) denied = e.denied;
@@ -338,7 +346,7 @@ export class StudioChat {
         const log = raw.map((l, k) => ({say: steps[k], cmd: shown(l, vdir, c.root)}));
         // Keep the session id as soon as Claude reports it: a stop or crash mid-answer still continues the same session.
         if (e.session && !s.session) { s.session = e.session; this.saveSession(c, e.session); }
-        if (steps.length) this.update(c, reply.id, (m) => { m.progress = steps.at(-1); m.trail = [...(m.trail ?? []), ...steps].slice(-TRAIL); m.log = [...(m.log ?? []), ...log].slice(-LOG); });
+        if (steps.length) this.update(c, reply.id, (m) => { m.progress = steps.at(-1); m.progressAt = new Date().toISOString(); m.trail = [...(m.trail ?? []), ...steps].slice(-TRAIL); m.log = [...(m.log ?? []), ...log].slice(-LOG); });
       }
     });
     child.stderr!.on('data', (b: Buffer) => { lastErr = b.toString().trim().split('\n').at(-1) ?? lastErr; });
@@ -348,6 +356,7 @@ export class StudioChat {
       this.kids.delete(key); unmark();
       this.live.delete(key);
       closing = true;
+      this.update(c, reply.id, (m) => { m.endedAt = new Date().toISOString(); delete m.progressAt; });
       try { this.d.onEnd?.(c); } catch { /* the store logs its own errors */ }
       if (earlier) result = [earlier, result].filter(Boolean).join('\n\n');
       if (sid) this.saveSession(c, sid);
@@ -444,12 +453,12 @@ export class StudioChat {
 
 /** The owner's and the lead's last words, for a lead that takes over: short, with what the owner picked. */
 const talkSoFar = (all: ChatMessage[], keep = 16): string => {
-  const said = all.filter((m) => !m.queued && !m.limit && m.role !== 'studio' && (m.text.trim() || m.blocks?.length));
+  const said = all.filter((m) => !m.queued && !m.limit && m.role !== 'studio' && (m.text.trim() || m.blocks?.length || m.files?.length));
   if (!said.some((m) => m.role === 'claude')) return '';
   const short = (t: string, n = 500) => { const x = t.replace(/\s+/g, ' ').trim(); return x.length > n ? `${x.slice(0, n - 1)}…` : x; };
   return said.slice(-keep).map((m) => {
     const cards = (m.blocks ?? []).flatMap((b) => (b.kind === 'pick' ? [`[offered${b.step ? ` for ${b.step}` : ''}: ${b.options.map((o) => short(o.title, 80)).join(' | ')}${b.picked ? `; picked: ${short(b.options.find((o) => o.id === b.picked)?.title ?? b.picked, 80)}` : '; no pick yet'}]`] : []));
-    return `${m.role === 'you' ? 'Owner' : 'Lead'}: ${[short(m.text), ...cards].filter(Boolean).join(' ')}`;
+    return `${m.role === 'you' ? 'Owner' : 'Lead'}: ${[short(m.text), ...(m.files?.length ? [`[attached: ${m.files.map((f) => f.path).join(', ')}]`] : []), ...cards].filter(Boolean).join(' ')}`;
   }).join('\n');
 };
 /** The video folder's files (relative), skipping bulky folders' contents: what Claude reads first. */

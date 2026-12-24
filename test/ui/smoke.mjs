@@ -120,6 +120,59 @@ const start = async (p, topic, slug) => {
   return {d, read, until};
 };
 
+test('files: a refused one says why, the others go with the message and stay in the video, out of git', async () => {
+  const p = await open('/chan/spoon'), box = p.getByRole('list', {name: 'Files on this message'});
+  await p.locator('input[type=file]').setInputFiles([{name: 'bad.exe', mimeType: 'x/y', buffer: Buffer.from('x')}, {name: 'words.txt', mimeType: 'text/plain', buffer: Buffer.from('la la')}]);
+  await box.getByRole('alert').filter({hasText: 'bad.exe cannot be used here'}).waitFor();
+  await p.getByRole('button', {name: 'Take off bad.exe'}).click();
+  await box.getByText('1 KB').waitFor();
+  await p.locator('#msg').fill('The words of the song');
+  await p.keyboard.press('Enter');
+  await p.locator('.you', {hasText: 'The words of the song'}).getByRole('link', {name: 'words.txt'}).waitFor();
+  assert.equal(await box.count(), 0);
+  assert.deepEqual([readFileSync(join(v, 'uploads/words.txt'), 'utf8'), readFileSync(join(v, 'uploads/.gitignore'), 'utf8')], ['la la', '*\n']);
+  await p.close();
+});
+
+test('while it works: what it does, a draft that survives a reload, Stop, and Go on', async () => {
+  const p = await open('/chan/spoon');
+  await p.locator('.working').waitFor({state: 'detached', timeout: 20_000});
+  await p.locator('#msg').fill('SLOW rewrite it');
+  await p.keyboard.press('Enter');
+  await p.locator('.working').getByText(/is working/).waitFor();
+  await p.locator('#msg').fill('not sent yet');
+  await p.waitForTimeout(600);
+  await p.reload();
+  await p.waitForFunction(() => document.querySelector('#msg')?.value === 'not sent yet');
+  await p.locator('#msg').fill('');
+  await p.getByRole('button', {name: /^Stop/}).first().click();
+  await p.getByRole('button', {name: 'Go on'}).waitFor();
+  await p.close();
+});
+
+test('the jobs show above the message box, with how far they are and Stop', async () => {
+  const p = await browser.newPage({viewport: {width: 390, height: 844}}), at = new Date().toISOString();
+  p.on('pageerror', (e) => errors.push(`jobs: ${e.message}`));
+  await p.route(/\/api\/channels\/chan\/videos\/spoon(\?|$)/, async (r) => {
+    const a = await r.fetch(), j = await a.json(), job = {slug: 'spoon', command: 'x', queuedAt: at};
+    await r.fulfill({response: a, json: {...j, jobs: [{...job, id: 'j1', label: 'Build', status: 'running', startedAt: at, log: ['Rendered 12/40']}, {...job, id: 'j2', label: 'Audit', status: 'queued', log: []}]}});
+  });
+  await p.goto(`${base}/#/chan/spoon`);
+  const bar = p.getByRole('region', {name: 'Running now'});
+  await bar.getByText('Build: 12 of 40').waitFor();
+  await bar.getByText('Audit: waiting for another job to end').waitFor();
+  await bar.getByRole('button', {name: 'Stop: Build'}).waitFor();
+  await p.close();
+});
+
+test('Settings lists what can write down talking: free Whisper is on, others say what they need', async () => {
+  const p = await open('/_settings/devices/chan'), list = p.getByRole('group', {name: 'Speech to text'});
+  assert.ok(await list.getByRole('radio', {name: /Whisper turbo/}).isChecked());
+  assert.ok(await list.getByRole('radio', {name: /ElevenLabs/}).isDisabled());
+  await list.getByText(/Your voice goes to ElevenLabs/).waitFor();
+  await p.close();
+});
+
 test('a video starts from the channel\'s defaults, then the platform\'s; the Set-up suggests what fits and changes only this video', async () => {
   const p = await open('/_settings/defaults/chan');
   await p.getByLabel('Music', {exact: true}).selectOption('none');
