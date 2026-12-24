@@ -198,9 +198,11 @@ export type Models = {chat: string; research: string; story: string; critic: str
   /** What else its new videos start with (channel.yaml explainer.defaults); null on save = the platform's. */
   defaults?: ChannelDefaults | null};
 export type ChannelSettings = {id: string; root: string; profile: ChannelProfile; keys: KeyStatus[]; instructions: string; models: Models;
-  youtube: {connected: boolean; channelTitle?: string; client?: boolean; clientFile?: string}; accounts: {claude: string; codex: string; agy: string};
+  youtube: {connected: boolean; client?: boolean; clientFile?: string; signedInAt?: string; account?: YouTubeAccount; /** channel.yaml youtube.channelId: the only channel accepted. */ lockedTo?: string}; accounts: {claude: string; codex: string; agy: string};
   /** Example videos studied (style/<id>/style.md), the owner's YouTube channel read, and the brief kept from New channel. */
   style?: {guides: StyleGuideRef[]; youtube: boolean; brief: boolean}};
+/** The YouTube channel a sign-in belongs to. */
+export type YouTubeAccount = {id: string; title: string; handle?: string; picture?: string};
 export type StyleGuideRef = {id: string; title: string; by?: string; url?: string; file: string};
 export type ChannelDraft = {name: string; handle?: string; niche: string; level: string; country?: string; instructions: string};
 export type NewChannel = {name: string; handle?: string; country?: string; niche?: string; level?: string; languages?: string[]; baseLanguage?: string;

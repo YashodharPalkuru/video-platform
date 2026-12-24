@@ -27,7 +27,7 @@ const TOKEN_URI = 'https://oauth2.googleapis.com/token';
 const REVOKE_URI = 'https://oauth2.googleapis.com/revoke';
 
 export type Client = {clientId: string; clientSecret?: string};
-export type Token = {accessToken: string; refreshToken?: string; expiresAt: number; scopes: string[]; channelId?: string; channelTitle?: string};
+export type Token = {accessToken: string; refreshToken?: string; expiresAt: number; scopes: string[]; channelId?: string; channelTitle?: string; handle?: string; picture?: string; signedInAt?: string};
 
 export const configDir = () => process.env.VP_CONFIG_DIR ?? join(process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config'), 'video-platform', 'youtube');
 export const clientFile = () => process.env.YOUTUBE_CLIENT_SECRET_FILE ?? join(configDir(), 'client_secret.json');
@@ -71,7 +71,7 @@ export const pkce = () => {
 export const authorizeUrl = (c: Client, o: {redirectUri: string; scopes: readonly string[]; state: string; challenge: string; loginHint?: string}) => {
   const q = new URLSearchParams({
     client_id: c.clientId, redirect_uri: o.redirectUri, response_type: 'code', scope: o.scopes.join(' '),
-    access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state: o.state, code_challenge: o.challenge, code_challenge_method: 'S256',
+    access_type: 'offline', prompt: 'select_account consent', include_granted_scopes: 'true', state: o.state, code_challenge: o.challenge, code_challenge_method: 'S256',
   });
   if (o.loginHint) q.set('login_hint', o.loginHint);
   return `${AUTH_URI}?${q}`;

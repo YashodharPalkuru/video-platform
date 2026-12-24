@@ -17,7 +17,7 @@ import {HttpError, readBody, send} from '../http';
 import {tools} from '../jobs';
 import {styleSpecs} from '../styles';
 import {CHANNEL_JOBS, PLATFORM, WS_DIR} from '../workspace';
-import {needYoutube} from '../youtube-login';
+import {needYoutube, savedAccount} from '../youtube-login';
 import type {ChannelRequest, Route} from './table';
 
 export const channelSettingsRoutes: Route<ChannelRequest>[] = [
@@ -29,7 +29,7 @@ export const channelSettingsRoutes: Route<ChannelRequest>[] = [
       const ag = (id: 'codex' | 'agy') => { const s = agentStatus(id, WS_DIR); return s.available ? (s.signedIn === false ? `Installed, not signed in (${s.login})` : `Signed in`) : 'Not installed'; };
       return send(res, 200, {id: channel, root, profile, keys: keyStatus(root, profile), instructions: existsSync(join(root, 'CLAUDE.md')) ? readFileSync(join(root, 'CLAUDE.md'), 'utf8') : '',
         models: readModels(root), youtube: {connected: !!tok, client: (() => { try { loadClient(); return true; } catch { return false; } })(), clientFile: clientFile(),
-          ...(tok?.channelTitle ? {channelTitle: tok.channelTitle} : {}), },
+          ...(tok?.signedInAt ? {signedInAt: tok.signedInAt} : {}), ...(savedAccount(tok) ? {account: savedAccount(tok)} : {}), ...(ch.youtube.channelId ? {lockedTo: ch.youtube.channelId} : {})},
         style: (() => {
           const d = join(root, 'style');
           const guides = existsSync(d) ? readdirSync(d).filter((x) => existsSync(join(d, x, 'style.md'))).map((x) => {

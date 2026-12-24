@@ -33,7 +33,8 @@ before(async () => {
   put('shots.json', JSON.stringify({shots: [{id: '1', line: 'Why does a spoon get hot?', image: 'grid'}]}), 10);
   mkdirSync(join(ws, 'config')); writeFileSync(join(ws, 'config/backup.json'), JSON.stringify({at: '2026-12-23T02:00:00Z', ok: false, error: 'resource deadlock avoided', lastOk: '2026-12-22T02:00:00Z'}));
   server = spawn(process.execPath, [join(repo, 'cli/vp.mjs'), 'studio', '--workspace', ws, '--port', '0', '--no-open'], {
-    env: {...process.env, VP_CONFIG_DIR: join(ws, 'config'), STUDIO_CLAUDE_BIN: join(repo, 'test/e2e/fake-claude.mjs'), ELEVENLABS_API_KEY: '', HARNESS_PLATFORM_STORE: join(ws, 'every')}, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32'});
+    env: {...process.env, VP_CONFIG_DIR: join(ws, 'config'), STUDIO_CLAUDE_BIN: join(repo, 'test/e2e/fake-claude.mjs'), ELEVENLABS_API_KEY: '', HARNESS_PLATFORM_STORE: join(ws, 'every'),
+    FAKE_GOOGLE: join(ws, 'google.json'), NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --import ${new URL('./fake-google.mjs', import.meta.url)}`}, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32'});
   let out = '';
   base = await new Promise((ok, no) => {
     const see = (b) => { out += b; const m = out.match(/http:\/\/(?:localhost|127\.0\.0\.1):\d+/); if (m) ok(m[0]); };
@@ -228,6 +229,59 @@ test('an older video, with choices but no record of who made them, does not say 
   await row('Host').getByText('Already set for this video', {exact: true}).waitFor();
   await row('Format').getByText('Not chosen yet: I ask you', {exact: true}).waitFor();
   await p.close();
+});
+
+test('YouTube: signs in from a phone, shows which channel it is, switches to another, signs out', async () => {
+  const mine = {id: `UC${'a'.repeat(22)}`, title: 'Old Tutorials', handle: '@old-tutorials'}, right = {id: `UC${'b'.repeat(22)}`, title: 'Spoon Science', handle: '@spoonscience'};
+  const picks = (c) => writeFileSync(join(ws, 'google.json'), JSON.stringify(c)), yaml = () => readFileSync(join(root, 'channel.yaml'), 'utf8');
+  const token = () => { try { return JSON.parse(readFileSync(join(ws, 'config/tokens/minimal-example.json'), 'utf8')); } catch { return null; } };
+  writeFileSync(join(ws, 'config/client_secret.json'), JSON.stringify({installed: {client_id: 'x.apps.googleusercontent.com', client_secret: 'y'}}));
+  const before = yaml();
+  const context = await browser.newContext({viewport: {width: 390, height: 844}});
+  await context.route('https://accounts.google.com/**', (r) => r.fulfill({contentType: 'text/html', body: 'Google'}));
+  const p = await context.newPage();
+  p.on('pageerror', (e) => errors.push(`youtube: ${e.message}`));
+  p.on('dialog', (d) => void d.accept());
+  await p.goto(`${base}/#/_settings/profile/chan`);
+  /** Google's page opens; the address it ends on is pasted, as on a phone. */
+  const signIn = async (button) => {
+    const [tab] = await Promise.all([context.waitForEvent('page'), p.getByRole('button', {name: button}).click()]);
+    await tab.waitForURL(/accounts\.google\.com/);
+    const q = new URL(tab.url()).searchParams;
+    assert.equal(q.get('prompt'), 'select_account consent');
+    await tab.close();
+    await p.getByLabel('Address of the page Google ended on').fill(`${q.get('redirect_uri')}?state=${q.get('state')}&code=c`);
+    await p.getByRole('button', {name: 'Finish sign-in'}).click();
+  };
+  picks(mine);
+  await signIn('Sign in to YouTube');
+  await p.locator(`[data-youtube-account="${mine.id}"]`).getByText('Old Tutorials').waitFor();
+  await p.getByRole('link', {name: /@old-tutorials/}).waitFor();
+  await p.getByText('Confirmed with YouTube just now').waitFor();
+  assert.equal(yaml(), before, 'no lock is made by signing in');
+  // locked to a channel: only Switch channel moves the lock, a plain sign-in with the wrong one changes nothing
+  writeFileSync(join(root, 'channel.yaml'), `${before.trimEnd()}\nyoutube:\n  channelId: ${mine.id}\n`);
+  picks(right);
+  const refused = await p.evaluate(async () => {
+    const post = (path, body) => fetch(`/api/channels/chan/${path}`, {method: 'POST', headers: {'x-vp-studio': '1'}, body: JSON.stringify(body)});
+    const {url} = await (await post('youtube-login', {})).json(), q = new URL(url).searchParams;
+    const r = await post('youtube-finish', {url: `${q.get('redirect_uri')}?state=${q.get('state')}&code=c`});
+    return [r.status, await r.text()];
+  });
+  assert.equal(refused[0], 409); assert.match(refused[1], /you picked \\?"Spoon Science/);
+  assert.equal(token().channelId, mine.id);
+  await signIn('Switch channel');
+  await p.locator(`[data-youtube-account="${right.id}"]`).getByText('Spoon Science').waitFor();
+  await p.getByLabel('Address of the page Google ended on').waitFor({state: 'detached'});
+  assert.equal(token().channelId, right.id);
+  assert.match(yaml(), new RegExp(`channelId: ${right.id}`));
+  if (process.env.SHOT_YOUTUBE) await p.screenshot({path: process.env.SHOT_YOUTUBE});
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing runs off the phone');
+  await p.getByRole('button', {name: 'Sign out'}).click();
+  await p.getByText('Not signed in').waitFor();
+  assert.equal(token(), null);
+  writeFileSync(join(root, 'channel.yaml'), before);
+  await context.close();
 });
 
 for (const [name, path] of [['Home', '/'], ['Ideas', '/_ideas/chan'], ['New video', '/_new-video/chan'], ['Video', '/chan/spoon'], ['Styles', '/_styles'], ['Formats', '/_library/formats'], ['Hosts', '/_library/hosts'], ['Voices', '/_library/voices'], ['Templates', '/_templates'], ['A template', '/_templates/case-file'], ['YouTube', '/_youtube/chan'],
