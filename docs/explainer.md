@@ -18,6 +18,7 @@ in a channel repo.
 | `vp explainer voice <slug> --draft` | the same files with this Mac's own voice (`say`), one line at a time so shot times are exact; for testing a video end to end. The publish gate refuses it | free (macOS only) |
 | `vp explainer host <slug> --use <name>` | who is on screen, from the host library ([The host](#the-host)) | free |
 | `vp explainer host <slug> --take <recording>` | a person's recording as narration and picture ([The host](#the-host)) | free (whisper on this computer) |
+| `vp explainer sing <slug> <recording>` | a person singing becomes the whole video: notes, shots, and the singer in front of them ([notes.md](notes.md)) | free (this computer) |
 | `vp explainer times <slug>` | redo the shot timings from the saved voice (after fixing a line's punctuation) | free |
 | `vp explainer image <slug> --out <rel.png> --prompt "..." [--ref <rel.png>]` | one image | your ChatGPT or Google plan |
 | `vp explainer images <slug> [--only <id,id>]` | every missing shot image, styled by the picked look | your plan |
@@ -67,6 +68,13 @@ place, where only the mouth and the eyes change.
 | `side` | one idea explained slowly |
 | `full` | the hook, a joke, the ending; covers the shot's picture and labels |
 | `hidden` | a picture that needs the whole frame; the default for `you`, who comes in full at the big moments |
+| `front` | a person without their background, standing in front of the picture on the right (a recording only) |
+| `close` | the same, nearer: a held note, the point that matters most |
+| `panel` | a panel on the right over the picture, for a picture that keeps that part free |
+
+**Without their background.** `front` and `close` need the person cut out of their recording. `vp explainer host <slug>
+--cut-out` does it on this computer (`cli/matte.py`, MediaPipe, about 400 MB once) and writes `host/matte.mp4`; choosing
+one of the two layouts runs it by itself. One person, an even background and good light give the cleanest edge.
 
 `--layout side` sets the video's layout, `--layout full --intent punchline,section` those intents', `--layout hidden
 --only 4,9` those shots'. A plan can also set the first and the last shot (`first`, `last`). Who wins: the shot, then

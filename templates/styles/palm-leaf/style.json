@@ -1,0 +1,161 @@
+{
+  "id": "palm-leaf",
+  "title": "Palm Leaf",
+  "summary": "For a song: its words are cut into a palm leaf as they are sung, the notes above them and the meaning below.",
+  "render": "scenes",
+  "skip": [
+    "look",
+    "images"
+  ],
+  "scenes": true,
+  "essence": "A palm-leaf manuscript on a dark wooden table. A steel stylus cuts each word into the leaf as it is sung; the note stands above the word, the English sound below it, the meaning of the line under the leaf. A finished line moves up and stays.",
+  "fonts": {
+    "display": {
+      "latin": "Tiro Telugu",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Ramabhadra"
+    },
+    "text": {
+      "latin": "Tiro Telugu",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Ramabhadra"
+    }
+  },
+  "palette": {
+    "ground": "#2a140c",
+    "ground2": "#0f0503",
+    "ink": "#38170a",
+    "fill": "#ecca90",
+    "mute": "#8a4a1c",
+    "accent": "#c0200f"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {
+      "move": "pull",
+      "how": "From 3% closer back to the whole leaf over the first line, so the empty leaf is seen before the first word"
+    },
+    "focus": {
+      "move": "locked",
+      "how": "The leaf holds still and only the stylus moves, a word in at most 0.45 s, so the eye rests on the word being cut"
+    },
+    "reveal": {
+      "move": "push",
+      "how": "One word, 380 px high, is cut across the leaf in 0.6 s, so the line's most important word stands alone"
+    },
+    "context": {
+      "move": "drift",
+      "how": "A finished leaf moves up to 86% of its size in 0.8 s and stays readable above the new one"
+    },
+    "cause": {
+      "move": "locked",
+      "how": "Words follow each other left to right on one leaf, so the line reads as one thought"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "Two lines stand one above the other, 326 px apart, so their notes can be compared"
+    },
+    "count": {
+      "move": "locked",
+      "how": "One word for one note, at most 10 on a leaf, so the syllables can be counted"
+    },
+    "punchline": {
+      "move": "push",
+      "how": "The last word of the song on a leaf of its own, 380 px high"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "A held word's own pitch line is cut under it for as long as it lasts"
+    },
+    "section": {
+      "move": "drift",
+      "how": "The next leaf slides in from below in 0.8 s, in the rest between two lines"
+    }
+  },
+  "feel": {
+    "ease": "in-out",
+    "maxSpeed": 0.14,
+    "hold": 2,
+    "zoom": "eased",
+    "minLine": 4,
+    "notes": "Hand speed: a word is cut in as long as it is sung, at most 0.45 s, and never moves again on its leaf. Leaves move slowly, only between lines."
+  },
+  "transitions": [
+    {
+      "id": "leaf-up",
+      "how": "The finished leaf moves up and the next one slides in under it, in the rest between the lines"
+    },
+    {
+      "id": "meaning-in",
+      "how": "The meaning fades in 1.1 s after the line starts, when its first words have been heard"
+    }
+  ],
+  "sound": {
+    "sfx": "None: the voice is the lesson",
+    "instruments": "None added; a tanpura in the recording stays as it is",
+    "ambience": "Real silence where the singer rests; the voice is levelled to about -14 LUFS"
+  },
+  "variation": [
+    "the length of a line: up to 10 syllables on a leaf",
+    "the meaning, or the song's title when no meaning is known",
+    "words, or the notes themselves when the song has no words",
+    "one long word on a leaf of its own"
+  ],
+  "pitfalls": [
+    "Meanings nobody checked: a wrong meaning of a sacred song is worse than none; leave it out until the teacher has read it",
+    "More than 10 syllables on a leaf: the line continues on the next leaf",
+    "Printed-looking text: words are cut, so each has a light lower edge and appears from left to right"
+  ],
+  "uses": [
+    "video"
+  ],
+  "bridges": [],
+  "signatures": [
+    {
+      "id": "cut-in-leaf",
+      "fits": "a line of a song with its words",
+      "intents": [
+        "establish",
+        "focus",
+        "context",
+        "cause",
+        "compare",
+        "count",
+        "section"
+      ],
+      "how": "Each word is cut in from left to right in at most 0.45 s under the stylus, its note in red above it while sung; the meaning comes 1.1 s after the first word"
+    },
+    {
+      "id": "one-word",
+      "fits": "one word or note held for two seconds or more",
+      "intents": [
+        "breath",
+        "reveal",
+        "punchline"
+      ],
+      "how": "The word is cut 380 px high in 0.6 s, then the stylus cuts the voice's own line under it until the note ends"
+    }
+  ],
+  "family": "where",
+  "bestFor": [
+    "geethams, keerthanas and bhajans",
+    "a song whose meaning should be understood",
+    "slow songs with clear words"
+  ],
+  "needs": [
+    "mood",
+    "signal"
+  ],
+  "library": {
+    "style": "palm-leaf",
+    "scenes": [
+      "cut-in-leaf",
+      "one-word"
+    ]
+  },
+  "preview": {
+    "video": "previews/cut-in-leaf.mp4",
+    "poster": "previews/cut-in-leaf.jpg"
+  },
+  "status": "draft"
+}

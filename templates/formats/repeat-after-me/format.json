@@ -1,0 +1,60 @@
+{
+  "id": "repeat-after-me",
+  "title": "Repeat after me",
+  "summary": "The teacher sings a short phrase, then the viewer sings it back, phrase by phrase.",
+  "purpose": "Make the viewer sing, not only listen.",
+  "skip": [
+    "facts",
+    "hook",
+    "story",
+    "look",
+    "images"
+  ],
+  "aspect": "16:9",
+  "length": [
+    8,
+    600
+  ],
+  "sections": [
+    {
+      "id": "phrases",
+      "name": "Phrase and turn, one shot each",
+      "share": 1.0,
+      "intents": [
+        "establish",
+        "focus",
+        "cause"
+      ]
+    }
+  ],
+  "pace": {
+    "wpm": [
+      10,
+      400
+    ],
+    "maxStill": 10,
+    "breaths": 0
+  },
+  "camera": {
+    "minMoves": 1,
+    "maxHits": 0,
+    "signature": true,
+    "maxRepeat": 60
+  },
+  "text": {
+    "cps": 15,
+    "hold": 0,
+    "minimum": 0.5,
+    "title": 1
+  },
+  "required": [],
+  "guests": {
+    "max": 0,
+    "share": 0,
+    "minRun": 4
+  },
+  "audit": {
+    "clarity": 8,
+    "visuals": 8
+  }
+}

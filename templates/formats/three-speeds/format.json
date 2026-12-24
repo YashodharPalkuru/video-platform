@@ -1,0 +1,76 @@
+{
+  "id": "three-speeds",
+  "title": "Three speeds",
+  "summary": "One exercise at one, two and four notes a beat, with the beats of the tala to see.",
+  "purpose": "Teach the viewer to keep the beat while the notes get faster.",
+  "skip": [
+    "facts",
+    "hook",
+    "story",
+    "look",
+    "images"
+  ],
+  "aspect": "16:9",
+  "length": [
+    8,
+    600
+  ],
+  "sections": [
+    {
+      "id": "first",
+      "name": "First speed",
+      "share": 0.4,
+      "intents": [
+        "count"
+      ]
+    },
+    {
+      "id": "second",
+      "name": "Second speed",
+      "share": 0.3,
+      "intents": [
+        "count",
+        "compare"
+      ]
+    },
+    {
+      "id": "third",
+      "name": "Third speed",
+      "share": 0.3,
+      "intents": [
+        "count",
+        "compare"
+      ]
+    }
+  ],
+  "pace": {
+    "wpm": [
+      10,
+      400
+    ],
+    "maxStill": 10,
+    "breaths": 0
+  },
+  "camera": {
+    "minMoves": 1,
+    "maxHits": 0,
+    "signature": true,
+    "maxRepeat": 60
+  },
+  "text": {
+    "cps": 15,
+    "hold": 0,
+    "minimum": 0.5,
+    "title": 1
+  },
+  "required": [],
+  "guests": {
+    "max": 0,
+    "share": 0,
+    "minRun": 4
+  },
+  "audit": {
+    "clarity": 8,
+    "visuals": 8
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "raga-mohana",
+  "title": {
+    "en": "Mohana",
+    "te": "మోహన"
+  },
+  "raga": {
+    "en": "Mohana",
+    "te": "మోహన"
+  },
+  "lines": [
+    {
+      "notes": "S R2 G3 P D2 S'",
+      "way": "up"
+    },
+    {
+      "notes": "S' D2 P G3 R2 S",
+      "way": "down"
+    }
+  ],
+  "source": "The scale as usually taught; one held high Sa between the two ways"
+}

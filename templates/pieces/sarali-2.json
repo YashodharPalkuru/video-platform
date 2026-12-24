@@ -1,0 +1,39 @@
+{
+  "id": "sarali-2",
+  "title": {
+    "en": "Sarali 2",
+    "te": "సరళి వరుస 2"
+  },
+  "raga": {
+    "en": "Mayamalavagowla",
+    "te": "మాయామాళవగౌళ"
+  },
+  "tala": "adi",
+  "lines": [
+    {
+      "notes": "S R1 S R1"
+    },
+    {
+      "notes": "S R1 G3 M1"
+    },
+    {
+      "notes": "S R1 G3 M1"
+    },
+    {
+      "notes": "P D1 N3 S'"
+    },
+    {
+      "notes": "S' N3 S' N3"
+    },
+    {
+      "notes": "S' N3 D1 P"
+    },
+    {
+      "notes": "S' N3 D1 P"
+    },
+    {
+      "notes": "M1 G3 R1 S"
+    }
+  ],
+  "source": "The second exercise of the usual beginner order"
+}

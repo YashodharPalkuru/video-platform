@@ -1,0 +1,22 @@
+{
+  "id": "raga-hamsadhwani",
+  "title": {
+    "en": "Hamsadhwani",
+    "te": "హంసధ్వని"
+  },
+  "raga": {
+    "en": "Hamsadhwani",
+    "te": "హంసధ్వని"
+  },
+  "lines": [
+    {
+      "notes": "S R2 G3 P N3 S'",
+      "way": "up"
+    },
+    {
+      "notes": "S' N3 P G3 R2 S",
+      "way": "down"
+    }
+  ],
+  "source": "The scale as usually taught; one held high Sa between the two ways"
+}

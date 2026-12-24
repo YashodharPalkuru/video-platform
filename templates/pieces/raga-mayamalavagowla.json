@@ -1,0 +1,22 @@
+{
+  "id": "raga-mayamalavagowla",
+  "title": {
+    "en": "Mayamalavagowla",
+    "te": "మాయామాళవగౌళ"
+  },
+  "raga": {
+    "en": "Mayamalavagowla",
+    "te": "మాయామాళవగౌళ"
+  },
+  "lines": [
+    {
+      "notes": "S R1 G3 M1 P D1 N3 S'",
+      "way": "up"
+    },
+    {
+      "notes": "S' N3 D1 P M1 G3 R1 S",
+      "way": "down"
+    }
+  ],
+  "source": "The scale as usually taught; one held high Sa between the two ways"
+}

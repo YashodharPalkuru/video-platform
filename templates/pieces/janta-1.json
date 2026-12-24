@@ -1,0 +1,39 @@
+{
+  "id": "janta-1",
+  "title": {
+    "en": "Janta 1",
+    "te": "జంట వరుస 1"
+  },
+  "raga": {
+    "en": "Mayamalavagowla",
+    "te": "మాయామాళవగౌళ"
+  },
+  "tala": "adi",
+  "lines": [
+    {
+      "notes": "S S R1 R1"
+    },
+    {
+      "notes": "G3 G3 M1 M1"
+    },
+    {
+      "notes": "P P D1 D1"
+    },
+    {
+      "notes": "N3 N3 S' S'"
+    },
+    {
+      "notes": "S' S' N3 N3"
+    },
+    {
+      "notes": "D1 D1 P P"
+    },
+    {
+      "notes": "M1 M1 G3 G3"
+    },
+    {
+      "notes": "R1 R1 S S"
+    }
+  ],
+  "source": "The first double-note exercise of the usual beginner order"
+}

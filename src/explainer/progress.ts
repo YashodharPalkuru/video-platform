@@ -127,7 +127,7 @@ export const stepViews = (f: ExplainerFiles, has: Has, read: Read, age?: Age, op
   const isGuest = (s: {style?: string}) => !!s.style && styleIdOf(s.style) !== (sty.id ?? fmt.id);
   const imgs = shots.filter((s) => !s.scene && (!skips('images') || isGuest(s))).flatMap((s) => [s.image, s.reveal?.image]).filter((x): x is string => !!x && x !== 'grid' && !x.startsWith('#'));
   const skipped = (id: string) => skips(id) && (id !== 'images' || !imgs.length);
-  const skipper = sty.skip?.length ? `${sty.title ?? 'this'} style` : `${fmt.title ?? 'this'} format`;
+  const skipper = (id: string) => (sty.skip?.includes(id) ? `${sty.title ?? 'this'} style` : `${fmt.title ?? 'this'} format`);
   // 3D: the shots with a scene each have frames (rendered after the voice last changed), and the owner said yes or none.
   const scenes = [...new Set(shots.map((s) => s.scene).filter((x): x is string => !!x))];
   const rendered = scenes.filter((x) => has(`${f.dir}/scenes/${x}`));
@@ -142,7 +142,7 @@ export const stepViews = (f: ExplainerFiles, has: Has, read: Read, age?: Age, op
       : s.id === 'scenes' ? !!picks.scenes && rendered.length === scenes.length && !stale.has('scenes')
       : s.done(f, has) && !stale.has(s.id);
     const uniq = [...new Set(imgs)];
-    const detail = skipped(s.id) ? `Not needed: ${skipper}`
+    const detail = skipped(s.id) ? `Not needed: ${skipper(s.id)}`
       : stale.has(s.id) ? fresh.get(s.id)!.why
       : s.id === 'scenes' ? (scenes.length ? `${rendered.length} of ${scenes.length} scene${scenes.length === 1 ? '' : 's'} rendered` : picks.scenes ? picks.scenes.title : 'Optional: shots in 3D')
       : s.id === 'images' ? (allScenes ? 'Not needed: every shot is a scene' : allImgs ? `${uniq.length} image${uniq.length === 1 ? '' : 's'}${picks.images ? ', approved' : ': review them'}` : uniq.length ? `${uniq.filter((i) => has(`${f.dir}/${i}`)).length} of ${uniq.length} images` : undefined) : s.detail(f, read);

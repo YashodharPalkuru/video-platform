@@ -1,0 +1,74 @@
+{
+  "id": "meet-the-raga",
+  "title": "Meet the raga",
+  "summary": "A raga going up, coming down, and then in a tune: which notes it has and which it leaves out.",
+  "purpose": "Let the viewer recognise the raga next time they hear it.",
+  "skip": [
+    "facts",
+    "hook",
+    "story",
+    "look",
+    "images"
+  ],
+  "aspect": "16:9",
+  "length": [
+    8,
+    600
+  ],
+  "sections": [
+    {
+      "id": "up",
+      "name": "Going up",
+      "share": 0.3,
+      "intents": [
+        "establish"
+      ]
+    },
+    {
+      "id": "down",
+      "name": "Coming down",
+      "share": 0.3,
+      "intents": [
+        "context"
+      ]
+    },
+    {
+      "id": "tune",
+      "name": "In a tune",
+      "share": 0.4,
+      "intents": [
+        "focus"
+      ]
+    }
+  ],
+  "pace": {
+    "wpm": [
+      10,
+      400
+    ],
+    "maxStill": 10,
+    "breaths": 0
+  },
+  "camera": {
+    "minMoves": 1,
+    "maxHits": 0,
+    "signature": true,
+    "maxRepeat": 60
+  },
+  "text": {
+    "cps": 15,
+    "hold": 0,
+    "minimum": 0.5,
+    "title": 1
+  },
+  "required": [],
+  "guests": {
+    "max": 0,
+    "share": 0,
+    "minRun": 4
+  },
+  "audit": {
+    "clarity": 8,
+    "visuals": 8
+  }
+}

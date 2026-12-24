@@ -348,7 +348,7 @@ def frame_at(T, cap=True, card=True, host=True, until=None):
     if cap: caption(d, sh.get('caption')); say(d, T, said(), W / 2, H * 0.78, int(72 * S), W - 120 * S)
     im.alpha_composite(lay)
     im = im.convert('RGB')
-    return (HOST.over(im, sh, T) if HOST and host else im), sh
+    return (HOST.over(im, sh, T, shots[k - 1] if k else None, t) if HOST and host else im), sh
 
 # ---------- output ----------
 def cleanup(path):
@@ -405,7 +405,8 @@ def shot_marks(runs):
         # a join shows the first moment of the next shot
         nxt = [drawn.behind(shots[k + 1]), backdrop(shots[k + 1])] if k + 1 < len(shots) and JOIN_S.get(sh.get('join', 'cut')) else None
         # the host moves with the voice, so its frames also depend on when the shot comes
-        person = [host, HOST.layout(sh), round(s, 4)] if HOST and HOST.layout(sh) != 'hidden' else None
+        was = HOST.came_from(sh, shots[k - 1] if k else None) if HOST else None
+        person = [host, HOST.layout(sh), was, round(s, 4)] if HOST and (was or HOST.layout(sh) != 'hidden') else None
         # a tall video shows the words being said, so it also depends on which come and when
         voiced = [round(s, 4), [g for g in said() if g[-1][2] + 0.6 >= s - 2 and g[0][1] < e + 2]] if said() else None
         out.append(drawn.fingerprint(base, mine, nxt, person, *([voiced] if voiced else [])))

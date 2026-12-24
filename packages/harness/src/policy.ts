@@ -22,7 +22,7 @@ export const POLICY: Rule[] = [
   // the explainer, step by step
   {cmd: 'explainer', sub: ['status', 'check'], risk: 'read', what: 'steps done, shot list checks'},
   {cmd: 'explainer', sub: ['style', 'format', 'template', 'fit', 'music', 'times', 'keep', 'host'], risk: 'write', what: 'list or pick the style, format, template, soundtrack (--use, --set and --none write), the host and its layouts; suggest what fits the story; re-time the shots; keep a step as it is'},
-  {cmd: 'explainer', sub: ['image', 'images', 'sheet', 'draft', 'build', 'opening', 'shorts', 'end-card', 'audit'], risk: 'long', what: 'paint, draw sheets, build'},
+  {cmd: 'explainer', sub: ['image', 'images', 'sheet', 'draft', 'build', 'opening', 'shorts', 'end-card', 'audit', 'sing'], risk: 'long', what: 'paint, draw sheets, build, read a sung recording into a video'},
   {cmd: 'explainer', sub: ['sample', 'voice'], risk: 'paid', what: 'voice credits'},
   {cmd: 'explainer', sub: ['setup'], risk: 'owner', what: 'install tools'},
   {cmd: 'contest', risk: 'read', what: 'blind contest between hooks or titles (asks the critic\'s agent)'},
@@ -32,6 +32,9 @@ export const POLICY: Rule[] = [
   {cmd: 'master', risk: 'long', what: 'loudness master'},
   {cmd: 'beats', sub: ['setup'], risk: 'owner', what: 'install librosa'},
   {cmd: 'beats', risk: 'long', what: 'beat grid'},
+  {cmd: 'notes', sub: ['setup'], risk: 'owner', what: 'install the note reader'},
+  {cmd: 'notes', sub: ['pieces'], risk: 'read', what: 'the exercises, ragas and songs whose notes are known'},
+  {cmd: 'notes', risk: 'long', what: 'the notes sung in a recording'},
   // review
   {cmd: 'qa', risk: 'read', what: 'automatic checks of a render'},
   {cmd: 'film', risk: 'read', what: 'film measures vs the reference'},
