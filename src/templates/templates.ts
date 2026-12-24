@@ -67,11 +67,19 @@ export const saveTemplate = (ws: string, id: string, text: string) => {
   writeFileSync(join(d, TEMPLATE_FILE), text.endsWith('\n') ? text : `${text}\n`);
   return summarize(id, d);
 };
-export const templateId = (ws: string, title: string) => {
+/** A new id. With `platform`, never the id of one of its templates: a workspace's own would hide it. */
+export const templateId = (ws: string, title: string, platform?: string) => {
   const base = title.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().split(/[\s_-]+/).filter(Boolean).slice(0, 6).join('-').slice(0, 50) || 'template';
   let id = base === 'draft' ? 'draft-template' : base;
-  for (let n = 2; existsSync(join(templatesRoot(ws), id)); n++) id = `${base}-${n}`;
+  const taken = (x: string) => existsSync(join(templatesRoot(ws), x)) || (!!platform && existsSync(join(shippedRoot(platform), x)));
+  for (let n = 2; taken(id); n++) id = `${base}-${n}`;
   return id;
+};
+/** A new template from a video's set-up: its choices under a name; the words come from the template it started from, if any. */
+export const templateFromChoices = (o: {title: string; summary: string; choices: Choices; base?: string}) => {
+  const line = (s: string) => s.replace(/\s+/g, ' ').trim(), title = line(o.title);
+  const body = o.base?.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').replace(/^\s*# .*\n/, '').trim();
+  return writeChoices(`---\ntitle: ${title}\nsummary: ${line(o.summary)}\nfrom: saved from a video's set-up\n---\n# ${title}\n${body ? `\n${body}\n` : ''}`, o.choices);
 };
 /** Up to `n` pictures from a finished video, spread over its images (look/, images/, photos/), as the template's previews. */
 export const copyPreviews = (ws: string, id: string, vdir: string, n = 4) => {

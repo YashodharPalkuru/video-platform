@@ -6,11 +6,12 @@ import {cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync}
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {CHOICE_KEYS, choiceProblems, choicesFrom, decides, readChoices, stylesFor, writeChoices} from '../src/templates/choices';
-import {changeForVideo, listTemplates, readTemplate, choiceSources, saveTemplate, startFrom, switchTemplate, videoChoices} from '../src/templates/templates';
+import {changeForVideo, listTemplates, readTemplate, choiceSources, saveTemplate, startFrom, switchTemplate, templateFromChoices, templateId, videoChoices} from '../src/templates/templates';
+import {shelf as libraryShelf, storyClips} from '../src/library/shelf';
 import {libraryVoices, platformLibrary} from '../src/library/library';
 import {matters} from '../src/templates/choices';
 import {channelChoices, layered, PLATFORM_DEFAULTS} from '../src/templates/defaults';
-import {fitChanges, fitFromWords, fitPrompt, readFit} from '../src/templates/fit';
+import {Fit, fitChanges, fitFromWords, fitPrompt, readFit, suggested} from '../src/templates/fit';
 import {directorPrompt, templateDecisions} from '../src/studio/director';
 
 const platform = join(import.meta.dirname, '..'), lib = platformLibrary(platform);
@@ -177,4 +178,35 @@ test('vp explainer template: sets up what is decided, and changes one thing for 
   assert.equal(vp('--use', 'napkin-engineer').code, 0); assert.equal(json(join(v, 'video.json')).template, 'napkin-engineer'); assert.equal(json(join(v, 'format.json')).id, 'build-it-up');
   assert.match(vp('--set', 'style=nope').out, /no style "nope"/);
   assert.match(vp('--set', 'colour=red').out, /does not decide "colour"/);
+});
+
+test('what fits, more than one: the next best ones, known names only, never the first again; an open topic is marked', () => {
+  const shelf = {...lib, templates: listTemplates(tmp(), platform)}, p = (id: string) => ({id, why: 'because'});
+  const f = readFit(JSON.stringify({template: p('falling-giant'), style: p('comic'), more: {templates: [p('falling-giant'), p('case-file'), p('case-file'), p('nope')], styles: [p('neon-sign'), p('painted')], formats: 'x'}, open: true}), shelf)!;
+  assert.deepEqual([suggested(f, 'template'), suggested(f, 'style'), suggested(f, 'format')].map((l) => l.map((x) => x.id)), [['falling-giant', 'case-file'], ['comic', 'painted'], []]);
+  assert.equal(f.open, true);
+  const old = Fit.parse({template: p('case-file'), at: 'x', by: 'y', from: 'topic'}); // a suggestion saved before there were more
+  assert.deepEqual(suggested(old, 'template').map((x) => x.id), ['case-file']);
+});
+
+test('the library to watch: every template, format and style that can carry a video has clips that exist, told part by part', () => {
+  const s = libraryShelf(tmp(), platform);
+  assert.deepEqual(s.formats.map((x) => x.id).sort(), lib.formats.map((x) => x.id).sort());
+  for (const x of [...s.templates, ...s.formats, ...s.styles]) {
+    assert.ok(x.clips.length, `${x.id} has nothing to watch`);
+    for (const c of x.clips) for (const f of [c.video, c.poster]) assert.ok(existsSync(join(platform, 'templates/styles', x.shownIn!, f)), `${x.id}: ${f}`);
+  }
+  const clips = storyClips([{name: 'A', intents: ['count']}, {name: 'B', intents: ['count']}, {name: 'C', intents: ['count']}], ['one', 'two'].map((n) => ({video: n, poster: n, intents: n === 'one' ? ['count'] : ['reveal']})));
+  assert.deepEqual(clips.map((c) => [c.says, c.video]), [['A', 'one'], ['B', 'two'], ['C', 'one']]);
+});
+
+test('a set-up saved as a template: its choices in the header, the words of the one it came from, an id of its own', () => {
+  const ws = tmp(), base = readTemplate(ws, 'case-file', platform)!;
+  const text = templateFromChoices({title: 'Case\nfile', summary: 'x', choices: {...base.choices, style: 'comic'}, base: base.text});
+  const id = templateId(ws, 'Case file', platform);
+  assert.equal(id, 'case-file-2', 'the platform\'s own stays in the list');
+  const t = saveTemplate(ws, id, text);
+  assert.deepEqual([t.title, t.choices.style, t.choices.format], ['Case file', 'comic', 'what-went-wrong']);
+  assert.match(text, /## What kind of video/); assert.equal(text.match(/^# /gm)!.length, 1);
+  assert.deepEqual(readChoices(templateFromChoices({title: 'T', summary: 'x', choices: {style: 'comic'}})), {style: 'comic'});
 });

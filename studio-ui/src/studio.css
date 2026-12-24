@@ -216,7 +216,7 @@ table.t tbody tr { cursor: pointer; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .check { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .check code { font-family: 'Space Mono', monospace; font-size: 12px; background: var(--bg); padding: 2px 6px; border-radius: 4px; }
-.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--inv); color: var(--oninv); padding: 12px 18px; border-radius: 12px; font-size: 14px; z-index: 50; max-width: 90vw; box-shadow: var(--shadow); }
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--inv); color: var(--oninv); padding: 12px 18px; border-radius: 12px; font-size: 14px; z-index: 70; max-width: 90vw; box-shadow: var(--shadow); }
 .toast.err { background: var(--acc); color: var(--onacc); }
 .empty { padding: 40px; text-align: center; color: var(--ink2); }
 .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.9); z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px; cursor: zoom-out; }
@@ -1218,3 +1218,54 @@ button.now-row { cursor: pointer; padding-right: 16px; }
 .engine label b { font-weight: 500; }
 .engine label .muted, .engine label .bad { font-size: 13px; line-height: 18px; }
 .engine label .bad { color: var(--acct); }
+
+/* The library inside a video (parts/Picker.tsx) */
+.pk { height: 100%; outline: none; }
+.pk h2, .pk h3, .pk p { margin: 0; }
+.pk-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 14px 6px 24px; }
+.pk-top h2 { font-size: 22px; font-weight: 500; }
+.pk-tabs { display: flex; gap: 4px; padding: 0 16px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; flex: none; }
+.pk-tabs button { min-height: 44px; padding: 0 10px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--ink2); font: inherit; font-size: 15px; white-space: nowrap; cursor: pointer; }
+.pk-tabs button.on { color: var(--ink); border-color: var(--ink); }
+.pk-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 24px 32px; display: flex; flex-direction: column; gap: 28px; }
+.pk-body section { display: flex; flex-direction: column; gap: 12px; }
+.pk-about, .pk-wait { font-size: 15px; line-height: 1.5; }
+.pk-about { margin-bottom: -12px !important; }
+.pk-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; font-size: 14px; }
+.pk-head h3 { font-size: 18px; font-weight: 500; }
+.pk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+.pk-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--sf); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
+.pk-card.on { box-shadow: inset 0 0 0 2px var(--ink); }
+.pk-card p { font-size: 14px; line-height: 1.45; }
+.pk-card .btn { margin-top: auto; align-self: flex-start; min-height: 40px; }
+.pk-name { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.pk-name h3 { font-size: 16px; font-weight: 600; }
+.pk-name .mono { white-space: nowrap; }
+.pk-best { color: var(--ink); }
+.pk-note { font-size: 13px; color: var(--ink2); }
+.pk-reel { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #111; }
+.pk-reel.none { display: grid; place-items: center; background: var(--sf2); font-size: 14px; }
+.pk-reel video, .pk-reel img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pk-says { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 96px); padding: 4px 10px; border-radius: 8px; background: rgba(0,0,0,.78); color: #fff; font-size: 13px; line-height: 1.35; }
+.pk-dots { position: absolute; right: 10px; bottom: 14px; display: flex; gap: 4px; padding: 4px 6px; border-radius: 99px; background: rgba(0,0,0,.6); }
+.pk-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.45); }
+.pk-dots i.on { background: #fff; }
+.pk-play { position: absolute; right: 8px; top: 8px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 99px; background: rgba(0,0,0,.78); color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+.pk-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px 20px; padding: 12px 24px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg); }
+.pk-foot .row { flex-wrap: nowrap; flex: none; gap: 8px; }
+.pk-picked { display: flex; flex-wrap: wrap; gap: 2px 20px; font-size: 14px; }
+.pk-new { display: flex; flex-direction: column; gap: 32px; max-width: 760px; }
+.pk-new h3 { font-size: 18px; font-weight: 500; }
+.pk-new p { font-size: 15px; line-height: 1.5; }
+.pk-new form .input { flex: 1 1 220px; }
+body:has(.pk) .toast { bottom: 96px; }
+.su-library { align-self: flex-start; }
+@media (max-width: 900px) {
+  .pk-wrap { padding: 0; }
+  .pk { border: 0; border-radius: 0; }
+  .pk-top { padding: 10px 8px 2px 16px; } .pk-top h2 { font-size: 19px; }
+  .pk-tabs { padding: 0 8px; } .pk-tabs button { padding: 0 7px; font-size: 14px; }
+  .pk-body { padding: 16px 16px 24px; }
+  .pk-foot { flex-direction: column; align-items: stretch; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
+  .pk-foot .row .btn { flex: 1; }
+}

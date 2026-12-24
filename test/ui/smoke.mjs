@@ -185,6 +185,7 @@ test('a video starts from the channel\'s defaults, then the platform\'s; the Set
   const {d, read, until} = await start(p, 'How does a dam hold back a lake?', 'dam');
   await until(() => read('music.json').file === null && read('format.json').id);
   assert.deepEqual([read('picks.json').format.by, read('picks.json').music.by, read('format.json').id, read('music.json').file], ['platform', 'channel', 'explainer', null]);
+  await p.getByRole('dialog', {name: 'Choose how to make this video'}).getByRole('button', {name: 'Keep what it has'}).click({timeout: 20_000});
   // the Set-up says who decided each part, and what fits the story better
   const panel = p.getByRole('complementary', {name: 'Set-up of this video'});
   await p.locator('.step', {hasText: 'Set-up'}).click();
@@ -202,6 +203,31 @@ test('a video starts from the channel\'s defaults, then the platform\'s; the Set
   await template.selectOption('case-file');
   await until(() => read('format.json').id === 'what-went-wrong');
   assert.deepEqual([read('format.json').id, read('picks.json').format.by], ['what-went-wrong', 'template:case-file']);
+  await p.close();
+});
+
+test('once the topic is known the library opens on what suits it; one is selected, made into a template and used', async () => {
+  const p = await browser.newPage({viewport: {width: 390, height: 844}});
+  p.on('pageerror', (e) => errors.push(`library: ${e.message}`));
+  await p.goto(`${base}/#/_new-video/chan`);
+  const {d, until} = await start(p, 'How does a lock lift a ship?', 'lock');
+  const box = p.getByRole('dialog', {name: 'Choose how to make this video'});
+  await box.getByText('The dam can grow one part at a time.').waitFor({timeout: 20_000});
+  assert.ok(await box.getByLabel('The big question: preview').getAttribute('src'), 'a clip to watch');
+  await box.getByRole('button', {name: 'Styles', exact: true}).click();
+  await box.getByRole('button', {name: 'Select Line Art'}).click();
+  await box.getByRole('button', {name: 'Create', exact: true}).click();
+  await box.getByLabel('Name of the template').fill('Locks and lines');
+  await box.getByRole('button', {name: 'Save template'}).click();
+  await box.getByRole('button', {name: 'Select Locks and lines'}).and(box.locator('[aria-pressed=true]')).waitFor();
+  assert.doesNotMatch(readFileSync(join(d, 'template.md'), 'utf8'), /^style: line-art$/m, 'nothing changes before Use');
+  await box.getByRole('button', {name: 'Use for this video'}).click({timeout: 20_000});
+  await box.waitFor({state: 'detached'});
+  await until(() => /^style: line-art$/m.test(readFileSync(join(d, 'template.md'), 'utf8')));
+  assert.equal(JSON.parse(readFileSync(join(d, 'video.json'), 'utf8')).template, 'locks-and-lines');
+  await p.reload();
+  await p.locator('#msg').waitFor(); await p.waitForTimeout(500);
+  assert.equal(await box.count(), 0, 'it opens by itself once');
   await p.close();
 });
 

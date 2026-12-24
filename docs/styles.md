@@ -33,7 +33,7 @@ style, not a format.
 A video always starts with a full set of choices, so nobody has to be asked. For each line below, the first one that says
 something wins (`layered` in `src/templates/defaults.ts`):
 
-1. the owner's change for this video (its Set-up panel, or `vp explainer template <slug> --set style=<id>`)
+1. the owner's change for this video (the library that opens after the topic, its Set-up panel, or `vp explainer template <slug> --set style=<id>`)
 2. its template (`templates/<id>/template.md` in the workspace; the platform ships some in `templates/videos/<id>/`)
 3. the channel (Settings › Video defaults: `explainer.style`, `explainer.voice` and `explainer.defaults` in channel.yaml)
 4. the platform (`PLATFORM_DEFAULTS`)

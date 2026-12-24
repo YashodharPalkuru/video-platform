@@ -23,7 +23,8 @@ import {watchVideo} from '../notify';
 import {go, href, useRoute} from '../route';
 import {PanelSheet} from '../parts/Panel';
 import {ImagesBoard} from '../parts/ImagesBoard';
-import {FitStrip, SetupPanel, useSetup} from '../parts/SetupPanel';
+import {Picker} from '../parts/Picker';
+import {FitStrip, SetupPanel, useLibraryOnce, useSetup} from '../parts/SetupPanel';
 import {choiceTitles} from '../../../src/templates/choices';
 import {ShotStylePicks} from '../parts/StylePicks';
 import type {PanelRef} from '../../../src/studio/api-types';
@@ -74,13 +75,10 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
     return () => removeEventListener('keydown', k);
   }, [steps]);
   const setup = useSetup(channel, slug, v?.updated);
-  // A video that just started opens on its set-up, where there is room for it beside the chat (studio.css: 1600 px).
-  const opened = useRef(false);
-  useEffect(() => {
-    if (!v || !setup.s || opened.current) return;
-    opened.current = true;
-    if (matchMedia('(min-width: 1600px)').matches && v.chat.messages.length <= 4 && v.steps.every((x) => x.id === 'topic' || x.state !== 'done' || x.skip)) setSel('setup');
-  }, [v, setup.s]);
+  // Right after the topic the library opens once on what suits it; not over a topic still to pick, or words being typed.
+  const [library, setLibrary] = useState(false), noStory = !!v && v.steps.every((x) => (x.id !== 'story' && x.id !== 'shots') || x.state !== 'done');
+  const topicAsked = !![...(v?.chat.messages ?? [])].reverse().find((x) => x.role === 'claude')?.blocks?.some((b) => b.kind === 'pick' && b.step === 'topic' && !b.picked);
+  useLibraryOnce(slug, setup, noStory && !v?.dropped, topicAsked || !!draft || !!sheet || !!zoom || board, () => setLibrary(true));
   const end = useRef<HTMLDivElement>(null);
   const load = useCallback(() => api.video(channel, slug).then((x) => { setV(x); setErr(null); title(x.title); }, (e) => setErr(errText(e))), [channel, slug, title]);
   useEffect(() => { void load(); api.settings(channel).then(setSettings, () => {}); }, [load, channel]);
@@ -191,7 +189,7 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
           {(() => { const im = v.steps.find((x) => x.id === 'images'); return im?.state === 'now' && /review them/.test(im.detail ?? '') ? (
             <div className="board-cta"><span>The images are ready. Look through them shot by shot before the build.</span>
               <button className="btn inv sm" onClick={() => setBoard(true)}>Review the images</button></div>) : null; })()}
-          {shotsMade || sel === 'setup' || waitingStep ? null : <FitStrip slug={slug} setup={setup} onOpen={() => setSel('setup')} />}
+          {shotsMade || sel === 'setup' || waitingStep ? null : <FitStrip slug={slug} setup={setup} early={noStory && !topicAsked} onOpen={() => setLibrary(true)} />}
           <Composer placeholder={v.busy ? (agentOf(lead) === 'claude' ? 'Add to this answer…' : `Goes when ${who} is done…`) : 'Message, or say what to change…'} onSend={send} busy={v.busy}
             onStop={() => void act(() => api.stop(channel, slug))} model={modelName(lead)} about={about} onClearAbout={() => setAbout(undefined)} value={draft} onValue={setDraft} uploads={uploads} />
         </div>
@@ -199,12 +197,13 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
 
       <Grip label="Resize the details" value={laneW} min={LANE_MIN} max={LANE_MAX} reset={LANE_DEFAULT} set={(w) => setLaneW(clampLane(w))} dir={wide ? 1 : -1} className="lane-grip" />
       {sel ? <div className="sheet-scrim" onClick={() => setSel(null)} aria-hidden="true" /> : null}
-      {sel === 'setup' ? <SetupPanel channel={channel} slug={slug} setup={setup} shotsMade={shotsMade} onClose={() => setSel(null)} onSaved={() => void act(async () => undefined)} /> : sel ? <StepPanel key={sel} v={v} channel={channel} slug={slug} step={sel} file={(p) => api.file(channel, p, v.updated)} zoom={setZoom} onClose={() => setSel(null)}
+      {sel === 'setup' ? <SetupPanel channel={channel} slug={slug} setup={setup} shotsMade={shotsMade} onLibrary={() => setLibrary(true)} onClose={() => setSel(null)} onSaved={() => void act(async () => undefined)} /> : sel ? <StepPanel key={sel} v={v} channel={channel} slug={slug} step={sel} file={(p) => api.file(channel, p, v.updated)} zoom={setZoom} onClose={() => setSel(null)}
         onKeep={() => act(async () => { await api.keepStep(channel, slug, sel); })}
         onRedo={() => act(async () => { await api.redoStep(channel, slug, sel); setSel(null); })}
         onVoice={() => act(async () => { await api.tool(channel, slug, 'voice'); })} onBoard={() => setBoard(true)}
         act={act} comment={comment} openPanel={setSheet} /> : null}
       <VideoActions v={v} channel={channel} slug={slug} act={act} comment={comment} zoom={setZoom} openPanel={setSheet} openStep={setSel} />
+      {library ? <Picker channel={channel} slug={slug} setup={setup} shotsMade={shotsMade} onClose={() => setLibrary(false)} onSaved={() => void act(async () => undefined)} /> : null}
       {sheet ? <PanelSheet channel={channel} slug={slug} p={sheet} onClose={() => setSheet(null)} onRan={() => void load()} /> : null}
       {board ? <ImagesBoard channel={channel} slug={slug} updated={v.updated} file={(p) => api.file(channel, p, v.updated)} zoom={setZoom} onClose={() => setBoard(false)}
         onAsk={(t) => { setDraft(t); setBoard(false); setSel(null); setTimeout(() => document.getElementById('msg')?.focus(), 50); }} /> : null}
