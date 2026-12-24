@@ -205,7 +205,7 @@
     "score": 7.8,
     "areas": {
       "finish": 8,
-      "hero": 7,
+      "hero": 7.5,
       "composition": 7.5,
       "type": 8,
       "colour": 8,
@@ -219,7 +219,8 @@
       "pillars end: the Victoria number sits on its block and its label is half covered; orbit-dive holds a blurred mid-zoom for about 1 s.",
       "design-studio #145: pillar numbers clear each box top, names clear its front edge, both stroked; Victoria no longer meets the credit. Composition and type 7 to 7.5. Still: orbit-dive mid-zoom softness.",
       "Re-review 24 Dec against the current frames. design-studio #312 (kit 0.23.15): route-draw city names sit on a paper halo, so the route and state lines no longer run through Bengaluru, Delhi or Hyderabad. Clip re-rendered. Scores hold (type stays 7.5): the relief credit lines are 25 px in four scenes and a long orbit-dive title shrinks to 24 px. Hero 7: cut-open and line-ignites carry no subject or caption.",
-      "design-studio #314 (kit 0.23.16): a long orbit-dive place name wraps to two lines at 56 px instead of shrinking to 24 px; relief and elevation credits 24 to 30 px (31 on screen) and more opaque. With the route-draw halos (#312), every scene reads clean in plain and both stress modes. Four clips re-rendered. Type 7.5 to 8. Still: hero 7 (cut-open and line-ignites have no subject), composition 7.5."
+      "design-studio #314 (kit 0.23.16): a long orbit-dive place name wraps to two lines at 56 px instead of shrinking to 24 px; relief and elevation credits 24 to 30 px (31 on screen) and more opaque. With the route-draw halos (#312), every scene reads clean in plain and both stress modes. Four clips re-rendered. Type 7.5 to 8. Still: hero 7 (cut-open and line-ignites have no subject), composition 7.5.",
+      "design-studio #316 (kit 0.23.17): cut-open has a ferry that sails in on the water line and stops just past the trench as the sounding drops, giving 384 m a scale; the cut sits lower in frame (no empty bottom third). Clip re-rendered. Hero 7 to 7.5. Still: line-ignites has no subject; composition 7.5."
     ]
   },
   "status": "draft"
