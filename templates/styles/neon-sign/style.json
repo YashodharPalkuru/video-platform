@@ -199,24 +199,25 @@
     "poster": "previews/crack-and-drain.jpg"
   },
   "review": {
-    "score": 7.7,
+    "score": 7.8,
     "areas": {
       "finish": 8,
       "hero": 7,
-      "composition": 7.5,
+      "composition": 8,
       "type": 8,
       "colour": 8,
       "motion": 7.5
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-23",
+    "at": "2026-12-24",
     "notes": [
       "Kit 0.18.0: lit tubes on a brick wall with wet-street reflections: strike-in-sequence, crack-and-drain (OPEN LATE loses letters), two-circuits (night/day), one-sign-left.",
       "Fixed (design-studio #139): the pan frames the struck sign with the one before it, both whole; the reflection takes less of the frame. Composition 6 to 7.5. Still: hero 6.",
       "design-studio #158: strike-in-sequence has a passer-by under an umbrella, rim-lit by the nearest sign and in the reflection. Hero 6 to 6.5.",
       "design-studio #246 (kit 0.22.39): strike-in-sequence tracks the street in one continuous dolly (even pace through each framing, averaged over a beat, easing to rest on the last sign) instead of stopping and starting on every 0.55 s beat; every street scene has rain falling between camera and wall that slides past faster than the facade, so moves have depth. Motion 7 to 7.5. Still: hero 6.5.",
-      "design-studio #256 (kit 0.22.44): strike-in-sequence takes an optional hero photo, hung as a backlit lightbox poster on the wall over the last two signs (diffused glass, warm spill on the brick, dim until the last sign strikes, then fully lit); scene-media asks for it (vp #336). Preview clip and poster re-rendered with a real photo. Hero 6.5 to 7. Still: the other street scenes have no picture."
+      "design-studio #256 (kit 0.22.44): strike-in-sequence takes an optional hero photo, hung as a backlit lightbox poster on the wall over the last two signs (diffused glass, warm spill on the brick, dim until the last sign strikes, then fully lit); scene-media asks for it (vp #336). Preview clip and poster re-rendered with a real photo. Hero 6.5 to 7. Still: the other street scenes have no picture.",
+      "design-studio #290 (kit 0.23.5): neon-wires was three empty frames with a spark between them: the wires never drew (a glow filter on a flat line has no box). Now sagging neon tubes run out sign to sign and carry the spark, each sign holds a tube glyph (handset, mast, cloud), and the camera pushes in slowly. Clip re-rendered. Composition 7.5 to 8. Still: hero 7, motion 7.5."
     ]
   },
   "status": "draft"
