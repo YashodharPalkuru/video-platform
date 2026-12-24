@@ -79,7 +79,7 @@ export const SHORT_CHECKS: ShortCheck[] = [
   {id: 'ending', run: ({text}) => (/\?["'”’)]*\s*$/.test(text) ? {fix: ['it ends on a question: the last words have to be an answer']} : {})},
   {id: 'story', run: ({short: s, text, story}) => {
     if (!s.script) return {};
-    const r = checkStory({text, ...story, examples: []}, STORY_CHECKS.filter((k) => ['opening', 'numbers', 'banned'].includes(k.id)));
+    const r = checkStory({text, ...story, examples: []}, STORY_CHECKS.filter((k) => ['opening', 'numbers', 'banned', 'mixed-script'].includes(k.id)));
     return {fix: r.fix, advice: r.advice};
   }},
   {id: 'same', run: ({short: s, others}) => {

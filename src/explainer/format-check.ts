@@ -4,7 +4,7 @@
  */
 import type {Format, Style} from '../styles/spec';
 import {styleIdOf} from '../styles/aliases';
-import {ESTIMATE_WPS, scriptLanguage} from './timing';
+import {scriptLanguage, wordsPerSecond} from './timing';
 import type {Shot} from './shots';
 
 export type FormatCheck = {format: Format; shots: Shot[]; times: Map<string, readonly [number, number]>; /** The video's style, then any guest: their camera answer per intent. */ base?: string; styles: Map<string, Style>; endCard: number};
@@ -14,7 +14,7 @@ const clock = (s: number) => (s < 90 ? `${Math.round(s)} s` : `${Math.floor(s / 
 export const formatAdvice = ({format, shots, times, base, styles, endCard}: FormatCheck): string[] => {
   const out: string[] = [], text = shots.map((s) => s.line).join(' '), words = text.split(/\s+/).filter(Boolean).length;
   const spoken = times.size ? Math.max(...[...times.values()].map(([, b]) => b)) : 0;
-  const seconds = (spoken || words / ESTIMATE_WPS) + endCard, [min, max] = format.length;
+  const seconds = (spoken || words / wordsPerSecond(text)) + endCard, [min, max] = format.length;
   if (seconds < min || seconds > max) out.push(`the video is ${spoken ? '' : 'about '}${clock(seconds)}; the ${format.title} format is ${clock(min)} to ${clock(max)}`);
   // Words a minute only means something for scripts written like English: Telugu or Hindi words are longer.
   if (spoken && !scriptLanguage(text)) {

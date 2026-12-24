@@ -2,6 +2,7 @@
 import {existsSync, mkdirSync} from 'node:fs';
 import {dirname} from 'node:path';
 import type {AuditLoop} from '../../src/explainer/audit';
+import {voiceModelFor} from '../../src/explainer/speech';
 import {type Short, shortSpoken} from '../../src/explainer/shorts';
 import {musicCredits, paidProblems, voiceCredits} from '../../src/ledger/paid';
 import type {PickOption} from '../../src/studio/api-types';
@@ -21,7 +22,10 @@ export const withinCaps = (c: Ctx, what: string, credits: number, slug = c.slug)
   if (why.length) throw new HttpError(409, `${what} was not started, nothing was charged: ${why.join('; ')}`);
 };
 
-const voiceModelOf = (c: Ctx): string => readJson(at(c.root, `${files(c.root, c.ch, c.slug).dir}/video.json`))?.voice?.model ?? 'eleven_multilingual_v2';
+const voiceModelOf = (c: Ctx): string => {
+  const f = files(c.root, c.ch, c.slug), shots = (readJson(at(c.root, f.shots))?.shots ?? []) as {line?: string}[];
+  return voiceModelFor(shots.map((x) => x.line ?? '').join(' '), readJson(at(c.root, `${f.dir}/video.json`))?.voice).model;
+};
 
 /** Credits the full voice of this video needs: its lines with their cues, on its voice model. */
 export const fullVoiceCredits = (c: Ctx) => {

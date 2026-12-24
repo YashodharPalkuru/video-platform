@@ -5,7 +5,7 @@
  * Pure (tested) and browser-safe: `vp explainer shorts` turns a Short into a plan, cli/explainer/build.py draws it.
  */
 import {z} from 'zod';
-import {ESTIMATE_WPS, type Word} from './timing';
+import {type Word, wordsPerSecond} from './timing';
 
 const Box = z.tuple([z.number(), z.number(), z.number(), z.number()]);
 /** Part of the video, in seconds. Cuts land on whole words. Also read as [from, to, box?]. */
@@ -45,7 +45,7 @@ const inside = (all: Word[], p: {from: number; to: number}) => all.filter(([, a,
 export const shortText = (s: Short, all: Word[]) => (s.script ? shortScript(s) : partsOf(s).map((p) => inside(all, p).map((w) => w[0]).join(' ')).join(' '));
 
 /** How long it lasts, about: its parts, or its words at a narrator's pace. */
-export const shortSeconds = (s: Pick<Short, 'script' | 'parts' | 'from' | 'to'>) => (s.script ? shortScript(s as Short).split(/\s+/).length / ESTIMATE_WPS : partsOf(s as Short).reduce((n, p) => n + p.to - p.from, 0));
+export const shortSeconds = (s: Pick<Short, 'script' | 'parts' | 'from' | 'to'>) => (s.script ? shortScript(s as Short).split(/\s+/).length / wordsPerSecond(shortScript(s as Short)) : partsOf(s as Short).reduce((n, p) => n + p.to - p.from, 0));
 
 /** One stretch of the Short: `at` to `end` seconds in it, playing the video from `from` to `to`. */
 export type Stretch = {at: number; end: number; from: number; to: number; box?: number[]};
