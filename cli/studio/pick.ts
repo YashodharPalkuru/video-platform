@@ -2,6 +2,8 @@
 import {existsSync, mkdirSync} from 'node:fs';
 import {dirname} from 'node:path';
 import type {AuditLoop} from '../../src/explainer/audit';
+import {voiceModelFor} from '../../src/explainer/speech';
+import {type Short, shortSpoken} from '../../src/explainer/shorts';
 import {musicCredits, paidProblems, voiceCredits} from '../../src/ledger/paid';
 import type {PickOption} from '../../src/studio/api-types';
 import {pickMessage} from '../../src/studio/director';
@@ -13,6 +15,7 @@ import {at, DRAFT_VOICE, files, readJson} from './files';
 import {HttpError} from './http';
 import {tools} from './jobs';
 import {chat} from './lead';
+import {suggestSetup} from './video-setup';
 
 /** Say a cap at the click, before the pick is recorded or a job starts (the command checks again). */
 export const withinCaps = (c: Ctx, what: string, credits: number, slug = c.slug) => {
@@ -20,10 +23,21 @@ export const withinCaps = (c: Ctx, what: string, credits: number, slug = c.slug)
   if (why.length) throw new HttpError(409, `${what} was not started, nothing was charged: ${why.join('; ')}`);
 };
 
+const voiceModelOf = (c: Ctx): string => {
+  const f = files(c.root, c.ch, c.slug), shots = (readJson(at(c.root, f.shots))?.shots ?? []) as {line?: string}[];
+  return voiceModelFor(shots.map((x) => x.line ?? '').join(' '), readJson(at(c.root, `${f.dir}/video.json`))?.voice).model;
+};
+
 /** Credits the full voice of this video needs: its lines with their cues, on its voice model. */
 export const fullVoiceCredits = (c: Ctx) => {
   const f = files(c.root, c.ch, c.slug), shots = (readJson(at(c.root, f.shots))?.shots ?? []) as {line?: string; cue?: string}[];
-  return voiceCredits(shots.map((x) => (x.cue ? `${x.cue} ` : '') + String(x.line ?? '').trim()).join(' ').length, readJson(at(c.root, `${f.dir}/video.json`))?.voice?.model ?? 'eleven_multilingual_v2');
+  return voiceCredits(shots.map((x) => (x.cue ? `${x.cue} ` : '') + String(x.line ?? '').trim()).join(' ').length, voiceModelOf(c));
+};
+
+/** Credits the new words in this video's Shorts need, at most (words already read are not paid for again). */
+const shortsCredits = (c: Ctx) => {
+  const f = files(c.root, c.ch, c.slug), cuts = (readJson(at(c.root, f.cuts))?.cuts ?? []) as Short[];
+  return voiceCredits(cuts.reduce((n, s) => n + shortSpoken(s).length, 0), voiceModelOf(c));
 };
 
 /** The owner picked an option: record it, run the paid part the pick allows, and tell Claude. */
@@ -40,6 +54,7 @@ export const pick = (c: Ctx, msgId: string, blockIndex: number, optionId: string
   const o = b.options.find((x) => x.id === optionId);
   if (!o) throw new HttpError(404, 'no such option');
   if (o.voice && o.voice !== DRAFT_VOICE) withinCaps(c, 'The full voice', fullVoiceCredits(c));
+  if (o.shorts === 'voice') withinCaps(c, 'The Shorts', shortsCredits(c));
   if (o.music) withinCaps(c, 'The track', musicCredits(180));
   if (o.sample) withinCaps(c, 'The samples', voiceCredits(o.sample.text.length, 'eleven_multilingual_v2') * o.sample.voices.length, 'audition');
   // Several cards in one answer: each pick is recorded at once; while Claude answers an earlier one, it joins that answer.
@@ -66,6 +81,8 @@ export const pick = (c: Ctx, msgId: string, blockIndex: number, optionId: string
   }
   mkdirSync(dirname(picksF), {recursive: true});
   writeJson(picksF, picks);
+  // What the video is about is known now: suggest the templates, formats and styles that suit it.
+  if (step === 'topic') try { suggestSetup(c); } catch { /* only a suggestion */ }
   addChoice(at(c.root, f.dir), choiceOf(b, o.id, new Date().toISOString()));
   chat.patch(c, msgId, (x) => { const bb = x.blocks?.[blockIndex]; if (bb?.kind === 'pick') bb.picked = o.id; });
   syncChoices(at(c.root, f.dir), chat.get(c)); // cards answered in words since the last pick
@@ -84,6 +101,10 @@ export const pick = (c: Ctx, msgId: string, blockIndex: number, optionId: string
   if (o.music) {
     const job = tools.start({...c, label: 'Make music', args: ['explainer', 'music', c.slug, '--make', o.music, '--confirm']});
     extra = `The studio is making this track with ElevenLabs Music now (job ${job.id}); it becomes the soundtrack when done. Meanwhile do what does not need it.`;
+  }
+  if (o.shorts) {
+    const job = tools.start({...c, label: o.shorts === 'draft' ? 'Cut the Shorts (draft voice)' : 'Cut the Shorts', args: ['explainer', 'shorts', c.slug, o.shorts === 'draft' ? '--draft-voice' : '--confirm']});
+    extra = `The studio is making the Shorts now (job ${job.id})${o.shorts === 'draft' ? ' with the free draft voice, which can never be published' : ''}; you will hear when they are done. Wait for them.`;
   }
   if (o.sample) {
     const dir = `${f.dir}/voice/samples`, name = (v: {id: string; name: string}) => `${slugify(v.name) || v.id}-script.mp3`;

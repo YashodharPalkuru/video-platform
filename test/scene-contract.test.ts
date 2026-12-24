@@ -45,4 +45,8 @@ test('pace fills the line within half to 1.5x speed; lines the scene cannot fill
   assert.match(lengthProblems('comic/big-word', 12)[0], /split the line/);
   assert.match(lengthProblems('comic/big-word', 2)[0], /last moves would be cut/);
   assert.match(lengthProblems('comic/big-word', 12, 0.5)[0], /holds a still frame/);
+  // Steps set on the spoken words: the scene keeps its own speed, and every step must fall inside the line.
+  assert.equal(paceFor('night-glow/tiny-steps', 12, [2, 5]), 1);
+  assert.deepEqual(lengthProblems('night-glow/tiny-steps', 12, undefined, [2, 5, 8, 10]), []);
+  assert.match(lengthProblems('night-glow/tiny-steps', 9, undefined, [2, 10])[0], /step at 10 s/);
 });

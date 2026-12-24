@@ -3,7 +3,7 @@
  * talks to the owner in plain words plus small fenced blocks the app draws (pick cards, pictures and videos, the
  * publish card). Pure functions (tested); the process is cli/studio-chat.ts.
  */
-import {RUN_TOOLS, type ChatBlock, type PickOption} from './api-types';
+import {RUN_TOOLS, type ChatBlock, type ChatFile, type PickOption} from './api-types';
 import {choiceTitles, NO_MUSIC, VOICE_ONLY, type Choices, type Library} from '../templates/choices';
 import {HARNESS_RULE, HARNESS_TOOLS_RULE, isHarnessStep} from '../explainer/harness-step';
 
@@ -22,6 +22,16 @@ export type DirectorInput = {slug: string; videosDir: string; outDir: string; pl
   harnessTools?: boolean;
   /** A new session on a video that was already under way (another agent took over): the talk so far. */
   handover?: string};
+
+const size = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
+const long = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+/** The owner's words with the files they attached: where each is, what it is, and how to treat it. */
+export const withFiles = (text: string, files: ChatFile[] | undefined, dir: string) => (!files?.length ? text : [
+  text || 'Here are files for this video.',
+  `The owner attached:\n${files.map((f) => `- ${dir}/${f.path} (${[f.kind, f.seconds ? long(f.seconds) : '', f.width ? `${f.width}x${f.height}` : '', f.kind === 'video' && f.sound === false ? 'no sound' : '', size(f.bytes)].filter(Boolean).join(', ')})`).join('\n')}`,
+  FILES_RULE,
+].join('\n\n'));
+const FILES_RULE = 'Look at the files before you answer: open pictures and documents; for a video take a few frames with ffmpeg. Never edit, move, commit or upload them. If the owner did not say what a file is for, say in one line what it is and ask with a pick. A recording of a person reading the script is the host\'s take (explainer host <slug> --take <file>). A recording of a person singing becomes a singing lesson when `explainer --help` lists `sing`.';
 
 /** The first message of a video's session carries the rules; later ones only the owner's words (the session remembers). */
 export const directorPrompt = (i: DirectorInput) => {
@@ -106,7 +116,7 @@ const option = (o: any, k: number): PickOption | null => {
   if (!o || typeof o !== 'object' || !str(o.title)) return null;
   return {id: String(o.id ?? String.fromCharCode(97 + k)).slice(0, 20), title: str(o.title, 120)!, ...(str(o.body) ? {body: str(o.body)} : {}), ...(str(o.note, 300) ? {note: str(o.note, 300)} : {}),
     ...(o.recommended === true ? {recommended: true} : {}), ...(safeRel(o.image) ? {image: safeRel(o.image)} : {}), ...(safeRel(o.audio) ? {audio: safeRel(o.audio)} : {}),
-    ...(safeRel(o.video) ? {video: safeRel(o.video)} : {}), ...(typeof o.voice === 'string' && /^[\w-]{6,40}$/.test(o.voice) ? {voice: o.voice} : {}), ...(sampleOf(o.sample) ? {sample: sampleOf(o.sample)} : {}), ...(str(o.music, 400)?.trim() ? {music: str(o.music, 400)!.trim()} : {}), ...(typeof o.format === 'string' && /^[a-z][a-z0-9-]{0,30}$/.test(o.format) ? {format: o.format} : {}), ...(o.approve === true ? {approve: true} : {}), ...(Number.isInteger(o.audit) && o.audit >= 0 && o.audit <= 5 ? {audit: o.audit} : {})};
+    ...(safeRel(o.video) ? {video: safeRel(o.video)} : {}), ...(typeof o.voice === 'string' && /^[\w-]{6,40}$/.test(o.voice) ? {voice: o.voice} : {}), ...(sampleOf(o.sample) ? {sample: sampleOf(o.sample)} : {}), ...(str(o.music, 400)?.trim() ? {music: str(o.music, 400)!.trim()} : {}), ...(typeof o.format === 'string' && /^[a-z][a-z0-9-]{0,30}$/.test(o.format) ? {format: o.format} : {}), ...(o.shorts === 'voice' || o.shorts === 'draft' ? {shorts: o.shorts} : {}), ...(o.approve === true ? {approve: true} : {}), ...(Number.isInteger(o.audit) && o.audit >= 0 && o.audit <= 5 ? {audit: o.audit} : {})};
 };
 
 /** Claude's answer → the text the owner reads and the blocks the app draws. A malformed block stays as text, so nothing is lost. */

@@ -19,6 +19,8 @@ export type PickOption = {id: string; title: string; body?: string; note?: strin
   sample?: {text: string; voices: {id: string; name: string}[]};
   /** Soundtrack step: a brief for a new ElevenLabs Music track (picking it makes the paid track). */
   music?: string;
+  /** Shorts step: make the Shorts in shorts/cuts.json now, reading the ones with their own words in the video's voice (paid) or this Mac's free draft voice. */
+  shorts?: 'voice' | 'draft';
   /** Format step (start of a video): the video format to use (templates/formats/<id>): picking it sets it up. */
   format?: string;
   /** Review step: picking it approves the video as it is. */
@@ -42,6 +44,19 @@ export type ChatBlock =
   /** Claude offers the video's cut Shorts for upload; the owner picks which and when, and the click uploads them. */
   | {kind: 'shorts'; ids?: string[]}
   | {kind: 'publish'; title: string; description: string; tags: string[]; thumbnails: string[]; playlist?: string; schedule?: string; sent?: {job: string; at: string; schedule?: string}};
+/** One way to turn talking into text, as Settings shows it (src/studio/dictation-engines.ts). */
+export type DictationEngine = {id: string; label: string; about: string; chosen: boolean; ready: boolean;
+  /** On this computer: the model's size, whether it can be fetched here, how far that is (0-1), why it failed. */
+  mb?: number; download?: boolean; downloading?: number; failed?: string;
+  /** A paid service: the sound goes there. USD per minute. */
+  online?: {company: string; perMinute: number}; fix?: string};
+
+/** A file the owner attached, in the video's uploads/ folder (src/studio/uploads.ts). */
+export type ChatFile = {name: string; /** Relative to the video folder. */ path: string; kind: 'video' | 'audio' | 'image' | 'document'; bytes: number;
+  seconds?: number; width?: number; height?: number; /** The recording has sound. */ sound?: boolean};
+/** The same file before its message is sent. */
+export type Upload = Omit<ChatFile, 'path'> & {id: string};
+
 export type ChatMessage = {
   id: string; role: 'you' | 'claude' | 'studio'; at: string; text: string;
   /** The studio job this message reports (a failed one gets a Retry button). */
@@ -51,12 +66,17 @@ export type ChatMessage = {
   status?: 'thinking' | 'done' | 'failed';
   /** While Claude works: what it is doing now, and the last few things it did. */
   progress?: string; trail?: string[];
+  /** When `progress` last changed, and when the answer ended. */
+  progressAt?: string; endedAt?: string;
   /** What Claude did while answering: the owner's words, and the command or file behind it (shown on request). */
   log?: {say: string; cmd?: string}[];
   /** The owner's message waits for Claude's current answer; it is sent when that answer ends. */
   queued?: boolean; tz?: string;
   /** Sent while Claude was working: it joined that answer. */
   added?: boolean;
+  /** An added message the lead has read: its answer covers it. */
+  taken?: boolean;
+  files?: ChatFile[];
   blocks?: ChatBlock[];
   /** The owner pointed at a moment of the video ("0:29"). */
   about?: string;
@@ -99,7 +119,7 @@ export type VideoView = {
   shotStarts?: [id: string, start: number][];
   youtube?: {videoId: string; privacy?: string; publishAt?: string; studio: string; done: string[]};
   /** uploaded: the YouTube video id once it is up (url: its YouTube Studio page); sending: its upload is running. */
-  shorts: {id: string; title: string; from: number; to: number; file?: string; uploaded?: string; url?: string; sending?: boolean}[];
+  shorts: {id: string; title: string; /** About how long it is. */ seconds: number; file?: string; uploaded?: string; url?: string; sending?: boolean}[];
   updated: number;
   /** Why nothing of this video may go to YouTube yet (a voice for testing only), in the owner's words. */
   uploadBlocked?: string;
@@ -111,7 +131,13 @@ export type VideoView = {
   panels?: PanelRef[];
 };
 export type PanelRef = {ext: string; id: string; title: string; order: number};
+/** A video that waits for its owner: `id` is the chat message that asks. answer = the lead said something and asks for nothing. */
+export type VideoNeed = {id: string; kind: 'pick' | 'publish' | 'stopped' | 'answer'; text: string};
+/** GET /api/notify: the key a browser signs up with, and the devices that get notifications. */
+export type NotifyView = {key: string; devices: {id: string; name: string; at: string}[]};
 export type VideoSummary = {slug: string; title: string; series?: {id: string; title: string; episode?: number}; updated: number; now?: string; waiting: boolean; published?: boolean; busy: boolean; job?: string; archived?: boolean; template?: string;
+  /** It waits for the owner. `unread`: they have not opened the video since. */
+  need?: VideoNeed & {unread?: true};
   /** The owner dropped this idea (hidden from home and the library's lists; files kept). `archived` above is renders on a drive. */
   dropped?: {at: string; reason?: string};
   /** Finished: uploaded here (published, at = upload time) or marked done by the owner. The library puts these last. */
@@ -172,9 +198,11 @@ export type Models = {chat: string; research: string; story: string; critic: str
   /** What else its new videos start with (channel.yaml explainer.defaults); null on save = the platform's. */
   defaults?: ChannelDefaults | null};
 export type ChannelSettings = {id: string; root: string; profile: ChannelProfile; keys: KeyStatus[]; instructions: string; models: Models;
-  youtube: {connected: boolean; channelTitle?: string; client?: boolean; clientFile?: string}; accounts: {claude: string; codex: string; agy: string};
+  youtube: {connected: boolean; client?: boolean; clientFile?: string; signedInAt?: string; account?: YouTubeAccount; /** channel.yaml youtube.channelId: the only channel accepted. */ lockedTo?: string}; accounts: {claude: string; codex: string; agy: string};
   /** Example videos studied (style/<id>/style.md), the owner's YouTube channel read, and the brief kept from New channel. */
   style?: {guides: StyleGuideRef[]; youtube: boolean; brief: boolean}};
+/** The YouTube channel a sign-in belongs to. */
+export type YouTubeAccount = {id: string; title: string; handle?: string; picture?: string};
 export type StyleGuideRef = {id: string; title: string; by?: string; url?: string; file: string};
 export type ChannelDraft = {name: string; handle?: string; niche: string; level: string; country?: string; instructions: string};
 export type NewChannel = {name: string; handle?: string; country?: string; niche?: string; level?: string; languages?: string[]; baseLanguage?: string;
@@ -211,6 +239,15 @@ export type LibraryVoice = {id: string; name: string; from: 'narrator' | 'channe
 export type FormatCard = {id: string; title: string; summary: string; length: [number, number]; wpm: [number, number]; sections: {name: string; share: number}[]};
 /** What a template can pick from (GET /api/library, /api/channels/<id>/library adds the channel's voices). */
 export type LibraryView = Library & {voices: LibraryVoice[]};
+/** A short clip in a style's folder (api.styleFile); `says`: the part of the story it stands for. */
+export type Clip = {video: string; poster: string; says?: string};
+/** An entry of the picker inside a video: its clips play one after the other, all from the style in `shownIn`. */
+export type ShelfItem = {id: string; title: string; summary: string; shownIn?: string; clips: Clip[]};
+/** The library with previews (GET /api/library/shelf). `pictures`: a template's own, for one that names no style. */
+export type Shelf = {
+  templates: (ShelfItem & {choices: Choices; own?: boolean; pictures: string[]})[];
+  formats: (ShelfItem & {length: [number, number]; tall: boolean})[];
+  styles: (ShelfItem & {bestFor: string[]; images: boolean})[]};
 export type Template = TemplateSummary & {text: string};
 /** Styles (platform library, templates/styles/<id>/): the studio's Styles gallery. Read-only. */
 export type StyleSummary = {id: string; title: string; summary: string; family?: string; bestFor: string[]; needs: string[]; uses: ('video' | 'scene' | 'title')[];

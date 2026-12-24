@@ -6,6 +6,7 @@ import {hostVoiceProblem} from '../../src/explainer/host-take';
 import {endCardSeconds} from '../../src/explainer/config';
 import {explainerFiles} from '../../src/explainer/files';
 import {ShotList} from '../../src/explainer/shots';
+import {type VoiceModel, voiceModelFor} from '../../src/explainer/speech';
 import {paidProblems} from '../../src/ledger/paid';
 import {platformRoot} from '../../src/scaffold/channel';
 import {stylesFor} from '../../src/templates/choices';
@@ -14,6 +15,14 @@ import {loadChannel} from '../channel';
 import {die, readJson, type Args} from './command';
 
 export const idOf = (p: string) => { try { return readJson(p).id as string; } catch { return undefined; } };
+
+const tallVideo = (shots: string) => { try { const [w, h] = (readJson(shots) as {size?: number[]}).size ?? []; return h > w; } catch { return false; } };
+
+/** The words the video says, as far as it has got: its shots' lines, else its story. */
+export const scriptOf = (f: {shots: string; story: string}): string => {
+  try { return (readJson(f.shots) as {shots: {line?: string}[]}).shots.map((x) => x.line ?? '').join(' '); } catch { /* no shots yet */ }
+  try { return readFileSync(f.story, 'utf8'); } catch { return ''; }
+};
 
 export const openVideo = (args: Args, slug: string) => {
   const {arg} = args;
@@ -40,15 +49,16 @@ export const openVideo = (args: Args, slug: string) => {
     needVoice: () => { if (!existsSync(f.times)) die(`no voice timing yet (${f.times}): pick the voice first (vp explainer voice)`); const h = hostVoiceProblem(f); if (h) die(h); },
     /**
      * The voice model and spoken language. Per video: video.json {"voice": {"model": "eleven_v4", "lang": "te"}} (a
-     * Telugu video in an English channel); else --model / --voice-lang; else Multilingual v2, which detects the language
-     * itself but does not support every language (Telugu among them). language_code goes only to models that take it.
+     * Telugu video in an English channel); else --model / --voice-lang; else one that can read the script (Multilingual
+     * v2 for most, v4 for Telugu). language_code goes only to models that take it.
      */
-    voiceModel: (): {model: string; lang?: string} => {
+    voiceModel: (text = ''): VoiceModel => {
       const v = (() => { try { return (readJson(join(f.dir, 'video.json')) as {voice?: {model?: string; lang?: string}}).voice ?? {}; } catch { return {}; } })();
-      return {model: arg('model') ?? v.model ?? 'eleven_multilingual_v2', lang: arg('voice-lang') ?? v.lang};
+      return voiceModelFor(`${scriptOf(f)} ${text}`, {model: arg('model') ?? v.model, lang: arg('voice-lang') ?? v.lang});
     },
-    /** Seconds of end card (channel.yaml explainer.endCard), shorter on a video under a minute. */
-    endCard: () => endCardSeconds(explainer?.endCard,
+    /** Seconds of end card (channel.yaml explainer.endCard), shorter on a video under a minute; none on a tall one:
+     *  YouTube puts no end screen on a Short, and a Short loops. */
+    endCard: () => tallVideo(f.shots) ? 0 : endCardSeconds(explainer?.endCard,
       existsSync(f.times) ? Math.max(0, ...(readJson(f.times) as [string, number, number][]).map(([, , b]) => b)) : 0),
     /** What an image or a scene was made from (images/made.json, scenes/made.json), so a later change shows. */
     noteMade: (file: string, name: string, key?: string) => {
@@ -59,7 +69,7 @@ export const openVideo = (args: Args, slug: string) => {
     },
     /** The render check every final build ends with: the upload gate reads its report. */
     renderCheck: () => {
-      const r = spawnSync(process.execPath, [join(platformRoot(), 'cli', 'vp.mjs'), 'qa', slug, '--lang', lang], {stdio: 'inherit'});
+      const r = spawnSync(process.execPath, [join(platformRoot(), 'cli', 'vp.mjs'), 'qa', slug, '--lang', lang, ...(tallVideo(f.shots) ? ['--short'] : [])], {stdio: 'inherit'});
       if (r.status !== 0) console.log(`the render check found something (vp qa ${slug}): fix it, or tell the owner why it is fine`);
     },
   };

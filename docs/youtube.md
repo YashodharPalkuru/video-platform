@@ -33,6 +33,10 @@ channel repo for the video-performance skill. Both use **your own** Google OAuth
 From the studio (any device, a phone too): Settings › Profile lists these steps, takes the client JSON as an upload,
 and has **Sign in to YouTube**. Google's last page is the studio's own loopback address: on the studio computer it
 finishes by itself; on a phone that page does not load, so copy its address and paste it into Settings.
+Signed in, Profile shows the YouTube channel (picture, name, @handle, link), confirmed with YouTube each time it opens
+(1 quota unit). **Switch channel** signs in to another one and moves the `youtube.channelId` lock to it, if there is one.
+**Sign out** deletes the sign-in from this computer; it does not revoke it at Google, where another studio channel may
+use the same account.
 
 Tokens: `~/.config/video-platform/youtube/tokens/<account>.json` (mode 600). `<account>` = `channel.yaml youtube.account`,
 else the handle. `VP_CONFIG_DIR` moves the whole folder. Scopes: publish = `youtube.force-ssl` (upload, thumbnail,

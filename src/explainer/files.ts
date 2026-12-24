@@ -20,6 +20,8 @@ export const explainerFiles = (videos: string, out: string, slug: string, lang =
     captions: `${out}/${slug}/${lang}/${slug}-${lang}.srt`, sheet: `${out}/${slug}/${lang}/sheet.png`, previews: `${out}/${slug}/${lang}/previews`,
     /** The video each audit round looked at (kept so the loops can be compared). */
     auditVideo: (round: number) => `${out}/${slug}/${lang}/audit/round-${round}.mp4`,
+    /** A Short with its own script: its voice. */
+    shortVoice: (id: string) => `${v}/shorts/${id}/voice.mp3`, shortAlignment: (id: string) => `${v}/shorts/${id}/alignment.json`, shortVoiceJson: (id: string) => `${v}/shorts/${id}/voice.json`,
     short: (id: string) => `${out}/${slug}/shorts/${slug}-short-${id}.mp4`,
   };
 };

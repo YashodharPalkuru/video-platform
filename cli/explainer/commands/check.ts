@@ -11,6 +11,7 @@ import type {Format} from '../../../src/styles/spec';
 import {askerFor} from '../../ask';
 import {storyContext, viewerOf} from '../../story-context';
 import {type Command, die, readJson} from '../command';
+import {loadShorts, sayShorts, strangerReads} from '../short-check';
 import {check as checkList, sayAdvice} from '../shot-check';
 import type {VideoContext} from '../video';
 
@@ -35,6 +36,15 @@ const judgeStories = async ({f, ch, slug}: VideoContext, all: {title: string; te
     if (v.leave) console.log(`  viewers may leave at "${v.leave.quote}": ${v.leave.why}`);
   }
   writeFileSync(join(f.dir, 'story-judge.json'), `${JSON.stringify({at: new Date().toISOString(), judge: judge.label, stories: out}, null, 1)}\n`);
+};
+
+/** `--shorts`: shorts/cuts.json, or with --drafts shorts-drafts.json, against SHORT_CHECKS; --judge: read by a stranger. */
+const checkShorts = async (c: VideoContext) => {
+  const {flag, f} = c, file = flag('drafts') ? join(f.dir, 'shorts-drafts.json') : f.cuts;
+  if (!existsSync(file)) die(`${file} does not exist (the Shorts step writes it)`);
+  const cuts = loadShorts(file), n = sayShorts(c, cuts), bad = n.block + n.fix;
+  if (flag('judge')) { if (bad) console.log('not read by a stranger yet: fix the problems above first'); else await strangerReads(c, cuts); }
+  process.exit(bad ? 1 : 0);
 };
 
 /** `--story`: story.md, or with --drafts every script in story-drafts.md, against STORY_CHECKS. */
@@ -63,10 +73,13 @@ export const check: Command = {
     'vp explainer check <slug> [--drafts]         shots.json (or the options in shots-drafts.json) against its files, cards, styles and format',
     'vp explainer check <slug> --story [--drafts] story.md (or every script in story-drafts.md): numbers against facts.md, opening, ending, turns, copied words',
     '                                             --judge: the critic also reads each one against the format\'s story rules (about a minute)',
+    'vp explainer check <slug> --shorts [--drafts] shorts/cuts.json (or shorts-drafts.json): each Short opens cold, asks its question and says the answer',
+    '                                             --judge: the critic also reads each one as a stranger who never saw the video (about a minute)',
   ],
   run: async (c) => {
     const {flag, f, shotList} = c;
     if (flag('story')) await checkStories(c);
+    if (flag('shorts')) await checkShorts(c);
     // --drafts: the options of the Shots step before the owner picks one, so every option can be built.
     if (flag('drafts')) {
       const file = join(f.dir, 'shots-drafts.json');

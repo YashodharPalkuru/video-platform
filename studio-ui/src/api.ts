@@ -1,8 +1,8 @@
 /** Typed client for the vp studio server (cli/studio/). Every write sends x-vp-studio, which the server requires. */
 import type {PanelView} from '../../src/studio/extension';
 import type {Idea, ScoutRun} from '../../src/ideas/ideas';
-import type {AiKeyInfo, ImagesBoard, SeriesSummary, StorageInfo, StyleDetail, StyleSuggestions, ShotStyles, StyleSummary, Template, FormatCard, LibraryView, VideoSetup, TemplateSummary, VideoName} from '../../src/studio/api-types';
-import type {ChannelDraft, PanelRef, Analytics, ChannelProfile, ChannelSettings, InboxView, LessonLevel, QualityCheck, ChatState, KeyStatus, Models, NewChannel, RemoteInfo, SetupInfo, StepDetail, ToolJob, VideoView, WorkspaceInfo, StudioInfo} from '../../src/studio/api-types';
+import type {AiKeyInfo, DictationEngine, Upload, ImagesBoard, SeriesSummary, StorageInfo, StyleDetail, StyleSuggestions, ShotStyles, StyleSummary, Template, FormatCard, LibraryView, VideoSetup, Shelf, TemplateSummary, VideoName} from '../../src/studio/api-types';
+import type {YouTubeAccount, ChannelDraft, PanelRef, Analytics, ChannelProfile, ChannelSettings, InboxView, LessonLevel, QualityCheck, ChatState, KeyStatus, Models, NewChannel, RemoteInfo, SetupInfo, StepDetail, ToolJob, VideoView, WorkspaceInfo, StudioInfo, NotifyView} from '../../src/studio/api-types';
 
 import type {LiveVideo, ReleaseRow, Thread, TodoItem, Chapter, VideoEdits, Reach, ToDo, ToDoSection, Suggestions, Suggestion} from '../../src/youtube/manage';
 export type {ToDo, ToDoSection, Suggestions, Suggestion};
@@ -36,6 +36,23 @@ const tz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone
 const c = (ch: string) => `/api/channels/${enc(ch)}`;
 const v = (ch: string, slug: string) => `${c(ch)}/videos/${enc(slug)}`;
 
+const q = (ch?: string) => (ch ? `?channel=${enc(ch)}` : '');
+export type Dictation = {ready: boolean; engine: string; fix?: string; engines: DictationEngine[]};
+/** Send a file's bytes; `onProgress` gets 0-1. */
+const putFile = <T>(url: string, file: File, onProgress?: (f: number) => void) => {
+  const x = new XMLHttpRequest();
+  const sent = new Promise<T>((resolve, reject) => {
+    x.open('PUT', url);
+    x.setRequestHeader('x-vp-studio', '1');
+    x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress?.(e.loaded / e.total); };
+    x.onload = () => { let j: any = {}; try { j = JSON.parse(x.responseText); } catch { /* */ } x.status < 300 && !j.error ? resolve(j) : reject(new ApiError(j.error ?? `${x.status}`)); };
+    x.onerror = () => reject(new ApiError('The upload stopped: check the connection to the studio computer'));
+    x.onabort = () => reject(new ApiError('Stopped'));
+    x.send(file);
+  });
+  return {sent, stop: () => x.abort()};
+};
+
 export const api = {
   workspace: () => call<WorkspaceInfo>('GET', '/api/workspace'),
   backUpNow: () => call<{ok: boolean}>('POST', '/api/backup', {}),
@@ -46,6 +63,10 @@ export const api = {
   videoSetup: (ch: string, slug: string) => call<VideoSetup>('GET', `${v(ch, slug)}/setup`),
   /** What this video is made with: single choices (null = ask me), or another template (null = none). */
   changeSetup: (ch: string, slug: string, change: {choices?: Record<string, string | null>; template?: string | null}) => call<VideoSetup>('PUT', `${v(ch, slug)}/setup`, change),
+  /** Save a set-up as a template: `template` = the one it started from, `choices` = what is different. */
+  saveSetup: (ch: string, slug: string, o: {title: string; template?: string; choices?: Record<string, string>}) => call<TemplateSummary>('POST', `${v(ch, slug)}/setup/template`, o),
+  /** Every template, format and style with clips to watch. */
+  shelf: () => call<Shelf>('GET', '/api/library/shelf'),
   suggestSetup: (ch: string, slug: string) => call<VideoSetup>('POST', `${v(ch, slug)}/setup/fit`, {}),
   templates: () => call<{templates: TemplateSummary[]}>('GET', '/api/templates'),
   template: (id: string) => call<Template>('GET', `/api/templates/${encodeURIComponent(id)}`),
@@ -68,25 +89,30 @@ export const api = {
   claudeLogin: () => call<{ok: boolean; signedIn?: boolean; opened?: boolean}>('POST', '/api/claude-login'),
   setup: (fresh?: boolean) => call<SetupInfo>('GET', `/api/setup${fresh ? '?fresh=1' : ''}`),
   remote: () => call<RemoteInfo>('GET', '/api/remote'),
+  notify: () => call<NotifyView>('GET', '/api/notify'),
+  notifyDevice: (subscription: PushSubscriptionJSON, name: string) => call<{id: string}>('POST', '/api/notify/device', {subscription, name}),
+  notifyOff: (id: string) => call<{ok: boolean}>('POST', '/api/notify/off', {id}),
+  notifyTest: (id: string) => call<{ok: boolean}>('POST', '/api/notify/test', {id}),
+  notifyHere: (channel: string, slug: string) => call<{ok: boolean}>('POST', '/api/notify/here', {channel, slug}),
   createChannel: (body: NewChannel) => call<{id: string; dir: string; git: boolean}>('POST', '/api/channels', body),
   channelDraft: (brief: string) => call<{draft: ChannelDraft}>('POST', '/api/channel-draft', {brief}),
   instructionsDraft: (ch: string, ask?: string) => call<{text: string; sources: {brief: boolean; youtube: boolean; styles: string[]}}>('POST', `${c(ch)}/instructions-draft`, {ask}),
   studyVideo: (ch: string, url: string, id?: string) => call<{ok: boolean; job: ToolJob}>('POST', `${c(ch)}/style`, {url, id}),
   /** An example video from this device; `onProgress` gets 0-1 while it uploads. */
-  uploadStyleVideo: (ch: string, file: File, onProgress?: (f: number) => void, id?: string) => new Promise<{ok: boolean; job: ToolJob}>((resolve, reject) => {
-    const x = new XMLHttpRequest();
-    x.open('PUT', `${c(ch)}/style-upload?name=${enc(file.name)}${id ? `&id=${enc(id)}` : ''}`);
-    x.setRequestHeader('x-vp-studio', '1');
-    x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress?.(e.loaded / e.total); };
-    x.onload = () => { let j: any = {}; try { j = JSON.parse(x.responseText); } catch { /* */ } x.status < 300 && !j.error ? resolve(j) : reject(new ApiError(j.error ?? `${x.status}`)); };
-    x.onerror = () => reject(new ApiError('the upload stopped: check the connection to the studio computer'));
-    x.send(file);
-  }),
+  uploadStyleVideo: (ch: string, file: File, onProgress?: (f: number) => void, id?: string) =>
+    putFile<{ok: boolean; job: ToolJob}>(`${c(ch)}/style-upload?name=${enc(file.name)}${id ? `&id=${enc(id)}` : ''}`, file, onProgress).sent,
+  /** A file for the next chat message; it waits on the studio computer until the message goes. */
+  upload: (ch: string, file: File, onProgress: (f: number) => void) => putFile<Upload>(`${c(ch)}/uploads?name=${enc(file.name)}`, file, onProgress),
+  dropUpload: (ch: string, id: string) => call<{ok: boolean}>('DELETE', `${c(ch)}/uploads/${enc(id)}`),
+  dictation: (ch?: string) => call<Dictation>('GET', `/api/dictation${q(ch)}`),
+  dictationDo: (what: 'choose' | 'download', id: string, ch?: string) => call<Dictation>('POST', `/api/dictation/${what}${q(ch)}`, {id}),
   readYoutubeChannel: (ch: string) => call<{ok: boolean; job: ToolJob}>('POST', `${c(ch)}/style`, {youtube: true}),
   settings: (ch: string) => call<ChannelSettings>('GET', `${c(ch)}/settings`),
   saveProfile: (ch: string, p: ChannelProfile) => call<{profile: ChannelProfile}>('PUT', `${c(ch)}/profile`, p),
-  youtubeLogin: (ch: string) => call<{url: string}>('POST', `${c(ch)}/youtube-login`),
-  youtubeFinish: (ch: string, url: string) => call<{channelTitle: string}>('POST', `${c(ch)}/youtube-finish`, {url}),
+  youtubeLogin: (ch: string, change = false) => call<{url: string}>('POST', `${c(ch)}/youtube-login`, {change}),
+  youtubeSignOut: (ch: string) => call<{ok: true}>('DELETE', `${c(ch)}/youtube-login`),
+  youtubeAccount: (ch: string) => call<YouTubeAccount>('GET', `${c(ch)}/youtube-account`),
+  youtubeFinish: (ch: string, url: string) => call<YouTubeAccount>('POST', `${c(ch)}/youtube-finish`, {url}),
   youtubeClient: (ch: string, json: string) => call<{ok: true}>('PUT', `${c(ch)}/youtube-client`, {json}),
   saveModels: (ch: string, m: Models) => call<{models: Models}>('PUT', `${c(ch)}/models`, m),
   testModel: (ch: string, value: string) => call<{ok: boolean; seconds: number; answer?: string; error?: string}>('POST', `${c(ch)}/models/test`, {value}),
@@ -105,14 +131,14 @@ export const api = {
   scoutIdeas: (ch: string) => call<IdeasView>('POST', `${c(ch)}/ideas/scout`, {}),
   ideaAction: (ch: string, id: string, action: 'save' | 'unsave' | 'drop' | 'restore', reason?: string) => call<IdeasView>('POST', `${c(ch)}/ideas/${enc(id)}`, {action, ...(reason ? {reason} : {})}),
   talkIdea: (ch: string, id: string, text: string) => call<{reply: string; changed: boolean; idea: IdeaView}>('POST', `${c(ch)}/ideas/${enc(id)}/talk`, {text}),
-  newVideo: (ch: string, text: string, instructions?: string, name?: {title: string; slug: string; series?: string; episode?: number; template?: string; choices?: Record<string, string | null>; idea?: string; lead?: string}) => call<{slug: string; warning?: string}>('POST', `${c(ch)}/videos`, {text, instructions, ...name, tz: tz()}),
+  newVideo: (ch: string, text: string, instructions?: string, name?: {title: string; slug: string; series?: string; episode?: number; template?: string; choices?: Record<string, string | null>; idea?: string; lead?: string; files?: string[]}) => call<{slug: string; warning?: string}>('POST', `${c(ch)}/videos`, {text, instructions, ...name, tz: tz()}),
   nameVideo: (ch: string, text: string, instructions?: string, series?: string) => call<VideoName>('POST', `${c(ch)}/video-name`, {text, instructions, series}),
   series: (ch: string) => call<{series: SeriesSummary[]}>('GET', `${c(ch)}/series`),
   newSeries: (ch: string, title: string) => call<SeriesSummary>('POST', `${c(ch)}/series`, {title}),
   video: (ch: string, slug: string) => call<VideoView>('GET', v(ch, slug)),
   sendQueued: (ch: string, slug: string, id: string) => call<ChatState>('POST', `${v(ch, slug)}/chat/queued/${enc(id)}/send`, {}),
   dropQueued: (ch: string, slug: string, id: string) => call<ChatState>('DELETE', `${v(ch, slug)}/chat/queued/${enc(id)}`),
-  chat: (ch: string, slug: string, text: string, about?: string) => call<ChatState>('POST', `${v(ch, slug)}/chat`, {text, about, tz: tz()}),
+  chat: (ch: string, slug: string, text: string, about?: string, files?: string[]) => call<ChatState>('POST', `${v(ch, slug)}/chat`, {text, about, files, tz: tz()}),
   stop: (ch: string, slug: string) => call<{ok: boolean}>('POST', `${v(ch, slug)}/chat/stop`, {}),
   pick: (ch: string, slug: string, message: string, block: number, option: string) => call<ChatState>('POST', `${v(ch, slug)}/pick`, {message, block, option}),
   publish: (ch: string, slug: string, body: {message: string; block: number; title: string; description: string; tags: string[]; thumbnail?: string; schedule?: string; playlist?: string}) =>

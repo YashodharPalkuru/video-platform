@@ -8,7 +8,12 @@ import {platformPins} from '../../../src/scaffold/channel';
 import {scenesDir, scenesState} from '../../../src/scaffold/scenes';
 import {AI_PROVIDERS, aiKeyStatus, type AiProvider, applyAiKeys, removeAiKey, setAiKey} from '../../../src/studio/aikeys';
 import {loadChannelAt} from '../../../src/studio/channels';
-import {dictationStatus, transcribe} from '../../../src/studio/dictation';
+import {spendCheck} from '../../../src/ledger/budget';
+import {resolvePricing} from '../../../src/ledger/prices';
+import {appendCostEntry, readCostLedger} from '../../../src/ledger/store';
+import {dictationStatus} from '../../../src/studio/dictation';
+import {choose, download, engineViews, hear} from '../../../src/studio/dictation-engines';
+import {readEnvFile} from '../../../src/studio/profile';
 import {machineChecks, scenesChecks} from '../../../src/studio/setup';
 import {setArchive} from '../../../src/studio/workspaces';
 import {claudeNow} from '../agents';
@@ -101,19 +106,39 @@ export const setupRoutes: Route<Request>[] = [
     }
     return false;
   }},
-  {path: 'dictation', handle: async ({req, res}) => {
-    // The mic: audio from the browser → text, on this computer (whisper.cpp). Nothing leaves the machine.
-    if (req.method === 'GET') { const d = dictationStatus(); return send(res, 200, {ready: d.ready, engine: d.engine, ...(d.ready ? {} : {fix: d.fix, command: d.command})}); }
-    return false;
+  {path: 'dictation', handle: async ({req, res, parts, url}) => {
+    // What turns talking into text: the choice, and what each one still needs.
+    const keys = keysFor(url.searchParams.get('channel'));
+    const view = () => { const engines = engineViews(keys), e = engines.find((x) => x.chosen)!; return {ready: e.ready || dictationStatus().ready, engine: e.id, ...(e.ready ? {} : {fix: e.fix}), engines}; };
+    if (!parts[2] && req.method === 'GET') return send(res, 200, view());
+    if (req.method !== 'POST' || !parts[2]) return false;
+    const id = String((await readBody(req)).id ?? '');
+    try { if (parts[2] === 'choose') choose(id, keys); else if (parts[2] === 'download') download(id); else return false; } catch (e) { throw new HttpError(409, (e as Error).message); }
+    return send(res, 200, view());
   }},
   {path: 'transcribe', handle: async ({req, res, url}) => {
+    // The mic: audio from the browser → text.
     if (req.method === 'POST') {
       const chunks: Buffer[] = []; let n = 0;
       for await (const c of req) { n += (c as Buffer).length; if (n > 25e6) throw new HttpError(413, 'recording too long (25 MB)'); chunks.push(c as Buffer); }
       if (!n) throw new HttpError(400, 'no audio');
-      try { return send(res, 200, {text: await transcribe(Buffer.concat(chunks), url.searchParams.get('lang') ?? undefined, url.searchParams.get('live') === '1')}); }
-      catch (e) { throw new HttpError((e as {code?: number}).code === 409 ? 409 : 500, (e as Error).message); }
+      const channel = url.searchParams.get('channel'), seconds = Math.min(3600, Math.max(0, Number(url.searchParams.get('seconds')) || 0));
+      const cost = (perMinute: number) => +(perMinute * seconds / 60).toFixed(6);
+      try {
+        const h = await hear(Buffer.concat(chunks), {type: req.headers['content-type'], lang: url.searchParams.get('lang') ?? undefined, live: url.searchParams.get('live') === '1', keys: keysFor(channel),
+          barred: (e) => { const c = ledgerOf(channel); return c ? spendCheck(cost(e.perMinute), DICTATION, readCostLedger(c.file), c.ch.budget.spend, resolvePricing(c.ch.costs))[0] : undefined; }});
+        const c = h.online && ledgerOf(channel);
+        if (h.online && c) appendCostEntry(c.file, {at: new Date().toISOString(), provider: h.online.company.toLowerCase(), kind: 'dictation', slug: DICTATION, seconds, usd: cost(h.online.perMinute), note: 'talking instead of typing'});
+        return send(res, 200, {text: h.text, ...(h.instead ? {note: h.instead} : {})});
+      } catch (e) { throw new HttpError((e as {code?: number}).code === 409 ? 409 : 500, (e as Error).message); }
     }
     return false;
   }},
 ];
+
+/** The ledger's name for talking: it belongs to no video. */
+const DICTATION = 'dictation';
+const channelAt = (id: string | null) => channels().find((c) => c.id === id) ?? channels()[0];
+/** The channel's own keys over the studio's. Without a channel (Settings, a new channel) the first one's count. */
+const keysFor = (id: string | null) => { const c = channelAt(id); return {...process.env, ...(c ? readEnvFile(c.root) : {})}; };
+const ledgerOf = (id: string | null) => { const c = channelAt(id); if (!c) return undefined; const ch = loadChannelAt(c.root); return {ch, file: join(c.root, ch.paths.ledger)}; };

@@ -44,6 +44,9 @@ export const server = createServer(async (req, res) => {
   }
 });
 
+// A recording of a few GB from a phone takes longer than the five minutes Node gives a request. The headers still have to come at once.
+server.requestTimeout = 0;
+
 server.on('listening', () => {
   const port = PROXY && process.env[PUBLIC_PORT_ENV] ? Number(process.env[PUBLIC_PORT_ENV]) : (server.address() as {port: number}).port;
   listensOn(port);

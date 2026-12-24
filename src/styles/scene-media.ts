@@ -35,6 +35,7 @@ export const SCENE_MEDIA: Record<string, SceneMedia> = {
   'sketch-note/*': {prop: 'hero', need: 'better', what: 'a cut-out photo of a drawing hand holding a marker'},
   'swiss-grid/grid-chapter': {prop: 'hero', need: 'better', what: 'a photo for the chapter, black and white'},
   'swiss-grid/big-number': {prop: 'hero', need: 'better', what: 'a photo of the thing counted'},
+  'night-glow/waves-paint': {prop: 'hero', need: 'better', what: 'a photo with one bright subject on a dark ground, square: it is drawn as 48 x 48 points of light'},
 };
 
 /** What a library scene (`<style>/<scene>`) needs, if anything: its own entry first, then its style's `*`. */

@@ -125,6 +125,7 @@ every rule.
 | `videos/<slug>/photos/**` | Artifact | photo | bytes in a blob + Blob META licence |
 | `videos/<slug>/visuals/**` | Artifact | style-frame | bytes in a blob |
 | `videos/<slug>/host/**` | local |  | the recording of the person on screen: large and personal, stays on the Mac |
+| `videos/<slug>/uploads/**` | local |  | files the owner attached in the chat: large and personal, stay on this computer |
 | `videos/<slug>/scenes/**` | local |  | derived: Remotion frames that vp explainer scenes renders from the scene code + shots.json + voice timings |
 | `videos/<slug>/voice/voice.mp3` | Artifact | voice | per language: lang set; bytes in a blob |
 | `videos/<slug>/voice/voice.json` | Artifact | voice-meta |  |
@@ -140,6 +141,10 @@ every rule.
 | `videos/<slug>/publish/youtube.json` | Publication |  | the upload record |
 | `videos/<slug>/publish/youtube-short-*` | Publication |  | kind short |
 | `videos/<slug>/shorts/cuts.json` | Artifact | short-cuts |  |
+| `videos/<slug>/shorts/posts.md` | Artifact | short-posts |  |
+| `videos/<slug>/shorts/*/voice.mp3` | Artifact | short-voice |  |
+| `videos/<slug>/shorts/*/voice.json` | Artifact | short-voice-meta |  |
+| `videos/<slug>/shorts/*/alignment.json` | Artifact | short-alignment |  |
 | `videos/<slug>/audit/loop.json` | Artifact | audit-loop |  |
 | `videos/<slug>/audit/**` | Artifact | audit | key = round + file; sheets in blobs |
 | `videos/<slug>/look/**` | Artifact | look-study | look trials: frames, demo clips, scripts |

@@ -6,20 +6,25 @@ import {listVideos, videoTitle} from '../../../src/studio/channels';
 import {clientFile, loadClient} from '../../../src/youtube/auth';
 import {at, files} from '../files';
 import {HttpError, readBody, send} from '../http';
-import {finishYoutubeLogin, startYoutubeLogin} from '../youtube-login';
+import {checkYoutubeAccount, finishYoutubeLogin, signOutYoutube, startYoutubeLogin} from '../youtube-login';
 import type {ChannelRequest, Route} from './table';
 
 export const channelYoutubeRoutes: Route<ChannelRequest>[] = [
-  {path: 'youtube-login', handle: async ({req, res, channel}) => {
+  {path: 'youtube-login', handle: async ({req, res, channel, ch}) => {
     // YouTube sign-in: Google's page opens in the browser of the studio computer (loopback redirect), so it starts from there.
     if (req.method === 'POST') {
       try { loadClient(); } catch { throw new HttpError(409, `no Google OAuth client yet: upload it in Settings, or save it as ${clientFile()}`); }
-      return send(res, 200, {url: startYoutubeLogin(channel)});
+      return send(res, 200, {url: startYoutubeLogin(channel, (await readBody(req)).change === true)});
     }
+    if (req.method === 'DELETE') { signOutYoutube(ch); return send(res, 200, {ok: true}); }
     return false;
   }},
   {path: 'youtube-finish', handle: async ({req, res}) => {
     if (req.method === 'POST') return send(res, 200, await finishYoutubeLogin(String((await readBody(req)).url ?? '')));
+    return false;
+  }},
+  {path: 'youtube-account', handle: async ({req, res, ch}) => {
+    if (req.method === 'GET') return send(res, 200, await checkYoutubeAccount(ch));
     return false;
   }},
   {path: 'youtube-client', handle: async ({req, res}) => {

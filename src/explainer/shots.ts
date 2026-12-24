@@ -2,7 +2,7 @@
  * The explainer's shot list, videos/<slug>/shots.json: one shot per script line, the picture that follows those exact
  * words, and what moves on it. Claude writes it (the owner picks one of three shot lists); `vp explainer voice` times
  * it, `vp explainer images` paints it, `vp explainer build` (cli/explainer/build.py) renders it. Browser-safe: zod only.
- * Coordinates are 0-1 of the frame; sizes are for a 1920-wide frame.
+ * Coordinates are 0-1 of the frame; sizes are for a 1920 x 1080 frame (1080 x 1920 for a Short).
  */
 import {mediaMet, sceneMedia} from '../styles/scene-media';
 import {fitProblems} from '../styles/scene-fit';
@@ -71,6 +71,9 @@ export const Shot = z.object({
       hero: z.string().optional(),
       /** Playback speed (0.5-1.5). Left out, vp explainer scenes sets the pace that fills the shot's line. */
       pace: z.number().min(0.25).max(2).optional(),
+      /** Seconds into the shot when each step of the scene lands (scenes that count or cut in steps read it), so it
+       *  waits for its spoken word. The scene then plays at its own speed. */
+      beats: z.array(z.number().min(0)).max(12).optional(),
       /** Who the style's drawn people are: 'everyday' or 'epic' (myth and legend). */
       cast: z.enum(['everyday', 'epic']).optional(),
     }).strict().optional(),
@@ -107,7 +110,10 @@ export type Shot = z.infer<typeof Shot>;
 
 export const ShotList = z.object({
   version: z.literal(1).default(1),
+  /** The frame. [1080, 1920] makes a tall video (a Short): the format's aspect says which. */
   size: z.tuple([z.number(), z.number()]).default([1920, 1080]),
+  /** A tall video draws the words being said on the picture; false leaves them out. */
+  captions: z.boolean().optional(),
   fps: z.number().int().min(12).max(60).default(30),
   /** Seconds after the last word. */
   tail: z.number().min(0).max(10).optional(),

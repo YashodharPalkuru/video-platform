@@ -1,6 +1,6 @@
 /** Every `vp explainer` command, in help order. A new one is a file in commands/ and an entry here. */
 import {audit} from './commands/audit';
-import {build, endCardOnly, previews, sheet, shorts} from './commands/build';
+import {build, endCardOnly, previews, sheet} from './commands/build';
 import {check, keep} from './commands/check';
 import {fit} from './commands/fit';
 import {host} from './commands/host';
@@ -8,6 +8,7 @@ import {image, images} from './commands/images';
 import {music} from './commands/music';
 import {opening} from './commands/opening';
 import {scenes} from './commands/scenes';
+import {shorts} from './commands/shorts';
 import {sing} from './commands/sing';
 import {status} from './commands/status';
 import {format, style} from './commands/style';

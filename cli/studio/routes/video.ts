@@ -1,16 +1,16 @@
 /** A video's page: the video, its panels, its set-up, done, dropped, archived. */
 import {platformLibrary} from '../../../src/library/library';
 import {setDone, setDropped} from '../../../src/series/series';
-import {CHOICE_KEYS, CHOICES, choicesFrom, choiceTitles} from '../../../src/templates/choices';
+import {CHOICE_KEYS, CHOICES, choicesFrom, choiceTitles, type Choices} from '../../../src/templates/choices';
 import {channelChoices} from '../../../src/templates/defaults';
-import {changeForVideo, switchTemplate, videoChoices} from '../../../src/templates/templates';
+import {changeForVideo, readTemplate, saveTemplate, switchTemplate, templateFromChoices, templateId, videoChoices, videoTemplate} from '../../../src/templates/templates';
 import {at, files} from '../files';
 import {HttpError, readBody, send} from '../http';
 import {QUIET, tools} from '../jobs';
 import {chat} from '../lead';
 import {panelAction, panelCtx, panelsFor, panelView} from '../panels';
 import {archiveJob} from '../storage';
-import {applyTemplate, settingUp} from '../templates';
+import {applyTemplate, checkChoices, settingUp} from '../templates';
 import {setupView, suggestSetup} from '../video-setup';
 import {videoSummary, videoView} from '../video';
 import {PLATFORM, SYNC, WS_DIR} from '../workspace';
@@ -38,6 +38,21 @@ export const videoRoutes: Route<VideoRequest>[] = [
     if (parts[6] === 'fit' && req.method === 'POST') {
       suggestSetup(c);
       return send(res, 200, setupView(c));
+    }
+    // Save a set-up as a template: known choices and a name, nothing else, so it works from a phone too.
+    if (parts[6] === 'template' && req.method === 'POST') {
+      const b = await readBody(req), title = typeof b.title === 'string' ? b.title.replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+      if (!title) throw new HttpError(400, 'give the template a name');
+      const base = typeof b.template === 'string' ? readTemplate(WS_DIR, b.template, PLATFORM) : undefined;
+      if (base === null) throw new HttpError(404, `no template ${b.template}`);
+      // The video's own changes win over the template it already follows, not over another one.
+      const vdir = at(root, files(root, ch, slug).dir), own = videoChoices(vdir, channelChoices(ch.explainer));
+      const start = base?.id === videoTemplate(vdir) ? {...base?.choices, ...own} : {...own, ...base?.choices};
+      const choices = {...start, ...choicesFrom(b.choices)} as Choices, named = choiceTitles(choices, platformLibrary(PLATFORM, root)), nameOf = (k: string) => named.find((x) => x.key === k)?.title;
+      const summary = [nameOf('format') && `Told as ${nameOf('format')}`, nameOf('style') && `drawn in ${nameOf('style')}`, base && `from ${base.title}`].filter(Boolean).join(', ') || 'Saved from a video';
+      const text = templateFromChoices({title, summary: `${summary}.`, choices, ...(base ? {base: base.text} : {})});
+      checkChoices(text);
+      return send(res, 200, saveTemplate(WS_DIR, templateId(WS_DIR, title, PLATFORM), text));
     }
     if (parts[6]) return false;
     if (req.method === 'GET') return send(res, 200, setupView(c));

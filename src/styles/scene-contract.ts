@@ -44,18 +44,24 @@ export const contractProblems = (scene: string, props: Record<string, unknown> |
   return out;
 };
 
-/** The pace that makes the scene fill `duration` seconds: its own length over the shot's, kept within PACE_MIN..PACE_MAX. */
-export const paceFor = (scene: string, duration: number): number | undefined => {
+/** The pace that makes the scene fill `duration` seconds: its own length over the shot's, kept within PACE_MIN..PACE_MAX.
+ *  With `beats` the shot says when each step lands, in real seconds, so the scene plays at its own speed. */
+export const paceFor = (scene: string, duration: number, beats?: number[]): number | undefined => {
   const c = SCENE_CONTRACT[scene];
   if (!c || c.song || !(duration > 0)) return undefined;
+  if (beats?.length) return 1;
   const k = c.seconds / duration;
   return Math.round(Math.min(PACE_MAX, Math.max(PACE_MIN, k)) * 1000) / 1000;
 };
 
 /** A line the scene can't fill even at its slowest (it freezes on its last frame) or plays too fast to read at its fastest. */
-export const lengthProblems = (scene: string, duration: number, pace?: number): string[] => {
+export const lengthProblems = (scene: string, duration: number, pace?: number, beats?: number[]): string[] => {
   const c = SCENE_CONTRACT[scene];
   if (!c || c.song || !(duration > 0)) return [];
+  if (beats?.length) {
+    const late = beats.filter((b) => b > duration - 0.5);
+    return late.length ? [`${scene} has a step at ${late[0]} s but the line is ${duration.toFixed(1)} s: move props.beats earlier, onto the words they belong to`] : [];
+  }
   const runs = (k: number) => c.seconds / k, d = duration.toFixed(1);
   if (pace) return runs(pace) + 0.5 < duration ? [`${scene} at pace ${pace} runs ${runs(pace).toFixed(1)} s but the line is ${d} s: it holds a still frame for ${(duration - runs(pace)).toFixed(1)} s`] : [];
   if (duration > runs(PACE_MIN) + 0.5) return [`${scene} runs ${c.seconds} s (at most ${runs(PACE_MIN).toFixed(1)} s slowed down) but the line is ${d} s: split the line over two shots or pick a longer scene`];

@@ -9,6 +9,7 @@
 import {inMagnitude, numbers, sameValue} from '../factcheck/extract';
 import type {Format} from '../styles/spec';
 import type {CheckResult} from './check';
+import {teluguSpelt} from './speech';
 import {scriptLanguage} from './timing';
 
 export type StoryContext = {
@@ -29,13 +30,13 @@ const WPM = 150;
 const STORY = {maxNumbers: 3, numbersPerMin: 2};
 /** Only the words said aloud: no headings, comments, tables or lines in brackets. */
 export const spoken = (text: string) => text.split('\n').filter((l) => !/^\s*(#|\||>|---)/.test(l)).join('\n').replace(/^\s*\[[^\]]*\]\s*$/gm, '').trim();
-const wordsOf = (t: string) => t.split(/\s+/).filter(Boolean);
-const bare = (t: string) => t.toLowerCase().match(/[\p{L}\p{M}\p{N}']+/gu) ?? [];
+export const wordsOf = (t: string) => t.split(/\s+/).filter(Boolean);
+export const bare = (t: string) => t.toLowerCase().match(/[\p{L}\p{M}\p{N}']+/gu) ?? [];
 const sentences = (t: string) => t.split(/(?<=[.!?।])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
-const clip = (t: string) => (t.length > 70 ? `${t.slice(0, 67)}...` : t);
+export const clip = (t: string) => (t.length > 70 ? `${t.slice(0, 67)}...` : t);
 const perMinute = (c: Pick<StoryContext, 'format'>) => (c.format ? (c.format.pace.wpm[0] + c.format.pace.wpm[1]) / 2 : WPM);
 /** The word lists below are English; a story in another script skips the checks that read them. */
-const english = (t: string) => !scriptLanguage(t);
+export const english = (t: string) => !scriptLanguage(t);
 
 const TURN = /\?|\b(but|yet|instead|except|however|until|unless|wrong|problem|catch|surprise|nobody|nothing|never|impossible|strange|still)\b/i;
 const HOUSEKEEPING = /\b(welcome(?: back)?|(?:hey|hi|hello)[, ]+(?:guys|everyone|everybody|friends|there)|in (?:this|today's) video|today,? (?:we|i)(?:'re|'ll| are| will|'m| am) (?:going|gonna|be|look|talk|explain|learn)|before we (?:start|begin|get started)|sponsor(?:ed)?|subscribe)\b/i;
@@ -74,6 +75,11 @@ export const STORY_CHECKS: StoryCheck[] = [
     return first && !start.includes(bare(first).join(' ')) ? {fix: [`the story does not open with the hook the owner picked: "${clip(first)}"`]} : {};
   }},
   {id: 'banned', run: ({text, banned}) => ({fix: banned.filter((b) => b.trim() && text.toLowerCase().includes(b.trim().toLowerCase())).map((b) => `the channel never says "${b}"`)})},
+  // Students say these words in English and read them in English letters; the voice says them right from those letters too.
+  {id: 'mixed-script', run: ({text}) => {
+    const w = teluguSpelt(text);
+    return w.length ? {fix: [`technical words in Telugu letters: write ${w.map((x) => `${x.said} as "${x.english}"`).join(', ')}`]} : {};
+  }},
   // Learn the pattern of an example video, never its words.
   {id: 'copied', run: ({text, examples}) => {
     const N = 8, mine = bare(text);
@@ -119,7 +125,7 @@ export const STORY_CHECKS: StoryCheck[] = [
 
 /** A hook is a story's first words: the checks that make sense on them, and its length. */
 export const HOOK_CHECKS: StoryCheck[] = [
-  ...STORY_CHECKS.filter((k) => ['opening', 'numbers', 'banned', 'copied'].includes(k.id)),
+  ...STORY_CHECKS.filter((k) => ['opening', 'numbers', 'banned', 'mixed-script', 'copied'].includes(k.id)),
   {id: 'hook-length', run: (c) => {
     const n = wordsOf(c.text).length, max = Math.round(perMinute(c) / 2);
     return english(c.text) && n > max ? {fix: [`${n} words: a hook is at most 30 seconds, about ${max} words`]} : {};

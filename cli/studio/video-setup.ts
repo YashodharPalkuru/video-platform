@@ -5,7 +5,7 @@ import {readTemplate, choiceSources, videoChoices, videoTemplate} from '../../sr
 import {channelChoices} from '../../src/templates/defaults';
 import {Fit, FIT_FILE} from '../../src/templates/fit';
 import type {Ctx} from '../studio-chat';
-import {at, files, readJson} from './files';
+import {at, files, mtime, readJson} from './files';
 import {FIT_LABEL, tools} from './jobs';
 import {settingUp} from './templates';
 import {PLATFORM, WS_DIR} from './workspace';
@@ -21,8 +21,9 @@ export const setupView = (c: Ctx): VideoSetup => {
 
 /** Work out what fits, in the background: the video never waits for it. */
 export const suggestSetup = (c: Ctx) => { if (!fitting(c)) tools.start({...c, label: FIT_LABEL, args: ['explainer', 'fit', c.slug]}); };
-/** The first suggestion read the topic only: once the story is written, look again, unless the pictures are being made. */
-export const suggestAfterStory = (c: Ctx) => {
-  const f = files(c.root, c.ch, c.slug);
-  if (readFitFile(c)?.from === 'topic' && existsSync(at(c.root, f.story)) && !existsSync(at(c.root, f.shots))) suggestSetup(c);
+/** Look again when there is more to read, unless the pictures are being made: a topic, where there was only a wish for ideas; the story, where there was only a topic. */
+export const suggestAgain = (c: Ctx) => {
+  const f = files(c.root, c.ch, c.slug), fit = readFitFile(c);
+  if (fit?.from !== 'topic' || existsSync(at(c.root, f.shots))) return;
+  if (existsSync(at(c.root, f.story)) || (fit.open && mtime(at(c.root, f.brief)) > Date.parse(fit.at))) suggestSetup(c);
 };

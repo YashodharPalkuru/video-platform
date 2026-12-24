@@ -1,5 +1,6 @@
 /** The ElevenLabs voice. */
 import type {Alignment} from '../../src/explainer/timing';
+import {unreadable} from '../../src/explainer/speech';
 import {voiceCredits} from '../../src/ledger/paid';
 import {appendCostEntry} from '../../src/ledger/store';
 import {die} from './command';
@@ -12,7 +13,8 @@ function cost(c: VideoContext, kind: 'voice' | 'audition', chars: number, voice:
 /** Paid text to speech with word timings; the charge is written to the ledger before anything after it can fail. */
 export async function tts(c: VideoContext, text: string, voice: string, kind: 'voice' | 'audition'): Promise<{audio_base64: string; alignment: Alignment}> {
   const key = process.env.ELEVENLABS_API_KEY || die('no ELEVENLABS_API_KEY: add it in the studio (Settings, Accounts and keys) or the channel .env');
-  const {model, lang: vlang} = c.voiceModel();
+  const {model, lang: vlang} = c.voiceModel(text), no = unreadable(text, model);
+  if (no) die(`not started, nothing was charged: ${no}`);
   const body = model.startsWith('eleven_multilingual_v2') || !vlang ? {text, model_id: model} : {text, model_id: model, language_code: vlang};
   const r = await fetch(`${process.env.ELEVENLABS_API_BASE ?? 'https://api.elevenlabs.io'}/v1/text-to-speech/${encodeURIComponent(voice)}/with-timestamps?output_format=mp3_44100_128`, {
     method: 'POST', headers: {'xi-api-key': key, 'content-type': 'application/json'}, body: JSON.stringify(body)});

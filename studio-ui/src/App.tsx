@@ -12,6 +12,7 @@ import {Video} from './views/Video';
 import {Settings} from './views/settings/Settings';
 import {YouTubePage} from './views/YouTube';
 import {NewChannel} from './views/NewChannel';
+import {Bell} from './parts/Notify';
 import {VideoList} from './parts/VideoList';
 import {Templates} from './views/Templates';
 import {LibraryPage} from './views/Library';
@@ -177,6 +178,7 @@ export function App() {
               return busy.length ? <a className="pill-btn busy" href={href({channel: busy[0].c, slug: busy[0].v.slug})} title={busy.map((b) => `${b.v.job ?? 'Working'}: ${b.v.title}`).join('\n')}>
                 <span className="dot live" /><span className="lbl">{busy[0].v.job ?? 'Working'}{busy.length > 1 ? ` +${busy.length - 1}` : ''}</span></a> : null;
             })()}
+            <Bell channel={chId} />
             <button className="round more" onClick={openPower} aria-expanded={!!power} aria-haspopup="menu" aria-label="Studio: theme, restart or stop" title="Theme, restart or stop the studio"><Icon name="power" size={18} /></button>
             {power ? (
               <div className="menu power-menu" role="menu" onKeyDown={(e) => e.key === 'Escape' && setPower(null)}>
