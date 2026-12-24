@@ -351,6 +351,33 @@ test('on a phone the steps are one button: it opens the list, and a step opens f
   await p.close();
 });
 
+test('on a phone long file names in the chat never widen the page: the header and the sheets stay on screen', async () => {
+  // A phone grows the page to its widest line (isMobile), which used to push the header and every sheet off the screen.
+  mkdirSync(join(root, 'out/studio/chat'), {recursive: true}); mkdirSync(join(root, 'videos/lamp'), {recursive: true});
+  writeFileSync(join(root, 'videos/lamp/brief.md'), '# Why a lamp glows\n');
+  const at = new Date().toISOString(), long = 'videos/lamp/shots/'.repeat(8);
+  writeFileSync(join(root, 'out/studio/chat/lamp.json'), JSON.stringify({version: 2, slug: 'lamp', messages: Array.from({length: 30}, (_, i) => (i % 2
+    ? {id: `s-${i}`, role: 'studio', status: 'done', at, text: `Could not read ${long}`}
+    : {id: `c-${i}`, role: 'claude', status: 'done', at, text: `Look at \`${long}\`\n\n| File | Note |\n|---|---|\n| \`${long}\` | x |`}))}));
+  const context = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}), p = await context.newPage();
+  p.on('pageerror', (e) => errors.push(`long names: ${e.message}`));
+  await p.goto(`${base}/#/chan/lamp`);
+  await p.locator('.studio-note').first().waitFor();
+  const fits = async (what, sel) => {
+    const [w, box] = await p.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [innerWidth, [r.left, r.top, r.right, r.bottom]]; }, sel);
+    assert.equal(w, 390, `${what}: the page grew to ${w} px`);
+    assert.ok(box[0] >= 0 && box[1] >= 0 && box[2] <= 391 && box[3] <= 845, `${what} is off the screen: ${box}`);
+  };
+  await p.evaluate(() => scrollTo(0, 900));
+  await fits('the header', '.top');
+  await p.getByRole('button', {name: 'More for this video'}).tap();
+  await fits('the menu', '.menu-pop');
+  await p.keyboard.press('Escape');
+  await p.getByRole('button', {name: /^Step \d+ of \d+/}).tap();
+  await fits('the steps', '.rail.open');
+  await context.close();
+});
+
 test('the bell lists what waits; a push shows a notification; on a phone too', async () => {
   // A chat that waits for a pick: the bell counts it on every page.
   mkdirSync(join(root, 'out/studio/chat'), {recursive: true}); mkdirSync(join(root, 'videos/bridge'), {recursive: true});
