@@ -195,10 +195,10 @@
     "poster": "previews/title-assembly.jpg"
   },
   "review": {
-    "score": 7.9,
+    "score": 8,
     "areas": {
       "finish": 8,
-      "hero": 7.5,
+      "hero": 8,
       "composition": 8,
       "type": 8,
       "colour": 8,
@@ -206,14 +206,15 @@
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-23",
+    "at": "2026-12-24",
     "notes": [
       "Kit 0.18.0: cut paper with torn edges, a running agent with a red scarf: word-skyline (THE VAULT as buildings), shape-rhyme-run, stop-time, title-assembly.",
       "title-assembly opens on an empty frame for about 1 s; the agent is a stiff cut-out with little pose change while running.",
       "design-studio #146: title-assembly lands its first word by 1 s (ground pieces snap in a quarter beat apart). Motion 7 to 7.5. Still: the running agent is a stiff cut-out.",
       "design-studio #261 (kit 0.22.46): the dossier takes the subject's photo, printed in the file's two inks with a paper clip, in place of the blank silhouette; scene-media asks for it (vp #345). Clip re-rendered with a photo. Hero 7 to 7.5. Still: the running agent is a stiff cut-out.",
-      "design-studio #263 (kit 0.22.47): the agent runs on a keyed eight-pose cycle (contact, down, push, toe-off, a flight with the heel kicked high, recovery, passing, reach) with arms against the legs and a body drop, instead of a sine swing with two knee angles. Four clips re-rendered. Motion 7.5 to 8. Still: the figure is one flat cut-out shape."
+      "design-studio #263 (kit 0.22.47): the agent runs on a keyed eight-pose cycle (contact, down, push, toe-off, a flight with the heel kicked high, recovery, passing, reach) with arms against the legs and a body drop, instead of a sine swing with two knee angles. Four clips re-rendered. Motion 7.5 to 8. Still: the figure is one flat cut-out shape.",
+      "design-studio #286 (kit 0.23.3): the agent reads as a trench-coat agent, not a blank shape: collar, lapel, belt and buckle and the coat front cut into the paper like the knees and hat band, and a back skirt that flaps with the run cycle. With the subject photo in the dossier (#261) and the keyed run (#263). Four clips re-rendered. Hero 7.5 to 8."
     ]
   },
-  "status": "draft"
+  "status": "ready"
 }

@@ -18,7 +18,7 @@ In an empty folder, `vp studio` opens on a **New channel** page; the first chann
 - **Videos** (home): every video of the channel, in groups: Your turn, In progress, Finished, Dropped. With many videos,
   a search box and a series filter.
 - **Ideas**: what the daily scout proposes. Start a video from one, talk it through, save it or drop it.
-- **New video**: say what it should explain (type or talk), check the name, start. Nothing about the look is asked here.
+- **New video**: say what it should explain (type or talk, attach files), check the name, start. Nothing about the look is asked here.
 - **A video**: the step rail on the left, the chat in the middle, **Running for you** on the right.
   - **Set-up**, on top of the rail: what this video is made with (template, format, styles, host, voice, music) and who
     decided each part: its template, the channel (Settings › Video defaults), the platform, or you. A change stays in
@@ -32,6 +32,9 @@ In an empty folder, `vp studio` opens on a **New channel** page; the first chann
   - Running for you: what Claude is doing now, the tools the studio runs for you (full voice, builds, uploads) with
     their last log lines and a Stop button, the video with **Comment at this moment** (your next message starts
     with that time, e.g. `[at 0:42] slower here`), the contact sheet, and Draft / Build / Cut Shorts buttons.
+  - While something runs, the chat says what Claude does now, for how long and what waits behind it. Jobs show above
+    the message box with how far they are and Stop. A message sent meanwhile says if Claude has read it. An answer
+    ends with how long it took and Copy; a stopped one has **Go on**.
 - **Library**: templates, formats, styles, hosts and voices.
 - **YouTube**: what to do now, the numbers, schedule, uploads, playlists and comments.
 - **Settings**: first the channel's (profile, video defaults, instructions, models, spending limits, lessons and
@@ -155,6 +158,24 @@ description and recent titles as `style/youtube-channel.md`. Every video reads t
 line in CLAUDE.md), and **Rewrite with Claude** folds the brief, the guides and the YouTube notes into the instructions
 for you to read and save. The same from a terminal: `vp style add <link|file>`, `vp style measure <file>` (the deep measures alone), `vp style youtube`, `vp style list`.
 
+## Files in the chat
+
+Attach with the clip button, drag files in, or paste them. Up to 10 on a message, 4 GB each.
+
+| Kind | Types | What Claude does with it |
+|---|---|---|
+| Video | mp4, mov, m4v, webm, mkv | looks at frames; a person reading the script becomes the host, a person singing a singing lesson (when the platform has it) |
+| Sound | mp3, wav, m4a, aac, ogg, opus, flac | writes down the words, or uses it the way you ask |
+| Picture | png, jpg, webp, gif | looks at it |
+| Document | pdf, docx, txt, md, csv, tsv, srt, json | reads it |
+
+A file uploads as soon as it is picked and waits in `out/studio/uploads/` until the message goes. Then it moves to
+`videos/<slug>/uploads/`. It stays on the studio computer: git ignores the folder and the store and its backup skip it, so
+**keep your own copy**. A file never sent is removed after two days. Closing the browser stops an upload that is not done.
+The code is `src/studio/uploads.ts` (server) and `studio-ui/src/parts/uploads.tsx`.
+
+A long paste becomes a text file. What you typed and did not send is kept in this browser.
+
 ## Talking instead of typing
 
 The message box works like ChatGPT's. When it is empty, its one main button is the mic. Tap it and talk: a timer and
@@ -163,8 +184,8 @@ a wave that follows your voice show it is recording, and the only buttons are **
 edit first.
 
 The speech-to-text is our own, not the browser's: the browser only records the mic, and the studio computer turns the
-recording into text with OpenAI's Whisper model (large-v3-turbo) running in whisper.cpp. No audio goes to Google or
-Apple. One-time setup on the studio computer (Settings › This computer lists it as "Dictation"):
+recording into text with OpenAI's Whisper model (large-v3-turbo) running in whisper.cpp. Your voice stays on that
+computer unless you choose an online one below. One-time setup on the studio computer (Settings › This computer lists it as "Dictation"):
 
 ```
 brew install whisper-cpp      # Windows: whisper.cpp release zip, whisper-cli.exe on PATH
@@ -175,6 +196,18 @@ vp dictation test clip.m4a    # optional: transcribe a file the way the studio d
 Recording needs a secure page (https, or the studio computer itself). Over the plain-http Wi-Fi link the mic explains
 how to use the phone keyboard's mic instead; through Tailscale (`--remote`, https) it works. The language (English,
 Hindi, Telugu, or detect) is set in Settings › Phones and talking.
+
+The same page chooses what writes the text, for the whole studio:
+
+| Choice | Price | Needs |
+|---|---|---|
+| Whisper turbo (default), large, small | free, on the studio computer | a download, one button |
+| ElevenLabs Scribe | $0.20 an hour | the channel's ElevenLabs key |
+| OpenAI Transcribe | $0.0045 a minute | ChatGPT set to an API key |
+
+An online one gets the finished recording once; the words shown while you talk still come from this computer. It counts
+in the ledger (`dictation`) and stops at the channel's spending limit. When it fails, Whisper here writes the text and
+the studio says so. To add another: an entry in `ENGINES` in `src/studio/dictation-engines.ts`.
 
 ## Module panels
 

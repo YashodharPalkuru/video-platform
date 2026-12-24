@@ -5,8 +5,10 @@ import {join} from 'node:path';
 import {previewFile, VOICE_ID} from '../../../src/engine/voice-library';
 import {createSeries, episodesOf, listSeries, nextEpisode} from '../../../src/series/series';
 import {safePath} from '../../../src/studio/channels';
+import {forget, receive} from '../../../src/studio/uploads';
 import {HttpError, readBody, send, serveFile} from '../http';
 import {tools} from '../jobs';
+import {uploadsDir} from '../message';
 import {panelAction, panelCtx, panelsFor, panelView} from '../panels';
 import {CHANNEL_JOBS, PLATFORM} from '../workspace';
 import type {ChannelRequest, Route} from './table';
@@ -18,6 +20,16 @@ export const channelRoutes: Route<ChannelRequest>[] = [
       if (!file) throw new HttpError(403, 'path outside the channel or hidden');
       return serveFile(req, res, file);
     }
+    return false;
+  }},
+  {path: 'uploads', handle: async ({req, res, url, parts, root, ch}) => {
+    // A file for the next message (raw body; ?name=song.mp4): it waits here until the message is sent.
+    if (!parts[4] && req.method === 'PUT') {
+      const n = Number(req.headers['content-length']);
+      try { return send(res, 200, await receive(uploadsDir(root, ch), url.searchParams.get('name') ?? '', req, Number.isFinite(n) && n > 0 ? n : undefined)); }
+      catch (e) { const code = (e as {code?: unknown}).code; throw new HttpError(typeof code === 'number' ? code : 500, (e as Error).message); }
+    }
+    if (parts[4] && req.method === 'DELETE') { forget(uploadsDir(root, ch), parts[4]); return send(res, 200, {ok: true}); }
     return false;
   }},
   {path: 'jobs', handle: async ({req, res, parts, channel, root, ch}) => {

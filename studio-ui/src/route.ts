@@ -13,7 +13,7 @@ const MOVED: Record<string, (b?: string) => Route> = {
   _analytics: (channel) => ({page: 'youtube', slug: 'dashboard', channel}),
   _new: () => ({page: 'new-channel'}),
 };
-const parse = (): Route => {
+export const readRoute = (): Route => {
   const [a, b, c, d] = location.hash.replace(/^#\/?/, '').split('/').map((x) => decodeURIComponent(x) || undefined);
   if (!a?.startsWith('_')) return {channel: a, slug: b};
   // #/_templates, #/_templates/<id>, #/_templates/_new, #/_templates/_from/<channel>/<video>
@@ -40,7 +40,7 @@ const path = (r: Route): (string | undefined)[] => {
 export const href = (r: Route) => '#/' + path(r).filter(Boolean).map((x) => encodeURIComponent(x!)).join('/');
 export const go = (r: Route) => { if (location.hash !== href(r)) location.hash = href(r); };
 export const useRoute = () => {
-  const [r, set] = useState(parse);
-  useEffect(() => { const on = () => set(parse()); addEventListener('hashchange', on); return () => removeEventListener('hashchange', on); }, []);
+  const [r, set] = useState(readRoute);
+  useEffect(() => { const on = () => set(readRoute()); addEventListener('hashchange', on); return () => removeEventListener('hashchange', on); }, []);
   return r;
 };

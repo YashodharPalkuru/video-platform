@@ -14,6 +14,7 @@ import {Composer} from '../parts/Composer';
 import {useLibrary} from '../parts/Decides';
 import {agentOf, leadNote, MODEL_OPTIONS, modelLabel} from '../parts/models';
 import {PageHead} from '../parts/Page';
+import {useUploads} from '../parts/uploads';
 import {go, href} from '../route';
 
 const STARTERS = ['How does a dam hold back a lake?', "Why don't skyscrapers snap in the wind?", 'How does a submarine sink on purpose?'];
@@ -34,6 +35,7 @@ export function NewVideo({channel, idea}: {channel: string; idea?: string}) {
   const [lead, setLead] = useState('');
   const [pending, setPending] = useState<Pending | null>(null);
   const [starting, setStarting] = useState(false);
+  const uploads = useUploads(channel, '_new');
   useEffect(() => {
     title('New video');
     api.settings(channel).then(setSettings, () => setSettings(null));
@@ -73,7 +75,8 @@ export function NewVideo({channel, idea}: {channel: string; idea?: string}) {
     setStarting(true);
     try {
       const n = pending.name;
-      const r = await api.newVideo(channel, pending.text, notes.trim() || undefined, {title: n.title.trim(), slug: n.slug.trim(), ...(n.series ? {series: n.series, episode: n.episode} : {}), ...(last ? {template: last} : {}), ...(pending.idea ? {idea: pending.idea} : {}), ...(lead ? {lead} : {})});
+      const r = await api.newVideo(channel, pending.text, notes.trim() || undefined, {title: n.title.trim(), slug: n.slug.trim(), ...(n.series ? {series: n.series, episode: n.episode} : {}), ...(last ? {template: last} : {}), ...(pending.idea ? {idea: pending.idea} : {}), ...(lead ? {lead} : {}), ...(uploads.ids.length ? {files: uploads.ids} : {})});
+      uploads.sent();
       if (r.warning) toast(r.warning, true);
       reload();
       go({channel, slug: r.slug});
@@ -113,6 +116,7 @@ export function NewVideo({channel, idea}: {channel: string; idea?: string}) {
                 onChange={(e) => setPending({...pending, slugEdited: true, name: {...pending.name!, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-')}})} />
             </div>
             {pending.name.series ? <span className="muted">Episode {pending.name.episode} of {seriesOf(pending.name)?.title ?? pending.name.series}</span> : null}
+            {uploads.ids.length ? <span className="muted">With {uploads.items.filter((x) => x.up).map((x) => x.name).join(', ')}</span> : null}
             {!pending.name.fromClaude ? <span className="muted">The lead could not name it, so the name comes from your words. Edit it if you like.</span> : null}
             <div className="row">
               <button className="btn inv" disabled={starting || !pending.name.title.trim() || !/^[a-z0-9][a-z0-9-]*$/.test(pending.name.slug)} onClick={() => void start()}>{starting ? 'Starting…' : 'Start the video'}</button>
@@ -121,7 +125,7 @@ export function NewVideo({channel, idea}: {channel: string; idea?: string}) {
           </>)}
         </section>
       ) : (<>
-        <Composer placeholder="Why don't jet engine turbine blades melt?" onSend={(t) => propose(t)} autoFocus value={text} onValue={setText} />
+        <Composer placeholder="Why don't jet engine turbine blades melt?" onSend={(t) => propose(t)} autoFocus value={text} onValue={setText} uploads={uploads} needsWords />
         {text ? null : <div className="sugg">{STARTERS.map((s) => <button key={s} onClick={() => setText(s)}>{s}</button>)}</div>}
       </>)}
       <section className="new-opts" aria-label="Options">

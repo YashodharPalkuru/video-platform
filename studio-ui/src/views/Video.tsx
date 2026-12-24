@@ -10,6 +10,8 @@ import {YouTubeCard, YouTubeSheet} from '../parts/YouTubeVideo';
 import {api} from '../api';
 import {errText, useStudio} from '../App';
 import {Composer, modelName} from '../parts/Composer';
+import {NowBar, Worked, Working} from '../parts/Progress';
+import {Files, useUploads} from '../parts/uploads';
 import {agentOf} from '../parts/models';
 import {InboxCards, useInbox} from '../parts/Inbox';
 import {Markdown} from '../parts/Markdown';
@@ -26,6 +28,8 @@ import {choiceTitles} from '../../../src/templates/choices';
 import {ShotStylePicks} from '../parts/StylePicks';
 import type {PanelRef} from '../../../src/studio/api-types';
 
+/** The lead as the owner knows it. */
+const leadName = (lead = 'account') => ({claude: 'Claude', codex: 'ChatGPT', agy: 'Gemini', gemini: 'Gemini'})[agentOf(lead) as string] ?? 'The lead';
 /** Block paths are relative to the video folder; the file API wants them relative to the channel. */
 const inFolder = (folder: string, p: string) => {
   const out: string[] = [];
@@ -41,7 +45,11 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
   const [settings, setSettings] = useState<ChannelSettings | null>(null);
   const [about, setAbout] = useState<string | undefined>();
   const [zoom, setZoom] = useState<string | null>(null);
-  const [draft, setDraft] = useState('');
+  // Words not sent yet are kept in this browser, so leaving the page does not lose them.
+  const draftKey = `studio.draft.${channel}/${slug}`;
+  const [draft, setDraft] = useState(() => { try { return localStorage.getItem(draftKey) ?? ''; } catch { return ''; } });
+  useEffect(() => { try { if (draft) localStorage.setItem(draftKey, draft); else localStorage.removeItem(draftKey); } catch { /* private mode */ } }, [draft, draftKey]);
+  const uploads = useUploads(channel, slug);
   const [board, setBoard] = useState(false);
   const [sheet, setSheet] = useState<PanelRef | null>(null);
   const [sel, setSel] = useState<string | null>(null);
@@ -74,23 +82,26 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
     if (matchMedia('(min-width: 1600px)').matches && v.chat.messages.length <= 4 && v.steps.every((x) => x.id === 'topic' || x.state !== 'done' || x.skip)) setSel('setup');
   }, [v, setup.s]);
   const end = useRef<HTMLDivElement>(null);
-  const seen = useRef(0);
   const load = useCallback(() => api.video(channel, slug).then((x) => { setV(x); setErr(null); title(x.title); }, (e) => setErr(errText(e))), [channel, slug, title]);
   useEffect(() => { void load(); api.settings(channel).then(setSettings, () => {}); }, [load, channel]);
   const live = !!v && (v.busy || v.jobs.some((j) => j.status === 'running' || j.status === 'queued'));
   useEffect(() => { const t = setInterval(load, live ? 1500 : 6000); return () => clearInterval(t); }, [load, live]);
-  useEffect(() => { const n = v?.chat.messages.length ?? 0; if (n > seen.current) { end.current?.scrollIntoView({behavior: seen.current ? 'smooth' : 'auto', block: 'end'}); seen.current = n; } }, [v?.chat.messages.length]);
-  // Opening a video lands on the latest card: pictures and cards load after the first scroll and push it down.
+  // The chat stays on its last line while the owner is there: new messages, and pictures and cards that load later.
+  // While they read further up it leaves them alone, and a button leads back.
+  const [atEnd, setAtEnd] = useState(true), stay = useRef(true), msgs = useRef<HTMLDivElement>(null), bottom = useRef<HTMLDivElement>(null);
+  // Above the message box, which covers the foot of the page.
+  const toEnd = (behavior: ScrollBehavior = 'auto') => { const e = end.current; if (!e) return; e.style.scrollMarginBottom = `${bottom.current?.offsetHeight ?? 0}px`; e.scrollIntoView({behavior, block: 'end'}); };
   const loaded = !!v;
   useEffect(() => {
-    if (!loaded) return;
-    let moved = false;
-    const stop = () => { moved = true; };
-    const on = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
-    on.forEach((e) => addEventListener(e, stop, {passive: true, once: true}));
-    const ts = [300, 900, 2000].map((ms) => setTimeout(() => { if (!moved) end.current?.scrollIntoView({behavior: 'auto', block: 'end'}); }, ms));
-    return () => { ts.forEach(clearTimeout); on.forEach((e) => removeEventListener(e, stop)); };
-  }, [loaded, slug]);
+    if (!loaded || !end.current || !msgs.current) return;
+    const grew = new ResizeObserver(() => { if (stay.current) toEnd(); });
+    grew.observe(msgs.current);
+    if (bottom.current) grew.observe(bottom.current);
+    // Under the message box does not count as seen.
+    const seen = new IntersectionObserver(([e]) => { stay.current = e.isIntersecting; setAtEnd(e.isIntersecting); }, {rootMargin: '0px 0px -90px 0px'});
+    seen.observe(end.current);
+    return () => { grew.disconnect(); seen.disconnect(); };
+  }, [loaded]);
   useEffect(() => () => title(undefined), [title]);
   useEffect(() => watchVideo(channel, slug, reload), [channel, slug, reload]);
   // What this video's lead is asking for (and what no single video asked for), read again when its work starts or ends.
@@ -102,10 +113,11 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
   const file = (p: string) => api.file(channel, inFolder(v.files.folder, p), v.updated);
   const act = async (f: () => Promise<unknown>) => { try { await f(); await load(); reload(); } catch (e) { toast(errText(e), true); await load(); } };
   // A refused message stays in the box (the composer puts it back when this throws).
-  const send = async (text: string) => { try { await api.chat(channel, slug, text, about); setAbout(undefined); await load(); reload(); } catch (e) { toast(errText(e), true); throw e; } };
+  const send = async (text: string) => { try { stay.current = true; await api.chat(channel, slug, text, about, uploads.ids); uploads.sent(); setAbout(undefined); await load(); reload(); } catch (e) { toast(errText(e), true); throw e; } };
   const lastClaude = [...v.chat.messages].reverse().find((m) => m.role === 'claude');
   // This video's lead (kept once it started), else the channel's for a video not started yet.
   const lead = v.chat.lead ?? settings?.models.chat ?? 'account';
+  const who = leadName(lead), thinking = v.busy && lastClaude?.status === 'thinking' ? lastClaude : undefined;
   const waitingStep = lastClaude?.status === 'done' ? lastClaude.blocks?.find((b) => b.kind === 'pick' && !b.picked) : undefined;
   const waits = (id: string) => waitingStep?.kind === 'pick' && (waitingStep.step ?? id) === id;
   const lastRound = v.chat.messages.map((m) => !!m.round).lastIndexOf(true);
@@ -160,9 +172,11 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
           <div className="dropped-bar"><span>Dropped {new Date(v.dropped.at).toLocaleDateString()}{v.dropped.reason ? `: ${v.dropped.reason}` : ''}. It is hidden from Home and the library.</span>
             <button className="btn sm" onClick={() => void act(() => api.drop(channel, slug, false))}>Restore</button></div>
         ) : null}
-        <div className="msgs" aria-live="polite">
+        <div className="msgs" aria-live="polite" ref={msgs}>
           {v.chat.messages.length === 0 ? <div className="claude muted">{next ? `Next: ${next}. Say "go on" and I start there, or say what to change.` : done ? 'All steps are done. Say what to change.' : "Say what this video should explain and I'll start."}</div> : null}
-          {v.chat.messages.map((m, k) => <Message key={m.id} m={m} v={v} file={file} zoom={setZoom} busy={v.busy} replaced={k < lastRound}
+          {v.chat.messages.map((m, k) => <Message key={m.id} m={m} v={v} file={file} zoom={setZoom} busy={v.busy} replaced={k < lastRound} who={who} step={nowAt?.name} last={m === lastClaude}
+            onGoOn={() => void act(() => api.chat(channel, slug, 'Go on.'))}
+            onEdit={() => void act(async () => { await api.dropQueued(channel, slug, m.id); setDraft((d) => [m.text, d].filter(Boolean).join('\n\n')); if (m.about) setAbout(m.about); document.getElementById('msg')?.focus(); })}
             onPick={(i, o) => act(() => api.pick(channel, slug, m.id, i, o.id))}
             onTakeOver={(lead) => act(() => api.takeOver(channel, slug, m.id, lead))}
             onRetry={(id) => act(() => api.retryJob(channel, id))}
@@ -170,14 +184,16 @@ export function Video({channel, slug}: {channel: string; slug: string}) {
             onPublish={(i, body) => act(async () => { await api.publish(channel, slug, {message: m.id, block: i, ...body}); toast('Uploading privately to YouTube'); })} />)}
           <div ref={end} />
         </div>
-        <div className="bottom">
+        <div className="bottom" ref={bottom}>
+          {atEnd ? null : <button className="to-end" onClick={() => toEnd('smooth')}><Icon name="down" size={16} />Latest</button>}
+          <NowBar jobs={v.jobs} lead={thinking && !atEnd ? {who, m: thinking} : undefined} onLead={() => toEnd('smooth')} onStop={(id) => void act(() => api.stopJob(id))} />
           {asks.length ? <div className="asks"><InboxCards channel={channel} items={asks} onChange={(b) => { if (b) inbox.setBox(b); else inbox.load(); void load(); }} /></div> : null}
           {(() => { const im = v.steps.find((x) => x.id === 'images'); return im?.state === 'now' && /review them/.test(im.detail ?? '') ? (
             <div className="board-cta"><span>The images are ready. Look through them shot by shot before the build.</span>
               <button className="btn inv sm" onClick={() => setBoard(true)}>Review the images</button></div>) : null; })()}
           {shotsMade || sel === 'setup' || waitingStep ? null : <FitStrip slug={slug} setup={setup} onOpen={() => setSel('setup')} />}
-          <Composer placeholder={v.busy ? (agentOf(lead) === 'claude' ? 'Claude is working. Your message joins its answer…' : `${modelName(lead)} is working. Your message waits, and goes when it finishes…`) : 'Message, or say what to change…'} onSend={send} busy={v.busy}
-            onStop={() => void act(() => api.stop(channel, slug))} model={modelName(lead)} about={about} onClearAbout={() => setAbout(undefined)} value={draft} onValue={setDraft} />
+          <Composer placeholder={v.busy ? (agentOf(lead) === 'claude' ? 'Add to this answer…' : `Goes when ${who} is done…`) : 'Message, or say what to change…'} onSend={send} busy={v.busy}
+            onStop={() => void act(() => api.stop(channel, slug))} model={modelName(lead)} about={about} onClearAbout={() => setAbout(undefined)} value={draft} onValue={setDraft} uploads={uploads} />
         </div>
       </main>
 
@@ -209,34 +225,39 @@ function TakeOver({m, v, busy, onTakeOver}: {m: ChatMessage; v: VideoView; busy:
   return <div className="take-over">{m.limit.others.map((o) => <button key={o.lead} className="btn sm" disabled={busy} onClick={() => onTakeOver(o.lead)}>Carry on with {o.label}</button>)}</div>;
 }
 
-function Message({m, v, file, zoom, busy, onPick, onPublish, onRetry, onTakeOver, onQueued, replaced}: {m: ChatMessage; onTakeOver: (lead: string) => void; v: VideoView; file: (p: string) => string; zoom: (u: string) => void; busy: boolean; onRetry: (job: string) => void; onQueued: (id: string, how: 'send' | 'drop') => void; replaced?: boolean;
+function Message({m, v, file, zoom, busy, onPick, onPublish, onRetry, onTakeOver, onQueued, replaced, who, step, last, onGoOn, onEdit}: {m: ChatMessage; who: string; step?: string; last: boolean; onGoOn: () => void; onEdit: () => void; onTakeOver: (lead: string) => void; v: VideoView; file: (p: string) => string; zoom: (u: string) => void; busy: boolean; onRetry: (job: string) => void; onQueued: (id: string, how: 'send' | 'drop') => void; replaced?: boolean;
   onPick: (block: number, o: PickOption) => void; onPublish: (block: number, b: {title: string; description: string; tags: string[]; thumbnail?: string; schedule?: string; playlist?: string}) => void}) {
   const retry = m.job && v.jobs.some((j) => j.id === m.job && j.retry)
     ? <button className="btn sm" style={{marginLeft: 8}} onClick={() => onRetry(m.job!)}>Retry</button> : null;
   if (m.round) return <div className="round-divider" role="separator"><span className="mono">{m.text}</span></div>;
+  // Not the page's own file address: that changes with every update and would restart a player.
+  const {channel} = useRoute();
+  const files = m.files?.length ? <Files files={m.files} src={(p) => api.file(channel!, inFolder(v.files.folder, p))} zoom={zoom} /> : null;
   const job = m.role === 'claude' ? undefined : jobNote(m.text);
   const note = job ? <JobNote {...job} /> : null;
   if (m.role === 'you' && m.queued) return (
-    <div className="you queued">{m.about ? <span className="at">{m.about}</span> : null}{note ?? m.text}
-      <div className="q-row"><span className="mono sm">{busy ? 'Queued · goes when the lead finishes' : 'Waiting · not sent yet'}</span>
+    <div className="you queued">{files}{m.about ? <span className="at">{m.about}</span> : null}{note ?? m.text}
+      <div className="q-row"><span className="mono sm">{busy ? `Waiting: goes when ${who} is done` : 'Not sent yet'}</span>
         <button className="btn sm" onClick={() => onQueued(m.id, 'send')}>Send now</button>
+        {note || files ? null : <button className="btn sm ghost" onClick={onEdit}>Edit</button>}
         <button className="btn sm ghost" onClick={() => onQueued(m.id, 'drop')}>Remove</button></div>
     </div>
   );
   if (note) return <div className={`studio-note${replaced ? ' replaced' : ''}`}><span className="dot" />{note}{retry}</div>;
   const pick = pickNote(m.text);
   if (m.role === 'you' && pick) return <div className={`you${replaced ? ' replaced' : ''}`}><JobNote {...pick} /></div>;
-  if (m.role === 'you') return <div className={`you${replaced ? ' replaced' : ''}`}>{m.about ? <span className="at">{m.about}</span> : null}{m.text}{m.added ? <span className="mono sm added">Added while the lead worked</span> : null}{retry ? <div style={{marginTop: 8}}>{retry}</div> : null}</div>;
+  if (m.role === 'you') return <div className={`you${replaced ? ' replaced' : ''}`}>{files}{m.about ? <span className="at">{m.about}</span> : null}{m.text}{m.added ? <span className="mono sm added">{m.taken ? `${who} read this while working` : busy ? `Sent. ${who} reads it after the current action` : 'Added while the lead worked'}</span> : null}{retry ? <div style={{marginTop: 8}}>{retry}</div> : null}</div>;
   const offer = <TakeOver m={m} v={v} busy={busy} onTakeOver={onTakeOver} />;
   if (m.role === 'studio') return <div className="studio-note"><span className="dot" />{m.text}{retry}{m.limit ? offer : null}</div>;
   return (
     <div className={`claude${replaced ? ' replaced' : ''}`}>
       {m.text ? <div className="md"><Markdown text={m.text} /></div> : null}
-      {m.status === 'thinking' ? <Working m={m} /> : null}
-      {m.limit ? offer : m.status === 'failed' ? <div className="failed">This answer stopped. Send a message to carry on.</div> : null}
+      {m.status === 'thinking' ? <Working m={m} who={who} step={step} waiting={v.chat.messages.filter((x) => x.queued).length} /> : null}
+      {m.limit ? offer : m.status === 'failed' ? <div className="failed">This answer stopped.{last && !busy ? <button className="btn sm" onClick={onGoOn}>Go on</button> : null}</div> : null}
       {m.billed && m.costUsd !== undefined ? <div className={`mono sm billed${m.costUsd >= 1 ? ' high' : ''}`}>${m.costUsd.toFixed(2)} on your Claude API key{m.costUsd >= 1 ? ' · a costly answer: long chats reread the whole video each time' : ''}</div> : null}
       {m.blocks?.map((b, i) => <Block key={i} b={b} i={i} v={v} file={file} zoom={zoom} busy={busy} onPick={onPick} onPublish={onPublish}
         replaced={replaced} stale={b.kind === 'pick' && !!b.step && v.chat.messages.slice(v.chat.messages.indexOf(m) + 1).some((x) => x.blocks?.some((y) => y.kind === 'pick' && y.step === b.step))} />)}
+      {m.status === 'thinking' ? null : <Worked m={m} />}
     </div>
   );
 }
@@ -249,8 +270,9 @@ function Block({b, i, v, file, zoom, busy, onPick, onPublish, stale: newer, repl
     const j = v.jobs.find((x) => x.id === b.job);
     // Once it ended, its report below ("Done: …") says so; an old job is no longer in the list at all.
     if (b.job && !b.error && (!j || (j.status !== 'running' && j.status !== 'queued'))) return null;
-    return <div className="studio-note run-note"><span className={`dot${j?.status === 'running' || j?.status === 'queued' ? ' live' : ''}`} />
-      {b.error ? `Could not start ${b.tool}: ${b.error}` : j ? `${j.label} · ${STATUS[j.status]}${j.status === 'running' ? ' · under Running for you' : ''}` : `Starting ${b.tool}…`}</div>;
+    // While it runs, the line above the message box shows it.
+    if (j) return null;
+    return <div className="studio-note run-note"><span className="dot" />{b.error ? `Could not start ${b.tool}: ${b.error}` : `Starting ${b.tool}…`}</div>;
   }
   if (b.kind === 'publish') return <Publish b={b} file={file} hasVideo={!!v.files.video} blocked={v.uploadBlocked} onSend={(x) => onPublish(i, x)} />;
   if (b.kind === 'shorts') return <ShortsCard v={v} ids={b.ids} stale={!!(newer || replaced)} />;
@@ -518,8 +540,8 @@ function VideoActions({v, channel, slug, act, comment, zoom, openPanel, openStep
   const live = v.jobs.filter((j) => j.status === 'running' || j.status === 'queued');
   const failed = v.jobs.filter((j) => j.status === 'failed' && j.retry);
   const costs = v.panels?.find((p) => p.id === 'ledger' || /cost/i.test(p.title));
-  const leadName = {claude: 'Claude', codex: 'ChatGPT', agy: 'Gemini', gemini: 'Gemini'}[agentOf(v.chat.lead ?? 'account') as string] ?? 'The lead';
-  const runLabel = live.length ? `${live[0].label}${live.length > 1 ? ` +${live.length - 1}` : ''}` : thinking ? leadName : failed.length ? `${failed.length} failed` : 'Activity';
+  const who = leadName(v.chat.lead);
+  const runLabel = live.length ? `${live[0].label}${live.length > 1 ? ` +${live.length - 1}` : ''}` : thinking ? who : failed.length ? `${failed.length} failed` : 'Activity';
   if (!slot) return null;
   return createPortal(<>
     {movie ? <button className={`pill-btn watch-btn${open === 'watch' ? ' on' : ''}`} onClick={() => setOpen(open === 'watch' ? null : 'watch')} aria-label="Watch the video"><Icon name="play" size={12} /><span className="lbl">Watch</span></button> : null}
@@ -530,7 +552,7 @@ function VideoActions({v, channel, slug, act, comment, zoom, openPanel, openStep
     {open === 'run' ? (
       <div className="pop run-pop" role="dialog" aria-label="Running and recent">
         <span className="mono">Running and recent</span>
-        {thinking ? <div className="job"><div className="h"><b>{leadName}</b><span className="s"><span className="dot live" /><span className="mono sm">Working</span></span></div><span className="muted" style={{fontSize: 12}}>{thinking.progress ?? 'Thinking…'}</span></div> : null}
+        {thinking ? <div className="job"><div className="h"><b>{who}</b><span className="s"><span className="dot live" /><span className="mono sm">Working</span></span></div><span className="muted" style={{fontSize: 12}}>{thinking.progress ?? 'Thinking…'}</span></div> : null}
         {v.jobs.slice(0, 6).map((j) => <JobBox key={j.id} j={j} channel={channel} act={act} />)}
         {!thinking && !v.jobs.length ? <span className="muted" style={{fontSize: 13}}>Nothing running. Paid steps and uploads only run when you click.</span> : null}
       </div>) : null}
@@ -685,18 +707,5 @@ function StepPanel({v, channel, slug, step, file, zoom, onClose, onKeep, onRedo,
         ) : <button className="btn" onClick={() => setAsk(true)}>Redo this step</button>) : null}
       </>)}
     </aside>
-  );
-}
-
-/** What Claude is doing now, one line; "Details" opens every step with the command or file behind it, and closes again. */
-function Working({m}: {m: ChatMessage}) {
-  const [open, setOpen] = useState(false);
-  const log: {say: string; cmd?: string}[] = m.log ?? (m.trail ?? []).map((say) => ({say}));
-  return (
-    <div className="working">
-      <div className="now"><span className="dot live" /><span className="now-t">{m.progress ?? 'Thinking…'}</span>
-        {log.length ? <button className="btn sm ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide details' : `Details · ${log.length}`}</button> : null}</div>
-      {open ? <ol className="steps-log">{log.map((x, i) => <li key={i}><span>{x.say}</span>{x.cmd ? <code>{x.cmd}</code> : null}</li>)}</ol> : null}
-    </div>
   );
 }

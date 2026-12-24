@@ -33,6 +33,7 @@ Adding a tool: add its row here and a line in the skill step that uses it. Chann
 | Narrator voices | `vp voices` | video-explainer 6 | channel.yaml voices |
 | Image makers and quotas (ChatGPT via codex, Gemini via agy) | `explainer.images` · `vp explainer image` | video-explainer 7 and 9, video-media 4 | channel.yaml `explainer.images`; playbook/visuals.md |
 | Real media with licences | `vp media search` · `vp media get` · `vp media credits` | video-media 2 | playbook/visuals.md (allowed sources, real people) |
+| The owner's own files from the chat | `videos/<slug>/uploads/` | video-explainer (Files) | owner attached them |
 | Local transcription (whisper.cpp) | `vp dictation setup` | video-media 4 | none |
 | Motion check on a render (motion_bench, camera motion counted) | `vp qa` | video-explainer 11, video-publish (checklist), video-performance 5 | channel.yaml standard |
 | Motion review | `vp watch` | video-explainer 12, video-performance 5 | none |
