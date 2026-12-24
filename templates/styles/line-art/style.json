@@ -201,18 +201,19 @@
     "areas": {
       "finish": 7.5,
       "hero": 8,
-      "composition": 7.5,
+      "composition": 8,
       "type": 7.5,
       "colour": 8,
       "motion": 8
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-24",
+    "at": "2026-12-25",
     "notes": [
       "Kit 0.18.0: white draw-on lines on near-black with one red accent: draw-on (hand pump), you-dot (rain to tap), pair-compare (Charminar vs Qutub Minar), counter-land (Great Banyan).",
       "Fixed (design-studio #144): the black is now a board with a soft lift and fine grain; draw-on fills the frame and HANDLE sits under the handle, clear of its leader. Finish 7 to 7.5, composition 7 to 7.5. Still: type 7 (mono labels only).",
-      "Re-review 24 Dec against the current frames and scene lint: all four scenes are clean in plain, long-Latin and Telugu stress (no cut, overlap or small text), and each frame has a clear type ladder (title, mono labels, one big figure in counter-land and pair-compare). Type 7 to 7.5. Still under 8: finish 7.5 (plain boards, the RAIN leader runs through its cloud), composition 7.5 (you-dot spreads thin across the width; RESERVOIR leader is long), type 7.5 (every label is the same mono weight; no second voice)."
+      "Re-review 24 Dec against the current frames and scene lint: all four scenes are clean in plain, long-Latin and Telugu stress (no cut, overlap or small text), and each frame has a clear type ladder (title, mono labels, one big figure in counter-land and pair-compare). Type 7 to 7.5. Still under 8: finish 7.5 (plain boards, the RAIN leader runs through its cloud), composition 7.5 (you-dot spreads thin across the width; RESERVOIR leader is long), type 7.5 (every label is the same mono weight; no second voice).",
+      "design-studio #328 (kit 0.24.5): you-dot names all four stops by 4 s (OVERHEAD TANK was still wiping and TAP absent at the held frame); the RAIN leader stops at the cloud's edge instead of running through it; RESERVOIR sits under the ground line with a short leader, matching TAP, so the frame is balanced top and bottom. Clip re-rendered. Composition 7.5 to 8. Still: finish 7.5 (plain boards), type 7.5 (one mono voice)."
     ]
   },
   "status": "draft"
