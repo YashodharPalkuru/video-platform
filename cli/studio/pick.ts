@@ -15,6 +15,7 @@ import {at, DRAFT_VOICE, files, readJson} from './files';
 import {HttpError} from './http';
 import {tools} from './jobs';
 import {chat} from './lead';
+import {suggestSetup} from './video-setup';
 
 /** Say a cap at the click, before the pick is recorded or a job starts (the command checks again). */
 export const withinCaps = (c: Ctx, what: string, credits: number, slug = c.slug) => {
@@ -80,6 +81,8 @@ export const pick = (c: Ctx, msgId: string, blockIndex: number, optionId: string
   }
   mkdirSync(dirname(picksF), {recursive: true});
   writeJson(picksF, picks);
+  // What the video is about is known now: suggest the templates, formats and styles that suit it.
+  if (step === 'topic') try { suggestSetup(c); } catch { /* only a suggestion */ }
   addChoice(at(c.root, f.dir), choiceOf(b, o.id, new Date().toISOString()));
   chat.patch(c, msgId, (x) => { const bb = x.blocks?.[blockIndex]; if (bb?.kind === 'pick') bb.picked = o.id; });
   syncChoices(at(c.root, f.dir), chat.get(c)); // cards answered in words since the last pick

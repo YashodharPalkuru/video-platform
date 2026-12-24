@@ -37,7 +37,7 @@ const titleOf = (lib: LibraryView, k: ChoiceKey, id: string) => (k === 'format' 
 /** The template the suggestion names, when the video does not follow it already. */
 const otherTemplate = (s: VideoSetup) => (s.fit?.template && s.fit.template.id !== s.template?.id ? s.fit.template : undefined);
 
-export function SetupPanel({channel, slug, setup, shotsMade, onClose, onSaved}: {channel: string; slug: string; setup: SetupState; shotsMade: boolean; onClose: () => void; onSaved: () => void}) {
+export function SetupPanel({channel, slug, setup, shotsMade, onLibrary, onClose, onSaved}: {onLibrary: () => void; channel: string; slug: string; setup: SetupState; shotsMade: boolean; onClose: () => void; onSaved: () => void}) {
   const {toast} = useStudio();
   const {s, lib} = setup;
   const [templates, setTemplates] = useState<TemplateSummary[]>([]);
@@ -68,6 +68,7 @@ export function SetupPanel({channel, slug, setup, shotsMade, onClose, onSaved}: 
     };
     return (<>
       <p className="muted su-about">What this video is made with. A change here stays in this video. The <a href={href({page: 'settings', section: 'defaults', channel})}>channel's defaults</a> are for new ones.</p>
+      <button className="btn su-library" onClick={onLibrary}><Icon name="play" size={14} /> Choose from the library, with previews</button>
       {s.settingUp ? <div className="job running-now" role="status"><span className="dot live" /> <b>Setting up your last change</b></div> : null}
       <section className="job su-fitbox" aria-label="What fits this story">
         <div className="h"><b>What fits this story</b>{s.fitting ? <span className="s"><span className="dot live" /><span className="mono sm">Looking</span></span> : <button className="btn sm ghost" onClick={() => void again()}>Suggest again</button>}</div>
@@ -96,16 +97,30 @@ export function SetupPanel({channel, slug, setup, shotsMade, onClose, onSaved}: 
 }
 
 const SEEN = (slug: string) => `vp-studio-fit-${slug}`;
-/** Above the message box: one line when something fits the story better than what the video has. Closing it keeps it closed until the next suggestion. */
-export function FitStrip({slug, setup: {s, lib}, onOpen}: {slug: string; setup: SetupState; onOpen: () => void}) {
-  const [seen, setSeen] = useState(() => { try { return localStorage.getItem(SEEN(slug)); } catch { return null; } });
-  if (!s?.fit || !lib || s.settingUp || s.fitting || seen === s.fit.at) return null;
+const seenAt = (slug: string) => { try { return localStorage.getItem(SEEN(slug)); } catch { return null; } };
+const markSeen = (slug: string, at: string) => { try { localStorage.setItem(SEEN(slug), at); } catch { /* private mode */ } };
+
+/**
+ * Whether the library opens by itself: once for a video, when its topic is known and what suits it has been worked out,
+ * before a story exists and before the owner changed anything. `hold`: something else has the owner's attention.
+ */
+export const useLibraryOnce = (slug: string, {s}: SetupState, early: boolean, hold: boolean, open: () => void) => {
+  const fit = s?.fit, ready = early && !hold && !!fit && fit.from === 'topic' && !fit.open && !s!.fitting && !Object.values(s!.from).includes('you');
+  useEffect(() => { if (!ready || seenAt(slug)) return; markSeen(slug, fit!.at); open(); }, [ready, slug]); // eslint-disable-line react-hooks/exhaustive-deps
+};
+
+/** Above the message box: one line when something suits the video better than what it has, or while that is worked out. Closing it keeps it closed until the next suggestion. */
+export function FitStrip({slug, setup: {s, lib}, early, onOpen}: {slug: string; setup: SetupState; early: boolean; onOpen: () => void}) {
+  const [seen, setSeen] = useState(() => seenAt(slug));
+  if (!s || !lib || s.settingUp) return null;
+  if (s.fitting) return early && !s.fit ? <div className="fit-strip"><span><span className="dot live" /> Finding the templates, styles and formats that suit this topic.</span><span className="row"><button className="btn sm" onClick={onOpen}>Look through the library</button></span></div> : null;
+  if (!s.fit || s.fit.open || seen === s.fit.at || seenAt(slug) === s.fit.at) return null;
   const template = otherTemplate(s), better = fitChanges(s.fit, s.choices);
   if (!template && !better.length) return null;
-  const close = () => { try { localStorage.setItem(SEEN(slug), s.fit!.at); } catch { /* private mode */ } setSeen(s.fit!.at); };
+  const close = () => { markSeen(slug, s.fit!.at); setSeen(s.fit!.at); };
   const first = template ?? better[0];
   return (
     <div className="fit-strip"><span>{template ? 'A template fits this story. ' : `${titleOf(lib, better[0].key, better[0].id)} may fit this story better. `}<span className="muted">{first.why}</span></span>
-      <span className="row"><button className="btn sm" onClick={() => { close(); onOpen(); }}>See the set-up</button><button className="round ghost sm" aria-label="Hide this suggestion" onClick={close}><Icon name="x" size={16} /></button></span></div>
+      <span className="row"><button className="btn sm" onClick={() => { close(); onOpen(); }}>See what fits</button><button className="round ghost sm" aria-label="Hide this suggestion" onClick={close}><Icon name="x" size={16} /></button></span></div>
   );
 }

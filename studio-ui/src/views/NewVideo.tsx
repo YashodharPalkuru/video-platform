@@ -144,7 +144,7 @@ export function NewVideo({channel, idea}: {channel: string; idea?: string}) {
         </div>
         <div className="kv"><span className="two">Made with<span className="muted">{with_ ? `${template ? `${template.title} template: ` : ''}${with_.join(', ')}` : 'Reading the channel…'}</span></span>
           <a href={href({page: 'settings', section: 'defaults', channel})}>Change the defaults</a></div>
-        <p className="muted">Inside the video I suggest the template and style that fit its story. You can change any of it there.</p>
+        <p className="muted">Inside the video I open the library on the templates, styles and formats that suit it, with previews to pick from.</p>
         <details>
           <summary>More options</summary>
           <div className="kv"><label className="two" htmlFor="lead">Lead<span className="muted">{leadNote(leads) || 'Who makes this video with you, kept once it starts'}</span></label>

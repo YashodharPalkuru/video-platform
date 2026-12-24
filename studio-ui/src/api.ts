@@ -1,7 +1,7 @@
 /** Typed client for the vp studio server (cli/studio/). Every write sends x-vp-studio, which the server requires. */
 import type {PanelView} from '../../src/studio/extension';
 import type {Idea, ScoutRun} from '../../src/ideas/ideas';
-import type {AiKeyInfo, DictationEngine, Upload, ImagesBoard, SeriesSummary, StorageInfo, StyleDetail, StyleSuggestions, ShotStyles, StyleSummary, Template, FormatCard, LibraryView, VideoSetup, TemplateSummary, VideoName} from '../../src/studio/api-types';
+import type {AiKeyInfo, DictationEngine, Upload, ImagesBoard, SeriesSummary, StorageInfo, StyleDetail, StyleSuggestions, ShotStyles, StyleSummary, Template, FormatCard, LibraryView, VideoSetup, Shelf, TemplateSummary, VideoName} from '../../src/studio/api-types';
 import type {YouTubeAccount, ChannelDraft, PanelRef, Analytics, ChannelProfile, ChannelSettings, InboxView, LessonLevel, QualityCheck, ChatState, KeyStatus, Models, NewChannel, RemoteInfo, SetupInfo, StepDetail, ToolJob, VideoView, WorkspaceInfo, StudioInfo, NotifyView} from '../../src/studio/api-types';
 
 import type {LiveVideo, ReleaseRow, Thread, TodoItem, Chapter, VideoEdits, Reach, ToDo, ToDoSection, Suggestions, Suggestion} from '../../src/youtube/manage';
@@ -63,6 +63,10 @@ export const api = {
   videoSetup: (ch: string, slug: string) => call<VideoSetup>('GET', `${v(ch, slug)}/setup`),
   /** What this video is made with: single choices (null = ask me), or another template (null = none). */
   changeSetup: (ch: string, slug: string, change: {choices?: Record<string, string | null>; template?: string | null}) => call<VideoSetup>('PUT', `${v(ch, slug)}/setup`, change),
+  /** Save a set-up as a template: `template` = the one it started from, `choices` = what is different. */
+  saveSetup: (ch: string, slug: string, o: {title: string; template?: string; choices?: Record<string, string>}) => call<TemplateSummary>('POST', `${v(ch, slug)}/setup/template`, o),
+  /** Every template, format and style with clips to watch. */
+  shelf: () => call<Shelf>('GET', '/api/library/shelf'),
   suggestSetup: (ch: string, slug: string) => call<VideoSetup>('POST', `${v(ch, slug)}/setup/fit`, {}),
   templates: () => call<{templates: TemplateSummary[]}>('GET', '/api/templates'),
   template: (id: string) => call<Template>('GET', `/api/templates/${encodeURIComponent(id)}`),

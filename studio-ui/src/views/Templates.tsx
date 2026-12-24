@@ -78,7 +78,7 @@ type Mode = 'talk' | 'example' | 'video';
 type Msg = {role: 'you' | 'claude'; text: string};
 
 /** The three ways to a template; each ends in the same editor, where the owner reviews and saves. */
-function NewTemplate({from, example, channel, onSaved}: {from?: {channel: string; slug: string}; example?: {channel: string; style: string}; channel?: string; onSaved: (t: Template) => void}) {
+export function NewTemplate({from, example, channel, onSaved, bare}: {/** Inside another page: no head of its own. */ bare?: boolean; from?: {channel: string; slug: string}; example?: {channel: string; style: string}; channel?: string; onSaved: (t: Template) => void}) {
   const {toast, ws} = useStudio();
   const [mode, setMode] = useState<Mode>(from ? 'video' : example ? 'example' : 'talk');
   const [text, setText] = useState<string | null>(null);
@@ -95,8 +95,8 @@ function NewTemplate({from, example, channel, onSaved}: {from?: {channel: string
   useEffect(() => { if (from) void draftVideo(from); else if (example) void draftExample(example); }, [from?.channel, from?.slug, example?.channel, example?.style]);
   const save = async () => { setBusy('Saving…'); try { onSaved(await api.newTemplate(text!, source)); toast('Template saved'); } catch (e) { toast(errText(e), true); } finally { setBusy(null); } };
   return (<>
-    <a className="back" href={href({page: 'templates'})}>← All templates</a>
-    <PageHead title="New template" about="Three ways to one; you read it and save it at the end." />
+    {bare ? null : <><a className="back" href={href({page: 'templates'})}>← All templates</a>
+    <PageHead title="New template" about="Three ways to one; you read it and save it at the end." /></>}
     <div className="panel">
       {text === null ? (<>
         <div className="tpl-modes" role="tablist">

@@ -2,6 +2,7 @@
 import {existsSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {formatCards, libraryVoices, platformLibrary} from '../../../src/library/library';
+import {shelf} from '../../../src/library/shelf';
 import {bibleFile, readVideoSeries} from '../../../src/series/series';
 import {videoTitle} from '../../../src/studio/channels';
 import {claudeOnce} from '../../../src/studio/onboard';
@@ -19,6 +20,8 @@ export const templatesRoutes: Route<Request>[] = [
   {path: 'library', handle: async ({req, res, url, parts}) => {
     // The libraries a template picks from; with a channel, its own voices come first.
     if (parts[2] === 'formats' && req.method === 'GET') return send(res, 200, {formats: formatCards(PLATFORM)});
+    // The same libraries with clips to watch: the picker inside a video.
+    if (parts[2] === 'shelf' && req.method === 'GET') return send(res, 200, shelf(WS_DIR, PLATFORM));
     if (!parts[2] && req.method === 'GET') {
       const c = url.searchParams.get('channel');
       const {root, ch} = c ? channelById(c) : {root: WS_DIR, ch: {}};
@@ -84,7 +87,7 @@ export const templatesRoutes: Route<Request>[] = [
       if (!text) throw new HttpError(400, 'the template is empty');
       checkChoices(text);
       const title = text.match(/^title:\s*(.+)$/m)?.[1]?.replace(/^["']|["']$/g, '') ?? text.match(/^#\s+(.+)$/m)?.[1] ?? 'Template';
-      const nid = templateId(WS_DIR, title);
+      const nid = templateId(WS_DIR, title, PLATFORM);
       saveTemplate(WS_DIR, nid, text);
       if (b.video && typeof b.video === 'object') { const v = b.video as {channel?: string; slug?: string}; try { const {root, ch} = channelById(String(v.channel)); if (SLUG.test(String(v.slug))) copyPreviews(WS_DIR, nid, join(root, ch.paths.videos, String(v.slug))); } catch { /* no previews */ } }
       return send(res, 200, readTemplate(WS_DIR, nid));

@@ -24,6 +24,9 @@ In an empty folder, `vp studio` opens on a **New channel** page; the first chann
     decided each part: its template, the channel (Settings › Video defaults), the platform, or you. A change stays in
     this video. The studio also reads the topic, and the story once it is written, and suggests the template, format,
     style and host that fit it, each with a reason (`vp explainer fit <slug>`, `fit.json`). It never changes one by itself.
+    Once the topic is known the **library** opens on those suggestions, once per video: templates, styles and formats, each
+    playing a short preview. Select, then **Use for this video**; or save what you selected as a template there. The lead
+    does not wait for it. A new folder in `templates/` shows up there by itself (`src/library/shelf.ts`).
   - The rail is read from the files (a step is done when its file exists), so it is true after a restart and for a
     video Claude made outside the app. "You pick" steps stop for you; "Auto" steps Claude does alone. A red dot marks
     the step waiting for you; clicking a step scrolls to its cards.

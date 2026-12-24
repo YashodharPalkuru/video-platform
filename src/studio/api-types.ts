@@ -239,6 +239,15 @@ export type LibraryVoice = {id: string; name: string; from: 'narrator' | 'channe
 export type FormatCard = {id: string; title: string; summary: string; length: [number, number]; wpm: [number, number]; sections: {name: string; share: number}[]};
 /** What a template can pick from (GET /api/library, /api/channels/<id>/library adds the channel's voices). */
 export type LibraryView = Library & {voices: LibraryVoice[]};
+/** A short clip in a style's folder (api.styleFile); `says`: the part of the story it stands for. */
+export type Clip = {video: string; poster: string; says?: string};
+/** An entry of the picker inside a video: its clips play one after the other, all from the style in `shownIn`. */
+export type ShelfItem = {id: string; title: string; summary: string; shownIn?: string; clips: Clip[]};
+/** The library with previews (GET /api/library/shelf). `pictures`: a template's own, for one that names no style. */
+export type Shelf = {
+  templates: (ShelfItem & {choices: Choices; own?: boolean; pictures: string[]})[];
+  formats: (ShelfItem & {length: [number, number]; tall: boolean})[];
+  styles: (ShelfItem & {bestFor: string[]; images: boolean})[]};
 export type Template = TemplateSummary & {text: string};
 /** Styles (platform library, templates/styles/<id>/): the studio's Styles gallery. Read-only. */
 export type StyleSummary = {id: string; title: string; summary: string; family?: string; bestFor: string[]; needs: string[]; uses: ('video' | 'scene' | 'title')[];
