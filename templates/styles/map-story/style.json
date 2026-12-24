@@ -213,11 +213,12 @@
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-21",
+    "at": "2026-12-24",
     "notes": [
       "Kit 0.17.0: real relief (NOAA/USGS) in all four signatures: orbit-dive from globe to strait, line-ignites traces a fault valley, cut-open sections the strait, pillars stand population on the map.",
       "pillars end: the Victoria number sits on its block and its label is half covered; orbit-dive holds a blurred mid-zoom for about 1 s.",
-      "design-studio #145: pillar numbers clear each box top, names clear its front edge, both stroked; Victoria no longer meets the credit. Composition and type 7 to 7.5. Still: orbit-dive mid-zoom softness."
+      "design-studio #145: pillar numbers clear each box top, names clear its front edge, both stroked; Victoria no longer meets the credit. Composition and type 7 to 7.5. Still: orbit-dive mid-zoom softness.",
+      "Re-review 24 Dec against the current frames. design-studio #312 (kit 0.23.15): route-draw city names sit on a paper halo, so the route and state lines no longer run through Bengaluru, Delhi or Hyderabad. Clip re-rendered. Scores hold (type stays 7.5): the relief credit lines are 25 px in four scenes and a long orbit-dive title shrinks to 24 px. Hero 7: cut-open and line-ignites carry no subject or caption."
     ]
   },
   "status": "draft"
