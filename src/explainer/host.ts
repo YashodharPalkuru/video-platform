@@ -19,14 +19,18 @@ export const LAYOUTS = {
   hidden: 'only the voice: the picture needs the whole frame',
   front: 'the host cut out of their background, standing on the right in front of the picture',
   close: 'the same, nearer: a held note, the point that matters most',
+  centre: 'the same, smaller, in the middle at the bottom: the picture goes on above and beside them',
+  window: 'a round window where the picture keeps a place for it (`window` in host.json)',
   panel: 'a panel on the right, over the picture: for a picture that keeps that part free',
 } as const;
 export type Layout = keyof typeof LAYOUTS;
 export const LAYOUT_IDS = Object.keys(LAYOUTS) as [Layout, ...Layout[]];
 /** Layouts that show the host without their background: a recording is cut out first (host-cut-out.ts). */
-export const CUT_OUT: readonly Layout[] = ['front', 'close'];
+export const CUT_OUT: readonly Layout[] = ['front', 'close', 'centre'];
 /** Layouts that cover the picture's right third: a scene that can, moves its subject left. */
-export const ON_THE_RIGHT: readonly Layout[] = [...CUT_OUT, 'panel'];
+export const ON_THE_RIGHT: readonly Layout[] = ['front', 'close', 'panel'];
+/** The host covers the picture's right side in this layout: the right-hand ones, and a large window placed there. */
+export const besideHost = (h: {window?: {x: number; size: number}}, l: Layout) => ON_THE_RIGHT.includes(l) || (l === 'window' && !!h.window && h.window.size >= 0.25 && h.window.x - h.window.size / 2 > 0.5);
 export const CORNERS = ['bottom-right', 'bottom-left', 'top-right', 'top-left'] as const;
 
 /** Kinds of host. `drawn`: the engine has a picture for it. */
@@ -91,6 +95,8 @@ export const Host = z.object({
   corner: z.enum(CORNERS).default('bottom-right'),
   /** The round window's width, as a share of the frame's width. */
   size: z.number().min(0.1).max(0.35).default(0.17),
+  /** Layout `window`: its middle and its width, as shares of the frame (size: of its width). */
+  window: z.object({x: z.number().min(0).max(1), y: z.number().min(0).max(1), size: z.number().min(0.08).max(0.5)}).strict().optional(),
   /** Where the face is in the host's frame (0-1) and how tight the round window crops it (1 = the full height). */
   face: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]).default([0.5, 0.4]),
   zoom: z.number().min(1).max(4).default(1.6),

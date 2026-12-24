@@ -1,0 +1,161 @@
+{
+  "id": "paper-steps",
+  "title": "Paper Steps",
+  "summary": "For children and common mistakes: the notes are paper steps, and a parrot lands where the voice lands.",
+  "render": "scenes",
+  "skip": [
+    "look",
+    "images"
+  ],
+  "scenes": true,
+  "essence": "Cut-paper steps, each as high as its note, on a paper morning. A parrot hops from step to step and lands exactly where the voice lands: on the step when the note is right, below or above it when it is not, with the gap drawn.",
+  "fonts": {
+    "display": {
+      "latin": "Tiro Telugu",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Ramabhadra"
+    },
+    "text": {
+      "latin": "Tiro Telugu",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Ramabhadra"
+    }
+  },
+  "palette": {
+    "ground": "#fbe6c0",
+    "ground2": "#c8687a",
+    "ink": "#fff8ea",
+    "fill": "#f2a02e",
+    "mute": "#ec9378",
+    "accent": "#d0200f"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {
+      "move": "locked",
+      "how": "The steps stand from the first frame, so the way up is seen before the parrot comes"
+    },
+    "focus": {
+      "move": "push",
+      "how": "5% closer in 0.7 s on the wrong note, so the gap is the only thing to look at"
+    },
+    "reveal": {
+      "move": "locked",
+      "how": "The parrot, 1.7 times its size, stands on one big step while flowers open round it"
+    },
+    "context": {
+      "move": "locked",
+      "how": "New steps rise in 0.4 s when a part uses higher notes"
+    },
+    "cause": {
+      "move": "locked",
+      "how": "The parrot lands 0.16 s after it leaves, on the start of the note, so the voice is seen to move it"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "Two dashed lines: where the note belongs and where it was sung, with the gap between them"
+    },
+    "count": {
+      "move": "locked",
+      "how": "One step for one note of the line, at most 8"
+    },
+    "punchline": {
+      "move": "locked",
+      "how": "Flowers open round the parrot on the right note"
+    },
+    "breath": {
+      "move": "locked",
+      "how": "The parrot stands and the paper waits, up to 1 s"
+    },
+    "section": {
+      "move": "locked",
+      "how": "The parrot flies off to the right and comes back from the left for the next part"
+    }
+  },
+  "feel": {
+    "ease": "overshoot",
+    "maxSpeed": 0.6,
+    "hold": 1,
+    "zoom": "eased",
+    "minLine": 5,
+    "notes": "Paper has weight: steps dip by 10 px when landed on and shake for 0.6 s when missed. The parrot is quick; everything else is still."
+  },
+  "transitions": [
+    {
+      "id": "fly-off",
+      "how": "The parrot leaves to the right and flies in again from the left, in the rest between two parts"
+    },
+    {
+      "id": "ticket-flips",
+      "how": "The ticket pops in 0.35 s with what this part is: listen, too low, right"
+    }
+  ],
+  "sound": {
+    "sfx": "None: the voice is the lesson",
+    "instruments": "None added: the difference between the two notes has to be heard clearly",
+    "ambience": "Real silence where the singer rests; the voice is levelled to about -14 LUFS"
+  },
+  "variation": [
+    "which note goes wrong, and whether it is too low or too high",
+    "the number of steps, 2 to 8, and their colours",
+    "the parts: a wrong try, the right way, the whole line",
+    "one big step for a long note"
+  ],
+  "pitfalls": [
+    "Making fun of the learner: the parrot looks puzzled, never foolish, and the teacher sings the mistake",
+    "A mistake smaller than a third of a semitone: it cannot be seen, and hardly heard",
+    "More than 8 notes: steps get too narrow for their letters"
+  ],
+  "uses": [
+    "video"
+  ],
+  "bridges": [],
+  "signatures": [
+    {
+      "id": "climb",
+      "fits": "a short line, sung right or wrong",
+      "intents": [
+        "establish",
+        "focus",
+        "context",
+        "cause",
+        "compare",
+        "count",
+        "section"
+      ],
+      "how": "The parrot leaves 0.16 s before each note and lands on it at the height it was sung; a missed step shakes and the gap is drawn in 0.3 s; a long right note opens ten flowers"
+    },
+    {
+      "id": "landing",
+      "fits": "one note held for two seconds or more",
+      "intents": [
+        "breath",
+        "reveal",
+        "punchline"
+      ],
+      "how": "The parrot lands on a 700 px step in 0.4 s and new flowers open every 1.1 s for as long as the note is held"
+    }
+  ],
+  "family": "where",
+  "bestFor": [
+    "children",
+    "one common mistake and how to put it right",
+    "short lessons cut for Shorts"
+  ],
+  "needs": [
+    "mood",
+    "signal"
+  ],
+  "library": {
+    "style": "paper-steps",
+    "scenes": [
+      "climb",
+      "landing"
+    ]
+  },
+  "preview": {
+    "video": "previews/climb.mp4",
+    "poster": "previews/climb.jpg"
+  },
+  "status": "draft"
+}

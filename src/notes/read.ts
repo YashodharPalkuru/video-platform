@@ -9,7 +9,8 @@
 export type Heard = {duration: number; /** Seconds between readings, and the time of the first. */ step: number; start: number; hz: number[]; /** 0-1: how surely a voice is heard. */ sure: number[]; db: number[]};
 export type Swara = 'S' | 'R' | 'G' | 'M' | 'P' | 'D' | 'N';
 /** One sung note. `semi`: semitones above Sa; `oct`: 0 the middle octave, 1 the one above, -1 below. Seconds. */
-export type Note = {n: Swara; oct: number; semi: number; t: number; d: number};
+export type Note = {n: Swara; oct: number; semi: number; t: number; d: number;
+  /** The word sung on it, when the song is known; and how far off its step it was sung (semitones), when that is the lesson. */ w?: {en: string; te: string}; off?: number};
 export type Song = {
   /** Sa in Hz, and how clear that was (0-1): under SA_CLEAR a person should confirm it. */
   sa: number; saClear: number;
@@ -163,8 +164,9 @@ export const swaraOf = (semi: number, scale: number[]): Swara => {
 };
 
 export const RATE = 30;
-/** Reads a whole recording. `sa` (Hz) and `scale`, when a person gave them, are taken as they are. */
-export function readSong(h: Heard, given: {sa?: number; scale?: number[]} = {}): Song {
+/** What is heard, ready to be cut: the voice's line in the singer's own tuning (`tune`: semitones off the grid), without the drone. */
+export type Voice = {h: Heard; tune: number; raw: (number | null)[]; /** Semitones above A1, less `tune`. */ line: (number | null)[]; drone: number[]; /** Loudness: under `gate` nobody sings; `middling` is half way to `loudest`. */ gate: number; middling: number; loudest: number};
+export function voiceOf(h: Heard, sa?: number): Voice {
   const {gate, drone} = droneGate(h);
   const heard = h.hz.map((x, i) => (h.sure[i] >= 0.5 && h.db[i] > gate && x > 0 ? toSemi(x) : null));
   const loudest = quantile(h.db.filter((_, i) => heard[i] !== null), 0.9), middling = (gate + loudest) / 2;
@@ -174,25 +176,35 @@ export function readSong(h: Heard, given: {sa?: number; scale?: number[]} = {}):
   if (voiced.length * h.step < 1) throw new Error('less than a second of singing was heard in this recording');
   // tuning: how far the singer's notes sit from A440's
   const a = voiced.reduce(([c, s], x) => [c + Math.cos(2 * Math.PI * x), s + Math.sin(2 * Math.PI * x)], [0, 0]);
-  const tune = given.sa ? mod(toSemi(given.sa), 1) : mod(Math.atan2(a[1], a[0]) / (2 * Math.PI), 1);
-  const line = smooth.map((x) => (x === null ? null : x - tune));
-  const lo = Math.floor(quantile(voiced, 0.01) - tune) - 1, hi = Math.ceil(quantile(voiced, 0.99) - tune) + 1;
+  const tune = sa ? mod(toSemi(sa), 1) : mod(Math.atan2(a[1], a[0]) / (2 * Math.PI), 1);
+  return {h, tune, raw, line: smooth.map((x) => (x === null ? null : x - tune)), drone, gate, middling, loudest};
+}
+/** A song from its notes: `sa` in semitones above A1 on the voice's own grid. The line and loudness are for the picture. */
+export function songFrom(v: Voice, sa: number, saClear: number, scale: number[], notes: Note[]): Song {
+  const {h, raw, line} = v, count = Math.ceil(h.duration * RATE);
+  const at = Array.from({length: count}, (_, i) => Math.min(raw.length - 1, Math.max(0, Math.round((i / RATE - h.start) / h.step))));
+  return {sa: +(A1 * 2 ** ((sa + v.tune) / 12)).toFixed(2), saClear: +saClear.toFixed(2), scale, notes, drone: v.drone.length > 0, rate: RATE,
+    line: at.map((i) => (line[i] === null ? null : +(line[i]! - sa).toFixed(2))),
+    loud: at.map((i) => (raw[i] === null ? 0 : +Math.min(1, 10 ** ((h.db[i] - v.loudest) / 20)).toFixed(2)))};
+}
+/** A pitch in Hz on a voice's grid. */
+export const gridOf = (v: Voice, hz: number) => toSemi(hz) - v.tune;
+
+/** Reads a whole recording. `sa` (Hz) and `scale`, when a person gave them, are taken as they are; `after`: only what is sung from there on (seconds). */
+export function readSong(h: Heard, given: {sa?: number; scale?: number[]; after?: number} = {}): Song {
+  const v = voiceOf(h, given.sa), {drone, middling} = v, skip = ((given.after ?? 0) - h.start) / h.step, line = v.line.map((x, i) => (i < skip ? null : x)), voiced = line.filter((x): x is number => x !== null);
+  const lo = Math.floor(quantile(voiced, 0.01)) - 1, hi = Math.ceil(quantile(voiced, 0.99)) + 1;
   const every = Array.from({length: hi - lo + 1}, (_, i) => lo + i), change = 0.075 / h.step;
   // where the voice fades under a drone, the drone is what is left to hear
   const sung = (p: Piece) => !drone.length || Math.max(...h.db.slice(p.from, p.to)) > middling;
   const cut = (allowed: number[]) => tidy(splitRepeats(pieces(line, allowed, change).filter(sung), h.db, h.step), h.step);
   const first = cut(every);
   if (!first.length) throw new Error('no steady notes were heard in this recording');
-  const found = given.sa ? {sa: Math.round(toSemi(given.sa) - tune), clear: 1} : findSa(first, drone), sa = found.sa;
+  const found = given.sa ? {sa: Math.round(gridOf(v, given.sa)), clear: 1} : findSa(first, drone), sa = found.sa;
   const scale = given.scale ?? scaleOf(first, sa);
   const notes = cut(every.filter((p) => scale.includes(mod(p - sa, 12)))).map((p): Note => {
     const semi = p.p - sa;
     return {n: swaraOf(semi, scale), oct: Math.floor(semi / 12), semi, t: +(h.start + p.from * h.step).toFixed(3), d: +((p.to - p.from) * h.step).toFixed(3)};
   });
-  // for the picture: the line at a steady rate, loudness against the singer's own loud parts
-  const count = Math.ceil(h.duration * RATE);
-  const at = Array.from({length: count}, (_, i) => Math.min(raw.length - 1, Math.max(0, Math.round((i / RATE - h.start) / h.step))));
-  return {sa: +(A1 * 2 ** ((sa + tune) / 12)).toFixed(2), saClear: +found.clear.toFixed(2), scale, notes, drone: drone.length > 0, rate: RATE,
-    line: at.map((i) => (line[i] === null ? null : +(line[i]! - sa).toFixed(2))),
-    loud: at.map((i) => (raw[i] === null ? 0 : +Math.min(1, 10 ** ((h.db[i] - loudest) / 20)).toFixed(2)))};
+  return songFrom(v, sa, found.clear, scale, notes);
 }

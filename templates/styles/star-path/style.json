@@ -1,0 +1,161 @@
+{
+  "id": "star-path",
+  "title": "Star Path",
+  "summary": "For a raga: the twelve note places are stars, and only the raga's own notes burn and join into its shape.",
+  "render": "scenes",
+  "skip": [
+    "look",
+    "images"
+  ],
+  "scenes": true,
+  "essence": "A night sky over a temple town. The twelve places of the octave are small stars; the raga's own notes burn as they are first sung, and the voice, a comet, joins them into the raga's shape.",
+  "fonts": {
+    "display": {
+      "latin": "Tiro Telugu",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Ramabhadra"
+    },
+    "text": {
+      "latin": "Tiro Telugu",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Ramabhadra"
+    }
+  },
+  "palette": {
+    "ground": "#060a22",
+    "ground2": "#3a3a78",
+    "ink": "#eef3ff",
+    "fill": "#ffe3a8",
+    "mute": "#a9c0ff",
+    "accent": "#ffd27a"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {
+      "move": "locked",
+      "how": "The whole path from the first frame, every place marked, so what is missing can be seen too"
+    },
+    "focus": {
+      "move": "push",
+      "how": "2% closer as the voice comes down again, eased over 1.4 s"
+    },
+    "reveal": {
+      "move": "push",
+      "how": "One star fills the sky in 0.4 s, 660 px across, for as long as the note is held"
+    },
+    "context": {
+      "move": "push",
+      "how": "5% closer when the raga is heard in a tune, so the shape is known and the voice moves inside it"
+    },
+    "cause": {
+      "move": "locked",
+      "how": "The comet travels from star to star at the pitch of the voice, so slides are seen as slides"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "Notes the raga leaves out stay as empty rings between its stars"
+    },
+    "count": {
+      "move": "locked",
+      "how": "The number of notes, and the ones left out, are written under the name"
+    },
+    "punchline": {
+      "move": "push",
+      "how": "The highest note of the tune as one star, 660 px across"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "Only the stars twinkle in the rests"
+    },
+    "section": {
+      "move": "locked",
+      "how": "The line under the name changes as the raga goes up, comes down and becomes a tune"
+    }
+  },
+  "feel": {
+    "ease": "in-out",
+    "maxSpeed": 0.18,
+    "hold": 2,
+    "zoom": "eased",
+    "minLine": 3,
+    "notes": "Stars never move. A star opens in 0.28 s when its note starts; a line between two stars takes 0.28 s to draw. The comet is the voice, with no easing."
+  },
+  "transitions": [
+    {
+      "id": "path-stays",
+      "how": "The finished shape stays on screen from one part to the next; only the line under the name changes"
+    },
+    {
+      "id": "star-opens",
+      "how": "A held note's star opens in 0.4 s over the same sky"
+    }
+  ],
+  "sound": {
+    "sfx": "None: the voice is the lesson",
+    "instruments": "None added; a tanpura in the recording stays as it is",
+    "ambience": "Real silence where the singer rests; the voice is levelled to about -14 LUFS"
+  },
+  "variation": [
+    "the raga, which sets the shape: five, six or seven stars",
+    "the range of the tune, which adds stars above and below",
+    "the singer on the right, or the path in the middle for a voice alone",
+    "the letters: Telugu with English, only Telugu, only English"
+  ],
+  "pitfalls": [
+    "A raga whose way up and way down use different notes in a twisted order (vakra): the picture shows the notes, not their order",
+    "Naming a raga that was not checked: the name is the claim of the video",
+    "Stars as decoration: every bright star is a note of the raga"
+  ],
+  "uses": [
+    "video"
+  ],
+  "bridges": [],
+  "signatures": [
+    {
+      "id": "raga-shape",
+      "fits": "a raga going up, coming down or in a tune",
+      "intents": [
+        "establish",
+        "focus",
+        "context",
+        "cause",
+        "compare",
+        "count",
+        "section"
+      ],
+      "how": "Each note's star opens in 0.28 s as it is first sung and joins its neighbour; the comet follows the pitch; the letter pops to 140 px while it is sung"
+    },
+    {
+      "id": "one-star",
+      "fits": "one note held for two seconds or more",
+      "intents": [
+        "breath",
+        "reveal",
+        "punchline"
+      ],
+      "how": "The star opens to 660 px in 0.4 s, rings leave it, and its light grows with the loudness of the voice"
+    }
+  ],
+  "family": "where",
+  "bestFor": [
+    "introducing a raga",
+    "an alapana or a slow song in one raga",
+    "showing which notes a raga leaves out"
+  ],
+  "needs": [
+    "mood",
+    "signal"
+  ],
+  "library": {
+    "style": "star-path",
+    "scenes": [
+      "raga-shape",
+      "one-star"
+    ]
+  },
+  "preview": {
+    "video": "previews/raga-shape.mp4",
+    "poster": "previews/raga-shape.jpg"
+  },
+  "status": "draft"
+}

@@ -8,7 +8,7 @@ import {sceneNamed} from '../../../src/explainer/scene-code';
 import {type Alignment, words} from '../../../src/explainer/timing';
 import {browserReady, libraryEntry, linkSceneMedia, scenesDir} from '../../../src/scaffold/scenes';
 import {RUNTIME_MARK} from '../../../src/store/runtime';
-import {layoutOf, ON_THE_RIGHT} from '../../../src/explainer/host';
+import {besideHost, layoutOf} from '../../../src/explainer/host';
 import {readHost} from '../../../src/explainer/host-take';
 import type {SongFile} from '../../../src/notes/lesson';
 import {paceFor, sceneContract} from '../../../src/styles/scene-contract';
@@ -51,7 +51,7 @@ export const scenes: Command = {
     // A song scene draws the notes of the video's own voice, from the song's clock: neighbouring shots join without a jump.
     const sings = (x: (typeof todo)[number]) => !!x.library && !!sceneContract(x.library.scene)?.song, singer = readHost(f);
     const song = todo.some(sings) ? (existsSync(f.notes) ? readJson(f.notes) as SongFile : die(`${todo.find(sings)!.library!.scene} draws the notes of a sung voice, and this video has none: vp explainer sing ${slug} <recording>`)) : undefined;
-    const songProps = (x: (typeof todo)[number], from: number, length: number) => ({song: {...song, from, length, beside: !!singer && ON_THE_RIGHT.includes(layoutOf(singer, x, s.shots))}});
+    const songProps = (x: (typeof todo)[number], from: number, length: number) => ({song: {...song, from, length, beside: !!singer && besideHost(singer, layoutOf(singer, x, s.shots))}});
     // A scene nobody has written stops here, all of them named at once, not one by one after the others have rendered.
     const named = sceneNamed(proj), unsure = todo.filter((x) => !x.library && !named(x.scene!));
     if (unsure.length) {

@@ -166,6 +166,11 @@ def corner(im, host, spec):
     return window(im, host, spec, W - m - px if c.endswith('right') else m, H - m - px if c.startswith('bottom') else m, px)
 
 
+def placed(im, host, spec):
+    W, H = im.size; w = spec.get('window', {'x': 0.8, 'y': 0.75, 'size': 0.2}); px = int(W * w['size'])
+    return window(im, host, spec, round(W * w['x'] - px / 2), round(H * w['y'] - px / 2), px)
+
+
 def side(im, host, spec):
     W, H = im.size; pw = int(W * SIDE); left = W - pw; ph = round(H * left / W)
     # the picture keeps its shape; the bands above and below are its own colours, dimmed
@@ -192,7 +197,7 @@ def full(im, host, spec):
 
 # Where a cut-out host stands: the middle and the top of the person, and their height, as shares of the frame. A height
 # over 1 - top runs out below the frame: nearer.
-STANDS = {'front': (0.815, 0.19, 0.81), 'close': (0.79, 0.1, 1.12)}
+STANDS = {'front': (0.815, 0.19, 0.81), 'close': (0.79, 0.1, 1.12), 'centre': (0.5, 0.52, 0.62)}
 
 
 def _stand(im, figure, place):
@@ -213,9 +218,10 @@ def _stand(im, figure, place):
 
 def front(im, figure, spec): return _stand(im, figure, STANDS['front'])
 def close(im, figure, spec): return _stand(im, figure, STANDS['close'])
+def centre(im, figure, spec): return _stand(im, figure, STANDS['centre'])
 
 
-LAYOUTS = {'corner': corner, 'side': side, 'full': full, 'hidden': lambda im, host, spec: im, 'front': front, 'close': close, 'panel': panel}
+LAYOUTS = {'corner': corner, 'side': side, 'full': full, 'hidden': lambda im, host, spec: im, 'front': front, 'close': close, 'centre': centre, 'window': placed, 'panel': panel}
 GLIDE = 0.7  # seconds from one layout to the next, when host.json says ease
 
 

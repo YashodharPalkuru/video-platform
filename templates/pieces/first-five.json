@@ -1,0 +1,18 @@
+{
+  "id": "first-five",
+  "title": {
+    "en": "The first five notes",
+    "te": "మొదటి ఐదు స్వరాలు"
+  },
+  "raga": {
+    "en": "Mayamalavagowla",
+    "te": "మాయామాళవగౌళ"
+  },
+  "tala": "adi",
+  "lines": [
+    {
+      "notes": "S R1 G3 M1 P"
+    }
+  ],
+  "source": "The first five notes of the scale beginners learn"
+}

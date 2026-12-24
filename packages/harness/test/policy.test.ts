@@ -41,5 +41,5 @@ test('every vp command in the help has a rule', () => {
   assert.deepEqual(missing, []);
 });
 test('an agent may read where viewers left, never fetch from YouTube', () => {
-  assert.equal(classify(['analytics', 'notes']).risk, 'read'); assert.equal(classify(['analytics', '--all']).risk, 'outward');
+  assert.equal(classify(['notes', 'pieces']).risk, 'read'); assert.equal(classify(['analytics', 'notes']).risk, 'read'); assert.equal(classify(['analytics', '--all']).risk, 'outward');
 });

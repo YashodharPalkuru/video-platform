@@ -1,0 +1,8 @@
+{
+  "id": "own-place",
+  "title": "A place of their own",
+  "summary": "For a music lesson: the round window the style keeps for the singer; a style without one stands them in the picture.",
+  "layouts": {
+    "default": "window"
+  }
+}

@@ -2015,6 +2015,119 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
   "song": true,
   "reads": {}
  },
+ "old-radio/dial": {
+  "title": "Dial",
+  "fits": "a sung phrase and the turn to sing it back: the voice moves the needle over the notes",
+  "intents": [
+   "establish",
+   "focus",
+   "context"
+  ],
+  "seconds": 7,
+  "song": true
+ },
+ "old-radio/tuned-in": {
+  "title": "Tuned in",
+  "fits": "one long sung note, big on the radio",
+  "intents": [
+   "reveal",
+   "breath"
+  ],
+  "seconds": 4,
+  "song": true
+ },
+ "palm-leaf/cut-in-leaf": {
+  "title": "Cut in the leaf",
+  "fits": "a line of a song: each word cut in as it is sung, its note above, the meaning below",
+  "intents": [
+   "establish",
+   "focus",
+   "context"
+  ],
+  "seconds": 7,
+  "song": true,
+  "reads": {}
+ },
+ "palm-leaf/one-word": {
+  "title": "One word",
+  "fits": "one long sung word or note, filling the leaf",
+  "intents": [
+   "reveal",
+   "breath"
+  ],
+  "seconds": 4,
+  "song": true,
+  "reads": {}
+ },
+ "lamp-hall/beat-lamps": {
+  "title": "Beat lamps",
+  "fits": "an exercise on a tala: a lamp for each beat, the notes sung on it underneath",
+  "intents": [
+   "establish",
+   "focus",
+   "count"
+  ],
+  "seconds": 7.4,
+  "song": true,
+  "reads": {}
+ },
+ "lamp-hall/all-lit": {
+  "title": "All lit",
+  "fits": "one long sung note that lights every lamp",
+  "intents": [
+   "reveal",
+   "breath"
+  ],
+  "seconds": 4,
+  "song": true,
+  "reads": {}
+ },
+ "star-path/raga-shape": {
+  "title": "Raga shape",
+  "fits": "a raga: its own notes light up and join into a shape",
+  "intents": [
+   "establish",
+   "focus",
+   "context"
+  ],
+  "seconds": 7,
+  "song": true,
+  "reads": {}
+ },
+ "star-path/one-star": {
+  "title": "One star",
+  "fits": "one long sung note as a star",
+  "intents": [
+   "reveal",
+   "breath"
+  ],
+  "seconds": 4,
+  "song": true,
+  "reads": {}
+ },
+ "paper-steps/climb": {
+  "title": "Climb",
+  "fits": "notes as steps: a parrot lands where the voice lands, and misses when the note is off",
+  "intents": [
+   "establish",
+   "focus",
+   "compare"
+  ],
+  "seconds": 7,
+  "song": true,
+  "reads": {}
+ },
+ "paper-steps/landing": {
+  "title": "Landing",
+  "fits": "one long sung note, landed on its step",
+  "intents": [
+   "reveal",
+   "breath"
+  ],
+  "seconds": 4,
+  "song": true,
+  "reads": {}
+ },
  "night-glow/wheels-write": {
   "title": "Wheels that write",
   "fits": "an opener that looks impossible: turning circles draw a letter or a sign",

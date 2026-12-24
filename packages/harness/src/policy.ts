@@ -33,6 +33,7 @@ export const POLICY: Rule[] = [
   {cmd: 'beats', sub: ['setup'], risk: 'owner', what: 'install librosa'},
   {cmd: 'beats', risk: 'long', what: 'beat grid'},
   {cmd: 'notes', sub: ['setup'], risk: 'owner', what: 'install the note reader'},
+  {cmd: 'notes', sub: ['pieces'], risk: 'read', what: 'the exercises, ragas and songs whose notes are known'},
   {cmd: 'notes', risk: 'long', what: 'the notes sung in a recording'},
   // review
   {cmd: 'qa', risk: 'read', what: 'automatic checks of a render'},
