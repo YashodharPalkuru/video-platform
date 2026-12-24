@@ -203,18 +203,18 @@
     "poster": "previews/cut-and-paste.jpg"
   },
   "review": {
-    "score": 7.8,
+    "score": 8,
     "areas": {
-      "finish": 7.5,
+      "finish": 8,
       "hero": 8,
       "composition": 8,
       "type": 8,
       "colour": 8,
-      "motion": 7.5
+      "motion": 8
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-24",
+    "at": "2026-12-25",
     "notes": [
       "Kit 0.18.0: map panels with two puppet rulers and balloons: cut-and-paste (scissors), layer-on-layer (four rulers), wont-lie-flat, pin-on-the-map.",
       "Previews now use the hand-coloured card puppets with matching printed arm pieces (design-studio #111, images[2..5]); the arms swing on brass pins and match the coats. Hero 7 to 8.",
@@ -222,8 +222,9 @@
       "design-studio #146: pin-on-the-map stays inside the map (no cream page strip), NORTHMARK whole. Finish 7 to 7.5. Still: panel-strip and comic-timeline use the older flat figures.",
       "Re-review 24 Dec against the current frames. design-studio #308 (kit 0.23.13): comic-timeline pan ends by 4 s and rests on the last three cards, whole (it was still travelling at the held frame with 1850 cut in half). Clip re-rendered. Motion 7 to 7.5. Still under 8: type 7 (panel-strip speech is 38 px, under the 40 px floor; map compass N is 30 px), finish 7.5 and motion 7.5 (panel-strip and comic-timeline are the older flat scenes with stick figures and no camera).",
       "design-studio #310 (kit 0.23.14): panel-strip speech is 42 px (was 38, under the floor) in wider bubbles, and the year tags sit whole inside the frame through the drift; the scene lint is clean in plain and both stress modes. Clip re-rendered. Type 7 to 7.5. Still: the map compass N is 30 px; finish and motion 7.5 (panel-strip and comic-timeline keep the older flat stick figures).",
-      "design-studio #322 (kit 0.24.2): captions wrap to two lines growing up instead of running out of their box; the engraved titles in cut-and-paste and wont-lie-flat fit (they ran out of frame with a long title); compass N 34 to 46 px; Eastfold 80 px on the tilted map. Scene lint has no hard fault in plain or either stress mode. Three clips re-rendered. Type 7.5 to 8. Still: finish and motion 7.5 (panel-strip and comic-timeline keep the older flat stick figures)."
+      "design-studio #322 (kit 0.24.2): captions wrap to two lines growing up instead of running out of their box; the engraved titles in cut-and-paste and wont-lie-flat fit (they ran out of frame with a long title); compass N 34 to 46 px; Eastfold 80 px on the tilted map. Scene lint has no hard fault in plain or either stress mode. Three clips re-rendered. Type 7.5 to 8. Still: finish and motion 7.5 (panel-strip and comic-timeline keep the older flat stick figures).",
+      "design-studio #324, #326, #329 (kit 0.24.5): panel-strip and comic-timeline now carry the style's cut-paper puppets (they were flat stick toons, or no one at all): panel-strip puppets alternate sides, idle with a small hop and one raises an arm to the bulb; on comic-timeline a puppet walks the line with the pan, passes behind the cards (never over their words) and points to the last date. Both through withArt so a channel's puppet pictures reach them. Two clips re-rendered. Finish 7.5 to 8, motion 7.5 to 8: every scene now shares one figure language and every scene has a figure that moves."
     ]
   },
-  "status": "draft"
+  "status": "ready"
 }
