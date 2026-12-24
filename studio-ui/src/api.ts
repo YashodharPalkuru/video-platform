@@ -2,7 +2,7 @@
 import type {PanelView} from '../../src/studio/extension';
 import type {Idea, ScoutRun} from '../../src/ideas/ideas';
 import type {AiKeyInfo, DictationEngine, Upload, ImagesBoard, SeriesSummary, StorageInfo, StyleDetail, StyleSuggestions, ShotStyles, StyleSummary, Template, FormatCard, LibraryView, VideoSetup, TemplateSummary, VideoName} from '../../src/studio/api-types';
-import type {ChannelDraft, PanelRef, Analytics, ChannelProfile, ChannelSettings, InboxView, LessonLevel, QualityCheck, ChatState, KeyStatus, Models, NewChannel, RemoteInfo, SetupInfo, StepDetail, ToolJob, VideoView, WorkspaceInfo, StudioInfo, NotifyView} from '../../src/studio/api-types';
+import type {YouTubeAccount, ChannelDraft, PanelRef, Analytics, ChannelProfile, ChannelSettings, InboxView, LessonLevel, QualityCheck, ChatState, KeyStatus, Models, NewChannel, RemoteInfo, SetupInfo, StepDetail, ToolJob, VideoView, WorkspaceInfo, StudioInfo, NotifyView} from '../../src/studio/api-types';
 
 import type {LiveVideo, ReleaseRow, Thread, TodoItem, Chapter, VideoEdits, Reach, ToDo, ToDoSection, Suggestions, Suggestion} from '../../src/youtube/manage';
 export type {ToDo, ToDoSection, Suggestions, Suggestion};
@@ -105,8 +105,10 @@ export const api = {
   readYoutubeChannel: (ch: string) => call<{ok: boolean; job: ToolJob}>('POST', `${c(ch)}/style`, {youtube: true}),
   settings: (ch: string) => call<ChannelSettings>('GET', `${c(ch)}/settings`),
   saveProfile: (ch: string, p: ChannelProfile) => call<{profile: ChannelProfile}>('PUT', `${c(ch)}/profile`, p),
-  youtubeLogin: (ch: string) => call<{url: string}>('POST', `${c(ch)}/youtube-login`),
-  youtubeFinish: (ch: string, url: string) => call<{channelTitle: string}>('POST', `${c(ch)}/youtube-finish`, {url}),
+  youtubeLogin: (ch: string, change = false) => call<{url: string}>('POST', `${c(ch)}/youtube-login`, {change}),
+  youtubeSignOut: (ch: string) => call<{ok: true}>('DELETE', `${c(ch)}/youtube-login`),
+  youtubeAccount: (ch: string) => call<YouTubeAccount>('GET', `${c(ch)}/youtube-account`),
+  youtubeFinish: (ch: string, url: string) => call<YouTubeAccount>('POST', `${c(ch)}/youtube-finish`, {url}),
   youtubeClient: (ch: string, json: string) => call<{ok: true}>('PUT', `${c(ch)}/youtube-client`, {json}),
   saveModels: (ch: string, m: Models) => call<{models: Models}>('PUT', `${c(ch)}/models`, m),
   testModel: (ch: string, value: string) => call<{ok: boolean; seconds: number; answer?: string; error?: string}>('POST', `${c(ch)}/models/test`, {value}),
