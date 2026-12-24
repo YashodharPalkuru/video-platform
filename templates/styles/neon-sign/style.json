@@ -199,10 +199,10 @@
     "poster": "previews/crack-and-drain.jpg"
   },
   "review": {
-    "score": 7.9,
+    "score": 8,
     "areas": {
       "finish": 8,
-      "hero": 7.5,
+      "hero": 8,
       "composition": 8,
       "type": 8,
       "colour": 8,
@@ -219,8 +219,9 @@
       "design-studio #256 (kit 0.22.44): strike-in-sequence takes an optional hero photo, hung as a backlit lightbox poster on the wall over the last two signs (diffused glass, warm spill on the brick, dim until the last sign strikes, then fully lit); scene-media asks for it (vp #336). Preview clip and poster re-rendered with a real photo. Hero 6.5 to 7. Still: the other street scenes have no picture.",
       "design-studio #290 (kit 0.23.5): neon-wires was three empty frames with a spark between them: the wires never drew (a glow filter on a flat line has no box). Now sagging neon tubes run out sign to sign and carry the spark, each sign holds a tube glyph (handset, mast, cloud), and the camera pushes in slowly. Clip re-rendered. Composition 7.5 to 8. Still: hero 7, motion 7.5.",
       "design-studio #296 (kit 0.23.7): one-sign-left has the umbrella passer-by crossing under the signs as they go out, rim-lit by whichever is still on, ending under the last sign. Two street scenes now have a person. Clip re-rendered. Hero 7 to 7.5. Still: motion 7.5.",
-      "design-studio #300 (kit 0.23.9): the two near-still scenes move: crack-and-drain leans 5% in while the sign holds, jolts on the crack (a short decaying shake) and backs off as it drains; two-circuits pushes 6% and leans ~34 px toward whichever circuit is lit, easing across at each swap. Every Neon scene now has a camera with intent. Two clips re-rendered. Motion 7.5 to 8. Still: hero 7.5."
+      "design-studio #300 (kit 0.23.9): the two near-still scenes move: crack-and-drain leans 5% in while the sign holds, jolts on the crack (a short decaying shake) and backs off as it drains; two-circuits pushes 6% and leans ~34 px toward whichever circuit is lit, easing across at each swap. Every Neon scene now has a camera with intent. Two clips re-rendered. Motion 7.5 to 8. Still: hero 7.5.",
+      "design-studio #304 (kit 0.23.11): crack-and-drain has the passer-by walking under OPEN LATE as it cracks, rim-lit by the sign, then by the cold blue. A person now carries three street scenes (strike-in-sequence, crack-and-drain, one-sign-left), strike-in-sequence also hangs the hero photo as a lightbox, and neon-wires and two-circuits carry tube glyphs. Clip re-rendered. Hero 7.5 to 8: every area is 8."
     ]
   },
-  "status": "draft"
+  "status": "ready"
 }
