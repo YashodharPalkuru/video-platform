@@ -27,7 +27,14 @@ As a guest: mark the shot `"style": "night-glow"` with an intent, then Voice →
 | formula-turns | the learnt line becomes its meaning | `title`: learnt, `sub`: meaning, `items`: [word above, word after] |
 | waves-paint | a picture added up from waves | `hero`: a photo (strong light and dark), `items`: [the word for waves] |
 | number-turn | multiplying as turning | `values`: quarter turns (2 = times −1, 1 = times i), `items`: a label for each stop |
-| slope-zoom | a curve turns straight as you dive in | `values`: [x on y = x²] |
+| slope-zoom | a curve turns straight as you dive in | `values`: [x on y = x²] , `items`: [side, rise] |
+| speed-dial | a needle climbs to a reading | `values`: [reading, full scale, start, seconds], `items`: [unit] |
+| tiny-steps | a rate settles as the step shrinks (distance = x²) | `values`: [moment, step, step…], `items`: [time, distance, rate unit], `beats` |
+| strips-add | pieces under a rising line add up to the area | `values`: [slope, end, cuts…], `items`: [line, end, unit], `beats` |
+
+`beats`: the second, inside the shot, when each number is said (read them off the voice timings). tiny-steps: one per step,
+then the settled answer. strips-add: one per cut, then the whole area; one extra beat in front makes the first cut before
+its sum is said.
 
 ## The look
 - **Essence.** One glowing line, one bright point, one night. The thing explained is amber; everything else helps it.
@@ -85,7 +92,7 @@ As a guest: mark the shot `"style": "night-glow"` with an intent, then Voice →
 - A photo with soft greys turns to mud in waves-paint: pick one with a bright subject on a dark ground.
 
 ## Demo film
-Built: `demo/night-glow.mp4`, 46 s, all eight library scenes in the order a Short uses them. Silent. Rendered by design-studio ShowcaseStyleDemo.
+Built: `demo/night-glow.mp4`, 65 s, all eleven library scenes in the order a Short uses them. Silent. Rendered by design-studio ShowcaseStyleDemo.
 
 - 0.0-5.8 s: wheels-write: 70 turning circles write one letter; the view pulls back from the bright point until the whole chain shows.
 - 5.8-11.7 s: circle-wave: a turning point's height unrolls as an amber wave, then its width as a blue one.
@@ -93,8 +100,11 @@ Built: `demo/night-glow.mp4`, 46 s, all eight library scenes in the order a Shor
 - 17.2-23.4 s: slices-unroll: 8 slices of a circle lie down in a row, then 16, then 48, until it is almost a rectangle.
 - 23.4-29.2 s: square-split: the square of (a + b) parts into four pieces that keep their sizes.
 - 29.2-34.6 s: number-turn: each minus is half a turn; two of them come back to 1.
-- 34.6-40.7 s: slope-zoom: a 40x dive into y = x² until the curve is a straight line with slope 2.
-- 40.7-46.2 s: waves-paint: a lamp appears out of 4, then 2304 waves added up.
+- 34.6-40.6 s: slope-zoom: a 40x dive into y = x² until the curve is a straight line with slope 2.
+- 40.6-45.6 s: speed-dial: the needle climbs to 36 and a light keeps running up to it.
+- 45.6-52.8 s: tiny-steps: the step shrinks 1, 0.1, 0.01 and the rate settles at 10 m/s.
+- 52.8-59.6 s: strips-add: 5 strips, then 50, then the whole area: 25 metres.
+- 59.6-65.1 s: waves-paint: a lamp appears out of 4, then 2304 waves added up.
 
 ## Kit
-@studio/video-core/styles, style `night-glow` (8 scenes, wide and tall).
+@studio/video-core/styles, style `night-glow` (11 scenes, wide and tall).

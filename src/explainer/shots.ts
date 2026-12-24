@@ -71,6 +71,9 @@ export const Shot = z.object({
       hero: z.string().optional(),
       /** Playback speed (0.5-1.5). Left out, vp explainer scenes sets the pace that fills the shot's line. */
       pace: z.number().min(0.25).max(2).optional(),
+      /** Seconds into the shot when each step of the scene lands (scenes that count or cut in steps read it), so it
+       *  waits for its spoken word. The scene then plays at its own speed. */
+      beats: z.array(z.number().min(0)).max(12).optional(),
       /** Who the style's drawn people are: 'everyday' or 'epic' (myth and legend). */
       cast: z.enum(['everyday', 'epic']).optional(),
     }).strict().optional(),

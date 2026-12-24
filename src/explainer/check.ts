@@ -13,6 +13,7 @@ import type {ShotCard} from '../shots/card';
 import {formatAdvice} from './format-check';
 import {hostProblems, type Host} from './host';
 import {shotProblems, type ShotList} from './shots';
+import {teluguSpelt} from './speech';
 
 export type CheckContext = {
   list: ShotList;
@@ -46,6 +47,10 @@ export const SHOT_CHECKS: ShotCheck[] = [
     const want = format && FRAME[format.aspect];
     return want && Math.abs(list.size[0] / list.size[1] - want[0] / want[1]) > 0.02 ? {block: [`shots.json "size" is ${list.size.join(' x ')}; the ${format.title} format is ${format.aspect}: set "size": [${want.join(', ')}]`]} : {};
   }},
+  {id: 'mixed-script', run: ({list}) => ({fix: list.shots.flatMap((x) => {
+    const w = teluguSpelt(x.line);
+    return w.length ? [`shot ${x.id}: write ${w.map((k) => `${k.said} as "${k.english}"`).join(', ')}: technical words stay in English letters`] : [];
+  })})},
   {id: 'kit', run: (c) => {
     const lib = c.list.shots.filter((x) => x.library).map((x) => x.id);
     return lib.length && c.kitMissing() ? {fix: [`shot ${lib.join(', ')}: style library scenes can't render here, the video kit is not installed (the owner runs vp scenes setup --kit). Without it keep the style and give the shot its own scene`]} : {};
@@ -54,7 +59,7 @@ export const SHOT_CHECKS: ShotCheck[] = [
   // A library scene has a set length: the line it plays under must be one it can fill at a readable pace.
   {id: 'scene-length', run: (c) => ({fix: c.list.shots.flatMap((sh) => {
     const span = sh.library && c.times.get(sh.id);
-    return span ? lengthProblems(sh.library!.scene, span[1] - span[0], sh.library!.props?.pace).map((q) => `shot ${sh.id}: ${q}`) : [];
+    return span ? lengthProblems(sh.library!.scene, span[1] - span[0], sh.library!.props?.pace, sh.library!.props?.beats).map((q) => `shot ${sh.id}: ${q}`) : [];
   })})},
   {id: 'guests', run: (c) => {
     if (!c.list.shots.some((x) => x.style || (c.base && x.library))) return {};

@@ -310,9 +310,10 @@ def say(d, T, groups, x, y, px, room):
     """The words being said, big, centred on (x, y) and no wider than `room` px."""
     now = next((g for g in reversed(groups) if g[0][1] <= T), None)
     if not now or T > now[-1][2] + 0.6: return
-    txt = ' '.join(w[0] for w in now); f = font_px(px, txt)
-    if (_FONT or script_of(txt)) and d.textlength(txt, font=f) > room:  # long words: shrink so the line stays on screen
-        f = font_px(max(px * 5 // 9, int(px * room / d.textlength(txt, font=f))), txt)
+    # One font for the whole video: a caption with only English words in a Telugu video keeps the Telugu font's letters.
+    txt = ' '.join(w[0] for w in now); every = ' '.join(w[0] for g in groups for w in g); f = font_px(px, every)
+    if (_FONT or script_of(every)) and d.textlength(txt, font=f) > room:  # long words: shrink so the line stays on screen
+        f = font_px(max(px * 5 // 9, int(px * room / d.textlength(txt, font=f))), every)
     b = d.textbbox((x, y), txt, font=f, anchor='mm'); q = px / 72
     d.rounded_rectangle([b[0] - 28 * q, b[1] - 20 * q, b[2] + 28 * q, b[3] + 24 * q], 22 * q, fill=(0, 0, 0, 190))
     d.text((x, y), txt, font=f, fill=(255, 255, 255), anchor='mm')

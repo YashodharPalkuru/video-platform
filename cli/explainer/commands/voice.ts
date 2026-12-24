@@ -3,7 +3,7 @@ import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname} from 'node:path';
 import {HOST_VOICE, readHost} from '../../../src/explainer/host-take';
 import {narrationKey} from '../../../src/explainer/progress';
-import {ESTIMATE_MIN, ESTIMATE_WPS, estimateTimes, shotTimes as timesOf} from '../../../src/explainer/timing';
+import {ESTIMATE_MIN, estimateTimes, shotTimes as timesOf, wordsPerSecond} from '../../../src/explainer/timing';
 import {voiceCredits} from '../../../src/ledger/paid';
 import {type Command, die, readJson} from '../command';
 import {draftVoice} from '../draft-voice';
@@ -25,7 +25,7 @@ export const sample: Command = {
     const voices = many('voice'), outs = many('out');
     if (!voices.length || voices.length !== outs.length) die('--voice <ElevenLabs voice id> --out <file.mp3>, once per voice');
     if (!flag('confirm')) die(`${voices.length} sample${voices.length > 1 ? 's' : ''} of ${text.length} characters of paid ElevenLabs voice: add --confirm (in the studio: a pick card with "sample", the owner's click makes them)`);
-    withinCaps(voiceCredits(text.length, voiceModel().model) * voices.length, 'audition', text.length * voices.length);
+    withinCaps(voiceCredits(text.length, voiceModel(text).model) * voices.length, 'audition', text.length * voices.length);
     for (const [i, voice] of voices.entries()) {
       const r = await tts(c, text, voice, 'audition');
       mkdirSync(dirname(outs[i]), {recursive: true});
@@ -40,7 +40,7 @@ export const voice: Command = {
   valued: ['voice', 'model', 'voice-lang'],
   usage: [
     'vp explainer voice <slug> --voice <id> --confirm             the whole story, with word timings (paid). Model and',
-    '    language: video.json {"voice": {"model", "lang"}} (default Multilingual v2); a shot\'s "cue" ("[curious]") is',
+    '    language: video.json {"voice": {"model", "lang"}} (default: one that reads the script); a shot\'s "cue" ("[curious]") is',
     '    sent before its line as an emotion tag (Eleven v3/v4), never shown',
   ],
   run: async (c) => {
@@ -91,7 +91,7 @@ export const times: Command = {
       if (existsSync(f.alignment) && !flag('force')) die('this video has a voice: its real timings win (vp explainer times without --estimate; --force to estimate anyway)');
       mkdirSync(dirname(f.times), {recursive: true});
       writeFileSync(f.times, JSON.stringify(est, null, 1) + '\n');
-      console.log(`${est.length} shots timed from word counts (${ESTIMATE_WPS} words/s, at least ${ESTIMATE_MIN} s): ${est.at(-1)![2].toFixed(1)} s. Estimates: vp explainer voice replaces them.`);
+      console.log(`${est.length} shots timed from word counts (${wordsPerSecond(shotList().shots.map((x) => x.line).join(' '))} words/s, at least ${ESTIMATE_MIN} s): ${est.at(-1)![2].toFixed(1)} s. Estimates: vp explainer voice replaces them.`);
       return;
     }
     if (!existsSync(f.alignment)) die('no voice yet: vp explainer voice first (or vp explainer times --estimate for timings from word counts)');

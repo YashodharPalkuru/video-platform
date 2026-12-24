@@ -9,6 +9,7 @@
 import {inMagnitude, numbers, sameValue} from '../factcheck/extract';
 import type {Format} from '../styles/spec';
 import type {CheckResult} from './check';
+import {teluguSpelt} from './speech';
 import {scriptLanguage} from './timing';
 
 export type StoryContext = {
@@ -74,6 +75,11 @@ export const STORY_CHECKS: StoryCheck[] = [
     return first && !start.includes(bare(first).join(' ')) ? {fix: [`the story does not open with the hook the owner picked: "${clip(first)}"`]} : {};
   }},
   {id: 'banned', run: ({text, banned}) => ({fix: banned.filter((b) => b.trim() && text.toLowerCase().includes(b.trim().toLowerCase())).map((b) => `the channel never says "${b}"`)})},
+  // Students say these words in English and read them in English letters; the voice says them right from those letters too.
+  {id: 'mixed-script', run: ({text}) => {
+    const w = teluguSpelt(text);
+    return w.length ? {fix: [`technical words in Telugu letters: write ${w.map((x) => `${x.said} as "${x.english}"`).join(', ')}`]} : {};
+  }},
   // Learn the pattern of an example video, never its words.
   {id: 'copied', run: ({text, examples}) => {
     const N = 8, mine = bare(text);
@@ -119,7 +125,7 @@ export const STORY_CHECKS: StoryCheck[] = [
 
 /** A hook is a story's first words: the checks that make sense on them, and its length. */
 export const HOOK_CHECKS: StoryCheck[] = [
-  ...STORY_CHECKS.filter((k) => ['opening', 'numbers', 'banned', 'copied'].includes(k.id)),
+  ...STORY_CHECKS.filter((k) => ['opening', 'numbers', 'banned', 'mixed-script', 'copied'].includes(k.id)),
   {id: 'hook-length', run: (c) => {
     const n = wordsOf(c.text).length, max = Math.round(perMinute(c) / 2);
     return english(c.text) && n > max ? {fix: [`${n} words: a hook is at most 30 seconds, about ${max} words`]} : {};

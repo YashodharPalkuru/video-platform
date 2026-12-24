@@ -16,15 +16,16 @@ One small maths idea from school, in 25 to 55 seconds, tall. For students and ad
 heard the reason. The picture does the explaining.
 ## Voice
 A cousin who is good at maths, talking to you on the terrace at night: warm, quick, a little amused, never a teacher.
-Written in the viewer's own language first (Telugu for a Telugu channel), not translated. Words students know in English
-stay in English: sine, circle, formula, photo.
+In Telugu, also on a channel that is otherwise English; another language only when the brief asks for it. Written in
+Telugu first, not translated, with every technical word in English letters: sine, circle, formula, speed, zero.
 ## Structure
 The format's own order: the impossible picture, look inside, what we learnt by heart, what it really means, where it is used.
 ## Shots
 - Open: wheels-write, or the idea's own picture already moving. Never the formula.
 - The learnt line and its meaning: formula-turns, once.
 - Between them, the scene that proves it: circle-wave (sine), slices-unroll (area of a circle), square-split ((a + b)²),
-  number-turn (minus times minus, √−1), slope-zoom (differentiation). No scene fits: write one, from real values.
+  number-turn (minus times minus, √−1), slope-zoom and tiny-steps (differentiation), strips-add
+  (integration), speed-dial (a value right now). No scene fits: write one, from real values.
 - Use: waves-paint with a real photo, or the thing itself drawn by the same line.
 ## Rules
 - Always: say the learnt line word for word; land the meaning in one sentence; end on the first picture.

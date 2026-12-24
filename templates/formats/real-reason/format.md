@@ -32,7 +32,8 @@ into minus is plus, anything to the power 0 is 1.
 - The learnt line is on screen in full once, big, and then changes into its meaning in the same place.
 
 ## Text and pace
-- 25-55 s. English 135-165 words a minute; Telugu and Hindi about 2 words a second, because their words are longer.
+- 25-55 s. English 135-165 words a minute; Telugu about 1.8 words a second and Hindi about 2, because their words are longer.
+- In Telugu, technical words stay in English letters (the skill's Telugu rules).
 - The spoken words are drawn on the picture, so other text is only labels and the one formula.
 - 1 breath, right after the meaning lands. At most 1 hit, on the meaning.
 
