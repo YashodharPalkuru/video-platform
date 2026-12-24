@@ -765,7 +765,10 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "cause",
    "context"
   ],
-  "seconds": 5
+  "seconds": 5,
+  "reads": {
+   "items": 3
+  }
  },
  "history-comic/comic-timeline": {
   "title": "Comic timeline",
@@ -1413,7 +1416,13 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "reveal",
    "cause"
   ],
-  "seconds": 5.5
+  "seconds": 5.5,
+  "reads": {
+   "title": "Midland",
+   "sub": "The middle province changes hands",
+   "label": "1799",
+   "items": 2
+  }
  },
  "history-comic/layer-on-layer": {
   "title": "Layer on layer",
@@ -1422,7 +1431,13 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "count",
    "context"
   ],
-  "seconds": 6.5
+  "seconds": 6.5,
+  "reads": {
+   "title": "Golconda",
+   "sub": "One city, four rulers",
+   "items": 4,
+   "values": 4
+  }
  },
  "history-comic/wont-lie-flat": {
   "title": "Won't lie flat",
@@ -1431,7 +1446,12 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "punchline",
    "focus"
   ],
-  "seconds": 6
+  "seconds": 6,
+  "reads": {
+   "title": "Eastfold",
+   "sub": "The merger never held",
+   "items": 2
+  }
  },
  "history-comic/pin-on-the-map": {
   "title": "Pin on the map",
@@ -1440,7 +1460,12 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "focus",
    "breath"
   ],
-  "seconds": 5.5
+  "seconds": 5.5,
+  "reads": {
+   "title": "Hampi",
+   "sub": "Where the old capital fell",
+   "label": "1565"
+  }
  },
  "neon-sign/strike-in-sequence": {
   "title": "Strike in sequence",

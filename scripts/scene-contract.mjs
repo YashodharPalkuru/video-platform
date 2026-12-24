@@ -16,7 +16,8 @@ const params = {}, scenes = {};
 for (const f of readdirSync(dir).filter((x) => x.endsWith('.tsx'))) {
   const src = readFileSync(join(dir, f), 'utf8');
   for (const m of src.matchAll(/const (\w+): React\.FC<SceneProps[^>]*> = \(\{([\s\S]*?)\}\) =>/g)) params[`${f}:${m[1]}`] = m[2];
-  for (const m of src.matchAll(/'([a-z0-9-]+\/[a-z0-9-]+)':\s*(\w+)/g)) {
+  // A scene may be registered through a wrapper (`withArt(Scene)`): its props are still the wrapped scene's.
+  for (const m of src.matchAll(/'([a-z0-9-]+\/[a-z0-9-]+)':\s*(?:\w+\()?(\w+)/g)) {
     const body = params[`${f}:${m[2]}`]; if (body === undefined) continue;
     const reads = {};
     // A field may be renamed in the destructure (`hero: pic`); it is still read.

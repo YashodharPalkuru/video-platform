@@ -13,6 +13,12 @@ test('the contract covers the library: every scene has a length, intents and wha
   for (const k of [...Object.keys(SCENE_FIT), ...Object.keys(SCENE_MEDIA)]) assert.ok(k.endsWith('/*') ? styles.has(k.split('/')[0]) : SCENE_CONTRACT[k], `${k} is not in the library`);
 });
 
+test('every scene says what it reads, also one registered through a wrapper such as withArt', () => {
+  // A scene with no reads would let a shot's words through unchecked: the contract script lost the wrapped scenes once.
+  const blind = Object.entries(SCENE_CONTRACT).filter(([, c]) => !c.reads).map(([k]) => k);
+  assert.deepEqual(blind, [], `scripts/scene-contract.mjs found no props for: ${blind.join(', ')}`);
+});
+
 test('every scene that reads a picture has a picture need, so the Media step fetches it', () => {
   const missing = Object.entries(SCENE_CONTRACT).filter(([k, c]) => c.reads && ('hero' in c.reads || 'images' in c.reads) && !sceneMedia(k)).map(([k]) => k);
   assert.deepEqual(missing, [], `add to src/styles/scene-media.ts: ${missing.join(', ')}`);
