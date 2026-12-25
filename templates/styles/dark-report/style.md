@@ -92,15 +92,14 @@ Topic → Facts → Story → Shots → Voice → Soundtrack → **Scenes** → 
 - A clean black void with no air: add haze, rain or a light shaft so it is a place.
 
 ## Demo film
-Built: `demo/dark-report.mp4`, 15.7 s, the three library scenes in story order (rendered by design-studio's ShowcaseStyleDemo with kit 0.22.28). The place and the year, what was found, what it meant.
+Built: `demo/dark-report.mp4`, 36.3 s, all six library scenes in story order: the place and the year, what was found, how far it reached, the machine that moved, the place changed, what it meant. Rendered by design-studio ShowcaseStyleDemo on kit 0.31.0.
 
-| Time | Shot | Signature | What lands |
-|---|---|---|---|
-| 0-5.5 s | date-stamp: rain over a dimmed 1940s lab photo; the year rolls the last thirty years to 1947; the place scanned on | establish | the year and the place |
-| 5.5-10.5 s | radar-find: the beam sweeps, clutter and the contact exist only behind it; the contact locks at 1.4 s into the shot and the camera leans in | sweep-reveal | the find, its bearing and range |
-| 10.5-15.7 s | slow-push-quote: the engineer at his bench, a drifting push; the line, then who said it | punchline | what it meant |
-
-Still to film: a longer piece (the deep-space dish tracking a probe, 50 s) that also spends the other three signatures, once the library has a scene for each.
+- 0-5 s: date-stamp (establish): rain over a dimmed 1940s lab photo; the year rolls the last thirty years to 1947; the place scanned on.
+- 4.4-10.4 s: radar-find (sweep-reveal): the beam sweeps, clutter and the contact exist only behind it; the contact locks and the camera leans in.
+- 9.7-17.7 s: radial-ping (radial-ping): a rim-lit mast alone; three pings 1.2 s apart, each a white ring with a blue bloom running out over the ground; each range ring flashes as it is crossed and its distance is scanned on; the camera pulls back.
+- 17.1-24.1 s: motion-echo (motion-echo): an arm at rest, a small anticipation, then a long ease leaving a cold after-image every quarter second; it bumps its stop with a flash and a shake; 118 degrees lands as the after-images clear.
+- 23.4-30.9 s: rewrite-time (rewrite-time): huts outlined in cold echo lines, 1995 held; a white sweep crosses and lit towers stand behind it while the old shore fades ahead; 1995 wipes and 2024 is scanned on; both held.
+- 30.3-36.3 s: slow-push-quote (punchline): the engineer at his bench, a drifting push; the line, then who said it.
 
 ## Kit
 Kit: coming (templates/styles/dark-report/kit/).
