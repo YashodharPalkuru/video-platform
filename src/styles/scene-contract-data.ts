@@ -332,6 +332,70 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "values": 12
   }
  },
+ "chart-story/one-mark": {
+  "title": "One mark",
+  "fits": "one fact with a life behind it: the first case, the first store, your own value",
+  "intents": [
+   "focus",
+   "establish"
+  ],
+  "seconds": 6,
+  "reads": {
+   "title": "Stores opened",
+   "sub": "the first shop, a garage in Pune",
+   "label": "count",
+   "items": 2,
+   "values": 2
+  }
+ },
+ "chart-story/empty-cell": {
+  "title": "Empty cell",
+  "fits": "the value nobody knows yet: next year, the next launch",
+  "intents": [
+   "focus",
+   "breath"
+  ],
+  "seconds": 6.5,
+  "reads": {
+   "title": "…s launched by the startup",
+   "sub": "and next year?",
+   "label": "per year",
+   "items": 6,
+   "values": 5
+  }
+ },
+ "chart-story/break-frame": {
+  "title": "Break frame",
+  "fits": "a spike nobody expected: a viral moment, a flood, a price bubble",
+  "intents": [
+   "reveal",
+   "cause"
+  ],
+  "seconds": 6.5,
+  "reads": {
+   "title": "Views of one short video",
+   "sub": "then it went viral",
+   "label": "thousands per day",
+   "items": 7,
+   "values": 7
+  }
+ },
+ "chart-story/morph": {
+  "title": "Morph",
+  "fits": "a total that means more as units: a budget as people, a year as days",
+  "intents": [
+   "count",
+   "compare"
+  ],
+  "seconds": 7,
+  "reads": {
+   "title": "Every 28 people the town hired",
+   "sub": "28 people",
+   "label": "one square, one person",
+   "items": 3,
+   "values": 3
+  }
+ },
  "scope-maths/scope-wave": {
   "title": "Scope wave",
   "fits": "a wave or signal changing",

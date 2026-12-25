@@ -34,3 +34,14 @@ test('swiss-grid lists: rows past what the scene draws are named, and the cut ro
   assert.deepEqual(itemProblems('swiss-grid/programme', {items: ['x', 'y', 'z']}), []);
   assert.ok(itemProblems('swiss-grid/programme', {items: ['w', 'x', 'y', 'z']}).some((x) => /1 of 4 are dropped/.test(x)));
 });
+
+test('chart-story count scenes: items and values out of step, or a value the scene would clamp, are named', () => {
+  assert.deepEqual(itemProblems('chart-story/one-mark', {items: ['2003', '2024'], values: [1, 60]}), []);
+  assert.ok(itemProblems('chart-story/one-mark', {items: ['2003', '2024'], values: [80, 60]}).some((x) => /run off the chart/.test(x)));
+  assert.deepEqual(itemProblems('chart-story/empty-cell', {items: ['a', 'b', 'c'], values: [1, 2]}), []);
+  assert.ok(itemProblems('chart-story/empty-cell', {items: ['a', 'b'], values: [1, 2]}).some((x) => /one more than values \(3\)/.test(x)));
+  assert.deepEqual(itemProblems('chart-story/break-frame', {items: ['a', 'b', 'c'], values: [1, 2, 9]}), []);
+  assert.ok(itemProblems('chart-story/break-frame', {items: ['a', 'b', 'c'], values: [9, 2, 3]}).some((x) => /not above the rest/.test(x)));
+  assert.deepEqual(itemProblems('chart-story/morph', {items: ['a', 'b'], values: [14, 9]}), []);
+  assert.ok(itemProblems('chart-story/morph', {items: ['a', 'b'], values: [140, 9]}).some((x) => /140 would be clamped/.test(x)));
+});
