@@ -344,6 +344,34 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "values": 1
   }
  },
+ "scope-maths/knob-zoom": {
+  "title": "Knob zoom",
+  "fits": "a detail hidden at a finer scale: what is inside a spike, a glitch, a tiny part",
+  "intents": [
+   "reveal",
+   "focus"
+  ],
+  "seconds": 6,
+  "reads": {
+   "title": "what is inside the spike?",
+   "sub": "it rings",
+   "values": 1
+  }
+ },
+ "scope-maths/text-to-shape": {
+  "title": "Text to shape",
+  "fits": "naming a thing, then showing it: a word that becomes its curve, a chapter opener",
+  "intents": [
+   "establish",
+   "reveal"
+  ],
+  "seconds": 6,
+  "reads": {
+   "title": "pulse",
+   "sub": "the word becomes the wave",
+   "values": 1
+  }
+ },
  "holo-spec/hud-scan": {
   "title": "HUD scan",
   "fits": "a device and its key specs",
