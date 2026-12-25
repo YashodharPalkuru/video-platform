@@ -83,12 +83,13 @@ As a guest or title: mark the shot `"style": "swiss-grid"` with an intent, then 
 - Sub lines and chapter labels set smaller than 40 px: raise them to 40 px or cut the words.
 
 ## Demo film
-Built: `demo/swiss-grid.mp4`, 9.3 s, the two library scenes: a chapter opens, then one figure fills the grid. Rendered by design-studio ShowcaseStyleDemo on kit 0.22.28.
+Built: `demo/swiss-grid.mp4`, 27.5 s, all five library scenes in catalog order joined by the style's camera moves. Rendered by design-studio ShowcaseStyleDemo on kit 0.29.0.
 
-- 0-4.6 s: grid-chapter: chapter 02 in a red column, the title and a photo snapping to the grid, the chapter strip along the edge.
-- 4.6-9.3 s: big-number (giant-numeral): the distance to the Moon counts up to 384,400 km beside the Moon, its unit and a row of thirty Earths after it.
-
-Still to film: a 30-60 s piece on one real subject that spends the other signatures, once the library has a scene for each.
+- 0-4.4 s: grid-chapter: chapter 02 in a red column, the title and a photo snapping to the grid, the chapter strip along the edge.
+- 4.4-8.7 s: big-number (giant-numeral): the distance to the Moon counts up to 384,400 km beside the Moon, its unit and a row of thirty Earths after it.
+- 8.7-14.6 s: the-exception (the-exception): 23 black modules snap onto the grid, one red module drifts in, pauses half way and lands just off its cell; the readout turns OFF GRID.
+- 14.6-20.5 s: knife-delete (knife-delete): a five-step list is set, a red knife line cuts the second row, it collapses to its midline and the rows below close up; 5 OF 5 turns 4 OF 5.
+- 20.5-27.5 s: programme (programme): three rules land and the poster obeys each (one red shape, on the grid, sizes in thirds), then the pull shows the same rules making a wall of nine posters.
 
 ## Kit
 Kit: coming (templates/styles/swiss-grid/kit/)
