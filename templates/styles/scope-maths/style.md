@@ -87,14 +87,14 @@ Topic → Facts → Story → Shots → Voice → Soundtrack → **Scenes** → 
   of the frame.
 
 ## Demo film
-Built: `demo/scope-maths.mp4`, 21.8 s, the four library scenes in catalog order joined by the style's camera moves. Rendered by design-studio ShowcaseStyleDemo on kit 0.26.0.
+Built: `demo/scope-maths.mp4`, 33.3 s, all six library scenes in catalog order joined by the style's camera moves. Rendered by design-studio ShowcaseStyleDemo on kit 0.27.0.
 
-- 0-5 s: scope-wave: y = sin(x) on the scope grid, the frequency tripled to sin(3x) with the readouts following.
-- 5-10.5 s: lissajous: x = sin(3t), y = sin(2t) traced by the beam, the phase stepping round to 90 degrees.
-- 10.5-16.5 s: epicycles (epicycles): one circle writes a sine, odd-harmonic circles grow from the tip one by one with N ticking up, and the trace squares toward the faint target.
-- 16.5-21.8 s: cursor-measure (cursor-measure): STOP freezes the trace, cursors A and B land on neighbouring peaks, an arrow grows and the period and frequency land.
-
-Still to film: knob-zoom and text-to-shape, once the library has a scene for each.
+- 0-4.4 s: scope-wave: y = sin(x) on the scope grid, the frequency tripled to sin(3x) with the readouts following.
+- 4.4-9.2 s: lissajous: x = sin(3t), y = sin(2t) traced by the beam, the phase stepping round to 90 degrees.
+- 9.2-15.1 s: epicycles (epicycles): one circle writes a sine, odd-harmonic circles grow from the tip one by one with N ticking up, and the trace squares toward the faint target.
+- 15.1-20.9 s: cursor-measure (cursor-measure): STOP freezes the trace, cursors A and B land on neighbouring peaks, an arrow grows and the period and frequency land.
+- 20.9-26.8 s: knob-zoom (knob-zoom): a spike on a slow wave is boxed, the timebase dives three 10x detents with a click each, and the spike opens into a ringing burst whose frequency lands.
+- 26.8-33.3 s: text-to-shape (text-to-shape): the beam writes the word glyph by glyph, flashes white-hot, and unwinds into one looping beam that straightens into the running curve.
 
 ## Kit
 Kit: coming (templates/styles/scope-maths/kit/).

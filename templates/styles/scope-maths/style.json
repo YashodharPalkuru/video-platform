@@ -189,7 +189,9 @@
       "scope-wave",
       "lissajous",
       "epicycles",
-      "cursor-measure"
+      "cursor-measure",
+      "knob-zoom",
+      "text-to-shape"
     ]
   },
   "preview": {
@@ -197,14 +199,14 @@
     "poster": "previews/scope-wave.jpg"
   },
   "review": {
-    "score": 8,
+    "score": 8.2,
     "areas": {
       "finish": 8,
-      "hero": 8,
+      "hero": 8.5,
       "composition": 8,
       "type": 8,
       "colour": 8,
-      "motion": 8
+      "motion": 8.5
     },
     "against": "reference",
     "reference": "study sheet of an example video, compared frame by frame",
@@ -215,7 +217,9 @@
       "Still: only two scenes; hero is the curve alone.",
       "Re-review 24 Dec against the current frames: both scenes clean in plain, long-Latin and Telugu stress; scores hold. Still under 8: hero 7 and motion 7, because the style has two scenes and the demo film misses epicycles, knob-zoom, cursor-measure and text-to-shape. The next lift is a third scene (epicycles drawing a shape), not polish.",
       "design-studio #339 (kit 0.25.0): a third scene, epicycles, built to the signature: one circle writes a sine, odd-harmonic circles (radius 4R/(pi n)) grow from the last tip with an amber flash at shrinking gaps while N ticks up, and the trace squares toward a faint dashed target, Gibbs ripples and all. It is the style's strongest frame: a clear subject (the chain and its tip) driving a visible result. Clip added to the library. Hero 7 to 8, motion 7 to 7.5. Still: motion 7.5 (scope-wave and lissajous are steady traces).",
-      "design-studio #341 (kit 0.26.0): a fourth scene, cursor-measure, built to the signature: the trace runs, STOP freezes it (badge turns red), amber cursors A and B slide in and land on neighbouring peaks with a blip, an arrow grows between them and the reading lands (period, then the frequency it means). With epicycles it gives the style two scenes that do something rather than show a steady trace. Motion 7.5 to 8. Still: the demo film shot list spends two of four signatures (knob-zoom, text-to-shape have no scene)."
+      "design-studio #341 (kit 0.26.0): a fourth scene, cursor-measure, built to the signature: the trace runs, STOP freezes it (badge turns red), amber cursors A and B slide in and land on neighbouring peaks with a blip, an arrow grows between them and the reading lands (period, then the frequency it means). With epicycles it gives the style two scenes that do something rather than show a steady trace. Motion 7.5 to 8. Still: the demo film shot list spends two of four signatures (knob-zoom, text-to-shape have no scene).",
+      "design-studio #343 and #344 (kit 0.27.0): the last two signatures get scenes. knob-zoom: a spike on a slow wave is boxed, the timebase dives three 10x detents (readout stepping 200 ms to 200 us per division, an amber flash per click) and the spike, a bright band zoomed out, opens into the ringing burst whose frequency lands. text-to-shape: the beam writes the word glyph by glyph, flashes white-hot and unwinds into one looping beam that straightens into the running curve. Six scenes; the demo film (33.3 s) now spends every signature. Each scene does one thing to the signal on screen: hero 8 to 8.5, motion 8 to 8.5. Still: finish, composition, type and colour 8."
     ]
-  }
+  },
+  "status": "ready"
 }
