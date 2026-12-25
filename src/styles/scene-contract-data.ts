@@ -63,6 +63,20 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "hero": 0
   }
  },
+ "swiss-grid/the-exception": {
+  "title": "The exception",
+  "fits": "the one that breaks the rule: an outlier, the odd case, the thing that does not fit",
+  "intents": [
+   "focus",
+   "compare"
+  ],
+  "seconds": 6,
+  "reads": {
+   "title": "One of these does not follow the rule",
+   "sub": "the outlier",
+   "values": 1
+  }
+ },
  "word-flash/word-cuts": {
   "title": "Word cuts",
   "fits": "a hook or punchline said fast",
