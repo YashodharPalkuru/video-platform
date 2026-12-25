@@ -7,6 +7,7 @@ export type ItemForm = {form: string; what: string; ok: (item: string, props: Re
 
 const YEAR = /\b(1[5-9]\d\d|20\d\d)\b/;
 const count = (p: Record<string, unknown>) => (Array.isArray(p.values) ? p.values.length : 0);
+const nums = (p: Record<string, unknown>) => (Array.isArray(p.values) ? p.values.map(Number) : []);
 
 export const SCENE_ITEMS: Record<string, {forms: ItemForm[]; problems?: (items: string[], props: Record<string, unknown>) => string[]}> = {
   'chart-story/line-reveal': {
@@ -27,6 +28,43 @@ export const SCENE_ITEMS: Record<string, {forms: ItemForm[]; problems?: (items: 
       const n = Math.min(items.length, 6), cut = Array.isArray(p.values) ? Number(p.values[0]) : 1, out: string[] = [];
       if (items.length > 6) out.push(`the list shows 6 rows, so ${items.length - 6} of ${items.length} are dropped: cut it to 6`);
       if (!Number.isInteger(cut) || cut < 0 || cut >= n) out.push(`values[0] is the row to cut (0 = first), but ${p.values && (p.values as unknown[])[0]} is not a row 0 to ${n - 1}`);
+      return out;
+    },
+  },
+  // Chart Story's count scenes pair items with values; a pair out of step is drawn trimmed or off the scale without a word.
+  'chart-story/one-mark': {
+    forms: [],
+    problems: (items, p) => {
+      const v = nums(p), out: string[] = [];
+      if (items.length !== 2) out.push(`items are the two axis ends (the first mark's label, then the far end), but the shot has ${items.length}`);
+      if (v.length > 1 && v[1] < v[0]) out.push(`values[1] is the axis top, but ${v[1]} is below the mark ${v[0]}: the mark would run off the chart`);
+      return out;
+    },
+  },
+  'chart-story/empty-cell': {
+    forms: [],
+    problems: (items, p) => {
+      const v = nums(p);
+      return v.length && items.length !== v.length + 1 ? [`items label every bar and then the empty slot, so they need one more than values (${v.length + 1}), but the shot has ${items.length}`] : [];
+    },
+  },
+  'chart-story/break-frame': {
+    forms: [],
+    problems: (items, p) => {
+      const v = nums(p), out: string[] = [];
+      if (v.length && items.length !== v.length) out.push(`each value needs its label: ${v.length} values but ${items.length} items, so the chart is cut to the shorter`);
+      if (v.length >= 3 && v[v.length - 1] <= Math.max(...v.slice(0, -1))) out.push(`the last value is the spike that breaks the frame, but ${v[v.length - 1]} is not above the rest`);
+      return out;
+    },
+  },
+  'chart-story/morph': {
+    forms: [],
+    problems: (items, p) => {
+      const v = nums(p), out: string[] = [];
+      if (v.length && items.length !== v.length) out.push(`each group needs its name: ${v.length} values but ${items.length} items`);
+      if (Math.min(items.length, v.length || items.length) > 4) out.push('the morph shows 4 groups at most: the rest are dropped');
+      const big = v.filter((x) => x > 40 || x < 1);
+      if (big.length) out.push(`each group is 1 to 40 squares, so ${big.join(', ')} would be clamped: scale the counts (one square = several people)`);
       return out;
     },
   },
