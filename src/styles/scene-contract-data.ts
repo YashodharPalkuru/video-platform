@@ -316,6 +316,20 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "values": 2
   }
  },
+ "scope-maths/epicycles": {
+  "title": "Epicycles",
+  "fits": "a complex shape built from simple parts: circles on circles, a sum of waves",
+  "intents": [
+   "reveal",
+   "cause"
+  ],
+  "seconds": 6,
+  "reads": {
+   "title": "square wave = sum of sines",
+   "sub": "more circles, sharper corners",
+   "values": 1
+  }
+ },
  "holo-spec/hud-scan": {
   "title": "HUD scan",
   "fits": "a device and its key specs",
