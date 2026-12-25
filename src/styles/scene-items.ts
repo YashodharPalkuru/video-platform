@@ -68,6 +68,19 @@ export const SCENE_ITEMS: Record<string, {forms: ItemForm[]; problems?: (items: 
       return out;
     },
   },
+  'dark-report/radial-ping': {
+    forms: [],
+    problems: (items, p) => {
+      const v = nums(p), out: string[] = [];
+      if (items.length > 3) out.push(`items are the range rings, 3 at most, so ${items.length - 3} of ${items.length} are dropped`);
+      if (v.length && (v[0] < 1 || v[0] > 3)) out.push(`values[0] is the number of pings, 1 to 3, so ${v[0]} would be clamped`);
+      return out;
+    },
+  },
+  'dark-report/rewrite-time': {
+    forms: [],
+    problems: (items) => items.length !== 2 ? [`items are the two dates, old then new, but the shot has ${items.length}`] : [],
+  },
   'swiss-grid/programme': {
     forms: [],
     problems: (items) => items.length > 3 ? [`the programme shows 3 rules, so ${items.length - 3} of ${items.length} are dropped: keep the 3 that matter`] : [],

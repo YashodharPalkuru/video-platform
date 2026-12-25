@@ -880,6 +880,52 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "images": 0
   }
  },
+ "dark-report/radial-ping": {
+  "title": "Radial ping",
+  "fits": "a source reaching out: a transmitter, a searcher, a beacon",
+  "intents": [
+   "count",
+   "context"
+  ],
+  "seconds": 7.5,
+  "reads": {
+   "title": "ONE BEACON",
+   "sub": "heard fifteen kilometres out",
+   "label": "PING",
+   "items": 3,
+   "values": 1
+  }
+ },
+ "dark-report/rewrite-time": {
+  "title": "Rewrite time",
+  "fits": "one place in two times: then and now, before and after",
+  "intents": [
+   "compare",
+   "reveal"
+  ],
+  "seconds": 7,
+  "reads": {
+   "title": "THE SAME SHORE",
+   "sub": "a fishing village became a port",
+   "items": 2,
+   "images": 0
+  }
+ },
+ "dark-report/motion-echo": {
+  "title": "Motion echo",
+  "fits": "a machine moving against a limit: an arm, a dish turning, a lander settling",
+  "intents": [
+   "cause",
+   "focus"
+  ],
+  "seconds": 6.5,
+  "reads": {
+   "title": "THE ARM SWINGS OUT",
+   "sub": "and stops hard at its limit",
+   "label": "JOINT 2",
+   "values": 2
+  }
+ },
  "dark-report/date-stamp": {
   "title": "Date stamp",
   "fits": "when and where it happened",
