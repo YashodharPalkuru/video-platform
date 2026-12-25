@@ -330,6 +330,20 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "values": 1
   }
  },
+ "scope-maths/cursor-measure": {
+  "title": "Cursor measure",
+  "fits": "a value read off a signal: a period, a gap, a delay, a rise",
+  "intents": [
+   "focus",
+   "count"
+  ],
+  "seconds": 6,
+  "reads": {
+   "title": "y = sin(2π · 3t)",
+   "sub": "one period",
+   "values": 1
+  }
+ },
  "holo-spec/hud-scan": {
   "title": "HUD scan",
   "fits": "a device and its key specs",

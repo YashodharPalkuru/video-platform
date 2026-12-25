@@ -26,7 +26,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith('.tsx'))) {
       if (!pm) continue;
       const d = pm[1]?.trim();
       // The demo a shot shows when it leaves the field out: a quoted string, or for a list the number of demo entries.
-      reads[k] = !d ? 0 : TEXT.has(k) && d.startsWith("'") ? mask(d.slice(1, -1).replace(/\\'/g, "'"))
+      reads[k] = !d ? 0 : TEXT.has(k) && d.startsWith("'") ? mask(d.slice(1, -1).replace(/\\'/g, "'").replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))))
         : d.startsWith('[') ? (d.match(/'(?:[^'\\]|\\.)*'|\d+(?:\.\d+)?/g) ?? []).length : 1;
     }
     scenes[m[1]] = reads;

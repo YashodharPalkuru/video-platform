@@ -17,6 +17,9 @@ test('every scene says what it reads, also one registered through a wrapper such
   // A scene with no reads would let a shot's words through unchecked: the contract script lost the wrapped scenes once.
   const blind = Object.entries(SCENE_CONTRACT).filter(([, c]) => !c.reads).map(([k]) => k);
   assert.deepEqual(blind, [], `scripts/scene-contract.mjs found no props for: ${blind.join(', ')}`);
+  // Demo text is the scene's real words (a shot that repeats them is stopped), so a JS escape such as \\u03c0 is decoded.
+  const escaped = Object.entries(SCENE_CONTRACT).filter(([, c]) => Object.values(c.reads ?? {}).some((v) => typeof v === 'string' && /\\u[0-9a-f]{4}/i.test(v))).map(([k]) => k);
+  assert.deepEqual(escaped, [], `demo text left escaped in: ${escaped.join(', ')}`);
 });
 
 test('every scene that reads a picture has a picture need, so the Media step fetches it', () => {
