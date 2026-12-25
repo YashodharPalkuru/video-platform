@@ -89,12 +89,14 @@ The data comes before the story: the story is what the data says.
 - Clean vector marks in a sans face: give every stroke graphite grain and write notes by hand.
 
 ## Demo film
-Built: `demo/chart-story.mp4`, 9.3 s, the two library scenes: a count that broke its trend, then the line that bent. Rendered by design-studio ShowcaseStyleDemo on kit 0.22.34.
+Built: `demo/chart-story.mp4`, 34.8 s, all six library scenes in catalog order joined by the style's camera moves. Rendered by design-studio ShowcaseStyleDemo on kit 0.30.0.
 
-- 0-4.6 s: bar-build: AI chips shipped, 2019-2024; the bars rise in turn, the last one lands in red at 107 million and a note points to it: one year changed the curve.
-- 4.6-9.3 s: line-reveal: compute used to train AI, 2003 to 2014 along the axis; the line draws itself left to right, notes land at 2010 and 2014, and the bend at 2012 is ringed and named.
-
-Still to film: a 30-60 s piece on one real subject that spends the other signatures, once the library has a scene for each.
+- 0-4.4 s: bar-build: AI chips shipped, 2019-2024; the bars rise in turn, the last one lands in red and a note points to it: one year changed the curve.
+- 4.4-8.7 s: line-reveal: compute used to train AI, 2003 to 2014; the line draws itself left to right, notes land at 2010 and 2014, and the bend at 2012 is ringed and named.
+- 8.7-14.6 s: one-mark (one-mark): in close-up the pencil lands one red mark and writes the note beside it, the first shop in a garage; the camera eases back to the empty axis it sits on.
+- 14.6-21 s: empty-cell (empty-cell): five years of launches, the last in red; a dashed slot draws itself for next year and the pencil hovers over it, trembling, then lifts away: and next year?
+- 21-27.3 s: break-frame (break-frame): a week of views climbs a mark per beat, the pencil hesitates, and Sunday tears through the top of the plot; the axis ratchets to the new range in four clicks and the scar stays.
+- 27.3-34.8 s: morph (morph): three bars of hires sweep, cell by cell, into one grid of 28 squares, one per person, and the total lands.
 
 ## Kit
 Kit: coming (templates/styles/chart-story/kit/).

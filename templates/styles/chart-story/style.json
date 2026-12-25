@@ -187,7 +187,11 @@
     "style": "chart-story",
     "scenes": [
       "bar-build",
-      "line-reveal"
+      "line-reveal",
+      "one-mark",
+      "empty-cell",
+      "break-frame",
+      "morph"
     ]
   },
   "preview": {
@@ -195,25 +199,26 @@
     "poster": "previews/bar-build.jpg"
   },
   "review": {
-    "score": 7.7,
+    "score": 7.9,
     "areas": {
       "finish": 7.5,
-      "hero": 7,
+      "hero": 8,
       "composition": 8,
       "type": 8,
       "colour": 8,
-      "motion": 7.5
+      "motion": 8
     },
     "against": "reference",
     "reference": "study sheet of an example video, compared frame by frame",
-    "at": "2026-12-23",
+    "at": "2026-12-25",
     "notes": [
       "Every label is 40 px or more (design-studio #138): ticks, years, units, notes. Type 6 to 8.",
       "line-reveal notes carry a date and what happened (2010, 2012, 2020); right-edge notes anchor to their end. Composition 7 to 7.5.",
       "Still: flat white ground with no texture; motion is grow-and-reveal only.",
       "design-studio #215 (kit 0.22.25), checked on demo, long-English and Telugu frames: bar-build grid steps are round (25, 50, 75) and stop below the top bar; values keep their decimals; once the call-out lands the chart leans in 5% on the hot bar while the heading holds; heading and call-out are fitted and the leader starts at the measured text end. Motion 7 to 7.5. Still: flat white ground; line-reveal has no axis years.",
       "design-studio #233 (kit 0.22.33), checked on demo, long-English and Telugu frames: line-reveal draws its years along the axis (items axis|first|last, spaced at least 160 px, each fading in as the line passes), so the bend is read against a date; notes no longer fall on the axis, the heading or the call-out. Composition 7.5 to 8. Still: flat white ground; finish and hero 7.",
-      "design-studio #235 (kit 0.22.34): both chart scenes sit on a printed page, a fixed paper tooth and fibre (not boiling) with the light falling off warm toward the corners, instead of a flat off-white fill. Finish 7 to 7.5. Still: hero 7 (charts carry no picture)."
+      "design-studio #235 (kit 0.22.34): both chart scenes sit on a printed page, a fixed paper tooth and fibre (not boiling) with the light falling off warm toward the corners, instead of a flat off-white fill. Finish 7 to 7.5. Still: hero 7 (charts carry no picture).",
+      "design-studio #355 and #356 (kit 0.30.0): the four signatures get scenes, with the pencil the signatures call for. one-mark: one red mark and its handwritten note in close-up, then the pull back to the empty axis. empty-cell: a dashed slot for next year, the pencil trembling over it, then gone. break-frame: the climb, a hesitation, the mark tearing through the plot top (rip, punch-in, decaying shake), the axis ratcheting in four clicks, the scar kept. morph: bars sweep cell by cell into a grid of 28 squares, one per person. Six scenes; the demo film (34.8 s) spends every signature. Each new scene has one subject the eye follows: hero 7 to 8, motion 7.5 to 8. Still: finish 7.5 (the pencil is flat; the marks it makes have no graphite)."
     ]
   }
 }
