@@ -25,3 +25,12 @@ test('a wrong axis or a note past the last point is named', () => {
   assert.ok(itemProblems(LR, {values, items: ['axis|1985|1960']}).some((x) => /two whole years/.test(x)));
   assert.ok(itemProblems(LR, {values, items: ['axis|1960|1985', '9|late note']}).some((x) => /points 0 to 5/.test(x)));
 });
+
+test('swiss-grid lists: rows past what the scene draws are named, and the cut row must be one of them', () => {
+  const KD = 'swiss-grid/knife-delete', rows = ['a', 'b', 'c', 'd', 'e'];
+  assert.deepEqual(itemProblems(KD, {items: rows, values: [2]}), []);
+  assert.ok(itemProblems(KD, {items: rows, values: [5]}).some((x) => /not a row 0 to 4/.test(x)));
+  assert.ok(itemProblems(KD, {items: [...rows, 'f', 'g'], values: [1]}).some((x) => /1 of 7 are dropped/.test(x)));
+  assert.deepEqual(itemProblems('swiss-grid/programme', {items: ['x', 'y', 'z']}), []);
+  assert.ok(itemProblems('swiss-grid/programme', {items: ['w', 'x', 'y', 'z']}).some((x) => /1 of 4 are dropped/.test(x)));
+});

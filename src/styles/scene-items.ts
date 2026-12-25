@@ -20,6 +20,20 @@ export const SCENE_ITEMS: Record<string, {forms: ItemForm[]; problems?: (items: 
     problems: (items, p) => !items.some((i) => i.startsWith('axis|')) && YEAR.test([p.title, p.sub, p.label, ...items].join(' '))
       ? ['the line runs over years but draws none: add items "axis|<first year>|<last year>", the years of the first and last value'] : [],
   },
+  // Plain-text rows, but the scene draws only so many: past that a row is dropped without a word.
+  'swiss-grid/knife-delete': {
+    forms: [],
+    problems: (items, p) => {
+      const n = Math.min(items.length, 6), cut = Array.isArray(p.values) ? Number(p.values[0]) : 1, out: string[] = [];
+      if (items.length > 6) out.push(`the list shows 6 rows, so ${items.length - 6} of ${items.length} are dropped: cut it to 6`);
+      if (!Number.isInteger(cut) || cut < 0 || cut >= n) out.push(`values[0] is the row to cut (0 = first), but ${p.values && (p.values as unknown[])[0]} is not a row 0 to ${n - 1}`);
+      return out;
+    },
+  },
+  'swiss-grid/programme': {
+    forms: [],
+    problems: (items) => items.length > 3 ? [`the programme shows 3 rules, so ${items.length - 3} of ${items.length} are dropped: keep the 3 that matter`] : [],
+  },
 };
 
 /** Problems with a shot's items for a scene that reads tagged items: a form written wrong, a form it should carry. */
