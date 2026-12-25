@@ -13,6 +13,7 @@ export const SCENE_MEDIA: Record<string, SceneMedia> = {
   'archive-table/photo-slide': {prop: 'images', need: 'required', what: 'archive photographs, one per item named'},
   'dark-report/slow-push-quote': {prop: 'images', need: 'required', what: 'a photo of the person or place the quote is about (black and white is fine)'},
   'dark-report/date-stamp': {prop: 'images', need: 'better', what: 'a photo of the place in that year'},
+  'dark-report/rewrite-time': {prop: 'images', need: 'better', min: 2, what: 'the same place then and now, from the same spot: the old photo (the first date), then the new one (without them it draws a skyline)'},
   'dark-report/radar-find': {prop: 'images', need: 'better', what: 'a photo of the area the radar sweeps, seen faintly under the glass'},
   'orbit-view/imagery-dive': {prop: 'images', need: 'required', min: 3, what: 'the same place at 3 or 4 zoom levels, each about 4x closer, centred on one point (public-domain imagery from orbit)'},
   'orbit-view/zoom-to-site': {prop: 'images', need: 'better', what: 'an image of the site from orbit, centred on it (closest last)'},

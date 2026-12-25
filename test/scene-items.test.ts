@@ -45,3 +45,11 @@ test('chart-story count scenes: items and values out of step, or a value the sce
   assert.deepEqual(itemProblems('chart-story/morph', {items: ['a', 'b'], values: [14, 9]}), []);
   assert.ok(itemProblems('chart-story/morph', {items: ['a', 'b'], values: [140, 9]}).some((x) => /140 would be clamped/.test(x)));
 });
+
+test('dark-report: range rings past 3, a ping count the scene would clamp, or dates not old-then-new are named', () => {
+  assert.deepEqual(itemProblems('dark-report/radial-ping', {items: ['5 KM', '10 KM'], values: [2]}), []);
+  assert.ok(itemProblems('dark-report/radial-ping', {items: ['a', 'b', 'c', 'd'], values: [5]}).some((x) => /1 of 4 are dropped/.test(x)));
+  assert.ok(itemProblems('dark-report/radial-ping', {items: ['a'], values: [5]}).some((x) => /5 would be clamped/.test(x)));
+  assert.deepEqual(itemProblems('dark-report/rewrite-time', {items: ['1995', '2024']}), []);
+  assert.ok(itemProblems('dark-report/rewrite-time', {items: ['1995']}).some((x) => /two dates/.test(x)));
+});
