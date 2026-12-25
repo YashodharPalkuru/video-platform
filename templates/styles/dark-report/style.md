@@ -92,7 +92,7 @@ Topic → Facts → Story → Shots → Voice → Soundtrack → **Scenes** → 
 - A clean black void with no air: add haze, rain or a light shaft so it is a place.
 
 ## Demo film
-Built: `demo/dark-report.mp4`, 36.3 s, all six library scenes in story order: the place and the year, what was found, how far it reached, the machine that moved, the place changed, what it meant. Rendered by design-studio ShowcaseStyleDemo on kit 0.31.1.
+Built: `demo/dark-report.mp4`, 36.3 s, all six library scenes in story order: the place and the year, what was found, how far it reached, the machine that moved, the place changed, what it meant. Rendered by design-studio ShowcaseStyleDemo on kit 0.31.2.
 
 - 0-5 s: date-stamp (establish): rain over a dimmed 1940s lab photo; the year rolls the last thirty years to 1947; the place scanned on.
 - 4.4-10.4 s: radar-find (sweep-reveal): the beam sweeps, clutter and the contact exist only behind it; the contact locks and the camera leans in.

@@ -204,13 +204,13 @@
     "poster": "previews/radar-find.jpg"
   },
   "review": {
-    "score": 7.8,
+    "score": 7.9,
     "areas": {
       "finish": 7.5,
       "hero": 8,
       "composition": 8,
-      "type": 7.5,
-      "colour": 7.5,
+      "type": 8,
+      "colour": 8,
       "motion": 8
     },
     "against": "reference",
@@ -225,7 +225,8 @@
       "design-studio #229 (kit 0.22.31): date-stamp carries its photo in a cold blue-teal (noir shadows) and lights it from one warm sodium lamp just off frame left, an amber pool on the wall and a smear on the wet street, warming after the year lands. The opening card is now night, not grey. Colour 7 to 7.5. Still: finish 7; radar-find stays near-monochrome by design.",
       "design-studio #241 (kit 0.22.37): radar-find's locked contact blooms red into the phosphor with a slow pulse instead of sitting as a flat disc, and the scope reads as behind curved glass (a faint cool reflection upper left, the rim catching room light). Finish 7 to 7.5.",
       "design-studio #361 and #363 (kit 0.31.0): the three missing signatures get scenes. radial-ping: a rim-lit mast, three pings as white rings with blue bloom over a perspective ground, each range ring flashing and scanned on. motion-echo: an arm on a long ease leaving cold after-images every 0.25 s, the bump against its stop with flash and shake, the travel landing as they clear. rewrite-time: a white sweep turns huts in echo lines into lit towers, the old date wiped and the new scanned on. Six scenes; the 36.3 s demo spends every signature. Each new scene has one moving thing the eye follows: hero 7.5 to 8, motion 7.5 to 8. Still: composition (radial-ping leaves the right half thin), finish, colour and type 7.5.",
-      "design-studio #364 (kit 0.31.1): the readouts of radial-ping and motion-echo sit in a ruled report column (a hairline with ticks at x 1320) beside the instrument instead of floating on black; radial-ping lands its reach as one big mono reading, so both scenes share label, title, reading, line; a warm practical (the noir Grade) on the beacon, over the arm and behind the rewrite sweep. composition 7.5 to 8. Still: finish, colour and type 7.5."
+      "design-studio #364 (kit 0.31.1): the readouts of radial-ping and motion-echo sit in a ruled report column (a hairline with ticks at x 1320) beside the instrument instead of floating on black; radial-ping lands its reach as one big mono reading, so both scenes share label, title, reading, line; a warm practical (the noir Grade) on the beacon, over the arm and behind the rewrite sweep. composition 7.5 to 8. Still: finish, colour and type 7.5.",
+      "design-studio #366 (kit 0.31.2): the mono labels go to 40 px with 3 px tracking (the scene lint reads all three new scenes ok, no small text in any stress), so every new scene runs one ladder: spaced label, serif title, big mono reading, line. The red accent marks one thing per shot (a report rule drawn under the reach, the travel and the new date, the stop face, the clank), on cold echo blue with one warm practical. type 7.5 to 8, colour 7.5 to 8. Still: finish 7.5 (the instrument faces are flat fills; the halation on the readings is the only optical finish)."
     ]
   }
 }
