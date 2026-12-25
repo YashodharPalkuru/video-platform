@@ -77,6 +77,35 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "values": 1
   }
  },
+ "swiss-grid/knife-delete": {
+  "title": "Knife delete",
+  "fits": "something removed: a step cut, a feature dropped, an edit",
+  "intents": [
+   "cause",
+   "count"
+  ],
+  "seconds": 6,
+  "reads": {
+   "title": "What we cut",
+   "sub": "one step fewer",
+   "items": 5,
+   "values": 1
+  }
+ },
+ "swiss-grid/programme": {
+  "title": "Programme",
+  "fits": "a set of rules or steps applied to one thing, and what they make at scale",
+  "intents": [
+   "cause",
+   "reveal"
+  ],
+  "seconds": 6.5,
+  "reads": {
+   "title": "Three rules",
+   "sub": "nine posters, one system",
+   "items": 3
+  }
+ },
  "word-flash/word-cuts": {
   "title": "Word cuts",
   "fits": "a hook or punchline said fast",
