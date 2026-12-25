@@ -197,13 +197,13 @@
     "poster": "previews/grid-chapter.jpg"
   },
   "review": {
-    "score": 7.9,
+    "score": 8,
     "areas": {
       "finish": 8,
       "hero": 8,
       "composition": 8,
       "type": 8,
-      "colour": 7.5,
+      "colour": 8,
       "motion": 8
     },
     "against": "reference",
@@ -220,7 +220,9 @@
       "design-studio #239 (kit 0.22.36): the big-number picture is screened through a fine 45 degree halftone dot masked by its own tone, so it reads as printed ink rather than a smooth projected grey. Finish 7 to 7.5.",
       "design-studio #346 (kit 0.28.0): a third scene, the-exception, built to the signature: 23 black modules snap onto an even 6x4 grid at sixteenths (a slight overshoot each), one cell left empty with crop corners; a signal-red module drifts in linearly, pauses half way, and settles just off that cell turned 7 degrees, as the corner readout turns ON GRID to OFF GRID 1. The red square is the clearest subject the style has had. Hero 7.5 to 8, motion 7 to 7.5. Still: finish and colour 7.5 (flat inks), motion 7.5 (programme and knife-delete have no scene).",
       "design-studio #348 and #349 (kit 0.29.0): the last two signatures get scenes. knife-delete: a numbered list, the held row cut by an 8 px red knife line in a quarter second, collapsing to its midline while the rows below close up nearest first. programme: three rules land and the poster obeys each (one shape red, onto the grid, sizes in thirds), then a pull to 0.4x shows the same rules making a wall of nine posters. Five scenes; the demo film (27.5 s) spends every signature. Motion 7.5 to 8. Still: finish and colour 7.5 (flat inks; the red is used well but the paper has no ink behaviour).",
-      "design-studio #351 (kit 0.29.1): a print press over every scene: the signal red pulled out as its own plate and laid 2 px off register (a paper sliver where it missed, overprinting black and the photo on the paper scenes), and every ink edge pressed into the sheet by a fine displacement. Five clips and the demo film re-rendered. The page now reads printed, not rendered. Finish 7.5 to 8. Still: colour 7.5 (black, paper and one flat red; no tint of the spot colour, no second value)."
+      "design-studio #351 (kit 0.29.1): a print press over every scene: the signal red pulled out as its own plate and laid 2 px off register (a paper sliver where it missed, overprinting black and the photo on the paper scenes), and every ink edge pressed into the sheet by a fine displacement. Five clips and the demo film re-rendered. The page now reads printed, not rendered. Finish 7.5 to 8. Still: colour 7.5 (black, paper and one flat red; no tint of the spot colour, no second value).",
+      "design-studio #353 (kit 0.29.2): a tint of the spot red as the second value, used where the red's meaning comes before the red: the waiting cell in the-exception (so the red visibly misses it), the held row before the knife, the poster we watched made, kept tinted in the wall of nine; big-number's other bars in dark red on the black. With the press laying the red as its own plate, the page is now black, paper, red and its tints: one colour family doing real work. Five clips and the demo film re-rendered. Colour 7.5 to 8. All six areas 8."
     ]
-  }
+  },
+  "status": "ready"
 }
