@@ -87,12 +87,14 @@ Topic → Facts → Story → Shots → Voice → Soundtrack → **Scenes** → 
   of the frame.
 
 ## Demo film
-Built: `demo/scope-maths.mp4`, 9.8 s, the two library scenes: one wave, then two waves drawing a figure. Rendered by design-studio ShowcaseStyleDemo on kit 0.22.28.
+Built: `demo/scope-maths.mp4`, 21.8 s, the four library scenes in catalog order joined by the style's camera moves. Rendered by design-studio ShowcaseStyleDemo on kit 0.26.0.
 
-- 0-4.9 s: scope-wave: y = sin(x) on the scope grid, the frequency tripled to sin(3x) with the readouts following.
-- 4.9-9.8 s: lissajous: x = sin(3t), y = sin(2t) traced by the beam, the phase stepping round to 90 degrees.
+- 0-5 s: scope-wave: y = sin(x) on the scope grid, the frequency tripled to sin(3x) with the readouts following.
+- 5-10.5 s: lissajous: x = sin(3t), y = sin(2t) traced by the beam, the phase stepping round to 90 degrees.
+- 10.5-16.5 s: epicycles (epicycles): one circle writes a sine, odd-harmonic circles grow from the tip one by one with N ticking up, and the trace squares toward the faint target.
+- 16.5-21.8 s: cursor-measure (cursor-measure): STOP freezes the trace, cursors A and B land on neighbouring peaks, an arrow grows and the period and frequency land.
 
-Still to film: a 30-60 s piece on one real subject that spends the other signatures, once the library has a scene for each.
+Still to film: knob-zoom and text-to-shape, once the library has a scene for each.
 
 ## Kit
 Kit: coming (templates/styles/scope-maths/kit/).
