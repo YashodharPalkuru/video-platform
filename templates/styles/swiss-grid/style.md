@@ -83,7 +83,7 @@ As a guest or title: mark the shot `"style": "swiss-grid"` with an intent, then 
 - Sub lines and chapter labels set smaller than 40 px: raise them to 40 px or cut the words.
 
 ## Demo film
-Built: `demo/swiss-grid.mp4`, 27.5 s, all five library scenes in catalog order joined by the style's camera moves. Rendered by design-studio ShowcaseStyleDemo on kit 0.29.0.
+Built: `demo/swiss-grid.mp4`, 27.5 s, all five library scenes in catalog order joined by the style's camera moves. Rendered by design-studio ShowcaseStyleDemo on kit 0.29.1, with the print press.
 
 - 0-4.4 s: grid-chapter: chapter 02 in a red column, the title and a photo snapping to the grid, the chapter strip along the edge.
 - 4.4-8.7 s: big-number (giant-numeral): the distance to the Moon counts up to 384,400 km beside the Moon, its unit and a row of thirty Earths after it.
