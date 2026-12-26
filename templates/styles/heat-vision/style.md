@@ -93,13 +93,15 @@ Facts → **Heat model** → Shot line → Voice → **Scene** → Build → Rev
 - Thin hot features vanish at distance: frame closer, or read them with a box maximum.
 
 ## Demo film
-Built: `demo/heat-vision.mp4`, 15.7 s, the three library scenes in story order: see it plainly, see its heat, then measure two. Rendered by design-studio ShowcaseStyleDemo on kit 0.22.32.
+Built: `demo/heat-vision.mp4`, 29 s, the five library scenes in story order: see it plainly, see its heat, find what hides, measure two, then count what is over the limit. Rendered by design-studio ShowcaseStyleDemo on kit 0.32.0.
 
 - 0-5.3 s: scan-to-heat (scan-to-heat): a laptop as the eye sees it; a scan line with a white edge crosses and leaves its heat behind; the scale slides in and the CPU reading lands at 92 °C.
 - 5.3-10.2 s: heat-reveal: the same laptop under load, CPU, battery and charger read one by one, the camera leaning in on the hottest.
-- 10.2-15.7 s: heat-compare (same-scale): the same phone idle and gaming on one scale; spot readings in each and the difference between them, +48 °C.
+- 10.2-16.7 s: travelling-split (travelling-split): a white split drops in and the camera trucks along a wall, plain on the right, heat on the left; the hidden hot-water pipe crosses at 3 s and is labelled 61 °C.
+- 16.7-22.2 s: heat-compare (same-scale): the same phone idle and gaming on one scale; spot readings in each and the difference between them, +48 °C.
+- 22.2-29 s: isotherm-alarm (isotherm-alarm): a breaker panel held in heat with LIMIT 60° by the scale; after a beat every breaker over it turns isotherm green at once; a box meter lands on each, 3 OVER 60°, and the hold lands on MAX 94.0°.
 
-Still to film: a 30-60 s piece on one real subject that also spends the other two signatures, once the library has a scene for each.
+Every signature now has a library scene.
 
 ## Kit
 Kit: coming (templates/styles/heat-vision/kit/).
