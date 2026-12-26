@@ -103,13 +103,15 @@ voice because every lock-on and reading lands on a spoken word.
 - Corner readouts shrunk to about 20 px to fit: keep 40 px, and drop an instrument rather than shrink it.
 
 ## Demo film
-Built: `demo/orbit-view.mp4`, 16.2 s, the three library scenes in story order (design-studio ShowcaseStyleDemo, kit 0.22.28): find the place from orbit, measure from it, then go down into it.
+Built: `demo/orbit-view.mp4`, 30 s, the five library scenes in story order (design-studio ShowcaseStyleDemo, kit 0.33.0): find the place from orbit, measure from it, go down into it, watch a place change over years, then see the one patch that came back.
 
 - 0-5.5 s: zoom-to-site (dive): the globe turns to Hyderabad and the zoom snaps down three steps; the real Sentinel-2 picture grows out of the ground under the reticle and the name card lands.
 - 5.5-10.8 s: range-line (range-line): the ground slides under a ticked line from Hyderabad to Bengaluru; the distance counts up and lands at 501 km.
 - 10.8-16.2 s: imagery-dive (dive): straight down through real imagery from 572 km to 49 km, DESCENDING to TARGET, the name chip on the spot.
+- 16.2-23.7 s: time-rings (time-rings): a locked frame on a lake; 1990, 2002, 2014 and 2024 scan in north to south, each leaving its old shoreline as a ring, faster each time; the band lost flashes and −290 KM², 47% SINCE 1990 lands.
+- 23.7-30 s: colour-returns (colour-returns): an analyst-grey ridge with its outline drawn; colour floods back inside the outline only, from the west; +1,240 HA, replanted since 2016.
 
-Still to film: a longer piece on one place over decades that also spends the other two signatures, once the library has a scene for each.
+Every signature now has a library scene. The two new scenes run on drawn ground in the demo; given real plates (`images`) they grade them grey the same way.
 
 ## Kit
 Kit: coming (templates/styles/orbit-view/kit/). Planned basis: the working dive engine `SatDive` in
