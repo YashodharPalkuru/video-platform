@@ -103,7 +103,7 @@ voice because every lock-on and reading lands on a spoken word.
 - Corner readouts shrunk to about 20 px to fit: keep 40 px, and drop an instrument rather than shrink it.
 
 ## Demo film
-Built: `demo/orbit-view.mp4`, 30 s, the five library scenes in story order (design-studio ShowcaseStyleDemo, kit 0.33.2): find the place from orbit, measure from it, go down into it, watch a place change over years, then see the one patch that came back.
+Built: `demo/orbit-view.mp4`, 30 s, the five library scenes in story order (design-studio ShowcaseStyleDemo, kit 0.33.3): find the place from orbit, measure from it, go down into it, watch a place change over years, then see the one patch that came back.
 
 - 0-5.5 s: zoom-to-site (dive): the globe turns to Hyderabad and the zoom snaps down three steps; the real Sentinel-2 picture grows out of the ground under the reticle and the name card lands.
 - 5.5-10.8 s: range-line (range-line): the ground slides under a ticked line from Hyderabad to Bengaluru; the distance counts up and lands at 501 km.
