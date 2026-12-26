@@ -97,7 +97,7 @@ Topic → Facts → Story → Shots → **Region and data** → Voice → Soundt
 - Bar or pillar values at 20 px: they belong at 64 px on top of the pillar, or not at all.
 
 ## Demo film
-Built: `demo/map-story.mp4`, 29.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on design-studio main with #384 (re-rendered 26 Dec 2026). Each scene plays its own sample subject; a film on one real subject comes next.
+Built: `demo/map-story.mp4`, 29.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.3. Each scene plays its own sample subject; a film on one real subject comes next.
 
 - 0-4.8 s: route-draw: route draw, the library scene on its sample content.
 - 4.8-9.7 s: region-fill: region fill, the library scene on its sample content.
