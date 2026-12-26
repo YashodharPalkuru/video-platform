@@ -202,13 +202,13 @@
     "poster": "previews/imagery-dive.jpg"
   },
   "review": {
-    "score": 7.7,
+    "score": 7.8,
     "areas": {
       "finish": 7.5,
       "hero": 7.5,
       "composition": 8,
       "type": 7.5,
-      "colour": 7.5,
+      "colour": 8,
       "motion": 8
     },
     "against": "reference",
@@ -225,7 +225,8 @@
       "design-studio #237 (kit 0.22.35): in range-line the distance no longer stops at the far end half over the sea beside the end marker; once the line is drawn it settles beside the middle of the line, away from the place names, tied to it by a short tick like a dimension. Composition 7 to 7.5. Still: type and motion 7; range-line ground is drawn, not imagery.",
       "design-studio #244 (kit 0.22.38): the HUD in all three scenes is set like an instrument panel (the name in bold tracked caps over a hairline, the reading and coordinates in a lighter weight) and range-line place names are tracked and stroked, so the eye reads name, then numbers. Type 7 to 7.5. Still: motion 7; range-line ground is drawn, not imagery.",
       "design-studio #254 (kit 0.22.43): zoom-to-site steps snap like a lens (each lands a touch past its mark and settles) with thin streaks radiating from the centre mid-move, instead of three smooth in-out moves that read as a slideshow of scales. Motion 7 to 7.5. Still: range-line ground is drawn, not imagery.",
-      "2026-12-26, kit 0.33.0: time-rings and colour-returns give every signature a scene. The locked frame with nested shorelines and the outlined patch are compositions only this style has (composition 7.5 to 8); time speeding up plate by plate and the one-edge colour flood set the motion (7.5 to 8). Hero, colour, type and finish hold at 7.5: the two new scenes run on drawn ground that reads as cloud rather than terrain next to the real imagery, and the replanted green is too flat."
+      "2026-12-26, kit 0.33.0: time-rings and colour-returns give every signature a scene. The locked frame with nested shorelines and the outlined patch are compositions only this style has (composition 7.5 to 8); time speeding up plate by plate and the one-edge colour flood set the motion (7.5 to 8). Hero, colour, type and finish hold at 7.5: the two new scenes run on drawn ground that reads as cloud rather than terrain next to the real imagery, and the replanted green is too flat.",
+      "2026-12-26, kit 0.33.1: the drawn ground is field strips in close grey tones and the replanted patch is packed tree canopy, so analyst grey against true colour now reads as land against forest rather than cloud against flat green (colour 7.5 to 8). Hero, type and finish hold at 7.5: the drawn scenes still sit a step below the real Sentinel-2 imagery, and the HUD type is unchanged."
     ]
   }
 }
