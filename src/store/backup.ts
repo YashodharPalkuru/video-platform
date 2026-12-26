@@ -94,7 +94,6 @@ const cloudOnly = (r: {stderr: string; stdout: string}) => (/resource deadlock a
 /** restic's error output without anything that could be a secret (it never prints the password; keep it short). */
 const errOf = (r: {stderr: string; stdout: string}) => (r.stderr || r.stdout).trim().split('\n').slice(-3).join(' ').slice(0, 400) + cloudOnly(r);
 
-/** One backup: create the repository the first time (only when restic says it is not there), back up, prune when due. Writes the result for `status`. */
 /** restic says the repository is not there (exit 10 since restic 0.17; older ones only say it). */
 export const repoMissing = (r: {status: number | null; stderr: string; stdout: string}) =>
   r.status === 10 || /repository does not exist|Is there a repository at the following location/i.test(r.stderr || r.stdout);
@@ -104,7 +103,31 @@ export const driveBusy = (r: {stderr: string; stdout: string}) => /resource temp
 const OPEN_WAITS_MS = [30_000, 30_000, 30_000], BUSY_WAITS_MS = [30_000, 60_000, 180_000, 300_000, 600_000, 1_200_000];
 const sleep = (ms: number) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
 
-export const backupNow = (root: string, o: {run?: Run; env?: NodeJS.ProcessEnv; now?: Date; prune?: boolean; state?: string; wait?: (ms: number) => void; say?: (line: string) => void} = {}): BackupState => {
+/** A repository that is a folder on this computer (a Drive for Desktop folder, a disk), not rclone:, s3:, sftp:, … */
+export const localRepo = (repo: string | undefined) => !!repo && !/^[a-z0-9]+:(?![\\/])/i.test(repo);
+/** The folder already has files in it: restic not seeing a repository there is a read problem, never a reason to create one. */
+const folderHasFiles = (dir: string) => { try { return readdirSync(dir).some((n) => !n.startsWith('.')); } catch { return false; } };
+
+/**
+ * Nights with no snapshot, over the last `days` days (local dates, YYYY-MM-DD, oldest first). Counts only from the day
+ * of the first snapshot, and today only once the 02:00 run (plus an hour) has passed.
+ */
+export const missedNights = (times: Date[], now = new Date(), days = 7): string[] => {
+  if (!times.length) return [];
+  const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const have = new Set(times.map(day)), first = day(new Date(Math.min(...times.map((t) => t.getTime()))));
+  const out: string[] = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+    if (i === 0 && now.getHours() < 3) continue;
+    const k = day(d);
+    if (k >= first && !have.has(k)) out.push(k);
+  }
+  return out;
+};
+
+/** One backup: back up, prune when due; create the repository only with `init` (first setup). Writes the result for `status`. */
+export const backupNow = (root: string, o: {run?: Run; env?: NodeJS.ProcessEnv; now?: Date; prune?: boolean; init?: boolean; state?: string; wait?: (ms: number) => void; say?: (line: string) => void} = {}): BackupState => {
   const r = o.run ?? run, now = o.now ?? new Date(), at = now.toISOString();
   const before = readState(o.state), lastOk = before?.ok ? before.at : before?.lastOk;
   const done = (s: BackupState) => { const good = s.snapshot ? at : lastOk, x = s.ok || !good ? s : {...s, lastOk: good}; writeState(x, o.state); return x; };
@@ -126,9 +149,14 @@ export const backupNow = (root: string, o: {run?: Run; env?: NodeJS.ProcessEnv; 
   // Open the repository. Only a repository that is not there yet is created: any other failure (Google Drive still
   // waking after sleep, the Keychain locked, no permission to the folder) is tried again, then reported as itself.
   // `restic init` over a repository that is there only fails with "config file already exists", which hid the cause.
-  const open = patient(['cat', 'config'], {}, OPEN_WAITS_MS, (x) => !repoMissing(x));
+  // A missing repository is created only on first setup (`vp store backup init`), and never in a folder that already
+  // has files: there "missing" means Drive has not given restic the files yet, so it is tried again like any other failure.
+  const repo = env.RESTIC_REPOSITORY, existing = localRepo(repo) && folderHasFiles(repo!);
+  const open = patient(['cat', 'config'], {}, OPEN_WAITS_MS, (x) => existing || !repoMissing(x));
   if (open.status !== 0) {
     if (!repoMissing(open)) return done({at, ok: false, error: `could not open the backup repository: ${errOf(open)}`});
+    if (existing) return done({at, ok: false, error: `the backup folder ${repo} has files, but restic could not read its repository (not creating a new one over it): ${errOf(open)}`});
+    if (!o.init) return done({at, ok: false, error: `there is no backup repository at ${repo} yet: run \`vp store backup init\` once to create it`});
     const init = r('restic', ['init'], {env});
     if (init.status !== 0) return done({at, ok: false, error: `could not create the backup repository: ${errOf(init)}`});
   }
