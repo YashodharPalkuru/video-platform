@@ -97,12 +97,12 @@ Topic → Facts → Story → Shots → **Region and data** → Voice → Soundt
 - Bar or pillar values at 20 px: they belong at 64 px on top of the pillar, or not at all.
 
 ## Demo film
-Built: `demo/map-story.mp4`, 29.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.22.28. Each scene plays its own sample subject; a film on one real subject comes next.
+Built: `demo/map-story.mp4`, 29.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on design-studio main with #384 (re-rendered 26 Dec 2026). Each scene plays its own sample subject; a film on one real subject comes next.
 
 - 0-4.8 s: route-draw: route draw, the library scene on its sample content.
 - 4.8-9.7 s: region-fill: region fill, the library scene on its sample content.
 - 9.7-14.8 s: orbit-dive (orbit-dive): any place that matters: a city in its country, a reef in its ocean, your town.
-- 14.8-19.4 s: line-ignites (line-ignites): a route along real geography: a rail line, a river, a pipeline, a migration.
+- 14.8-19.4 s: line-ignites (line-ignites): a route along real geography: a rail line, a river, a pipeline, a migration. The sample traces the Jacksboro fault valley; once the 21 km reading lands, a section across the valley at the line's midpoint draws in from the same elevation, the cut marked on the ground.
 - 19.4-24.3 s: cut-open (cut-open): what is under the surface: a lake's depth, a tunnel, a valley profile, an aquifer.
 - 24.3-29.8 s: pillars (pillars): quantities that belong to places: output, rainfall, population.
 
