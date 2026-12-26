@@ -9,7 +9,7 @@ const YEAR = /\b(1[5-9]\d\d|20\d\d)\b/;
 const count = (p: Record<string, unknown>) => (Array.isArray(p.values) ? p.values.length : 0);
 const nums = (p: Record<string, unknown>) => (Array.isArray(p.values) ? p.values.map(Number) : []);
 
-export const SCENE_ITEMS: Record<string, {forms: ItemForm[]; problems?: (items: string[], props: Record<string, unknown>) => string[]}> = {
+export const SCENE_ITEMS: Record<string, {forms: ItemForm[]; problems?: (items: string[], props: Record<string, unknown>) => string[]; /** run problems with no items too: the scene's items are optional */ always?: boolean}> = {
   'chart-story/line-reveal': {
     forms: [
       {form: '<point>|<note>', what: 'a note pinned to point <point> (0 = first value) as the line reaches it',
@@ -81,6 +81,29 @@ export const SCENE_ITEMS: Record<string, {forms: ItemForm[]; problems?: (items: 
     forms: [],
     problems: (items) => items.length !== 2 ? [`items are the two dates, old then new, but the shot has ${items.length}`] : [],
   },
+  'heat-vision/travelling-split': {
+    forms: [],
+    problems: (items, p) => {
+      const out: string[] = [];
+      if (items.length > 1) out.push(`items[0] is the one hidden part, so ${items.length - 1} more are dropped`);
+      if (count(p) > 1) out.push(`values[0] is that part's temperature, so ${count(p) - 1} more values are dropped`);
+      return out;
+    },
+  },
+  'heat-vision/isotherm-alarm': {
+    forms: [],
+    always: true,
+    problems: (items, p) => {
+      const v = nums(p), temps = v.slice(1), out: string[] = [];
+      if (!v.length) return out;
+      if (!temps.length) out.push('values are [threshold, temperatures...], but there are no temperatures after the threshold');
+      if (temps.length > 12) out.push(`the panel shows 12 breakers, so ${temps.length - 12} of ${temps.length} temperatures are dropped`);
+      const shown = Math.min(12, temps.length);
+      if (items.length > shown) out.push(`items are breaker labels, one per temperature, so ${items.length - shown} of ${items.length} are unused`);
+      if (temps.length && !temps.some((t) => t > v[0])) out.push(`no temperature is over the threshold ${v[0]}, so nothing raises the alarm`);
+      return out;
+    },
+  },
   'swiss-grid/programme': {
     forms: [],
     problems: (items) => items.length > 3 ? [`the programme shows 3 rules, so ${items.length - 3} of ${items.length} are dropped: keep the 3 that matter`] : [],
@@ -90,8 +113,10 @@ export const SCENE_ITEMS: Record<string, {forms: ItemForm[]; problems?: (items: 
 /** Problems with a shot's items for a scene that reads tagged items: a form written wrong, a form it should carry. */
 export const itemProblems = (scene: string, props: Record<string, unknown> | undefined): string[] => {
   const s = SCENE_ITEMS[scene], p = props ?? {};
-  if (!s || !Array.isArray(p.items) || !p.items.length) return [];
-  const items = p.items.map(String), out: string[] = [];
+  if (!s) return [];
+  const has = Array.isArray(p.items) && p.items.length > 0;
+  if (!has && !s.always) return [];
+  const items = has ? (p.items as unknown[]).map(String) : [], out: string[] = [];
   for (const it of items) {
     const tag = it.split('|')[0], f = s.forms.find((x) => x.form.startsWith(`${tag}|`)) ?? s.forms.find((x) => x.form.startsWith('<'));
     const bad = it.includes('|') ? f?.ok(it, p) : undefined;

@@ -797,6 +797,35 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "hero": 0
   }
  },
+ "heat-vision/travelling-split": {
+  "title": "Travelling split",
+  "fits": "a hidden cause found by passing over it: a pipe in a wall, a fault in a line",
+  "intents": [
+   "cause",
+   "compare"
+  ],
+  "seconds": 7,
+  "reads": {
+   "title": "BEHIND THE WALL",
+   "items": 1,
+   "values": 1
+  }
+ },
+ "heat-vision/isotherm-alarm": {
+  "title": "Isotherm alarm",
+  "fits": "how many are over the limit: breakers, servers, panels",
+  "intents": [
+   "punchline",
+   "count"
+  ],
+  "seconds": 6.5,
+  "reads": {
+   "title": "BREAKER PANEL",
+   "sub": "three circuits over the limit",
+   "items": 0,
+   "values": 13
+  }
+ },
  "laser-scan/point-sweep": {
   "title": "Point sweep",
   "fits": "a place or object built from a scan",
