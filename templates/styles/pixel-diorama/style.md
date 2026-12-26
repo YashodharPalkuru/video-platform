@@ -45,9 +45,11 @@ Write the story as places and chapters: each place is one set with its own light
   prop or interface uses it, so the tiny sprite is found in any wide.
 - **Interface.** `uiPlate` (#120f14) at 80% is the dark translucent plate under every box; `uiMetal` (#d6b46a) is its
   gold frame and the chapter card's rule; `uiPaper` (#f4ecdc) is all interface text.
-- **Type, sizes per role at 1080p.** Chapter card title: Marcellus SC 96-120 px. The name plate on a dialogue box:
-  Marcellus SC 40 px. Dialogue text: Spectral 52 px. Narration subtitle: Spectral 48 px, low and centred. Map place
-  names: Marcellus SC 44 px. Telugu and Devanagari in Noto Sans at the same sizes.
+- **Type, sizes per role at 1080p.** Two roles, the same in the pixel and the voxel scenes. Inscriptional capitals
+  (Alegreya SC 700, the kit's bundled engraved small caps, standing in for Marcellus SC): chapter card title 96-120 px,
+  the name plate on a dialogue box 40 px, gauge labels 42 px, map place names 44 px. Book text (Instrument Serif,
+  standing in for Spectral): dialogue 52-56 px, narration subtitle 48 px italic, low and centred. Telugu and Devanagari
+  in Noto Sans at the same sizes.
 - **Composition.** In a wide the hero is a speck about a tenth of the frame tall but always inside the focus band;
   close, about a fifth. Spoken lines by a character go in the dialogue box, typed over most of the line, with a soft
   chime on entry; narration goes in the subtitle band.
@@ -99,7 +101,7 @@ Write the story as places and chapters: each place is one set with its own light
 - A dark blob in the foreground of a wide: keep near props out of the bottom fifth, or light them.
 
 ## Demo film
-Built: `demo/pixel-diorama.mp4`, 33.3 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.22.28. Each scene plays its own sample subject; a film on one real subject comes next.
+Built: `demo/pixel-diorama.mp4`, 33.3 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.4. Each scene plays its own sample subject; a film on one real subject comes next.
 
 - 0-5.3 s: pixel-walk: pixel walk, the library scene on its sample content.
 - 5.3-11.2 s: quest-map: quest map, the library scene on its sample content.
