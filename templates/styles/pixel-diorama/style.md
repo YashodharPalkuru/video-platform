@@ -101,13 +101,13 @@ Write the story as places and chapters: each place is one set with its own light
 - A dark blob in the foreground of a wide: keep near props out of the bottom fifth, or light them.
 
 ## Demo film
-Built: `demo/pixel-diorama.mp4`, 33.3 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.4. Each scene plays its own sample subject; a film on one real subject comes next.
+Built: `demo/pixel-diorama.mp4`, 33.3 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.5. Each scene plays its own sample subject; a film on one real subject comes next.
 
 - 0-5.3 s: pixel-walk: pixel walk, the library scene on its sample content.
 - 5.3-11.2 s: quest-map: quest map, the library scene on its sample content.
 - 11.2-16.8 s: lights-one-by-one (lights-one-by-one): something spreading across a place: a village getting electricity, people joining a network, a festival beginning.
 - 16.8-21.9 s: shadows-swing (shadows-swing): a moment something switches on: a shop opening at dawn, a lamp lit for puja, a machine powering up.
-- 21.9-27.3 s: carried-light (carried-light): a measure that rises and falls over a journey: a phone battery, a lamp's oil, hope.
+- 21.9-27.3 s: carried-light (carried-light): a measure that rises and falls over a journey: a phone battery, a lamp's oil, hope. The sample: Lakshmi lights each lane lamp from her own as she passes it; the oil gauge steps down once per lamp, and the camera eases back on the trail of lit lamps behind her.
 - 27.3-33.3 s: chapter-card (chapter-card): a new part of the story: an era, a place, a stage of a recipe.
 
 ## Kit

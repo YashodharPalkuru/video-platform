@@ -200,14 +200,14 @@
     "poster": "previews/lights-one-by-one.jpg"
   },
   "review": {
-    "score": 7.8,
+    "score": 8,
     "areas": {
       "finish": 8,
-      "hero": 7.5,
+      "hero": 8,
       "composition": 8,
       "type": 8,
       "colour": 8,
-      "motion": 7.5
+      "motion": 8
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
@@ -220,8 +220,9 @@
       "design-studio #318 (kit 0.24.0): quest-map pulls back to the whole map as the guide speaks, so Village, Bridge and Mill are all named in the held frame (Village was cut at the left edge), and the line finishes typing before the hold. pixel-walk poster re-taken: its line had been caught at one word. Type 7 to 7.5. Still: hero 7 (small figures in wide scenes).",
       "design-studio #320 (kit 0.24.1): lights-one-by-one opens wide on the first houses lighting, then the camera comes down the lane (distance 42 to 25) to the man walking home as he reaches the child, mother at the next door; the family now reads at a real size instead of a few pixels. Clip re-rendered. Hero 7 to 7.5. Still: composition and motion 7.5.",
       "design-studio #337 (kit 0.24.9): pixel-walk now has the old mill its line names: a pixel windmill rolls in on the mid-ground with the scroll and stands on the right third ahead of Ravi as he speaks, sails turning in stepped frames. With the quest map pulling back (#318) and the lane push (#320), every wide scene has a subject and a destination. Clip re-rendered. Composition 7.5 to 8. Still: hero, type and motion 7.5.",
-      "2026-12-26, design-studio #386/#388 (kit 0.33.4): one type family in every scene, as the spec asks: engraved small caps for name plates, chapter titles, gauges and map place names, book serif for dialogue, in the pixel scenes (were Space Mono) as in the voxel ones. All six previews and the demo re-rendered. Type 7.5 to 8. Still: hero and motion 7.5."
+      "2026-12-26, design-studio #386/#388 (kit 0.33.4): one type family in every scene, as the spec asks: engraved small caps for name plates, chapter titles, gauges and map place names, book serif for dialogue, in the pixel scenes (were Space Mono) as in the voxel ones. All six previews and the demo re-rendered. Type 7.5 to 8. Still: hero and motion 7.5.",
+      "2026-12-26, design-studio #389 (kit 0.33.5): carried-light now has cause and effect: the hero lights each lane lamp from her own as she passes (0.5 s rise with a flare), the oil gauge steps down once per lamp instead of on a timer, and the camera eases back so the trail of lit lamps reads. Every scene now has a hero doing something that moves the story, at the spec size (a fifth of the frame close); every motion track has a beat it serves. Hero 7.5 to 8, motion 7.5 to 8. All six areas 8."
     ]
   },
-  "status": "draft"
+  "status": "ready"
 }
