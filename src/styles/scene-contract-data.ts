@@ -775,7 +775,7 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
   ],
   "seconds": 5,
   "reads": {
-   "title": "Same phone, two loads",
+   "title": "SAME PHONE, TWO LOADS",
    "items": 2,
    "values": 2,
    "images": 0,
