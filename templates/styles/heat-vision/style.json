@@ -205,12 +205,12 @@
     "poster": "previews/heat-reveal.jpg"
   },
   "review": {
-    "score": 7.8,
+    "score": 7.9,
     "areas": {
-      "finish": 7.5,
+      "finish": 8,
       "hero": 7.5,
       "composition": 8,
-      "type": 7.5,
+      "type": 8,
       "colour": 8,
       "motion": 8
     },
@@ -226,7 +226,8 @@
       "design-studio #221 (kit 0.22.28): heat-reveal leans in 8% on the hottest reading once the labels are up, with the title, scale and camera frame held; a marker on the scale climbs to that temperature as the scene warms. Motion 6.5 to 7. Still: two scenes only.",
       "design-studio #231 (kit 0.22.32): a third scene, scan-to-heat. The real photo is shown plainly first, then a scan line with a white edge crosses and leaves the same picture in heat behind it, and the reading lands on the hot spot. The subject is now seen as itself before it is seen as heat. Hero 7 to 7.5. Still: travelling-split and isotherm-alarm have no scene; composition and motion 7.",
       "design-studio #250 (kit 0.22.41): heat-compare leads the eye (leans to the first panel as it warms, drifts to the second as it climbs past, settles wider when the difference lands) and soft plumes rise and spread off each hot spot, more and brighter the hotter the panel; before, two panels warmed in place under a handheld wobble. Motion 7 to 7.5. Still: composition 7; travelling-split and isotherm-alarm have no scene.",
-      "2026-12-26, kit 0.32.0: travelling-split and isotherm-alarm give every signature a scene; the split frame and the breaker grid are compositions only this style has (composition 7 to 8); the even truck and the one-beat isotherm snap set the motion (7.5 to 8). Hero, type and finish hold at 7.5: the scan and the reveal still lean on one laptop photo, and the labels are plain mono boxes."
+      "2026-12-26, kit 0.32.0: travelling-split and isotherm-alarm give every signature a scene; the split frame and the breaker grid are compositions only this style has (composition 7 to 8); the even truck and the one-beat isotherm snap set the motion (7.5 to 8). Hero, type and finish hold at 7.5: the scan and the reveal still lean on one laptop photo, and the labels are plain mono boxes.",
+      "2026-12-26, kit 0.32.1: one spot-meter tag across the scenes (iron chip at the reading, spaced caps, large figure, raised unit) gives the readings a single voice (type 7.5 to 8); the lens vignette and heat masked to the object stop the heat floating in air (finish 7.5 to 8). Hero holds at 7.5: scan-to-heat and heat-reveal still read as one laptop photo washed flat yellow."
     ]
   }
 }
