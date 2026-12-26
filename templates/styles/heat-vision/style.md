@@ -93,7 +93,7 @@ Facts → **Heat model** → Shot line → Voice → **Scene** → Build → Rev
 - Thin hot features vanish at distance: frame closer, or read them with a box maximum.
 
 ## Demo film
-Built: `demo/heat-vision.mp4`, 29 s, the five library scenes in story order: see it plainly, see its heat, find what hides, measure two, then count what is over the limit. Rendered by design-studio ShowcaseStyleDemo on kit 0.32.0.
+Built: `demo/heat-vision.mp4`, 29 s, the five library scenes in story order: see it plainly, see its heat, find what hides, measure two, then count what is over the limit. Rendered by design-studio ShowcaseStyleDemo on kit 0.32.1.
 
 - 0-5.3 s: scan-to-heat (scan-to-heat): a laptop as the eye sees it; a scan line with a white edge crosses and leaves its heat behind; the scale slides in and the CPU reading lands at 92 °C.
 - 5.3-10.2 s: heat-reveal: the same laptop under load, CPU, battery and charger read one by one, the camera leaning in on the hottest.
