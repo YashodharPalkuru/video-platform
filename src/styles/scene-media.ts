@@ -16,6 +16,8 @@ export const SCENE_MEDIA: Record<string, SceneMedia> = {
   'dark-report/rewrite-time': {prop: 'images', need: 'better', min: 2, what: 'the same place then and now, from the same spot: the old photo (the first date), then the new one (without them it draws a skyline)'},
   'dark-report/radar-find': {prop: 'images', need: 'better', what: 'a photo of the area the radar sweeps, seen faintly under the glass'},
   'orbit-view/imagery-dive': {prop: 'images', need: 'required', min: 3, what: 'the same place at 3 or 4 zoom levels, each about 4x closer, centred on one point (public-domain imagery from orbit)'},
+  'orbit-view/time-rings': {prop: 'images', need: 'better', min: 2, what: 'the same place from orbit in each year named, same framing, oldest first (one plate per year; without them it draws the outlines on dark ground)'},
+  'orbit-view/colour-returns': {prop: 'images', need: 'better', what: 'a real image of the area from orbit, with the place the values outline inside the frame'},
   'orbit-view/zoom-to-site': {prop: 'images', need: 'better', what: 'an image of the site from orbit, centred on it (closest last)'},
   'heat-vision/heat-reveal': {prop: 'hero', need: 'better', what: 'a photo of the scene the heat is shown on (hot spots placed in values)'},
   'heat-vision/scan-to-heat': {prop: 'hero', need: 'better', what: 'an ordinary photo of the thing, the hot spot placed in values [temp, x, y]'},

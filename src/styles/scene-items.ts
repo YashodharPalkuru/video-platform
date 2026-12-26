@@ -104,6 +104,28 @@ export const SCENE_ITEMS: Record<string, {forms: ItemForm[]; problems?: (items: 
       return out;
     },
   },
+  'orbit-view/time-rings': {
+    forms: [],
+    problems: (items, p) => {
+      const v = nums(p), out: string[] = [];
+      if (items.length < 2) out.push(`items are the years, 2 to 5, but the shot has ${items.length}`);
+      if (items.length > 5) out.push(`items are the years, 5 at most, so ${items.length - 5} of ${items.length} are dropped`);
+      if (v.length !== items.length) out.push(`values are the area for each year, one per item, but there are ${v.length} for ${items.length} years`);
+      if (v.length && !(v[0] > 0)) out.push('values[0] is the first year\'s area and every ring is sized against it, so it must be above 0');
+      return out;
+    },
+  },
+  'orbit-view/colour-returns': {
+    forms: [],
+    always: true,
+    problems: (items, p) => {
+      const v = nums(p), out: string[] = [];
+      if (items.length > 1) out.push(`items[0] is the one reading, so ${items.length - 1} more are dropped`);
+      if (v.length && v.length !== 4) out.push(`values are [cx, cy, rx, ry] as fractions of the frame, 4 numbers, but there are ${v.length}`);
+      if (v.some((x) => !(x >= 0 && x <= 1))) out.push('values are fractions of the frame, each 0 to 1');
+      return out;
+    },
+  },
   'swiss-grid/programme': {
     forms: [],
     problems: (items) => items.length > 3 ? [`the programme shows 3 rules, so ${items.length - 3} of ${items.length} are dropped: keep the 3 that matter`] : [],
