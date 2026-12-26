@@ -52,7 +52,8 @@ voice because every lock-on and reading lands on a spoken word.
   against the ground; it never marks anything measured.
 - **The accent.** `accent` (#e5484d) is the one place that matters (or "you"), and it means only that: one accent, one
   meaning. It rides the dive as a dot from the globe to the street. Status chips, units and instruments are never red.
-- **Type, sizes per role at 1080p.** The reading (the one number of the shot): Barlow Condensed, 110-140 px, in the
+- **Type, sizes per role at 1080p.** The reading (the one number of the shot): Barlow Condensed (the kit sets Space Grotesk 700, its bundled
+  grotesque, in its place, for readings and ground labels alike), 110-140 px, in the
   right third beside what it measures. Its label above it and the source note below: 44-52 px. Place labels pinned to
   the ground with a leader: Barlow Condensed 48-60 px. Corner instruments (altitude in both unit systems, scale bar
   number, date): Space Mono 40-44 px. Imagery credit: Space Mono 24 px, the only text allowed under 40 px. Indic labels
@@ -103,7 +104,7 @@ voice because every lock-on and reading lands on a spoken word.
 - Corner readouts shrunk to about 20 px to fit: keep 40 px, and drop an instrument rather than shrink it.
 
 ## Demo film
-Built: `demo/orbit-view.mp4`, 30 s, the five library scenes in story order (design-studio ShowcaseStyleDemo, kit 0.33.3): find the place from orbit, measure from it, go down into it, watch a place change over years, then see the one patch that came back.
+Built: `demo/orbit-view.mp4`, 30 s, the five library scenes in story order (design-studio ShowcaseStyleDemo, kit 0.33.6): find the place from orbit, measure from it, go down into it, watch a place change over years, then see the one patch that came back.
 
 - 0-5.5 s: zoom-to-site (dive): the globe turns to Hyderabad and the zoom snaps down three steps; the real Sentinel-2 picture grows out of the ground under the reticle and the name card lands.
 - 5.5-10.8 s: range-line (range-line): the ground slides under a ticked line from Hyderabad to Bengaluru; the distance counts up and lands at 501 km.
