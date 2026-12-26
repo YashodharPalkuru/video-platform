@@ -53,3 +53,14 @@ test('dark-report: range rings past 3, a ping count the scene would clamp, or da
   assert.deepEqual(itemProblems('dark-report/rewrite-time', {items: ['1995', '2024']}), []);
   assert.ok(itemProblems('dark-report/rewrite-time', {items: ['1995']}).some((x) => /two dates/.test(x)));
 });
+
+test('heat-vision: extra hidden parts, a panel past 12 breakers, spare labels or nothing over the limit are named', () => {
+  assert.deepEqual(itemProblems('heat-vision/travelling-split', {items: ['HOT WATER PIPE'], values: [61]}), []);
+  assert.ok(itemProblems('heat-vision/travelling-split', {items: ['a', 'b'], values: [61, 40]}).some((x) => /1 more are dropped/.test(x)));
+  assert.deepEqual(itemProblems('heat-vision/isotherm-alarm', {values: [60, 34, 78]}), []);
+  assert.deepEqual(itemProblems('heat-vision/isotherm-alarm', {}), []);
+  assert.ok(itemProblems('heat-vision/isotherm-alarm', {values: [60, ...Array(14).fill(70)]}).some((x) => /2 of 14 temperatures are dropped/.test(x)));
+  assert.ok(itemProblems('heat-vision/isotherm-alarm', {items: ['A', 'B', 'C'], values: [60, 70, 80]}).some((x) => /1 of 3 are unused/.test(x)));
+  assert.ok(itemProblems('heat-vision/isotherm-alarm', {values: [60, 30, 40]}).some((x) => /nothing raises the alarm/.test(x)));
+  assert.ok(itemProblems('heat-vision/isotherm-alarm', {values: [60]}).some((x) => /no temperatures/.test(x)));
+});
