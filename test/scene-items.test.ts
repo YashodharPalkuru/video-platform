@@ -64,3 +64,14 @@ test('heat-vision: extra hidden parts, a panel past 12 breakers, spare labels or
   assert.ok(itemProblems('heat-vision/isotherm-alarm', {values: [60, 30, 40]}).some((x) => /nothing raises the alarm/.test(x)));
   assert.ok(itemProblems('heat-vision/isotherm-alarm', {values: [60]}).some((x) => /no temperatures/.test(x)));
 });
+
+test('orbit-view: years outside 2 to 5, areas not one per year, or an outline not in frame fractions are named', () => {
+  assert.deepEqual(itemProblems('orbit-view/time-rings', {items: ['1990', '2024'], values: [620, 330]}), []);
+  assert.ok(itemProblems('orbit-view/time-rings', {items: ['1990'], values: [620]}).some((x) => /2 to 5/.test(x)));
+  assert.ok(itemProblems('orbit-view/time-rings', {items: ['a', 'b', 'c', 'd', 'e', 'f'], values: [1, 2, 3, 4, 5, 6]}).some((x) => /1 of 6 are dropped/.test(x)));
+  assert.ok(itemProblems('orbit-view/time-rings', {items: ['1990', '2024'], values: [620]}).some((x) => /1 for 2 years/.test(x)));
+  assert.deepEqual(itemProblems('orbit-view/colour-returns', {items: ['+1,240 HA'], values: [0.46, 0.55, 0.2, 0.22]}), []);
+  assert.deepEqual(itemProblems('orbit-view/colour-returns', {}), []);
+  assert.ok(itemProblems('orbit-view/colour-returns', {values: [460, 550, 200, 220]}).some((x) => /each 0 to 1/.test(x)));
+  assert.ok(itemProblems('orbit-view/colour-returns', {values: [0.4, 0.5]}).some((x) => /4 numbers/.test(x)));
+});

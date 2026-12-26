@@ -233,6 +233,37 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "values": 4
   }
  },
+ "orbit-view/time-rings": {
+  "title": "Time rings",
+  "fits": "how a place changed over years: a lake shrinking, a city spreading",
+  "intents": [
+   "reveal",
+   "compare"
+  ],
+  "seconds": 7.5,
+  "reads": {
+   "title": "THE LAKE",
+   "items": 4,
+   "values": 4,
+   "images": 0
+  }
+ },
+ "orbit-view/colour-returns": {
+  "title": "Colour returns",
+  "fits": "one patch that changed: replanted, flooded, built on",
+  "intents": [
+   "reveal",
+   "punchline"
+  ],
+  "seconds": 6.5,
+  "reads": {
+   "title": "ARAVALLI RIDGE",
+   "sub": "replanted since 2016",
+   "items": 1,
+   "values": 4,
+   "images": 0
+  }
+ },
  "map-story/route-draw": {
   "title": "Route draw",
   "fits": "a journey or a route through cities",
