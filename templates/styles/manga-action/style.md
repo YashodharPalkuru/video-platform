@@ -129,11 +129,11 @@ Topic → Facts → Story → Shots → **Images** → Voice → Soundtrack → 
 - A big line cut off at the panel edge, or a first frame half empty: measure lettering and fill the page.
 
 ## Demo film
-Built: `demo/manga-action.mp4`, 29.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.22.28. Each scene plays its own sample subject; a film on one real subject comes next.
+Built: `demo/manga-action.mp4`, 29.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on design-studio main with #393 (27 Dec 2026). Each scene plays its own sample subject; a film on one real subject comes next.
 
 - 0-4.3 s: speed-lines-hit: speed lines hit, the library scene on its sample content.
 - 4.3-9.7 s: panel-page: panel page, the library scene on its sample content.
-- 9.7-14.8 s: panel-burst (panel-burst): a fast motion taken apart, many options at once, growth.
+- 9.7-14.8 s: panel-burst (panel-burst): a fast motion taken apart, many options at once, growth. Once the eight cells are in, an accent frame steps through them in reading order like a flipbook, and the ball breaks out of the last panel and comes up off the page.
 - 14.8-19.4 s: anticipation-three (anticipation-three): the second before a decision or a launch.
 - 19.4-24.3 s: spread-merge (spread-merge): the moment everything comes together: the team assembled, the answer, the climax.
 - 24.3-29.8 s: quiet-panel (quiet-panel): the breath after the biggest hit, the moment after a decision.
