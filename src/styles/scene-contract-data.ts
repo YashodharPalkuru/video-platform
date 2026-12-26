@@ -1354,7 +1354,8 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
   "reads": {
    "title": "They said: wait.",
    "sub": 0,
-   "items": 4
+   "items": 4,
+   "images": 0
   }
  },
  "word-flash/speaker-rail": {
@@ -1367,7 +1368,8 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
   "seconds": 5,
   "reads": {
    "sub": "Nobody told me the rules.",
-   "items": 5
+   "items": 5,
+   "images": 0
   }
  },
  "word-flash/head-turn": {
@@ -1381,7 +1383,8 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
   "reads": {
    "title": "YOU.",
    "sub": "It was always you.",
-   "values": 2
+   "values": 2,
+   "images": 0
   }
  },
  "word-flash/chapter-card": {
