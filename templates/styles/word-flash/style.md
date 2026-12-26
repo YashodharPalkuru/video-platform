@@ -97,13 +97,13 @@ Images come before scenes because the head and neck positions are measured on th
 - Yellow or any fourth hue in a frame: pull it back to red, black, white and the greys.
 
 ## Demo film
-Built: `demo/word-flash.mp4`, 28.3 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.22.28. Each scene plays its own sample subject; a film on one real subject comes next.
+Built: `demo/word-flash.mp4`, 28.3 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on design-studio main with #395 (27 Dec 2026). Each scene plays its own sample subject; a film on one real subject comes next.
 
 - 0-4.3 s: word-cuts: word cuts, the library scene on its sample content.
 - 4.3-8.7 s: word-stack: word stack, the library scene on its sample content.
 - 8.7-13.8 s: flash-saw (flash-saw): a few strong words: a list of demands, a slogan, a countdown.
 - 13.8-18.4 s: speaker-rail (speaker-rail): a two-person exchange, a quote, a phone call.
-- 18.4-23.3 s: head-turn (head-turn): the single big reveal or challenge of the piece.
+- 18.4-23.3 s: head-turn (head-turn): the single big reveal or challenge of the piece. The sample figure is drawn art in three views (back, three-quarter, profile): the whip steps through all three as a silhouette, and after the cut the colour close-up is the reverse angle, facing her word.
 - 23.3-28.3 s: chapter-card (chapter-card): a section title or one promise of several.
 
 ## Kit
