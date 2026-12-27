@@ -124,7 +124,7 @@ Facts carry every date, border and ruler, with sources. Borders for each date ar
 - Year tags cut at the frame's left edge: pin them inside the safe area of their panel.
 
 ## Demo film
-Built: `demo/history-comic.mp4`, 34.3 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.11. Each scene plays its own sample subject; a film on one real subject comes next.
+Built: `demo/history-comic.mp4`, 34.3 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.23. Each scene plays its own sample subject; a film on one real subject comes next.
 
 - 0-4.8 s: panel-strip: panel strip, the library scene on its sample content.
 - 4.8-10.7 s: comic-timeline: comic timeline, the library scene on its sample content.
