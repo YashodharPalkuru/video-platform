@@ -195,10 +195,10 @@
     "poster": "previews/title-assembly.jpg"
   },
   "review": {
-    "score": 8.1,
+    "score": 8.2,
     "areas": {
       "finish": 8,
-      "hero": 8,
+      "hero": 8.5,
       "composition": 8,
       "type": 8.5,
       "colour": 8,
@@ -214,7 +214,8 @@
       "design-studio #261 (kit 0.22.46): the dossier takes the subject's photo, printed in the file's two inks with a paper clip, in place of the blank silhouette; scene-media asks for it (vp #345). Clip re-rendered with a photo. Hero 7 to 7.5. Still: the running agent is a stiff cut-out.",
       "design-studio #263 (kit 0.22.47): the agent runs on a keyed eight-pose cycle (contact, down, push, toe-off, a flight with the heel kicked high, recovery, passing, reach) with arms against the legs and a body drop, instead of a sine swing with two knee angles. Four clips re-rendered. Motion 7.5 to 8. Still: the figure is one flat cut-out shape.",
       "design-studio #286 (kit 0.23.3): the agent reads as a trench-coat agent, not a blank shape: collar, lapel, belt and buckle and the coat front cut into the paper like the knees and hat band, and a back skirt that flaps with the run cycle. With the subject photo in the dossier (#261) and the keyed run (#263). Four clips re-rendered. Hero 7.5 to 8.",
-      "2026-12-27, design-studio #407 and #409 (kit 0.33.14): tracked subtitles and the dossier stamp are set solid for Indic (the stamp’s textLength stretch is dropped for Indic, which pulled vowel signs apart). Clean in plain, long-Latin and Telugu stress, Telugu end frames checked by eye (type 8 to 8.5). Latin renders unchanged, so previews stand."
+      "2026-12-27, design-studio #407 and #409 (kit 0.33.14): tracked subtitles and the dossier stamp are set solid for Indic (the stamp’s textLength stretch is dropped for Indic, which pulled vowel signs apart). Clean in plain, long-Latin and Telugu stress, Telugu end frames checked by eye (type 8 to 8.5). Latin renders unchanged, so previews stand.",
+      "2026-12-27, design-studio #424 (kit 0.33.21): the agent is no longer one flat cut-out shape. The far arm, far leg and the coat inner skirt are cut from a second, warmer black sheet behind the near one, so the run cycle reads as near and far limbs; the hero carries a hat band cut from the scarf red, and the coat gains a pocket flap, shoulder seam and cuff cut. Eye-checked in stop-time and title-assembly (hero 8 to 8.5). Four previews and the demo re-rendered."
     ]
   },
   "status": "ready"
