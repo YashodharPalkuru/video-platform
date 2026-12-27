@@ -200,10 +200,10 @@
     "poster": "previews/canopy-peel.jpg"
   },
   "review": {
-    "score": 8.1,
+    "score": 8.2,
     "areas": {
       "finish": 8,
-      "hero": 8,
+      "hero": 8.5,
       "composition": 8,
       "type": 8.5,
       "colour": 8,
@@ -219,7 +219,8 @@
       "design-studio #275 (kit 0.22.52): every reading (label, value with unit, sub-line) is fitted to its plate; a long unit takes its own line and the condense plate grows, so a long title no longer runs out of frame. All six scenes lint clean of cuts in plain, long-Latin and Telugu stress. Three clips re-rendered. Type 7.5 to 8. Still: motion 7.5.",
       "design-studio #283 (kit 0.23.2): scan-measure turns its point cloud about 14 degrees through the scene and keeps creeping in after the push. With #267 no 3D Scan scene holds still. Clip re-rendered. Motion 7.5 to 8.",
       "design-studio #292 (kit 0.23.6): the plane height marker on the canopy-peel ruler and the section-cut profile line now glow (they were flat lines under the glow filter and drew nothing; the scene lint now catches this). Two clips re-rendered. Scores hold.",
-      "2026-12-27, design-studio #400 (kit 0.33.10): a reading’s sub-line wraps at 40 px and grows down instead of halving to 28 px; every scene is now clean in plain, long-Latin and Telugu stress (type 8 to 8.5). Default renders unchanged, so previews stand."
+      "2026-12-27, design-studio #400 (kit 0.33.10): a reading’s sub-line wraps at 40 px and grows down instead of halving to 28 px; every scene is now clean in plain, long-Latin and Telugu stress (type 8 to 8.5). Default renders unchanged, so previews stand.",
+      "2026-12-27, design-studio #426 (kit 0.33.22): point-sweep was the one scene on a made-up sine terrain, a sparse grid of squares floating in black. It now sweeps the real USGS 3″ grid around the Jacksboro Fault like photo-to-points, canopy-peel, condense and section-cut: a glowing scan front stands every sample up as a point coloured by its measured height while the camera drifts round, with a live points-swept count and a height key in real metres. Five of six scenes now have the real survey as their subject (hero 8 to 8.5). scan-measure stays on drawn terrain on purpose, since it carries a user-supplied measurement. point-sweep preview and the demo re-rendered."
     ]
   },
   "status": "ready"
