@@ -197,12 +197,12 @@
     "poster": "previews/flash-saw.jpg"
   },
   "review": {
-    "score": 8.2,
+    "score": 8.3,
     "areas": {
       "finish": 8,
       "hero": 8,
       "composition": 8,
-      "type": 8,
+      "type": 8.5,
       "colour": 9,
       "motion": 8
     },
@@ -217,7 +217,8 @@
       "Below the reference: the cel figure is simple (one face, one outfit), and motion relies on cuts more than on figure animation.",
       "design-studio #148: the cel figure breathes, its hair lifts in the wind and it blinks, on twos, between the cuts. Motion 7 to 7.5. Still: one face, one outfit.",
       "design-studio #259 (kit 0.22.45): the cel figure gets a shadow side to the face, a blush, a lip shade, jacket folds and a red rim light in the palette accent, tying it to the red cards. Clips and posters re-rendered. Hero 7 to 7.5. Still: one face, one outfit.",
-      "2026-12-27, design-studio #395: the figure comes from drawn art through `images` (back, three-quarter, profile on one canvas), as the spec’s hybrid recipe intends, so each video brings its own character instead of the one drawn face. The preview heroine is a flat-cel drawing in the palette; the close fragment is her own profile pushed in to the eye (hero 7.5 to 8). The head turn steps through three real drawings as a silhouette with ghosts, and the colour shot after the cut is a reverse angle facing her word (motion 7.5 to 8). Three previews and the demo re-rendered."
+      "2026-12-27, design-studio #395: the figure comes from drawn art through `images` (back, three-quarter, profile on one canvas), as the spec’s hybrid recipe intends, so each video brings its own character instead of the one drawn face. The preview heroine is a flat-cel drawing in the palette; the close fragment is her own profile pushed in to the eye (hero 7.5 to 8). The head turn steps through three real drawings as a silhouette with ghosts, and the colour shot after the cut is a reverse angle facing her word (motion 7.5 to 8). Three previews and the demo re-rendered.",
+      "2026-12-27 (kit 0.33.17): type audit at the floor and in Telugu. Clean in plain, long-Latin and Telugu stress under the scene lint, including its tracked and unfinished checks, and the Telugu end frames checked by eye: the stacked poster words, the red band line and the rotated chapter rail hold at every length, Telugu set solid (type 8 to 8.5). No code change needed; previews stand."
     ]
   }
 }
