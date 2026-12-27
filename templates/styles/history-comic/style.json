@@ -203,12 +203,12 @@
     "poster": "previews/cut-and-paste.jpg"
   },
   "review": {
-    "score": 8,
+    "score": 8.1,
     "areas": {
       "finish": 8,
       "hero": 8,
       "composition": 8,
-      "type": 8,
+      "type": 8.5,
       "colour": 8,
       "motion": 8
     },
@@ -224,7 +224,8 @@
       "design-studio #310 (kit 0.23.14): panel-strip speech is 42 px (was 38, under the floor) in wider bubbles, and the year tags sit whole inside the frame through the drift; the scene lint is clean in plain and both stress modes. Clip re-rendered. Type 7 to 7.5. Still: the map compass N is 30 px; finish and motion 7.5 (panel-strip and comic-timeline keep the older flat stick figures).",
       "design-studio #322 (kit 0.24.2): captions wrap to two lines growing up instead of running out of their box; the engraved titles in cut-and-paste and wont-lie-flat fit (they ran out of frame with a long title); compass N 34 to 46 px; Eastfold 80 px on the tilted map. Scene lint has no hard fault in plain or either stress mode. Three clips re-rendered. Type 7.5 to 8. Still: finish and motion 7.5 (panel-strip and comic-timeline keep the older flat stick figures).",
       "design-studio #324, #326, #329 (kit 0.24.5): panel-strip and comic-timeline now carry the style's cut-paper puppets (they were flat stick toons, or no one at all): panel-strip puppets alternate sides, idle with a small hop and one raises an arm to the bulb; on comic-timeline a puppet walks the line with the pan, passes behind the cards (never over their words) and points to the last date. Both through withArt so a channel's puppet pictures reach them. Two clips re-rendered. Finish 7.5 to 8, motion 7.5 to 8: every scene now shares one figure language and every scene has a figure that moves.",
-      "2026-12-27, design-studio #400 (kit 0.33.10): layer-on-layer’s compass letter reads above the floor with a paper stroke, and a long place name takes three lines instead of shrinking (27 to 34 px under long-Latin stress; Telugu clean). layer-on-layer preview and the demo re-rendered. Type holds at 8 until the long-Latin name reaches 40 px."
+      "2026-12-27, design-studio #400 (kit 0.33.10): layer-on-layer’s compass letter reads above the floor with a paper stroke, and a long place name takes three lines instead of shrinking (27 to 34 px under long-Latin stress; Telugu clean). layer-on-layer preview and the demo re-rendered. Type holds at 8 until the long-Latin name reaches 40 px.",
+      "2026-12-27, design-studio #402 (kit 0.33.11): layer-on-layer’s engraved place name prints at 96 px on a 1040 px measure, so a headline-length name reads above the floor on the half-size map; with #400 (compass letter, three-line names) every scene is clean in plain, long-Latin and Telugu stress (type 8 to 8.5). layer-on-layer preview and the demo re-rendered."
     ]
   },
   "status": "ready"
