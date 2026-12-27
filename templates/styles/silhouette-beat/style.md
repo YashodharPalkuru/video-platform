@@ -91,7 +91,7 @@ intent, place the beat, then Scenes.
 - A flat sky with no reflection: grade at least 3 bands and mirror them in the water.
 
 ## Demo film
-Built: `demo/silhouette-beat.mp4`, 28.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.22.28. Each scene plays its own sample subject; a film on one real subject comes next.
+Built: `demo/silhouette-beat.mp4`, 28.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.17. Each scene plays its own sample subject; a film on one real subject comes next.
 
 - 0-4.3 s: silhouette-walk: silhouette walk, the library scene on its sample content.
 - 4.3-8.7 s: silhouette-count: silhouette count, the library scene on its sample content.
