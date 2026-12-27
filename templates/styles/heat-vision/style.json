@@ -205,18 +205,18 @@
     "poster": "previews/heat-reveal.jpg"
   },
   "review": {
-    "score": 8,
+    "score": 8.1,
     "areas": {
       "finish": 8,
       "hero": 8,
       "composition": 8,
-      "type": 8,
+      "type": 8.5,
       "colour": 8,
       "motion": 8
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-26",
+    "at": "2026-12-27",
     "notes": [
       "Previews now pass photos through the thermal palette (design-studio #113): a laptop with its charger filling the frame, hot spots placed on the keyboard, palm rest and charger; the phone compare shows the real phone back. Hero 3 to 7, composition 5 to 6.",
       "The thermal camera itself (design-studio #137): sensor noise at 12 fps, a sensor pixel grid, brackets, centre cross, ε/Hz/max readout, REC and timecode; a hand-held drift; hot spots breathe. Finish 6 to 7.5, motion 5 to 6.5.",
@@ -228,7 +228,8 @@
       "design-studio #250 (kit 0.22.41): heat-compare leads the eye (leans to the first panel as it warms, drifts to the second as it climbs past, settles wider when the difference lands) and soft plumes rise and spread off each hot spot, more and brighter the hotter the panel; before, two panels warmed in place under a handheld wobble. Motion 7 to 7.5. Still: composition 7; travelling-split and isotherm-alarm have no scene.",
       "2026-12-26, kit 0.32.0: travelling-split and isotherm-alarm give every signature a scene; the split frame and the breaker grid are compositions only this style has (composition 7 to 8); the even truck and the one-beat isotherm snap set the motion (7.5 to 8). Hero, type and finish hold at 7.5: the scan and the reveal still lean on one laptop photo, and the labels are plain mono boxes.",
       "2026-12-26, kit 0.32.1: one spot-meter tag across the scenes (iron chip at the reading, spaced caps, large figure, raised unit) gives the readings a single voice (type 7.5 to 8); the lens vignette and heat masked to the object stop the heat floating in air (finish 7.5 to 8). Hero holds at 7.5: scan-to-heat and heat-reveal still read as one laptop photo washed flat yellow.",
-      "2026-12-26, kit 0.32.2: the photo now sits in the cold third of the iron palette with a faint emissivity edge, so the silver laptop reads cold as metal does and only the CPU, charger and battery glow; the gaming phone warms from its own chip (hero 7.5 to 8). All six areas 8."
+      "2026-12-26, kit 0.32.2: the photo now sits in the cold third of the iron palette with a faint emissivity edge, so the silver laptop reads cold as metal does and only the CPU, charger and battery glow; the gaming phone warms from its own chip (hero 7.5 to 8). All six areas 8.",
+      "2026-12-27 (kit 0.33.14): type audit at the floor and in Telugu. Clean in plain, long-Latin and Telugu stress under the scene lint, including its new tracked and unfinished checks, and the Telugu end frames checked by eye: spot-meter tags, scale readings and the HUD title hold at every length, Telugu set solid (type 8 to 8.5). No code change needed; previews stand."
     ]
   },
   "status": "ready"
