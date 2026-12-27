@@ -261,6 +261,8 @@ test('YouTube: signs in from a phone, shows which channel it is, switches to ano
   const mine = {id: `UC${'a'.repeat(22)}`, title: 'Old Tutorials', handle: '@old-tutorials'}, right = {id: `UC${'b'.repeat(22)}`, title: 'Spoon Science', handle: '@spoonscience'};
   const picks = (c) => writeFileSync(join(ws, 'google.json'), JSON.stringify(c)), yaml = () => readFileSync(join(root, 'channel.yaml'), 'utf8');
   const token = () => { try { return JSON.parse(readFileSync(join(ws, 'config/tokens/minimal-example.json'), 'utf8')); } catch { return null; } };
+  /** The page's account check rewrites the token file in place, so a read can land mid-write: wait for a whole file with this channel. */
+  const tokenFor = async (id) => { for (let i = 0; i < 50 && token()?.channelId !== id; i++) await p.waitForTimeout(100); return token()?.channelId; };
   writeFileSync(join(ws, 'config/client_secret.json'), JSON.stringify({installed: {client_id: 'x.apps.googleusercontent.com', client_secret: 'y'}}));
   const before = yaml();
   const context = await browser.newContext({viewport: {width: 390, height: 844}});
@@ -295,11 +297,11 @@ test('YouTube: signs in from a phone, shows which channel it is, switches to ano
     return [r.status, await r.text()];
   });
   assert.equal(refused[0], 409); assert.match(refused[1], /you picked \\?"Spoon Science/);
-  assert.equal(token().channelId, mine.id);
+  assert.equal(await tokenFor(mine.id), mine.id);
   await signIn('Switch channel');
   await p.locator(`[data-youtube-account="${right.id}"]`).getByText('Spoon Science').waitFor();
   await p.getByLabel('Address of the page Google ended on').waitFor({state: 'detached'});
-  assert.equal(token().channelId, right.id);
+  assert.equal(await tokenFor(right.id), right.id);
   assert.match(yaml(), new RegExp(`channelId: ${right.id}`));
   if (process.env.SHOT_YOUTUBE) await p.screenshot({path: process.env.SHOT_YOUTUBE});
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing runs off the phone');
