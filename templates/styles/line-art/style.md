@@ -86,7 +86,7 @@ When they land: set `library` in style.json (`{"style": "<kit id>", "scenes": [.
 - A long number that will not fit the counter slot: size the slot for the final value before the roll starts.
 
 ## Demo film
-Built: `demo/line-art.mp4`, 22.3 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.22.28. Each scene plays its own sample subject; a film on one real subject comes next.
+Built: `demo/line-art.mp4`, 22.3 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.24. Each scene plays its own sample subject; a film on one real subject comes next.
 
 - 0-5.3 s: draw-on (draw-on): introducing an object or machine: what it looks like and its parts.
 - 5.3-11.2 s: you-dot (you-dot): following one subject through a process: you, a message, a parcel, a drop of water.
