@@ -129,7 +129,7 @@ Topic → Facts → Story → Shots → **Images** → Voice → Soundtrack → 
 - A big line cut off at the panel edge, or a first frame half empty: measure lettering and fill the page.
 
 ## Demo film
-Built: `demo/manga-action.mp4`, 29.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.7. Each scene plays its own sample subject; a film on one real subject comes next.
+Built: `demo/manga-action.mp4`, 29.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.19. Each scene plays its own sample subject; a film on one real subject comes next.
 
 - 0-4.3 s: speed-lines-hit: speed lines hit, the library scene on its sample content.
 - 4.3-9.7 s: panel-page: panel page, the library scene on its sample content.
