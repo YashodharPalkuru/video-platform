@@ -194,12 +194,12 @@
     "poster": "previews/panel-burst.jpg"
   },
   "review": {
-    "score": 8.2,
+    "score": 8.3,
     "areas": {
       "finish": 8,
       "hero": 8,
       "composition": 8,
-      "type": 8,
+      "type": 8.5,
       "colour": 9,
       "motion": 8
     },
@@ -216,7 +216,8 @@
       "design-studio #145: the eight-cell burst draws each figure at 95% of its cell and the caption stays inside the frame under the push. Composition 7 to 8.",
       "design-studio #270 (kit 0.22.50): panel-page letters like the other five scenes: a slammed Anton title with ink and paper outlines that lands big and settles, and measured serif narration boxes with an offset ink shadow, typed on. Clip re-rendered. Type 7 to 7.5. Still: motion 7, and Telugu sound effects run small under stress.",
       "design-studio #281 (kit 0.23.1): quiet-panel no longer freezes: the sun sinks toward the horizon and its rays turn, clouds drift at three speeds, birds cross flapping on the boil beat, the push deepens to 8%. Clip re-rendered. Motion 7 to 7.5. Still: panel-burst holds once its eight cells are in.",
-      "2026-12-27, design-studio #393: panel-burst no longer holds once its eight cells are in: an accent frame steps cell to cell in reading order at 8 a second, then the ball breaks its last panel border and comes up off the page at the reader (motion 7.5 to 8). Every slammed sound effect now wraps by words onto two or three stacked lines instead of shrinking letter by letter, with Indic clusters on a fuller advance and the block held in frame against the slam rotation; Telugu and long-Latin stress are clean with no small text (type 7.5 to 8). Preview and demo re-rendered."
+      "2026-12-27, design-studio #393: panel-burst no longer holds once its eight cells are in: an accent frame steps cell to cell in reading order at 8 a second, then the ball breaks its last panel border and comes up off the page at the reader (motion 7.5 to 8). Every slammed sound effect now wraps by words onto two or three stacked lines instead of shrinking letter by letter, with Indic clusters on a fuller advance and the block held in frame against the slam rotation; Telugu and long-Latin stress are clean with no small text (type 7.5 to 8). Preview and demo re-rendered.",
+      "2026-12-27, design-studio #417 (kit 0.33.18): Telugu sound effects slam a whole word at a time at its measured width (a fixed advance per syllable broke words apart and ran others together), with fuller leading between stacked lines. Clean in plain, long-Latin and Telugu stress, Telugu frames checked by eye (type 8 to 8.5). Latin renders unchanged, so previews stand."
     ]
   },
   "status": "ready"
