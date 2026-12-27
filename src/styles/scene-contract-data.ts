@@ -867,7 +867,7 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
   "seconds": 5,
   "reads": {
    "title": "SITE SURVEY",
-   "label": "1.2 M POINTS"
+   "label": "POINTS SWEPT"
   }
  },
  "laser-scan/scan-measure": {
