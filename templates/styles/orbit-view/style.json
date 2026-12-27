@@ -202,18 +202,18 @@
     "poster": "previews/imagery-dive.jpg"
   },
   "review": {
-    "score": 8,
+    "score": 8.1,
     "areas": {
       "finish": 8,
       "hero": 8,
       "composition": 8,
-      "type": 8,
+      "type": 8.5,
       "colour": 8,
       "motion": 8
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-26",
+    "at": "2026-12-27",
     "notes": [
       "Imagery dive is convincing; the range-line scene is a flat blue silhouette: use imagery there too.",
       "HUD readouts, alert chip, scale bar and corner labels now 40 to 44 px (design-studio #118). Type 5 to 7. Still: range-line is a flat map, not imagery.",
@@ -229,7 +229,8 @@
       "2026-12-26, kit 0.33.1: the drawn ground is field strips in close grey tones and the replanted patch is packed tree canopy, so analyst grey against true colour now reads as land against forest rather than cloud against flat green (colour 7.5 to 8). Hero, type and finish hold at 7.5: the drawn scenes still sit a step below the real Sentinel-2 imagery, and the HUD type is unchanged.",
       "2026-12-26, kit 0.33.2: colour-returns now runs on the real Sentinel-2 frame, Osman Sagar coming back in true colour inside its outline, so four of the five demo scenes stand on real imagery (hero 7.5 to 8). Type and finish hold at 7.5: the HUD type is unchanged, and the 76.8 km crop shows the tile edge as a black strip down its left side.",
       "2026-12-26, design-studio #383 (kit 0.33.3): colour-returns runs on a crop of the Sentinel-2 tile without its black no-data strip; preview and demo re-rendered. Scores unchanged (type and finish 7.5: imagery-dive still opens on the strip; the tags are stock mono).",
-      "2026-12-26, design-studio #391 (kit 0.33.6): the two type roles of the spec: readings and ground-pinned place labels in the bundled grotesque (Space Grotesk 700, for Barlow Condensed), corner instruments, coordinates and source notes in Space Mono, so each tag reads name, then numbers (type 7.5 to 8). imagery-dive opens a touch in (x1.17), so a real tile’s no-data edge never shows; the black strip is gone from the first frame, and the altitude follows the shown scale (finish 7.5 to 8). All five previews and the demo re-rendered. All six areas 8."
+      "2026-12-26, design-studio #391 (kit 0.33.6): the two type roles of the spec: readings and ground-pinned place labels in the bundled grotesque (Space Grotesk 700, for Barlow Condensed), corner instruments, coordinates and source notes in Space Mono, so each tag reads name, then numbers (type 7.5 to 8). imagery-dive opens a touch in (x1.17), so a real tile’s no-data edge never shows; the black strip is gone from the first frame, and the altitude follows the shown scale (finish 7.5 to 8). All five previews and the demo re-rendered. All six areas 8.",
+      "2026-12-27, design-studio #407 (kit 0.33.13): HUD lines, place labels and readings are set solid for Indic (letter spacing pulled Telugu vowel signs off their letters in all four scenes). Clean in plain, long-Latin and Telugu stress, and the Telugu end frames checked by eye: labels fit their plates, readings and the HUD hold at every length (type 8 to 8.5). Latin renders unchanged, so previews stand."
     ]
   },
   "status": "ready"
