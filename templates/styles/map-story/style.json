@@ -202,18 +202,18 @@
     "poster": "previews/line-ignites.jpg"
   },
   "review": {
-    "score": 8,
+    "score": 8.1,
     "areas": {
       "finish": 8,
       "hero": 8,
       "composition": 8,
-      "type": 8,
+      "type": 8.5,
       "colour": 8,
       "motion": 8
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-26",
+    "at": "2026-12-27",
     "notes": [
       "Kit 0.17.0: real relief (NOAA/USGS) in all four signatures: orbit-dive from globe to strait, line-ignites traces a fault valley, cut-open sections the strait, pillars stand population on the map.",
       "pillars end: the Victoria number sits on its block and its label is half covered; orbit-dive holds a blurred mid-zoom for about 1 s.",
@@ -222,7 +222,8 @@
       "design-studio #314 (kit 0.23.16): a long orbit-dive place name wraps to two lines at 56 px instead of shrinking to 24 px; relief and elevation credits 24 to 30 px (31 on screen) and more opaque. With the route-draw halos (#312), every scene reads clean in plain and both stress modes. Four clips re-rendered. Type 7.5 to 8. Still: hero 7 (cut-open and line-ignites have no subject), composition 7.5.",
       "design-studio #316 (kit 0.23.17): cut-open has a ferry that sails in on the water line and stops just past the trench as the sounding drops, giving 384 m a scale; the cut sits lower in frame (no empty bottom third). Clip re-rendered. Hero 7 to 7.5. Still: line-ignites has no subject; composition 7.5.",
       "design-studio #335 (kit 0.24.8): line-ignites settles closer and lower (distance 30 to 24, pitch 44 to 38), so the lit valley runs corner to corner across relief that fills the frame instead of a small line off to one side. Clip re-rendered. Composition 7.5 to 8. Still: hero 7.5 (line-ignites has no subject beyond the line).",
-      "2026-12-26, design-studio #384: line-ignites now has its subject, the valley itself: a section across it at the line midpoint draws in from the same USGS elevation, the floor marked with its depth below the ridges, the cut drawn on the ground as a bar across the line. Every scene now carries a subject beyond its mark (hero 7.5 to 8). All six areas 8."
+      "2026-12-26, design-studio #384: line-ignites now has its subject, the valley itself: a section across it at the line midpoint draws in from the same USGS elevation, the floor marked with its depth below the ridges, the cut drawn on the ground as a bar across the line. Every scene now carries a subject beyond its mark (hero 7.5 to 8). All six areas 8.",
+      "2026-12-27, design-studio #400 (kit 0.33.10): the source credit in orbit-dive, line-ignites, cut-open and pillars reads at 40 px (was 30, reading 31 in frame) and stacks at its separators from the corner; every scene is clean in plain, long-Latin and Telugu stress, no small text (type 8 to 8.5). Four previews and the demo re-rendered."
     ]
   },
   "status": "ready"
