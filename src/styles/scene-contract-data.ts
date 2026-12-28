@@ -2318,7 +2318,8 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "context"
   ],
   "seconds": 7,
-  "song": true
+  "song": true,
+  "reads": {}
  },
  "old-radio/tuned-in": {
   "title": "Tuned in",
@@ -2328,7 +2329,8 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "breath"
   ],
   "seconds": 4,
-  "song": true
+  "song": true,
+  "reads": {}
  },
  "palm-leaf/cut-in-leaf": {
   "title": "Cut in the leaf",
