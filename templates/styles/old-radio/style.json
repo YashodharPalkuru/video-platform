@@ -1,0 +1,161 @@
+{
+  "id": "old-radio",
+  "title": "Old Radio",
+  "summary": "For practice: an old valve radio whose needle follows the voice over the notes on its dial. It turns green when it is the learner's turn to sing.",
+  "render": "scenes",
+  "skip": [
+    "look",
+    "images"
+  ],
+  "scenes": true,
+  "essence": "An old wooden radio fills the frame. The voice moves the red needle along a lit dial that carries the notes; the singer sits in the round speaker; the phrase is on an enamel plate; on the learner's turn the plate and the needle turn green.",
+  "fonts": {
+    "display": {
+      "latin": "Tiro Telugu",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Ramabhadra"
+    },
+    "text": {
+      "latin": "Tiro Telugu",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Ramabhadra"
+    }
+  },
+  "palette": {
+    "ground": "#17211f",
+    "ground2": "#6b3216",
+    "ink": "#4a1d0c",
+    "fill": "#f6c670",
+    "mute": "#5a2a10",
+    "accent": "#d0200f"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {
+      "move": "push",
+      "how": "The radio 5% closer while the teacher sings, so her phrase is the thing to listen to"
+    },
+    "focus": {
+      "move": "locked",
+      "how": "The dial holds still and only the needle moves, by as much as the voice moves, so a step in pitch is a distance"
+    },
+    "reveal": {
+      "move": "push",
+      "how": "One long note takes the whole plate, 200 px high, in 0.3 s, with a bar that fills as it is held"
+    },
+    "context": {
+      "move": "pull",
+      "how": "Back to the whole radio in 0.8 s as the learner's turn starts, so the change of turn is felt"
+    },
+    "cause": {
+      "move": "locked",
+      "how": "The needle slides from note to note without a cut, so one note is heard to lead to the next"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "The four notes of the phrase stay side by side on the plate, 140 px high, through both turns"
+    },
+    "count": {
+      "move": "locked",
+      "how": "The ring round the speaker closes once in the learner's turn, so the time left can be seen"
+    },
+    "punchline": {
+      "move": "push",
+      "how": "The highest note of the song fills the plate alone, 200 px high"
+    },
+    "breath": {
+      "move": "locked",
+      "how": "Between turns only the lamp in the dial and the ring change, for 0.45 s"
+    },
+    "section": {
+      "move": "pull",
+      "how": "A new phrase clears the plate in the rest before it, so each phrase starts empty"
+    }
+  },
+  "feel": {
+    "ease": "in-out",
+    "maxSpeed": 0.16,
+    "hold": 1.5,
+    "zoom": "eased",
+    "minLine": 3,
+    "notes": "The needle is the voice: it moves only when the voice does. Letters pop in 0.25 s and then stand still. The radio itself moves at most 5%, once a turn."
+  },
+  "transitions": [
+    {
+      "id": "turn-to-green",
+      "how": "The plate, the needle and the ring change to green in one frame as the learner's turn starts"
+    },
+    {
+      "id": "plate-clears",
+      "how": "The next phrase starts on an empty plate, in the rest before it"
+    }
+  ],
+  "sound": {
+    "sfx": "None: the voice is the lesson",
+    "instruments": "A soft tanpura at the singer's Sa runs under the learner's turns, made by the platform; nothing else is added",
+    "ambience": "Real silence where the singer rests; the voice is levelled to about -14 LUFS"
+  },
+  "variation": [
+    "the number of notes in a phrase, 2 to 8 on the plate",
+    "the range of the song, which widens or narrows the dial",
+    "the singer in the speaker, or its cloth when there is only a voice",
+    "the letters: Telugu with English, only Telugu, only English"
+  ],
+  "pitfalls": [
+    "Phrases of more than 8 notes: the plate shows them in rows, but a learner cannot hold that many; choose shorter phrases",
+    "Text beside the radio: everything is said on the plate and in the line under it",
+    "A tala: this style does not show beats; use Lamp Hall"
+  ],
+  "uses": [
+    "video"
+  ],
+  "bridges": [],
+  "signatures": [
+    {
+      "id": "dial",
+      "fits": "a sung phrase, and the turn to sing it back",
+      "intents": [
+        "establish",
+        "focus",
+        "context",
+        "cause",
+        "compare",
+        "count",
+        "section"
+      ],
+      "how": "The needle follows the pitch from the first note; each note lights the dial round it and pops to 1.3 times its size on the plate; on the learner's turn everything runs again in green, with a ring that closes"
+    },
+    {
+      "id": "tuned-in",
+      "fits": "one note held for two seconds or more",
+      "intents": [
+        "breath",
+        "reveal",
+        "punchline"
+      ],
+      "how": "The note fills the plate in 0.3 s and a red bar beside it grows for as long as it is held"
+    }
+  ],
+  "family": "where",
+  "bestFor": [
+    "daily practice for beginners",
+    "sarali and janta exercises sung in short phrases",
+    "a teacher who wants learners to sing back"
+  ],
+  "needs": [
+    "mood",
+    "signal"
+  ],
+  "library": {
+    "style": "old-radio",
+    "scenes": [
+      "dial",
+      "tuned-in"
+    ]
+  },
+  "preview": {
+    "video": "previews/dial.mp4",
+    "poster": "previews/dial.jpg"
+  },
+  "status": "draft"
+}

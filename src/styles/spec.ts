@@ -13,8 +13,8 @@ import {INTENT_IDS, MOVE_IDS, NEED_IDS, STYLE_FAMILIES, type Intent, type Need} 
 const Intent = z.enum(INTENT_IDS as [Intent, ...Intent[]]);
 const Move = z.enum(MOVE_IDS as [string, ...string[]]);
 const Id = z.string().regex(/^[a-z][a-z0-9-]{0,30}$/);
-/** Steps of the explainer a style or format makes unnecessary (e.g. a code-drawn style needs no Look or Images). */
-const Steps = z.array(z.enum(['look', 'images', 'scenes', 'soundtrack']));
+/** Steps of the explainer a style or format makes unnecessary (e.g. a code-drawn style needs no Look or Images; a recorded song needs no script). */
+const Steps = z.array(z.enum(['facts', 'hook', 'story', 'look', 'images', 'scenes', 'soundtrack']));
 
 export const Style = z.object({
   id: Id,

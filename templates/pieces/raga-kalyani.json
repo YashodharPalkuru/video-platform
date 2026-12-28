@@ -1,0 +1,22 @@
+{
+  "id": "raga-kalyani",
+  "title": {
+    "en": "Kalyani",
+    "te": "కల్యాణి"
+  },
+  "raga": {
+    "en": "Kalyani",
+    "te": "కల్యాణి"
+  },
+  "lines": [
+    {
+      "notes": "S R2 G3 M2 P D2 N3 S'",
+      "way": "up"
+    },
+    {
+      "notes": "S' N3 D2 P M2 G3 R2 S",
+      "way": "down"
+    }
+  ],
+  "source": "The scale as usually taught; one held high Sa between the two ways"
+}

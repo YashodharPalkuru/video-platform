@@ -17,9 +17,20 @@ export const LAYOUTS = {
   side: 'a panel on the right, the picture beside it: explaining one idea slowly',
   full: 'the host fills the frame: the hook, a joke, the ending',
   hidden: 'only the voice: the picture needs the whole frame',
+  front: 'the host cut out of their background, standing on the right in front of the picture',
+  close: 'the same, nearer: a held note, the point that matters most',
+  centre: 'the same, smaller, in the middle at the bottom: the picture goes on above and beside them',
+  window: 'a round window where the picture keeps a place for it (`window` in host.json)',
+  panel: 'a panel on the right, over the picture: for a picture that keeps that part free',
 } as const;
 export type Layout = keyof typeof LAYOUTS;
 export const LAYOUT_IDS = Object.keys(LAYOUTS) as [Layout, ...Layout[]];
+/** Layouts that show the host without their background: a recording is cut out first (host-cut-out.ts). */
+export const CUT_OUT: readonly Layout[] = ['front', 'close', 'centre'];
+/** Layouts that cover the picture's right third: a scene that can, moves its subject left. */
+export const ON_THE_RIGHT: readonly Layout[] = ['front', 'close', 'panel'];
+/** The host covers the picture's right side in this layout: the right-hand ones, and a large window placed there. */
+export const besideHost = (h: {window?: {x: number; size: number}}, l: Layout) => ON_THE_RIGHT.includes(l) || (l === 'window' && !!h.window && h.window.size >= 0.25 && h.window.x - h.window.size / 2 > 0.5);
 export const CORNERS = ['bottom-right', 'bottom-left', 'top-right', 'top-left'] as const;
 
 /** Kinds of host. `drawn`: the engine has a picture for it. */
@@ -75,10 +86,17 @@ export const Host = z.object({
   take: z.string().regex(/^host\/[\w.-]+$/, 'a file in the video\'s host/ folder').optional(),
   /** recording: seconds into the take where the narration (voice/voice.mp3) starts. */
   offset: z.number().min(0).default(0),
+  /** recording: the black and white video that cuts the person out, and the box they stay in (0-1 of the recording's frame). */
+  matte: z.string().regex(/^host\/[\w.-]+$/).optional(),
+  person: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional(),
+  /** The host glides from one shot's layout to the next instead of cutting (a song: the picture runs on under them). */
+  ease: z.boolean().optional(),
   layout: z.enum(LAYOUT_IDS).default('corner'),
   corner: z.enum(CORNERS).default('bottom-right'),
   /** The round window's width, as a share of the frame's width. */
   size: z.number().min(0.1).max(0.35).default(0.17),
+  /** Layout `window`: its middle and its width, as shares of the frame (size: of its width). */
+  window: z.object({x: z.number().min(0).max(1), y: z.number().min(0).max(1), size: z.number().min(0.08).max(0.5)}).strict().optional(),
   /** Where the face is in the host's frame (0-1) and how tight the round window crops it (1 = the full height). */
   face: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]).default([0.5, 0.4]),
   zoom: z.number().min(1).max(4).default(1.6),
@@ -94,6 +112,9 @@ export type Host = z.infer<typeof Host>;
 /** The shot's own layout, else the first or last shot's, else its intent's, else the video's. host.py Host.layout does the same. */
 export const layoutOf = (h: Host, shot: {id: string; intent?: string}, shots: {id: string}[]): Layout =>
   h.shots[shot.id] ?? (shot.id === shots[0]?.id ? h.first : undefined) ?? (shot.id === shots.at(-1)?.id ? h.last : undefined) ?? h.intents[shot.intent as Intent] ?? h.layout;
+
+/** The layouts a video's shots use. */
+export const layoutsIn = (h: Host, shots: {id: string; intent?: string}[]): Layout[] => [...new Set(shots.map((s) => layoutOf(h, s, shots)))];
 
 /** A library host for one video. Who wins: the channel's host over the platform entry it comes from. */
 export const hostFrom = (name: string, entry: HostEntry, own?: ChannelHost): Host => {

@@ -1,0 +1,75 @@
+{
+  "id": "fix-the-mistake",
+  "title": "Fix the mistake",
+  "summary": "One common mistake, sung wrong and then right, with the gap between them to see.",
+  "purpose": "Let the viewer hear and see the difference, so they can put it right themselves.",
+  "skip": [
+    "facts",
+    "hook",
+    "story",
+    "look",
+    "images"
+  ],
+  "aspect": "16:9",
+  "length": [
+    8,
+    600
+  ],
+  "sections": [
+    {
+      "id": "wrong",
+      "name": "The mistake",
+      "share": 0.35,
+      "intents": [
+        "compare",
+        "reveal"
+      ]
+    },
+    {
+      "id": "right",
+      "name": "The right way",
+      "share": 0.3,
+      "intents": [
+        "punchline"
+      ]
+    },
+    {
+      "id": "whole",
+      "name": "The whole line",
+      "share": 0.35,
+      "intents": [
+        "context"
+      ]
+    }
+  ],
+  "pace": {
+    "wpm": [
+      10,
+      400
+    ],
+    "maxStill": 10,
+    "breaths": 0
+  },
+  "camera": {
+    "minMoves": 1,
+    "maxHits": 0,
+    "signature": true,
+    "maxRepeat": 60
+  },
+  "text": {
+    "cps": 15,
+    "hold": 0,
+    "minimum": 0.5,
+    "title": 1
+  },
+  "required": [],
+  "guests": {
+    "max": 0,
+    "share": 0,
+    "minRun": 4
+  },
+  "audit": {
+    "clarity": 8,
+    "visuals": 8
+  }
+}

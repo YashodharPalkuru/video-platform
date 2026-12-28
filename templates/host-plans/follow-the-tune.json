@@ -1,0 +1,16 @@
+{
+  "id": "follow-the-tune",
+  "title": "Follow the tune",
+  "summary": "For a singer: in front of the notes, in the corner as the tune comes down, close on a held note.",
+  "layouts": {
+    "default": "panel",
+    "first": "front",
+    "last": "close",
+    "intents": {
+      "establish": "front",
+      "focus": "front",
+      "context": "corner",
+      "breath": "close"
+    }
+  }
+}

@@ -75,3 +75,6 @@ export const openVideo = (args: Args, slug: string) => {
   };
 };
 export type VideoContext = ReturnType<typeof openVideo>;
+/** Another command, run with these options only: the pieces are set up by the commands that own them. */
+export const as = (c: VideoContext, sub: string, o: {use?: string; plan?: string; flags?: string[]}): VideoContext =>
+  ({...c, sub, arg: (k) => (k === 'use' || k === 'plan' ? o[k] : undefined), many: () => [], flag: (k) => !!o.flags?.includes(k)});

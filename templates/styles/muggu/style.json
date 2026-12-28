@@ -1,0 +1,68 @@
+{
+  "id": "muggu",
+  "title": "Muggu",
+  "summary": "For a singing lesson or a song when there is only a voice: each note sung draws one petal of a rice-flour muggu on red earth, with its letter, until the phrase is a full pattern.",
+  "render": "scenes",
+  "skip": ["look", "images"],
+  "scenes": true,
+  "essence": "A rice-flour floor drawing seen from above on red earth, drawn by a sung voice: one petal for each note, filled with colour when the note ends, its letter inside, and the pattern whole when the phrase is.",
+  "fonts": {
+    "display": {"latin": "Tiro Telugu", "devanagari": "Noto Sans Devanagari", "telugu": "Ramabhadra"},
+    "text": {"latin": "Tiro Telugu", "devanagari": "Noto Sans Devanagari", "telugu": "Ramabhadra"}
+  },
+  "palette": {"ground": "#7d3220", "ground2": "#3a0f0a", "ink": "#fff7e6", "fill": "#f2b632", "mute": "#2f9e8f", "accent": "#ffd890"},
+  "fps": 30,
+  "camera": {
+    "establish": {"move": "pull", "how": "The empty grid of dots 18% closer, easing back over the phrase, so the drawing is seen to grow into its place"},
+    "focus": {"move": "pull", "how": "The same slow pull, at most 18% over the phrase, with the petal being drawn lit by the hand's glow, so the eye stays on the note now"},
+    "reveal": {"move": "locked", "how": "The border closes in the time of the last note, so the full pattern appears exactly when the phrase ends"},
+    "context": {"move": "pull", "how": "Back to the whole pattern by the last note, with every letter of the phrase readable at 40 px or more"},
+    "cause": {"move": "locked", "how": "Petal after petal clockwise, each taking as long as its note, so the order of the notes is the order of the drawing"},
+    "compare": {"move": "locked", "how": "Two petals side by side keep their letters for the whole phrase, so a high and a low note can be read together"},
+    "count": {"move": "locked", "how": "One petal for one note, up to 12 on a ring, so the notes of a phrase can be counted on the floor"},
+    "punchline": {"move": "push", "how": "The longest note opens three rings of petals round one 250 px letter, so the peak of the song fills the floor"},
+    "breath": {"move": "drift", "how": "The held note's pattern swells by 2.5% with the loudness of the voice, so the viewer breathes with the singer"},
+    "section": {"move": "locked", "how": "A new phrase starts on a clean floor with only the dots, held at least 0.5 s, so each phrase is its own drawing"}
+  },
+  "feel": {
+    "ease": "out",
+    "maxSpeed": 0.16,
+    "hold": 1.5,
+    "zoom": "eased",
+    "minLine": 6,
+    "notes": "The voice draws: a petal takes exactly as long as its note, so slow notes draw slowly. A letter pops up in 0.35 s and then never moves. The finished pattern holds until the phrase ends. The earth and the lamps' places never move; only flames flicker."
+  },
+  "transitions": [
+    {"id": "clean-floor", "how": "The next phrase starts on swept earth with a new grid of dots, cut in the breath between the phrases"},
+    {"id": "border-closes", "how": "The last note draws the border round the pattern, and the cut comes when it closes"}
+  ],
+  "sound": {
+    "sfx": "None: the voice is the only sound, and every petal lands on a note of it",
+    "instruments": "None added; a tanpura in the recording stays as it is, at the level it was recorded",
+    "ambience": "Real silence between phrases, as sung; the voice is levelled to about -14 LUFS"
+  },
+  "variation": [
+    "the number of notes in a phrase, which sets the petals and rings",
+    "the order of the four powder colours",
+    "the letters: Telugu with English, only Telugu, only English",
+    "how many held notes a song has, and so how often the big pattern opens"
+  ],
+  "pitfalls": [
+    "Very long phrases: more than 24 notes make petals too thin for their letters; the lesson cuts at 11 s, so let it",
+    "Clean vector lines: rice flour breaks up, so the grain stays on every line",
+    "A singer on screen over the pattern: this style is for a voice alone; use Dusk River when there is a video",
+    "Notes that were not sung: fix the reading (Sa, the recording), never the picture"
+  ],
+  "uses": ["video"],
+  "bridges": [],
+  "signatures": [
+    {"id": "petals", "fits": "a phrase of several notes", "intents": ["establish", "focus", "context", "cause", "compare", "count", "reveal", "section"], "how": "From 0.1 s the dots appear; each note draws one petal in the note's own length and fills it in the last 30%; the letter pops in 0.35 s; the last note closes the border"},
+    {"id": "bloom", "fits": "one note held for two seconds or more", "intents": ["breath", "punchline"], "how": "The letter lands in the middle at 250 px in 0.35 s, a ring closes round it in 0.6 s, then three rings of petals open for as long as the note is held"}
+  ],
+  "family": "where",
+  "bestFor": ["a singing lesson with only a voice recording", "a festival or devotional song with nobody on screen", "a swara pattern shown as a drawing"],
+  "needs": ["mood", "signal"],
+  "library": {"style": "muggu", "scenes": ["petals", "bloom"]},
+  "preview": {"video": "previews/petals.mp4", "poster": "previews/petals.jpg"},
+  "status": "draft"
+}

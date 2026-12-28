@@ -1,0 +1,161 @@
+{
+  "id": "lamp-hall",
+  "title": "Lamp Hall",
+  "summary": "For exercises on a tala: brass lamps are the beats, and the notes sung on each beat stand under its lamp.",
+  "render": "scenes",
+  "skip": [
+    "look",
+    "images"
+  ],
+  "scenes": true,
+  "essence": "Brass oil lamps hang in an arc in a dark temple hall, one for each beat of the tala. The beat walks from lamp to lamp; the notes sung on it stand under its lamp, so the second and third speeds are seen as more letters under the same lamps.",
+  "fonts": {
+    "display": {
+      "latin": "Tiro Telugu",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Ramabhadra"
+    },
+    "text": {
+      "latin": "Tiro Telugu",
+      "devanagari": "Noto Sans Devanagari",
+      "telugu": "Ramabhadra"
+    }
+  },
+  "palette": {
+    "ground": "#1a0d0d",
+    "ground2": "#4a2620",
+    "ink": "#fffdf2",
+    "fill": "#ffdf9e",
+    "mute": "#8d6424",
+    "accent": "#ff9a3c"
+  },
+  "fps": 30,
+  "camera": {
+    "establish": {
+      "move": "locked",
+      "how": "The whole arc of lamps from the first frame, unlit, so the beats are seen before they start"
+    },
+    "focus": {
+      "move": "locked",
+      "how": "The lamps hold still and the light walks one lamp a beat, so the pulse is the only movement"
+    },
+    "reveal": {
+      "move": "push",
+      "how": "A held note lights the lamps from the middle out, all of them by its end, over a slow 3% push"
+    },
+    "context": {
+      "move": "pull",
+      "how": "The hall 1.2% closer with each speed, eased over 1.2 s, so the three speeds feel like steps"
+    },
+    "cause": {
+      "move": "locked",
+      "how": "Notes appear under a lamp at the moment they are sung, so the beat is seen to carry them"
+    },
+    "compare": {
+      "move": "locked",
+      "how": "A lamp shows one, two or four letters in the three speeds, at the same place, so the speeds compare by eye"
+    },
+    "count": {
+      "move": "locked",
+      "how": "One lamp for one beat, 3 to 8 lamps, named with the hand action while it is lit"
+    },
+    "punchline": {
+      "move": "push",
+      "how": "Every lamp lit at once on the last long note, one letter 190 px high in the middle"
+    },
+    "breath": {
+      "move": "drift",
+      "how": "Lamps sway by 3 px and flames flicker, nothing else, in the rest between two speeds"
+    },
+    "section": {
+      "move": "locked",
+      "how": "The lamps go dark for the first beat of a new speed and its name changes on the plate"
+    }
+  },
+  "feel": {
+    "ease": "in-out",
+    "maxSpeed": 0.12,
+    "hold": 1,
+    "zoom": "eased",
+    "minLine": 3,
+    "notes": "The pulse is even, so the light changes on the beat and never between beats. Letters pop in 0.15 s: at the third speed four of them share a beat."
+  },
+  "transitions": [
+    {
+      "id": "lamps-dark",
+      "how": "The next speed starts with only its first lamp lit"
+    },
+    {
+      "id": "plate-changes",
+      "how": "The name of the speed changes on the plate on the first beat"
+    }
+  ],
+  "sound": {
+    "sfx": "None: the voice is the lesson",
+    "instruments": "None added: a click would hide whether the singer keeps the beat",
+    "ambience": "Real silence where the singer rests; the voice is levelled to about -14 LUFS"
+  },
+  "variation": [
+    "the tala: 8 lamps for Adi, 3 for Rupaka, 7 for Misra Chapu",
+    "one, two or four letters under a lamp",
+    "the singer in the middle, or the empty hall for a voice alone",
+    "the hand action named under the lit lamp"
+  ],
+  "pitfalls": [
+    "A song without a steady beat: the lamps would lie; use Star Path or Palm Leaf",
+    "More than 4 notes on a beat: the letters get smaller than 40 px",
+    "A wrong tala: the hand actions are taken from it, so check it with the teacher"
+  ],
+  "uses": [
+    "video"
+  ],
+  "bridges": [],
+  "signatures": [
+    {
+      "id": "beat-lamps",
+      "fits": "an exercise sung on a tala, at one or more speeds",
+      "intents": [
+        "establish",
+        "focus",
+        "context",
+        "cause",
+        "compare",
+        "count",
+        "section"
+      ],
+      "how": "A lamp lights fully on its beat and dims to 40% after it; its notes pop under it in 0.15 s as they are sung, 150 px for one, 98 px for two, 66 px for four"
+    },
+    {
+      "id": "all-lit",
+      "fits": "one note held for two seconds or more",
+      "intents": [
+        "breath",
+        "reveal",
+        "punchline"
+      ],
+      "how": "The note lands in 0.35 s, 190 px high, and the lamps light from the middle out until it ends"
+    }
+  ],
+  "family": "where",
+  "bestFor": [
+    "sarali and janta exercises in three speeds",
+    "alankaras",
+    "learning to keep tala by hand"
+  ],
+  "needs": [
+    "mood",
+    "signal"
+  ],
+  "library": {
+    "style": "lamp-hall",
+    "scenes": [
+      "beat-lamps",
+      "all-lit"
+    ]
+  },
+  "preview": {
+    "video": "previews/beat-lamps.mp4",
+    "poster": "previews/beat-lamps.jpg"
+  },
+  "status": "draft"
+}
