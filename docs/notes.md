@@ -73,6 +73,9 @@ On 24 Dec 2026, with 5 more lines (one for each new lesson), alone and over a ta
 | Sa right | 7 of 10 | 10 of 10 |
 | Lines with every note right | 2 of 10 | 10 of 10, as they are the written ones; 208 of 210 start within 0.16 s |
 
-**A real singer with deep gamakas is not measured yet.**
+On 28 Dec 2026, with the first real singer (96 s, voice alone, no piece named): Sa was found on the note every closing phrase
+rests on. The shakes first gave 11 places in the octave; when more than seven are heard, the nearest parent scale is now
+taken. 166 of 176 notes then sit within a semitone of what was sung. **No musician has checked the names yet**, and two
+swaras side by side (Ri and Ga sung flat) are where to look first.
 
 A new lesson: one entry in `LESSONS` (`src/notes/lessons.ts`), a format of the same id, and a template. A new look: one entry in `SONG_STYLES` and its scenes in design-studio (marked `song: true` in the catalogue).
