@@ -35,6 +35,18 @@ for (const name of ['mohanam-drone', 'gamaka-drone']) test(`over a tanpura, Sa a
   assert.ok(Math.abs(s.notes.length - c.notes.length) <= 1, s.notes.map(written).join(' '));
 });
 
+test('a voice full of shakes and slides still sings one raga: seven places in the octave, not eleven', () => {
+  // S R2 G2 M1 P D2 N2, sung as a singer does: a hair flat, long shakes on Ni, Ga and Ma, a slide into most notes
+  const step = 0.016, sa = 237, tune: [number, number, number][] = [[0, 0.7, 0], [2, 0.5, 0.2], [3, 0.7, 0.9], [5, 0.5, 0.8], [9, 0.4, 0.9], [7, 1.1, 0.2], [5, 0.5, 0.9], [3, 0.6, 0.2], [2, 0.4, 0.3], [-1.4, 0.9, 0.9], [2, 0.4, 0.2], [0, 1.2, 0.1], [7, 0.6, 0.3], [10, 0.6, 0.9], [9, 0.5, 0.3], [7, 0.8, 0.1], [3, 0.6, 0.3], [-1.4, 0.8, 0.8], [0, 1.5, 0]];
+  const hz: number[] = [], line = [...tune, ...tune]; let last = 0;
+  for (const [semi, d, shake] of line) { for (let t = 0; t < d; t += step) { last += (semi - 0.15 - last) * 0.22; hz.push(sa * 2 ** ((last + shake * Math.sin(2 * Math.PI * 5 * t)) / 12)); } }
+  const s = readSong({duration: hz.length * step, step, start: 0, hz, sure: hz.map(() => 0.95), db: hz.map(() => -15)});
+  assert.ok(cents(s.sa, sa) < 40, `Sa ${s.sa}`);
+  assert.ok(s.scale.length <= 7, s.scale.join(' '));
+  assert.equal(new Set(s.notes.map((n) => n.n)).size, s.scale.length, 'each swara has one place');
+  for (const semi of [0, 2, 3, 5, 7, 9]) assert.ok(s.scale.includes(semi), `${semi} in ${s.scale.join(' ')}`);
+});
+
 test('a Sa given by a person is taken; silence is refused', () => {
   const c = load('clean');
   assert.equal(readSong(c.heard, {sa: c.sa * 2 ** (5 / 12)}).notes[0].n, 'P', 'Sa a fourth higher: the first Sa is now Pa');

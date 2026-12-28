@@ -155,6 +155,22 @@ function scaleOf(ps: Piece[], sa: number): number[] {
   return n.flatMap((x, i) => (i === 0 || (x > all * 0.02 && x > 0.1 * Math.max(n[(i + 1) % 12], n[(i + 11) % 12])) ? [i] : []));
 }
 
+/** Every way to take one place for each of the seven swaras: the parent scales all ragas come from. */
+const PARENTS: number[][] = [[1, 2], [1, 3], [1, 4], [2, 3], [2, 4], [3, 4]].flatMap((rg) => [5, 6].flatMap((m) => [[8, 9], [8, 10], [8, 11], [9, 10], [9, 11], [10, 11]].map((dn) => [0, ...rg, m, 7, ...dn])));
+/** Two places side by side under one swara's other name (Ri as Ga's place, and so on): real, but rare. */
+const rare = (s: number[]) => 0.015 * (Number(s[2] === 2 || s[1] === 3) + Number(s[6] === 9 || s[5] === 10));
+/**
+ * A real voice shakes and slides between its notes, and touches more places than its raga has. When more than seven
+ * were heard, the scale is the parent scale the line stays closest to, less the swaras it never sings.
+ */
+function parentOf(line: (number | null)[], sa: number, heard: number[]): number[] {
+  if (heard.length <= 7) return heard;
+  const x = line.flatMap((y) => (y === null ? [] : [mod(y - sa, 12)]));
+  const far = (y: number, s: number[]) => Math.min(1, ...s.map((p) => Math.abs(mod(y - p + 6, 12) - 6)));
+  const best = PARENTS.map((s) => ({s, cost: x.reduce((a, y) => a + far(y, s), 0) / x.length + rare(s)})).reduce((a, b) => (b.cost < a.cost ? b : a)).s;
+  return best.filter((p) => p === 0 || x.filter((y) => far(y, [p]) < 0.5).length > x.length * 0.02);
+}
+
 /** The swara of a semitone. 3 and 9-10 have two names; the one that leaves every swara used once is right. */
 export const swaraOf = (semi: number, scale: number[]): Swara => {
   const has = (x: number) => scale.includes(x);
@@ -201,7 +217,7 @@ export function readSong(h: Heard, given: {sa?: number; scale?: number[]; after?
   const first = cut(every);
   if (!first.length) throw new Error('no steady notes were heard in this recording');
   const found = given.sa ? {sa: Math.round(gridOf(v, given.sa)), clear: 1} : findSa(first, drone), sa = found.sa;
-  const scale = given.scale ?? scaleOf(first, sa);
+  const scale = given.scale ?? parentOf(line, sa, scaleOf(first, sa));
   const notes = cut(every.filter((p) => scale.includes(mod(p - sa, 12)))).map((p): Note => {
     const semi = p.p - sa;
     return {n: swaraOf(semi, scale), oct: Math.floor(semi / 12), semi, t: +(h.start + p.from * h.step).toFixed(3), d: +((p.to - p.from) * h.step).toFixed(3)};
