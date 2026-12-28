@@ -200,9 +200,9 @@
     "poster": "previews/lights-one-by-one.jpg"
   },
   "review": {
-    "score": 8.1,
+    "score": 8.2,
     "areas": {
-      "finish": 8,
+      "finish": 8.5,
       "hero": 8,
       "composition": 8,
       "type": 8.5,
@@ -211,7 +211,7 @@
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-27",
+    "at": "2026-12-29",
     "notes": [
       "Kit 0.18.0: voxel village at night in real 3D with lamp light: lights-one-by-one, shadows-swing (lamp oil gauge), carried-light, chapter-card (English and Telugu).",
       "carried-light opens with half the frame on dark roofs; figures are small at this camera height; the italic caption is under 40 px.",
@@ -222,7 +222,8 @@
       "design-studio #337 (kit 0.24.9): pixel-walk now has the old mill its line names: a pixel windmill rolls in on the mid-ground with the scroll and stands on the right third ahead of Ravi as he speaks, sails turning in stepped frames. With the quest map pulling back (#318) and the lane push (#320), every wide scene has a subject and a destination. Clip re-rendered. Composition 7.5 to 8. Still: hero, type and motion 7.5.",
       "2026-12-26, design-studio #386/#388 (kit 0.33.4): one type family in every scene, as the spec asks: engraved small caps for name plates, chapter titles, gauges and map place names, book serif for dialogue, in the pixel scenes (were Space Mono) as in the voxel ones. All six previews and the demo re-rendered. Type 7.5 to 8. Still: hero and motion 7.5.",
       "2026-12-26, design-studio #389 (kit 0.33.5): carried-light now has cause and effect: the hero lights each lane lamp from her own as she passes (0.5 s rise with a flare), the oil gauge steps down once per lamp instead of on a timer, and the camera eases back so the trail of lit lamps reads. Every scene now has a hero doing something that moves the story, at the spec size (a fifth of the frame close); every motion track has a beat it serves. Hero 7.5 to 8, motion 7.5 to 8. All six areas 8.",
-      "2026-12-27, design-studio #407 (kit 0.33.13): the chapter plaque and dialogue kicker are set solid for Indic. Clean in plain, long-Latin and Telugu stress, and the Telugu end frames checked by eye: the dialogue box, plaque and quest labels hold at every length (type 8 to 8.5). Latin renders unchanged, so previews stand."
+      "2026-12-27, design-studio #407 (kit 0.33.13): the chapter plaque and dialogue kicker are set solid for Indic. Clean in plain, long-Latin and Telugu stress, and the Telugu end frames checked by eye: the dialogue box, plaque and quest labels hold at every length (type 8 to 8.5). Latin renders unchanged, so previews stand.",
+      "2026-12-29, design-studio #443 (kit 0.33.30): pixel-walk and quest-map were the last two scenes drawn as flat daytime 2D pixel art; both now play in the lit 3D miniature village at night like the other four. pixel-walk: a father and son walk the lane at dusk, the camera riding beside them and the lamps coming up as they pass, the chapter on a metal plate and the line in the dialogue box. quest-map: the whole village from high above like a board, a lamp-light trail running down the lane stop to stop, flags rising with their names on metal plates projected from the set, the girl walking the trail with her lamp. Every scene now shares one finish (finish 8 to 8.5). Both previews and the demo re-rendered (the demo needs REMOTION_GL=angle: under software GL the first 3D frame outlasts the font wait)."
     ]
   },
   "status": "ready"
