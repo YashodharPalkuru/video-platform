@@ -97,7 +97,7 @@ Images come before scenes because the head and neck positions are measured on th
 - Yellow or any fourth hue in a frame: pull it back to red, black, white and the greys.
 
 ## Demo film
-Built: `demo/word-flash.mp4`, 28.3 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.8. Each scene plays its own sample subject; a film on one real subject comes next.
+Built: `demo/word-flash.mp4`, 28.3 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.24. Each scene plays its own sample subject; a film on one real subject comes next.
 
 - 0-4.3 s: word-cuts: word cuts, the library scene on its sample content.
 - 4.3-8.7 s: word-stack: word stack, the library scene on its sample content.

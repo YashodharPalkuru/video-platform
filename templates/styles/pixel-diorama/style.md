@@ -101,7 +101,7 @@ Write the story as places and chapters: each place is one set with its own light
 - A dark blob in the foreground of a wide: keep near props out of the bottom fifth, or light them.
 
 ## Demo film
-Built: `demo/pixel-diorama.mp4`, 33.3 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.5. Each scene plays its own sample subject; a film on one real subject comes next.
+Built: `demo/pixel-diorama.mp4`, 33.3 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.24. Each scene plays its own sample subject; a film on one real subject comes next.
 
 - 0-5.3 s: pixel-walk: pixel walk, the library scene on its sample content.
 - 5.3-11.2 s: quest-map: quest map, the library scene on its sample content.
