@@ -1089,7 +1089,7 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
   "reads": {
    "title": "Chapter 1",
    "sub": "The road to the old mill",
-   "label": "RAVI"
+   "label": "Ravi"
   }
  },
  "pixel-diorama/quest-map": {
@@ -1101,8 +1101,8 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
   ],
   "seconds": 6,
   "reads": {
-   "sub": "Next stop: the river crossing!",
-   "label": "GUIDE",
+   "sub": "Next stop: the temple!",
+   "label": "Guide",
    "items": 3
   }
  },
