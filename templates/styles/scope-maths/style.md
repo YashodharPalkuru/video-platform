@@ -87,7 +87,7 @@ Topic → Facts → Story → Shots → Voice → Soundtrack → **Scenes** → 
   of the frame.
 
 ## Demo film
-Built: `demo/scope-maths.mp4`, 33.3 s, all six library scenes in catalog order joined by the style's camera moves. Rendered by design-studio ShowcaseStyleDemo on kit 0.33.24.
+Built: `demo/scope-maths.mp4`, 33.3 s, all six library scenes in catalog order joined by the style's camera moves. Rendered by design-studio ShowcaseStyleDemo on kit 0.33.25.
 
 - 0-4.4 s: scope-wave: y = sin(x) on the scope grid, the frequency tripled to sin(3x) with the readouts following.
 - 4.4-9.2 s: lissajous: x = sin(3t), y = sin(2t) traced by the beam, the phase stepping round to 90 degrees.
