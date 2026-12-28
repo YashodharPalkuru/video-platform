@@ -204,18 +204,18 @@
     "poster": "previews/radar-find.jpg"
   },
   "review": {
-    "score": 8.1,
+    "score": 8.2,
     "areas": {
       "finish": 8,
       "hero": 8,
-      "composition": 8,
+      "composition": 8.5,
       "type": 8.5,
       "colour": 8,
       "motion": 8
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-27",
+    "at": "2026-12-29",
     "notes": [
       "Atmosphere (design-studio #135): light shafts and drifting dust in the quote, rain over a dimmed 1940s lab photo behind the date stamp, phosphor bloom and scanlines on the radar. Finish 6 to 7, hero 6 to 7, composition 5 to 6.5, motion 5 to 6.",
       "Still: colour is flat grey-black with one red; no camera moves beyond slow pushes.",
@@ -228,7 +228,8 @@
       "design-studio #364 (kit 0.31.1): the readouts of radial-ping and motion-echo sit in a ruled report column (a hairline with ticks at x 1320) beside the instrument instead of floating on black; radial-ping lands its reach as one big mono reading, so both scenes share label, title, reading, line; a warm practical (the noir Grade) on the beacon, over the arm and behind the rewrite sweep. composition 7.5 to 8. Still: finish, colour and type 7.5.",
       "design-studio #366 (kit 0.31.2): the mono labels go to 40 px with 3 px tracking (the scene lint reads all three new scenes ok, no small text in any stress), so every new scene runs one ladder: spaced label, serif title, big mono reading, line. The red accent marks one thing per shot (a report rule drawn under the reach, the travel and the new date, the stop face, the clank), on cold echo blue with one warm practical. type 7.5 to 8, colour 7.5 to 8. Still: finish 7.5 (the instrument faces are flat fills; the halation on the readings is the only optical finish).",
       "design-studio #368 (kit 0.31.3): the instruments have material: the mast is metal lit from the left, the ground plot carries a phosphor dot screen, the arm is top-lit with a shadow edge on a bolted hub and a shaded pedestal, the towers have glass. With the halation on the readings and the grain and vignette, the cold scenes read as lit objects in a dark room, not flat fills. finish 7.5 to 8; all six areas 8.",
-      "2026-12-27, design-studio #404 and #407 (kit 0.33.13): rewrite-time’s subject line reads at 40 px (was 36) on up to two lines instead of being cut to one; Indic labels are set solid (letter spacing pulled Telugu vowel signs off their letters); a long typed line finishes before the scene ends. Clean in plain, long-Latin and Telugu stress, and the Telugu frames checked by eye (type 8 to 8.5). rewrite-time preview (poster from the held end) and the demo re-rendered."
+      "2026-12-27, design-studio #404 and #407 (kit 0.33.13): rewrite-time’s subject line reads at 40 px (was 36) on up to two lines instead of being cut to one; Indic labels are set solid (letter spacing pulled Telugu vowel signs off their letters); a long typed line finishes before the scene ends. Clean in plain, long-Latin and Telugu stress, and the Telugu frames checked by eye (type 8 to 8.5). rewrite-time preview (poster from the held end) and the demo re-rendered.",
+      "2026-12-29, design-studio #441 (kit 0.33.29): radial-ping was the sparsest frame, a mast on an empty plotted ground. The ground now has a drawn shore (land left of the mast, open water right, both invented) with nine receivers, houses and boats, each caught with a ring as a front passes and left glowing, so the reach builds ping by ping. slow-push-quote sizes a long quote to its column so quote and attribution end inside it. Every scene now has a full frame of subject (composition 8 to 8.5). Both previews and the demo re-rendered."
     ]
   },
   "status": "ready"
