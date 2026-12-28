@@ -11,6 +11,7 @@ import {explainerFiles} from '../src/explainer/files';
 import {recordingOf, sing} from '../src/explainer/sing';
 import {ShotList} from '../src/explainer/shots';
 import {lessonOf, phrases, places, SONG_STYLES, trim} from '../src/notes/lesson';
+import {lyricRows, placeLyrics} from '../src/notes/lyrics';
 import {say} from '../src/notes/names';
 import {readSong, type Heard, type Note, type Swara} from '../src/notes/read';
 import {sceneContract} from '../src/styles/scene-contract';
@@ -94,6 +95,13 @@ test('the wait before the first note and after the last one is cut off, and the 
   const tight = trim({...r.song}); assert.equal(tight.from, 0); assert.equal(tight.song.duration, r.song.duration, 'nothing more to cut');
 });
 
+test('lyrics: a row for each phrase, and a count that does not fit says when the phrases start', () => {
+  const rows = lyricRows('# the words\nఒకటి | okati\n\n-\nరెండు\n');
+  assert.deepEqual(placeLyrics(rows, [[0, 4], [4, 7.5], [7.5, 9]]), [{from: 0, to: 4, te: 'ఒకటి', en: 'okati'}, {from: 7.5, to: 9, te: 'రెండు', en: ''}]);
+  assert.throws(() => placeLyrics(rows, [[0, 4], [4, 7.5]]), /3 lines and 2 phrases.*0\.0, 4\.0 s/);
+  assert.throws(() => lyricRows('| okati'), /write the Telugu/);
+});
+
 const ffmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
 test('a recording becomes a video\'s voice, notes, shots and singer; only a sound has nobody on screen', {skip: !ffmpeg && 'no ffmpeg'}, () => {
   const root = mkdtempSync(join(tmpdir(), 'sing-')), c = load('clean'), T = c.heard.duration;
@@ -110,6 +118,13 @@ test('a recording becomes a video\'s voice, notes, shots and singer; only a soun
   assert.equal(host.ease, true);
   assert.equal(json(f.times).at(-1)[2], r.song.duration); assert.ok(r.song.duration <= T);
   assert.equal(recordingOf(f), join(f.dir, 'host', 'take.mp4'));
+
+  // its words, a row for each phrase; kept for the next reading, and refused in a look without room for them
+  const rows = r.lesson.shots.map((_, i) => `పదం ${i} | word ${i}`).join('\n');
+  assert.throws(() => sing(f, mp4, {lyrics: 'ఒకటి\n'.repeat(99)}, hear), /99 lines/);
+  assert.equal(sing(f, mp4, {lyrics: rows}, hear).song.lyrics!.length, r.lesson.shots.length);
+  assert.equal(sing(f, mp4, {}, hear).song.lyrics![0].en, 'word 0');
+  assert.throws(() => sing(f, mp4, {style: 'muggu', lyrics: rows}, hear), /no room for lyrics: use dusk-river/);
 
   // the same video from only the sound: the old picture and the frames drawn for it are gone
   mkdirSync(join(f.dir, 'scenes', 'old'), {recursive: true});

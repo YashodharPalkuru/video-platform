@@ -9,6 +9,7 @@ import {lessonOf, songStyle, SONG_STYLES, stylesFor, trim, type Lesson, type Son
 import {LETTERS, type Letters} from '../notes/names';
 import {hear as hearNotes} from '../notes/run';
 import type {LessonId} from '../notes/lessons';
+import {lyricRows, placeLyrics} from '../notes/lyrics';
 import {lessonKind} from '../notes/lessons';
 import type {Piece} from '../notes/pieces';
 import type {Heard} from '../notes/read';
@@ -20,7 +21,7 @@ import {ShotList} from './shots';
 import {joinClips} from './sing-edit';
 
 export type Sung = {song: SongFile; lesson: Lesson; style: SongStyle; /** The recording shows the singer. */ seen: boolean; /** The Sa is sure enough to keep. */ sure: boolean; doubts: string[]};
-export type SingOptions = {style?: SongStyle; letters?: Letters; /** Sa in Hz, when it is known. */ sa?: number; /** What kind of lesson; left out: the song, sung through. */ lesson?: LessonId; /** The exercise, raga or song that is sung. */ piece?: Piece};
+export type SingOptions = {style?: SongStyle; letters?: Letters; /** Sa in Hz, when it is known. */ sa?: number; /** What kind of lesson; left out: the song, sung through. */ lesson?: LessonId; /** The exercise, raga or song that is sung. */ piece?: Piece; /** The words, a row for each phrase (notes/lyrics.ts). Left out: the ones the video has. */ lyrics?: string};
 
 const isSong = (scene?: string) => !!scene && scene.split('/')[0] in SONG_STYLES;
 /** The recording a video was made from, as it was given: the one kept before a learner's turns went in, else its take. */
@@ -47,8 +48,11 @@ export function sing(f: ExplainerFiles, file: string, o: SingOptions = {}, hear:
   const ask: LessonAsk = {lesson: o.lesson ?? 'music-lesson', piece: o.piece, letters: o.letters ?? before?.letters ?? LETTERS[2], sa: o.sa}, can = stylesFor(ask.lesson);
   const style = o.style ?? (o.lesson && o.lesson !== 'music-lesson' ? can[0] : seen ? 'dusk-river' : 'muggu');
   if (!can.includes(style)) throw new Error(`the style ${style} cannot show "${lessonKind(ask.lesson).title}": use ${can.join(' or ')}`);
-  const known = hearLesson(hear(src), ask), whole = trim(known.song), turns = lessonKind(ask.lesson).turns ? withTurns(whole.song) : undefined, song = turns?.song ?? whole.song;
-  const lesson = lessonOf(song, style), look = songStyle(style);
+  const known = hearLesson(hear(src), ask), whole = trim(known.song), turns = lessonKind(ask.lesson).turns ? withTurns(whole.song) : undefined, heard = turns?.song ?? whole.song;
+  const lesson = lessonOf(heard, style), look = songStyle(style), kept = join(f.dir, 'lyrics.txt');
+  const words = o.lyrics ?? (existsSync(kept) ? readFileSync(kept, 'utf8') : undefined);
+  if (o.lyrics && !look.lyrics) throw new Error(`the style ${style} has no room for lyrics: use ${Object.keys(SONG_STYLES).filter((x) => songStyle(x as SongStyle).lyrics).join(' or ')}`);
+  const song: SongFile = words && look.lyrics ? {...heard, lyrics: placeLyrics(lyricRows(words), lesson.times.map(([, a, b]) => [a, b]))} : heard;
 
   mkdirSync(join(f.dir, 'voice'), {recursive: true});
   const mp3 = `${f.voice}.new.mp3`, dir = hostFolder(f), edited = join(dir, 'edited.mp4');
@@ -63,6 +67,7 @@ export function sing(f: ExplainerFiles, file: string, o: SingOptions = {}, hear:
   renameSync(mp3, f.voice);
   rmSync(join(f.dir, 'scenes'), {recursive: true, force: true}); // frames drawn from the notes it had before
   writeFileSync(f.notes, JSON.stringify(song) + '\n');
+  if (o.lyrics) writeFileSync(kept, o.lyrics.trimEnd() + '\n');
   writeFileSync(f.shots, JSON.stringify({version: 1, tail: 0, beatSnap: false, shots: lesson.shots}, null, 2) + '\n');
   writeFileSync(f.alignment, JSON.stringify(lesson.alignment));
   writeFileSync(f.times, JSON.stringify(lesson.times, null, 1) + '\n');

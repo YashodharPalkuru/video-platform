@@ -31,6 +31,14 @@ After `sing`: `vp explainer scenes <slug>`, then `vp explainer build <slug> --dr
 `--style` picks another style that can draw the lesson, `--letters te|en|both` the letters. Every style has two scenes:
 one for a phrase and one for a note held long (`SONG_STYLES` in `src/notes/lesson.ts`).
 
+## The words of a song
+`--lyrics <file>` shows the song's words under the notes, a line at a time (style Dusk River). One row for each phrase sung,
+in order: `Telugu | English letters`. Write a repeated line again; `-` is a phrase without words. `sing` lists the phrases
+with their times, so run it once without lyrics first. They are kept as the video's `lyrics.txt`.
+
+The tool does not hear words. Take them from the owner or a source, and have someone who knows the song check them. The
+words of a modern song belong to their writer: ask before a video with them is published.
+
 ## Known pieces
 `templates/pieces/<id>.json`, and a channel's own in `<channel>/pieces/` (the same id wins). Notes are written
 `S R1 G3:2 P, S'`: the number says which step, `'` or `,` another octave, `:2` two beats. Words go one to a note; `-`

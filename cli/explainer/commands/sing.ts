@@ -21,7 +21,7 @@ const isLesson = (x?: string): x is LessonId => !!x && x in LESSONS;
 
 export const sing: Command = {
   name: 'sing',
-  valued: ['style', 'letters', 'sa', 'lesson', 'piece'],
+  valued: ['style', 'letters', 'sa', 'lesson', 'piece', 'lyrics'],
   usage: [
     'vp explainer sing <slug> <recording>         a person singing (a video, or only the sound) becomes the video: the notes are',
     '    read from the voice, the shots are cut to its phrases, the singer is cut out and moves with the notes. Free.',
@@ -29,6 +29,7 @@ export const sing: Command = {
     '        what kind of lesson; left out, the one of the video\'s format',
     '    [--piece <id>]  the exercise, raga or song that is sung (vp notes pieces): its notes are known, so the voice only gives the timing',
     `    [--style ${Object.keys(SONG_STYLES).join('|')}] [--letters te|en|both] [--again]`,
+    '    [--lyrics <file>]  the words, a line for each phrase sung: the Telugu, then | and the English letters (kept as the video\'s lyrics.txt)',
     '    [--sa <Hz>]  the singer\'s Sa, when they know it; kept for the channel\'s next videos',
   ],
   run: async (c) => {
@@ -43,9 +44,10 @@ export const sing: Command = {
       if (style && !(style in SONG_STYLES)) die(`no song style ${style} (${Object.keys(SONG_STYLES).join(', ')})`);
       if (letters && !(LETTERS as readonly string[]).includes(letters)) die(`--letters ${letters}: ${LETTERS.join(', ')}`);
       if (given !== undefined && !(given >= 60 && given <= 600)) die(`--sa ${arg('sa')}: the pitch of Sa in Hz, 60 to 600`);
+      const words = arg('lyrics'); if (words && !existsSync(words)) die(`no lyrics file ${words}`);
       // With known notes the voice shows its Sa by itself; without, the one kept for the channel's singer is far surer.
       const kept = readSinger(channel)?.sa, sa = given ?? (piece ? undefined : kept);
-      const r = makeSong(f, file, {lesson: lesson as LessonId, piece, style: style as SongStyle, letters: letters as Letters, sa}), n = r.song.notes;
+      const r = makeSong(f, file, {lesson: lesson as LessonId, piece, style: style as SongStyle, letters: letters as Letters, sa, ...(words ? {lyrics: readFileSync(words, 'utf8')} : {})}), n = r.song.notes;
       console.log(`ok ${LESSONS[lesson as LessonId].title}${piece ? `, ${piece.title.en}` : ''}: ${n.length} notes in ${r.lesson.shots.length} shots, ${r.song.duration.toFixed(1)} s, in ${r.style}. Sa is ${r.song.sa} Hz (${keyOf(r.song.sa)}${sa && !given ? ', the singer\'s own, kept from before' : ''}); the song uses ${[...new Set(n.map((x) => ENGLISH[x.n]))].join(' ')}`);
       if (given || (!kept && r.sure)) { writeSinger(channel, {sa: r.song.sa, from: given ? 'given' : c.slug}); console.log(`  kept Sa ${r.song.sa} Hz for the next videos (${SINGER_FILE})`); }
       else if (kept && !sameSa(kept, r.song.sa)) console.log(`  CHECK: sung at another Sa than the one kept for this singer (${kept} Hz). Fine when they chose another pitch; if this is their usual one now: --again --sa ${r.song.sa}`);

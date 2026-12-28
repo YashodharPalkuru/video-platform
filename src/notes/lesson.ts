@@ -8,6 +8,7 @@
  *   it stays where it is        -> the singer in the side panel
  *   the last shot               -> close
  */
+import type {LyricLine} from './lyrics';
 import type {Layout} from '../explainer/host';
 import type {Alignment} from '../explainer/timing';
 import type {Intent} from '../styles/intents';
@@ -20,9 +21,9 @@ import type {Note, Song} from './read';
  * draw beyond the notes, and the singer's place when it has one of its own (`window`: the middle of the round window
  * and its width, as shares of the frame; also where a singer goes who could not be cut out). Without one the singer moves with the tune (places).
  */
-type StyleEntry = {phrase: string; held: string; draws: readonly Draws[]; seat?: Layout; window?: {x: number; y: number; size: number}};
+type StyleEntry = {/** Has room for the song's words. */ lyrics?: true; phrase: string; held: string; draws: readonly Draws[]; seat?: Layout; window?: {x: number; y: number; size: number}};
 export const SONG_STYLES = {
-  'dusk-river': {phrase: 'river-line', held: 'held-note', draws: ['scale']},
+  'dusk-river': {phrase: 'river-line', held: 'held-note', draws: ['scale'], lyrics: true},
   muggu: {phrase: 'petals', held: 'bloom', draws: ['scale']},
   'old-radio': {phrase: 'dial', held: 'tuned-in', draws: ['scale', 'turns'], seat: 'window', window: {x: 0.2083, y: 0.6806, size: 0.224}},
   'palm-leaf': {phrase: 'cut-in-leaf', held: 'one-word', draws: ['scale', 'words'], seat: 'window', window: {x: 0.8594, y: 0.8056, size: 0.18}},
@@ -37,7 +38,7 @@ const OWN: Partial<Record<LessonId, SongStyle>> = {'repeat-after-me': 'old-radio
 export const stylesFor = (lesson: LessonId): SongStyle[] => { const own = OWN[lesson], can = (Object.keys(SONG_STYLES) as SongStyle[]).filter((s) => songStyle(s).draws.includes(LESSONS[lesson].draws)); return own ? [own, ...can.filter((s) => s !== own)] : can; };
 
 /** voice/notes.json: what the scenes draw from. `parts` and the rest: a lesson of known notes (lessons.ts). */
-export type SongFile = Song & {letters: Letters; duration: number; lesson?: LessonId; piece?: string} & Partial<Omit<Extras, 'notes'>>;
+export type SongFile = Song & {letters: Letters; duration: number; lesson?: LessonId; piece?: string; /** The words, a line for each phrase. */ lyrics?: LyricLine[]} & Partial<Omit<Extras, 'notes'>>;
 
 /** What is left of the recording before the first note and after the last one, at most. */
 const BEFORE = 1, AFTER = 1;
