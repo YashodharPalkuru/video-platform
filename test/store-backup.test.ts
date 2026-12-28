@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {backupNow, backupProblem, backupPaths, backupPlist, backupRepo, driveFolder, forgetArgs, parseSummary, pruneDue, readState, resticEnv, type Run} from '../src/store/backup';
+import {backupNow, backupProblem, localRepo, missedNights, backupPaths, backupPlist, backupRepo, driveFolder, forgetArgs, parseSummary, pruneDue, readState, resticEnv, type Run} from '../src/store/backup';
 
 const store = () => {
   const d = mkdtempSync(join(tmpdir(), 'vp-bk-'));
@@ -33,7 +33,7 @@ test('backup: the password comes from the Keychain on macOS, never from a file t
   assert.throws(() => resticEnv({VP_BACKUP_REPO: '/x'}, 'linux'), /RESTIC_PASSWORD_COMMAND/);
 });
 
-test('backup: first run creates the repository, backs up, prunes on Sundays only, records the result', () => {
+test('backup: first setup (init) creates the repository, backs up, prunes on Sundays only, records the result', () => {
   const d = store(), state = join(d, 'state.json');
   const calls: string[][] = [];
   let made = false;
@@ -46,7 +46,12 @@ test('backup: first run creates the repository, backs up, prunes on Sundays only
   };
   try {
     const wed = new Date(2026, 11, 16, 2, 0);
-    const r = backupNow(d, {run, env: {RESTIC_PASSWORD: 'x', VP_BACKUP_REPO: '/repo'}, now: wed, state});
+    const plain = backupNow(d, {run, env: {RESTIC_PASSWORD: 'x', VP_BACKUP_REPO: '/repo'}, now: wed, state});
+    assert.equal(plain.ok, false, 'a nightly run never creates a repository');
+    assert.match(plain.error!, /run `vp store backup init` once/);
+    assert.ok(!calls.some((c) => c[0] === 'init'));
+    calls.length = 0;
+    const r = backupNow(d, {run, env: {RESTIC_PASSWORD: 'x', VP_BACKUP_REPO: '/repo'}, now: wed, state, init: true});
     assert.ok(r.ok, r.error);
     assert.equal(r.snapshot, 'abc123'); assert.equal(r.files, 5); assert.equal(r.added, 2048);
     assert.deepEqual(calls.map((c) => c[0]), ['cat', 'init', 'backup'], 'no prune midweek');
@@ -142,4 +147,46 @@ test('backup: a file Google Drive keeps online only is not waited for: the error
       env: {RESTIC_PASSWORD: 'x', VP_BACKUP_REPO: '/repo'}, now: new Date(2026, 11, 16), state: join(d, 's.json'), wait: () => { waits++; }});
     assert.equal(waits, 0); assert.match(r.error!, /online only.*vp store backup schedule/);
   } finally { rmSync(d, {recursive: true, force: true}); }
+});
+
+test('backup: a repository folder that has files is never re-created, even when restic says it is missing (Drive not ready)', () => {
+  const d = store(), state = join(d, 'state.json'), repo = join(d, 'repo');
+  mkdirSync(join(repo, 'data'), {recursive: true}); writeFileSync(join(repo, 'config'), 'x');
+  const calls: string[] = [];
+  let cats = 0;
+  const run = (missing: number): Run => (_c, args) => {
+    calls.push(args[0]);
+    if (args[0] === 'cat') return ++cats <= missing ? {status: 10, stdout: '', stderr: 'Fatal: repository does not exist: unable to open config file'} : {status: 0, stdout: '', stderr: ''};
+    if (args[0] === 'backup') return {status: 0, stdout: '{"message_type":"summary","snapshot_id":"s1"}\n', stderr: ''};
+    return {status: 0, stdout: '', stderr: ''};
+  };
+  const env = {RESTIC_PASSWORD: 'x', VP_BACKUP_REPO: repo}, now = new Date(2026, 11, 16, 2, 0);
+  let waits = 0;
+  try {
+    const ok = backupNow(d, {run: run(2), env, now, state, wait: () => { waits++; }, init: true});
+    assert.ok(ok.ok, ok.error); assert.equal(waits, 2, 'tried again'); assert.deepEqual(calls, ['cat', 'cat', 'cat', 'backup']);
+    calls.length = 0; cats = 0; waits = 0;
+    const bad = backupNow(d, {run: run(99), env, now, state, wait: () => { waits++; }, init: true});
+    assert.equal(bad.ok, false); assert.equal(waits, 3);
+    assert.ok(!calls.includes('init'), 'not even with init');
+    assert.match(bad.error!, /has files, but restic could not read its repository \(not creating a new one over it\)/);
+  } finally { rmSync(d, {recursive: true, force: true}); }
+});
+
+test('backup: local folders vs remote repositories', () => {
+  assert.ok(localRepo('/Users/a/Library/CloudStorage/GoogleDrive-a/My Drive/StudioData-backup'));
+  assert.ok(localRepo('C:\\backup') && localRepo('D:/backup'));
+  assert.ok(!localRepo('rclone:studio-gdrive:StudioData-backup') && !localRepo('s3:s3.amazonaws.com/b') && !localRepo('sftp:me@host:/b') && !localRepo(undefined));
+});
+
+test('backup: missed nights over the last 7, from the first snapshot on; today only after 03:00', () => {
+  const at = (d: number, h = 2) => new Date(2026, 11, d, h, 0);
+  const now = at(26, 10);
+  // 19 Dec first; 20, 21 and 23 missed (the week of 19-26 Dec).
+  const times = [at(19, 20), at(19, 20), at(21, 15), at(22), at(23, 22), at(24), at(25), at(26)];
+  assert.deepEqual(missedNights(times, now), ['2026-12-20']);
+  assert.deepEqual(missedNights([at(19, 20), at(22), at(24), at(25), at(26)], now), ['2026-12-20', '2026-12-21', '2026-12-23']);
+  assert.deepEqual(missedNights([at(25)], at(26, 1)), [], 'before 03:00 today is not missed yet');
+  assert.deepEqual(missedNights([at(25)], at(26, 4)), ['2026-12-26']);
+  assert.deepEqual(missedNights([], now), [], 'no backups at all: nothing to compare (status says no backup has run)');
 });

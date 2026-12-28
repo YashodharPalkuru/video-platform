@@ -261,6 +261,8 @@ test('YouTube: signs in from a phone, shows which channel it is, switches to ano
   const mine = {id: `UC${'a'.repeat(22)}`, title: 'Old Tutorials', handle: '@old-tutorials'}, right = {id: `UC${'b'.repeat(22)}`, title: 'Spoon Science', handle: '@spoonscience'};
   const picks = (c) => writeFileSync(join(ws, 'google.json'), JSON.stringify(c)), yaml = () => readFileSync(join(root, 'channel.yaml'), 'utf8');
   const token = () => { try { return JSON.parse(readFileSync(join(ws, 'config/tokens/minimal-example.json'), 'utf8')); } catch { return null; } };
+  /** The page's account check rewrites the token file in place, so a read can land mid-write: wait for a whole file with this channel. */
+  const tokenFor = async (id) => { for (let i = 0; i < 50 && token()?.channelId !== id; i++) await p.waitForTimeout(100); return token()?.channelId; };
   writeFileSync(join(ws, 'config/client_secret.json'), JSON.stringify({installed: {client_id: 'x.apps.googleusercontent.com', client_secret: 'y'}}));
   const before = yaml();
   const context = await browser.newContext({viewport: {width: 390, height: 844}});
@@ -295,11 +297,11 @@ test('YouTube: signs in from a phone, shows which channel it is, switches to ano
     return [r.status, await r.text()];
   });
   assert.equal(refused[0], 409); assert.match(refused[1], /you picked \\?"Spoon Science/);
-  assert.equal(token().channelId, mine.id);
+  assert.equal(await tokenFor(mine.id), mine.id);
   await signIn('Switch channel');
   await p.locator(`[data-youtube-account="${right.id}"]`).getByText('Spoon Science').waitFor();
   await p.getByLabel('Address of the page Google ended on').waitFor({state: 'detached'});
-  assert.equal(token().channelId, right.id);
+  assert.equal(await tokenFor(right.id), right.id);
   assert.match(yaml(), new RegExp(`channelId: ${right.id}`));
   if (process.env.SHOT_YOUTUBE) await p.screenshot({path: process.env.SHOT_YOUTUBE});
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing runs off the phone');
@@ -349,6 +351,33 @@ test('on a phone the steps are one button: it opens the list, and a step opens f
   await list.waitFor({state: 'hidden'});
   await p.locator('.steppanel').getByRole('heading', {name: 'Story'}).waitFor();
   await p.close();
+});
+
+test('on a phone long file names in the chat never widen the page: the header and the sheets stay on screen', async () => {
+  // A phone grows the page to its widest line (isMobile), which used to push the header and every sheet off the screen.
+  mkdirSync(join(root, 'out/studio/chat'), {recursive: true}); mkdirSync(join(root, 'videos/lamp'), {recursive: true});
+  writeFileSync(join(root, 'videos/lamp/brief.md'), '# Why a lamp glows\n');
+  const at = new Date().toISOString(), long = 'videos/lamp/shots/'.repeat(8);
+  writeFileSync(join(root, 'out/studio/chat/lamp.json'), JSON.stringify({version: 2, slug: 'lamp', messages: Array.from({length: 30}, (_, i) => (i % 2
+    ? {id: `s-${i}`, role: 'studio', status: 'done', at, text: `Could not read ${long}`}
+    : {id: `c-${i}`, role: 'claude', status: 'done', at, text: `Look at \`${long}\`\n\n| File | Note |\n|---|---|\n| \`${long}\` | x |`}))}));
+  const context = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}), p = await context.newPage();
+  p.on('pageerror', (e) => errors.push(`long names: ${e.message}`));
+  await p.goto(`${base}/#/chan/lamp`);
+  await p.locator('.studio-note').first().waitFor();
+  const fits = async (what, sel) => {
+    const [w, box] = await p.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [innerWidth, [r.left, r.top, r.right, r.bottom]]; }, sel);
+    assert.equal(w, 390, `${what}: the page grew to ${w} px`);
+    assert.ok(box[0] >= 0 && box[1] >= 0 && box[2] <= 391 && box[3] <= 845, `${what} is off the screen: ${box}`);
+  };
+  await p.evaluate(() => scrollTo(0, 900));
+  await fits('the header', '.top');
+  await p.getByRole('button', {name: 'More for this video'}).tap();
+  await fits('the menu', '.menu-pop');
+  await p.keyboard.press('Escape');
+  await p.getByRole('button', {name: /^Step \d+ of \d+/}).tap();
+  await fits('the steps', '.rail.open');
+  await context.close();
 });
 
 test('the bell lists what waits; a push shows a notification; on a phone too', async () => {

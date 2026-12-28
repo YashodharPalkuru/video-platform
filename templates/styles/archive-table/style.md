@@ -108,7 +108,7 @@ The story is written after the objects are found: the evidence decides what the 
 - A loupe that only zooms: the lens must change the object (develop, light a line, open into depth).
 
 ## Demo film
-Built: `demo/archive-table.mp4`, 30.3 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.22.28. Each scene plays its own sample subject; a film on one real subject comes next.
+Built: `demo/archive-table.mp4`, 30.3 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.23. Each scene plays its own sample subject; a film on one real subject comes next.
 
 - 0-5.3 s: photo-slide: photo slide, the library scene on its sample content.
 - 5.3-10.2 s: document-mark: document mark, the library scene on its sample content.

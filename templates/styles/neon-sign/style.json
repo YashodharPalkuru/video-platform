@@ -199,18 +199,18 @@
     "poster": "previews/crack-and-drain.jpg"
   },
   "review": {
-    "score": 8,
+    "score": 8.2,
     "areas": {
       "finish": 8,
       "hero": 8,
-      "composition": 8,
-      "type": 8,
+      "composition": 8.5,
+      "type": 8.5,
       "colour": 8,
       "motion": 8
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-24",
+    "at": "2026-12-28",
     "notes": [
       "Kit 0.18.0: lit tubes on a brick wall with wet-street reflections: strike-in-sequence, crack-and-drain (OPEN LATE loses letters), two-circuits (night/day), one-sign-left.",
       "Fixed (design-studio #139): the pan frames the struck sign with the one before it, both whole; the reflection takes less of the frame. Composition 6 to 7.5. Still: hero 6.",
@@ -220,7 +220,9 @@
       "design-studio #290 (kit 0.23.5): neon-wires was three empty frames with a spark between them: the wires never drew (a glow filter on a flat line has no box). Now sagging neon tubes run out sign to sign and carry the spark, each sign holds a tube glyph (handset, mast, cloud), and the camera pushes in slowly. Clip re-rendered. Composition 7.5 to 8. Still: hero 7, motion 7.5.",
       "design-studio #296 (kit 0.23.7): one-sign-left has the umbrella passer-by crossing under the signs as they go out, rim-lit by whichever is still on, ending under the last sign. Two street scenes now have a person. Clip re-rendered. Hero 7 to 7.5. Still: motion 7.5.",
       "design-studio #300 (kit 0.23.9): the two near-still scenes move: crack-and-drain leans 5% in while the sign holds, jolts on the crack (a short decaying shake) and backs off as it drains; two-circuits pushes 6% and leans ~34 px toward whichever circuit is lit, easing across at each swap. Every Neon scene now has a camera with intent. Two clips re-rendered. Motion 7.5 to 8. Still: hero 7.5.",
-      "design-studio #304 (kit 0.23.11): crack-and-drain has the passer-by walking under OPEN LATE as it cracks, rim-lit by the sign, then by the cold blue. A person now carries three street scenes (strike-in-sequence, crack-and-drain, one-sign-left), strike-in-sequence also hangs the hero photo as a lightbox, and neon-wires and two-circuits carry tube glyphs. Clip re-rendered. Hero 7.5 to 8: every area is 8."
+      "design-studio #304 (kit 0.23.11): crack-and-drain has the passer-by walking under OPEN LATE as it cracks, rim-lit by the sign, then by the cold blue. A person now carries three street scenes (strike-in-sequence, crack-and-drain, one-sign-left), strike-in-sequence also hangs the hero photo as a lightbox, and neon-wires and two-circuits carry tube glyphs. Clip re-rendered. Hero 7.5 to 8: every area is 8.",
+      "2026-12-27, design-studio #404 (kit 0.33.12): a sign word set in type (Telugu, anything the tube alphabet lacks) is measured at its set size, so its board fits and its pictogram clears the last letter; a long label board slides to stay in the shot. Clean in plain, long-Latin and Telugu stress, Telugu frames checked by eye (type 8 to 8.5). Default renders unchanged, so previews stand.",
+      "2026-12-28, design-studio #435 (kit 0.33.26): neon-title was the one scene outside the style world, outlined system type over a flat brick pattern and a pink ellipse. It is now built on the night street like the signature scenes: the title as the big pink tube sign striking first, its line on a second sign in the hero gas that catches twice then holds, a push-in that settles low so the wet street carries both reflections, and a passer-by under an umbrella crossing beneath them; tube heights fit the width, Telugu traced from the font. Every scene now composes in the one street (composition 8 to 8.5). neon-title preview and the demo re-rendered."
     ]
   },
   "status": "ready"

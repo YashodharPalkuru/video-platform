@@ -91,7 +91,7 @@ Strikes land on the music grid, so the soundtrack's beats are placed before the 
 - A dim, small sub line under a bright headline: light it at full and bend it at 48 px or more, or drop it.
 
 ## Demo film
-Built: `demo/neon-sign.mp4`, 32.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.22.28. Each scene plays its own sample subject; a film on one real subject comes next.
+Built: `demo/neon-sign.mp4`, 32.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.26. Each scene plays its own sample subject; a film on one real subject comes next.
 
 - 0-4.3 s: neon-title: neon title, the library scene on its sample content.
 - 4.3-8.7 s: neon-wires: neon wires, the library scene on its sample content.

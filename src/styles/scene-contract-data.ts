@@ -63,6 +63,49 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "hero": 0
   }
  },
+ "swiss-grid/the-exception": {
+  "title": "The exception",
+  "fits": "the one that breaks the rule: an outlier, the odd case, the thing that does not fit",
+  "intents": [
+   "focus",
+   "compare"
+  ],
+  "seconds": 6,
+  "reads": {
+   "title": "One of these does not follow the rule",
+   "sub": "the outlier",
+   "values": 1
+  }
+ },
+ "swiss-grid/knife-delete": {
+  "title": "Knife delete",
+  "fits": "something removed: a step cut, a feature dropped, an edit",
+  "intents": [
+   "cause",
+   "count"
+  ],
+  "seconds": 6,
+  "reads": {
+   "title": "What we cut",
+   "sub": "one step fewer",
+   "items": 5,
+   "values": 1
+  }
+ },
+ "swiss-grid/programme": {
+  "title": "Programme",
+  "fits": "a set of rules or steps applied to one thing, and what they make at scale",
+  "intents": [
+   "cause",
+   "reveal"
+  ],
+  "seconds": 6.5,
+  "reads": {
+   "title": "Three rules",
+   "sub": "nine posters, one system",
+   "items": 3
+  }
+ },
  "word-flash/word-cuts": {
   "title": "Word cuts",
   "fits": "a hook or punchline said fast",
@@ -190,6 +233,37 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "values": 4
   }
  },
+ "orbit-view/time-rings": {
+  "title": "Time rings",
+  "fits": "how a place changed over years: a lake shrinking, a city spreading",
+  "intents": [
+   "reveal",
+   "compare"
+  ],
+  "seconds": 7.5,
+  "reads": {
+   "title": "THE LAKE",
+   "items": 4,
+   "values": 4,
+   "images": 0
+  }
+ },
+ "orbit-view/colour-returns": {
+  "title": "Colour returns",
+  "fits": "one patch that changed: replanted, flooded, built on",
+  "intents": [
+   "reveal",
+   "punchline"
+  ],
+  "seconds": 6.5,
+  "reads": {
+   "title": "ARAVALLI RIDGE",
+   "sub": "replanted since 2016",
+   "items": 1,
+   "values": 4,
+   "images": 0
+  }
+ },
  "map-story/route-draw": {
   "title": "Route draw",
   "fits": "a journey or a route through cities",
@@ -289,6 +363,70 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "values": 12
   }
  },
+ "chart-story/one-mark": {
+  "title": "One mark",
+  "fits": "one fact with a life behind it: the first case, the first store, your own value",
+  "intents": [
+   "focus",
+   "establish"
+  ],
+  "seconds": 6,
+  "reads": {
+   "title": "Stores opened",
+   "sub": "the first shop, a garage in Pune",
+   "label": "count",
+   "items": 2,
+   "values": 2
+  }
+ },
+ "chart-story/empty-cell": {
+  "title": "Empty cell",
+  "fits": "the value nobody knows yet: next year, the next launch",
+  "intents": [
+   "focus",
+   "breath"
+  ],
+  "seconds": 6.5,
+  "reads": {
+   "title": "…s launched by the startup",
+   "sub": "and next year?",
+   "label": "per year",
+   "items": 6,
+   "values": 5
+  }
+ },
+ "chart-story/break-frame": {
+  "title": "Break frame",
+  "fits": "a spike nobody expected: a viral moment, a flood, a price bubble",
+  "intents": [
+   "reveal",
+   "cause"
+  ],
+  "seconds": 6.5,
+  "reads": {
+   "title": "Views of one short video",
+   "sub": "then it went viral",
+   "label": "thousands per day",
+   "items": 7,
+   "values": 7
+  }
+ },
+ "chart-story/morph": {
+  "title": "Morph",
+  "fits": "a total that means more as units: a budget as people, a year as days",
+  "intents": [
+   "count",
+   "compare"
+  ],
+  "seconds": 7,
+  "reads": {
+   "title": "Every 28 people the town hired",
+   "sub": "28 people",
+   "label": "one square, one person",
+   "items": 3,
+   "values": 3
+  }
+ },
  "scope-maths/scope-wave": {
   "title": "Scope wave",
   "fits": "a wave or signal changing",
@@ -314,6 +452,62 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
   "reads": {
    "title": "x = sin(3t)   y = sin(2t)",
    "values": 2
+  }
+ },
+ "scope-maths/epicycles": {
+  "title": "Epicycles",
+  "fits": "a complex shape built from simple parts: circles on circles, a sum of waves",
+  "intents": [
+   "reveal",
+   "cause"
+  ],
+  "seconds": 6,
+  "reads": {
+   "title": "square wave = sum of sines",
+   "sub": "more circles, sharper corners",
+   "values": 1
+  }
+ },
+ "scope-maths/cursor-measure": {
+  "title": "Cursor measure",
+  "fits": "a value read off a signal: a period, a gap, a delay, a rise",
+  "intents": [
+   "focus",
+   "count"
+  ],
+  "seconds": 6,
+  "reads": {
+   "title": "y = sin(2π · 3t)",
+   "sub": "one period",
+   "values": 1
+  }
+ },
+ "scope-maths/knob-zoom": {
+  "title": "Knob zoom",
+  "fits": "a detail hidden at a finer scale: what is inside a spike, a glitch, a tiny part",
+  "intents": [
+   "reveal",
+   "focus"
+  ],
+  "seconds": 6,
+  "reads": {
+   "title": "what is inside the spike?",
+   "sub": "it rings",
+   "values": 1
+  }
+ },
+ "scope-maths/text-to-shape": {
+  "title": "Text to shape",
+  "fits": "naming a thing, then showing it: a word that becomes its curve, a chapter opener",
+  "intents": [
+   "establish",
+   "reveal"
+  ],
+  "seconds": 6,
+  "reads": {
+   "title": "pulse",
+   "sub": "the word becomes the wave",
+   "values": 1
   }
  },
  "holo-spec/hud-scan": {
@@ -612,7 +806,7 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
   ],
   "seconds": 5,
   "reads": {
-   "title": "Same phone, two loads",
+   "title": "SAME PHONE, TWO LOADS",
    "items": 2,
    "values": 2,
    "images": 0,
@@ -634,6 +828,35 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "hero": 0
   }
  },
+ "heat-vision/travelling-split": {
+  "title": "Travelling split",
+  "fits": "a hidden cause found by passing over it: a pipe in a wall, a fault in a line",
+  "intents": [
+   "cause",
+   "compare"
+  ],
+  "seconds": 7,
+  "reads": {
+   "title": "BEHIND THE WALL",
+   "items": 1,
+   "values": 1
+  }
+ },
+ "heat-vision/isotherm-alarm": {
+  "title": "Isotherm alarm",
+  "fits": "how many are over the limit: breakers, servers, panels",
+  "intents": [
+   "punchline",
+   "count"
+  ],
+  "seconds": 6.5,
+  "reads": {
+   "title": "BREAKER PANEL",
+   "sub": "three circuits over the limit",
+   "items": 0,
+   "values": 13
+  }
+ },
  "laser-scan/point-sweep": {
   "title": "Point sweep",
   "fits": "a place or object built from a scan",
@@ -644,7 +867,7 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
   "seconds": 5,
   "reads": {
    "title": "SITE SURVEY",
-   "label": "1.2 M POINTS"
+   "label": "POINTS SWEPT"
   }
  },
  "laser-scan/scan-measure": {
@@ -715,6 +938,52 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "label": "SWEEP 3",
    "values": 0,
    "images": 0
+  }
+ },
+ "dark-report/radial-ping": {
+  "title": "Radial ping",
+  "fits": "a source reaching out: a transmitter, a searcher, a beacon",
+  "intents": [
+   "count",
+   "context"
+  ],
+  "seconds": 7.5,
+  "reads": {
+   "title": "ONE BEACON",
+   "sub": "heard fifteen kilometres out",
+   "label": "PING",
+   "items": 3,
+   "values": 1
+  }
+ },
+ "dark-report/rewrite-time": {
+  "title": "Rewrite time",
+  "fits": "one place in two times: then and now, before and after",
+  "intents": [
+   "compare",
+   "reveal"
+  ],
+  "seconds": 7,
+  "reads": {
+   "title": "THE SAME SHORE",
+   "sub": "a fishing village became a port",
+   "items": 2,
+   "images": 0
+  }
+ },
+ "dark-report/motion-echo": {
+  "title": "Motion echo",
+  "fits": "a machine moving against a limit: an arm, a dish turning, a lander settling",
+  "intents": [
+   "cause",
+   "focus"
+  ],
+  "seconds": 6.5,
+  "reads": {
+   "title": "THE ARM SWINGS OUT",
+   "sub": "and stops hard at its limit",
+   "label": "JOINT 2",
+   "values": 2
   }
  },
  "dark-report/date-stamp": {
@@ -1085,7 +1354,8 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
   "reads": {
    "title": "They said: wait.",
    "sub": 0,
-   "items": 4
+   "items": 4,
+   "images": 0
   }
  },
  "word-flash/speaker-rail": {
@@ -1098,7 +1368,8 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
   "seconds": 5,
   "reads": {
    "sub": "Nobody told me the rules.",
-   "items": 5
+   "items": 5,
+   "images": 0
   }
  },
  "word-flash/head-turn": {
@@ -1112,7 +1383,8 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
   "reads": {
    "title": "YOU.",
    "sub": "It was always you.",
-   "values": 2
+   "values": 2,
+   "images": 0
   }
  },
  "word-flash/chapter-card": {
@@ -1416,7 +1688,13 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "reveal",
    "cause"
   ],
-  "seconds": 5.5
+  "seconds": 5.5,
+  "reads": {
+   "title": "Midland",
+   "sub": "The middle province changes hands",
+   "label": "1799",
+   "items": 2
+  }
  },
  "history-comic/layer-on-layer": {
   "title": "Layer on layer",
@@ -1425,7 +1703,13 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "count",
    "context"
   ],
-  "seconds": 6.5
+  "seconds": 6.5,
+  "reads": {
+   "title": "Golconda",
+   "sub": "One city, four rulers",
+   "items": 4,
+   "values": 4
+  }
  },
  "history-comic/wont-lie-flat": {
   "title": "Won't lie flat",
@@ -1434,7 +1718,12 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "punchline",
    "focus"
   ],
-  "seconds": 6
+  "seconds": 6,
+  "reads": {
+   "title": "Eastfold",
+   "sub": "The merger never held",
+   "items": 2
+  }
  },
  "history-comic/pin-on-the-map": {
   "title": "Pin on the map",
@@ -1443,7 +1732,12 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
    "focus",
    "breath"
   ],
-  "seconds": 5.5
+  "seconds": 5.5,
+  "reads": {
+   "title": "Hampi",
+   "sub": "Where the old capital fell",
+   "label": "1565"
+  }
  },
  "neon-sign/strike-in-sequence": {
   "title": "Strike in sequence",

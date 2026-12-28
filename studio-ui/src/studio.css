@@ -1269,3 +1269,13 @@ body:has(.pk) .toast { bottom: 96px; }
   .pk-foot { flex-direction: column; align-items: stretch; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
   .pk-foot .row .btn { flex: 1; }
 }
+
+/* Nothing may be wider than the page. On a phone the browser grows the whole page to fit the widest thing, and then the
+   header, the message box and the sheets sit off the screen. Long file names break; anything missed is cut, not grown. */
+.app { overflow-x: clip; }
+.msgs, .asks, .steppanel, .pop { overflow-wrap: anywhere; }
+.studio-note:has(.take-over) { display: block; }
+.studio-note:has(.take-over) .dot { margin-right: 8px; vertical-align: middle; }
+.studio-note:has(.take-over) .take-over { margin-top: 8px; }
+/* The chat stays where it is while a sheet is open over it. */
+@media (max-width: 900px) { body:has(.sheet-scrim, .steps-scrim, .pop-scrim) { overflow: hidden; } .pop { overscroll-behavior: contain; } }

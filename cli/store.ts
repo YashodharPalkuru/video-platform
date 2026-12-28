@@ -4,7 +4,7 @@
  *   vp push <ch> [video] [--by owner|claude|tool] [--keep] [--dry-run]   changed files -> new versions; gives the lease back
  *   vp import <repo> --id <channel-id> [--store <dir>] [--dry-run] [--force] [--json]   a channel repo -> the store (the repo is only read)
  *   vp store init | status [ch] | verify | plan <channel-dir> [--json] | runtime <channel-folder> | lease <ch> <video> --renew|--release
- *   vp store backup [run|status|schedule|unschedule] [--prune] | vp store restore --to <dir> [--snapshot <id>]   encrypted backup (restic → Google Drive)
+ *   vp store backup [run|init|status|check|schedule|unschedule] [--prune] | vp store restore --to <dir> [--snapshot <id>]   encrypted backup (restic → Google Drive)
  * Store root: VP_STORE_DIR (default ~/StudioData). Holder: VP_HOLDER (default user@host). created_by: --by or VP_CREATED_BY.
  */
 import {createInterface} from 'node:readline/promises';
@@ -14,7 +14,7 @@ import {acquireLease, cacheRoot, holderId, leaseState, pull, push, releaseLease,
 import {keys} from '../src/store/model';
 import {existsSync, mkdirSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
-import {backupNow, backupPlist, backupPlistFile, readState, resticEnv, run, stateFile} from '../src/store/backup';
+import {backupNow, missedNights, backupPlist, backupPlistFile, readState, resticEnv, run, stateFile} from '../src/store/backup';
 import {platformRoot} from '../src/scaffold/channel';
 import {ensureRuntime} from '../src/store/runtime';
 import {importChannel} from '../src/store/import';
@@ -147,8 +147,8 @@ switch (sub) {
   case 'backup': {
     const root = storeRoot();
     const what = rest[0] ?? 'run';
-    if (what === 'run') {
-      const r = backupNow(root, {prune: flag('prune'), say: (l) => console.log(l)});
+    if (what === 'run' || what === 'init') {
+      const r = backupNow(root, {prune: flag('prune'), init: what === 'init', say: (l) => console.log(l)});
       if (!r.ok) { console.error(`backup failed (${r.at}): ${r.error}`); process.exit(1); }
       console.log(`backed up ${root}: snapshot ${r.snapshot}, ${r.files} files, ${mb(r.added ?? 0)} uploaded, ${r.seconds}s${r.pruned ? ', old snapshots pruned' : ''}`);
       break;
@@ -159,6 +159,13 @@ switch (sub) {
       console.log(`daily at 02:00: ${existsSync(backupPlistFile()) ? 'on' : 'off (vp store backup schedule)'}`);
       const sn = run('restic', ['snapshots', '--tag', 'vp-studio', '--compact'], {env: resticEnv()});
       console.log(sn.status === 0 ? sn.stdout.trim() : `snapshots: ${(sn.stderr || sn.stdout).trim().split('\n').pop()}`);
+      const js = run('restic', ['snapshots', '--tag', 'vp-studio', '--json'], {env: resticEnv()});
+      if (js.status === 0) {
+        let times: Date[] = [];
+        try { times = (JSON.parse(js.stdout) as {time: string}[]).map((x) => new Date(x.time)); } catch { /* restic printed no JSON */ }
+        const missed = missedNights(times);
+        console.log(missed.length ? `WARNING: no backup on ${missed.length} of the last 7 nights: ${missed.join(', ')}` : 'last 7 nights: all backed up');
+      }
       break;
     }
     if (what === 'check') {
@@ -179,7 +186,7 @@ switch (sub) {
       console.log(`daily backup on: 02:00 (a missed run starts when the Mac wakes); log ${log}`);
       break;
     }
-    usage('usage: vp store backup [run|status|check|schedule|unschedule] [--prune] [--read-data]');
+    usage('usage: vp store backup [run|init|status|check|schedule|unschedule] [--prune] [--read-data]');
     break;
   }
   case 'restore': {

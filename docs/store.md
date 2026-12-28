@@ -322,9 +322,10 @@ uploads. restic encrypts on this computer, so Drive only ever holds encrypted pa
 ```
 brew install restic
 brew install --cask google-drive   # then sign in to Google Drive (Stream files is fine)
-vp store backup               # back up now (creates the repository the first time)
+vp store backup init          # first setup only: create the repository (never over a folder that has files)
+vp store backup               # back up now (a repository Drive has not handed over yet is tried again, never re-created)
 vp store backup schedule      # daily at 02:00   (unschedule: off)
-vp store backup status        # last result + snapshots
+vp store backup status        # last result + snapshots; warns on any of the last 7 nights with no backup
 vp store backup check         # repository integrity (--read-data reads every pack)
 vp store restore --to <empty dir> [--snapshot <id>] [--include <path>]
 ```
