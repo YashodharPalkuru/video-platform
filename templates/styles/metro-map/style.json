@@ -203,14 +203,14 @@
     "poster": "previews/interchange-drop.jpg"
   },
   "review": {
-    "score": 8.2,
+    "score": 8.3,
     "areas": {
       "finish": 8.5,
       "hero": 8,
       "composition": 8,
       "type": 8.5,
       "colour": 8,
-      "motion": 8
+      "motion": 8.5
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
@@ -227,7 +227,8 @@
       "design-studio #306 (kit 0.23.12): under-water runs the first train behind the pen: it waits at Howrah, crosses under the Hooghly and pulls in at Mahakaran as 520 m lands. Four of six scenes now have a subject (trains in pen-tip, line-journey and under-water; the photo in you-are-here). Clip re-rendered. Hero 7.5 to 8: every area is 8.",
       "2026-12-27, design-studio #399 (kit 0.33.10): callout figures fit a measure and break into lines, and the line under them wraps to the same measure at no more than 0.75 of the figure; a headline-length title no longer runs off the frame (was 33-42% in frame) or over station names. Default renders unchanged. Still under stress: interchange-drop’s close camera prints a long sub-line at 37 px, and under-water’s third Telugu line is 72% in frame, so type holds at 8.",
       "2026-12-27, design-studio #411 (kit 0.33.15): a callout measures the sheet it covers, and in interchange-drop and under-water the camera leans, pans and eases its tilt by how far a script’s callout reaches past the default one, with the focus band following it; the line under the figure floors at 44 px and wraps. All six scenes clean in plain, long-Latin and Telugu stress, frames checked by eye (type to 8.5). Default renders unchanged, so previews stand.",
-      "2026-12-29, design-studio #450 (kit 0.33.33): network-grow and line-journey were the two scenes still drawn flat on a plain screen. Both now sit on the same warm paper sheet on the dark table under the tilted camera with depth of field (a plain sheet, no Hooghly or Kolkata legend, since that network is made up). network-grow rises and pulls back as the lines draw and prints its title in a ruled title block with the line swatches; line-journey rides low behind the two-car train. Every scene is now in the one printed-map world (finish 8 to 8.5). Previews and demo re-rendered."
+      "2026-12-29, design-studio #450 (kit 0.33.33): network-grow and line-journey were the two scenes still drawn flat on a plain screen. Both now sit on the same warm paper sheet on the dark table under the tilted camera with depth of field (a plain sheet, no Hooghly or Kolkata legend, since that network is made up). network-grow rises and pulls back as the lines draw and prints its title in a ruled title block with the line swatches; line-journey rides low behind the two-car train. Every scene is now in the one printed-map world (finish 8 to 8.5). Previews and demo re-rendered.",
+      "2026-12-29, design-studio #456 (kit 0.33.36): three scenes froze once the map was built. Now the map stays in service: after the capsule lands in interchange-drop a Blue Line train runs through Esplanade and the first Green Line train draws up at the new platform; in you-are-here a train pulls in along the lit segment and stops at the marker as the dot drops; in network-grow each finished line gets a train in its colour shuttling end to end. Every held frame now has purposeful movement on the lines themselves (motion 8 to 8.5). Previews and demo re-rendered."
     ]
   },
   "status": "ready"
