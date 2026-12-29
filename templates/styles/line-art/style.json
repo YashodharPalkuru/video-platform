@@ -197,14 +197,14 @@
     "poster": "previews/pair-compare.jpg"
   },
   "review": {
-    "score": 8.2,
+    "score": 8.3,
     "areas": {
       "finish": 8.5,
       "hero": 8,
       "composition": 8,
       "type": 8.5,
       "colour": 8,
-      "motion": 8
+      "motion": 8.5
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
@@ -217,7 +217,8 @@
       "design-studio #331 (kit 0.24.6): every board is now a drafting sheet: a faint 60 px construction grid and four corner crop marks over the lift and grain, so the black reads as a surface being drawn on, not an empty screen. Four clips re-rendered. Finish 7.5 to 8. Still: type 7.5 (one mono voice for every label).",
       "design-studio #333 (kit 0.24.7): two type voices: names (every leader label, the monument names) in the title grotesk 600; measures and units (FT, sub-lines, YEARS OLD) stay mono. The frame now says what a thing is in one voice and how big in another, the way the 56 m heights already did. Four clips re-rendered. Type 7.5 to 8. All six areas 8.",
       "2026-12-27 (kit 0.33.14): type audit at the floor and in Telugu. Clean in plain, long-Latin and Telugu stress under the scene lint, including its new tracked and unfinished checks, and the Telugu end frames checked by eye: labels on the drawing, the heading and the figure reading hold and stay clear of the lines at every length (type 8 to 8.5). No code change needed; previews stand.",
-      "2026-12-29, design-studio #452 (kit 0.33.34): you-dot was the sparest scene (bare triangle hills, a reservoir of two stray lines, thin pipes, a frame that froze once the dot stopped). It is now drawn out in the same chalk line: rain keeps falling, hatched flanks and pines on the hills, a lake behind the coursed dam with drifting surface lines, hollow pipes with water dashes moving once the drop has passed, a laddered tank with its water line, and a house with roof courses, a window and a bucket under the tap. The drop stays the only accent. Every scene now carries the same density of drawing (finish 8 to 8.5). Preview and demo re-rendered."
+      "2026-12-29, design-studio #452 (kit 0.33.34): you-dot was the sparest scene (bare triangle hills, a reservoir of two stray lines, thin pipes, a frame that froze once the dot stopped). It is now drawn out in the same chalk line: rain keeps falling, hatched flanks and pines on the hills, a lake behind the coursed dam with drifting surface lines, hollow pipes with water dashes moving once the drop has passed, a laddered tank with its water line, and a house with roof courses, a window and a bucket under the tap. The drop stays the only accent. Every scene now carries the same density of drawing (finish 8 to 8.5). Preview and demo re-rendered.",
+      "2026-12-29, design-studio #458 (kit 0.33.37): counter-land and pair-compare froze once drawn. Now, in the secondary line: the banyan hanging roots sway on their own beats, birds drift above the crown and the scale person walks in and stops; birds wheel round the taller monument and a cloud line drifts (no walker there, since at that scale a figure would misstate the heights). With you-dot (#452) and the pumping draw-on, every held frame now keeps a quiet, purposeful movement (motion 8 to 8.5). Previews and demo re-rendered."
     ]
   },
   "status": "ready"
