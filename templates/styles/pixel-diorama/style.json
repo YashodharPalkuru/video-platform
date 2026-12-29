@@ -200,14 +200,14 @@
     "poster": "previews/lights-one-by-one.jpg"
   },
   "review": {
-    "score": 8.2,
+    "score": 8.3,
     "areas": {
       "finish": 8.5,
       "hero": 8,
       "composition": 8,
       "type": 8.5,
       "colour": 8,
-      "motion": 8
+      "motion": 8.5
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
@@ -223,7 +223,8 @@
       "2026-12-26, design-studio #386/#388 (kit 0.33.4): one type family in every scene, as the spec asks: engraved small caps for name plates, chapter titles, gauges and map place names, book serif for dialogue, in the pixel scenes (were Space Mono) as in the voxel ones. All six previews and the demo re-rendered. Type 7.5 to 8. Still: hero and motion 7.5.",
       "2026-12-26, design-studio #389 (kit 0.33.5): carried-light now has cause and effect: the hero lights each lane lamp from her own as she passes (0.5 s rise with a flare), the oil gauge steps down once per lamp instead of on a timer, and the camera eases back so the trail of lit lamps reads. Every scene now has a hero doing something that moves the story, at the spec size (a fifth of the frame close); every motion track has a beat it serves. Hero 7.5 to 8, motion 7.5 to 8. All six areas 8.",
       "2026-12-27, design-studio #407 (kit 0.33.13): the chapter plaque and dialogue kicker are set solid for Indic. Clean in plain, long-Latin and Telugu stress, and the Telugu end frames checked by eye: the dialogue box, plaque and quest labels hold at every length (type 8 to 8.5). Latin renders unchanged, so previews stand.",
-      "2026-12-29, design-studio #443 (kit 0.33.30): pixel-walk and quest-map were the last two scenes drawn as flat daytime 2D pixel art; both now play in the lit 3D miniature village at night like the other four. pixel-walk: a father and son walk the lane at dusk, the camera riding beside them and the lamps coming up as they pass, the chapter on a metal plate and the line in the dialogue box. quest-map: the whole village from high above like a board, a lamp-light trail running down the lane stop to stop, flags rising with their names on metal plates projected from the set, the girl walking the trail with her lamp. Every scene now shares one finish (finish 8 to 8.5). Both previews and the demo re-rendered (the demo needs REMOTION_GL=angle: under software GL the first 3D frame outlasts the font wait)."
+      "2026-12-29, design-studio #443 (kit 0.33.30): pixel-walk and quest-map were the last two scenes drawn as flat daytime 2D pixel art; both now play in the lit 3D miniature village at night like the other four. pixel-walk: a father and son walk the lane at dusk, the camera riding beside them and the lamps coming up as they pass, the chapter on a metal plate and the line in the dialogue box. quest-map: the whole village from high above like a board, a lamp-light trail running down the lane stop to stop, flags rising with their names on metal plates projected from the set, the girl walking the trail with her lamp. Every scene now shares one finish (finish 8 to 8.5). Both previews and the demo re-rendered (the demo needs REMOTION_GL=angle: under software GL the first 3D frame outlasts the font wait).",
+      "2026-12-29, design-studio #466 (kit 0.33.41): shadows-swing was the stillest Pixel Diorama preview between 4.5 s and 7 s (frame difference 4.2, against 7 to 32 for the rest). From 3.2 s the camera now keeps circling another 14 degrees so the lamp-cast shadows really swing, the kid edges in to look with a step hop, and three moths circle the flame. With the walk, the carried light and the houses lighting one by one, every hold now moves with the story (motion 8 to 8.5). Preview and demo re-rendered."
     ]
   },
   "status": "ready"
