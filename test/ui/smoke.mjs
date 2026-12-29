@@ -261,8 +261,8 @@ test('YouTube: signs in from a phone, shows which channel it is, switches to ano
   const mine = {id: `UC${'a'.repeat(22)}`, title: 'Old Tutorials', handle: '@old-tutorials'}, right = {id: `UC${'b'.repeat(22)}`, title: 'Spoon Science', handle: '@spoonscience'};
   const picks = (c) => writeFileSync(join(ws, 'google.json'), JSON.stringify(c)), yaml = () => readFileSync(join(root, 'channel.yaml'), 'utf8');
   const token = () => { try { return JSON.parse(readFileSync(join(ws, 'config/tokens/minimal-example.json'), 'utf8')); } catch { return null; } };
-  /** The page's account check rewrites the token file in place, so a read can land mid-write: wait for a whole file with this channel. */
-  const tokenFor = async (id) => { for (let i = 0; i < 50 && token()?.channelId !== id; i++) await p.waitForTimeout(100); return token()?.channelId; };
+  /** The page's account check may re-save the token after a sign-in: wait up to 5 s for this channel, and report the read that was checked. */
+  const tokenFor = async (id) => { let got; for (let i = 0; i < 50 && (got = token()?.channelId) !== id; i++) await p.waitForTimeout(100); return got; };
   writeFileSync(join(ws, 'config/client_secret.json'), JSON.stringify({installed: {client_id: 'x.apps.googleusercontent.com', client_secret: 'y'}}));
   const before = yaml();
   const context = await browser.newContext({viewport: {width: 390, height: 844}});

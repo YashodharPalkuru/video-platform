@@ -6,7 +6,7 @@
  * VP_CONFIG_DIR moves the whole folder (tests use it). Setup: docs/youtube.md.
  */
 import {createHash, randomBytes} from 'node:crypto';
-import {chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
@@ -52,8 +52,11 @@ export const loadToken = (account: string): Token | null => {
 export const saveToken = (account: string, t: Token) => {
   const f = tokenFile(account);
   mkdirSync(join(configDir(), 'tokens'), {recursive: true, mode: 0o700});
-  writeFileSync(f, JSON.stringify(t, null, 2) + '\n', {mode: 0o600});
-  chmodSync(f, 0o600);
+  // Written aside, then renamed over: the account check re-saves while pages read it, and a reader must never see half a file.
+  const tmp = `${f}.${process.pid}.tmp`;
+  writeFileSync(tmp, JSON.stringify(t, null, 2) + '\n', {mode: 0o600});
+  chmodSync(tmp, 0o600);
+  renameSync(tmp, f);
 };
 export const deleteToken = (account: string) => rmSync(tokenFile(account), {force: true});
 
