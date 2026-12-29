@@ -202,14 +202,14 @@
     "poster": "previews/line-ignites.jpg"
   },
   "review": {
-    "score": 8.2,
+    "score": 8.3,
     "areas": {
       "finish": 8,
       "hero": 8,
       "composition": 8,
       "type": 8.5,
       "colour": 8.5,
-      "motion": 8
+      "motion": 8.5
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
@@ -224,7 +224,8 @@
       "design-studio #335 (kit 0.24.8): line-ignites settles closer and lower (distance 30 to 24, pitch 44 to 38), so the lit valley runs corner to corner across relief that fills the frame instead of a small line off to one side. Clip re-rendered. Composition 7.5 to 8. Still: hero 7.5 (line-ignites has no subject beyond the line).",
       "2026-12-26, design-studio #384: line-ignites now has its subject, the valley itself: a section across it at the line midpoint draws in from the same USGS elevation, the floor marked with its depth below the ridges, the cut drawn on the ground as a bar across the line. Every scene now carries a subject beyond its mark (hero 7.5 to 8). All six areas 8.",
       "2026-12-27, design-studio #400 (kit 0.33.10): the source credit in orbit-dive, line-ignites, cut-open and pillars reads at 40 px (was 30, reading 31 in frame) and stacks at its separators from the corner; every scene is clean in plain, long-Latin and Telugu stress, no small text (type 8 to 8.5). Four previews and the demo re-rendered.",
-      "2026-12-29, design-studio #454 (kit 0.33.35): route-draw and region-fill were flat cream paper maps with serif type, a second look beside the four relief scenes. Both now lay India (Natural Earth, India outline; real boundaries only, no invented terrain) on the same dark sea as a lit board tilted through a perspective camera, with a soft land shadow, a pale shallow-water rim and muted neighbours. The route and the filled states are the glowing data layer; names, values and bars sit in the condensed tracked HUD with a kicker and a credit line. The whole style now holds one palette and one type system (colour 8 to 8.5). Previews and demo re-rendered."
+      "2026-12-29, design-studio #454 (kit 0.33.35): route-draw and region-fill were flat cream paper maps with serif type, a second look beside the four relief scenes. Both now lay India (Natural Earth, India outline; real boundaries only, no invented terrain) on the same dark sea as a lit board tilted through a perspective camera, with a soft land shadow, a pale shallow-water rim and muted neighbours. The route and the filled states are the glowing data layer; names, values and bars sit in the condensed tracked HUD with a kicker and a credit line. The whole style now holds one palette and one type system (colour 8 to 8.5). Previews and demo re-rendered.",
+      "2026-12-29, design-studio #460 (kit 0.33.38): cut-open, route-draw, region-fill and pillars changed least between 4.5 s and 7 s of all 8.2 previews (they froze once the data landed). Now cut-open drifts and the ferry keeps pinging (sonar rings on the bed every 1.2 s); pillars keeps a slow camera swing round the cities; route-draw runs a bright pulse along the finished route, swelling each stop ring it passes; region-fill walks a highlight through the states in order, edge and bar together. Every hold now moves with the data (motion 8 to 8.5). Also: a pillar tall enough to reach the title block sets its number beside its top instead of colliding with the kicker. Previews and demo re-rendered."
     ]
   },
   "status": "ready"
