@@ -197,9 +197,9 @@
     "poster": "previews/pair-compare.jpg"
   },
   "review": {
-    "score": 8.1,
+    "score": 8.2,
     "areas": {
-      "finish": 8,
+      "finish": 8.5,
       "hero": 8,
       "composition": 8,
       "type": 8.5,
@@ -208,7 +208,7 @@
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-27",
+    "at": "2026-12-29",
     "notes": [
       "Kit 0.18.0: white draw-on lines on near-black with one red accent: draw-on (hand pump), you-dot (rain to tap), pair-compare (Charminar vs Qutub Minar), counter-land (Great Banyan).",
       "Fixed (design-studio #144): the black is now a board with a soft lift and fine grain; draw-on fills the frame and HANDLE sits under the handle, clear of its leader. Finish 7 to 7.5, composition 7 to 7.5. Still: type 7 (mono labels only).",
@@ -216,7 +216,8 @@
       "design-studio #328 (kit 0.24.5): you-dot names all four stops by 4 s (OVERHEAD TANK was still wiping and TAP absent at the held frame); the RAIN leader stops at the cloud's edge instead of running through it; RESERVOIR sits under the ground line with a short leader, matching TAP, so the frame is balanced top and bottom. Clip re-rendered. Composition 7.5 to 8. Still: finish 7.5 (plain boards), type 7.5 (one mono voice).",
       "design-studio #331 (kit 0.24.6): every board is now a drafting sheet: a faint 60 px construction grid and four corner crop marks over the lift and grain, so the black reads as a surface being drawn on, not an empty screen. Four clips re-rendered. Finish 7.5 to 8. Still: type 7.5 (one mono voice for every label).",
       "design-studio #333 (kit 0.24.7): two type voices: names (every leader label, the monument names) in the title grotesk 600; measures and units (FT, sub-lines, YEARS OLD) stay mono. The frame now says what a thing is in one voice and how big in another, the way the 56 m heights already did. Four clips re-rendered. Type 7.5 to 8. All six areas 8.",
-      "2026-12-27 (kit 0.33.14): type audit at the floor and in Telugu. Clean in plain, long-Latin and Telugu stress under the scene lint, including its new tracked and unfinished checks, and the Telugu end frames checked by eye: labels on the drawing, the heading and the figure reading hold and stay clear of the lines at every length (type 8 to 8.5). No code change needed; previews stand."
+      "2026-12-27 (kit 0.33.14): type audit at the floor and in Telugu. Clean in plain, long-Latin and Telugu stress under the scene lint, including its new tracked and unfinished checks, and the Telugu end frames checked by eye: labels on the drawing, the heading and the figure reading hold and stay clear of the lines at every length (type 8 to 8.5). No code change needed; previews stand.",
+      "2026-12-29, design-studio #452 (kit 0.33.34): you-dot was the sparest scene (bare triangle hills, a reservoir of two stray lines, thin pipes, a frame that froze once the dot stopped). It is now drawn out in the same chalk line: rain keeps falling, hatched flanks and pines on the hills, a lake behind the coursed dam with drifting surface lines, hollow pipes with water dashes moving once the drop has passed, a laddered tank with its water line, and a house with roof courses, a window and a bucket under the tap. The drop stays the only accent. Every scene now carries the same density of drawing (finish 8 to 8.5). Preview and demo re-rendered."
     ]
   },
   "status": "ready"
