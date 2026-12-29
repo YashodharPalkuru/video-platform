@@ -96,7 +96,7 @@ Topic → Facts → Story → Shots → **Network data** → Voice → Soundtrac
 - Labels shrunk to fit a wide shot: hide minor names by zoom level instead.
 
 ## Demo film
-Built: `demo/metro-map.mp4`, 29.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.24. Each scene plays its own sample subject; a film on one real subject comes next.
+Built: `demo/metro-map.mp4`, 29.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.33. Each scene plays its own sample subject; a film on one real subject comes next.
 
 - 0-4.3 s: network-grow: network grow, the library scene on its sample content.
 - 4.3-9.7 s: line-journey: line journey, the library scene on its sample content.
