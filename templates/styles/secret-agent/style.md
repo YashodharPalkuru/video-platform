@@ -89,7 +89,7 @@ The soundtrack comes before the scenes here, because the cuts land on the brass 
 - Subtitles in a plain bar: put them on a paper strip with scissor-cut ends, bottom left.
 
 ## Demo film
-Built: `demo/secret-agent.mp4`, 31.5 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.21. Each scene plays its own sample subject; a film on one real subject comes next.
+Built: `demo/secret-agent.mp4`, 31.5 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.43. Each scene plays its own sample subject; a film on one real subject comes next.
 
 - 0-4.3 s: iris-title: iris title, the library scene on its sample content.
 - 4.3-8.7 s: dossier: dossier card, the library scene on its sample content.
