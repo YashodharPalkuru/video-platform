@@ -15,7 +15,7 @@ in a channel repo.
 | `vp explainer sample "<text>" --voice <id> --out voice/samples/x.mp3 --confirm` | a voice sample, at most 300 characters (repeat `--voice --out` for more voices) | ElevenLabs credits (refused without `--confirm`) |
 | `vp explainer opening <slug>` | the first 30 seconds as a small draft, with only its own pictures and scenes made, so the look and pace are judged before the rest | the plan's images |
 | `vp explainer voice <slug> --voice <id> --confirm` | the whole story read aloud, with each shot's start and end | ElevenLabs credits (refused without `--confirm`) |
-| `vp explainer voice <slug> --draft` | the same files with this Mac's own voice (`say`), one line at a time so shot times are exact; for testing a video end to end. The publish gate refuses it | free (macOS only) |
+| `vp explainer voice <slug> --draft` | the same files with this computer's own voice (`say` on a Mac, espeak-ng on Linux), one line at a time so shot times are exact; for testing a video end to end. The publish gate refuses it | free (Mac and Linux) |
 | `vp explainer host <slug> --use <name>` | who is on screen, from the host library ([The host](#the-host)) | free |
 | `vp explainer host <slug> --take <recording>` | a person's recording as narration and picture ([The host](#the-host)) | free (whisper on this computer) |
 | `vp explainer times <slug>` | redo the shot timings from the saved voice (after fixing a line's punctuation) | free |

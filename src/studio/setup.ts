@@ -52,10 +52,11 @@ export const claudeStatus = (workspace?: string, env = process.env): ClaudeStatu
 
 const major = (v: string) => Number(/v?(\d+)/.exec(v)?.[1] ?? 0);
 
-/** The free draft voice is macOS `say`; another computer needs a paid voice. */
+/** The free draft voice is macOS `say` or Linux's espeak-ng; Windows needs a paid voice. */
 const draftVoiceCheck = (os: Os): SetupCheck => os === 'darwin'
   ? {id: 'voice', label: 'Free draft voice (macOS say)', required: false, ok: run('say', ['-v', '?']).ok, detail: 'built in'}
-  : {id: 'voice', label: 'Free draft voice', required: false, ok: false, detail: 'only on a Mac', fix: 'Pick a paid voice in the channel settings.'};
+  : os === 'linux' ? ((ok) => ({id: 'voice', label: 'Free draft voice (espeak-ng)', required: false, ok, detail: ok ? 'espeak-ng found' : 'not found', ...(ok ? {} : {fix: 'Install it:', command: 'sudo apt install espeak-ng'})}))(run('espeak-ng', ['--version']).ok)
+  : {id: 'voice', label: 'Free draft voice', required: false, ok: false, detail: 'only on a Mac or Linux', fix: 'Pick a paid voice in the channel settings.'};
 
 /** Machine checks. `claude` is passed in so the caller can cache it (it takes a second). */
 export const machineChecks = (claude: ClaudeStatus, env = process.env, os: Os = hostOs()): SetupCheck[] => {

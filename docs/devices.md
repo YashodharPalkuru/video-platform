@@ -24,6 +24,9 @@ irm https://claude.ai/install.ps1 | iex      # Claude Code (native, not WSL), th
 Open a **new** terminal after installing (PATH), then `npx vp studio` in the workspace. Settings in the studio lists
 anything missing with the exact command.
 
+On Linux, `sudo apt install espeak-ng` gives the free draft voice (robotic, for testing only). Photo cutout and reading
+on-screen text from a finished video need a Mac.
+
 | Mac thing | Windows equivalent (automatic) |
 |---|---|
 | free draft voice `say` | none yet: pick a paid voice |
