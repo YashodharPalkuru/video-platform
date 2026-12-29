@@ -52,7 +52,7 @@ export const voice: Command = {
       writeFileSync(f.voiceJson, JSON.stringify({voice: `draft:${d.voice}`, draft: true, chars: text.length, script: narrationKey(text), at: new Date().toISOString()}, null, 1) + '\n');
       const times = (() => { try { return timesOf(d.alignment, s.shots); } catch (e) { return die(`${(e as Error).message} (fix shots.json, then: vp explainer voice ${slug} --draft)`); } })();
       writeFileSync(f.times, JSON.stringify(times, null, 1) + '\n');
-      console.log(`ok draft voice (macOS ${d.voice}, free, testing only): ${times.length} shots, ${d.seconds.toFixed(1)} s`);
+      console.log(`ok draft voice (${d.voice}, free, testing only): ${times.length} shots, ${d.seconds.toFixed(1)} s`);
       sayMisfits(c, s);
       return;
     }
