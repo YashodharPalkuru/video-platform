@@ -879,8 +879,8 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
   ],
   "seconds": 5,
   "reads": {
-   "title": "RIDGE TO ROOF",
-   "values": 1
+   "title": "Summit to summit",
+   "values": 0
   }
  },
  "archive-table/photo-slide": {
