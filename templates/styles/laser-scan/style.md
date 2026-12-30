@@ -96,7 +96,7 @@ The dataset comes first: the shot can only show what the survey measured.
 - A legend crowding the frame edge: one corner block of three lines, inside the safe area.
 
 ## Demo film
-Built: `demo/laser-scan.mp4`, 29.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.22. Each scene plays its own sample subject; a film on one real subject comes next.
+Built: `demo/laser-scan.mp4`, 29.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.50. Each scene plays its own sample subject; a film on one real subject comes next.
 
 - 0-4.8 s: point-sweep: point sweep, the library scene on its sample content.
 - 4.8-9.7 s: scan-measure: scan measure, the library scene on its sample content.
