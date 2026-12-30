@@ -70,7 +70,7 @@ are placed in Build, after the images exist, on the quietest part of each pictur
 - The same person looking different from shot to shot: reuse one description and reference for every image of them.
 
 ## Demo film
-Built: `demo/painted.mp4`, 22.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.24. Each scene plays its own sample subject; a film on one real subject comes next.
+Built: `demo/painted.mp4`, 22.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.56. Each scene plays its own sample subject; a film on one real subject comes next.
 
 - 0-5.3 s: slow-push (slow-push): one detail the line names inside a rich picture.
 - 5.3-10.7 s: two-pictures (two-pictures): before and after, then and now, two places.

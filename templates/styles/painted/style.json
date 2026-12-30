@@ -181,18 +181,19 @@
       "composition": 8.5,
       "type": 8.5,
       "colour": 8.5,
-      "motion": 8
+      "motion": 8.5
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-27",
+    "at": "2026-12-31",
     "notes": [
       "Kit 0.18.0: oil-paint engine with a Telugu village: slow-push (gopuram at golden hour), two-pictures (1960 and today), reveal-by-light (lamp-lit story), wide-pan.",
       "Fixed (design-studio #121): reveal-by-light lamp-lit from frame one, wide-pan ends with the gopuram whole, captions firmer (stroked titles, 600-weight subs). Type 7 to 8, motion 7 to 8.",
       "design-studio #149: wide-pan labels fade before the pan cuts them at the left edge; the river label sits above the cart. Composition 8 to 8.5.",
       "design-studio #162: reveal-by-light lamplight is amber where it lands, flickers with the flame and cools into the dark. Colour 8 to 8.5.",
       "Re-review 2026-12-23 on the demo film (built 22 Dec): gopuram reveal, 1960 against today and the river filling hold the 21 Dec areas; the night storytelling frame is the strongest light.",
-      "2026-12-27 (kit 0.33.19): type audit at the floor and in Telugu. Clean in plain, long-Latin and Telugu stress under the scene lint, including its tracked and unfinished checks, and the Telugu end frames checked by eye: titles and subs over the painted scenes hold at every length, the then-and-now labels and the season labels stay on their marks (type 8 to 8.5). No code change needed; previews stand."
+      "2026-12-27 (kit 0.33.19): type audit at the floor and in Telugu. Clean in plain, long-Latin and Telugu stress under the scene lint, including its tracked and unfinished checks, and the Telugu end frames checked by eye: titles and subs over the painted scenes hold at every length, the then-and-now labels and the season labels stay on their marks (type 8 to 8.5). No code change needed; previews stand.",
+      "2026-12-31, design-studio #496 (kit 0.33.56): the paintings were still pictures under a slow camera (only birds, rain and glints moved). Figures and vehicles are now painted afresh each frame at their place (same seed, so the brush marks hold on the body), striding like stop-motion paint: two women cross the temple steps to the gate, the 1960 bullock cart plods the mud road while today the auto rickshaw drives the paved one, and the cart crosses the bridge in the valley pan (motion 8 to 8.5). Three previews and the demo re-rendered."
     ]
   },
   "palette": {
