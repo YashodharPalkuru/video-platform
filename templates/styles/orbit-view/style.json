@@ -202,18 +202,18 @@
     "poster": "previews/imagery-dive.jpg"
   },
   "review": {
-    "score": 8.2,
+    "score": 8.3,
     "areas": {
       "finish": 8,
       "hero": 8.5,
       "composition": 8,
       "type": 8.5,
       "colour": 8,
-      "motion": 8
+      "motion": 8.5
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-29",
+    "at": "2026-12-30",
     "notes": [
       "Imagery dive is convincing; the range-line scene is a flat blue silhouette: use imagery there too.",
       "HUD readouts, alert chip, scale bar and corner labels now 40 to 44 px (design-studio #118). Type 5 to 7. Still: range-line is a flat map, not imagery.",
@@ -231,7 +231,8 @@
       "2026-12-26, design-studio #383 (kit 0.33.3): colour-returns runs on a crop of the Sentinel-2 tile without its black no-data strip; preview and demo re-rendered. Scores unchanged (type and finish 7.5: imagery-dive still opens on the strip; the tags are stock mono).",
       "2026-12-26, design-studio #391 (kit 0.33.6): the two type roles of the spec: readings and ground-pinned place labels in the bundled grotesque (Space Grotesk 700, for Barlow Condensed), corner instruments, coordinates and source notes in Space Mono, so each tag reads name, then numbers (type 7.5 to 8). imagery-dive opens a touch in (x1.17), so a real tile’s no-data edge never shows; the black strip is gone from the first frame, and the altitude follows the shown scale (finish 7.5 to 8). All five previews and the demo re-rendered. All six areas 8.",
       "2026-12-27, design-studio #407 (kit 0.33.13): HUD lines, place labels and readings are set solid for Indic (letter spacing pulled Telugu vowel signs off their letters in all four scenes). Clean in plain, long-Latin and Telugu stress, and the Telugu end frames checked by eye: labels fit their plates, readings and the HUD hold at every length (type 8 to 8.5). Latin renders unchanged, so previews stand.",
-      "2026-12-29, design-studio #445 (kit 0.33.31): time-rings drawn without real plates was the weakest subject, a flat dark blob shrinking on blurred fields. Each later plate now shows what the water left: pale cracked silt in the bed between the oldest shore and the current one, water deep at the middle, a river feeding the old shore with its thin channel crossing the dried bed, and a ring road with four villages stranded on the old shore. All drawn and invented; real images plates are unchanged. Every scene now has a readable subject (hero 8 to 8.5). Preview and demo re-rendered."
+      "2026-12-29, design-studio #445 (kit 0.33.31): time-rings drawn without real plates was the weakest subject, a flat dark blob shrinking on blurred fields. Each later plate now shows what the water left: pale cracked silt in the bed between the oldest shore and the current one, water deep at the middle, a river feeding the old shore with its thin channel crossing the dried bed, and a ring road with four villages stranded on the old shore. All drawn and invented; real images plates are unchanged. Every scene now has a readable subject (hero 8 to 8.5). Preview and demo re-rendered.",
+      "2026-12-30, design-studio #476 (kit 0.33.46): time-rings was the stillest Orbit View preview between 4.5 s and 7 s (frame difference 7.6): once the plates and the lost band landed, the map held. Now the decades replay as a time-lapse: every 1.7 s a bright marching shoreline slides from the first ring to the last, on the same geometry as the rings. With the satellite drift in range-line and the orbit passes, every hold now shows change over time (motion 8 to 8.5). Preview and demo re-rendered."
     ]
   },
   "status": "ready"
