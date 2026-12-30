@@ -197,18 +197,18 @@
     "poster": "previews/grid-chapter.jpg"
   },
   "review": {
-    "score": 8.2,
+    "score": 8.3,
     "areas": {
       "finish": 8,
       "hero": 8,
       "composition": 8.5,
       "type": 8.5,
       "colour": 8,
-      "motion": 8
+      "motion": 8.5
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-29",
+    "at": "2026-12-30",
     "notes": [
       "Strong type; frames are sparse: build a layered poster on the grid, not one number.",
       "Previews now set black-and-white photos on the grid (design-studio #116): a phone mast under the chapter title fills the right half; the Moon sits behind 384,400. Hero 5 to 7, composition 6 to 7.",
@@ -223,7 +223,8 @@
       "design-studio #351 (kit 0.29.1): a print press over every scene: the signal red pulled out as its own plate and laid 2 px off register (a paper sliver where it missed, overprinting black and the photo on the paper scenes), and every ink edge pressed into the sheet by a fine displacement. Five clips and the demo film re-rendered. The page now reads printed, not rendered. Finish 7.5 to 8. Still: colour 7.5 (black, paper and one flat red; no tint of the spot colour, no second value).",
       "design-studio #353 (kit 0.29.2): a tint of the spot red as the second value, used where the red's meaning comes before the red: the waiting cell in the-exception (so the red visibly misses it), the held row before the knife, the poster we watched made, kept tinted in the wall of nine; big-number's other bars in dark red on the black. With the press laying the red as its own plate, the page is now black, paper, red and its tints: one colour family doing real work. Five clips and the demo film re-rendered. Colour 7.5 to 8. All six areas 8.",
       "2026-12-27 (kit 0.33.14): type audit at the floor and in Telugu. Clean in plain, long-Latin and Telugu stress under the scene lint, including its new tracked and unfinished checks, and the Telugu end frames checked by eye: the flush-left head, numbered list and the red footnote keep the grid at every length (type 8 to 8.5). No code change needed; previews stand.",
-      "2026-12-29, design-studio #447 (kit 0.33.32): knife-delete left its whole left page empty under the title, so the cut lived only in the list. The count is now the poster figure set huge on the grid in that column: as the row is cut the old number slides up out of its box and the new one rises in the signal red, so both pages carry the change. Every scene now fills its grid (composition 8 to 8.5). Preview and demo re-rendered."
+      "2026-12-29, design-studio #447 (kit 0.33.32): knife-delete left its whole left page empty under the title, so the cut lived only in the list. The count is now the poster figure set huge on the grid in that column: as the row is cut the old number slides up out of its box and the new one rises in the signal red, so both pages carry the change. Every scene now fills its grid (composition 8 to 8.5). Preview and demo re-rendered.",
+      "2026-12-30, design-studio #478 (kit 0.33.47): knife-delete was the stillest Swiss Grid preview between 4.5 s and 7 s (frame difference 7.5): after the cut the list held. Now the shorter flow is walked: a red block steps down the rows left, one beat each, underlining the row it is on. With the big-number count-up, the grid draw-on and the stepped cuts, every hold now moves on the grid and on the beat (motion 8 to 8.5). Preview and demo re-rendered."
     ]
   },
   "status": "ready"
