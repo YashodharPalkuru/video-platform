@@ -201,10 +201,10 @@
     "poster": "previews/beat-in-unison.jpg"
   },
   "review": {
-    "score": 8.4,
+    "score": 8.5,
     "areas": {
       "finish": 8.5,
-      "hero": 8,
+      "hero": 8.5,
       "composition": 8.5,
       "type": 8.5,
       "colour": 8.5,
@@ -212,7 +212,7 @@
     },
     "against": "reference",
     "reference": "outside reference library: the silhouette-on-sunset style's styleframe and description (lone figure against a low sun over water)",
-    "at": "2026-12-27",
+    "at": "2026-12-30",
     "notes": [
       "Four signature scenes with drawn figures: beat-in-unison, cascade, sky-freeze, line-across-sun.",
       "Figures are posed paths with gear (hats, pots, staffs, bags), rim light and wobbling reflections; poses snap on the beat with a small overshoot.",
@@ -223,7 +223,8 @@
       "design-studio #160: figures settle after each hit (head lags, arms swing past and back) and breathe in holds. Motion 8 to 8.5.",
       "Re-review 2026-12-23 on the demo film (built 22 Dec): the sunset line-up, the record leap and the walk home hold the 21 Dec areas. The flat count frames at the start are plainer than the sunset shots.",
       "2026-12-27, design-studio #407 and #409 (kit 0.33.14): the beat subtitles and the silhouette-count title are set solid for Indic. Clean in plain, long-Latin and Telugu stress, Telugu end frames checked by eye (type 8 to 8.5). Latin renders unchanged, so previews stand.",
-      "2026-12-27, design-studio #413 and #415 (kit 0.33.17): the two flat cards the 23 Dec re-review flagged now live in the sunset world. silhouette-walk: three walkers cross the shallows before the sun, a step and a word on each beat, a ripple at every footfall. silhouette-count: the counted things arrive one per beat on an arc across the sun disc with a glint, a figure on the water points each out and raises both arms at the total, the numeral lands large and cream on the water. Every scene now has its subject at a third of the frame or more, standing on light (composition 8 to 8.5). Clean in plain, long-Latin and Telugu stress. Both previews and the demo re-rendered. Still for 8.5 hero: figures read as types more than people."
+      "2026-12-27, design-studio #413 and #415 (kit 0.33.17): the two flat cards the 23 Dec re-review flagged now live in the sunset world. silhouette-walk: three walkers cross the shallows before the sun, a step and a word on each beat, a ripple at every footfall. silhouette-count: the counted things arrive one per beat on an arc across the sun disc with a glint, a figure on the water points each out and raises both arms at the total, the numeral lands large and cream on the water. Every scene now has its subject at a third of the frame or more, standing on light (composition 8 to 8.5). Clean in plain, long-Latin and Telugu stress. Both previews and the demo re-rendered. Still for 8.5 hero: figures read as types more than people.",
+      "2026-12-30, design-studio #488 (kit 0.33.52): the standing note was that figures read flatter and stiffer than a hand-drawn silhouette (every limb a straight hull). Limbs now swell like muscle (a calf behind each shin, thighs a little toward the front, arms a mild swell) and arms end in a drawn hand (palm, fingers together to a point, a thumb set off) instead of a rounded stick end. Checked on sky-freeze, beat-in-unison and line-across-sun before and after; the leap and the line-up read as drawn people (hero 8 to 8.5). All six previews and the demo re-rendered; Word Flash flash-saw and speaker-rail previews re-rendered too, since they share Person."
     ]
   }
 }
