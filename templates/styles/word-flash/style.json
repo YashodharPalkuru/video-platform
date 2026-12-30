@@ -208,7 +208,7 @@
     },
     "against": "reference",
     "reference": "outside reference library: the text-flash-cuts style's styleframe and description (red, black and paper; huge serif words cut hard against flat graphic places and a cel figure)",
-    "at": "2026-12-27",
+    "at": "2026-12-30",
     "notes": [
       "Four signature scenes: flash-saw, speaker-rail, head-turn, chapter-card.",
       "Words are heavy serifs that slam with a frame of jitter; cuts are counted in frames; the red rail carries the line and the picture keeps cutting beside it.",
@@ -218,7 +218,8 @@
       "design-studio #148: the cel figure breathes, its hair lifts in the wind and it blinks, on twos, between the cuts. Motion 7 to 7.5. Still: one face, one outfit.",
       "design-studio #259 (kit 0.22.45): the cel figure gets a shadow side to the face, a blush, a lip shade, jacket folds and a red rim light in the palette accent, tying it to the red cards. Clips and posters re-rendered. Hero 7 to 7.5. Still: one face, one outfit.",
       "2026-12-27, design-studio #395: the figure comes from drawn art through `images` (back, three-quarter, profile on one canvas), as the spec’s hybrid recipe intends, so each video brings its own character instead of the one drawn face. The preview heroine is a flat-cel drawing in the palette; the close fragment is her own profile pushed in to the eye (hero 7.5 to 8). The head turn steps through three real drawings as a silhouette with ghosts, and the colour shot after the cut is a reverse angle facing her word (motion 7.5 to 8). Three previews and the demo re-rendered.",
-      "2026-12-27 (kit 0.33.17): type audit at the floor and in Telugu. Clean in plain, long-Latin and Telugu stress under the scene lint, including its tracked and unfinished checks, and the Telugu end frames checked by eye: the stacked poster words, the red band line and the rotated chapter rail hold at every length, Telugu set solid (type 8 to 8.5). No code change needed; previews stand."
+      "2026-12-27 (kit 0.33.17): type audit at the floor and in Telugu. Clean in plain, long-Latin and Telugu stress under the scene lint, including its tracked and unfinished checks, and the Telugu end frames checked by eye: the stacked poster words, the red band line and the rotated chapter rail hold at every length, Telugu set solid (type 8 to 8.5). No code change needed; previews stand.",
+      "2026-12-30, design-studio #488 (kit 0.33.52): the shared silhouette Person gained drawn anatomy (muscled limbs, hands with fingers and a thumb). flash-saw and speaker-rail previews re-rendered and re-reviewed: the cut-in figures read as drawn people; areas unchanged."
     ]
   }
 }
