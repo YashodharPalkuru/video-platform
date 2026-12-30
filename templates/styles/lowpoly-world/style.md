@@ -93,7 +93,7 @@ The soundtrack comes before scenes because arrivals sit on the music's beat grid
 - Tags colliding ("Forest" over "Hill"): one tag at a time, or place them clear of each other.
 
 ## Demo film
-Built: `demo/lowpoly-world.mp4`, 32.3 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.54. Each scene plays its own sample subject; a film on one real subject comes next.
+Built: `demo/lowpoly-world.mp4`, 32.3 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.55. Each scene plays its own sample subject; a film on one real subject comes next.
 
 - 0-5.3 s: island-orbit: island orbit, the library scene on its sample content.
 - 5.3-10.2 s: tiny-build: tiny build, the library scene on its sample content.
