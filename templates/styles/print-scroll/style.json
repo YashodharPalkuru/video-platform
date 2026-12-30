@@ -199,9 +199,9 @@
     "poster": "previews/one-red-waking.jpg"
   },
   "review": {
-    "score": 8.2,
+    "score": 8.3,
     "areas": {
-      "finish": 8,
+      "finish": 8.5,
       "hero": 8,
       "composition": 8.5,
       "type": 8.5,
@@ -210,13 +210,14 @@
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-27",
+    "at": "2026-12-30",
     "notes": [
       "Kit 0.18.0: woodcut print in black, cream and one red: sky-carved-open, one-red-waking (108 lamps), printed-again (1975 to 2025, a page folds over), type-in-the-sky.",
       "Fixed (design-studio #120, #123): a carved gopuram on the ghat (sun rises behind it in sky-carved-open), the count board rises in as it is carved, the peeled page shows its print reversed, Telugu titles spaced. Hero 6 to 8, composition 7 to 8, type 7 to 8. one-red-waking now glides along the bank with lamps flickering on twos and reflected in the water. Motion 7 to 8.",
       "design-studio #150: printed-again keeps the year board clear of the bridge and whole in frame; the boat sails clear of the arches. Composition 8 to 8.5.",
       "Re-review 2026-12-23 on the demo film (built 22 Dec): the woodcut valley, the lanterns, 1975 against 2025 and the festival title hold the 21 Dec areas. The opening paper frames are plainer than the cut valley.",
-      "2026-12-27, design-studio #422 (kit 0.33.20): the carved boards in sky-carved-open and one-red-waking ride the foreground layer and are now placed against its parallax, so on screen they drift gently left instead of sliding off the frame as the camera glides (a Telugu title was 83% in frame); the board width cap measures from where it sits on screen. Clean in plain, long-Latin and Telugu stress, Telugu end frames checked by eye (type 8 to 8.5). Both previews and the demo re-rendered."
+      "2026-12-27, design-studio #422 (kit 0.33.20): the carved boards in sky-carved-open and one-red-waking ride the foreground layer and are now placed against its parallax, so on screen they drift gently left instead of sliding off the frame as the camera glides (a Telugu title was 83% in frame); the board width cap measures from where it sits on screen. Clean in plain, long-Latin and Telugu stress, Telugu end frames checked by eye (type 8 to 8.5). Both previews and the demo re-rendered.",
+      "2026-12-30, design-studio #480 (kit 0.33.48): paper-scroll was the last Print Scroll scene outside the woodcut world (a flat cream band with halftone circles; the 23 Dec re-review noted the opening paper frames were plainer than the cut valley). It is now one glide along the carved valley that slows into a hold on each step: every step a numbered board standing in the foreground, carved in with knife chips as the camera arrives, the red boat sailing on ahead. Every scene is now cut from the same block (finish 8 to 8.5). Preview and demo re-rendered."
     ]
   },
   "status": "ready"
