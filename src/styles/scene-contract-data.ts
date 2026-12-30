@@ -1062,7 +1062,9 @@ export const SCENE_CONTRACT: Record<string, SceneContract> = {
   "seconds": 3,
   "reads": {
    "title": "IT WORKED",
-   "sub": "BOOM"
+   "sub": "BOOM",
+   "images": 0,
+   "hero": 0
   }
  },
  "manga-action/panel-page": {
