@@ -88,7 +88,7 @@ Kit: coming (templates/styles/scale-zoom/kit/)
 - A label wiped in on top of its own subject: place it in the free third, joined by a leader.
 
 ## Demo film
-Built: `demo/scale-zoom.mp4`, 30.8 s, all six library scenes, from a grain of sand to Earth and back down to an atom. Rendered by design-studio ShowcaseStyleDemo on kit 0.33.24.
+Built: `demo/scale-zoom.mp4`, 30.8 s, all six library scenes, from a grain of sand to Earth and back down to an atom. Rendered by design-studio ShowcaseStyleDemo on kit 0.33.51.
 
 - 0-5 s: size-ladder: from an ant to a mountain, one rung at a time.
 - 5-10 s: size-compare: how tall, a person, a bus and a tree on one scale.
