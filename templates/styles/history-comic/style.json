@@ -203,9 +203,9 @@
     "poster": "previews/cut-and-paste.jpg"
   },
   "review": {
-    "score": 8.2,
+    "score": 8.3,
     "areas": {
-      "finish": 8,
+      "finish": 8.5,
       "hero": 8,
       "composition": 8.5,
       "type": 8.5,
@@ -214,7 +214,7 @@
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-28",
+    "at": "2026-12-30",
     "notes": [
       "Kit 0.18.0: map panels with two puppet rulers and balloons: cut-and-paste (scissors), layer-on-layer (four rulers), wont-lie-flat, pin-on-the-map.",
       "Previews now use the hand-coloured card puppets with matching printed arm pieces (design-studio #111, images[2..5]); the arms swing on brass pins and match the coats. Hero 7 to 8.",
@@ -226,7 +226,8 @@
       "design-studio #324, #326, #329 (kit 0.24.5): panel-strip and comic-timeline now carry the style's cut-paper puppets (they were flat stick toons, or no one at all): panel-strip puppets alternate sides, idle with a small hop and one raises an arm to the bulb; on comic-timeline a puppet walks the line with the pan, passes behind the cards (never over their words) and points to the last date. Both through withArt so a channel's puppet pictures reach them. Two clips re-rendered. Finish 7.5 to 8, motion 7.5 to 8: every scene now shares one figure language and every scene has a figure that moves.",
       "2026-12-27, design-studio #400 (kit 0.33.10): layer-on-layer’s compass letter reads above the floor with a paper stroke, and a long place name takes three lines instead of shrinking (27 to 34 px under long-Latin stress; Telugu clean). layer-on-layer preview and the demo re-rendered. Type holds at 8 until the long-Latin name reaches 40 px.",
       "2026-12-27, design-studio #402 (kit 0.33.11): layer-on-layer’s engraved place name prints at 96 px on a 1040 px measure, so a headline-length name reads above the floor on the half-size map; with #400 (compass letter, three-line names) every scene is clean in plain, long-Latin and Telugu stress (type 8 to 8.5). layer-on-layer preview and the demo re-rendered.",
-      "2026-12-28, design-studio #428 (kit 0.33.23): comic-timeline held its last frame with a date card cut by the left edge and a walker too small to read (s 0.64), and the longest label shrank to 37 px. Dates the camera has passed now recede at the left edge so no card is ever left cut, the puppet walks at s 1.05 and starts clear of the first card, and card labels wrap at 40 px or more. Every scene now composes whole to its last frame (composition 8 to 8.5). comic-timeline preview and the demo re-rendered."
+      "2026-12-28, design-studio #428 (kit 0.33.23): comic-timeline held its last frame with a date card cut by the left edge and a walker too small to read (s 0.64), and the longest label shrank to 37 px. Dates the camera has passed now recede at the left edge so no card is ever left cut, the puppet walks at s 1.05 and starts clear of the first card, and card labels wrap at 40 px or more. Every scene now composes whole to its last frame (composition 8 to 8.5). comic-timeline preview and the demo re-rendered.",
+      "2026-12-30, design-studio #482 (kit 0.33.49): comic-timeline was a leftover generic scene (halftone beige ground, a red line, grotesk cards with yellow and red headers) that did not match the printed old map. It now sits on the map in a comic panel on the table: one printed region per era with the plate rim and wobbly borders, an engraved road with milestones, engraved card tags held by brass split pins, compass, scale bar and a caption-yellow title cartouche; red is no longer spent on it. Every scene now shares the same printed map and paper pieces (finish 8 to 8.5). Preview and demo re-rendered."
     ]
   },
   "status": "ready"
