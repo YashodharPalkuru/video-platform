@@ -174,10 +174,10 @@
     "poster": "previews/slow-push.jpg"
   },
   "review": {
-    "score": 8.3,
+    "score": 8.4,
     "areas": {
       "finish": 8,
-      "hero": 8,
+      "hero": 8.5,
       "composition": 8.5,
       "type": 8.5,
       "colour": 8.5,
@@ -193,7 +193,8 @@
       "design-studio #162: reveal-by-light lamplight is amber where it lands, flickers with the flame and cools into the dark. Colour 8 to 8.5.",
       "Re-review 2026-12-23 on the demo film (built 22 Dec): gopuram reveal, 1960 against today and the river filling hold the 21 Dec areas; the night storytelling frame is the strongest light.",
       "2026-12-27 (kit 0.33.19): type audit at the floor and in Telugu. Clean in plain, long-Latin and Telugu stress under the scene lint, including its tracked and unfinished checks, and the Telugu end frames checked by eye: titles and subs over the painted scenes hold at every length, the then-and-now labels and the season labels stay on their marks (type 8 to 8.5). No code change needed; previews stand.",
-      "2026-12-31, design-studio #496 (kit 0.33.56): the paintings were still pictures under a slow camera (only birds, rain and glints moved). Figures and vehicles are now painted afresh each frame at their place (same seed, so the brush marks hold on the body), striding like stop-motion paint: two women cross the temple steps to the gate, the 1960 bullock cart plods the mud road while today the auto rickshaw drives the paved one, and the cart crosses the bridge in the valley pan (motion 8 to 8.5). Three previews and the demo re-rendered."
+      "2026-12-31, design-studio #496 (kit 0.33.56): the paintings were still pictures under a slow camera (only birds, rain and glints moved). Figures and vehicles are now painted afresh each frame at their place (same seed, so the brush marks hold on the body), striding like stop-motion paint: two women cross the temple steps to the gate, the 1960 bullock cart plods the mud road while today the auto rickshaw drives the paved one, and the cart crosses the bridge in the valley pan (motion 8 to 8.5). Three previews and the demo re-rendered.",
+      "2026-12-31, design-studio #498 (kit 0.33.57): in reveal-by-light Ammamma, the subject, sat frozen while the lamp lit round her. She is now painted each frame: her raised hand swings and turns on the beats of her telling and her head nods with it (person gains gesture and nod), graded with the moonlight in the dark and in full colour in the lamp ring. With the walking women, carts and auto, the people of the paintings now act (hero 8 to 8.5). Preview and demo re-rendered."
     ]
   },
   "palette": {
