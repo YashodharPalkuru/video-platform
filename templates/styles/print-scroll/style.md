@@ -91,7 +91,7 @@ Kit: coming (templates/styles/print-scroll/kit/)
 - A word revealed in pieces that overlap mid-cut: cut each word left to right as one block, and hold it whole.
 
 ## Demo film
-Built: `demo/print-scroll.mp4`, 34.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.58. Each scene plays its own sample subject; a film on one real subject comes next.
+Built: `demo/print-scroll.mp4`, 34.8 s, every library scene in catalog order joined by the style's camera moves, rendered by design-studio ShowcaseStyleDemo on kit 0.33.59. Each scene plays its own sample subject; a film on one real subject comes next.
 
 - 0-5.8 s: paper-scroll: paper scroll, the library scene on its sample content.
 - 5.8-10.2 s: press-reveal: press reveal, the library scene on its sample content.
