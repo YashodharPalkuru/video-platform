@@ -197,11 +197,11 @@
     "poster": "previews/pair-compare.jpg"
   },
   "review": {
-    "score": 8.3,
+    "score": 8.4,
     "areas": {
       "finish": 8.5,
       "hero": 8.5,
-      "composition": 8,
+      "composition": 8.5,
       "type": 8.5,
       "colour": 8,
       "motion": 8.5
@@ -219,7 +219,8 @@
       "2026-12-27 (kit 0.33.14): type audit at the floor and in Telugu. Clean in plain, long-Latin and Telugu stress under the scene lint, including its new tracked and unfinished checks, and the Telugu end frames checked by eye: labels on the drawing, the heading and the figure reading hold and stay clear of the lines at every length (type 8 to 8.5). No code change needed; previews stand.",
       "2026-12-29, design-studio #452 (kit 0.33.34): you-dot was the sparest scene (bare triangle hills, a reservoir of two stray lines, thin pipes, a frame that froze once the dot stopped). It is now drawn out in the same chalk line: rain keeps falling, hatched flanks and pines on the hills, a lake behind the coursed dam with drifting surface lines, hollow pipes with water dashes moving once the drop has passed, a laddered tank with its water line, and a house with roof courses, a window and a bucket under the tap. The drop stays the only accent. Every scene now carries the same density of drawing (finish 8 to 8.5). Preview and demo re-rendered.",
       "2026-12-29, design-studio #458 (kit 0.33.37): counter-land and pair-compare froze once drawn. Now, in the secondary line: the banyan hanging roots sway on their own beats, birds drift above the crown and the scale person walks in and stops; birds wheel round the taller monument and a cloud line drifts (no walker there, since at that scale a figure would misstate the heights). With you-dot (#452) and the pumping draw-on, every held frame now keeps a quiet, purposeful movement (motion 8 to 8.5). Previews and demo re-rendered.",
-      "2026-12-31, design-studio #516 (kit 0.33.64): in draw-on the pump handle moved on its own. A person is now drawn on in the same line once the pump stands, both hands on the handle end, arms reaching the grip through each stroke (two-bone IK), dipping at the knees on the push. The story has someone in it at the moment the water comes (hero 8 to 8.5). The camera widens to keep them whole; the HANDLE label moves under the handle. Preview and demo re-rendered."
+      "2026-12-31, design-studio #516 (kit 0.33.64): in draw-on the pump handle moved on its own. A person is now drawn on in the same line once the pump stands, both hands on the handle end, arms reaching the grip through each stroke (two-bone IK), dipping at the knees on the push. The story has someone in it at the moment the water comes (hero 8 to 8.5). The camera widens to keep them whole; the HANDLE label moves under the handle. Preview and demo re-rendered.",
+      "2026-12-31, design-studio #518 (kit 0.33.65): in counter-land the count floated in empty sky at the right. It now stands on a heritage board planted in the ground, drawn on in the same line (two posts, board, inner rule), answering the banyan across the frame; the number and a long label are fitted to the board (the label breaks rather than shrinks). With the pump scene widened to hold the person, every scene now balances its frame (composition 8 to 8.5). Preview and demo re-rendered."
     ]
   },
   "status": "ready"
