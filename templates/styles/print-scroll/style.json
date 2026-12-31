@@ -199,14 +199,14 @@
     "poster": "previews/one-red-waking.jpg"
   },
   "review": {
-    "score": 8.3,
+    "score": 8.4,
     "areas": {
       "finish": 8.5,
       "hero": 8.5,
       "composition": 8.5,
       "type": 8.5,
       "colour": 8,
-      "motion": 8
+      "motion": 8.5
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
@@ -218,7 +218,8 @@
       "Re-review 2026-12-23 on the demo film (built 22 Dec): the woodcut valley, the lanterns, 1975 against 2025 and the festival title hold the 21 Dec areas. The opening paper frames are plainer than the cut valley.",
       "2026-12-27, design-studio #422 (kit 0.33.20): the carved boards in sky-carved-open and one-red-waking ride the foreground layer and are now placed against its parallax, so on screen they drift gently left instead of sliding off the frame as the camera glides (a Telugu title was 83% in frame); the board width cap measures from where it sits on screen. Clean in plain, long-Latin and Telugu stress, Telugu end frames checked by eye (type 8 to 8.5). Both previews and the demo re-rendered.",
       "2026-12-30, design-studio #480 (kit 0.33.48): paper-scroll was the last Print Scroll scene outside the woodcut world (a flat cream band with halftone circles; the 23 Dec re-review noted the opening paper frames were plainer than the cut valley). It is now one glide along the carved valley that slows into a hold on each step: every step a numbered board standing in the foreground, carved in with knife chips as the camera arrives, the red boat sailing on ahead. Every scene is now cut from the same block (finish 8 to 8.5). Preview and demo re-rendered.",
-      "2026-12-31, design-studio #500 (kit 0.33.58): press-reveal was the one scene outside the etched world (serif words fading on a cream page). It is now the print being pulled: an inked block with the title carved in mirror presses a sheet and lifts away, and the print is there: a framed vignette of the gliding valley with the red boat, the title in ink, the red rule and the line below, with a hand pull's pale patches. Every scene now shows the print itself as the subject (hero 8 to 8.5). Preview and demo re-rendered."
+      "2026-12-31, design-studio #500 (kit 0.33.58): press-reveal was the one scene outside the etched world (serif words fading on a cream page). It is now the print being pulled: an inked block with the title carved in mirror presses a sheet and lifts away, and the print is there: a framed vignette of the gliding valley with the red boat, the title in ink, the red rule and the line below, with a hand pull's pale patches. Every scene now shows the print itself as the subject (hero 8 to 8.5). Preview and demo re-rendered.",
+      "2026-12-31, design-studio #502 (kit 0.33.59): in one-red-waking the lamps woke and then sat still. Each lamp, once lit, is now let go and drifts off downstream on the current (nearer ones faster, easing in, following the river and bobbing on the ripples), so the held bank becomes a procession on the water. With the pulled print, the carved sky, the tilt and the peel, every scene now has its own action (motion 8 to 8.5). Preview and demo re-rendered."
     ]
   },
   "status": "ready"
