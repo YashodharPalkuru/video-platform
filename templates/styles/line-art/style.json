@@ -200,7 +200,7 @@
     "score": 8.3,
     "areas": {
       "finish": 8.5,
-      "hero": 8,
+      "hero": 8.5,
       "composition": 8,
       "type": 8.5,
       "colour": 8,
@@ -208,7 +208,7 @@
     },
     "against": "reference",
     "reference": "study sheet of a finished film in this look, frame by frame",
-    "at": "2026-12-29",
+    "at": "2026-12-31",
     "notes": [
       "Kit 0.18.0: white draw-on lines on near-black with one red accent: draw-on (hand pump), you-dot (rain to tap), pair-compare (Charminar vs Qutub Minar), counter-land (Great Banyan).",
       "Fixed (design-studio #144): the black is now a board with a soft lift and fine grain; draw-on fills the frame and HANDLE sits under the handle, clear of its leader. Finish 7 to 7.5, composition 7 to 7.5. Still: type 7 (mono labels only).",
@@ -218,7 +218,8 @@
       "design-studio #333 (kit 0.24.7): two type voices: names (every leader label, the monument names) in the title grotesk 600; measures and units (FT, sub-lines, YEARS OLD) stay mono. The frame now says what a thing is in one voice and how big in another, the way the 56 m heights already did. Four clips re-rendered. Type 7.5 to 8. All six areas 8.",
       "2026-12-27 (kit 0.33.14): type audit at the floor and in Telugu. Clean in plain, long-Latin and Telugu stress under the scene lint, including its new tracked and unfinished checks, and the Telugu end frames checked by eye: labels on the drawing, the heading and the figure reading hold and stay clear of the lines at every length (type 8 to 8.5). No code change needed; previews stand.",
       "2026-12-29, design-studio #452 (kit 0.33.34): you-dot was the sparest scene (bare triangle hills, a reservoir of two stray lines, thin pipes, a frame that froze once the dot stopped). It is now drawn out in the same chalk line: rain keeps falling, hatched flanks and pines on the hills, a lake behind the coursed dam with drifting surface lines, hollow pipes with water dashes moving once the drop has passed, a laddered tank with its water line, and a house with roof courses, a window and a bucket under the tap. The drop stays the only accent. Every scene now carries the same density of drawing (finish 8 to 8.5). Preview and demo re-rendered.",
-      "2026-12-29, design-studio #458 (kit 0.33.37): counter-land and pair-compare froze once drawn. Now, in the secondary line: the banyan hanging roots sway on their own beats, birds drift above the crown and the scale person walks in and stops; birds wheel round the taller monument and a cloud line drifts (no walker there, since at that scale a figure would misstate the heights). With you-dot (#452) and the pumping draw-on, every held frame now keeps a quiet, purposeful movement (motion 8 to 8.5). Previews and demo re-rendered."
+      "2026-12-29, design-studio #458 (kit 0.33.37): counter-land and pair-compare froze once drawn. Now, in the secondary line: the banyan hanging roots sway on their own beats, birds drift above the crown and the scale person walks in and stops; birds wheel round the taller monument and a cloud line drifts (no walker there, since at that scale a figure would misstate the heights). With you-dot (#452) and the pumping draw-on, every held frame now keeps a quiet, purposeful movement (motion 8 to 8.5). Previews and demo re-rendered.",
+      "2026-12-31, design-studio #516 (kit 0.33.64): in draw-on the pump handle moved on its own. A person is now drawn on in the same line once the pump stands, both hands on the handle end, arms reaching the grip through each stroke (two-bone IK), dipping at the knees on the push. The story has someone in it at the moment the water comes (hero 8 to 8.5). The camera widens to keep them whole; the HANDLE label moves under the handle. Preview and demo re-rendered."
     ]
   },
   "status": "ready"
